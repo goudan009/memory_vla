@@ -1,5 +1,7 @@
 # V1.2：GR00T N1.7 + BEHAVIOR-1K 2026 迁移计划
 
+> 当前执行更新（2026-11-29）：用户已授权Task40四A100正式训练；此授权取代下文历史记录的“仍不启动正式训练”。最新实验计划为[v005](../../Output/test_04/experiment_01/workflow/plan-v005.json)。跨机复用的N1.7/源码/Cosmos/独立环境/Task0与40数据已在A100逐文件校验；四rank工程作业已完成真实step2暂停→完整恢复→step4验收，见[恢复证据](../../Output/test_04/experiment_01/pause_resume_proof.md)。既有8765已preview/start提交正式run002，预算6000步、每2000步完整保存、有效Batch128、torchcodec；正式完成计数仍为0，成功6000步后才记正式训练#1。旧工程测试已分类并归档，文件回收等待另一会话的git读者退出。实际进展以[实验进度](../../Output/test_04/experiment_01/progress.md)为准。
+
 > 当前命名（2026-11-28 用户确认）：2026 baseline 系列为 `V0`，当前具体版本为 `V0_0`，接口规范值 `V_0_0`，run 前缀 `v0_0`；`V0` 本身不是具体训练版本。后续小版本可区分代码或训练参数对照，但须显式登记。新作业绑定 `benchmark=b1k2026`，新训练产物在 `training/b1k2026/`，新评估产物在 `evaluation/b1k2026/V_0_0/`。本文后续 `V1.2 / V_1_2` 保留为历史迁移任务名称与原始证据身份，不改名历史产物。最新执行计划为 [v031](workflow/plan-v031.json)：已授权查重分配 test04/exp01/run001，仅 Task40 四步工程验收，暂停2→恢复4→最终权重原生闭环一回合；正式训练仍为0。实际锁定配方见[任务书](../../Output/test_04/experiment_01/task.md)。
 
 > 2026-11-27 用户确认：V1.2 和后续 V2.2 全面使用 B1K-2026；取消新底座的 B1K-2025 适配路线。先下载资源、跑通官方无记忆基线，后续再确认正式训练方案。旧运行的保护限制已由下方 2026-11-28 授权更新，历史权重及结果继续保留。
@@ -50,7 +52,7 @@ V1.2 的 B1K-2025 数据转换、模态适配、旧 ZMQ 通信兼容、训练入
 
 工作台接入仍复用现有 InferenceManager、LaunchManager 和训练控制器，不另设调度器；增加显式 V_1_2 + b1k2026_websocket 路由、/healthz、checkpoint/source身份、原生 JSON/视频、success、Q-score、回合及运行备注。不得将2026评估伪装成2025任务或沿用旧 ZMQ runner。先确认 GPU/资源与真实实验身份并按 Skill 保存 task/progress/plan；preview → start → 查询实际 job。先完成一个官方公共测试实例的短闭环接口验收，记录真实结果，不以单回合推断统计性能。正式回合预算另行确认。
 
-## 3. 2026 原生无记忆训练（已授权四步工程验收，正式训练未启动）
+## 3. 2026 原生无记忆训练（工程验收完成，四卡正式训练已提交）
 
 V1.2正式训练只从核实的通用 N1.7-3B 开始，使用2026的 LeRobot v3、R1Pro 官方 modality（examples/b1k/r1pro.py/.json）与原生 trainer。先核对真实数据结构，使用 deploy_modality.py 的检查逻辑在独立训练视图配置 modality；不得直接用旧2025训练候选。原生 v3 的聚合 parquet / 视频可能包含多个 episode，必须按真实 episode 行区间及视频索引隔离训练和验证，重新计算训练集统计；不能套用每个 parquet 对应一个 episode 的2025检查。split、horizon、步数、冻结策略、有效 Batch、评估实例及终止条件在用户批准正式任务前锁定，不直接照搬2025或官方八卡预算。原生 global_batch_size 为累积前跨卡 batch；4×2×8 应传8、有效64，仅为算例。
 
@@ -58,6 +60,6 @@ V1.2正式训练只从核实的通用 N1.7-3B 开始，使用2026的 LeRobot v3�
 
 ## 4. 当前执行边界
 
-原生路由已在主工作台 `8765` 开放 preview/start、任务语言与原生产物展示，新作业使用 `V_0_0` / `b1k2026`；历史 `V_1_2` 身份保持稳定。原临时工作台 `8767` 已收尾，`8766` 属于其他项目。官方radio链路已验收；Task40使用本次独立自训练step4权重，不能把radio权重限制直接解除。工程能力仅按真实验收证据开放；正式训练、多环境、评估暂停恢复和实时相机仍未开放。本次工程编号已授权并锁定test04/exp01/run001，不创建额外训练或启动正式训练，不开发V2.2。旧服务依照上面的最新切换门槛处理，历史资源保留。后续正式实验使用已核实的 testNN/expNN/runNNN 与现有规范输出目录，按 AGENTS.md 和 robot-vla-experiment-ops Skill 执行。无需继续完成已取消的2025适配检查。
+原生路由已在主工作台 `8765` 开放 preview/start、任务语言与原生产物展示，新作业使用 `V_0_0` / `b1k2026`；历史 `V_1_2` 身份保持稳定。原临时工作台 `8767` 已收尾，`8766` 属于其他项目。官方radio链路已验收；不能把radio权重限制直接解除。Task40四A100正式训练仅对真实验收匹配的配方开放，经当前计划绑定提交run002；不开放多环境、评估暂停恢复或实时相机，不新增仿真回合，不开发V2.2。旧run001工程训练及关联一回合不计正式次数，其文件仅经保护入口回收；历史其他资源及现有LeRobot/V2.1作业保留。后续正式实验使用已核实的 testNN/expNN/runNNN 与现有规范输出目录，按 AGENTS.md 和 robot-vla-experiment-ops Skill 执行。无需继续完成已取消的2025适配检查。
 
 参考：[官方基线手册](https://behavior.stanford.edu/challenge/baselines)、[2026数据说明](https://behavior.stanford.edu/challenge/dataset)、[2026官方任务描述提交](https://huggingface.co/datasets/behavior-1k/2026-challenge-demos/commit/2add61313bac4f1a42363d00ad03bd45949941a8)。

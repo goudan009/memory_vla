@@ -1,8 +1,8 @@
 # 运行进度
 
-> 当前动作：A100资源及Task40 180/20统计均已完成；工作台已提交四rank工程验收，等待step2暂停和同run恢复。正式训练尚未提交。
-> 完成量：数据已完成；工程测试训练4/4步、严格暂停恢复及1/1回合已完成；正式训练尚未提交，正式训练计数为0。
-> 下一步：核对四rank实际更新、step2完整存档和退出；经工作台同run严格恢复到step4，再清理工程测试并预览正式run002。
+> 当前动作：四A100真实训练及step2→4严格恢复已验收；8765已提交正式run002，正在初始化。旧测试已归档，文件回收等待其他会话读者退出。
+> 完成量：资源/数据已完成，单卡与四卡工程训练各4/4步，既有闭环1/1；正式run002已提交，正式完成计数仍为0。
+> 下一步：核对正式四rank实际更新和Loss；按6000步/每2000完整保存继续运行。另一会话git读者退出后通过工作台精确回收旧run001工程产物。
 > Agent Session：Codex root / 2026-11-28
 > 机器：4090-WYH，本机GPU1（真实UUID见task.md）
 > 代码版本：数据/请求f075360；首次启动修复57ebcb3；完整断点恢复接口修复6fe2660。
@@ -40,3 +40,16 @@
 代码8b7e755、共享UI合并b9ea627及计划引用修复2c08526已推送GitHub main。训练能力不因代码/CPU测试通过而标为正式可用。
 
 2026-11-29 01:01：Task40 A100数据切分完成，manifest摘要2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786。计划v002/v003/v004此前节点下划线不符合现有校验器，已改短横线引用并修正v002主线直接依赖；四份计划全部校验通过，未绕过Agent绑定。工作台preview通过后start一次，真实job `v0_0__test04__exp01__run002__preflight001`，torchrun PID3061207、ranks PID3061725–3061728；四张GPU已出现对应进程。源码快照a7342a3acf3e34e1badea39583890712468ea9f196392c9ca7527af4a6afb433，4×4×8=128；模型与数据加载完成，尚未完成optimizer更新，正式计数0。CPU回归42 passed。原LeRobot PID1425459继续运行；下一次巡检不超过1分钟。
+
+2026-11-29 01:12 四卡验收与正式提交：
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 真实四rank更新和严格恢复 | 已完成 | preflight001 step2安全暂停并释放资源，Workbench同run恢复PID3123551；四rank各537个optimizer state、step/scheduler=2、cursor64，继续至step4/cursor128（合计512）。step2–4各rank均有非零参数变化，峰值allocated41.93GiB，普通步9.57–10.05秒。checkpoint摘要dff8665e9449d99924ae303b4e10f3b42eae6030a29911c3f58aaa00a1c47535；恢复证明pause_resume_proof.md；证据ZIP摘要b87edb4fef1012c7e9e267424251817ea715c23365252c17445ea55c25607808 |
+| 工程测试归档与清理预览 | 已完成 · 文件待回收 | run001工程证据ZIP摘要c8896f832c699d636eb55a911c6111672bc23814a8dd0555febd5e6a2426becc。保护preview真实返回test output still open in active process3199005；其git add training/正读旧checkpoint-4。未移动或删除文件，不打断读者；工程测试默认隐藏且不计正式次数。新增计划v005使安全文件回收与正式训练并行 |
+| 旧工程产物受保护回收 | 等待读者退出 | 精确目标仍为本机run001训练树及其关联eval076b8962918c。回收后保留审计及可恢复路径；当前未删除任何旧实验产物 |
+| 首个正式训练预览 | 已完成 | v005/train绑定、同配方preflight摘要a09a40c52ed47f72d14af0444e1790ae54083742ad42eafb9e188f3b098e7801、四GPU容量及底座/训练状态逐文件校验通过；request configs/a100-four-gpu-formal.json |
+| V0_0 Task40首个正式训练 | 已提交 · 初始化中 | job v0_0__test04__exp01__run002，torchrun PID3207921；receipt outputs/workbench_agent_bindings/v0_0__test04__exp01__run002.json= submitted。A100输出training/b1k2026/run002全名；源码快照86967ed3a88ae4140b87d59044528430afe1414b45d055586d2267668fb1ae79，recipe8c1fa4e1c57ea76af4537ffc1c54df6fef477ff5c020602a3ebb91ce526b0add。6000步、每2000保存、4×4×8=128；从通用官方权重独立初始化，不继承工程step4。正式完成计数0 |
+| 正式训练报告 | 待开始 | 尚未完成6000步，不标记正式训练#1已完成；未追加仿真预算 |
+
+回归：42项相关CPU测试通过；新增清理保护和路由/四卡配置13项通过。共享页面浏览器回归通过；真实8765页面已读到完整N1.7模板，JS无错误。main已推送8b4173c；保留其他会话的共享前端修改与Git暂存区。下一次初始化/实际更新检查不超过1分钟，长训练后续巡检不超过30分钟。
