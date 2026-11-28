@@ -1,0 +1,24 @@
+{
+  "goal": "通过既有工作台完成B1K-2026 V0_0 Task40四A100真实恢复验收及首个正式训练；复用跨机资源，归档并清理旧工程测试。",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "四rank已实际更新并保存step2，正严格恢复。旧run001被另一会话的git add持续读取，回收必须等待读者退出；将证据归档/测试分类与文件回收分开，避免让无GPU依赖的清理阻断已授权训练，科学条件与预算不变。",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "budget": {"formal_optimizer_steps": 6000, "effective_batch": 128, "save_steps": 2000, "new_simulation_rollouts": 0},
+  "run_id_policy": "保留run001审计身份，四卡验收沿用run002__preflight001；正式训练#1候选run002，成功完成6000步后才计入正式完成数。",
+  "mainline": ["resource-inventory", "resource-reuse-or-transfer", "four-gpu-adapter", "parameter-preview", "multi-rank-acceptance", "test-cleanup-preview", "formal-preview", "train", "archive"],
+  "nodes": [
+    {"id":"resource-inventory","title":"跨设备资源去重核查","after":[],"parallel_branches":[],"acceptance":"核对所有在线已配置设备的revision/manifest/摘要，目标机已有正确副本即复用。"},
+    {"id":"resource-reuse-or-transfer","title":"复用或受控跨设备传输","after":["resource-inventory"],"parallel_branches":[],"acceptance":"经Workbench固定传输配方完成A100权重/源码/Cosmos/环境/Task0与40数据逐文件校验，不重复联网下载。"},
+    {"id":"four-gpu-adapter","title":"B1K-2026四卡正式入口与参数","after":["resource-reuse-or-transfer"],"parallel_branches":[],"acceptance":"既有/api/training、benchmark=b1k2026、device=a100，公开所有锁定训练参数、四rank完整状态及真实能力门槛。"},
+    {"id":"parameter-preview","title":"参数配置及工作台预检","after":["four-gpu-adapter"],"parallel_branches":[],"acceptance":"180/20 Task40、通用N1.7、4×4×8=128、6000步/每2000保存、torchcodec、DDP/workers0、完整科学参数与四UUID通过preview。"},
+    {"id":"multi-rank-acceptance","title":"真实四rank更新和严格恢复","after":["parameter-preview"],"parallel_branches":[],"acceptance":"四真实rank有限梯度/非零更新；step2退出释放资源，同run完整恢复optimizer/scheduler/各rank RNG及cursor，实际继续到step4并校验完整checkpoint。"},
+    {"id":"test-cleanup-preview","title":"工程测试归档与清理预览","after":["multi-rank-acceptance"],"parallel_branches":["test-cleanup-files"],"acceptance":"Workbench归档run001及其确切关联评估的证据，工程测试默认隐藏且不计正式次数；保护入口列出精确回收目标与活动读者，存在读者时保留文件并记录待回收，不打断其他会话。"},
+    {"id":"test-cleanup-files","title":"旧工程产物受保护回收","after":["test-cleanup-preview"],"parallel_branches":["formal-preview","train"],"acceptance":"读者退出、无活跃训练/推理/评估依赖后，经Workbench preview/confirm仅回收run001及其一回合工程评估，保留证据ZIP和可恢复路径；其他实验不动。"},
+    {"id":"formal-preview","title":"首个正式训练预览","after":["test-cleanup-preview"],"parallel_branches":["test-cleanup-files"],"acceptance":"查重run002，严格匹配已验收四rank配方及源码/底座/数据；正式序号1、备注、initiator=agent及v005/train绑定。旧测试未回收不得影响正式计数。"},
+    {"id":"train","title":"V0_0 Task40首个正式训练","after":["formal-preview"],"parallel_branches":["test-cleanup-files"],"acceptance":"经Workbench提交一次并核对真实job；6000 optimizer updates，2000/4000/6000完整checkpoint，保留LeRobot/V2.1作业，禁止新增仿真预算。"},
+    {"id":"archive","title":"正式训练报告","after":["train","test-cleanup-files"],"parallel_branches":[],"acceptance":"核对配置及权重/源码/数据摘要、四rank恢复证据、真实loss/梯度/更新/吞吐、job/checkpoint及清理回执；6000步完整成功后标为正式训练#1。"}
+  ]
+}

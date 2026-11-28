@@ -52,3 +52,5 @@ NaN、无梯度/参数更新、缺少训练状态或OOM时停止问题作业并�
 真实有限loss、预期可训练参数进入optimizer、有非零梯度和权重更新；step2完整存档且进程释放；工作台同run恢复后optimizer/cursor和累计step前进至4；确切step4权重重载并输出Task40原生JSON/可播放MP4。已有实验、权重、结果、其他Benchmark及正在运行作业保留。不开发V2.2，不新建前端。
 
 执行计划：workflow/plan-v001.json。实际请求：configs/training.json、configs/dataset-preview.json。进展：progress.md。所有新训练/评估均填写V0_0简短备注。
+
+2026-11-29接续计划v005：四rank工程作业已真实更新并完成step2保存/退出，正从原完整checkpoint严格恢复。另一会话的git add正在读取run001权重，证据归档和工程分类先完成；文件回收等其退出后经Workbench保护入口执行，与正式训练并行。保留历史run001编号，正式完成计数仍为0，正式#1候选run002；配方、数据、底座、预算不变。

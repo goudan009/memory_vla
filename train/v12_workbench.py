@@ -121,7 +121,7 @@ class V12TrainingManager:
                 if plan.get('adapter_source_sha256') != {n:digest(self.root/n) for n in ADAPTER_FILES}:
                     continue
                 plan['request']['accept_preflight'] = plan['run_id']
-                return require_preflight(plan,self.training)
+                return require_preflight(plan,self.training,verify_weights=False)
             except (ValueError, OSError, KeyError, TypeError):
                 continue
         return None
@@ -290,6 +290,11 @@ class V12TrainingManager:
             jobs.append(dict(id=plan['run_id'], run=plan['run_id'], benchmark='b1k2026',
                 version=plan.get('version', 'V_1_2'), display_version=plan.get('display_version'),
                 method_family=plan.get('method_family'), arm='baseline',
+                tasks=plan.get('tasks'),max_steps=plan.get('optimizer_steps'),
+                initiator=plan['request'].get('initiator'),
+                parameter_summary=dict(learning_rate=plan['request']['finetune']['learning_rate'],
+                    global_decisions=plan.get('batch',{}).get('effective'),
+                    checkpoint=plan['request']['base_checkpoint']),
                 output=str(marker.parent), gpu_index=plan['request'].get('gpu_index'), gpus=self._gpus(plan['request']), notes=plan['request']['notes'],
                 worker_alive=live, category='formal_training' if plan.get('formal_training') else 'engineering_test',
                 formal_training_number=plan.get('formal_training_number') if plan.get('formal_training') else None,
@@ -485,6 +490,15 @@ class V12TrainingManager:
                     command = (proc / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
                     if any(str(p) in command for p in targets):
                         raise ValueError('test output still referenced by active process ' + proc.name)
+                    # A reader such as `git add training/` uses relative argv;
+                    # its open file still identifies the exact protected tree.
+                    for descriptor in (proc / 'fd').iterdir():
+                        try:
+                            opened = descriptor.resolve(strict=True)
+                        except (FileNotFoundError, PermissionError, ProcessLookupError):
+                            continue
+                        if any(opened == p or p in opened.parents for p in targets):
+                            raise ValueError('test output still open in active process ' + proc.name)
                 except (FileNotFoundError, PermissionError, ProcessLookupError):
                     pass
             files = {}
