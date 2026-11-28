@@ -54,4 +54,4 @@
 
 回归：42项相关CPU测试通过；新增清理保护和路由/四卡配置13项通过。共享页面浏览器回归通过；真实8765页面已读到完整N1.7模板，JS无错误。main已推送7451058；保留其他会话的共享前端修改与Git暂存区。长训练后续巡检不超过30分钟。
 
-01:16正式作业巡检：Workbench状态running，optimizer step14/6000，平均普通step约9.4–9.8秒，已观察到有限非零梯度和四rank参数更新；显存各卡44821MiB，GPU3含LeRobot约64177MiB，四卡100%利用率，/nvme3仍余767GiB。尚无训练Loss记录（logging_steps=10，稍后出现）；step1零更新属于LR warmup预期。正式已提交不等于完成，正式完成计数仍0。旧run001 reader PID3199005仍打开checkpoint-4权重，回收preview继续禁止移动。
+01:17正式作业巡检：Workbench状态running，optimizer step20/6000；step20 loss=1.0729（step10=1.0799），grad_norm=0.1795，四rank记录一致的非零参数更新；普通step约9.4–9.8秒。峰值allocated约41.93GiB，显存各卡44821MiB，GPU3含LeRobot约64177MiB，四卡100%利用率，/nvme3仍余767GiB。step1零更新属于LR warmup预期。正式已提交不等于完成，正式完成计数仍0。旧run001 reader PID3199005仍打开checkpoint-4权重，回收preview继续禁止移动。
