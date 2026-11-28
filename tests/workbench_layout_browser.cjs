@@ -31,6 +31,7 @@ async function routeAll(page){
   if(p==='/registry')return r.fulfill({contentType:'text/html',body:evaluation('registry_view.html')});
   if(p==='/workbench_embed.css')return r.fulfill({contentType:'text/css',body:evaluation('workbench_embed.css')});
   if(p==='/benchmarks.js')return script('window.__benchmarkHTML='+JSON.stringify(evaluation('benchmark_workbench.html'))+';\n'+evaluation('benchmark_workbench.js')+'\n'+evaluation('libero_workflow.js'));
+  if(p==='/n17_training.js')return script(evaluation('n17_training.js'));
   if(p==='/training.js')return script('window.__grootTrainingPageHTML='+JSON.stringify(training('dashboard.html'))+';\n'+training('dashboard.js'));
   if(['/checkpoint_notes.js','/agent_experiments.js','/registry_storage.js','/resource_downloads.js','/task40_diagnostics.js'].includes(p))return script(evaluation(p.slice(1)));
   if(p==='/api/checkpoint-notes')return json({notes:{},devices:{a100:{label:'A100',host:'172.28.62.17'},a6000:{label:'RTX 6000 Ada',host:'100.100.2.30'}}});
@@ -165,6 +166,8 @@ async function bounds(page,name,selector){
    await page.locator('#page-tab-registry').click();
    const frame=page.frameLocator('#registry-frame');
    await frame.locator('#resource-browser .storage-entry').first().waitFor({state:'visible'});
+   assert.equal(await frame.locator('#res-rows details[data-directory]').count(),0,'flat resource list');
+   assert.ok(await frame.locator('#res-rows .resource-text-row').count()>0,'text-only resource rows');
    await bounds(page,'resources','#page-registry');
    assert.ok(await frame.locator('header.registry-header').evaluate(e=>e.getBoundingClientRect().height===0),'no repeated resource header');
    assert.equal(await frame.locator('[data-v="res"]').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(40, 95, 198)');
