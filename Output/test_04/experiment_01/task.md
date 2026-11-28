@@ -2,6 +2,20 @@
 
 > 用户于 2026-11-28 确认：V0_0属于V0；仅训练任务40；授权查重分配实验编号。沿用已提交审阅的4步工程方案，其余配置不变，Task0不进入本次训练或闭环。正式训练预算为0。
 
+> 用户于2026-11-28后续授权：全面转向N1.7；同步至A100并通过8765工作台跑通Task40训练流程。正式训练6000步、每2000步保存；有效Batch目标128由Agent按实时A100资源选定，torchcodec；新run沿用V0_0，不覆盖四步run001。此授权取代上文仅针对run001的“正式训练预算为0”，历史记录不改写。
+
+## 后续正式基线训练（2026-11-28授权，计划v002）
+
+- 身份：B1K-2026 / V0 / V0_0，test04 / exp01；经当前本机和A100工作台作业查重，候选新run为`v0_0__test04__exp01__run002`。须在工作台preview再核唯一性；不得续跑或覆盖run001。
+- 仅 Task40 `make_microwave_popcorn`，通用官方GR00T-N1.7-3B重新初始化。训练180条、隔离验证20条沿用既有已审核切分；训练只用训练统计，无技能监督。
+- 官方核心配置：冻结LLM/vision，训练projector/diffusion，无LoRA；AdamW LR1e-4，WD1e-5，cosine，warmup0.05，clip1.0，BF16/TF32，state dropout0.2，seed42，R1Pro相对动作及原horizon。
+- 6000 optimizer steps；每2000步保存完整模型、optimizer、scheduler、各rank RNG及数据游标；严格同run暂停/恢复验收。torchcodec，decode_only_used_frames=true。完整参数见`docs/v1_2/task40-6000-proposal.json`。
+- A100候选4 ranks、目标有效Batch128；microbatch/accumulation按实际显存和训练实现实测锁定。保留GPU3当前LeRobot作业及V2.1暂停作业，只有多卡共存安全且吞吐可接受才提交。
+- 当前启动先决条件：Workbench登记的A100资源recipe、A100上精确N1.7权重/固定源码/Task40切分、兼容训练环境、2026正式多卡训练与各rank完整恢复入口，以及同配置preview通过。缺少资源recipe时遵守统一资源管理，不绕过工作台传输/下载。
+- 终止与验收：6000实际optimizer updates、step2000/4000/6000完整checkpoint可校验；loss/梯度/参数更新有限；真实多rank保存恢复通过；从8765记录job ID和备注。用户未授权新增仿真回合预算，不自动增加评估。
+
+进度与阶段计划：`workflow/plan-v002.json`、`progress.md`。
+
 ## 身份
 
 benchmark=b1k2026；系列V0；具体版本V0_0（API V_0_0）；test04 / exp01 / run001；run_id=v0_0__test04__exp01__run001。

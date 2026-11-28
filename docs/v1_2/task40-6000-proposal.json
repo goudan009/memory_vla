@@ -1,0 +1,153 @@
+{
+  "status": "authorized_to_attempt_preflight_blocked_by_session_network",
+  "submission_ready": false,
+  "created_at": "2026-11-28",
+  "revision_reason": "User delegated selection of a practical batch and rejected the oversized2048 proposal; target effective batch128, subject to real A100 microbatch validation. Workbench preview/start remains mandatory.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "version": "V_0_0",
+  "run_id": null,
+  "identity_policy": "Allocate a duplicate-checked independent run after approval; do not resume or overwrite the four-step run001. No automatic method-version increment.",
+  "notes": "V0_0 / N1.7：Task40基线，Batch128，A100联合训练6000步",
+  "official_reference": {
+    "revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+    "recipe": "getting_started/b1k.md:92-108",
+    "model_config": "examples/b1k/r1pro.py",
+    "effective_batch": 2048,
+    "distinction": "Official model/freezing and optimizer configuration; user delegated a smaller practical effective batch128 instead of the official example2048. User-requested6000 steps and2000-step saves; hardware settings require real A100 validation."
+  },
+  "initialization": {
+    "model": "nvidia/GR00T-N1.7-3B",
+    "role": "generic",
+    "local_reference": "/nvme3/models/GR00T-N1.7-3B",
+    "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "inherit_all_weights": true,
+    "resume_engineering_checkpoint": false,
+    "new_or_reset_modules": [],
+    "lora": false
+  },
+  "data": {
+    "tasks": [40],
+    "task_name": "make_microwave_popcorn",
+    "manifest_reference": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/data_manifest.json",
+    "manifest_sha256": "24d71f4d7ff2a8a5832e95598789a0dbc7f378aacecf6fe5e03c29c46d5217fc",
+    "train_episodes_inclusive": [8000, 8179],
+    "validation_episodes_inclusive": [8180, 8199],
+    "train_episode_count": 180,
+    "validation_episode_count": 20,
+    "statistics": "train_only",
+    "split_is_official_prescription": false,
+    "language": "full_task_description",
+    "skill_supervision": false,
+    "video_backend": "torchcodec",
+    "decode_only_used_frames": true,
+    "shard_size": 1024,
+    "episode_sampling_rate": 0.1,
+    "num_shards_per_epoch": 100000,
+    "dataloader_num_workers_per_rank": 8,
+    "worker_policy": "Official example target; lock after CPU/RAM and exact worker/prefetch cursor recovery validation. Do not claim the existing zero-worker single-rank adapter supports it."
+  },
+  "model": {
+    "tune_llm": false,
+    "tune_visual": false,
+    "tune_projector": true,
+    "tune_diffusion_model": true,
+    "state_dropout_prob": 0.2,
+    "use_relative_action": true,
+    "valid_action_horizon": 16,
+    "padded_action_horizon": 40
+  },
+  "training": {
+    "max_steps": 6000,
+    "save_steps": 2000,
+    "planned_checkpoint_steps": [2000, 4000, 6000],
+    "save_total_limit": 5,
+    "save_only_model": false,
+    "learning_rate": 0.0001,
+    "optim": "adamw_torch",
+    "weight_decay": 0.00001,
+    "lr_scheduler_type": "cosine",
+    "warmup_ratio": 0.05,
+    "derived_warmup_steps": 300,
+    "max_grad_norm": 1.0,
+    "bf16": true,
+    "tf32": true,
+    "fp16": false,
+    "seed": 42,
+    "logging_steps": 10,
+    "eval_strategy": "no",
+    "use_wandb": false,
+    "effective_batch": 128,
+    "total_sample_draws_at_completion": 768000,
+    "gradient_checkpointing": true,
+    "gradient_checkpointing_is_hardware_adaptation": true
+  },
+  "hardware_proposal": {
+    "device": "a100",
+    "declared_gpus": "4 x A100 80GB",
+    "live_gpu_count_verified": false,
+    "preferred_world_size": 4,
+    "preferred_microbatch_per_rank": 8,
+    "preferred_gradient_accumulation_steps": 4,
+    "native_global_batch_size_before_accumulation": 32,
+    "batch_equation": "4 * 8 * 4 = 128",
+    "distributed_backend": "Official DeepSpeed ZeRO-2",
+    "fallback_same_effective_batch": {"world_size": 4, "microbatch_per_rank": 4, "gradient_accumulation_steps": 8, "native_global_batch_size": 16},
+    "co_residency": "One multi-rank training job; share GPUs with existing jobs only after measured peak-memory and throughput checks. Preserve existing jobs.",
+    "remote_paths": "Resolve from registered A100 resources; local reference paths are not assumed to exist remotely."
+  },
+  "verification": {
+    "local_decoder": {
+      "status": "passed_cpu_decode_only",
+      "torchcodec_version": "0.4.0",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-001.mp4",
+      "frame_indices": [0, 1, 2],
+      "tensor_shape": [3, 3, 480, 480],
+      "dtype": "torch.uint8",
+      "a100_verified": false
+    },
+    "network": {
+      "checked_at": "2026-11-28T23:40:00+08:00",
+      "workbench": "127.0.0.1:8765",
+      "workbench_status": "reachable; services and GET endpoints responded",
+      "a100_ssh": "172.28.62.17:22",
+      "a100_status": "SSH reachable; hostname gpuserver",
+      "live_a100_gpus": [
+        {"index": 0, "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70", "used_mib": 35, "total_mib": 81920, "utilization_percent": 0},
+        {"index": 1, "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936", "used_mib": 32, "total_mib": 81920, "utilization_percent": 0},
+        {"index": 2, "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b", "used_mib": 32, "total_mib": 81920, "utilization_percent": 0},
+        {"index": 3, "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82", "used_mib": 19391, "total_mib": 81920, "utilization_percent": 98}
+      ],
+      "existing_gpu3_process": "PID1425459 user2025201288DYD LeRobot pi05 training; preserve and do not stop",
+      "v2_1_job": "v2_1__test02__exp01__run003 remains paused at step5000 per workbench; preserve",
+      "local_2026_workbench": {"formal_training_available": false, "engineering_training_verified": true, "registered_version_launch_ready": false},
+      "a100_workbench": "Legacy A100 options expose N1.6 V2.1 workflow, not an N1.7/B1K-2026 formal-training route",
+      "a100_official_source": {"path": "/nvme3/projects/GR00T/Isaac-GR00T", "module_present": "gr00t/model/gr00t_n1d7", "revision": "7b304f95b95790490b79bd263ba57015c3c12dfd", "required_revision": "ace36d935b376fbf25cd56371e23877b95407c40", "matches_required_revision": false},
+      "a100_model": "GR00T-N1.7-3B absent; only GR00T-N1.6-3B and GR00T-N1.6-BEHAVIOR1k found under the registered A100 model root",
+      "a100_task40_processed_split": "4090 manifest path absent on A100; raw B1K-2026 exists at /nvme3/data_wyh/b1k2026 and must be registered/prepared into the Task40 180/20 split",
+      "a100_environment": "workbench reports /nvme3/projects/memory_vla/envs/n1d6-p0 (N1.6 environment); no N1.7 torchcodec env verified",
+      "workbench_resource_download_recipes": [],
+      "result": "Network access works now. A100 and 8765 are reachable, but current resources and B1K-2026 formal multi-rank route do not yet satisfy launch prerequisites."
+    },
+    "remaining": [
+      "Register/prepare official Task40 B1K-2026 180/20 split and its manifest on A100; existing 4090 manifest paths are not present there",
+      "Provision pinned GR00T-N1.7 upstream revision and generic N1.7 base via approved Workbench resource recipe; current A100 source is unpinned revision7b304 and the N1.7 weights are absent. Workbench download recipes currently empty",
+      "Provide compatible N1.7 torchcodec environment on A100; current configured environment is N1.6 and not verified for N1.7/torchcodec",
+      "B1K-2026 workbench formal multi-rank dispatch and rank-aware full-state recovery; existing adapter is local single-GPU, zero-worker, at most 100 engineering steps",
+      "Real matching forward/backward, optimizer membership and updates, multi-rank save/reload and strict resume validation",
+      "Duplicate-checked identity and a matching Workbench preview response before start; do not interfere with GPU3 LeRobot job or paused V2.1 work"
+    ]
+  },
+  "workflow": {
+    "mainline": ["approval", "resources", "adapter", "acceptance", "preview", "train", "archive"],
+    "nodes": [
+      {"id": "approval", "after": [], "parallel_branches": [], "acceptance": "User confirms this proposal; allocate an independent identity and save the experiment task/plan without changing prior run001."},
+      {"id": "resources", "after": ["approval"], "parallel_branches": [], "acceptance": "Live A100 capacity, paths, exact base/data/source and decoder verified through the existing workbench/resource routes."},
+      {"id": "adapter", "after": ["resources"], "parallel_branches": [], "acceptance": "Existing B1K-2026 workbench routes support authorized formal multi-rank training and explicit torchcodec; preserve old jobs and other benchmarks."},
+      {"id": "acceptance", "after": ["adapter"], "parallel_branches": [], "acceptance": "Matching real batch/update and full-state multi-rank save/resume pass; lock measured microbatch/accumulation with effective batch128 and validate worker/prefetch cursor semantics."},
+      {"id": "preview", "after": ["acceptance"], "parallel_branches": [], "acceptance": "Existing workbench preview passes with final identity, notes, initiator=agent, real latest agent_plan and 6000/2000 budget; resource recheck passes."},
+      {"id": "train", "after": ["preview"], "parallel_branches": [], "acceptance": "Submit once; record real job/ranks/output. Complete 6000 optimizer steps; keep full checkpoints at2000/4000/6000 and scheduler horizon6000; preserve existing work."},
+      {"id": "archive", "after": ["train"], "parallel_branches": [], "acceptance": "Archive actual parameters, state/hash, loss/LR/gradient/update/throughput/memory and training report. No new simulation-evaluation budget implied by this proposal."}
+    ]
+  }
+}
