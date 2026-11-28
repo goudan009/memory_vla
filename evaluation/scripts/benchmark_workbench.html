@@ -71,15 +71,8 @@ body[data-benchmark="libero"] #bench-results .page-intro,body[data-benchmark="li
 </div>
 <div id="n17-workspace" hidden>
  <section id="n17-training" hidden>
-  <div class="detail-heading"><h2>B1K-2026 · V0_0 / N1.7 训练</h2><span class="bench-status" id="n17-training-capability">读取实际能力…</span></div>
-  <div class="bench-body"><label>设备<select id="n17-training-device"><option value="a100">A100 · 四卡训练</option><option value="local">4090 · 历史工程测试</option></select></label><button type="button" id="n17-training-refresh">刷新</button><button type="button" id="n17-to-results">查看评估结果</button>
-   <details><summary>训练参数与工作台预览</summary><form id="n17-training-form" class="bench-form">
-    <label class="bench-wide">完整训练请求（所有原生参数显式填写）<textarea id="n17-training-request" rows="24" spellcheck="false" style="width:100%;font-family:monospace"></textarea></label>
-    <div class="bench-wide bench-actions"><button type="button" id="n17-training-preview">检查配置</button><button type="submit" id="n17-training-start" disabled>启动训练</button><span id="n17-training-message" role="status"></span></div>
-    <pre id="n17-training-preview-result" class="bench-wide bench-configuration"></pre>
-   </form></details>
-   <div class="bench-layout"><div id="n17-training-jobs" class="bench-jobs"></div><div id="n17-training-detail">请选择训练记录。</div></div>
-  </div>
+  <div class="detail-heading"><h2>N1.7 · B1K-2026 训练</h2><button type="button" id="n17-training-refresh">刷新记录</button></div>
+  <div class="bench-body"><p id="n17-training-capability" role="status">读取训练能力与验收状态…</p><div class="bench-layout"><div id="n17-training-jobs" class="bench-job-list"></div><div id="n17-training-detail" style="min-width:0">选择训练查看进度、Loss、配置和日志。</div></div><button type="button" id="n17-to-results">查看评估结果</button></div>
  </section>
 
 </div>

@@ -163,15 +163,15 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   function route(nextPage){
     if(page!==nextPage)hideAnnotation();
     page=nextPage;
-    el('n17-workspace').hidden=benchmark!=='b1k2026'||page!=='training';
-    el('n17-training').hidden=benchmark!=='b1k2026'||page!=='training';
+    el('n17-workspace').hidden=true;
+    el('n17-training').hidden=true;
     if(benchmark==='b1k2026'&&page!=='results')el('video-player').pause();
     if(page==='registry'){
       workspace.hidden=true;checks.hidden=true;resultSwitch.hidden=true;return false;
     }
     if(benchmark==='b1k2026'){
       workspace.hidden=true;checks.hidden=true;resultSwitch.hidden=true;
-      for(const name of ['training','launch','results'])el('page-'+name).hidden=!(name===page && ['launch','results'].includes(page));
+      for(const name of ['training','launch','results'])el('page-'+name).hidden=name!==page;
       el('service-overview').hidden=false;el('gpu-overview').hidden=false;
       stopPreview();
       if(page==='launch'){
@@ -184,7 +184,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         updateLaunchForm();
       }
       if(page==='results'){el('result-compare-panel').open=false;renderNativeResults();void refreshNative();}
-      return page!=='launch';
+      return page==='results';
     }
     for(const option of el('launch-kind').options)option.hidden=option.disabled=option.value==='n17';
     if(el('launch-kind').value==='n17')el('launch-kind').value='new';
@@ -223,7 +223,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     document.body.dataset.benchmark=benchmark;
     const url=new URL(location.href);url.searchParams.set('benchmark',benchmark);history.replaceState(null,'',url);
     if(benchmark==='b1k2026'){
-      el('benchmark-capability').textContent='N1.7 推理与原生评估已接入；训练尚未验收';
+      el('benchmark-capability').textContent='N1.7 原生训练记录与评估已接入；正式训练能力以接口为准';
       el('benchmark-choice').title=el('benchmark-capability').textContent;
       el('benchmark-description').textContent='';
       document.querySelector('.page-foot').textContent='GR00T N1.7 · B1K-2026';
