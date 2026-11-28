@@ -52,4 +52,6 @@
 | V0_0 Task40首个正式训练 | 已提交 · 初始化中 | job v0_0__test04__exp01__run002，torchrun PID3207921；receipt outputs/workbench_agent_bindings/v0_0__test04__exp01__run002.json= submitted。A100输出training/b1k2026/run002全名；源码快照86967ed3a88ae4140b87d59044528430afe1414b45d055586d2267668fb1ae79，recipe8c1fa4e1c57ea76af4537ffc1c54df6fef477ff5c020602a3ebb91ce526b0add。6000步、每2000保存、4×4×8=128；从通用官方权重独立初始化，不继承工程step4。正式完成计数0 |
 | 正式训练报告 | 待开始 | 尚未完成6000步，不标记正式训练#1已完成；未追加仿真预算 |
 
-回归：42项相关CPU测试通过；新增清理保护和路由/四卡配置13项通过。共享页面浏览器回归通过；真实8765页面已读到完整N1.7模板，JS无错误。main已推送8b4173c；保留其他会话的共享前端修改与Git暂存区。下一次初始化/实际更新检查不超过1分钟，长训练后续巡检不超过30分钟。
+回归：42项相关CPU测试通过；新增清理保护和路由/四卡配置13项通过。共享页面浏览器回归通过；真实8765页面已读到完整N1.7模板，JS无错误。main已推送7451058；保留其他会话的共享前端修改与Git暂存区。长训练后续巡检不超过30分钟。
+
+01:16正式作业巡检：Workbench状态running，optimizer step14/6000，平均普通step约9.4–9.8秒，已观察到有限非零梯度和四rank参数更新；显存各卡44821MiB，GPU3含LeRobot约64177MiB，四卡100%利用率，/nvme3仍余767GiB。尚无训练Loss记录（logging_steps=10，稍后出现）；step1零更新属于LR warmup预期。正式已提交不等于完成，正式完成计数仍0。旧run001 reader PID3199005仍打开checkpoint-4权重，回收preview继续禁止移动。
