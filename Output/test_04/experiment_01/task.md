@@ -16,6 +16,15 @@
 
 进度与阶段计划：`workflow/plan-v002.json`、`progress.md`。
 
+## 用户后续修订（2026-11-29，计划v003）
+
+接续工程计划见`workflow/plan-v004.json`：使用固定上游支持的四rank DDP（显式`use_ddp=true`，区别于官方示例默认ZeRO2），不改变冻结范围、优化器或有效Batch；workers0保证各rank游标可严格恢复，官方示例workers8尚未认证。短测保持6000步scheduler和2000步定期保存，在step2暂停、恢复至step4提前结束；工程短测不计正式次数。旧run001归档后仍保留其历史ID，正式#1使用查重后的run002。
+
+- 资源策略先查4090/A100/A6000的已登记资源；如果另一台已有与锁定revision/manifest和摘要完全匹配的副本，不重复联网下载，优先从Workbench走可审计的受控传输并在目标机逐文件校验。
+- 正式训练入口改为同一B1K-2026 Workbench链路的4×A100 torchrun；显式暴露四卡、每卡microbatch、accumulation/global batch口径、effective batch、workers、冻结、optimizer/LR/WD/scheduler/warmup/clip、BF16/TF32、梯度检查点、torchcodec/used-frame、shard采样、max/save steps、总步数及完整恢复等配置。科学值仍按上文已锁定方案；不改变官方算法。
+- 既有run001及一回合结果是工程测试，不计入正式训练次数；正式训练成功验收后记为**正式训练#1**。用户要求清理先前测试；必须先用Workbench新增的精确预览/确认保护入口列出目标与依赖，再仅清理本V0_0 Task40工程训练及其关联工程评估。清理前保留审计回执；V2.1和其他Benchmark不动。正式run身份在清理后的duplicate-check中确定，不能预先复用占用ID。
+- 新计划：`workflow/plan-v003.json`。计划v002及run001历史配置/结果仅作原始证据，不覆盖改写。
+
 ## 身份
 
 benchmark=b1k2026；系列V0；具体版本V0_0（API V_0_0）；test04 / exp01 / run001；run_id=v0_0__test04__exp01__run001。

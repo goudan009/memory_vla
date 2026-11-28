@@ -26,6 +26,7 @@ import vlm_diagnosis
 import experiment_registry
 from registry_storage import StorageService, clean_path
 from resource_downloads import DownloadService
+from resource_transfers import TransferService
 import b1k_metrics
 import task_stage_diagnostics
 import vlm_stage_diagnosis
@@ -304,7 +305,12 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('未知评估设备')
         return self.evaluation_devices[device]
 
-    def _training_for(self, device='a100'):
+    def _training_for(self, device='a100', benchmark=None):
+        if benchmark == 'b1k2026' and device == 'a100':
+            manager = getattr(self, 'b1k2026_training', None)
+            if manager is None:
+                raise ValueError('A100 B1K-2026 training configuration is missing')
+            return manager
         if self.training_devices is None:
             if device != 'a100':
                 raise ValueError('训练设备未配置')
@@ -405,6 +411,10 @@ class Handler(BaseHTTPRequestHandler):
         project = EVALUATION_ROOT.parent
         return DownloadService(project, load_workbench_devices(project))
 
+    def _transfers(self):
+        project = EVALUATION_ROOT.parent
+        return TransferService(project, load_workbench_devices(project))
+
     def _download_request(self):
         origin = self.headers.get('Origin')
         if origin and urlparse(origin).netloc != self.headers.get('Host'):
@@ -415,7 +425,8 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(length))
         if not isinstance(payload, dict) or payload.get('action') not in ('preview','start'):
             raise ValueError('请选择下载预检或启动')
-        return self._downloads().request(payload['action'], payload.get('recipe_id'), payload.get('expected_job_id'))
+        service = self._transfers() if urlparse(self.path).path.endswith('/transfers') else self._downloads()
+        return service.request(payload['action'], payload.get('recipe_id'), payload.get('expected_job_id'))
 
     def _registry_data(self, force=False):
         data = dict(experiment_registry.cached(force=force))
@@ -552,7 +563,7 @@ class Handler(BaseHTTPRequestHandler):
             binding = self._agent_training_binding(request) if route in ('/api/training/preview','/api/training/start') else None
             if route.startswith('/api/training/'):
                 device = request.pop('device', 'a100')
-                manager = self._training_for(device)
+                manager = self._training_for(device, request.get('benchmark'))
             elif route.startswith('/api/launch/'):
                 device=request.pop('device','local')
                 manager=self._evaluation_for(device,request.get('run') or request.get('resume_from'))
@@ -562,6 +573,8 @@ class Handler(BaseHTTPRequestHandler):
                     if device not in self.inference_devices: raise ValueError('未知推理设备')
                     manager=self.inference_devices[device]
             action = route.rsplit('/', 1)[-1]
+            if route.startswith('/api/training/') and action not in ('preview','start'):
+                request.pop('benchmark',None)
             operation = {'preview': 'prepare', 'start': 'start', 'sync': 'sync', 'stop': 'stop', 'dataset': 'prepare_dataset',
                          'pause':'pause','delete':'delete','finish':'finish','restore-stop':'stop_restore','cancel':'cancel','resume':'resume',
                          'checkpoint-delete':'delete_checkpoint'}[action]
@@ -880,7 +893,7 @@ class Handler(BaseHTTPRequestHandler):
         if route in ('/api/vlm/stages/review', '/api/vlm/stages/batch', '/api/vlm/stages/diagnose'):
             self._stage_review()
             return
-        if route == '/api/resources/downloads':
+        if route in ('/api/resources/downloads', '/api/resources/transfers'):
             try:
                 self._json(self._download_request())
             except (ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
@@ -1244,13 +1257,14 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if route == '/api/resources/downloads':
+        if route in ('/api/resources/downloads', '/api/resources/transfers'):
             query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
             try:
                 action = query.get('action','options')
                 if action not in ('options','status'):
                     raise ValueError('GET 仅支持查询')
-                self._json(self._downloads().request(action,query.get('recipe_id')))
+                service = self._transfers() if route.endswith('/transfers') else self._downloads()
+                self._json(service.request(action,query.get('recipe_id')))
             except (ValueError,OSError,subprocess.SubprocessError,KeyError) as error:
                 self._json({'error':str(error)},400)
             return
@@ -1394,7 +1408,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 action = route.rsplit('/', 1)[-1]
                 query = {k: v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
-                manager=self._training_for(query.pop('device','a100'))
+                manager=self._training_for(query.pop('device','a100'),query.pop('benchmark',None))
                 if action == 'options': value = manager.options()
                 elif action == 'jobs': value = manager.snapshot()
                 elif action == 'detail': value = manager.detail(query)
@@ -1579,6 +1593,9 @@ def main() -> int:
     Handler.training_devices={'a100':Handler.training_manager}
     from v12_workbench import V12TrainingManager
     Handler.training_devices['local'] = V12TrainingManager(EVALUATION_ROOT.parent)
+    if devices.get('a100',{}).get('b1k2026'):
+        from v12_remote_workbench import V12RemoteTrainingManager
+        Handler.b1k2026_training = V12RemoteTrainingManager(EVALUATION_ROOT.parent,devices['a100'])
     for key,device in devices.items():
         if key != 'a100':
             Handler.training_devices[key]=TrainingManager(EVALUATION_ROOT.parent,device['host'],key,device)

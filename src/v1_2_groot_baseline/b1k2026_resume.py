@@ -1,6 +1,6 @@
 """Explicit cursor recovery around the pinned native shard/processor pipeline.
 
-Only the single-process, zero-worker engineering configuration is supported.
+Rank-local, zero-worker cursors support native DDP without worker prefetch.
 Native background preprocessing shares global RNG with training; synchronous,
 seeded shard preparation isolates augmentation RNG and permits exact replay.
 """
@@ -33,8 +33,6 @@ def resumable_type(native_type):
     class CursorMixture(native_type):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
-            if self.world_size != 1:
-                raise ValueError('B1K-2026 strict cursor currently requires single GPU')
             self.cursor = dict(epoch=0, shard=0, offset=0, samples=0, order=None)
             self.cursor_rng = np.random.default_rng(self.seed)
             self._cursor_shard = None
@@ -75,7 +73,10 @@ def resumable_type(native_type):
                     continue
                 dataset_index, shard_index = map(int, schedule[self.cursor['shard']])
                 if self._cursor_shard is None:
-                    token = json.dumps([self.seed, self.epoch, self.cursor['shard'], dataset_index, shard_index])
+                    values = [self.seed, self.epoch, self.cursor['shard'], dataset_index, shard_index]
+                    if self.world_size > 1:
+                        values.append(self.rank)
+                    token = json.dumps(values)
                     seed = int(hashlib.sha256(token.encode()).hexdigest()[:8], 16)
                     with preprocessing_rng(seed):
                         self._cursor_shard = self.datasets[dataset_index].get_shard(shard_index)

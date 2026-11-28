@@ -127,3 +127,6 @@ references/upstream/
 
 # Local resource download environments and target paths
 /configs/workbench_downloads.json
+/configs/workbench_transfers.json
+# Transfer inventories describe installed machine resources, not source assets.
+/docs/v1_2/downloads/a100-*-inventory.json

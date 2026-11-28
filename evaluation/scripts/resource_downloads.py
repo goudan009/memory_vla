@@ -226,6 +226,16 @@ class DownloadService:
         if action not in ('status','preview','start') or not isinstance(recipe_id,str) or recipe_id not in recipes:
             raise ValueError('请选择登记的下载配方')
         recipe=recipes[recipe_id]
+        if action in ('preview', 'start'):
+            # A registered identical cross-machine source takes precedence over
+            # another network download. Source existence alone is insufficient:
+            # the same complete manifest must verify on its configured machine.
+            from resource_transfers import TransferService
+            transfers = TransferService(self.project, self.devices)
+            for candidate in transfers.recipes().values():
+                if candidate['files'] == recipe['files'] and candidate.get('revision') == recipe['revision']:
+                    transfers.rpc(candidate['source_host'], candidate, 'source')
+                    raise ValueError('相同资源已在 ' + candidate['source_host'] + ' 校验，禁止重复下载；使用 transfer recipe ' + candidate['id'])
         source=Path(__file__).read_text()
         host=recipe['host']
         if host=='4090':

@@ -42,9 +42,10 @@ def parser_for_cli():
             ap.add_argument("--token", required=True)
         if action == "trash":
             ap.add_argument("--confirm", action="store_true", required=True)
-    for action in ("download-options","download-status","download-preview","download-start"):
+    for action in ("download-options","download-status","download-preview","download-start",
+                   "transfer-options","transfer-status","transfer-preview","transfer-start"):
         ap = actions.add_parser(action)
-        if action != "download-options":
+        if not action.endswith('-options'):
             ap.add_argument("recipe_id")
     serve = commands.add_parser("serve", help="从项目启动工作台服务")
     serve.add_argument("--repo", type=Path, default=Path.cwd(), help="MemoryVLA 仓库根目录")
@@ -130,9 +131,9 @@ def task_request(args, base_url):
 
 
 def resource_request(args, base_url):
-    if args.action.startswith("download-"):
-        action = args.action.removeprefix("download-")
-        path = "/api/resources/downloads"
+    if args.action.startswith(("download-", "transfer-")):
+        kind, action = args.action.split('-', 1)
+        path = "/api/resources/" + ("transfers" if kind == "transfer" else "downloads")
         payload = {"action":action}
         if action != "options":
             payload["recipe_id"] = args.recipe_id

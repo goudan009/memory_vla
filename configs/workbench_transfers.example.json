@@ -1,0 +1,14 @@
+{
+  "recipes": [
+    {
+      "id": "n17-controller-to-a100",
+      "kind": "weights",
+      "source_host": "4090",
+      "source": "/nvme3/models/GR00T-N1.7-3B",
+      "target_host": "A100",
+      "target": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "manifest": "docs/v1_2/downloads/manifest.json",
+      "resource": "n17"
+    }
+  ]
+}

@@ -269,7 +269,7 @@ def inspect_training_checkpoint(checkpoint):
     identity = read(checkpoint / 'b1k2026_training.json')
     if (identity.get('version') != B1K2026_VERSION or identity.get('benchmark') != 'b1k2026'
             or identity.get('complete') is not True or identity.get('parameter_update_verified') is not True
-            or not re.fullmatch(r'v0_0__test\d{2}__exp\d{2}__run(?!0{3,}$)[0-9]{3,}', identity.get('run_id', ''))
+            or not re.fullmatch(r'v0_0__test\d{2}__exp\d{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', identity.get('run_id', ''))
             or type(identity.get('optimizer_step')) is not int or identity['optimizer_step'] < 1
             or identity.get('source_revision') != FORK_REVISION):
         raise ValueError('incomplete or inconsistent self-trained checkpoint identity')
@@ -278,7 +278,14 @@ def inspect_training_checkpoint(checkpoint):
     inspect_checkpoint(checkpoint, role='trained_2026')
     if checkpoint_digest(checkpoint) != identity.get('checkpoint_sha256'):
         raise ValueError('self-trained checkpoint hash mismatch')
-    for name in TRAINING_STATE_FILES:
+    world = identity.get('world_size', 1)
+    if world not in (1,4):
+        raise ValueError('unsupported training checkpoint world size')
+    states = (TRAINING_STATE_FILES if world == 1 else
+        ['optimizer.pt','scheduler.pt','trainer_state.json'] +
+        [f'{stem}{rank}{ext}' for rank in range(world)
+         for stem,ext in [('rng_state_','.pth'),('dataset_state_rank','.json')]])
+    for name in states:
         if file_sha256(checkpoint / name) != identity.get('training_state_sha256', {}).get(name):
             raise ValueError('training state hash mismatch: ' + name)
     if read(checkpoint / 'trainer_state.json')['global_step'] != identity['optimizer_step']:

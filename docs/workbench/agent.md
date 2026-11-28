@@ -66,6 +66,8 @@ V_2_1 训练指标在工作台查询时转换为共享展示字段：Loss 沿用
 
 ### V0_0 / N1.7 / B1K-2026 原生链路
 
+A100 的2026训练显式使用 `benchmark=b1k2026`；GET参数与POST请求均携带该字段，`device=a100`。不带benchmark的历史入口仍保持原路由。代码通过同一`/api/training/sync`同步到独立`deployments/b1k2026_live`，启动时冻结源码快照；严格恢复沿用该快照。完整四卡参数样例见`configs/b1k2026_task40_four_gpu.example.json`：原生`global_batch_size`为累积前跨卡Batch，16×8=128，即4卡×microbatch4×accum8；torchcodec、workers0精确游标、上游支持的DDP均显式记录，区别于官方示例默认ZeRO2/workers8。工程短测保留6000步scheduler，仅在step4提前结束并验证step2暂停恢复。只有真实四rank证据通过后才开放匹配参数的正式入口。
+
 工作台 Benchmark 下拉框默认选择 **BEHAVIOR-1K 2026**；**BEHAVIOR-1K 2025 · 历史** 单独查看旧记录。可用 `/?benchmark=b1k2026` 或 `/?benchmark=b1k` 直接进入对应视图。2026「结果分析」直接展示原生回合指标和内嵌视频，默认显示有效回合与运行中作业；启动失败记录在「全部作业」中查看。自动刷新保留正在播放的视频及播放位置。2026工程训练验收状态以本机 `/api/training/options?device=local` 的 `engineering_training_verified` 及原始证据为准；正式训练仍关闭，不复用2025训练入口。
 
 当前本机 8765 的 `/api/launch/options?device=local` 提供 `model_versions.V_0_0`，系列V0、具体版本V0_0；历史输入 `V_1_2` 保留兼容映射，历史作业身份和路径不变。该路由自行管理本机 N1.7 策略服务和独立 B1K-2026 evaluator，使用原生 WebSocket、单环境单回合、temporal ensemble、RTC off。官方权重仍只允许 `turning_on_radio`；自训练 `make_microwave_popcorn` 仅按实际验收的checkpoint白名单和工程作用域开放。读取 `capabilities`、`checkpoint_whitelist` 和任务的 `model_roles`，不得把radio权重用于Task40。先读 [最新迁移计划](../v1_2/n17-baseline.md) 和当前 workflow，不复用 2025 ZMQ 参数或训练候选。
@@ -74,11 +76,11 @@ V_2_1 训练指标在工作台查询时转换为共享展示字段：Loss 沿用
 
 必须核对 `language_mode`：`task_description` 会验证本地 Task0 原文，并通过本仓库 adapter 显式交给官方 wrapper，preview/job/runner 保存文本与元数据 SHA256；`official_default`（API 兼容默认值）保留上游的 `pick up the object and place it on the table`，用于原样服务复现。工作台表单默认选择任务原文。两种输入配置分别报告，不混为一个成功率。固定上游不作修改。
 
-仍按同配置 preview → start → jobs 核对真实作业。工作台作业卡提供 `native_metrics`、`language`、`notes`、原生 JSON/MP4 和实际启动元数据；原生产物通过 `/api/launch/artifact` 的 GET 读取，不生成假的旧 `results.json`。正式训练能力仍关闭；本入口通过不代表所有任务、训练或模型成功率已验收。
+仍按同配置 preview → start → jobs 核对真实作业。工作台作业卡提供 `native_metrics`、`language`、`notes`、原生 JSON/MP4 和实际启动元数据；原生产物通过 `/api/launch/artifact` 的 GET 读取，不生成假的旧 `results.json`。正式训练须走同一 `/api/training` 公共入口的 A100 四卡配置；在真实四rank更新、完整保存及严格恢复验收通过前，V0_0 `launch_ready` 与正式训练开关保持关闭。本入口通过不代表所有任务、训练或模型成功率已验收。
 
 2026 结果页读取 `GET /api/launch/jobs?benchmark=b1k2026`，仅返回本机原生 2026 作业，不等待无关的旧远端设备。旧 `/api/results` 保持读取历史 `results.json`。回合正常完成只标为「回合完成」，任务成功与终态 Q-score 分别按原生指标展示。
 
-本次工程训练使用现有 `/api/training` 的 `device=local` 入口，规范ID `v0_0__test04__exp01__run001`，显式 `engineering_only=true`；请求和Agent计划绑定见[实验任务书](../../Output/test_04/experiment_01/task.md)。训练、完整断点恢复仍走同配置preview/start及 `/api/training/resume`，恢复保留原run。已存在该run时先读jobs/detail，不重复启动。终态可从 `/api/training/evidence?device=local&run=实际run_id` 导出证据ZIP。四步工程验收不开放正式训练；累计预算、科学配置或独立初始化的变更仍遵循Skill。
+Task40 正式基线训练仍使用规范身份和 Agent 计划绑定，并记录 `training_category=formal_training`、`formal_training_number=1`；此前工程测试不计入正式训练次数。A100 四卡请求须显式给出四个GPU索引、microbatch、梯度累积与有效Batch等式，以及模型底座、数据manifest、torchcodec、冻结模块、LR/优化器、WD、scheduler/warmup、梯度裁剪、BF16/TF32、seed、训练/保存步数、shard采样和checkpoint完整性选项。固定研究方案见[实验任务书](../../Output/test_04/experiment_01/task.md)与最新版计划；用户批准值外的硬件参数不得作为默认值隐藏。工程预检独立标为 `engineering_test`，正式训练前只可经有预览/确认和审计回执的 Workbench 删除入口清理，不直接删除目录。训练和严格恢复仍走同配置 preview/start/resume；恢复沿用原run。
 
 以训练请求为例，`REQUEST_JSON` 是按当前任务填写的 JSON 文件，包含 `device`。推理和评估使用表中的接口前缀。
 

@@ -13,6 +13,7 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import uuid
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
@@ -27,10 +28,12 @@ FINETUNE_REQUIRED = {'tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusio
     'state_dropout_prob', 'global_batch_size', 'gradient_accumulation_steps', 'dataloader_num_workers',
     'learning_rate', 'weight_decay', 'warmup_ratio', 'max_steps', 'save_steps',
     'shard_size', 'episode_sampling_rate', 'num_shards_per_epoch'}
+NATIVE_TRAINING_FIELDS = {'optim','lr_scheduler_type','max_grad_norm','bf16','tf32','fp16','use_ddp',
+                        'logging_steps','save_total_limit','save_only_model','eval_strategy'}
 ADAPTER_FILES = ('scripts/train_v12_b1k2026.py',
     'src/v1_2_groot_baseline/b1k2026_resume.py',
     'src/v1_2_groot_baseline/b1k2026_training_data.py',
-    'src/v1_2_groot_baseline/contracts.py')
+    'src/v1_2_groot_baseline/contracts.py', 'train/v12_training_config.py')
 
 
 def atomic(path, value):
@@ -56,7 +59,7 @@ def process_token(pid):
 
 
 class V12TrainingManager:
-    def __init__(self, root):
+    def __init__(self, root, device=None):
         self.root = Path(root).resolve()
         self.device_id, self.host, self.label = 'local', '127.0.0.1', '4090 · B1K-2026'
         self.training = self.root / 'training/b1k2026'
@@ -64,19 +67,64 @@ class V12TrainingManager:
         self.upstream = Path(os.environ.get('V12_GROOT_ROOT', '/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9'))
         self.lock = threading.Lock()
         self.processes = {}
+        self.device = device or {}
+        if device:
+            self.device_id, self.label = device['device_id'], device['label']
+            self.training = Path(device['training'])
+            self.python, self.upstream = Path(device['python']), Path(device['upstream'])
+
+    def _gpus(self, request):
+        return request.get('gpus', [request.get('gpu_index')])
+
+    def _capacity(self, request):
+        gpus = self._gpus(request)
+        rows = [g for g in gpu_info() if g['index'] in gpus]
+        if len(rows) != len(gpus) or any(g['total_mb'] - g['used_mb'] < request['minimum_free_mib'] for g in rows):
+            raise ValueError('selected GPU capacity unavailable; existing jobs retained')
+        return rows
 
     def options(self):
         verified = verified_engineering_run(self.root, self.upstream, self.python)
-        return dict(device_id='local', device_label=self.label, benchmark='b1k2026',
-            model_versions={}, registered_model_versions={B1K2026_VERSION: MODEL_VERSIONS[B1K2026_VERSION]},
+        preflight = self.accepted_preflight() if self.device else None
+        versions = {B1K2026_VERSION:dict(MODEL_VERSIONS[B1K2026_VERSION],launch_ready=bool(preflight))}
+        datasets = [dict(path='/nvme3/datasets/b1k2026-task0-task40',tasks=[0,40],ready=False,
+                         reason='需显式 split、语言选择和独立 train-only statistics')]
+        manifest = Path(self.device.get('dataset_manifest','/nonexistent'))
+        if manifest.is_file():
+            data=json.loads(manifest.read_text())
+            datasets=[dict(path=data['views']['train']['path'],data_manifest=str(manifest),
+                           tasks=data['views']['train']['tasks'],ready=True,
+                           train_episodes=len(data['views']['train']['episodes']),
+                           validation_episodes=len(data['views']['validation']['episodes']))]
+        return dict(device_id=self.device_id, device_label=self.label, benchmark='b1k2026',
+            model_versions=versions if preflight else {}, registered_model_versions=versions,
             version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION, method_family=B1K2026_FAMILY,
-            formal_training_available=False, engineering_training_verified=bool(verified),
+            formal_training_available=bool(preflight), engineering_training_verified=bool(verified),
+            accepted_preflight=preflight,
             verified_engineering_run=verified['run_id'] if verified else None,
-            reason=('Task40 四步工程训练、严格恢复及自训练闭环已验收；正式训练未开放' if verified else
+            reason=('四A100严格恢复已验收；仅开放匹配配方的Task40正式训练' if preflight else
+                    'Task40 四步工程训练、严格恢复及自训练闭环已验收；四卡正式训练待验收' if verified else
                     '工程训练、保存重载、严格恢复及自训练闭环尚待真实验收；仅接受显式 engineering 请求'),
             python_path=str(self.python), upstream=str(self.upstream), gpus=gpu_info(),
-            datasets=[dict(path='/nvme3/datasets/b1k2026-task0-task40', tasks=[0,40],
-                           ready=False, reason='需显式 split、语言选择和独立 train-only statistics')])
+            datasets=datasets,
+            four_gpu_implementation=bool(self.device), formal_training_count=sum(
+                1 for j in self.snapshot()['jobs'] if j.get('category') == 'formal_training' and j['state'] == 'complete'),
+            native_parameter_contract=dict(finetune=sorted(FINETUNE_REQUIRED), training=sorted(NATIVE_TRAINING_FIELDS),
+                hardware=['gpus','microbatch','effective_batch','video_backend','decode_only_used_frames',
+                          'gradient_checkpointing','minimum_free_mib','seed']))
+
+    def accepted_preflight(self):
+        from v12_training_config import require_preflight
+        for marker in sorted(self.training.glob('*__preflight*/job.json'), reverse=True):
+            try:
+                plan = json.loads(marker.read_text())
+                if plan.get('adapter_source_sha256') != {n:digest(self.root/n) for n in ADAPTER_FILES}:
+                    continue
+                plan['request']['accept_preflight'] = plan['run_id']
+                return require_preflight(plan,self.training)
+            except (ValueError, OSError, KeyError, TypeError):
+                continue
+        return None
 
     def sync_state(self):
         return dict(state='local', enabled=False, host=self.host, live_source=str(self.root))
@@ -84,15 +132,33 @@ class V12TrainingManager:
     def prepare(self, request):
         allowed = {'version','run_id','initiator','notes','engineering_only','base_checkpoint','base_sha256',
                    'data_manifest','finetune','gpu_index','seed','gradient_checkpointing','minimum_free_mib',
-                   'pause_after_steps','benchmark'}
+                   'pause_after_steps','benchmark','gpus','microbatch','effective_batch','video_backend',
+                   'decode_only_used_frames','training','preflight_only','accept_preflight','formal_training_number',
+                   'stop_after_steps'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
-        if (allowed - {'pause_after_steps','benchmark'}) - request.keys():
+        required = {'version','run_id','initiator','notes','engineering_only','base_checkpoint','base_sha256',
+                    'data_manifest','finetune','seed','gradient_checkpointing','minimum_free_mib'}
+        if not request.get('gpus'):
+            required.add('gpu_index')
+        if required - request.keys():
             raise ValueError('explicit B1K-2026 training fields required: ' +
-                             ','.join(sorted((allowed - {'pause_after_steps','benchmark'}) - request.keys())))
-        identity = validate_run_identity(request.get('run_id'), request.get('version'))
-        if identity['model_version'] != B1K2026_VERSION or request.get('engineering_only') is not True:
-            raise ValueError('only B1K-2026 V0_0 engineering training is enabled; no formal training')
+                             ','.join(sorted(required - request.keys())))
+        preflight = request.get('preflight_only', False)
+        identity = validate_run_identity(request.get('run_id'), request.get('version'), preflight=preflight)
+        if identity['model_version'] != B1K2026_VERSION or type(request.get('engineering_only')) is not bool:
+            raise ValueError('explicit B1K-2026 V0_0 training category required')
+        formal = request['engineering_only'] is False
+        gpus = self._gpus(request)
+        distributed = len(gpus) > 1
+        if distributed or formal:
+            if (not self.device or self.device_id != 'a100' or len(gpus) != 4 or len(set(gpus)) != 4
+                    or any(type(g) is not int or g < 0 for g in gpus)):
+                raise ValueError('N1.7 distributed training requires four distinct configured A100 GPUs')
+            from v12_training_config import validate_four_gpu
+            validate_four_gpu(request)
+        if preflight and (formal or not request['run_id'].endswith(tuple(f'__preflight{i:03d}' for i in range(1,1000)))):
+            raise ValueError('engineering preflight requires an explicit preflight identity')
         if request.get('benchmark', 'b1k2026') != 'b1k2026':
             raise ValueError('V0_0 belongs exclusively to benchmark b1k2026')
         request = dict(request, version=B1K2026_VERSION, benchmark='b1k2026')
@@ -100,7 +166,7 @@ class V12TrainingManager:
             raise ValueError('explicit initiator and concise version notes required')
         if not 1 <= len(request['notes']) <= 200:
             raise ValueError('notes length must be 1–200')
-        experiment = self.root / f"Output/test_{identity['test_id'][4:]}/experiment_{identity['experiment_id'][3:]}"
+        experiment = Path(self.device.get('experiment_root', self.root)) / f"Output/test_{identity['test_id'][4:]}/experiment_{identity['experiment_id'][3:]}"
         if not experiment.is_dir() or not (experiment / 'task.md').is_file():
             raise ValueError('explicit experiment task/plan must exist before training')
         job = self.training / request['run_id']
@@ -115,7 +181,9 @@ class V12TrainingManager:
         for key in ('global_batch_size','gradient_accumulation_steps','max_steps','save_steps','shard_size','num_shards_per_epoch'):
             if type(ft[key]) is not int or ft[key] < 1:
                 raise ValueError('positive integer required: ' + key)
-        if ft['max_steps'] > 100 or ft['save_steps'] > ft['max_steps']:
+        budget = request.get('stop_after_steps', ft['max_steps'])
+        if (type(budget) is not int or not 0 < budget <= ft['max_steps'] or
+                (not formal and budget > 100) or ft['save_steps'] > ft['max_steps']):
             raise ValueError('engineering budget is at most 100 optimizer steps; save within budget')
         if ft['dataloader_num_workers'] != 0:
             raise ValueError('strict cursor currently requires dataloader_num_workers=0')
@@ -126,22 +194,21 @@ class V12TrainingManager:
         if not (ft['learning_rate'] > 0 and ft['weight_decay'] >= 0 and 0 <= ft['warmup_ratio'] < 1
                 and 0 <= ft['state_dropout_prob'] <= 1 and 0 < ft['episode_sampling_rate'] <= 1):
             raise ValueError('native optimizer/data sampling values out of range')
-        for key in ('gpu_index','seed','minimum_free_mib'):
+        for key in ('seed','minimum_free_mib'):
             if type(request.get(key)) is not int or request[key] < 0:
                 raise ValueError('explicit nonnegative integer required: ' + key)
         if type(request.get('gradient_checkpointing')) is not bool:
             raise ValueError('explicit gradient_checkpointing required')
         if request.get('pause_after_steps') is not None and (type(request['pause_after_steps']) is not int
-                or not 0 < request['pause_after_steps'] < ft['max_steps']):
+                or not 0 < request['pause_after_steps'] < budget):
             raise ValueError('pause_after_steps must be inside the engineering budget')
-        if any(row.get('gpu_index') == request['gpu_index'] and row['state'] in ('running','starting') for row in self.snapshot()['jobs']):
+        if any(set(row.get('gpus',[row.get('gpu_index')])) & set(gpus) and row['state'] in ('running','starting') for row in self.snapshot()['jobs']):
             raise ValueError('selected GPU already has a live B1K-2026 training job')
-        gpu = next((g for g in gpu_info() if g['index'] == request['gpu_index']), None)
-        if gpu is None or gpu['total_mb'] - gpu['used_mb'] < request['minimum_free_mib']:
-            raise ValueError('selected GPU has insufficient currently free memory; existing jobs retained')
+        selected = self._capacity(request)
+        gpu = selected[0]
         source = inspect_upstream(self.upstream)
         base = Path(request['base_checkpoint']).resolve(strict=True)
-        if base != Path('/nvme3/models/GR00T-N1.7-3B').resolve():
+        if base != Path(self.device.get('base_checkpoint','/nvme3/models/GR00T-N1.7-3B')).resolve():
             raise ValueError('V1.2 engineering training must start from the verified generic N1.7-3B')
         inspect_checkpoint(base, role='generic')
         if checkpoint_digest(base) != request['base_sha256']:
@@ -154,27 +221,42 @@ class V12TrainingManager:
             raise ValueError('data preparation source revision mismatch')
         if not manifest['views']['train']['tasks'] or not set(manifest['views']['train']['tasks']) <= {0,40}:
             raise ValueError('only scoped Task0/40 engineering data supported')
+        if distributed and (manifest['views']['train']['tasks'] != [40] or
+                len(manifest['views']['train']['episodes']) != 180 or len(manifest['views']['validation']['episodes']) != 20):
+            raise ValueError('four-A100 recipe is restricted to Task40 180/20')
         subprocess.check_call([str(self.python), '-c',
             'import sys;from v1_2_groot_baseline.b1k2026_training_data import verify_manifest;verify_manifest(sys.argv[1])',
             str(manifest_path)], env={**os.environ,'PYTHONPATH':str(self.root / 'src')}, timeout=120)
         recipe_hash = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
-        return dict(version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION,
+        plan = dict(version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION,
             method_family=B1K2026_FAMILY, benchmark='b1k2026', run_id=request['run_id'], request=request,
-            output=str(job), python=str(self.python), upstream=str(self.upstream), source_revision=source['revision'],
-            gpu=gpu, data_manifest_sha256=digest(manifest_path), recipe_sha256=recipe_hash,
+            output=str(job), adapter_root=str(self.root), python=str(self.python), upstream=str(self.upstream), source_revision=source['revision'],
+            gpu=gpu, gpus=selected, data_manifest_sha256=digest(manifest_path), recipe_sha256=recipe_hash,
             tasks=manifest['views']['train']['tasks'], optimizer_steps=ft['max_steps'],
             adapter_source_sha256={name:digest(self.root / name) for name in ADAPTER_FILES},
-            batch=dict(world_size=1, microbatch=ft['global_batch_size'], accumulation=ft['gradient_accumulation_steps'],
+            batch=dict(world_size=len(gpus), microbatch=ft['global_batch_size']//len(gpus), accumulation=ft['gradient_accumulation_steps'],
                        effective=ft['global_batch_size'] * ft['gradient_accumulation_steps']),
-            training_verified=False, formal_training=False)
+            training_verified=False, formal_training=formal,
+            formal_training_number=request.get('formal_training_number') if formal else None)
+        if formal:
+            from v12_training_config import require_preflight
+            require_preflight(plan, self.training)
+            if any(r.get('category') == 'formal_training' for r in self.snapshot()['jobs']):
+                raise ValueError('first formal run already exists; retain its identity and resume it')
+        return plan
 
     def _spawn(self, job, plan, resume_checkpoint=None):
         env = os.environ.copy()
-        env.update(CUDA_VISIBLE_DEVICES=str(plan['request']['gpu_index']), PYTHONPATH=str(self.root / 'src') + os.pathsep + str(self.upstream),
+        env.update(CUDA_VISIBLE_DEVICES=','.join(map(str,self._gpus(plan['request']))), PYTHONPATH=str(self.root / 'src') + os.pathsep + str(self.upstream),
                    PYTHONNOUSERSITE='1', HF_HUB_CACHE='/nvme3/models/.hf-cache/hub',
                    HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', GROOT_HF_LOCAL_FIRST='1',
                    GROOT_PATCH_MISTRAL='1', WANDB_MODE='disabled')
+        if self.device:
+            env.update(self.device.get('environment', {}))
         argv = [str(self.python), '-u', str(self.root / 'scripts/train_v12_b1k2026.py'), '--job', str(job)]
+        if len(self._gpus(plan['request'])) > 1:
+            argv = [str(self.python), '-m', 'torch.distributed.run', '--standalone', '--nproc_per_node=4',
+                    *argv[2:]]
         if resume_checkpoint:
             argv += ['--resume-checkpoint', str(resume_checkpoint)]
         atomic(job / 'status.json', dict(state='starting', step=0 if not resume_checkpoint else
@@ -208,13 +290,15 @@ class V12TrainingManager:
             jobs.append(dict(id=plan['run_id'], run=plan['run_id'], benchmark='b1k2026',
                 version=plan.get('version', 'V_1_2'), display_version=plan.get('display_version'),
                 method_family=plan.get('method_family'), arm='baseline',
-                output=str(marker.parent), gpu_index=plan['request']['gpu_index'], notes=plan['request']['notes'],
-                worker_alive=live, **state))
+                output=str(marker.parent), gpu_index=plan['request'].get('gpu_index'), gpus=self._gpus(plan['request']), notes=plan['request']['notes'],
+                worker_alive=live, category='formal_training' if plan.get('formal_training') else 'engineering_test',
+                formal_training_number=plan.get('formal_training_number') if plan.get('formal_training') else None,
+                can_delete=not live and state['state'] in ('complete','failed','paused'), **state))
         return dict(jobs=jobs)
 
     def _job(self, request):
         run = request.get('run', request.get('run_id'))
-        validate_run_identity(run, B1K2026_VERSION)
+        validate_run_identity(run, B1K2026_VERSION, preflight='__preflight' in str(run))
         root = self.training / run
         plan = json.loads((root / 'job.json').read_text())
         if plan['run_id'] != run:
@@ -273,9 +357,7 @@ class V12TrainingManager:
                         or request.get('expected_checkpoint') != str(checkpoint)
                         or not isinstance(request.get('reason'),str) or not request['reason'].strip()):
                     raise ValueError('engineering recovery requires explicit checkpoint, source hashes and reason')
-            gpu = next(g for g in gpu_info() if g['index'] == plan['request']['gpu_index'])
-            if gpu['total_mb'] - gpu['used_mb'] < plan['request']['minimum_free_mib']:
-                raise ValueError('resume GPU capacity unavailable; retain paused job')
+            self._capacity(plan['request'])
             if request.get('preview') is True:
                 return dict(state='preview',run=plan['run_id'],checkpoint=str(checkpoint),
                             optimizer_step=identity['optimizer_step'],notes=plan['request']['notes'],
@@ -312,9 +394,7 @@ class V12TrainingManager:
         current = {name:digest(self.root / name) for name in ADAPTER_FILES}
         if request.get('expected_adapter_source_sha256') != current:
             raise ValueError('retry adapter source differs from the previewed engineering revision')
-        gpu = next(g for g in gpu_info() if g['index'] == plan['request']['gpu_index'])
-        if gpu['total_mb'] - gpu['used_mb'] < plan['request']['minimum_free_mib']:
-            raise ValueError('retry GPU capacity unavailable; retain failed job')
+        gpu = self._capacity(plan['request'])
         if request.get('preview') is True:
             return dict(state='preview', action='retry_failed', run=plan['run_id'],
                 optimizer_step=0, previous_error=status.get('error'), gpu=gpu,
@@ -371,9 +451,75 @@ class V12TrainingManager:
         return dict(state='starting', pid=process.pid, status=str(status), log=str(work / (name + '.log')))
 
     def delete(self, request):
-        raise ValueError('preserve B1K-2026 engineering jobs and checkpoints during acceptance')
+        """Archive test evidence, then recycle only the exact terminal test tree.
 
-    delete_checkpoint = delete
+        A cleanup receipt preserves old IDs and hashes; formal counters are
+        independent of canonical run IDs. No unrelated historical run is touched.
+        """
+        with self.lock:
+            job, plan = self._job(request)
+            status = next(r for r in self.snapshot()['jobs'] if r['run'] == plan['run_id'])
+            if plan.get('formal_training') or plan['request'].get('engineering_only') is not True:
+                raise ValueError('this cleanup is restricted to explicit engineering tests')
+            if status['worker_alive'] or status['state'] not in ('complete', 'failed', 'paused'):
+                raise ValueError('wait for the engineering worker to exit')
+            if job.is_symlink() or job.resolve().parent != self.training.resolve():
+                raise ValueError('invalid dedicated test output')
+            # Native linked evaluation records are included only by exact
+            # training identity, never by a broad test/version folder glob.
+            linked = []
+            for marker in (self.root / 'evaluation/b1k2026/V_0_0/self_trained').glob('*/job.json'):
+                evaluation = json.loads(marker.read_text())
+                training = (evaluation.get('policy_identity') or {}).get('training_identity') or {}
+                if training.get('run_id') != plan['run_id']:
+                    continue
+                runner = json.loads((marker.parent / 'runner.json').read_text())
+                if runner.get('state') not in ('complete','failed','stopped'):
+                    raise ValueError('linked engineering evaluation is not terminal')
+                linked.append(marker.parent)
+            targets = [job, *linked]
+            for proc in Path('/proc').iterdir():
+                if not proc.name.isdigit() or int(proc.name) == os.getpid():
+                    continue
+                try:
+                    command = (proc / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
+                    if any(str(p) in command for p in targets):
+                        raise ValueError('test output still referenced by active process ' + proc.name)
+                except (FileNotFoundError, PermissionError, ProcessLookupError):
+                    pass
+            files = {}
+            for p in targets:
+                files[str(p)] = {f.name: digest(f) for f in p.iterdir()
+                                if f.is_file() and not f.is_symlink() and f.suffix in ('.json','.jsonl','.md')}
+            token = hashlib.sha256(json.dumps(files,sort_keys=True).encode()).hexdigest()
+            preview = dict(state='preview', run=plan['run_id'], engineering_only=True,
+                           targets=[str(p) for p in targets], expected_output=str(job),
+                           expected_cleanup_digest=token, recoverable=True, formal_training_count=0)
+            if request.get('preview') is True:
+                return preview
+            if (request.get('confirm') is not True or request.get('expected_output') != str(job)
+                    or request.get('expected_cleanup_digest') != token):
+                raise ValueError('cleanup requires matching preview and confirmation')
+            archive = self.root / 'outputs/b1k2026_test_archive' / (plan['run_id'] + '-' + token[:12])
+            archive.mkdir(parents=True, exist_ok=True)
+            name, evidence = self.evidence(dict(run=plan['run_id']))
+            (archive / name).write_bytes(evidence)
+            moves = []
+            for p in targets:
+                trash = p.parent / '.workbench-trash'
+                if trash.is_symlink():
+                    raise ValueError('unsafe recycle directory')
+                trash.mkdir(exist_ok=True)
+                destination = trash / (p.name + '-' + uuid.uuid4().hex)
+                p.rename(destination)
+                moves.append(dict(original=str(p), recycled=str(destination)))
+            receipt = dict(preview, state='deleted', moves=moves, evidence_archive=str(archive / name),
+                           recorded_at=datetime.datetime.now().isoformat(), files_sha256=files)
+            atomic(archive / 'cleanup_receipt.json', receipt)
+            return receipt
+
+    def delete_checkpoint(self, request):
+        raise ValueError('use the engineering test cleanup preview to retain a complete audit archive')
     cancel = stop
     pause = stop
 
