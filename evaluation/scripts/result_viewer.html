@@ -2684,8 +2684,9 @@
   });
   $("refresh").onclick=refresh; refresh(); setInterval(refresh,5000);
 </script>
-<script src="/benchmarks.js?ui=6"></script>
+<script src="/benchmarks.js?ui=11"></script>
 <script src="/training.js?ui=6"></script>
+<script src="/n17_training.js?ui=11"></script>
 <script src="/agent_experiments.js"></script>
 <script>
   if(agentBoardPage){
@@ -2705,8 +2706,8 @@
       if(target.type==='experiment')return; // /ai?experiment= selects the recorded document.
       if(target.type==='train'){
         selectPage('training');
-        if(!window.trainingDashboard?.selectRun)throw Error('训练面板未就绪');
-        await window.trainingDashboard.selectRun(target);
+        if(target.benchmark==='b1k2026'){if(!window.n17Training?.selectRun)throw Error('N1.7 训练面板未就绪');await window.n17Training.selectRun(target);}
+        else{if(!window.trainingDashboard?.selectRun)throw Error('训练面板未就绪');await window.trainingDashboard.selectRun(target);}
       }else if(target.type==='eval'){
         selectPage('results');
         if(window.benchmarkWorkbench.current()==='b1k2026'||window.benchmarkWorkbench.current()==='libero'){

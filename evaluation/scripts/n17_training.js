@@ -1,7 +1,7 @@
 /* Read the native training contract without passing 2026 records to the 2025 trainer. */
 (() => {
   const $=id=>document.getElementById(id), esc=benchmarkEscape;
-  let selected=null, jobs=[], busy=false, generation=0;
+  let selected=null, jobs=[], busy=null, generation=0;
   const visible=()=>window.benchmarkWorkbench?.current()==='b1k2026'&&!$('n17-training').hidden;
   const state=s=>({complete:'已完成',running:'训练中',starting:'启动中',paused:'已暂停',failed:'异常'})[s]||s||'未记录';
   async function read(action,run){
@@ -29,18 +29,17 @@
     }catch(e){if(token===generation)$('n17-training-detail').textContent='读取失败：'+e.message;}
   }
   async function refresh(){
-    if(busy)return;busy=true;
-    try{
+    if(busy)return busy;busy=(async()=>{try{
       const [o,d]=await Promise.all([read('options'),read('jobs')]);
       jobs=(d.jobs||[]).filter(j=>j.benchmark==='b1k2026');
       $('n17-training-capability').textContent=o.reason||'按工作台返回的能力操作；正式训练尚未开放。';
       if(!jobs.some(j=>j.run===selected))selected=jobs[0]?.run||null;
       $('n17-training-jobs').innerHTML=jobs.map(j=>'<button type="button" class="bench-job" data-native-train="'+esc(j.run)+'" aria-selected="'+(j.run===selected)+'"><strong>'+esc(j.display_version||j.version)+' · '+esc(state(j.state))+'</strong><small>'+esc(j.run)+' · step '+esc(j.step??'未记录')+'</small><small>'+esc(j.notes||'')+'</small></button>').join('')||'<p>当前 Benchmark 尚无训练记录。</p>';
       if(selected)await detail(selected);else $('n17-training-detail').textContent='当前没有训练记录。';
-    }catch(e){$('n17-training-capability').textContent='读取失败：'+e.message;}finally{busy=false;}
+    }catch(e){$('n17-training-capability').textContent='读取失败：'+e.message;}})();try{await busy;}finally{busy=null;}
   }
   $('n17-training-jobs').onclick=e=>{const run=e.target.closest('[data-native-train]')?.dataset.nativeTrain;if(run){selected=run;void refresh();}};
   $('n17-training-refresh').onclick=()=>void refresh();
-  window.n17Training={refresh,selectRun:async target=>{if(target.device!=='local'||target.benchmark!=='b1k2026')throw Error('训练设备或 Benchmark 不匹配');selected=target.run;await refresh();if(!jobs.some(j=>j.run===target.run))throw Error('找不到所选原生训练');}};
+  window.n17Training={refresh,selectRun:async target=>{if(target.device!=='local'||target.benchmark!=='b1k2026')throw Error('训练设备或 Benchmark 不匹配');if(busy)await busy;selected=target.run;await refresh();if(selected!==target.run||!jobs.some(j=>j.run===target.run))throw Error('找不到所选原生训练');}};
   if(visible())void refresh();setInterval(()=>{if(visible())void refresh();},5000);
 })();
