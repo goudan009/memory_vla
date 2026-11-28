@@ -20,75 +20,75 @@
     "new_simulation_rollouts": 0
   },
   "mainline": [
-    "resource_inventory",
-    "resource_reuse_or_transfer",
-    "four_gpu_adapter",
-    "parameter_preview",
-    "multi_rank_acceptance",
-    "test_cleanup_preview",
-    "formal_preview",
+    "resource-inventory",
+    "resource-reuse-or-transfer",
+    "four-gpu-adapter",
+    "parameter-preview",
+    "multi-rank-acceptance",
+    "test-cleanup-preview",
+    "formal-preview",
     "train",
     "archive"
   ],
   "nodes": [
     {
-      "id": "resource_inventory",
+      "id": "resource-inventory",
       "title": "跨设备资源去重核查",
       "after": [],
       "parallel_branches": [],
       "acceptance": "Workbench inventories registered resources on 4090/A100/A6000 before any download; exact revision, manifest and digests determine reuse. No duplicate HF download is started when a verified copy exists."
     },
     {
-      "id": "resource_reuse_or_transfer",
+      "id": "resource-reuse-or-transfer",
       "title": "复用或受控跨设备传输",
       "after": [
-        "resource_inventory"
+        "resource-inventory"
       ],
       "parallel_branches": [],
       "acceptance": "If the fixed N1.7 model/source/data exists on another machine, Workbench preview/start transfers that verified resource to the assigned A100 target with resumable status and post-transfer hash verification; if it does not exist, only the registered fixed-revision download recipe is used. No shell rsync/curl bypass."
     },
     {
-      "id": "four_gpu_adapter",
+      "id": "four-gpu-adapter",
       "title": "B1K-2026四卡正式入口与参数",
       "after": [
-        "resource_reuse_or_transfer"
+        "resource-reuse-or-transfer"
       ],
       "parallel_branches": [],
       "acceptance": "Existing B1K-2026 training API exposes and validates four selected A100 GPUs, native optimizer/scheduler/freeze/data/decoder/checkpoint parameters, effective batch equation, full-state save/resume, notes and formal-vs-engineering category. Other Benchmark and V2.1 routes remain unchanged."
     },
     {
-      "id": "parameter_preview",
+      "id": "parameter-preview",
       "title": "参数配置及工作台预检",
       "after": [
-        "resource_reuse_or_transfer",
-        "four_gpu_adapter"
+        "resource-reuse-or-transfer",
+        "four-gpu-adapter"
       ],
       "parallel_branches": [],
       "acceptance": "Preview locks the approved Task40-only N1.7 recipe, four real A100 UUIDs, effective batch128, 6000 optimizer updates, full checkpoints each2000, torchcodec, and all user-facing native training parameters; rejects unsupported/implicit values."
     },
     {
-      "id": "multi_rank_acceptance",
+      "id": "multi-rank-acceptance",
       "title": "真实四rank更新和严格恢复",
       "after": [
-        "parameter_preview"
+        "parameter-preview"
       ],
       "parallel_branches": [],
       "acceptance": "On four A100 ranks, verify finite loss, optimizer membership, nonzero gradients, actual updates, effective-batch accounting, all-rank model/optimizer/scheduler/RNG/sampler state, safe pause and strict same-run resume with cursor advancement."
     },
     {
-      "id": "test_cleanup_preview",
+      "id": "test-cleanup-preview",
       "title": "工程测试归档与清理预览",
       "after": [
-        "multi_rank_acceptance"
+        "multi-rank-acceptance"
       ],
       "parallel_branches": [],
       "acceptance": "Use Workbench protected preview to enumerate only the V0_0 Task40 four-step test and its linked one-rollout engineering evaluation. Preserve an audit receipt and ensure no references remain before any authorized cleanup; do not touch other runs or benchmarks."
     },
     {
-      "id": "formal_preview",
+      "id": "formal-preview",
       "title": "首个正式训练预览",
       "after": [
-        "test_cleanup_preview"
+        "test-cleanup-preview"
       ],
       "parallel_branches": [],
       "acceptance": "After cleanup/identity duplicate-check, the preview records formal_training_number=1, V0_0, Task40, exact run identity, four UUIDs, complete parameter values, concise notes, initiator and current agent_plan binding."
@@ -97,7 +97,7 @@
       "id": "train",
       "title": "V0_0 Task40首个正式训练",
       "after": [
-        "formal_preview"
+        "formal-preview"
       ],
       "parallel_branches": [],
       "acceptance": "Submit once through Workbench, complete 6000 optimizer updates and full checkpoints at2000/4000/6000; no extra simulation evaluation."
