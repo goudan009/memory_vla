@@ -165,7 +165,6 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     page=nextPage;
     el('n17-workspace').hidden=benchmark!=='b1k2026'||page!=='training';
     el('n17-training').hidden=benchmark!=='b1k2026'||page!=='training';
-    if(benchmark==='b1k2026'&&page==='training')void window.n17Training?.refresh();
     if(benchmark==='b1k2026'&&page!=='results')el('video-player').pause();
     if(page==='registry'){
       workspace.hidden=true;checks.hidden=true;resultSwitch.hidden=true;return false;
@@ -217,7 +216,6 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       hideAnnotation();comparison.hidden=true;
       el('run-search').value='';el('status-filter').value='';el('evaluation-action-message').textContent='';
       if(previousBenchmark==='b1k2026'||benchmark==='b1k2026'){
-        if(typeof launchOptions!=='undefined')launchOptions=null;
         const player=el('video-player');stopPreview();player.pause();player.removeAttribute('src');player.load();
         nativeVideo='';videoRun=null;videoFile=null;nativeTab='episodes';
       }
@@ -225,7 +223,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     document.body.dataset.benchmark=benchmark;
     const url=new URL(location.href);url.searchParams.set('benchmark',benchmark);history.replaceState(null,'',url);
     if(benchmark==='b1k2026'){
-      el('benchmark-capability').textContent='GR00T N1.7 · 原生评估 / 工程训练 · 正式训练按能力开放';
+      el('benchmark-capability').textContent='N1.7 推理与原生评估已接入；训练尚未验收';
       el('benchmark-choice').title=el('benchmark-capability').textContent;
       el('benchmark-description').textContent='';
       document.querySelector('.page-foot').textContent='GR00T N1.7 · B1K-2026';

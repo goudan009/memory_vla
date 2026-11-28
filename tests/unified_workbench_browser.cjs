@@ -1,5 +1,5 @@
 // Verify experiment shell and explicit navigation; no GPU work is submitted.
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const dir=path.join(__dirname,'../evaluation/scripts'),read=name=>fs.readFileSync(path.join(dir,name),'utf8');
 (async()=>{const browser=await chromium.launch({headless:true});try{
@@ -8,24 +8,20 @@ const dir=path.join(__dirname,'../evaluation/scripts'),read=name=>fs.readFileSyn
  const checkpoint='/archive/step6000',job={run:'run1',arm:'baseline',version:'V_2_1',method:'baseline',task:40,training_id:'train1',train_number:1,status:'complete',parameter_summary:{learning_rate:1e-5},last:{loss:.025}};
  const run={_folder:'V_2_1/baseline/eval1',version:'V_2_1',task_id:40,status:'complete',success_rate:.5,completed_episodes:2,policy_identity:{training_id:'train1',checkpoint,checkpoint_step:6000}};
  const native={id:'radio',kind:'b1k2026_websocket',version:'V_1_2',task_id:'turning_on_radio',official:true,state:'complete',policy_identity:{checkpoint:{path:'/official/radio'}},native_metrics:[{success:false}]};
- const nativeTrain={run:'native-train',arm:'baseline',version:'V_2_1',benchmark:'b1k2026',state:'complete',step:4};
- const nativeEval={...native,id:'native-trained',version:'V_2_1',official:false,task_id:'make_microwave_popcorn',policy_identity:{checkpoint:{path:'/native/checkpoint-4'},training_identity:{run_id:'native-train',optimizer_step:4}},native_metrics:[{success:false}]};
- const calls=[];
  await page.route('**/*',async route=>{const u=new URL(route.request().url()),p=u.pathname,json=data=>route.fulfill({json:data});
   if(p==='/workbench')return route.fulfill({contentType:'text/html',body:read('unified_workbench.html')});
   if(p==='/unified_workbench.js')return route.fulfill({contentType:'application/javascript',body:read('unified_workbench.js')});
   if(p==='/unified_workbench.css')return route.fulfill({contentType:'text/css',body:read('unified_workbench.css')});
-  calls.push(p+u.search);
-  if(p==='/api/training/jobs')return json({jobs:u.searchParams.get('device')==='local'?[nativeTrain]:u.searchParams.get('device')==='a100'?[job]:[]});
+  if(p==='/api/training/jobs')return json({jobs:u.searchParams.get('device')==='a100'?[job]:[]});
   if(p==='/api/training/detail')return json({checkpoints:[{path:checkpoint,step:6000}]});
   if(p==='/api/results')return json({runs:[run]});
-  if(p==='/api/launch/jobs')return json({jobs:u.searchParams.get('benchmark')==='b1k2026'?[native,nativeEval]:[]});
+  if(p==='/api/launch/jobs')return json({jobs:u.searchParams.has('benchmark')?[native]:[]});
   if(p==='/api/benchmarks/jobs')return json({jobs:[]});
   if(p==='/api/agent-experiments')return json({experiments:['experiment_01']});
   if(p==='/api/services')return json({remote:{ok:true,gpus:[{index:0,name:'A100',total_mb:81920,used_mb:10240,utilization:99}]},local:{ok:true,gpus:[]},a6000:{ok:false,error:'offline'}});
   if(p==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><main>Original functional page fixture</main>'});
   return route.fulfill({status:404,body:''});});
- const base='http://workbench.test/workbench?benchmark=b1k';
+ const base='http://workbench.test/workbench';
  await page.goto(base);
  await page.locator('#tree .pick').filter({hasText:'Train 01'}).waitFor();
  assert.equal(await page.locator('#search,.tree .folder,.tree .file,iframe').count(),0);
@@ -37,18 +33,7 @@ const dir=path.join(__dirname,'../evaluation/scripts'),read=name=>fs.readFileSyn
  await page.goto(base);await page.locator('#tree .pick').filter({hasText:'Step 6000'}).waitFor();await page.locator('#tree .pick').filter({hasText:'Step 6000'}).click();
  await page.locator('#inspector [data-action="evaluate"]').click();await page.waitForURL(u=>u.pathname==='/');
  q=new URL(page.url()).searchParams;assert.equal(JSON.parse(q.get('lineage_target')).path,checkpoint);
- calls.length=0;
- await page.goto('http://workbench.test/workbench');
- await page.locator('#tree .pick').filter({hasText:'native-train'}).waitFor();
- assert.equal(await page.locator('#benchmarks').inputValue(),'b1k2026');
- assert.ok(!calls.some(x=>x.includes('device=a100')||x.includes('device=a6000')||x==='/api/results'),'2026 must not wait on legacy sources');
- assert.ok(!(await page.locator('#tree').innerText()).includes('Train 01'));
- await page.locator('#tree .pick').filter({hasText:'native-train'}).click();
- await page.locator('.lineage-node').filter({hasText:'Step 4'}).click();
- assert.match(await page.locator('#content').innerText(),/make_microwave_popcorn/);
- await page.locator('#inspector [data-action="training"]').click();await page.waitForURL(u=>u.pathname==='/');
- q=new URL(page.url()).searchParams;assert.equal(q.get('benchmark'),'b1k2026');assert.equal(JSON.parse(q.get('lineage_target')).device,'local');
- await page.goto('http://workbench.test/workbench?benchmark=b1k2026');await page.locator('#tree .pick').filter({hasText:'官方 Radio 权重'}).waitFor();await page.locator('#tree .pick').filter({hasText:'官方 Radio 权重'}).click();
+ await page.goto(base+'?benchmark=b1k2026');await page.locator('#tree .pick').filter({hasText:'官方 Radio 权重'}).waitFor();await page.locator('#tree .pick').filter({hasText:'官方 Radio 权重'}).click();
  await page.locator('.lineage-node').filter({hasText:'Radio ·'}).click();await page.locator('#inspector [data-action="result"]').click();await page.waitForURL(u=>u.pathname==='/');
  q=new URL(page.url()).searchParams;assert.equal(q.get('benchmark'),'b1k2026');assert.equal(JSON.parse(q.get('lineage_target')).run,'radio');
  await page.goto(base);await page.locator('.lineage-node').first().waitFor();

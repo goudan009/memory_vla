@@ -9,7 +9,7 @@ const version=v=>{if(!v)return '未标版本';const s=String(v),m=s.match(/^V[_ 
 const stateLabel=s=>({complete:'已完成',completed:'已完成',training:'训练中',running:'运行中',failed:'异常',queued:'排队',stopped:'已停止',paused:'已暂停',submitted:'已提交',interrupted:'中断'})[s]||s||'未记录';
 const jsonKey=(...parts)=>JSON.stringify(parts);
 const params=new URLSearchParams(location.search);
-const page='experiment';let benchmark=Object.hasOwn(benchmarks,params.get('benchmark'))?params.get('benchmark'):'b1k2026';
+const page='experiment';let benchmark=Object.hasOwn(benchmarks,params.get('benchmark'))?params.get('benchmark'):'all';
 const priorPage=params.get('page');if(priorPage&&priorPage!=='experiment'&&Object.hasOwn(labels,priorPage)){location.replace('/?'+new URLSearchParams({page:priorPage,benchmark:benchmark==='all'?'b1k':benchmark}));return;}
 let selected=params.get('node'),expanded=new Set(),nodes=new Map(),roots=[],refreshing=false,first=true,includeEngineering=false;
 let cache={train:[],results:[],native:[],libero:[],experiments:[],launch:[]};
@@ -19,21 +19,21 @@ const pathValue=v=>typeof v==='string'?v:typeof v?.path==='string'?v.path:typeof
 function status(msg,error=false){$('message').className='notice'+(error?' error':'');$('message').textContent=msg||'';}
 async function api(path){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);try{const r=await fetch(path,{cache:'no-store',signal:controller.signal});const d=await r.json();if(!r.ok||d.error)throw Error(d.error||('HTTP '+r.status));return d;}finally{clearTimeout(timer);}}
 function add(n,parent){if(nodes.has(n.id))return nodes.get(n.id);n.children=[];n.parent=parent?.id||null;nodes.set(n.id,n);if(parent)parent.children.push(n.id);else roots.push(n.id);return n;}
-function versionNode(v,b='b1k'){const root=add({id:jsonKey('benchmark',b),kind:'group',title:benchmarks[b],benchmark:b});return add({id:jsonKey('version',b,v),kind:'version',title:v,version:v,benchmark:b},root);}
+function versionNode(v){return add({id:jsonKey('version',v),kind:'version',title:v,version:v});}
 function weightNode(parent,path,meta){return add({id:jsonKey('checkpoint',parent.id,path),kind:'checkpoint',title:meta.step!=null?'Step '+meta.step:meta.title||String(path).split('/').filter(Boolean).pop()||'权重',path,version:parent.version,benchmark:meta.benchmark||parent.benchmark,device:parent.device,train:parent.kind==='train'?parent.id:null,raw:meta,official:meta.official===true},parent);}
 function identity(r){return r.policy_identity||r.configuration?.policy_identity||{};}
 function rebuild(){
   const previous=selected;nodes=new Map();roots=[];
   const trainIds=new Map();
   for(const row of cache.train){
-    const j=row.job,b=j.benchmark||(row.device==='local'?'b1k2026':'b1k'),v=version(j.model_version||j.version),parent=versionNode(v,b),id=jsonKey('train',row.device,j.run,j.arm);
-    const n=add({id,kind:'train',title:(j.method||j.arm||'训练')+' · '+(j.train_number?'Train '+String(j.train_number).padStart(2,'0'):j.run)+(j.task!=null?' · Task '+j.task:''),version:v,benchmark:b,device:row.device,run:j.run,arm:j.arm,raw:j,engineering:j.category==='engineering_preflight'},parent);
+    const j=row.job,v=version(j.model_version||j.version),parent=versionNode(v),id=jsonKey('train',row.device,j.run,j.arm);
+    const n=add({id,kind:'train',title:(j.method||j.arm||'训练')+' · '+(j.train_number?'Train '+String(j.train_number).padStart(2,'0'):j.run)+(j.task!=null?' · Task '+j.task:''),version:v,benchmark:'b1k',device:row.device,run:j.run,arm:j.arm,raw:j,engineering:j.category==='engineering_preflight'},parent);
     for(const key of new Set([j.training_id,j.run].filter(Boolean))){if(!trainIds.has(key))trainIds.set(key,[]);trainIds.get(key).push(n);}
     for(const c of checkpointByTraining.get(id)||[]){if(typeof c.path==='string'&&c.path)weightNode(n,c.path,c);}
   }
   for(const r of cache.results){
     const raw=identity(r),p={...raw,checkpoint:pathValue(raw.checkpoint)},v=version(r.version||p.version),parent=versionNode(v);
-    let candidates=(trainIds.get(p.training_id)||[]).filter(n=>n.version===v&&n.benchmark==='b1k');
+    let candidates=(trainIds.get(p.training_id)||[]).filter(n=>n.version===v);
     if(candidates.length>1&&p.checkpoint){const byPath=candidates.filter(n=>(checkpointByTraining.get(n.id)||[]).some(c=>c.path===p.checkpoint));if(byPath.length===1)candidates=byPath;}
     let owner;
     if(candidates.length===1&&p.checkpoint)owner=weightNode(candidates[0],p.checkpoint,{step:p.checkpoint_step,benchmark:'b1k',recordedReference:true});
@@ -42,28 +42,26 @@ function rebuild(){
     add({id:jsonKey('eval','b1k',r._folder),kind:'eval',title:'Task '+(r.task_id??r.configuration?.task_id??'—')+' · '+(r.method||p.method||String(r._folder||'').split('/').pop()),version:v,benchmark:'b1k',folder:r._folder,raw:r,engineering:r.evaluation_mode==='fast-debug'},owner);
   }
   for(const r of cache.launch.filter(j=>j.kind!=='b1k2026_websocket'&&!cache.results.some(x=>x._folder===j.folder))){
-    const raw=identity(r),p={...raw,checkpoint:pathValue(raw.checkpoint)},v=version(r.version||p.version),parent=versionNode(v),candidates=(trainIds.get(p.training_id)||[]).filter(n=>n.version===v&&n.benchmark==='b1k');
+    const raw=identity(r),p={...raw,checkpoint:pathValue(raw.checkpoint)},v=version(r.version||p.version),parent=versionNode(v),candidates=(trainIds.get(p.training_id)||[]).filter(n=>n.version===v);
     const owner=candidates.length===1&&p.checkpoint?weightNode(candidates[0],p.checkpoint,{step:p.checkpoint_step,benchmark:'b1k',recordedReference:true}):add({id:jsonKey('unlinked',v,'b1k'),kind:'group',title:'未关联评估',version:v,benchmark:'b1k'},parent);
     add({id:jsonKey('job','b1k',r.id,r.device),kind:'eval',title:'Task '+(r.task_id??'—')+' · '+(r.group||'评估作业'),version:v,benchmark:'b1k',run:r.id,raw:r,pending:true},owner);
   }
   for(const r of cache.native){
-    const raw=identity(r),p={...raw,checkpoint:pathValue(raw.checkpoint)},v=version(r.version),parent=versionNode(v,'b1k2026');
-    const training=p.training_identity,candidates=(trainIds.get(training?.run_id)||[]).filter(n=>n.benchmark==='b1k2026'&&n.version===v);
+    const raw=identity(r),p={...raw,checkpoint:pathValue(raw.checkpoint)},v=version(r.version),parent=versionNode(v);
     let owner;
     if((r.official===true||p.method==='official')&&p.checkpoint)owner=weightNode(parent,p.checkpoint,{title:'官方 Radio 权重',official:true,benchmark:'b1k2026',sha:r.checkpoint_sha256});
-    else if(candidates.length===1&&p.checkpoint)owner=weightNode(candidates[0],p.checkpoint,{step:training.optimizer_step,benchmark:'b1k2026',recordedReference:true});
     else owner=add({id:jsonKey('unlinked',v,'b1k2026'),kind:'group',title:'未关联评估',version:v,benchmark:'b1k2026'},parent);
     add({id:jsonKey('eval','b1k2026',r.id),kind:'eval',title:(r.task_id==='turning_on_radio'?'Radio':r.task_id||'原生评估')+' · '+({official_default:'默认指令',task_description:'任务原文'}[r.language?.mode]||'指令未记录')+(r.attempt?' · '+r.attempt:''),version:v,benchmark:'b1k2026',run:r.id,raw:r},owner);
   }
   for(const r of cache.libero.filter(j=>j.kind?.startsWith('libero'))){
-    const v=version(r.config?.version||r.version),parent=versionNode(v,'libero');
+    const v=version(r.config?.version||r.version),parent=versionNode(v);
     const group=add({id:jsonKey('unlinked',v,'libero'),kind:'group',title:'LIBERO · 未关联记录',version:v,benchmark:'libero'},parent);
     add({id:jsonKey('eval','libero',r.id),kind:'eval',title:r.title||r.kind,version:v,benchmark:'libero',run:r.id,raw:r,engineering:r.kind==='libero'||r.config?.max_steps>0},group);
   }
   if(cache.experiments.length){const group=add({id:'documents',kind:'group',title:'科研实验文档',version:'文档'});for(const entry of cache.experiments){const id=typeof entry==='string'?entry:entry?.id;if(typeof id==='string')add({id:jsonKey('document',id),kind:'document',title:id.includes('/')?id.replace('/',' / '):id,experiment:id},group);}}
   roots.sort((a,b)=>nodes.get(b).title.localeCompare(nodes.get(a).title,undefined,{numeric:true}));
   if(previous&&nodes.has(previous)&&scope(previous))selected=previous;
-  else {selected=[...nodes.values()].find(n=>n.kind==='version'&&matchesBranch(n.id))?.id||roots.find(matchesBranch)||null;}
+  else {selected=roots.find(id=>nodes.get(id).title==='V2.1'&&matchesBranch(id))||roots.find(id=>nodes.get(id).kind==='version'&&matchesBranch(id))||roots.find(matchesBranch)||null;}
   if(first&&selected){
     const root=nodes.get(selected);
     if(!params.has('node')&&root.kind==='version'){
@@ -74,7 +72,7 @@ function rebuild(){
   }
 }
 function visibleSelf(n){return (includeEngineering||!n.engineering)&&(!n.benchmark||benchmark==='all'||n.benchmark===benchmark);}
-function scope(id){const n=nodes.get(id);if(!n||!visibleSelf(n))return false;if(n.kind==='version'||n.kind==='group')return n.children.some(scope);return true;}
+function scope(id){const n=nodes.get(id);if(!n||!visibleSelf(n))return false;if(n.benchmark)return true;if(n.kind==='document')return true;return n.children.some(scope)||n.kind==='group'&&n.id==='documents';}
 function matchesBranch(id){return scope(id);}
 function nav(){
  $('nav').innerHTML=Object.entries(labels).map(([k,v])=>'<button data-page="'+k+'" class="'+(page===k?'active':'')+'" aria-current="'+(page===k?'page':'false')+'">'+v+'</button>').join('');
@@ -86,7 +84,7 @@ function descendants(n,kind){return n?(n.kind===kind?[n]:[]).concat(n.children.f
 function ancestors(n){const rows=[];for(let x=n;x;x=nodes.get(x.parent))rows.unshift(x);return rows;}
 function getTrain(n){return n?.kind==='train'?n:ancestors(n).find(x=>x.kind==='train');}
 function getWeight(n){return n?.kind==='checkpoint'?n:ancestors(n).find(x=>x.kind==='checkpoint');}
-function currentBenchmark(n){return n?.benchmark||(benchmark==='all'?'b1k2026':benchmark);}
+function currentBenchmark(n){return n?.benchmark||(benchmark==='all'?'b1k':benchmark);}
 function section(title,rows){rows=rows.filter(([,v])=>v!==undefined&&v!==null&&v!=='');if(!rows.length)return '';return '<div class="group-title">'+esc(title)+'</div><dl class="kv">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(Array.isArray(v)?v.join(', '):v)+'</dd>').join('')+'</dl>';}
 function pct(n){return finite(n)?(100*n).toFixed(1)+'%':'—';}
 function summary(n){const r=n.raw||{},p=identity(r);if(n.benchmark==='b1k2026'){const m=(r.native_metrics||[]).filter(x=>typeof x.success==='boolean');return {rate:m.length?m.filter(x=>x.success).length/m.length:null,episodes:m.length,state:r.state};}return {rate:r.success_rate,episodes:r.completed_episodes??r.recorded_episodes,state:r.status||r.state,checkpoint:p.checkpoint};}
@@ -122,14 +120,13 @@ function details(n){
  const r=n.raw||{},p=r.parameter_summary||{},s=n.kind==='eval'?summary(n):null,tr=getTrain(n),w=getWeight(n);
  let rows=[['版本',n.version],['Benchmark',n.benchmark?benchmarks[n.benchmark]:null]];
  if(n.kind==='version')rows.push(['训练',descendants(n,'train').length],['评估',descendants(n,'eval').length]);
- if(n.kind==='train')rows.push(['状态',stateLabel(r.status||r.state)],['任务',r.task],['设备',n.device],['微调',p.fine_tuning_mode],['LR',p.learning_rate],['Batch',p.global_decisions??p.global_decisions_max],['步数',r.step],['Loss',r.last?.loss]);
+ if(n.kind==='train')rows.push(['状态',stateLabel(r.status)],['任务',r.task],['设备',n.device],['微调',p.fine_tuning_mode],['LR',p.learning_rate],['Batch',p.global_decisions??p.global_decisions_max],['步数',r.step],['Loss',r.last?.loss]);
  if(n.kind==='checkpoint')rows.push(['所属训练',tr?.title],['步数',r.step],['来源',n.official?'官方权重':null],['路径',n.path]);
  if(n.kind==='eval')rows.push(['状态',stateLabel(s.state)],['任务',r.task_id??r.task],['回合',s.episodes],['成功率',pct(s.rate)],['权重',w?.title],['协议',r.protocol??r.evaluation_mode],['备注',r.notes]);
  let actions=[];
  if(n.kind==='document')actions.push(['document','打开实验文档',true]);
  if(n.kind==='train')actions.push(['training','查看训练详情 →',true]);
  if(n.kind==='checkpoint'&&tr&&n.benchmark==='b1k')actions.push(['evaluate','使用此权重评估 →',true],['training','查看所属训练 →',false]);
- if(n.kind==='checkpoint'&&tr&&n.benchmark==='b1k2026')actions.push(['training','查看所属训练 →',true]);
  if(n.kind==='eval')actions.push([n.pending?'launch':'result',n.pending?'查看运行 →':'查看评估结果 →',true]);
  if(n.kind==='checkpoint'&&!tr)actions.push(['weights','查看模型资源 →',true]);
  
@@ -139,8 +136,8 @@ function render(){nav();drawTree();const n=nodes.get(selected);$('crumb').textCo
 function choose(id){const n=nodes.get(id);if(!n||!scope(id))return;selected=id;ancestors(n).forEach(x=>expanded.add(x.id));const old=nodes.get(graphFocus);if(!old||!ancestors(old).some(x=>x.id===id))graphFocus=id;saveSelection();status('');render();if(n.kind==='train')void loadCheckpoints(n);}
 async function loadCheckpoints(n){if(detailRequests.has(n.id))return detailRequests.get(n.id);const promise=(async()=>{try{const d=await api('/api/training/detail?'+new URLSearchParams({device:n.device,run:n.run,arm:n.arm}));detailCache.set(n.id,d);checkpointByTraining.set(n.id,Array.isArray(d.checkpoints)?d.checkpoints.filter(c=>c&&typeof c.path==='string'):[]);rebuild();render();}catch(e){status('权重读取失败：'+e.message,true);}})();detailRequests.set(n.id,promise);try{await promise;}finally{detailRequests.delete(n.id);}}
 async function refresh(){if(refreshing)return;refreshing=true;$('reload').disabled=true;const errors=[];
- const sources=[...(benchmark==='all'||benchmark==='b1k2026'?[['local','/api/training/jobs?device=local'],['native','/api/launch/jobs?benchmark=b1k2026']]:[]),...(benchmark==='all'||benchmark==='b1k'?[['a100','/api/training/jobs?device=a100'],['a6000','/api/training/jobs?device=a6000'],['results','/api/results'],['launch','/api/launch/jobs?benchmark=b1k']]:[]),...(benchmark==='all'||benchmark==='libero'?[['libero','/api/benchmarks/jobs']]:[])];
- try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url);if(['local','a100','a6000'].includes(key)){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');cache.train=cache.train.filter(x=>x.device!==key).concat(d.jobs.map(job=>({device:key,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');cache[key]=rows;}rebuild();render();}catch(e){errors.push(key+'：'+e.message);}}));
+ const sources=[['a100','/api/training/jobs?device=a100'],['a6000','/api/training/jobs?device=a6000'],['results','/api/results'],['native','/api/launch/jobs?benchmark=b1k2026'],['launch','/api/launch/jobs'],['libero','/api/benchmarks/jobs'],['experiments','/api/agent-experiments']];
+ try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url);if(key==='a100'||key==='a6000'){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');cache.train=cache.train.filter(x=>x.device!==key).concat(d.jobs.map(job=>({device:key,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');cache[key]=rows;}}catch(e){errors.push(key+'：'+e.message);}}));
  const requested=first?params.get('node'):null;rebuild();render();
  if(requested&&!nodes.has(requested)){try{const key=JSON.parse(requested);if(key[0]==='checkpoint'&&nodes.get(key[1])?.kind==='train'){const owner=nodes.get(key[1]);await loadCheckpoints(owner);if(nodes.has(requested)&&scope(requested))choose(requested);}}catch{}}
  const active=nodes.get(selected);if(active?.kind==='train'&&!detailCache.has(active.id))void loadCheckpoints(active);
@@ -149,7 +146,7 @@ async function refresh(){if(refreshing)return;refreshing=true;$('reload').disabl
 async function devices(){const el=$('device-content');el.textContent='读取设备…';try{const d=await api('/api/services');el.innerHTML=[['remote','A100'],['local','4090'],['a6000','RTX 6000 Ada']].map(([k,label])=>{const h=d[k]||{},g=Array.isArray(h.gpus)?h.gpus:[];return '<section class="gpu-group"><strong>'+label+'</strong><div class="gpu-grid">'+(h.ok!==false&&g.length?g.map(x=>{const total=Number(x.total_mb),used=Number(x.used_mb),has=Number.isFinite(total)&&total>0&&Number.isFinite(used);return '<div class="gpu-cell"><b>GPU '+esc(x.index)+'</b><div>'+esc(x.name)+'</div><div>'+ (has?(used/1024).toFixed(1)+' / '+(total/1024).toFixed(1)+' GiB':'显存未记录')+'</div>'+(has?'<progress max="'+total+'" value="'+Math.max(0,Math.min(used,total))+'"></progress>':'')+'<div>利用率 '+(finite(x.utilization)?x.utilization+'%':'—')+'</div></div>';}).join(''):'<span class="muted">'+esc(h.error||'设备状态不可查')+'</span>')+'</div></section>';}).join('');}catch(e){el.textContent='设备读取失败：'+e.message;}}
 $('open-device-dialog').onclick=()=>{$('device-dialog').showModal();void devices();};$('close-device-dialog').onclick=()=>$('device-dialog').close();
 $('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&b.dataset.page!=='experiment')navigate(b.dataset.page);};
-$('benchmarks').onchange=e=>{benchmark=e.target.value;if(selected&&!scope(selected)){selected=null;graphFocus=null;rebuild();}if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();void refresh();};
+$('benchmarks').onchange=e=>{benchmark=e.target.value;if(selected&&!scope(selected)){selected=null;graphFocus=null;rebuild();}if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();};
 $('tree').onclick=e=>{const exp=e.target.closest('[data-expand]');if(exp){const id=exp.dataset.expand,n=nodes.get(id);if(expanded.has(id))expanded.delete(id);else{expanded.add(id);if(n?.kind==='train')void loadCheckpoints(n);}drawTree();return;}const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
 $('content').onclick=e=>{const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
 $('engineering').onchange=e=>{includeEngineering=e.target.checked;if(selected&&!scope(selected)){selected=null;graphFocus=null;rebuild();}render();};

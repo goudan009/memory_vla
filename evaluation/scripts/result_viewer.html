@@ -762,18 +762,17 @@
 
           </section>
           <section id="eval-config" aria-label="启动评估">
-            <div class="section-head"><h2 id="eval-config-title">评估配置</h2><select id="launch-kind" aria-label="运行模式"><option value="new">新建策略评估</option><option value="n17">V0_0 / N1.7 / B1K-2026</option><option value="resume">续跑已有评估</option><optgroup label="历史开发工具（非正式评估）"><option value="restore">Task40 检查点恢复</option><option value="collect">Task40 轨迹采集 · Exp09</option><option value="forward">Task40 冻结前向 · Exp09</option></optgroup></select></div>
+            <div class="section-head"><h2 id="eval-config-title">评估配置</h2><select id="launch-kind" aria-label="运行模式"><option value="new">新建策略评估</option><option value="n17">V1.2 / N1.7 / B1K-2026</option><option value="resume">续跑已有评估</option><optgroup label="历史开发工具（非正式评估）"><option value="restore">Task40 检查点恢复</option><option value="collect">Task40 轨迹采集 · Exp09</option><option value="forward">Task40 冻结前向 · Exp09</option></optgroup></select></div>
             <form id="launch-form">
               <div id="launch-device-field" class="launch-fields"><label class="wide">评估设备<select id="launch-device"><option value="local">4090 · 本机双卡</option><option value="a6000">RTX 6000 Ada · 单卡 48GB</option><option value="a100" disabled>A100 · 训练 / 推理设备</option></select><small id="launch-device-hint"></small></label></div>
               <fieldset id="launch-n17" class="launch-fields" hidden disabled>
-                <div class="wide native-contract"><div class="native-contract-title"><strong>V0_0 · GR00T N1.7</strong><span>B1K-2026</span></div><dl><div><dt>协议</dt><dd>原生 WebSocket</dd></div><div><dt>执行</dt><dd>单卡 · 1 环境 · 1 回合</dd></div><div><dt>设备</dt><dd>4090 · 本机</dd></div><div><dt>RTC</dt><dd>关闭</dd></div></dl></div><p id="n17-ready-state" class="wide mode-note" role="status">正在检查运行环境…</p>
-                <label class="wide">任务与已验收权重<select id="n17-checkpoint" required></select><small>按后端白名单选择；自训练工程权重不计正式效果验收。</small></label>
+                <div class="wide native-contract"><div class="native-contract-title"><strong>V1.2 · GR00T N1.7</strong><span>基线验收</span></div><dl><div><dt>模型</dt><dd>官方 Radio 权重</dd></div><div><dt>任务</dt><dd>Task0 · turning_on_radio</dd></div><div><dt>协议</dt><dd>原生 WebSocket</dd></div><div><dt>执行</dt><dd>单卡 · 1 环境 · 1 回合</dd></div><div><dt>设备</dt><dd>4090 · 本机</dd></div><div><dt>RTC</dt><dd>关闭</dd></div></dl></div><p id="n17-ready-state" class="wide mode-note" role="status">正在检查运行环境…</p>
                 <label>评估 GPU<select id="n17-gpu" required></select></label>
                 <label>公共测试序号<input id="n17-instance" type="number" min="0" max="19" step="1" value="0" required><small>0–19；实际实例由原生评估器解析。</small></label>
                 <label>尝试编号<input id="n17-attempt" type="number" min="1" max="99" step="1" value="1" required><small>重复运行时递增，避免覆盖。</small></label>
-                <label>任务指令<select id="n17-language"><option value="task_description">任务原文</option><option value="official_default">官方默认（复现原始服务）</option></select></label>
+                <label>任务指令<select id="n17-language"><option value="task_description">打开收音机（任务原文）</option><option value="official_default">官方默认（复现原始服务）</option></select></label>
                 <label>策略端口<input id="n17-port" type="number" min="1024" max="65535" value="8033" required></label>
-                <label class="wide">运行备注<input id="n17-notes" value="V0_0 / N1.7 / B1K2026: RTC off" maxlength="200" required></label>
+                <label class="wide">运行备注<input id="n17-notes" value="V1.2 / N1.7 / B1K2026: official radio, RTC off" maxlength="200" required></label>
                 <label class="switch"><input id="n17-video" type="checkbox" checked>保存原生录像</label>
               </fieldset>
               <fieldset id="launch-new">
@@ -1101,12 +1100,12 @@
     const kind=$('launch-kind').value;
     const native=kind==='n17', collect=kind==='collect', forward=kind==='forward', usesDevice=kind==='new'||collect||native;
     const unavailable=((collect||forward)&&!$('collect-policy').value)||(collect&&!$('collect-gpu').value)||
-      (native&&(!nativeLaunchModel()?.launch_ready||!$('n17-gpu').value||!nativeCheckpoint()));
+      (native&&(!launchOptions?.model_versions?.V_1_2?.launch_ready||!$('n17-gpu').value));
     let checked=true;
     if(document.body.classList.contains('workbench-embedded')){try{checked=embeddedPreviewKey===JSON.stringify(collectLaunchRequest());}catch{checked=false;}}
     $('launch-submit').disabled=launchBusy||Boolean(blocked)||unavailable||!checked||(usesDevice&&(launchDeviceLoading||!launchDeviceReady));
     const nativeState=$('n17-ready-state');
-    if(nativeState&&native)nativeState.textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':!nativeLaunchModel()?.launch_ready?'N1.7 权重或环境尚未就绪。':'运行环境已检测 · 请先检查本次配置。';
+    if(nativeState&&native)nativeState.textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':!launchOptions?.model_versions?.V_1_2?.launch_ready?'N1.7 官方权重或环境尚未就绪。':'运行环境已检测 · 请先检查本次配置。';
     $('launch-check').disabled=launchBusy||unavailable||(collect&&(launchDeviceLoading||!launchDeviceReady));
     $('launch-submit').textContent=!checked?'检查配置后启动':blocked?(pendingInference.state==='failed' || pendingInference.state==='stopped'?'推理未就绪':'等待推理就绪'):
       kind==='restore'?'启动检查点恢复':collect?'启动轨迹采集':forward?'启动冻结前向':kind==='resume'?'开始本次评估':'启动评估';
@@ -1357,8 +1356,8 @@
     updateLaunchGroups();
   }
   async function launchAPI(path, payload) {
-    const device=payload?.protocol==='b1k2026_websocket'||payload?.version==='V_1_2'||payload?.task40_restore||payload?.task40_forward?'local':$('launch-device').value;
-    const response=await fetch('/api/launch/'+path+(path==='options'?'?'+new URLSearchParams({device,benchmark:window.benchmarkWorkbench?.current()||'b1k'}):''),payload===undefined?{cache:'no-store'}:
+    const device=payload?.version==='V_1_2'||payload?.task40_restore||payload?.task40_forward?'local':$('launch-device').value;
+    const response=await fetch('/api/launch/'+path+(path==='options'?'?device='+encodeURIComponent(device):''),payload===undefined?{cache:'no-store'}:
       {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,device})});
     const result=await response.json();
     if(!response.ok) throw Error(result.error||'启动服务请求失败');
@@ -1379,16 +1378,13 @@
       const nativeGPU=$('n17-gpu').value;
       $('n17-gpu').innerHTML=$('launch-gpu').innerHTML;
       if(gpus.some(g=>String(g.index)===nativeGPU)) $('n17-gpu').value=nativeGPU;
-      const picked=$('n17-checkpoint').value;
-      $('n17-checkpoint').innerHTML=(nativeLaunchModel()?.checkpoint_whitelist||[]).flatMap(c=>(c.tasks||[]).map(task=>`<option value="${esc(JSON.stringify([c.path,task]))}">${esc(task)} · ${c.model_role==='official'?'官方权重':'自训练 · 工程验收'} · ${esc(c.path.split('/').pop())}</option>`)).join('');
-      if([...$('n17-checkpoint').options].some(o=>o.value===picked))$('n17-checkpoint').value=picked;
       if(gpus.some(g=>String(g.index)===previous)) $('launch-gpu').value=previous;
       $('launch-device-hint').textContent=launchDeviceReady?'在线 · 请选择该设备上的 GPU。推理服务可继续使用 A100。':'在线 · 仿真环境 / 资产正在准备，暂不可启动。';
       const task=$('launch-task').value||'21';
       $('launch-task').innerHTML=launchOptions.tasks.map(t=>`<option value="${t.id}">Task${t.id} · ${esc(t.name.replace(/_/g,' '))}</option>`).join('');
       $('launch-task').value=loaded.tasks.some(t=>String(t.id)===task)?task:String(loaded.tasks[0]?.id??'');
       $('launch-versions').innerHTML=Object.keys(launchOptions.versions).sort((a,b)=>b.localeCompare(a,undefined,{numeric:true})).map(v=>`<option value="${esc(v)}">`).join('');
-      if(device==='local'&&nativeLaunchModel()?.launch_ready&&$('launch-kind').value==='new'&&window.benchmarkWorkbench?.current()!=='b1k') $('launch-kind').value='n17';
+      if(device==='local'&&loaded.model_versions?.V_1_2?.launch_ready&&$('launch-kind').value==='new'&&window.benchmarkWorkbench?.current()!=='b1k') $('launch-kind').value='n17';
       updateLaunchGroups();updateLaunchForm();
     }catch(error){if(device!==$('launch-device').value) return;launchDeviceReady=false;$('launch-device-hint').textContent='设备暂不可用：'+error.message;launchOptions=null;updateCollectionDevice();}
     finally{if(device===$('launch-device').value){launchDeviceLoading=false;updateLaunchAvailability();}}
@@ -1523,8 +1519,6 @@
     if(collect||forward) renderCollectionPolicies();
     updateLaunchAvailability();
   }
-  function nativeLaunchModel(){return launchOptions?.model_versions?.V_0_0||launchOptions?.model_versions?.V_1_2;}
-  function nativeCheckpoint(){try{const [path,task]=JSON.parse($('n17-checkpoint').value);const checkpoint=nativeLaunchModel()?.checkpoint_whitelist?.find(c=>c.path===path&&c.tasks?.includes(task));return checkpoint?{...checkpoint,task}:null;}catch{const model=nativeLaunchModel();if(model?.launch_ready)return {path:model.checkpoint?.path||'',sha256:model.checkpoint_sha256,task:'turning_on_radio',model_role:'official'};return null;}}
   function collectLaunchRequest() {
     if($('launch-kind').value==='n17'){
       const instance=Number($('n17-instance').value), port=Number($('n17-port').value);
@@ -1534,9 +1528,7 @@
       if(!Number.isInteger(port)||port<1024||port>65535) throw Error('策略端口须为 1024–65535 的整数');
       if(!Number.isInteger(attempt)||attempt<1||attempt>99) throw Error('尝试编号须为 1–99 的整数');
       if(!notes||!gpu) throw Error('请选择 GPU 并填写简短版本备注');
-      const c=nativeCheckpoint();if(!c)throw Error('请选择后端已验收的任务与权重');
-      return {benchmark:'b1k2026',version:'V_0_0',protocol:'b1k2026_websocket',task:c.task,instance,
-        ...(c.model_role==='self_trained'?{model_role:c.model_role,engineering_only:true,checkpoint:c.path,checkpoint_sha256:c.sha256}:{}),
+      return {version:'V_1_2',protocol:'b1k2026_websocket',task:'turning_on_radio',instance,
         rollouts:1,gpu_index:Number(gpu),policy_host:'127.0.0.1',policy_port:port,
         record_video:$('n17-video').checked,notes,attempt,language_mode};
     }
@@ -2693,7 +2685,6 @@
   $("refresh").onclick=refresh; refresh(); setInterval(refresh,5000);
 </script>
 <script src="/benchmarks.js?ui=6"></script>
-<script src="/n17_training.js?ui=7"></script>
 <script src="/training.js?ui=6"></script>
 <script src="/agent_experiments.js"></script>
 <script>
@@ -2714,9 +2705,8 @@
       if(target.type==='experiment')return; // /ai?experiment= selects the recorded document.
       if(target.type==='train'){
         selectPage('training');
-        const panel=target.benchmark==='b1k2026'?window.n17Training:window.trainingDashboard;
-        if(!panel?.selectRun)throw Error('训练面板未就绪');
-        await panel.selectRun(target);
+        if(!window.trainingDashboard?.selectRun)throw Error('训练面板未就绪');
+        await window.trainingDashboard.selectRun(target);
       }else if(target.type==='eval'){
         selectPage('results');
         if(window.benchmarkWorkbench.current()==='b1k2026'||window.benchmarkWorkbench.current()==='libero'){
