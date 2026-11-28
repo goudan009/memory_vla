@@ -1207,6 +1207,12 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         ai_assets = {
+            '/n17_training.js': ('n17_training.js', 'application/javascript'),
+            '/workbench': ('unified_workbench.html', 'text/html'),
+            '/workbench/': ('unified_workbench.html', 'text/html'),
+            '/unified_workbench.js': ('unified_workbench.js', 'application/javascript'),
+            '/unified_workbench.css': ('unified_workbench.css', 'text/css'),
+            '/workbench_embed.css': ('workbench_embed.css', 'text/css'),
             '/agent_experiments.js': ('agent_experiments.js', 'application/javascript'),
             '/ai/preview': ('ai_workbench.html', 'text/html'),
             '/ai/preview/': ('ai_workbench.html', 'text/html'),
@@ -1439,12 +1445,26 @@ class Handler(BaseHTTPRequestHandler):
                                 value.extend(dict(job,device=job.get('device') or key) for job in remote.snapshot())
                                 if remote.error: errors[key]=remote.error
                             except (ValueError,OSError,subprocess.SubprocessError) as error: errors[key]=str(error)
+                        if benchmark == 'b1k':
+                            value = [job for job in value if job.get('kind') != 'b1k2026_websocket']
                         self._json({'jobs':value,'device_errors':errors})
                         return
                     if not inference and route.endswith('/options') and manager is self.launch_manager:
                         from groot_service_status import collect_snapshot
                         value['gpus']=collect_snapshot().get('gpus',[])
                         value['ready']=True
+                    if not inference and route.endswith('/options'):
+                        benchmark = query.get('benchmark', [''])[0]
+                        if benchmark == 'b1k2026':
+                            native = {k: v for k, v in value.get('model_versions', {}).items()
+                                      if v.get('benchmark') == 'b1k2026'}
+                            model = native.get('V_0_0', native.get('V_1_2', {}))
+                            value = dict(value, benchmark=benchmark, versions={}, model_versions=native,
+                                         tasks=model.get('task_catalog', []))
+                        elif benchmark == 'b1k':
+                            value = dict(value, benchmark=benchmark, model_versions={
+                                k: v for k, v in value.get('model_versions', {}).items()
+                                if v.get('benchmark') != 'b1k2026'})
                     self._json(value if inference or route.endswith('/options') else {"jobs": value})
                 except (ValueError, OSError, subprocess.SubprocessError) as error:
                     self._json({"error": str(error)}, 400)

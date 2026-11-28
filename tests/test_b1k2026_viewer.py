@@ -48,7 +48,7 @@ function element(){return {value:'',hidden:false,textContent:'',innerHTML:'',dat
   children:[],loads:0,pauses:0,src:'',currentTime:0,
   append(node){this.children.push(node)},appendChild(node){this.append(node)},before(){},
   querySelector(selector){return get(selector)},querySelectorAll(){return []},
-  setAttribute(k,v){this[k]=v},removeAttribute(k){this[k]=''},
+  setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]||null},removeAttribute(k){this[k]=''},
   load(){this.loads++},pause(){this.pauses++}};}
 function get(id){return elements[id]||=(element());}
 global.document={createElement:element,getElementById:get,querySelector:get,querySelectorAll:()=>[],head:element(),body:element()};

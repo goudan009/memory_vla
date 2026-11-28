@@ -223,6 +223,68 @@
   .storage-toolbar>div.acts{margin-left:auto}
   .storage-toolbar .acts button{font-size:12px}
   @media(max-width:540px){nav.tabs{gap:3px}nav.tabs button{padding:7px 8px;font-size:11px}nav.tabs .registry-rescan{padding:6px 8px;font-size:11px}}
+/* Embedded registry: one central content column, no second directory hierarchy. */
+body.registry-embedded{--ink:#26364d;--muted:#687b94;--accent:#285fc6;--accent-soft:#edf3ff;--line:#dce5f0;background:white;font-size:13px}
+.registry-embedded .registry-header{display:none!important}
+.registry-embedded main{padding:12px 14px!important}
+.registry-embedded #resource-toolbar{margin:0 0 12px;justify-content:flex-start}
+.registry-embedded #resource-toolbar .acts{margin:0;justify-content:flex-start;width:100%;gap:8px}
+.registry-embedded #resource-toolbar label{font-size:12px}
+.registry-embedded #resource-file-workspace{display:flex;flex-direction:column;gap:14px}
+.registry-embedded #resource-file-workspace.hidden{display:none!important}
+.registry-embedded .ledger-list,.registry-embedded .ledger-detail{width:100%;border:0;box-shadow:none;padding:0;border-radius:0}
+.registry-embedded .ledger-list-head{display:flex;justify-content:flex-start;gap:8px;padding:0 0 8px;min-height:0;border:0}
+.registry-embedded .ledger-list-head strong{font-size:13px}
+.registry-embedded .storage-filters{display:flex;gap:8px;align-items:center;padding:0 0 10px;border:0}
+.registry-embedded .storage-filters input{flex:1;min-width:90px}
+.registry-embedded #res-kind{display:none}
+.registry-embedded #res-state{width:auto;max-width:120px}
+.registry-embedded #res-rows{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:0}
+.registry-embedded .embedded-resource-row{display:grid;grid-template-columns:minmax(0,1fr) 66px 67px 16px;gap:8px;align-items:center;text-align:left;width:100%;background:white;border:0;border-bottom:1px solid #e9eef5;border-radius:0;padding:9px 11px;font-size:12px;color:var(--muted)}
+.registry-embedded .embedded-resource-row:last-child{border-bottom:0}
+.registry-embedded .embedded-resource-row .resource-name{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+.registry-embedded .embedded-resource-row[aria-current=true]{background:#edf3ff;box-shadow:inset 3px 0 #285fc6}
+.registry-embedded .embedded-resource-row[aria-current=true] .resource-name{color:#285fc6}
+.registry-embedded .resource-arrow{font-size:16px}
+.registry-embedded #resource-detail{padding:13px 0 0;border-top:1px solid var(--line)}
+.registry-embedded #resource-detail .detail-kicker{display:none}
+.registry-embedded #resource-detail h3{font-size:14px;line-height:1.5;margin:0 0 8px}
+.registry-embedded .storage-browser{margin-top:0;border:0;padding-top:0}
+.registry-embedded .storage-browser>.storage-path{font-size:11px;word-break:break-all}
+.registry-embedded .resource-info{margin:12px 0 0}
+.registry-embedded .storage-capacity{border:0;box-shadow:none}
+.registry-embedded .storage-disk{border:1px solid var(--line);border-radius:7px;background:white}
+.registry-embedded .storage-disk.stale{background:#f8fafc}
+.registry-embedded .storage-disk progress{accent-color:#285fc6}
+.registry-embedded .download-controls{gap:8px}
+.registry-embedded .resource-search-note{display:none}
+.registry-embedded .storage-entry{min-width:0}
+.registry-embedded .storage-menu summary{color:var(--muted)}
+.registry-embedded #res-message:empty{display:none}
+@media(max-width:450px){.registry-embedded .embedded-resource-row{grid-template-columns:minmax(0,1fr) 48px 53px 10px;gap:5px;padding:8px;font-size:11px}}
+
+/* Resource list: plain text, one level of grouping, no folder cards or glyphs. */
+#res-rows{padding:5px 9px 10px}
+.resource-host-group+.resource-host-group{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.resource-host-title{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;font-weight:600;padding:5px 6px}
+.resource-host-title small{font-size:11px;font-weight:400}
+#res-rows .resource-text-row{display:block;width:100%;background:transparent;border:1px solid transparent;border-radius:5px;text-align:left;padding:6px 8px;margin:1px 0;color:var(--ink)}
+#res-rows .resource-text-row:hover{background:#f4f7fb}
+#res-rows .resource-text-row[aria-current=true]{background:var(--accent-soft);border-color:#c7d8f5;box-shadow:none;color:var(--accent)}
+.resource-text-name{display:block;font-size:12px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resource-text-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;line-height:1.5;margin-top:2px}
+.storage-entries{border-radius:6px}
+.storage-entry{padding:6px 10px;gap:8px;grid-template-columns:minmax(0,1fr) 88px 32px}
+.storage-entry:nth-child(even){background:#fff}
+.storage-entry>button:first-child{display:block;min-height:28px;line-height:1.4;width:100%;overflow:hidden;color:var(--ink)}
+.storage-entry .storage-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.storage-entry[data-kind=directory] .storage-name{font-weight:600}
+.storage-entry .storage-size{text-align:right}
+.storage-entry .storage-menu>summary{text-align:center}
+.storage-entry small{font-size:10px;margin-top:2px}
+.storage-breadcrumbs button{background:transparent;padding:4px 3px;min-height:24px;color:var(--accent)}
+.storage-breadcrumbs button:hover{background:#f4f7fb}
+@media(max-width:540px){.storage-entry{grid-template-columns:minmax(0,1fr) 66px 27px;padding:6px 7px;gap:5px}.storage-entry .storage-menu>summary{padding:4px}}
 </style>
 </head>
 <body>
@@ -272,7 +334,7 @@
     <div class="ledger-workspace" id="resource-file-workspace">
       <nav class="ledger-list" aria-label="资源目录"><div class="ledger-list-head"><strong>资源目录</strong><span id="res-count"></span></div>
         <div class="storage-filters">
-          <input id="res-q" type="search" placeholder="搜索资源名称或路径…" aria-label="搜索资源">
+          <input id="res-q" type="search" placeholder="搜索资源…" aria-label="搜索资源">
           <select id="res-kind" aria-label="资源类型">
             <option value="all">全部资源</option><option value="dataset">数据集</option>
             <option value="weights">模型权重</option>
@@ -312,8 +374,17 @@
 </dialog>
 
 <script>
-const compareOnly = new URLSearchParams(location.search).get("mode")==="compare";
-let D = null, A = {}, VIEW = compareOnly ? "exp" : "res", editingKey = null;
+const registryParams=new URLSearchParams(location.search);
+const compareOnly = registryParams.get("mode")==="compare";
+const embeddedRegistry=registryParams.get('embedded')==='1'&&window.parent!==window;
+const embeddedSection=embeddedRegistry&&['datasets','weights','downloads','disks'].includes(registryParams.get('section'))?registryParams.get('section'):'datasets';
+let D = null, A = {}, VIEW = compareOnly ? "exp" : embeddedRegistry&&['downloads','disks'].includes(embeddedSection)?embeddedSection:"res", editingKey = null;
+if(embeddedRegistry){
+ document.body.classList.add('registry-embedded');
+ document.getElementById('nav').hidden=true;
+ document.getElementById('res-host').value='all';
+ document.getElementById('res-kind').value=embeddedSection==='weights'?'weights':'dataset';
+}
 if(compareOnly){document.getElementById("nav").hidden=true;document.querySelector("header h1").textContent="多次评估对比";document.getElementById("view-exp").classList.remove("hidden");document.getElementById("view-res").classList.add("hidden");}
 let selectedExperiment = null, selectedTask = null, experimentsByTask = new Map(), visibleExperiments = [];
 let resourceRows = [], selectedResource, resourceDetailStamp;
@@ -461,19 +532,28 @@ function renderRes(){
   if(!resourceRows.some(item=>resourceKey(item)===selectedResource)){
     selectedResource=resourceRows.length?resourceKey(resourceRows[0]):undefined;
   }
-  const selected=resourceRows.find(item=>resourceKey(item)===selectedResource);
-  if(selected && !query)openBranches(resourceDirectories(selected),expandedResources);
   document.getElementById('res-count').textContent=`${resourceRows.length} 项`;
-  const renderItem=item=>`<button type="button" class="record-select" data-resource="${esc(resourceKey(item))}">
-    <span class="record-name">${esc(item.name||'未命名资源')}</span><span class="record-context">${esc(KIND_LABEL[item.kind])} · ${resourceSize(item)}${query&&item.path?` · ${esc(item.path)}`:''}</span>
+  // A flat text list grouped only by physical host; filters already select the kind.
+  const groups=new Map();
+  for(const item of resourceRows){
+    const host=item.host||'位置未记录';
+    if(!groups.has(host))groups.set(host,[]);
+    groups.get(host).push(item);
+  }
+  const renderItem=item=>`<button type="button" class="resource-text-row" data-resource="${esc(resourceKey(item))}" title="${esc(item.path||item.name||'')}">
+    <span class="resource-text-name">${esc(item.name||'未命名资源')}</span>
+    <span class="resource-text-meta"><span>${esc(KIND_LABEL[item.kind])}</span><span>${resourceSize(item)}</span></span>
   </button>`;
-  document.getElementById('res-rows').innerHTML=renderDirectory(resourceRows,query?()=>[]:resourceDirectories,renderItem,expandedResources)||'<div class="empty">没有匹配的资源。</div>';
+  document.getElementById('res-rows').innerHTML=[...groups].sort(([a],[b])=>a.localeCompare(b,'zh-CN',{numeric:true})).map(([host,items])=>
+    `<div class="resource-host-group"><div class="resource-host-title">${esc(host)} <small>${items.length}</small></div>${items.map(renderItem).join('')}</div>`
+  ).join('')||'<div class="empty">没有匹配的资源。</div>';
   showResourceDetail();
 }
 function showResourceDetail(){
   document.querySelectorAll('#res-rows [data-resource]').forEach(button=>button.setAttribute('aria-current',String(button.dataset.resource===selectedResource)));
   const detail=document.getElementById('resource-detail');
   const item=resourceRows.find(resource=>resourceKey(resource)===selectedResource);
+  if(embeddedRegistry)window.parent.postMessage({type:'memoryvla-resource',section:embeddedSection,item:item?{name:item.name,kind:item.kind,host:item.host,path:item.path,size:resourceSize(item),updated:item.updated,count:item.kind==='dataset'?item.n_parquet:item.n_files,removed:!!A[item.id]?.hidden}:null},location.origin);
   if(!item){resourceDetailStamp=null;detail.innerHTML='<div class="empty">没有匹配的资源</div>';return;}
   const removed=!!A[item.id]?.hidden;
   const stamp=JSON.stringify([selectedResource,item,removed]);
@@ -518,7 +598,7 @@ function fillHostSelects(){
   const filter=document.getElementById('res-host');
   const previous=filter.value;
   filter.innerHTML='<option value="all">所有存放位置</option>'+hosts.map(host=>`<option value="${esc(host)}">${esc(host)}</option>`).join('');
-  if(hosts.includes(previous))filter.value=previous;
+  if(hosts.includes(previous)||previous==='all')filter.value=previous;
 }
 function fillLedgerFilters(){
   const chains=D.experiments||[];
@@ -550,6 +630,7 @@ async function load(force){
     fillHostSelects(); fillLedgerFilters(); show(VIEW);
   }catch(e){
     sub.textContent = `更新失败：${e.message}`;
+    if(embeddedRegistry){document.getElementById('res-message').textContent='读取资源失败：'+e.message;}
   }finally{scan.disabled=false;}
 }
 document.getElementById("nav").onclick = e => { const b = e.target.closest("button"); if(b?.dataset.v) show(b.dataset.v); };
@@ -631,9 +712,14 @@ document.getElementById('res-rows').addEventListener('click',event=>{
   showResourceDetail();
   if(matchMedia('(max-width:700px)').matches)document.getElementById('resource-detail').focus();
 });
+if(embeddedRegistry){
+ const tools=document.querySelector('#resource-toolbar .acts');
+ const scan=document.getElementById('rescan');if(tools&&scan)tools.append(scan);
+ show(VIEW);
+}
 load(false);
 </script>
-<script src="/registry_storage.js"></script>
+<script src="/registry_storage.js?ui=text1"></script>
 <script src="/resource_downloads.js"></script>
 </body>
 </html>

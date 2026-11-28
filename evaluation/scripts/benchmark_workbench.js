@@ -165,6 +165,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     page=nextPage;
     el('n17-workspace').hidden=benchmark!=='b1k2026'||page!=='training';
     el('n17-training').hidden=benchmark!=='b1k2026'||page!=='training';
+    if(benchmark==='b1k2026'&&page==='training')void window.n17Training?.refresh();
     if(benchmark==='b1k2026'&&page!=='results')el('video-player').pause();
     if(page==='registry'){
       workspace.hidden=true;checks.hidden=true;resultSwitch.hidden=true;return false;
@@ -216,6 +217,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       hideAnnotation();comparison.hidden=true;
       el('run-search').value='';el('status-filter').value='';el('evaluation-action-message').textContent='';
       if(previousBenchmark==='b1k2026'||benchmark==='b1k2026'){
+        if(typeof launchOptions!=='undefined')launchOptions=null;
         const player=el('video-player');stopPreview();player.pause();player.removeAttribute('src');player.load();
         nativeVideo='';videoRun=null;videoFile=null;nativeTab='episodes';
       }
@@ -223,7 +225,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     document.body.dataset.benchmark=benchmark;
     const url=new URL(location.href);url.searchParams.set('benchmark',benchmark);history.replaceState(null,'',url);
     if(benchmark==='b1k2026'){
-      el('benchmark-capability').textContent='N1.7 推理与原生评估已接入；训练尚未验收';
+      el('benchmark-capability').textContent='GR00T N1.7 · 原生评估 / 工程训练 · 正式训练按能力开放';
       el('benchmark-choice').title=el('benchmark-capability').textContent;
       el('benchmark-description').textContent='';
       document.querySelector('.page-foot').textContent='GR00T N1.7 · B1K-2026';
@@ -467,7 +469,11 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   document.querySelectorAll('[data-bench-tab]').forEach(button=>button.onclick=()=>{tab=button.dataset.benchTab;if(tab!=='cameras')el('bench-pane-cameras').querySelector('video')?.pause();document.querySelectorAll('[data-bench-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.benchTab===tab)));for(const name of ['metrics','cameras','logs'])el('bench-pane-'+name).hidden=name!==tab;});
   el('bench-export').onclick=()=>{if(detail&&detail.job.id===selectedId)exportRecord(detail,benchmark);};
   el('bench-stop').onclick=async()=>{if(!detail)return;el('bench-stop').disabled=true;try{await api('stop',{run:detail.job.id});await refresh();}catch(e){message('bench-detail-message',e.message,true);el('bench-stop').disabled=false;}};
-  window.benchmarkWorkbench={route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,liberoAnnotation,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const sidebar=el('page-training').querySelector('.run-browser');if(sidebar)sidebar.append(checks);return route(page);}};
+  window.benchmarkWorkbench={selectRun:async target=>{
+    if(benchmark==='b1k2026'){await refreshNative();if(!nativeJobs.some(j=>j.id===target.run))throw Error('找不到原生评估记录');el('run-search').value='';el('status-filter').value='';nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();}
+    else if(benchmark==='libero'){const catalog=await api('jobs');jobs=catalog.jobs;const value=await api('detail?run='+encodeURIComponent(target.run));if(!jobs.some(j=>j.id===target.run&&j.kind?.startsWith('libero')))throw Error('找不到 LIBERO 记录');selectedId=target.run;detail=value;renderList();renderDetail();}
+    else throw Error('当前 Benchmark 尚未支持该记录');
+  },route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,liberoAnnotation,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const sidebar=el('page-training').querySelector('.run-browser');if(sidebar)sidebar.append(checks);return route(page);}};
   el('benchmark-choice').value=benchmark;
   if(typeof agentBoardPage==='undefined'||!agentBoardPage)changeBenchmark(true);
   setInterval(()=>{if(!workspace.hidden||(!checks.hidden&&checks.open))void refresh();},4000);
