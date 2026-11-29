@@ -134,6 +134,16 @@ def test_independent_lower_lr_control_preserves_recipe_and_resume_fingerprint():
         validate_two_gpu(value)
 
 
+def test_four_rank_control_keeps_batch64_and_fused_optimizer():
+    value = json.loads((ROOT/'configs/b1k2026_task40_two_gpu.example.json').read_text())
+    value.update(run_id='b1k2026__v0__v00__train002__preflight001', gpus=[0,1,2,3], microbatch=4)
+    value['finetune']['learning_rate'] = 1e-5
+    validate_four_gpu(value)
+    value['finetune']['global_batch_size'] = 32
+    with pytest.raises(ValueError, match='batch equation'):
+        validate_four_gpu(value)
+
+
 def test_two_rank_preflight_receipt_accepts_both_rank_updates(tmp_path):
     from v12_acceptance import accepted_preflight, receipt_path
     value = request()

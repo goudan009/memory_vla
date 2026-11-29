@@ -299,7 +299,8 @@ class V12TrainingManager:
             raise ValueError('distributed recipe is restricted to Task40 180/20')
         subprocess.check_call([str(self.python), '-c',
             'import sys;from benchmarks.b1k2026.data.manifest import verify_manifest;verify_manifest(sys.argv[1])',
-            str(manifest_path)], env={**os.environ,'PYTHONPATH':str(self.root / 'src')}, timeout=120)
+            str(manifest_path)], env={**os.environ,'PYTHONPATH':os.pathsep.join(
+                (str(self.root), str(self.root / 'src')))}, timeout=120)
         recipe_hash = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         plan = dict(version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION,
             method_family=B1K2026_FAMILY, benchmark='b1k2026', run_id=request['run_id'],

@@ -6,6 +6,8 @@ from benchmarks.b1k2026.artifact_paths import artifact_root_from_output
 
 
 def validate_four_gpu(request):
+    if request.get('effective_batch') == 64:
+        return validate_two_gpu(request, world_size=4)
     ft, training = request['finetune'], request.get('training', {})
     locked = dict(tune_llm=False, tune_visual=False, tune_projector=True,
                   tune_diffusion_model=True, state_dropout_prob=0.2,
@@ -34,8 +36,8 @@ def validate_four_gpu(request):
         raise ValueError('first formal training must complete the approved 6000-step budget')
 
 
-def validate_two_gpu(request):
-    """Two-A100 speed trial and formal recipe, with the same scientific values."""
+def validate_two_gpu(request, *, world_size=2):
+    """Batch64 baseline/control; optionally place it on four A100 ranks."""
     ft, training = request['finetune'], request.get('training', {})
     locked = dict(tune_llm=False, tune_visual=False, tune_projector=True,
                   tune_diffusion_model=True, state_dropout_prob=0.2,
@@ -60,10 +62,10 @@ def validate_two_gpu(request):
             or request.get('seed') != 42 or request.get('gradient_checkpointing') is not True):
         raise ValueError('torchcodec, used-frame decoding, seed42 and gradient checkpointing required')
     micro = request.get('microbatch')
-    if (type(micro) is not int or micro < 1 or ft.get('global_batch_size') != 2 * micro
+    if (type(micro) is not int or micro < 1 or ft.get('global_batch_size') != world_size * micro
             or request.get('effective_batch') != 64
             or ft.get('global_batch_size') * ft.get('gradient_accumulation_steps') != 64):
-        raise ValueError('batch equation must be 2 × microbatch × accumulation = 64')
+        raise ValueError(f'batch equation must be {world_size} × microbatch × accumulation = 64')
     if request['engineering_only']:
         if (not request.get('preflight_only') or not 2 < request.get('stop_after_steps', 0) <= 100
                 or request.get('pause_after_steps') != 50):

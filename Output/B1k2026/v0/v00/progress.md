@@ -141,4 +141,14 @@ Agent Session: Codex / root continuation; controller4090, training/inferenceA100
 | 低学习率6000步对照训练 | 未启动 | Same generic base, all other scientific parameters retained, GPUs0/3; formal submission requires completed matching strict-resume evidence. |
 | 选择基线与闭环验收 | 待开始 | No baseline accepted from loss alone; need actual native results and behavior evidence. |
 
+# Plan v024 — four-rank Batch64 control (2026-11-30)
+
+Before any new training submission, user requested configuration/rationale and explicitly allowed four A100 ranks when only inference is active. Explained same generic-base initialization, Task40 180/20, original freezing/optimizer/precision/scheduler/dropout/seed, peak LR1e-5,4×4×4=64,6000 steps and full saves every2000. Four ranks alter arithmetic and data sharding; no bitwise equivalence claimed. Workbench allocated train002. The previous two-rank preview failed before launch: relocated `benchmarks` package was absent from child manifest-check PYTHONPATH. Reproduced the import failure from `/tmp`; correct package search path, retaining full data verification.
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 低学习率严格恢复预检 | 待启动 | Four-rank Batch64 recipe and manifest import fix being validated. A1000/3 idle35/36MiB;1/2 inference20260/13519MiB. No new training job exists yet. |
+| 低学习率6000步对照训练 | 未启动 | Requires same four-rank recipe/source/data accepted after pause50 and strict resume100. |
+| 配对保存点闭环 | 进行中 | Existing20-episode budget preserved; no new evaluation submissions. |
+
 00:07 CST核对：四路均通过启动时远端权重复核。step2000仿真PID4050958/4051025，step4000仿真PID4055194/4055293，均有实际CPU活动并进入原生SimulationApp/场景加载，未发现启动异常；尚无完成回合，不宣称策略动作或任务成功。两组作业在工作台均为running，预算各10。共用runner负责固定预算回合及产物落盘；本轮未安排按评估结果自动派发重训或后台定时巡检。后续须读取真实结果和视频，再决定训练处方；无运行/排队依赖后，仅经工作台释放本次8041–8044四路服务，用户8033保留。
