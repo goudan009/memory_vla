@@ -4,6 +4,6 @@
   "path": "evaluation/V_1/memory_office/task40_eval01/results.json",
   "results_sha256": "fe359fb0627f9a3062ea2d375d54777ae7c5d470a1e66c709802b9ed856b16ba",
   "training_id": "v1__test01__exp12__run005",
-  "workbench_job_id": "b5e45aa5f040",
-  "workbench_state": "complete"
+  "workbench_job_id": null,
+  "workbench_state": null
 }
