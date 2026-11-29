@@ -4,6 +4,6 @@
   "path": "evaluation/V_1/official/task40_eval02/results.json",
   "results_sha256": "23e65ba9393adf95d8087d81e50a543ecd14d4df4f4f4c2a925dfc64953f5581",
   "training_id": null,
-  "workbench_job_id": "f7880843345d",
-  "workbench_state": "complete"
+  "workbench_job_id": null,
+  "workbench_state": null
 }
