@@ -1,0 +1,18 @@
+{
+  "version": "v026",
+  "created_at": "2026-11-30",
+  "author": "Codex / root",
+  "goal": "Complete shared Workbench queue and strict-resume support for N1.7 before selecting and queuing one justified baseline control.",
+  "reason": "User explicitly requests queue/resume parity first, then evidence-based selection of the next training, rather than automatically adopting an intermediate LR. Preserve active train002 and all frozen workers.",
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "mainline": ["workbench-lifecycle", "control-selection", "queued-control", "baseline-decision"],
+  "nodes": [
+    {"id":"workbench-lifecycle","title":"补齐工作台排队与严格续跑","after":[],"parallel_branches":["low-lr-training","checkpoint-comparison"],"acceptance":"Shared persisted FIFO queue, resource/dependency rechecks, cancel and same-run strict resume through common API/UI; original worker/source/optimizer/scheduler/RNG/cursor and budget retained; queue survives HTTP reload and deduplicates restarts. CPU and browser regression, real queue receipts distinguished from GPU execution. Archive then protected-clean preflight tensors without deleting active/resumable or formal checkpoints."},
+    {"id":"low-lr-training","title":"低学习率6000步对照训练","after":[],"parallel_branches":["workbench-lifecycle","checkpoint-comparison"],"acceptance":"Preserve actual four-A100 train002, LR1e-5, Batch64,6000 steps and frozen snapshot1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5. No pause/restart for UI tests."},
+    {"id":"checkpoint-comparison","title":"配对保存点闭环","after":[],"parallel_branches":["workbench-lifecycle","low-lr-training"],"acceptance":"Preserve existing jobs90aaff8721b3/f7518606c5f6 and budgets/protocol; read actual metrics/videos. Release only owned inference services after all dependencies end."},
+    {"id":"control-selection","title":"评估下一轮训练是否必要","after":["workbench-lifecycle"],"parallel_branches":["low-lr-training","checkpoint-comparison"],"acceptance":"Compare LR hypothesis against current data/state/action/preprocessing/scheduler evidence; explain initialization, one chosen change, exact budget, resources, objective and uncertainty before submission. Do not invent an experiment solely for utilization."},
+    {"id":"queued-control","title":"提交有依据的后续训练队列","after":["control-selection"],"parallel_branches":["low-lr-training","checkpoint-comparison"],"acceptance":"If justified, use Workbench allocated identity, explicit initiator/notes/agent_plan and identical preview/start; wait for train002, enforce matching <=100-step pause/resume preflight before formal launch, archive and clean temporary tensors. Verify actual job ID, queue state and output. No unapproved changed initialization or science."},
+    {"id":"baseline-decision","title":"选择基线与闭环验收","after":["queued-control","low-lr-training","checkpoint-comparison"],"parallel_branches":[],"acceptance":"Report real native success/Q/progress coverage and video behavior; no usable-baseline claim based on loss or pending training."}
+  ]
+}
