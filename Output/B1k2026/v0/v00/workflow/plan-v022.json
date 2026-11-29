@@ -1,0 +1,16 @@
+{
+  "version": "v022",
+  "goal": "Establish a usable N1.7 Task40 baseline before architecture changes; distinguish training-stage regression from inference/data-interface failure.",
+  "reason": "User authorizes necessary retraining and overnight resource use. Healthy training loss alone and two distinct failed public-test cases do not identify a training fix; compare existing complete saves first.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root continuation",
+  "identity": "b1k2026__v0__v00__train001",
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "mainline": ["baseline-audit", "checkpoint-comparison", "baseline-decision"],
+  "nodes": [
+    {"id":"baseline-audit","title":"核对训练与推理差异","after":[],"parallel_branches":[],"status":"completed","acceptance":"Read actual training request, losses, processor, official simulator/wrapper mapping, completed metrics and historical N1.6 evidence. Separate Q-score, success and missing task progress; do not invent causality."},
+    {"id":"checkpoint-comparison","title":"配对保存点闭环","after":["baseline-audit"],"parallel_branches":["step002000-evaluation","step004000-evaluation"],"status":"pending","acceptance":"Preview/start via shared Workbench two exact complete checkpoints, each 10 episodes across instance indices0/1 with seeds0..9; independent services, temporal ensemble, RTC off, fixed original task text/controller/timeout. Two 4090 GPUs with two environments each. Verify real jobs and scene/policy activity, preserve native JSON/video and failures."},
+    {"id":"baseline-decision","title":"选择基线与重训决策","after":["checkpoint-comparison"],"parallel_branches":[],"status":"pending","acceptance":"Compare matched cases and physical bag-grasp/placement/door/heating events, record success/Q and uncertainty. Only designate a usable baseline with actual behavior evidence. User already authorizes one necessary retrain; justify configuration from evidence, lock identity and matching strict-resume preflight through Workbench before launch. Do not rerun identical seed/config solely to occupy GPUs."}
+  ]
+}
