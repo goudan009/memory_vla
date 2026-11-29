@@ -90,11 +90,12 @@
     const videos=artifacts.filter(a=>a.path?.endsWith('.mp4'));
     const metrics=j.native_metrics||[];
     const episodes=metrics.map((m,i)=>({...m,episode_index:i+1,sim_steps:m.steps,
-      _annotation_key:j.native_episode_keys?.[i],video_file:(videos.find(a=>String(a.path).includes('_'+m.instance_id+'_'))||(metrics.length===1&&videos.length===1?videos[0]:null))?.path}));
+      _annotation_key:j.native_episode_keys?.[i],video_file:(videos.find(a=>a.path===(j.native_episode_videos?.[i]||j.native_episode_keys?.[i]?.replace(/(^|\/)json\//,'$1videos/').replace(/\.json$/,'.mp4')))||(!j.native_episode_keys?.[i]&&metrics.length===1&&videos.length===1?videos[0]:null))?.path}));
     return resultRecord('b1k2026',j,episodes,{evaluation_mode:'native-eval',policy_identity:identity,
+      _capabilities:{preview:false,review:false,manage:Boolean(j.management?.delete),resume:Boolean(j.management?.append),pause:Boolean(j.management?.pause)},
       task_id:j.language?.task_index??rawIdentity.language?.task_index??({turning_on_radio:0,make_microwave_popcorn:40})[j.task_id]??j.task_id,
       _video_urls:Object.fromEntries(videos.map(a=>[a.path,a.url])),
-      _facts:[['指令模式',j.language?.mode],['任务指令',j.language?.text_prompt],['RTC',j.rtc===false?'关闭':j.rtc===true?'开启':null],['公共测试序号',j.instance],['尝试编号',j.attempt],['权重 SHA256',j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256],['运行备注',j.notes],['归档目录',j.folder]],
+      _facts:[['指令模式',j.language?.mode],['任务指令',j.language?.text_prompt],['RTC',j.rtc===false?'关闭':j.rtc===true?'开启':null],['公共测试序号',j.instance],['尝试编号',j.attempt],['录像倍速',j.record_video===false?'不录制':j.video_speedup==null?null:j.video_speedup+' 倍'],['权重 SHA256',j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256],['运行备注',j.notes],['归档目录',j.folder]],
       configuration:{run_tag:j.notes,policy_identity:identity,
         policy_server:rawIdentity.host&&rawIdentity.port?rawIdentity.host+':'+rawIdentity.port:undefined,
         mode:'single',n_envs_per_gpu:1,gpus:j.gpus,inference_gpu:rawIdentity.gpu_index}});
@@ -118,6 +119,8 @@
     const dual=values.mode==='single2',selfTrained=policy.method==='self_trained';
     const seed=Number(values.seed),instance=Number(values.instance),attempt=Number(values.attempt);
     const gpu=Number(values.gpu_index),port=Number(policy.port),notes=String(values.notes||'').trim();
+    const rollouts=Number(values.repetitions??1),videoSteps=Number(values.video_steps_per_render??24);
+    if(!Number.isSafeInteger(rollouts)||rollouts<1||!Number.isSafeInteger(videoSteps)||videoSteps<1)throw Error('评估轮数和录像采样间隔须为正整数');
     if(String(values.seed).trim()===''||!Number.isInteger(seed)||seed<0||seed>2**32-(dual?2:1))throw Error('环境种子须为 uint32 整数，双环境须预留递增空间');
     if(String(values.instance).trim()===''||!Number.isInteger(instance)||instance<0||instance>19)throw Error('公共测试实例须为 0–19 的整数');
     if(!Number.isInteger(attempt)||attempt<1||attempt>99)throw Error('尝试编号须为 1–99 的整数');
@@ -128,7 +131,7 @@
       throw Error('训练权重、SHA256 与任务必须匹配所选推理服务');
     if(!selfTrained&&task!=='turning_on_radio')throw Error('官方权重只支持 Radio 任务');
     const request={version:'V_0_0',benchmark:'b1k2026',protocol:'b1k2026_websocket',task,instance,seed,
-      rollouts:1,gpu_index:gpu,policy_host:policy.host,policy_port:port,use_existing_policy:true,
+      rollouts,gpu_index:gpu,policy_host:policy.host,policy_port:port,use_existing_policy:true,video_steps_per_render:videoSteps,
       record_video:values.record_video,notes,attempt,model_role:selfTrained?'self_trained':'official',
       language_mode:identity?.language_mode||policy.language?.mode||'task_description'};
     if(selfTrained)Object.assign(request,{checkpoint:identity.checkpoint,checkpoint_sha256:identity.checkpoint_sha256,engineering_only:true});
@@ -146,13 +149,30 @@
     }
     return request;
   }
+  function nativeResumeRequest(record,{policy,services=[],additional}){
+    if(!record?._capabilities?.resume)throw Error('请选择支持追加回合的原生评估');
+    const original=record._raw;
+    if(!policy||policy.state!=='ready'||policy.benchmark!=='b1k2026'||
+       policy.checkpoint_sha256!==original.checkpoint_sha256||policy.task_name!==original.task_id||
+       policy.language?.mode!==original.language?.mode)throw Error('请选择与原评估同权重、同任务和指令的就绪推理服务');
+    const request={benchmark:'b1k2026',resume_from:original.folder||record._folder,policy_host:policy.host,policy_port:Number(policy.port)};
+    if(additional!=null){if(!Number.isSafeInteger(additional)||additional<1)throw Error('追加回合数须为正整数');request.additional_episodes=additional;}
+    if(original.environment_count===2||original.request?.policy_endpoints?.length===2||original.parallel_environments?.length===2){
+      const second=services.find(j=>j.state==='ready'&&j.benchmark==='b1k2026'&&
+        (j.host!==policy.host||Number(j.port)!==Number(policy.port))&&
+        j.checkpoint_sha256===original.checkpoint_sha256&&j.task_name===original.task_id&&j.language?.mode===original.language?.mode);
+      if(!second)throw Error('双环境继续评估需要第二个同权重、同任务和指令的独立服务');
+      request.policy_endpoints=[{host:policy.host,port:Number(policy.port)},{host:second.host,port:Number(second.port)}];
+    }
+    return request;
+  }
   const legacy={id:'b1k',label:'BEHAVIOR-1K 2025',training:{devices:['a100','a6000'],api:(a,d)=>endpoint('/api/training/',a,d),job:j=>j,detail:d=>d,options:o=>o,jobs:rows=>rows.filter(j=>!j.benchmark||j.benchmark==='b1k')},results:{managed:true},launch:{selfManaged:false,api:'/api/launch/jobs'}};
   const native={id:'b1k2026',label:'BEHAVIOR-1K 2026',training:{devices:['a100','local'],summaryDetails:j=>live.has(j.state),api:(a,d)=>endpoint('/api/training/',a,d,'b1k2026'),job:nativeJob,detail:nativeDetail,
     jobs:rows=>rows.filter(j=>j.benchmark==='b1k2026'&&j.category!=='engineering_test'&&j.version!=='V_1_2'),options:o=>({...o,model_versions:o.registered_model_versions||o.model_versions,
       datasets:(o.datasets||[]).flatMap(d=>(d.tasks||[d.task??d.task_id]).filter(Number.isInteger).map(task=>({...d,task,task_name:d.task_name||d.name||({0:'turning_on_radio',40:'make_microwave_popcorn'})[task]||'未记录任务',can_prepare:false}))),
-      checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:false,normalize:nativeResult},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,
-        form:{modes:['single1','single2'],presets:['official-eval'],devices:['local'],rounds:1,episodesPerEnvironment:1,
-          hidden:['launch-template','launch-instances0','launch-instances1','launch-video-steps','launch-seed-mode','launch-wait','launch-diagnostics'],lockIdentity:true}}};
+      checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:true,normalize:nativeResult,controlRequest:r=>({benchmark:'b1k2026',run:r._raw.folder||r._folder})},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,resumeRequest:nativeResumeRequest,
+        form:{modes:['single1','single2'],presets:['official-eval'],devices:['local'],episodesPerEnvironment:1,
+          hidden:['launch-template','launch-instances0','launch-instances1','launch-seed-mode','launch-wait','launch-diagnostics'],lockIdentity:true}}};
   const libero={id:'libero',label:'LIBERO',training:{devices:['local'],summaryDetails:j=>live.has(j.status),api:(a)=>'/api/benchmarks/'+a.replace(/([?&])arm=[^&]*/,'$1').replace(/[?&]$/,''),job:liberoJob,detail:liberoDetail,
     jobs:rows=>rows.filter(j=>j.kind==='libero_train'),options:(o,context={})=>{
       const suite=o.suites.find(s=>s.id===context.suite)||o.suites[0];

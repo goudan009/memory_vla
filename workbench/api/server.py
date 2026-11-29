@@ -77,6 +77,7 @@ class DetachedEvaluation:
         self.start=job.get('process_start')
         self.output=Path(job['output'])
         self.returncode=job.get('returncode')
+        self.kind=job.get('kind')
 
     def poll(self):
         path=Path('/proc')/str(self.pid)/'stat'
@@ -86,6 +87,12 @@ class DetachedEvaluation:
                 return None
         if self.returncode is not None:
             return self.returncode
+        if self.kind == 'b1k2026_websocket':
+            try:
+                state=json.loads((self.output/'runner.json').read_text()).get('state')
+            except (OSError, ValueError):
+                state=None
+            return {'complete':0, 'paused':130}.get(state, 1)
         result=self.output/'results.json'
         status=json.loads(result.read_text()).get('status') if result.exists() else None
         return 0 if status in ['completed','complete'] else 1
@@ -100,7 +107,7 @@ def restore_evaluation_jobs(manager, records):
             process_start=row.get('process_start'),
             plan={k:row.get(k) for k in ['output','task_id','version','group','kind','seed','policy_identity','policy_identities','parallel_environments','policy_port','batch','notes','language','attempt']}))
     # The isolated 2026 commissioning service has its own in-memory jobs.
-    # Recover completed native runs from their original metadata when the
+    # Recover terminal native runs from their original metadata when the
     # primary dashboard loads, without rewriting native results or history.
     known = {job['id'] for job in manager.jobs}
     native_paths = [p for group in ('official','self_trained')
@@ -121,11 +128,14 @@ def restore_evaluation_jobs(manager, records):
             continue
         plan = json.loads(path.read_text())
         runner = json.loads(runner_path.read_text())
-        if runner.get('state') != 'complete' or plan.get('job_id') in known:
+        state = runner.get('state')
+        terminal = ('complete', 'paused', 'failed') if path.is_relative_to(artifact_root) else ('complete',)
+        if state not in terminal or plan.get('job_id') in known:
             continue
         job_id = plan['job_id']
         manager.jobs.append(dict(
-            id=job_id, process=DetachedEvaluation(dict(pid=0, output=str(path.parent), returncode=0)),
+            id=job_id, process=DetachedEvaluation(dict(pid=0, output=str(path.parent),
+                kind='b1k2026_websocket', returncode={'complete':0, 'paused':130, 'failed':1}[state])),
             gpus=set(plan['gpus']), log_path=manager.log_root / f'{job_id}.log',
             command=shlex.join(runner['evaluator_argv']), started_at=plan['started_at'],
             process_start=None, plan=plan,
@@ -334,6 +344,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.inference_devices[device]
 
     def _evaluation_for(self, device='local', run=None):
+        if run and str(run).startswith(('Output/B1k2026/', 'b1k2026/')):
+            self.launch_manager.native_run(run)
+            return self.launch_manager
         if run and self.evaluation_devices:
             path=self.launch_manager.control.run({'run':run})
             marker=path/'.device.json'
@@ -1674,8 +1687,8 @@ def main() -> int:
     Handler.launch_manager = LaunchManager(EVALUATION_ROOT.parent)
     evaluation_record=EVALUATION_ROOT.parent/'outputs/shared/web_launch/evaluation_jobs.json'
     Handler.evaluation_record = evaluation_record
-    if evaluation_record.exists():
-        restore_evaluation_jobs(Handler.launch_manager,json.loads(evaluation_record.read_text()))
+    restore_evaluation_jobs(Handler.launch_manager,
+                            json.loads(evaluation_record.read_text()) if evaluation_record.exists() else [])
     Handler.inference_manager = InferenceManager(EVALUATION_ROOT.parent, args.policy_monitor_host)
     Handler.launch_manager.policy_resolver = Handler.inference_manager.resolve
     inference_record=EVALUATION_ROOT.parent/'outputs/shared/web_launch/inference_jobs.json'

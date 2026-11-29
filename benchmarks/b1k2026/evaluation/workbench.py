@@ -4,8 +4,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import shutil
+import signal
 import shlex
 import subprocess
+import time
 from urllib.parse import urlencode
 
 from benchmarks.b1k2026 import contracts as v12_contracts
@@ -63,6 +67,138 @@ def v12_artifacts(output, *, artifact_reference=None):
 
 
 class B1K2026EvaluationMixin:
+    def native_run(self, reference):
+        """Resolve only a recorded, canonical, task-scoped native evaluation."""
+        if not isinstance(reference, str):
+            raise ValueError('请选择原生评估记录')
+        if reference.startswith('b1k2026/'):
+            job = next((j for j in self.jobs if 'b1k2026/' + j['id'] == reference), None)
+            reference = job['plan']['output'] if job else ''
+        path = self.root / reference
+        root = self.root / 'Output/B1k2026/v0/v00'
+        try:
+            relative = path.relative_to(root).as_posix()
+        except ValueError:
+            raise ValueError('只能操作 B1K-2026 的单次评估目录') from None
+        if not re.fullmatch(r'(train[0-9]{3,}|official)/step[0-9]{6,}/eval/task[0-9]{3}/eval[0-9]{3,}', relative):
+            raise ValueError('只能操作 B1K-2026 的单次评估目录')
+        if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_dir():
+            raise ValueError('评估目录不存在或含有软链接')
+        plan = json.loads((path / 'job.json').read_text())
+        if (plan.get('kind') != 'b1k2026_websocket' or Path(plan.get('output', '')).resolve() != path
+                or plan.get('version') != 'V_0_0'):
+            raise ValueError('原生评估身份不匹配')
+        return path, plan
+
+    def _native_active(self, output):
+        if any(Path(j['plan']['output']) == output and j['process'].poll() is None for j in self.jobs):
+            return True
+        # A detached simulator/encoder may outlive its controller. Check readers too.
+        for proc in Path('/proc').iterdir():
+            if not proc.name.isdigit() or int(proc.name) == os.getpid():
+                continue
+            try:
+                if str(output).encode() in (proc / 'cmdline').read_bytes():
+                    return True
+                for fd in (proc / 'fd').iterdir():
+                    try:
+                        if fd.resolve(strict=True).is_relative_to(output):
+                            return True
+                    except (OSError, RuntimeError):
+                        continue
+            except (FileNotFoundError, PermissionError, ProcessLookupError):
+                continue
+        return False
+
+    def _native_delete(self, request):
+        output, plan = self.native_run(request.get('run'))
+        if self._native_active(output):
+            raise ValueError('评估仍在运行或清理，请先暂停并等待结束')
+        entries = []
+        for p in sorted(output.rglob('*')):
+            if p.is_symlink() or p.stat().st_dev != output.stat().st_dev:
+                raise ValueError('评估内含软链接或跨磁盘目录，拒绝删除')
+            s = p.stat()
+            entries.append((str(p.relative_to(output)), s.st_ino, s.st_size, s.st_mtime_ns))
+        digest = hashlib.sha256(json.dumps(entries).encode()).hexdigest()
+        preview = dict(state='preview', run=request['run'], expected_output=str(output),
+                       expected_cleanup_digest=digest, recoverable=False)
+        if request.get('preview') is True:
+            return preview
+        if (request.get('confirm') is not True or request.get('expected_output') != str(output)
+                or request.get('expected_cleanup_digest') != digest):
+            raise ValueError('删除须使用匹配的预览与确认；目录变化后请重新预览')
+        receipts = self.root / 'outputs/b1k2026_evaluation_deletions'
+        receipts.mkdir(parents=True, exist_ok=True)
+        receipt = receipts / f"{plan['job_id']}-{time.time_ns()}.json"
+        receipt.write_text(json.dumps(dict(preview, job_id=plan['job_id'], state='deleting')))
+        shutil.rmtree(output)
+        self.jobs = [j for j in self.jobs if Path(j['plan']['output']) != output]
+        receipt.write_text(json.dumps(dict(preview, job_id=plan['job_id'], state='deleted')))
+        return dict(state='deleted', run=request['run'], message='已永久删除此评估的结果、录像和备注；训练权重保留')
+
+    def _native_pause(self, request):
+        output, _ = self.native_run(request.get('run'))
+        job = next((j for j in self.jobs if Path(j['plan']['output']) == output), None)
+        if job is None or job['process'].poll() is not None:
+            if self._native_active(output):
+                raise ValueError('评估仍有清理进程，请等待结束')
+            return dict(state='paused', message='评估已停止，可选择继续或追加回合')
+        pid = job['process'].pid
+        descriptor = os.pidfd_open(pid)
+        try:
+            if self._process_start(pid) != job.get('process_start') or not job.get('process_start'):
+                raise ValueError('评估进程身份变化，请刷新')
+            signal.pidfd_send_signal(descriptor, signal.SIGINT)
+        finally:
+            os.close(descriptor)
+        return dict(state='stopping', message='正在暂停原生评估，等待仿真和录像清理；已完成回合保留')
+
+    def _native_resume(self, request):
+        allowed = {'benchmark', 'resume_from', 'additional_episodes', 'policy_host', 'policy_port', 'policy_endpoints'}
+        if set(request) - allowed:
+            raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
+        output, old = self.native_run(request['resume_from'])
+        if self._native_active(output):
+            raise ValueError('评估仍在运行或清理，不能追加')
+        completed = 0
+        for path in [*output.glob('json/*.json'), *output.glob('env*/json/*.json')]:
+            try:
+                json.loads(path.read_text())
+                completed += 1
+            except (OSError, ValueError):
+                pass
+        count = request.get('additional_episodes', max(0, old.get('rollouts', 1) - completed))
+        if type(count) is not int or count < 1:
+            raise ValueError('本次回合数须为正整数；原计划已完成时请填写追加数量')
+        saved = old.get('request')
+        if not saved:
+            identity = old['policy_identity']
+            saved = dict(version='V_0_0', benchmark='b1k2026', protocol='b1k2026_websocket',
+                task=old['task_id'], instance=old.get('instance', 0), seed=old.get('seed', 0),
+                gpu_index=old.get('gpu_index', int(old.get('gpus', [0])[0])), notes=old['notes'],
+                model_role=old.get('model_role', 'official' if old.get('official') else 'self_trained'),
+                policy_host=identity['host'], policy_port=identity['port'],
+                use_existing_policy=bool(identity.get('external_process')), language_mode=old['language']['mode'])
+            if saved['model_role'] == 'self_trained':
+                saved.update(checkpoint=identity['checkpoint']['path'], checkpoint_sha256=old['checkpoint_sha256'], engineering_only=True)
+            if old.get('parallel_environments'):
+                saved.update(instances=[e['instance'] for e in old['parallel_environments']],
+                    policy_endpoints=[{k: e['serve_spec'][k] for k in ('host', 'port')} for e in old['parallel_environments']])
+        saved = dict(saved)
+        for key in ('policy_host', 'policy_port', 'policy_endpoints'):
+            if key in request:
+                saved[key] = request[key]
+        continuation = dict(old=old, output=output, completed=completed, count=count,
+                            expected_digest=hashlib.sha256((output / 'job.json').read_bytes()).hexdigest())
+        prepared = self._v12_prepare(saved, continuation=continuation)
+        plan = prepared['plan']
+        if any(plan.get(k) != old.get(k) for k in ('checkpoint_sha256', 'protocol', 'task_id', 'language', 'source_revision')):
+            raise ValueError('继续评估必须保留原 checkpoint、任务、指令和源码版本')
+        if old.get('evaluation_data') and plan['evaluation_data'] != old['evaluation_data']:
+            raise ValueError('原生仿真资产或任务实例身份已变化，不能追加到原评估')
+        return prepared
+
     @staticmethod
     def _v12_config():
         """Resolve only explicit V1.2 paths; never reuse the 2025 runtime."""
@@ -89,13 +225,13 @@ class B1K2026EvaluationMixin:
                    for key, path in config.items()
                    if key in ('python', 'upstream', 'behavior_python', 'behavior_root', 'checkpoint'))
 
-    def _v12_prepare(self, request, *, policy_only=False):
+    def _v12_prepare(self, request, *, policy_only=False, continuation=None):
         from benchmarks.b1k2026.artifact_paths import next_task_eval_directory
         allowed = {'version', 'protocol', 'task', 'instance', 'rollouts', 'seed', 'gpu_index',
                    'policy_host', 'policy_port', 'run_tag', 'notes', 'record_video',
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
-        allowed.update({'policy_endpoints', 'instances'})
+        allowed.update({'policy_endpoints', 'instances', 'video_steps_per_render'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -148,8 +284,12 @@ class B1K2026EvaluationMixin:
         gpu = request.get('gpu_index', 0)
         if type(instance) is not int or not 0 <= instance < 20:
             raise ValueError('public-test instance 必须为 0–19 的整数')
-        if type(rollouts) is not int or rollouts != 1:
-            raise ValueError('B1K-2026 当前原生入口只允许一个 rollout')
+        if type(rollouts) is not int or rollouts < 1:
+            raise ValueError('每环境回合数必须为正整数')
+        video_steps = request.get('video_steps_per_render', 24)
+        record_video = request.get('record_video', True)
+        if type(video_steps) is not int or video_steps < 1 or type(record_video) is not bool:
+            raise ValueError('录像开关及每帧步数无效')
         if type(gpu) is not int or gpu < 0:
             raise ValueError('GPU 编号必须为非负整数')
         attempt = request.get('attempt', 1)
@@ -186,7 +326,9 @@ class B1K2026EvaluationMixin:
             language.update(text_prompt=radio[0]['task'], task_index=0,
                             metadata=str(metadata), metadata_sha256=hashlib.sha256(raw).hexdigest())
         version_root = self.root / 'Output/B1k2026/v0/v00'
-        if training:
+        if continuation:
+            output = continuation['output']
+        elif training:
             output = next_task_eval_directory(checkpoint, task_id)
         else:
             output = next_task_eval_directory(version_root, task_id, official=True)
@@ -229,15 +371,25 @@ class B1K2026EvaluationMixin:
                    j.get('policy_identity', {}).get('host') == host and
                    j.get('policy_identity', {}).get('port') == port for j in self.snapshot()):
                 raise ValueError('该原生推理服务已有评估，每个服务仅允许一个环境')
-        if output.exists() and (not output.is_dir() or any(output.iterdir())):
+        if not continuation and output.exists() and (not output.is_dir() or any(output.iterdir())):
             raise ValueError('B1K-2026 评估输出必须是全新目录：' + str(output))
         output.mkdir(parents=True, exist_ok=True)
+        env_number = max([int(p.name[3:]) for p in output.glob('env*') if re.fullmatch(r'env[0-9]+', p.name)] or [0]) + 1
+        eval_output = output / f'env{env_number:02d}' if continuation else output
+        if continuation:
+            eval_output.mkdir(exist_ok=True)
+            rollouts = continuation['count']
+        seed_cursor = continuation['old'].get('seed_cursor', continuation['old'].get('rollouts', 1)) if continuation else 0
+        effective_seed = (seed + seed_cursor) % 2**32
         evaluation_data = b1k2026_evaluation_data_identity(config, task, task_id, instance)
         eval_spec = (v12_contracts.trained_eval_spec if training else v12_contracts.official_eval_spec)(
-            python=config['behavior_python'], behavior_root=config['behavior_root'], output=output,
-            endpoint=endpoint, instance=instance, rollouts=rollouts, seed=seed)
+            python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
+            endpoint=endpoint, instance=instance, rollouts=rollouts, seed=effective_seed)
         eval_spec['evaluation_data'] = evaluation_data
         eval_spec['env'] = {'CUDA_VISIBLE_DEVICES': str(gpu)}
+        eval_spec.update(video_steps_per_render=video_steps, video_fps=20, seed_stride=1)
+        if not record_video:
+            eval_spec['argv'].remove('--write-video')
         note = request.get('notes') or (None if training else 'B1K-2026 / V0_0 / N1.7：official radio, RTC off')
         if not isinstance(note, str) or not 1 <= len(note) <= 200:
             raise ValueError('B1K-2026 notes 必须是 1–200 字符')
@@ -253,12 +405,14 @@ class B1K2026EvaluationMixin:
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
         plan.update(attempt=attempt, seed=seed, evaluation_data=evaluation_data,
-                    language=language, use_existing_policy=existing)
+                    language=language, use_existing_policy=existing, request=dict(request),
+                    record_video=record_video, video_steps_per_render=video_steps,
+                    video_fps=20, video_speedup=video_steps * 20 / 30)
         runner = self.root / 'evaluation/scripts/run_v12_b1k2026.py'
         argv = [str(config['behavior_python']), '-u', str(runner),
                 '--serve-spec', json.dumps(spec, ensure_ascii=False),
                 '--eval-spec', json.dumps(eval_spec, ensure_ascii=False),
-                '--output', str(output)]
+                '--output', str(eval_output)]
         endpoints = request.get('policy_endpoints')
         instances = request.get('instances')
         if endpoints is not None:
@@ -289,12 +443,17 @@ class B1K2026EvaluationMixin:
                     for k in ('pid', 'start_ticks', 'host', 'port')}
                 if observed_policy.get('external_verifier'):
                     service_spec['external_verifier'] = observed_policy['external_verifier']
-                child_output = output / f'env{slot + 1:02d}'
+                quota = ((continuation['count'] + 1 - slot) // 2) if continuation else rollouts
+                if quota == 0:
+                    continue
+                child_output = output / f'env{env_number + slot:02d}'
                 child_eval = dict(eval_spec, output=str(child_output), instance_indices=[env_instance],
-                                  seed=(seed + slot) % 2**32, policy_identity=observed_policy)
+                                  seed=(effective_seed + slot) % 2**32, seed_stride=2,
+                                  num_rollouts=quota, policy_identity=observed_policy)
                 child_argv = list(eval_spec['argv'])
                 for flag, value in [('--instance-indices', str(env_instance)),
                                     ('--host', choice['host']), ('--port', str(choice['port'])),
+                                    ('--num-rollouts', str(quota)),
                                     ('--output-dir', str(child_output))]:
                     child_argv[child_argv.index(flag) + 1] = value
                 child_eval['argv'] = child_argv
@@ -305,7 +464,23 @@ class B1K2026EvaluationMixin:
             plan['parallel_environments'] = parallel
             plan['policy_identities'] = [child['serve_spec'] for child in parallel]
             plan['instances'] = {str(gpu): instances}
-            plan['rollouts'] = 2
+            plan['rollouts'] = continuation['count'] if continuation else rollouts * 2
             argv = [str(config['behavior_python']), '-u', str(runner),
                     '--parallel-specs', json.dumps(parallel, ensure_ascii=False), '--output', str(output)]
+        if continuation:
+            if not endpoints:
+                argv = [str(config['behavior_python']), '-u', str(runner), '--parallel-specs',
+                        json.dumps([dict(serve_spec=spec, eval_spec=eval_spec,
+                                         output=str(eval_output), instance=instance)], ensure_ascii=False),
+                        '--output', str(output)]
+            plan.update(resume_from=output.relative_to(self.root).as_posix(),
+                        resume_job_id=continuation['old']['job_id'],
+                        resume_expected_digest=continuation['expected_digest'],
+                        recorded_episodes=continuation['completed'], additional_episodes=continuation['count'])
+            plan['rollouts'] = continuation['completed'] + continuation['count']
+            plan['resume_history'] = continuation['old'].get('resume_history', []) + [dict(
+                at=time.strftime('%Y-%m-%d %H:%M:%S'), completed=continuation['completed'],
+                additional_episodes=continuation['count'], requested_episodes=plan['rollouts'], seed_cursor=seed_cursor)]
+        plan['seed_cursor'] = seed_cursor + (continuation['count'] if continuation else plan['rollouts'])
+        plan['requested_episodes'] = plan['rollouts']
         return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}

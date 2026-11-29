@@ -1030,7 +1030,7 @@
       pendingInference.state!=='ready';
   }
   let embeddedPreviewKey=null;
-  const nativeLaunch=()=>window.benchmarkWorkbench?.current()==='b1k2026'&&$('launch-kind').value==='new';
+  const nativeLaunch=()=>window.benchmarkWorkbench?.current()==='b1k2026'&&['new','resume'].includes($('launch-kind').value);
   function updateLaunchAvailability() {
     if(window.benchmarkWorkbench?.current()==='libero'){
       let checked=false;try{checked=embeddedPreviewKey===JSON.stringify(collectLaunchRequest());}catch{}
@@ -1362,7 +1362,7 @@
     templates.innerHTML='<option value="">手动设置</option>'+runs.map(r=>`<option value="${esc(r._folder)}">${esc(r._folder)} · ${esc(r.configuration?.policy_server||'')}</option>`).join('');
     templates.value=template;
     resume.innerHTML='<option value="">选择已暂停或已完成的正式评估</option>'+runs.filter(r=>
-      ['failed','interrupted','paused','stopped','cancelled','complete'].includes(r.status) && r.evaluation_mode==='official-eval').map(r=>
+      ['failed','interrupted','paused','stopped','cancelled','complete'].includes(r.status) && (r.evaluation_mode==='official-eval'||r._capabilities?.resume)).map(r=>
       `<option value="${esc(r._folder)}">${esc(r._folder)} · ${r.completed_episodes??0}/${r.requested_episodes??'?'} 集</option>`).join('');
     resume.value=old;
     updateResumeBudget();
@@ -1481,7 +1481,7 @@
     $('launch-episodes').disabled=Boolean(form.episodesPerEnvironment);
     if(form.rounds)$('launch-repetitions').value=String(form.rounds);
     if(form.episodesPerEnvironment)$('launch-episodes').value=String(form.episodesPerEnvironment*Number($('launch-mode').value.at(-1)));
-    $('launch-repetitions').nextElementSibling.textContent=native?'当前每个环境运行 1 回合':'默认 10 回合/轮';
+    $('launch-repetitions').nextElementSibling.textContent=native?'每轮每环境 1 回合，可增加轮数':'默认 10 回合/轮';
     $('launch-tag').required=native;$('launch-tag').maxLength=native?200:524288;
     $('launch-tag').placeholder=native?'填写版本和本次评估目的':'可选';
     for(const id of ['launch-native-instances','launch-attempt-field','launch-ready-state'])$(id).hidden=!native;
@@ -1520,7 +1520,8 @@
     $('eval-config-title').textContent=resume?'继续评估':restore||collect||forward?'工程诊断':'评估配置';
     $('launch-device-field').hidden=resume||restore||forward;
     $('launch-device').disabled=resume||restore||forward||native||launchBusy;
-    $('launch-host').disabled=resume||restore;$('launch-port').disabled=resume||restore;
+    $('launch-host').disabled=(resume&&!native)||restore;$('launch-port').disabled=(resume&&!native)||restore;
+    for(const id of ['launch-resume-host','launch-resume-port']){$(id).closest('label').hidden=resume&&native;$(id).disabled=resume&&native;}
     $('launch-gpu').disabled=dual;
     $('launch-debug-field').hidden=!debug;$('launch-debug-steps').disabled=!debug;
     const rounds=Number($('launch-repetitions').value)||1;
@@ -1529,21 +1530,26 @@
     $('launch-mode-hint').textContent='共 '+total+' 回合 · 每卡空闲显存 > '+minimum+' GiB'+(debug?' · 非正式':'')+($('launch-seed-mode').value==='fixed'?' · 固定种子':'');
     $('launch-mode-hint').title=rounds+' 轮 × '+perGPU+' 回合/卡 × '+(dual?2:1)+' 卡。'+(debug?'调试不计正式成绩。':'使用原生任务判定与 timeout。')+($('launch-seed-mode').value==='fixed'?'固定种子重复不视为独立随机样本。':'后续回合按所选种子方式执行。');
     if(native){
-      $('launch-mode-hint').textContent='共 '+($('launch-mode').value==='single2'?2:1)+' 回合 · 每环境 1 回合'+($('launch-mode').value==='single2'?' · 两路独立推理服务、实例和种子':'')+' · 原生任务判定';
-      $('launch-mode-hint').title='当前后端支持单卡单环境或双环境，每环境 1 回合。';
+      $('launch-mode-hint').textContent='共 '+rounds*($('launch-mode').value==='single2'?2:1)+' 回合 · '+rounds+' 轮'+($('launch-mode').value==='single2'?' · 两路独立推理服务':'')+' · 每回合独立种子 · 原生任务判定';
+      $('launch-mode-hint').title='每轮每环境运行一回合，录像和结果逐回合保存。';
     }
-    $('launch-video-steps').disabled=native||!$('launch-video').checked;
+    $('launch-video-steps').disabled=!$('launch-video').checked;
     if(collect) updateCollectionDevice();
     if(collect||forward) renderCollectionPolicies();
     updateLaunchAvailability();
   }
   function collectLaunchRequest() {
     if(window.benchmarkWorkbench?.current()==='libero')return window.liberoWorkflow.collectEvaluation();
+    if(nativeLaunch()&&$('launch-kind').value==='resume'){
+      return window.workbenchBenchmarks.get('b1k2026').launch.resumeRequest(runs.find(r=>r._folder===$('launch-resume-run').value),
+        {policy:selectedNativePolicy(),services:allInferenceJobs,additional:$('launch-resume-budget').value==='additional'?Number($('launch-resume-count').value):null});
+    }
     if(nativeLaunch()){
       return window.workbenchBenchmarks.get('b1k2026').launch.request({task:Number($('launch-task').value),
         mode:$('launch-mode').value,gpu_index:$('launch-gpu').value,seed:$('launch-seed').value,
         notes:$('launch-tag').value,record_video:$('launch-video').checked,instance:$('launch-instance').value,
-        second_instance:$('launch-instance2').value,attempt:$('launch-attempt').value},
+        second_instance:$('launch-instance2').value,attempt:$('launch-attempt').value,
+        repetitions:$('launch-repetitions').value,video_steps_per_render:$('launch-video-steps').value},
         {policy:selectedNativePolicy(),identity:nativeCheckpointIdentity,services:allInferenceJobs});
     }
     if($('launch-kind').value==='forward'){
@@ -1881,7 +1887,7 @@
           ${!native&&!collect&&!forward&&job.result_ready?`<button type="button" data-run="${esc(job.folder||'')}">评估结果 →</button>`:''}
           ${logPanel('launch','启动日志'+(job.returncode==null?'':` · 退出码 ${job.returncode}`),job.log_tail||'等待启动脚本输出…')}</article>`;
       };
-      const unmanaged=launchAdapter?.selfManaged?[]:runs.filter(r=>r.status==='running'&&!active.some(job=>job.folder===r._folder));
+      const unmanaged=launchAdapter?.selfManaged?[]:runs.filter(r=>r.status==='running'&&!active.some(job=>job.folder===r._folder||r._benchmark==='b1k2026'&&job.id===r._raw.id));
       live.innerHTML=active.map(card).join('')+unmanaged.map(r=>`<article class="launch-job"><div class="launch-job-top"><strong>${esc(r.version||'')} · Task${esc(r.task_id)}</strong>${statusBadge(r.status)}</div><div class="subtle">${esc(r._folder)}</div><div class="workbench-live-foot"><span>${esc(r.completed_episodes??r.recorded_episodes??0)} / ${esc(r.requested_episodes??'—')} 回合</span><span>成功率 ${pct(r.success_rate)}</span></div><button type="button" data-run="${esc(r._folder)}">详情 →</button></article>`).join('');
       if(!live.innerHTML)live.innerHTML='<p class="empty">暂无运行评估</p>';
       list.innerHTML=history.map(card).join('')||'<p class="empty">暂无历史作业</p>';
@@ -1899,20 +1905,20 @@
         catch(error){button.disabled=false;button.title=error.message;}
       });
       for(const [group,entries] of [[live,active],[list,history]])for(const [index,job] of entries.entries()){
-        if(job._benchmark||['b1k2026_websocket','task40_collect','task40_forward'].includes(job.kind)||!job.folder||!job.result_ready) continue;
+        if(job._benchmark||['task40_collect','task40_forward'].includes(job.kind)||!job.folder||(!job.result_ready&&job.kind!=='b1k2026_websocket')) continue;
         const panel=group.children[index],actions=document.createElement('div');actions.className='inline-actions';
-        actions.innerHTML=evaluationButtons(runs.find(r=>r._folder===job.folder)||{_folder:job.folder,status:job.state,evaluation_mode:'official-eval'});
+        actions.innerHTML=evaluationButtons(job.kind==='b1k2026_websocket'?window.workbenchBenchmarks.get('b1k2026').results.normalize(job):runs.find(r=>r._folder===job.folder)||{_folder:job.folder,status:job.state,evaluation_mode:'official-eval'});
         panel.appendChild(actions);bindEvaluationButtons(actions);
       }
     }catch(error){launchDeviceErrors={all:error.message};launchJobSnapshot=[];$('launch-active-jobs').textContent='评估状态不可查';$('launch-jobs').textContent='历史状态不可查';renderLaunchOverview();}
     finally{launchOverviewBusy=false;}
   }
   function evaluationButtons(r) {
-    if(!r) return '';
+    if(!r||r._capabilities?.manage===false) return '';
     const running=r.status==='running', stopping=evaluationStopping.has(r._folder);
     const button=(action,label,disabled=false)=>`<button type="button" data-evaluation-action="${action}" data-evaluation-run="${esc(r._folder)}"${disabled||evaluationActionBusy?' disabled':''}>${label}</button>`;
-    const resumable=['failed','interrupted','paused','stopped','cancelled','complete'].includes(r.status)&&r.evaluation_mode==='official-eval';
-    return (running?button('pause',stopping?'暂停中…':'暂停评估',stopping):
+    const resumable=['failed','interrupted','paused','stopped','cancelled','complete'].includes(r.status)&&(r.evaluation_mode==='official-eval'||r._capabilities?.resume);
+    return (running?(r._capabilities?.pause===false?'':button('pause',stopping?'暂停中…':'暂停评估',stopping)):
       (resumable?button('resume',r.status==='complete'?'追加回合':'继续评估…'):''))+
       button('delete','删除评估',running||stopping);
   }
@@ -1940,7 +1946,14 @@
     if(!window.confirm(prompt+'\n'+folder)) return;
     evaluationActionBusy=true;renderEvaluationActions();
     try{
-      const result=await launchAPI(action,{run:folder});
+      const record=runs.find(r=>r._folder===folder)||launchJobSnapshot.filter(j=>j.kind==='b1k2026_websocket').map(window.workbenchBenchmarks.get('b1k2026').results.normalize).find(r=>r._folder===folder);
+      const adapter=record?._benchmark?window.workbenchBenchmarks.get(record._benchmark).results:null;
+      const request=adapter?.controlRequest?adapter.controlRequest(record):{run:folder};
+      if(action==='delete'&&adapter?.controlRequest){
+        const preview=await launchAPI(action,{...request,preview:true});
+        Object.assign(request,{confirm:true,expected_output:preview.expected_output,expected_cleanup_digest:preview.expected_cleanup_digest});
+      }
+      const result=await launchAPI(action,request);
       if(result.state==='stopping') evaluationStopping.add(folder);
       $('evaluation-action-message').textContent=result.message;
       $('launch-message').textContent=result.message;
@@ -2752,8 +2765,8 @@
   });
   $("refresh").onclick=refresh; refresh(); setInterval(refresh,5000);
 </script>
-<script src="/workbench_adapters.js?ui=15"></script>
-<script src="/benchmarks.js?ui=15"></script>
+<script src="/workbench_adapters.js?ui=16"></script>
+<script src="/benchmarks.js?ui=16"></script>
 <script src="/training.js?ui=12"></script>
 
 <script src="/agent_experiments.js"></script>

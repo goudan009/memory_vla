@@ -13,6 +13,27 @@ test('2026 adapts the shared evaluation form while preserving service, checkpoin
  assert.equal(request.notes,sharedLaunch.notes);assert.equal(request.record_video,true);
  assert.equal('mode' in request,false);assert.equal('policy_endpoints' in request,false);
 });
+test('native rounds and recording speed reach the evaluator and result management stays capability driven',()=>{
+ const request=adapters.get('b1k2026').launch.request({...sharedLaunch,repetitions:5,video_steps_per_render:96},{policy:nativePolicy,identity:nativeIdentity});
+ assert.equal(request.rollouts,5);assert.equal(request.video_steps_per_render,96);
+ const job={id:'one',folder:'Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval003',
+   task_id:nativePolicy.task_name,checkpoint_sha256:nativePolicy.checkpoint_sha256,language:nativePolicy.language,
+   state:'complete',management:{append:true,delete:true,pause:true},policy_identity:{...nativePolicy,checkpoint:{path:nativePolicy.checkpoint}},
+   native_episode_keys:['env01/json/popcorn_301_0.json','env01/json/popcorn_301_1.json'],native_metrics:[{instance_id:301,success:false},{instance_id:301,success:true}],
+   artifacts:[0,1].map(i=>({path:`env01/videos/popcorn_301_${i}.mp4`,url:`/api/launch/artifact?path=${i}`}))};
+ const record=adapters.get('b1k2026').results.normalize(job);
+ assert.equal(record._capabilities.manage,true);assert.equal(record._capabilities.resume,true);
+ assert.equal(record._episodes[1].video_file,'env01/videos/popcorn_301_1.mp4');
+ const resume=adapters.get('b1k2026').launch.resumeRequest(record,{policy:nativePolicy,additional:7});
+ assert.equal(resume.resume_from,job.folder);assert.equal(resume.additional_episodes,7);
+ assert.equal(resume.policy_port,8033);
+ assert.throws(()=>adapters.get('b1k2026').launch.resumeRequest(record,{policy:{...nativePolicy,checkpoint_sha256:'wrong'},additional:7}),/同权重/);
+ assert.deepEqual(adapters.get('b1k2026').results.controlRequest(record),{benchmark:'b1k2026',run:job.folder});
+ const dual=adapters.get('b1k2026').results.normalize({...job,environment_count:2,parallel_environments:[{}]});
+ assert.throws(()=>adapters.get('b1k2026').launch.resumeRequest(dual,{policy:nativePolicy,additional:1}),/第二个/);
+ const dualResume=adapters.get('b1k2026').launch.resumeRequest(dual,{policy:nativePolicy,services:[nativePolicy,{...nativePolicy,port:8034}],additional:1});
+ assert.equal(dualResume.policy_endpoints.length,2);
+});
 test('shared single2 mode requires distinct matching native policy sessions and instances',()=>{
  const request=(services,overrides={})=>adapters.get('b1k2026').launch.request({...sharedLaunch,mode:'single2',...overrides},{policy:nativePolicy,identity:nativeIdentity,services});
  assert.throws(()=>request([nativePolicy]),/第二个/);

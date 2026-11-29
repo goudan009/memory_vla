@@ -142,7 +142,10 @@ def options(repo, evaluation, config, paths_ready):
         'self_trained_inference': dict(available=False, reason='尚无真实 B1K-2026 自训练 checkpoint 重载证据'),
         'self_trained_evaluation': dict(available=False, reason='尚无自训练权重原生闭环证据'),
         'strict_training_resume': dict(available=False, reason='optimizer、scheduler、RNG 和采样位置严格恢复未实跑'),
-        'evaluation_resume': dict(available=False, reason='原生回合暂停恢复未验收'),
+        'evaluation_resume': dict(available=False, reason='从仿真阶段恢复同一原生回合未验收；独立回合继续与追加使用 evaluation_append'),
+        'evaluation_append': dict(available=True, description='终态评估追加指定回合，保留原有产物；需同身份就绪策略服务'),
+        'evaluation_delete': dict(available=True, description='仅允许单次终态评估，经摘要预览和确认永久删除'),
+        'recording_speed': dict(available=True, steps_per_frame=[3, 24, 48, 96], video_fps=20),
         'multi_environment': dict(available=False, reason='当前只验收单环境、单回合'),
         'live_camera': dict(available=False, reason='没有实时采集端验收；现有视频为回合录像'),
     }

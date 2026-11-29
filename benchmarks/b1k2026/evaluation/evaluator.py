@@ -112,12 +112,41 @@ def configure_simulation_app(output):
     isaacsim.SimulationApp = simulation_app
 
 
+def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything):
+    """Sample only video writes; policy observations and simulation steps are untouched."""
+    original_run = evaluator_class.run
+    original_write = evaluator_class._write_video
+
+    @wraps(original_run)
+    def run(self, instances_to_run, **kwargs):
+        rollout = kwargs.get('rollout_id', 0)
+        seed_everything((seed + rollout * seed_stride) % 2**32)
+        self._workbench_video_steps = {}
+        kwargs['video_fps'] = 20
+        return original_run(self, instances_to_run, **kwargs)
+
+    @wraps(original_write)
+    def write(self, state):
+        key = id(state)
+        step = self._workbench_video_steps.get(key, 0)
+        self._workbench_video_steps[key] = step + 1
+        if step % steps_per_frame == 0:
+            return original_write(self, state)
+
+    evaluator_class.run = run
+    evaluator_class._write_video = write
+
+
 def main():
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--b1k2026-seed", required=True, type=int)
+    parser.add_argument("--b1k2026-seed-stride", type=int, default=1)
+    parser.add_argument("--b1k2026-video-steps", type=int, default=1)
     wrapper, upstream_args = parser.parse_known_args()
     if not 0 <= wrapper.b1k2026_seed < 2**32:
         raise ValueError("B1K-2026 evaluation seed must be in [0, 2**32)")
+    if wrapper.b1k2026_seed_stride < 1 or wrapper.b1k2026_video_steps < 1:
+        raise ValueError('seed stride and video sampling interval must be positive')
     sys.argv = [sys.argv[0], *upstream_args]
     # Pin Isaac's matching CFFI Python/binary pair before OmniGibson or its
     # dependencies have a chance to import the other shared runtime's backend.
@@ -128,6 +157,10 @@ def main():
     print("V1.2 evaluator transport: " + json.dumps(preload_transport()), flush=True)
     output = Path(sys.argv[sys.argv.index("--output-dir") + 1])
     configure_simulation_app(output)
+    from omnigibson.eval.evaluator import BatchedEvaluator
+    configure_recording(BatchedEvaluator, steps_per_frame=wrapper.b1k2026_video_steps,
+                        seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
+                        seed_everything=eval_seed_module.seed_everything)
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)
 

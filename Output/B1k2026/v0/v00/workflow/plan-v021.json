@@ -10,7 +10,7 @@
   "mainline": ["trace-native-controls", "connect-native-controls", "verify-native-controls"],
   "nodes": [
     {"id":"trace-native-controls","title":"核对评估管理与录像协议","after":[],"parallel_branches":[],"status":"completed","acceptance":"Trace hidden controls, native budgets, output naming and upstream video writer without modifying real evaluations."},
-    {"id":"connect-native-controls","title":"接通共用评估操作","after":["trace-native-controls"],"parallel_branches":[],"status":"in_progress","acceptance":"Shared controls support additional episode budgets, exact terminal evaluation deletion with preview and recording frame sampling; preserve checkpoint/task identity, original results and notes."},
-    {"id":"verify-native-controls","title":"验收接口和共用页面","after":["connect-native-controls"],"parallel_branches":[],"status":"pending","acceptance":"CPU fixtures and browser checks cover append without overwrite, protected deletion, real video sampling and 2025 compatibility; deploy HTTP changes after checking active jobs. Do not start GPU experiments or delete formal artifacts."}
+    {"id":"connect-native-controls","title":"接通共用评估操作","after":["trace-native-controls"],"parallel_branches":[],"status":"completed","acceptance":"Shared controls support additional episode budgets, exact terminal evaluation deletion with preview and recording frame sampling; preserve checkpoint/task identity, original results and notes."},
+    {"id":"verify-native-controls","title":"验收接口和共用页面","after":["connect-native-controls"],"parallel_branches":[],"status":"completed","acceptance":"CPU fixtures and browser checks cover append without overwrite, protected deletion, real video sampling and 2025 compatibility; deploy HTTP changes after checking active jobs. Do not start GPU experiments or delete formal artifacts."}
   ]
 }

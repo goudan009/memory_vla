@@ -25,6 +25,12 @@ const liberoEval={id:'20261129-000002-12345678',title:'LIBERO evaluation',kind:'
 const liberoOptions={gpus:[{...gpu(0),free_mb:65000}],catalog:['libero','libero_eval','libero_train','libero_dataset'].map(id=>({id,available:true})),suites:[{id:'libero_spatial',title:'Spatial',tasks:[{id:0,name:'pick bowl'},{id:1,name:'pick plate'}]}],libero:{datasets:[0,1].map(task=>({suite:'libero_spatial',task,ready:true,episodes:50})),checkpoints:[{path:liberoCheckpoint,label:'LIBERO baseline · step300',resumable:true,suite:'libero_spatial',tasks:[0],arm:'baseline',step:300}],base_checkpoint:checkpoint,horizons:{libero_spatial:220}}};
 const nativeTrain={run:'v0_0__test04__exp01__run001',formal_training_number:1,arm:'baseline',benchmark:'b1k2026',version:'V_0_0',state:'complete',step:4,gpus:[0,1,2,3]};
 const nativeDetail={job:nativeTrain,configuration:{tasks:[40],optimizer_steps:4,request:{finetune:{learning_rate:0.0001}}},metrics:[{step:1,loss:.5},{step:4,loss:.25}],checkpoint_index:{complete:true,run_id:nativeTrain.run,checkpoint:'/native/checkpoint-4',checkpoint_sha256:'fixture-sha256',tasks:[40],language_mode:'task_description',optimizer_step:4},log_tail:'native training log'};
+const nativeEvaluation={id:'native-radio',version:'V_0_0',kind:'b1k2026_websocket',state:'complete',task_id:'turning_on_radio',
+ folder:'Output/B1k2026/v0/v00/official/step000000/eval/task000/eval001',started_at:'2026-11-28 14:27:32',notes:'native fixture',
+ checkpoint_sha256:'radio-sha',language:{mode:'task_description'},policy_identity:{checkpoint:{path:'/official/radio'},host:'127.0.0.1',port:8033},
+ management:{append:true,delete:true,pause:true},rollouts:1,
+ native_episode_keys:['json/turning_on_radio_319_0.json'],native_metrics:[{instance_id:319,steps:3225,success:false,q_score:0}],
+ artifacts:[{path:'videos/turning_on_radio_319_0.mp4',url:'/api/launch/artifact?run=native-radio&path=videos%2Fturning_on_radio_319_0.mp4'}]};
 async function routeAll(page){
  const annotations={'json/turning_on_radio_319_0.json':{notes:'已有备注',cause:'控制执行'}};
  await page.route('**/*',async r=>{
@@ -64,7 +70,7 @@ async function routeAll(page){
   if(p==='/api/launch/options')return json({ready:true,tasks:[{id:0,name:'turning_on_radio'},{id:40,name:'make_microwave_popcorn'}],gpus:[gpu(0),gpu(1)],versions:{V_1:['baseline'],V_2_1:['baseline']},model_versions:{V_0_0:{launch_ready:true}}});
   if(p==='/api/inference/options')return json({host:q.get('benchmark')==='b1k2026'?'127.0.0.1':'172.28.62.17',gpus:[gpu(0),gpu(1)],sources:['/deployments/groot'],source_dir:'/deployments/groot',python_path:'/env/bin/python',checkpoints:q.get('benchmark')==='b1k2026'?[{path:'/official/radio',version:'V_0_0',method:'official',tasks:[0],model_role:'official',label:'官方 Radio 权重'}]:[{path:checkpoint,label:'GR00T-N1.6-3B'}]});
   if(p==='/api/inference/jobs')return json({jobs:q.get('benchmark')==='b1k2026'?[{pid:55,start_ticks:456,port:8033,host:'127.0.0.1',gpu_index:0,state:'ready',checkpoint:'/official/radio',checkpoint_sha256:'radio-sha',benchmark:'b1k2026',version:'V_0_0',method:'official',task_name:'turning_on_radio',language:{mode:'task_description'},label:'官方 Radio 权重'}]:[inferenceJob(q.get('device'))]});
-  if(p==='/api/launch/jobs')return json({jobs:q.get('benchmark')==='b1k2026'?[{id:'native-radio',kind:'b1k2026_websocket',state:'complete',task_id:'turning_on_radio',folder:'V_1_2/official/native-radio',started_at:'2026-11-28 14:27:32',notes:'native fixture',native_episode_keys:['json/turning_on_radio_319_0.json'],native_metrics:[{instance_id:319,steps:3225,success:false,q_score:0}],artifacts:[{path:'videos/turning_on_radio_319_0.mp4',url:'/api/launch/artifact?run=native-radio&path=videos%2Fturning_on_radio_319_0.mp4'}]},{id:'native-failed',kind:'b1k2026_websocket',state:'failed',task_id:'turning_on_radio',notes:'failed fixture',native_metrics:[]}]:evalJobs,device_errors:{}});
+  if(p==='/api/launch/jobs')return json({jobs:q.get('benchmark')==='b1k2026'?[nativeEvaluation,{id:'native-failed',kind:'b1k2026_websocket',state:'failed',task_id:'turning_on_radio',notes:'failed fixture',native_metrics:[]}]:evalJobs,device_errors:{}});
   if(p==='/api/benchmarks/options')return json(liberoOptions);
   if(p==='/api/benchmarks/jobs')return json({jobs:[liberoJob,liberoEval,{...liberoEval,id:'pending-eval',status:'failed'}]});
   if(p==='/api/benchmarks/detail'){
@@ -210,6 +216,8 @@ async function bounds(page,name,selector){
    assert.match(await page.locator('#detail-title').innerText(),/^评估\d+$/);
    assert.equal(await page.locator('#detail-mode').innerText(),'原生评估');
    assert.ok(await page.locator('#page-results').isVisible(),'2026 shares B1K result shell');
+   assert.ok(await page.locator('#evaluation-actions [data-evaluation-action="resume"]').isVisible(),'same append control as 2025');
+   assert.ok(await page.locator('#evaluation-actions [data-evaluation-action="delete"]').isVisible(),'same delete control as 2025');
    assert.equal(await page.locator('#n17-results').count(),0,'no duplicate 2026 results page');
    assert.match(await page.locator('#details').innerText(),/319/);
    assert.match(await page.locator('#details').innerText(),/失败/);
@@ -369,6 +377,9 @@ async function bounds(page,name,selector){
      await page.locator('#launch-service option[value="172.28.62.17:8034"]').waitFor({state:'attached'});
      await page.selectOption('#launch-service','172.28.62.17:8034');
      await page.selectOption('#launch-mode','single2');
+     await page.fill('#launch-repetitions','5');
+     await page.check('#launch-video');
+     await page.selectOption('#launch-video-steps','48');
      await page.fill('#launch-instance','0');
      await page.fill('#launch-instance2','1');
      assert.equal(await page.inputValue('#launch-task'),'40','task follows the exact selected checkpoint');
@@ -379,6 +390,8 @@ async function bounds(page,name,selector){
      assert.deepEqual(dualRequest.policy_endpoints,[{host:'172.28.62.17',port:8034},{host:'172.28.62.17',port:8035}]);
      assert.equal(dualRequest.checkpoint_sha256,'fixture-sha256');
      assert.equal(dualRequest.seed,37);
+     assert.equal(dualRequest.rollouts,5,'five rounds per environment');
+     assert.equal(dualRequest.video_steps_per_render,48,'32x recording sampling reaches native backend');
      await page.waitForFunction(()=>!document.getElementById('launch-submit').disabled);
      await page.fill('#launch-seed','38');
      assert.ok(await page.locator('#launch-submit').isDisabled(),'common seed edit invalidates native preview');
@@ -386,7 +399,7 @@ async function bounds(page,name,selector){
      assert.ok(await page.locator('.launch-sidebar').isHidden(),'one navigation');
      const switchEmbedded=async benchmark=>{
        await page.evaluate(async benchmark=>{const selector=document.getElementById('benchmark-choice');selector.value=benchmark;selector.dispatchEvent(new Event('change'));await window.unifiedWorkbenchPanel.select({type:'new',page:'launch'});},benchmark);
-       await page.waitForFunction(native=>document.getElementById('launch-repetitions').disabled===native,benchmark==='b1k2026');
+       await page.waitForFunction(()=>!document.getElementById('launch-repetitions').disabled);
      };
      await switchEmbedded('b1k');
      assert.ok(await page.locator('#launch-repetitions').isEnabled(),'2025 multi-round control restored');
@@ -401,11 +414,45 @@ async function bounds(page,name,selector){
      await switchEmbedded('b1k2026');
      assert.equal(await page.inputValue('#launch-mode'),'single2','native draft restored');
      assert.equal(await page.inputValue('#launch-seed'),'38');
-     assert.ok(await page.locator('#launch-repetitions').isDisabled());
+     assert.ok(await page.locator('#launch-repetitions').isEnabled());
      await switchEmbedded('b1k');
      assert.equal(await page.inputValue('#launch-mode'),'dual2','legacy draft restored');
      assert.equal(await page.inputValue('#launch-repetitions'),'3');
      assert.equal(await page.inputValue('#launch-seed'),'19');
+     await page.goto(base+'/?page=results&benchmark=b1k2026&embedded=1');
+     await page.evaluate(()=>window.unifiedWorkbenchPanel.select({type:'eval',benchmark:'b1k2026',run:'native-radio'}));
+     await page.locator('#evaluation-actions [data-evaluation-action="resume"]').click();
+     await page.locator('#launch-resume').waitFor({state:'visible'});
+     assert.equal(await page.inputValue('#launch-resume-run'),'b1k2026/native-radio');
+     assert.ok(await page.locator('#launch-policy-connection').isVisible(),'resume reuses shared ready-service selection');
+     await page.locator('#launch-service option[value="127.0.0.1:8033"]').waitFor({state:'attached'});
+     await page.selectOption('#launch-service','127.0.0.1:8033');
+     await page.fill('#launch-resume-count','7');
+     const appendPreview=page.waitForRequest(r=>r.url().includes('/api/launch/preview')&&r.method()==='POST');
+     await page.locator('#launch-check').click();
+     const appendRequest=(await appendPreview).postDataJSON();
+     assert.equal(appendRequest.resume_from,nativeEvaluation.folder);
+     assert.equal(appendRequest.additional_episodes,7);
+     assert.equal(appendRequest.benchmark,'b1k2026');
+     assert.equal(appendRequest.policy_port,8033);
+     await page.waitForFunction(()=>!document.getElementById('launch-submit').disabled);
+     await page.fill('#launch-resume-count','8');
+     assert.ok(await page.locator('#launch-submit').isDisabled(),'editing append budget invalidates preview');
+     await page.evaluate(()=>window.benchmarkWorkbench.refresh());
+     assert.equal(await page.inputValue('#launch-resume-run'),'b1k2026/native-radio','refresh retains append target');
+     await page.goto(base+'/?page=results&benchmark=b1k2026&embedded=1');
+     await page.evaluate(()=>window.unifiedWorkbenchPanel.select({type:'eval',benchmark:'b1k2026',run:'native-radio'}));
+     const deletions=[];
+     await page.route('**/api/launch/delete',r=>{
+       const body=r.request().postDataJSON();deletions.push(body);
+       return r.fulfill({json:body.preview?{state:'preview',expected_output:'/fixture/eval001',expected_cleanup_digest:'fixture-digest'}:{state:'deleted',message:'fixture deletion'}});
+     });
+     page.once('dialog',dialog=>dialog.accept());
+     await page.locator('#evaluation-actions [data-evaluation-action="delete"]').click();
+     await page.waitForFunction(()=>!document.querySelector('#evaluation-actions button:disabled'));
+     assert.equal(deletions.length,2,'delete preview precedes confirmation request');
+     assert.equal(deletions[0].preview,true);assert.equal(deletions[0].run,nativeEvaluation.folder);
+     assert.equal(deletions[1].confirm,true);assert.equal(deletions[1].expected_cleanup_digest,'fixture-digest');
    }
    assert.deepEqual(errors,[],'JavaScript errors at '+width);
    console.log('Responsive workspace checks passed at '+width+'px');

@@ -198,7 +198,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       el('service-overview').hidden=false;el('gpu-overview').hidden=false;
       stopPreview();
       if(page==='launch'){
-        el('launch-kind').value='new';
+        if(!['new','resume'].includes(el('launch-kind').value))el('launch-kind').value='new';
         for(const option of el('inference-device').options)option.hidden=option.disabled=!['local','a100'].includes(option.value);
         if(!['local','a100'].includes(el('inference-device').value)){
           void selectInferenceDevice('a100');
@@ -209,7 +209,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
           el('launch-device').value='local';
           if(typeof launchOptions!=='undefined')launchOptions=null;
         }
-        for(const option of el('launch-kind').options)option.hidden=option.disabled=option.value!=='new';
+        for(const option of el('launch-kind').options)option.hidden=option.disabled=!['new','resume'].includes(option.value);
         updateLaunchForm();
       }
       if(page==='results'){el('result-compare-panel').open=false;renderNativeResults();void refreshNative();}
@@ -315,9 +315,10 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   const nativeResultJob=()=>window.workbenchResults?.current()?._raw||null;
   function nativeSetTab(name){window.workbenchResults?.tab(name);}
   function renderNativeResults(){
-    if(benchmark!=='b1k2026'||page!=='results')return;
+    if(benchmark!=='b1k2026')return;
     const adapter=window.workbenchBenchmarks.get(benchmark).results;
     window.workbenchResults?.set(nativeRecords,nativeSelected?benchmark+'/'+nativeSelected:undefined);
+    renderLaunchTemplates();
     nativeSelected=null;
   }
   function annotateResult(record,episode){

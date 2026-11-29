@@ -94,6 +94,8 @@ class LaunchManager(B1K2026EvaluationMixin):
 
     def pause(self, request):
         with self.lock:
+            if str(request.get('run', '')).startswith(('Output/B1k2026/', 'b1k2026/')):
+                return self._native_pause(request)
             return self.control.pause(request)
 
     def finish(self, request):
@@ -116,6 +118,8 @@ class LaunchManager(B1K2026EvaluationMixin):
 
     def delete(self, request):
         with self.lock:
+            if str(request.get('run', '')).startswith(('Output/B1k2026/', 'b1k2026/')):
+                return self._native_delete(request)
             if request.get('version') == 'V_1_2':
                 return self._delete_retired_version(request)
             result = self.control.delete(request)
@@ -337,6 +341,9 @@ class LaunchManager(B1K2026EvaluationMixin):
     def prepare(self, request):
         if not isinstance(request, dict):
             raise ValueError("启动参数必须是 JSON 对象")
+        if request.get('resume_from') and (request.get('benchmark') == 'b1k2026' or
+                str(request['resume_from']).startswith(('Output/B1k2026/', 'b1k2026/'))):
+            return self._native_resume(request)
         if request.get('task40_restore') is True:
             return self._task40_restore_argv(request)
         if request.get('task40_collect') is True:
@@ -677,7 +684,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             collect = plan.get('kind') == 'task40_collect'
             experiment = plan.get('kind') in TASK40_EXPERIMENT_KINDS
             active = [job for job in self.jobs if job['process'].poll() is None]
-            same_gpu = [job for job in active if gpus & job['gpus']]
+            same_gpu = [job for job in active if gpus & {str(gpu) for gpu in job['gpus']}]
             port = self._policy_port(plan)
             if port is not None and any(
                     (experiment or job['plan'].get('kind') in TASK40_EXPERIMENT_KINDS)
@@ -693,11 +700,12 @@ class LaunchManager(B1K2026EvaluationMixin):
                                   if first_plan.get('phase') == 'directed_restore' else 0)
                 if not any(first_output.glob(f'metrics/*/{first_decision:04d}/decision.json')):
                     raise ValueError('首个 worker 需完成第一轮决策后才能增加同卡 worker')
-            job_id = uuid.uuid4().hex[:12]
+            job_id = plan.get('resume_job_id') or uuid.uuid4().hex[:12]
             self.log_root.mkdir(parents=True, exist_ok=True)
             log_root = self.task40_root(plan['group']) / 'logs' if experiment else self.log_root
             log_root.mkdir(parents=True, exist_ok=True)
-            log_path = log_root / f"{job_id}.log"
+            log_path = log_root / (f"{job_id}-resume{len(plan.get('resume_history', []))}.log"
+                                   if plan.get('resume_from') else f"{job_id}.log")
             if experiment:
                 prepared['plan']['job_id'] = job_id
                 prepared['plan']['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -705,7 +713,11 @@ class LaunchManager(B1K2026EvaluationMixin):
                 prepared['command'] = shlex.join(prepared['argv'])
             elif plan.get('kind') == 'b1k2026_websocket':
                 output = Path(plan['output'])
-                if output.exists() and any(output.iterdir()):
+                if plan.get('resume_from'):
+                    if (self._native_active(output) or hashlib.sha256((output / 'job.json').read_bytes()).hexdigest()
+                            != plan['resume_expected_digest']):
+                        raise ValueError('评估在预览后已变化或已被续跑，请刷新')
+                elif output.exists() and any(output.iterdir()):
                     raise ValueError('B1K-2026 评估输出目录已被占用：' + str(output))
                 output.mkdir(parents=True, exist_ok=True)
                 plan['job_id'] = job_id
@@ -720,6 +732,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                     checkpoint_id = (f"{training_identity['run_id']}__step{step:06d}"
                                      if training_identity.get('run_id') and type(step) is int
                                      else 'official-sha256:' + str(plan.get('checkpoint_sha256')))
+                    previous_evaluation = json.loads((output / 'evaluation.json').read_text()) if plan.get('resume_from') and (output / 'evaluation.json').is_file() else {}
                     evaluation = {
                         'schema': 'b1k2026-evaluation-v1', 'benchmark': 'b1k2026',
                         'run_id': training_identity.get('run_id'),
@@ -732,7 +745,9 @@ class LaunchManager(B1K2026EvaluationMixin):
                         'evaluation_data': plan.get('evaluation_data'),
                         'instance': plan.get('instance'), 'attempt': plan.get('attempt'),
                         'seed': plan.get('seed'), 'workbench_job_id': job_id,
-                        'state': 'running', 'metrics': None, 'artifacts': [],
+                        'state': 'running', 'metrics': previous_evaluation.get('metrics'),
+                        'artifacts': previous_evaluation.get('artifacts', []),
+                        'resume_history': plan.get('resume_history', []),
                     }
                     (Path(plan['output']) / 'evaluation.json').write_text(
                         json.dumps(evaluation, ensure_ascii=False, indent=2) + '\n')
@@ -743,6 +758,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                    "command": prepared["command"], "plan": prepared["plan"],
                    "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "process_start": self._process_start(process.pid)}
+            if plan.get('resume_from'):
+                self.jobs = [previous for previous in self.jobs if previous['id'] != job_id]
             self.jobs.append(job)
             return self._status(job)
 
@@ -822,6 +839,24 @@ class LaunchManager(B1K2026EvaluationMixin):
                 archived = {}
             if not isinstance(archived, dict) or archived.get('job_id') != job['id']:
                 archived = {}
+            if archived:
+                plan = {**archived, **{k: v for k, v in plan.items() if v is not None}}
+            if code is not None:
+                try:
+                    runner_state = json.loads((output / 'runner.json').read_text()).get('state')
+                except (OSError, ValueError):
+                    runner_state = None
+                if runner_state == 'paused':
+                    status['state'] = 'paused'
+            canonical_root = self.root / 'Output/B1k2026/v0/v00'
+            canonical = output.is_relative_to(canonical_root) and re.fullmatch(
+                r'(train[0-9]{3,}|official)/step[0-9]{6,}/eval/task[0-9]{3}/eval[0-9]{3,}',
+                output.relative_to(canonical_root).as_posix())
+            status['management'] = dict(append=True, delete=True, pause=True) if canonical and plan.get('version') == 'V_0_0' else {}
+            status['environment_count'] = len(plan.get('request', {}).get('policy_endpoints') or
+                                              plan.get('parallel_environments') or [None])
+            status.update(record_video=plan.get('record_video'), video_steps_per_render=plan.get('video_steps_per_render'),
+                          video_speedup=plan.get('video_speedup'), resume_history=plan.get('resume_history', []))
             fields = ('official', 'rtc', 'attempt', 'instance', 'rollouts', 'protocol',
                       'language', 'checkpoint_sha256', 'source_revision', 'policy_identity',
                       'notes', 'initiator', 'display_version', 'method_family')
@@ -850,6 +885,10 @@ class LaunchManager(B1K2026EvaluationMixin):
                     'instance_id': result.get('instance_id'), 'steps': result.get('steps'),
                     'success': result.get('success'), 'q_score': result.get('q_score', {}).get('final'),
                 })
+            # Match each episode's video by its full native path, including environment and rollout.
+            status['native_episode_videos'] = [str(Path(key).with_suffix('.mp4')).replace('/json/', '/videos/')
+                if '/json/' in key else str(Path(key).with_suffix('.mp4')).replace('json/', 'videos/', 1)
+                for key in status['native_episode_keys']]
             record_path = output / 'evaluation.json'
             if record_path.is_file() and status['state'] != 'running':
                 try:

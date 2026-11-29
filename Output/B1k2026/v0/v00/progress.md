@@ -82,3 +82,14 @@ Read-only GET confirms the unchanged formal Task40 run `b1k2026__v0__v00__train0
 
 Failed startup evidence is retained: `464b714ff9c1` / eval001 failed because Isaac's bundled coverage lacks Numba's expected Tracer API. `a3983877213f` / eval002 passed that import but failed because early OmniGibson seed import loaded the incompatible CFFI backend before CFFI isolation. The evaluator now preloads the matched Isaac CFFI pair first, disables only Numba's optional code-coverage integration during import, and restores coverage module state. Full actual-environment import/JIT probe passed before eval003. These failures have zero valid episodes and must not enter a success-rate denominator. No scientific configuration or checkpoint changed.
 
+# Plan v021 — shared native evaluation controls (2026-11-29)
+
+| Stage | Status | Evidence |
+| --- | --- | --- |
+| 核对评估管理与录像协议 | 已完成 | Confirmed original native evaluator control loop runs at 30Hz; video sampling wraps only `_write_video`, while observations/actions/simulation steps remain unchanged. Existing eval003 was dual-environment, 2 completed episodes total, job `1739041d29fb`; no request object existed in its archived plan. |
+| 接通共用评估操作 | 已完成 | 2026 shared form now supports arbitrary round budgets, append via the original evaluation record into a new `envNN` folder with continued seed cursor, preview/confirmed per-evaluation deletion, pause routing, and 2/16/32/64x recording sampling. Capability metadata distinguishes independent-round append from unverified same-rollout stage restoration. |
+| 验收接口和共用页面 | 已完成 | CPU/native fixtures: 12 tests; combined backend regression: 76 passed. Adapter: 16/16. Chromium shared UI checks passed at 1440/1024/768/390/320 widths including append, preview invalidation and delete confirmation. Native paused/failed records rediscovered after HTTP restart. No real evaluation was appended or deleted, no training/GPU task started. |
+
+Deployed to the existing 8765 HTTP service after checking jobs and KillMode=process. External :8443/workbench returns HTTP200; services local/remote/a6000 remain healthy. Read-only live Chromium at 390px confirmed eval003 append/delete buttons, shared append target/service selector, editable rounds and recording speed with no horizontal overflow or script errors. Existing eval003 still has exactly two recorded episodes. Screenshots: `/nvme3/tmp/memory_vla/shared-launch-review/live-native-controls-390.png` and `live-native-recording-390.png`.
+
+> Limitation: a true continuation from an intermediate simulator stage within the same episode is still not supported; pausing preserves completed episodes, then the user may continue remaining budget or explicitly append independent episodes. Real-GPU pause and recording output were not exercised in this UI/API repair.

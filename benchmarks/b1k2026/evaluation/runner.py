@@ -90,11 +90,21 @@ def main():
         output = args.output.resolve()
         output.mkdir(parents=True, exist_ok=True)
         children = []
+        paused = False
+        def pause_children(signum, frame):
+            nonlocal paused
+            paused = True
+            for process, _, _ in children:
+                if process.poll() is None:
+                    process.send_signal(signal.SIGINT)
+        signal.signal(signal.SIGINT, pause_children)
         summary = {'state': 'starting', 'parallel_environments': [],
                    'evaluator_argv': [sys.executable, str(Path(__file__).resolve()), '--parallel-specs',
                                       json.dumps(args.parallel_specs), '--output', str(output)]}
         _write(output / 'runner.json', summary)
         for child in args.parallel_specs:
+            if paused:
+                break
             argv = [sys.executable, '-u', str(Path(__file__).resolve()),
                     '--serve-spec', json.dumps(child['serve_spec'], ensure_ascii=False),
                     '--eval-spec', json.dumps(child['eval_spec'], ensure_ascii=False),
@@ -112,10 +122,10 @@ def main():
             code = process.wait()
             stream.close()
             results.append({'instance': child['instance'], 'output': child['output'], 'returncode': code})
-        summary.update(state='complete' if all(r['returncode'] == 0 for r in results) else 'failed',
+        summary.update(state='paused' if paused else 'complete' if all(r['returncode'] == 0 for r in results) else 'failed',
                        parallel_environments=results)
         _write(output / 'runner.json', summary)
-        return 0 if all(r['returncode'] == 0 for r in results) else 1
+        return 130 if paused else 0 if all(r['returncode'] == 0 for r in results) else 1
     if not args.serve_spec or not args.eval_spec:
         parser.error('--serve-spec and --eval-spec are required for a single environment')
     serve = args.serve_spec
@@ -192,11 +202,24 @@ def main():
         raise ValueError("unexpected V1.2 evaluator module")
     evaluator_argv = [
         evaluator_argv[0], str(Path(__file__).with_name("evaluator.py")),
-        "--b1k2026-seed", str(evaluate["seed"]), *evaluator_argv[3:],
+        "--b1k2026-seed", str(evaluate["seed"]),
+        "--b1k2026-seed-stride", str(evaluate.get('seed_stride', 1)),
+        "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
+        *evaluator_argv[3:],
     ]
     server_log = (output / "server.log").open("ab")
     evaluator_log = (output / "evaluator.log").open("ab")
     server = None
+    evaluator = None
+    paused = False
+    def pause_evaluator(signum, frame):
+        nonlocal paused
+        paused = True
+        if evaluator is not None and evaluator.poll() is None:
+            evaluator.send_signal(signal.SIGINT)
+        else:
+            raise KeyboardInterrupt
+    signal.signal(signal.SIGINT, pause_evaluator)
     try:
         server_argv = policy_command(serve)
         language = serve.get('language', {})
@@ -221,10 +244,12 @@ def main():
             "state": "ready", "server_pid": external['pid'] if external else server.pid, "evaluator_argv": evaluator_argv,
             "server_argv": server_argv, "language": language,
         })
-        completed = subprocess.run(
+        evaluator = subprocess.Popen(
             evaluator_argv, cwd=evaluate["cwd"], env=eval_env, stdin=subprocess.DEVNULL,
-            stdout=evaluator_log, stderr=subprocess.STDOUT, check=False,
+            stdout=evaluator_log, stderr=subprocess.STDOUT,
         )
+        evaluator.wait()
+        completed = evaluator
         native = sorted((output / "json").glob("*.json"))
         if completed.returncode == 0 and not native:
             raise RuntimeError("official evaluator exited without native JSON rollout output")
@@ -242,8 +267,17 @@ def main():
             "native_json": [str(path.relative_to(output)) for path in native],
             "native_video": [str(path.relative_to(output)) for path in sorted((output / "videos").glob("*")) if path.is_file()],
         })
-        return completed.returncode
+        return 130 if paused else completed.returncode
+    except KeyboardInterrupt:
+        return 130
     finally:
+        if paused:
+            if evaluator is not None and evaluator.poll() is None:
+                evaluator.send_signal(signal.SIGINT)
+                evaluator.wait()
+            metadata = json.loads((output / 'runner.json').read_text())
+            metadata['state'] = 'paused'
+            _write(output / 'runner.json', metadata)
         _terminate(server)
         server_log.close()
         evaluator_log.close()
