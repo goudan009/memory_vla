@@ -616,6 +616,33 @@
     /* Keep the original list search, but avoid a tall dedicated search row. */
     #page-results #run-search,#agent-experiment-search{height:29px;min-height:0;padding:4px 7px;font-size:12px}
     #page-results #status-filter{height:29px;min-height:0;padding:3px 5px;font-size:12px}
+    /* Scoped launch layout: no implicit second grid column in embedded mode. */
+    #page-launch :is(.launch-content,.start-config,#model-config,#eval-config,fieldset,.launch-fields,.launch-preview,.policy-path,.launch-job,.workbench-live-row){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+    #page-launch #launch-create:not([hidden]){grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+    #page-launch #launch-create>section{grid-column:1/-1;position:static;min-width:0}
+    body.workbench-embedded #page-launch #launch-create:not([hidden]){max-width:none;margin:0;grid-template-columns:minmax(0,1fr)!important}
+    #page-launch fieldset{margin:0;border:0;padding:0}
+    #page-launch .launch-fields,#page-launch #model-config .launch-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:12px 16px;align-items:start}
+    #page-launch .launch-fields .wide{grid-column:1/-1}
+    #page-launch .launch-fields label{min-width:0;align-content:start}
+    #page-launch :is(input:not([type=checkbox]),select){min-width:0;max-width:100%;box-sizing:border-box}
+    #page-launch .section-head{flex-wrap:wrap;gap:8px}
+    #page-launch .section-head select{width:auto;max-width:100%}
+    #page-launch #launch-form{padding:0!important}
+    #page-launch #launch-policy-connection{margin:12px 16px;border:1px solid var(--line);border-radius:var(--wb-radius-control);background:var(--wb-subtle);min-width:0}
+    #page-launch #launch-policy-connection .launch-fields{padding:12px}
+    #page-launch #launch-policy-connection .compact-fold{margin:0 12px 12px}
+    #page-launch #launch-policy-summary{line-height:1.5;overflow-wrap:anywhere}
+    #page-launch #launch-policy-summary[data-state="ready"]{color:var(--wb-accent)}
+    #page-launch #launch-policy-summary[data-state="unavailable"]{color:var(--wb-warning)}
+    #page-launch .launch-live-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+    #page-launch :is(.workbench-live-head,.launch-job-top,.workbench-live-foot){flex-wrap:wrap;gap:8px;min-width:0}
+    #page-launch :is(.workbench-live-head,.launch-job-top) strong{min-width:0;overflow-wrap:anywhere}
+    #page-launch .launch-preview pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+    #page-launch .launch-actions,#page-launch #model-config .inline-actions{position:static;justify-content:flex-end;flex-wrap:wrap;padding:12px 16px}
+    #page-launch .launch-link-list{margin:6px 0 0;padding-left:16px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+    #page-launch [hidden]{display:none!important}
+    @media(max-width:700px){#page-launch .launch-live-grid,#page-launch .launch-fields,#page-launch #model-config .launch-fields{grid-template-columns:minmax(0,1fr)}#page-launch #launch-policy-connection{margin:10px 12px}}
   </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
 </head>
@@ -658,7 +685,7 @@
       <div class="layout launch-workspace"><section class="run-browser launch-sidebar" aria-label="推理评估导航"><div class="section-head"><h2>作业管理</h2></div><div class="launch-nav"><button type="button" id="launch-overview-tab" aria-pressed="true">运行总览</button><button type="button" id="launch-new-tab" aria-pressed="false">＋ 新建推理 / 评估</button></div></section><div class="launch-content"><section id="launch-overview"><div id="launch-device-status" class="inline-notice" role="status"></div><div id="launch-overview-counts" class="workbench-counts"></div><div class="launch-live-grid"><div><h3>评估作业 <small id="launch-active-count"></small></h3><div id="launch-active-jobs"></div><details id="launch-history" class="compact-fold"><summary>历史评估 <small id="launch-history-count"></small></summary><div id="launch-jobs" class="launch-jobs-list"></div></details></div><div><h3>推理服务</h3><div id="all-inference-jobs"></div><details id="inference-history" class="compact-fold" hidden><summary>设备服务操作</summary><div id="inference-manage-message" class="policy-path" role="status"></div><div id="inference-jobs" class="launch-jobs-list"></div></details></div></div><div id="launch-overview-message" role="status" class="subtle"></div></section>
         <div class="start-config" id="launch-create" hidden>
           <section id="model-config" aria-label="启动推理">
-            <details id="inference-panel" class="new-policy"><summary><span><span class="step-number">1</span>启动推理</span><small>已有服务可跳过</small></summary>
+            <details id="inference-panel" class="new-policy"><summary><span><span class="step-number">1</span>启动推理</span><small>可复用已运行的服务</small></summary>
               <form id="inference-form">
                 <div class="inline-heading"><span id="inference-host-label">A100 · 推理</span><button type="button" id="inference-reload">刷新</button></div>
                 <div class="launch-fields"><label class="wide">推理设备<select id="inference-device"><option value="a100">A100 · 多卡</option><option value="a6000">RTX 6000 Ada · GPU0</option><option value="local" hidden disabled>4090 · 本机</option></select></label></div>
@@ -681,7 +708,7 @@
                   <small id="inference-task40-hint" class="wide" hidden>请选择包含 Task40 诊断入口的部署源码。采集作业管理每条轨迹的记忆与种子。</small>
                 </div></details>
                 <div class="launch-preview"><div id="inference-message" class="launch-message" role="status"></div><div id="inference-plan" hidden></div></div>
-                <div class="inline-actions"><span class="subtle">就绪后自动关联</span><button type="button" id="inference-check">检查配置</button><button type="submit" id="inference-submit" class="primary-button">启动推理</button></div>
+                <div class="inline-actions"><span class="subtle">启动后自动选中该服务</span><button type="button" id="inference-check">检查配置</button><button type="submit" id="inference-submit" class="primary-button">启动推理</button></div>
               </form>
             </details>
 
@@ -691,7 +718,7 @@
             <form id="launch-form">
               <div id="launch-device-field" class="launch-fields"><label class="wide">评估设备<select id="launch-device"><option value="local">4090 · 本机双卡</option><option value="a6000">RTX 6000 Ada · 单卡 48GB</option><option value="a100" disabled>A100 · 训练 / 推理设备</option></select><small id="launch-device-hint"></small></label></div>
               <div id="launch-policy-connection">
-                <div class="launch-fields"><label class="wide">模型服务<select id="launch-service"><option value="">手动填写地址和端口</option></select><small id="launch-policy-summary">正在检查已有服务…</small></label></div>
+                <div class="launch-fields"><label class="wide">关联推理服务<select id="launch-service"><option value="">手动填写地址和端口</option></select><small id="launch-policy-summary">正在检查已有服务…</small></label></div>
                 <div id="launch-checkpoint-note"></div>
                 <details id="launch-endpoint" class="compact-fold"><summary>连接设置</summary><div class="policy-path" id="launch-policy-details"></div><div class="launch-fields"><label>Policy 主机<input id="launch-host" value="172.28.62.17" required></label><label>Policy 端口<input id="launch-port" type="number" min="1" max="65535" value="5556" required></label></div></details>
               </div>
@@ -1024,10 +1051,34 @@
     for(const id of ['inference-native-task-field','inference-native-language-field'])$(id).hidden=!native;
     for(const id of ['inference-source','inference-python'])$(id).readOnly=native;
   }
-  function pendingPolicyBlocks() {
-    return $('launch-kind').value==='new' && pendingInference &&
-      pendingInference.host===$('launch-host').value && String(pendingInference.port)===$('launch-port').value &&
-      pendingInference.state!=='ready';
+  const serviceKey=(host,port)=>String(host)+':'+String(port);
+  function managedPolicies(){
+    const rows=new Map();
+    for(const j of allInferenceJobs)rows.set(serviceKey(j.host,j.port),j);
+    for(const j of inferenceJobs)if(!rows.has(serviceKey(j.host,j.port)))rows.set(serviceKey(j.host,j.port),j);
+    return [...rows.values()];
+  }
+  function policyAt(host,port){return managedPolicies().find(j=>j.host===host&&Number(j.port)===Number(port));}
+  function syncPendingPolicy(){
+    if(!pendingInference)return;
+    const job=allInferenceJobs.find(j=>j._device===pendingInference._device&&String(j.pid)===String(pendingInference.pid)&&j.host===pendingInference.host&&Number(j.port)===Number(pendingInference.port));
+    if(!job)return;
+    const becameReady=pendingInference.state!=='ready'&&job.state==='ready';
+    pendingInference={...pendingInference,...job};
+    if(becameReady&&launchServiceChoice===serviceKey(job.host,job.port)){
+      applyEvaluationIdentity(job.host,job.port);
+      $('inference-panel').open=false;
+      $('inference-message').textContent='推理已就绪，已关联本次评估。';
+    }
+  }
+  function pendingPolicyBlocks(){
+    if($('launch-kind').value!=='new'||!launchServiceChoice)return false;
+    const host=$('launch-host').value,port=$('launch-port').value;
+    const job=policyAt(host,port);
+    if(job)return job.state!=='ready';
+    if(pendingInference&&serviceKey(pendingInference.host,pendingInference.port)===launchServiceChoice)return true;
+    const service=launchServices.find(p=>serviceKey(p.host,p.configured_port)===launchServiceChoice);
+    return !service||!service.listening_ports?.includes(Number(port));
   }
   let embeddedPreviewKey=null;
   const nativeLaunch=()=>window.benchmarkWorkbench?.current()==='b1k2026'&&['new','resume'].includes($('launch-kind').value);
@@ -1053,7 +1104,7 @@
     $('launch-submit').disabled=launchBusy||Boolean(blocked)||unavailable||!checked||(usesDevice&&(launchDeviceLoading||!launchDeviceReady));
     if(native)$('launch-ready-state').textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':nativeError||'推理已就绪，请检查评估配置。';
     $('launch-check').disabled=launchBusy||unavailable||(collect&&(launchDeviceLoading||!launchDeviceReady));
-    $('launch-submit').textContent=!checked?'检查配置后启动':blocked?(pendingInference.state==='failed' || pendingInference.state==='stopped'?'推理未就绪':'等待推理就绪'):
+    $('launch-submit').textContent=!checked?'检查配置后启动':blocked?'推理未就绪':
       kind==='restore'?'启动检查点恢复':collect?'启动轨迹采集':forward?'启动冻结前向':kind==='resume'?'开始本次评估':'启动评估';
   }
   async function inferenceAPI(path,payload,device=$('inference-device').value||'a100') {
@@ -1133,9 +1184,9 @@
         if(request.task40_diagnostics){
           $('launch-kind').value='collect';updateLaunchForm();
         }else{
-          pendingInference={...result,state:'loading',host:result.host||inferenceOptions?.host||'172.28.62.17'};
+          pendingInference={...result,_device:$('inference-device').value,checkpoint:result.checkpoint||request.checkpoint,port:Number(result.port||request.port),state:'loading',host:result.host||inferenceOptions?.host||'172.28.62.17'};
           $('launch-host').value=pendingInference.host;$('launch-port').value=String(pendingInference.port);
-          launchServiceChoice=pendingInference.host+':'+pendingInference.port;
+          launchServiceChoice=serviceKey(pendingInference.host,pendingInference.port);embeddedPreviewKey=null;$('launch-plan').hidden=true;renderLaunchServices(serviceSnapshot);
         }
         await refreshInferenceJobs();void refreshServices();updatePolicySummary();updateLaunchAvailability();
       }
@@ -1149,7 +1200,8 @@
     try{
       const result=await inferenceAPI('jobs',undefined,device);
       if(device!==$('inference-device').value||benchmark!==window.benchmarkWorkbench?.current()) return;
-      inferenceJobs=result.jobs||[];
+      inferenceJobs=(result.jobs||[]).map(j=>({...j,_device:device}));
+      allInferenceJobs=[...allInferenceJobs.filter(j=>j._device!==device),...inferenceJobs];delete allInferenceErrors[device];
       if(device==='a100'){
         collectionPolicies=inferenceJobs;renderCollectionPolicies();
       }
@@ -1158,19 +1210,7 @@
         $('inference-manage-message').textContent='端口 '+closed.port+' 的服务已关闭。';
         inferenceStopTarget=null;
       }
-      if(pendingInference){
-        const job=(result.jobs||[]).find(j=>j.pid===pendingInference.pid);
-        if(job){
-          const becameReady=pendingInference.state!=='ready' && job.state==='ready';
-          pendingInference={...pendingInference,...job};
-          if(becameReady && launchServiceChoice===pendingInference.host+':'+pendingInference.port){
-            applyEvaluationIdentity(pendingInference.host,pendingInference.port);
-            $('inference-panel').open=false;
-            $('inference-message').textContent='推理已就绪，已选入本次评估。';
-          }
-          updatePolicySummary();updateLaunchAvailability();
-        }
-      }
+      syncPendingPolicy();
       $('inference-history').hidden=!(result.jobs||[]).length;
       renderInferenceJobs();
       bindInferenceButtons($('inference-jobs'));
@@ -1210,7 +1250,7 @@
     $('launch-device-status').textContent=[...new Set([...Object.keys(launchDeviceErrors),...Object.keys(allInferenceErrors)])].map(d=>(names[d]||d)+' 部分状态不可查').join(' · ');
     $('all-inference-jobs').innerHTML=ready.map((job,i)=>{
       const linked=linkedEvaluations(job.host,job.port);
-      return '<article class="workbench-live-row"><div class="workbench-live-head"><strong>'+esc(job.label||shortModel(job.checkpoint))+'</strong>'+statusBadge(job.state)+'</div><div class="subtle">'+esc(({local:'4090',a100:'A100',a6000:'RTX 6000 Ada'})[job._device])+' · GPU '+esc(job.gpu_index)+' · '+esc(job.host+':'+job.port)+'</div><div class="subtle" title="'+esc(linked.join('\n'))+'">'+(linked.length?'关联评估 '+linked.length+' 个':'未匹配到运行评估')+'</div><div class="workbench-live-foot">'+(job.state==='ready'?'<button type="button" data-use-live="'+i+'">用于评估</button>':'')+'<button type="button" data-manage-live="'+i+'">管理</button></div></article>';
+      return '<article class="workbench-live-row"><div class="workbench-live-head"><strong>'+esc(job.label||shortModel(job.checkpoint))+'</strong>'+statusBadge(job.state)+'</div><div class="subtle">'+esc(({local:'4090',a100:'A100',a6000:'RTX 6000 Ada'})[job._device])+' · GPU '+esc(job.gpu_index)+' · '+esc(job.host+':'+job.port)+'</div><div class="subtle" title="'+esc(linked.join('\n'))+'">'+(linked.length?'关联评估 '+linked.length+' 个':'暂无关联评估')+'</div>'+(linked.length?'<ul class="launch-link-list">'+linked.map(x=>'<li>'+esc(x.split('/').pop())+'</li>').join('')+'</ul>':'')+'<div class="workbench-live-foot">'+(job.state==='ready'?'<button type="button" data-use-live="'+i+'">用于评估</button>':'')+'<button type="button" data-manage-live="'+i+'">管理</button></div></article>';
     }).join('')||'<p class="empty">'+(Object.keys(allInferenceErrors).length?'服务状态不完整':'暂无推理服务')+'</p>';
     $('all-inference-jobs').querySelectorAll('[data-use-live],[data-manage-live]').forEach(b=>b.onclick=async()=>{
       if(inferenceBusy||launchBusy)return;
@@ -1231,7 +1271,7 @@
       if(benchmark!==window.benchmarkWorkbench?.current())return;
       allInferenceJobs=[];allInferenceErrors={};
       replies.forEach((r,i)=>{if(r.status==='fulfilled'&&Array.isArray(r.value.jobs))allInferenceJobs.push(...r.value.jobs.map(j=>({...j,_device:devices[i]})));else allInferenceErrors[devices[i]]=true;});
-      renderLaunchOverview();
+      syncPendingPolicy();renderLaunchServices(serviceSnapshot);renderLaunchOverview();
     }finally{inferenceOverviewBusy=false;}
   }
   function renderInferenceJobs() {
@@ -1289,7 +1329,7 @@
   }
   function useInferenceService(host,port) {
     selectLaunchView('new');
-    const job=inferenceJobs.find(job=>job.host===host&&Number(job.port)===port&&job.task40_diagnostics);
+    const job=managedPolicies().find(job=>job.host===host&&Number(job.port)===port&&job.task40_diagnostics);
     if(job){
       if($('launch-kind').value!=='forward'||!job.task40_trace) $('launch-kind').value='collect';
       updateLaunchForm();
@@ -1299,14 +1339,14 @@
     }
     pendingInference=null;
     $('launch-host').value=host;$('launch-port').value=String(port);
-    launchServiceChoice=host+':'+port;$('launch-service').value=launchServiceChoice;
+    launchServiceChoice=serviceKey(host,port);embeddedPreviewKey=null;renderLaunchServices(serviceSnapshot);$('launch-service').value=launchServiceChoice;
     applyEvaluationIdentity(host,port);
     $('inference-panel').open=false;
     $('launch-plan').hidden=true;
     selectPage('launch');updatePolicySummary();updateLaunchAvailability();
   }
   function applyEvaluationIdentity(host,port) {
-    const job=inferenceJobs.find(j=>j.host===host && Number(j.port)===Number(port));
+    const job=policyAt(host,port);
     if(!job) return;
     if(window.benchmarkWorkbench?.current()==='b1k2026'){
       const ti=job.serve_spec?.training_identity;
@@ -1650,7 +1690,7 @@
     $('launch-checkpoint-summary').hidden=!nativeCheckpointIdentity;
     $('launch-checkpoint-summary').textContent=nativeCheckpointIdentity?nativeCheckpointIdentity.checkpoint+' · SHA256 '+nativeCheckpointIdentity.checkpoint_sha256:'';
   }
-  function selectedNativePolicy(){return inferenceJobs.find(j=>j.host===$('launch-host').value&&String(j.port)===$('launch-port').value&&j.benchmark==='b1k2026');}
+  function selectedNativePolicy(){const job=policyAt($('launch-host').value,$('launch-port').value);return job?.benchmark==='b1k2026'?job:undefined;}
   function copyLaunchTemplate() {
     if($('launch-template').value==='') return;
     const r=runs.find(r=>r._folder===$('launch-template').value), c=r?.configuration||{};
@@ -1684,7 +1724,7 @@
       if(!inferenceJobs.some(j=>j.host==='100.100.2.30'&&j.pid===p.pid&&['stopped','failed','stopping'].includes(j.state)))
         launchServices.push({...p,host:'100.100.2.30'});
     }
-    for(const job of inferenceJobs.filter(j=>['ready','loading'].includes(j.state))){
+    for(const job of managedPolicies().filter(j=>['ready','loading'].includes(j.state)&&!j.task40_diagnostics)){
       if(!launchServices.some(p=>p.host===job.host && Number(p.configured_port)===Number(job.port))){
         launchServices.push({host:job.host,pid:job.pid,configured_port:job.port,model:job.checkpoint,gpu:job.gpu_index,
           listening_ports:job.state==='ready'?[Number(job.port)]:[]});
@@ -1703,7 +1743,7 @@
     }
     const serviceGroups=new Map();
     for(const p of launchServices){
-      const job=inferenceJobs.find(j=>j.pid===p.pid && j.checkpoint===p.model);
+      const job=policyAt(p.host,p.configured_port);
       p.policy_label=job?.label||shortModel(p.model);
       const version=job?.version||policyVersion(p.model);
       const group=policyVersionLabel(version)+' / '+policyArmLabel(policyArm(p.model));
@@ -1714,6 +1754,7 @@
       '<optgroup label="'+esc(group)+'">'+entries.map(p=>
         '<option value="'+esc(p.host+':'+p.configured_port)+'">'+esc(p.policy_label)+' · '+Number(p.configured_port)+
         (p.listening_ports?.includes(Number(p.configured_port))?'':'（未就绪）')+'</option>').join('')+'</optgroup>').join('');
+    if(launchServiceChoice&&!Array.from(select.options).some(o=>o.value===launchServiceChoice)){const missing=new Option(launchServiceChoice+' · 不可用',launchServiceChoice);select.add(missing);}
     select.value=launchServiceChoice||'';
     select.onchange=()=>{
       pendingInference=null;
@@ -1731,8 +1772,10 @@
     const p=launchServices.find(p=>p.host===host && String(p.configured_port)===port)||
       (pendingInference && pendingInference.host===host && String(pendingInference.port)===port?
        {model:pendingInference.checkpoint,gpu:pendingInference.gpu_index,listening_ports:pendingInference.state==='ready'?[Number(port)]:[]}:null);
+    const managed=policyAt(host,port);const ready=managed?managed.state==='ready':Boolean(p?.listening_ports?.includes(Number(port)));
+    $('launch-policy-summary').dataset.state=ready?'ready':'unavailable';
     $('launch-policy-summary').textContent=p?
-      'GPU '+(p.gpu??'-')+' · '+host+':'+port+(p.listening_ports?.includes(Number(port))?' · 就绪':' · 尚未就绪'):
+      'GPU '+(p.gpu??'-')+' · '+host+':'+port+(ready?' · 已就绪 · 已关联':' · '+(managed?.state==='failed'?'启动失败':managed?.state==='stopped'?'已停止':'尚未就绪')):
       (window.benchmarkWorkbench?.current()==='b1k2026'?'请先启动推理，或从列表选择已就绪服务。':'手动连接 '+host+':'+port);
     $('launch-policy-details').textContent=p?.model||'模型由此地址所连接的服务决定。';
     checkpointNotes.bind('launch-checkpoint-note',host,p?.model||'');
@@ -1743,11 +1786,12 @@
         option.textContent=option.dataset.baseLabel+checkpointNotes.brief(service.host,service.model);
       }
     }
-    if(!$('launch-service').value) $('launch-endpoint').open=true;
+    if(!$('launch-service').value&&window.benchmarkWorkbench?.current()!=='b1k2026') $('launch-endpoint').open=true;
     const policy=nativeLaunch()?selectedNativePolicy():null;
     if(policy&&($('launch-group').value!==policy.method||
         (policy.method==='self_trained'&&(nativeCheckpointIdentity?.checkpoint!==policy.checkpoint||nativeCheckpointIdentity?.checkpoint_sha256!==policy.checkpoint_sha256))))
       applyEvaluationIdentity(host,Number(port));
+    else if(policy)updateLaunchIdentity();
   }
   async function submitLaunch(start) {
     if(launchBusy) return;
