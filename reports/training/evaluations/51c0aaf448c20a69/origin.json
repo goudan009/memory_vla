@@ -4,6 +4,6 @@
   "path": "evaluation/V_1/ablation_eps12/a6000_task40_eval01/results.json",
   "results_sha256": "ad9f62f1c22316533b96140e13e88ad71470d661c7394a51d97e38fbdcd2877a",
   "training_id": "V_1_ablation_eps12_task40_train01",
-  "workbench_job_id": null,
-  "workbench_state": null
+  "workbench_job_id": "90d4f9da50ba",
+  "workbench_state": "complete"
 }
