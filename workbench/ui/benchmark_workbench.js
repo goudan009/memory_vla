@@ -198,7 +198,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       el('service-overview').hidden=false;el('gpu-overview').hidden=false;
       stopPreview();
       if(page==='launch'){
-        el('launch-kind').value='n17';
+        el('launch-kind').value='new';
         for(const option of el('inference-device').options)option.hidden=option.disabled=!['local','a100'].includes(option.value);
         if(!['local','a100'].includes(el('inference-device').value)){
           void selectInferenceDevice('a100');
@@ -209,20 +209,19 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
           el('launch-device').value='local';
           if(typeof launchOptions!=='undefined')launchOptions=null;
         }
-        for(const option of el('launch-kind').options)option.hidden=option.disabled=option.value!=='n17';
+        for(const option of el('launch-kind').options)option.hidden=option.disabled=option.value!=='new';
         updateLaunchForm();
       }
       if(page==='results'){el('result-compare-panel').open=false;renderNativeResults();void refreshNative();}
       return page==='results';
     }
-    for(const option of el('launch-kind').options)option.hidden=option.disabled=option.value==='n17';
+    for(const option of el('launch-kind').options)option.hidden=option.disabled=false;
     for(const option of el('inference-device').options)option.hidden=option.disabled=option.value==='local';
     if(el('inference-device').value==='local'){
       el('inference-port').value='5557';el('launch-host').value='172.28.62.17';el('launch-port').value='5556';
       void selectInferenceDevice('a100');
     }
     updateInferenceDiagnostics();
-    if(el('launch-kind').value==='n17')el('launch-kind').value='new';
     if(page!=='results')el('bench-pane-cameras').querySelector('video')?.pause();
     const native=isNative();
     for(const name of ['training','launch','results']) el('page-'+name).hidden=!(native && name===page);

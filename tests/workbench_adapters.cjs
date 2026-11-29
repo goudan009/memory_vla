@@ -1,6 +1,41 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const adapters=require('../evaluation/scripts/workbench_adapters.js');
+const nativePolicy={benchmark:'b1k2026',state:'ready',host:'172.28.62.17',port:8033,method:'self_trained',task_name:'make_microwave_popcorn',checkpoint:'/canonical/step006000/checkpoint',checkpoint_sha256:'exact-hash',language:{mode:'task_description'}};
+const nativeIdentity={checkpoint:nativePolicy.checkpoint,checkpoint_sha256:'exact-hash',tasks:[40],language_mode:'task_description'};
+const sharedLaunch={task:40,mode:'single1',gpu_index:0,seed:'42',notes:'V0.0 Task40',record_video:true,instance:0,second_instance:1,attempt:1};
+test('2026 adapts the shared evaluation form while preserving service, checkpoint and seed',()=>{
+ const request=adapters.get('b1k2026').launch.request(sharedLaunch,{policy:nativePolicy,identity:nativeIdentity,services:[nativePolicy]});
+ assert.equal(request.task,'make_microwave_popcorn');assert.equal(request.seed,42);
+ assert.equal(request.checkpoint,nativePolicy.checkpoint);assert.equal(request.checkpoint_sha256,'exact-hash');
+ assert.equal(request.policy_port,8033);assert.equal(request.protocol,'b1k2026_websocket');
+ assert.equal(request.use_existing_policy,true);assert.equal(request.rollouts,1);
+ assert.equal(request.notes,sharedLaunch.notes);assert.equal(request.record_video,true);
+ assert.equal('mode' in request,false);assert.equal('policy_endpoints' in request,false);
+});
+test('shared single2 mode requires distinct matching native policy sessions and instances',()=>{
+ const request=(services,overrides={})=>adapters.get('b1k2026').launch.request({...sharedLaunch,mode:'single2',...overrides},{policy:nativePolicy,identity:nativeIdentity,services});
+ assert.throws(()=>request([nativePolicy]),/第二个/);
+ assert.throws(()=>request([nativePolicy,{...nativePolicy,port:8034,checkpoint_sha256:'wrong'}]),/第二个/);
+ assert.throws(()=>request([nativePolicy,{...nativePolicy,port:8034,language:{mode:'official_default'}}]),/第二个/);
+ const services=[nativePolicy,{...nativePolicy,port:8034}];
+ assert.deepEqual(request(services).policy_endpoints,[{host:nativePolicy.host,port:8033},{host:nativePolicy.host,port:8034}]);
+ assert.deepEqual(request(services).instances,[0,1]);
+ assert.throws(()=>request(services,{second_instance:0}),/不同/);
+ assert.throws(()=>request(services,{seed:'4294967295'}),/种子/);
+ assert.throws(()=>request(services,{mode:'dual2'}),/运行方式/);
+});
+test('native shared form rejects mismatched task, checkpoint and unsupported seeds',()=>{
+ const request=(values={},context={})=>adapters.get('b1k2026').launch.request({...sharedLaunch,...values},{policy:nativePolicy,identity:nativeIdentity,services:[nativePolicy],...context});
+ assert.throws(()=>request({task:0}),/任务/);
+ assert.throws(()=>request({}, {identity:{...nativeIdentity,checkpoint_sha256:'wrong'}}),/权重/);
+ assert.throws(()=>request({seed:'random'}),/种子/);
+ assert.throws(()=>request({seed:''}),/种子/);
+ assert.throws(()=>request({}, {policy:{...nativePolicy,state:'loading'}}),/就绪/);
+ const policy={...nativePolicy,method:'official',task_name:'turning_on_radio'};
+ const official=request({task:0},{policy,identity:null});
+ assert.equal(official.model_role,'official');assert.equal('checkpoint' in official,false);
+});
 test('compact labels retain canonical identity and evaluation ordering across task filters',()=>{
  assert.equal(adapters.display.version('V_0_0'),'V0.0');
  assert.equal(adapters.display.version('V_2_1'),'V2.1');

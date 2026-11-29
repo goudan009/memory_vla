@@ -38,6 +38,8 @@ function element() {
     load() { this.loads++; }, pause() { this.pauses++; },
     appendChild(node) { this.children.push(node); },
     querySelector(selector) { return queried[selector] ||= element(); },
+    closest(selector) { return queried['closest:'+selector] ||= element(); },
+    get nextElementSibling() { return queried.nextElementSibling ||= element(); },
     querySelectorAll() { return []; },
     addEventListener(name, handler) { this['on'+name] = handler; },
     setAttribute(name, value) { this[name] = value; },
@@ -81,21 +83,21 @@ assert.equal(player.hidden, true);
 
 def test_native_2026_form_and_artifacts_use_the_native_contract():
     run_viewer("""
-$('launch-kind').value='n17';$('n17-instance').value='18';$('launch-port').value='8032';
-$('launch-host').value='127.0.0.1';$('n17-model-role').value='official';
-inferenceJobs=[{host:'127.0.0.1',port:8032,benchmark:'b1k2026',state:'ready',language:{mode:'task_description'}}];
-$('n17-gpu').value='0';$('n17-notes').value='V0.0 / N1.7 / B1K2026: official radio, RTC off';
-$('n17-video').checked=true;
-$('n17-attempt').value='2';$('n17-language').value='task_description';
+window.benchmarkWorkbench={current:()=> 'b1k2026'};
+$('launch-kind').value='new';$('launch-instance').value='18';$('launch-port').value='8032';
+$('launch-host').value='127.0.0.1';$('launch-task').value='0';$('launch-mode').value='single1';$('launch-seed').value='42';
+inferenceJobs=[{host:'127.0.0.1',port:8032,benchmark:'b1k2026',state:'ready',method:'official',task_name:'turning_on_radio',language:{mode:'task_description'}}];
+$('launch-gpu').value='0';$('launch-tag').value='V0.0 / N1.7 / B1K2026: official radio, RTC off';
+$('launch-video').checked=true;$('launch-attempt').value='2';
 const request=collectLaunchRequest();
 assert.equal(request.version,'V_0_0');assert.equal(request.protocol,'b1k2026_websocket');
 assert.equal(request.use_existing_policy,true);assert.equal(request.policy_port,8032);
 assert.equal(request.instance,18);assert.equal(request.rollouts,1);assert.equal(request.gpu_index,0);
 assert.equal(request.task,'turning_on_radio');assert.ok(request.notes);assert.equal(request.record_video,true);
 assert.equal(request.run_tag,undefined);assert.equal(request.seed_mode,undefined);
-assert.equal(request.attempt,2);assert.equal(request.language_mode,'task_description');
-$('n17-instance').value='20';assert.throws(()=>collectLaunchRequest(),/0–19/);
-$('n17-instance').value='18';$('n17-notes').value='';assert.throws(()=>collectLaunchRequest(),/备注/);
+assert.equal(request.attempt,2);assert.equal(request.language_mode,'task_description');assert.equal(request.seed,42);
+$('launch-instance').value='20';assert.throws(()=>collectLaunchRequest(),/0–19/);
+$('launch-instance').value='18';$('launch-tag').value='';assert.throws(()=>collectLaunchRequest(),/备注/);
 inferenceJobs=[];assert.throws(()=>collectLaunchRequest(),/推理服务/);
 """)
 
@@ -565,7 +567,7 @@ assert.equal($('launch-seed').value,'0');
 
 def test_combined_launch_keeps_training_checkpoint_link_and_resume_configuration():
     page=run_viewer("""
-global.window={};
+global.window={workbenchBenchmarks:window.workbenchBenchmarks};
 loadLaunchOptions=async()=>{};refreshLaunchJobs=async()=>{};
 refreshInferenceJobs=async()=>{};loadInferenceOptions=async()=>{};
 $('launch-kind').value='resume';$('launch-mode').value='single1';

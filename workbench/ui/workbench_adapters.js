@@ -110,11 +110,49 @@
       _video_urls:Object.fromEntries(episodes.filter(e=>e.video_file).map(e=>[e.video_file,'/api/benchmarks/video?'+new URLSearchParams({run:j.id,file:e.video_file})])),
       policy_identity:{checkpoint:j.config?.checkpoint,training_id:r.training_id,method:r.arm}});
   }
+  function nativeLaunchRequest(values,{policy,identity,services=[]}){
+    if(!policy||policy.benchmark!=='b1k2026'||policy.state!=='ready')throw Error('请先启动推理，或选择已就绪的推理服务');
+    const task={0:'turning_on_radio',40:'make_microwave_popcorn'}[values.task];
+    if(!task||task!==policy.task_name)throw Error('评估任务必须与所选推理服务一致');
+    if(!['single1','single2'].includes(values.mode))throw Error('当前原生评估仅支持单卡单环境或单卡双环境运行方式');
+    const dual=values.mode==='single2',selfTrained=policy.method==='self_trained';
+    const seed=Number(values.seed),instance=Number(values.instance),attempt=Number(values.attempt);
+    const gpu=Number(values.gpu_index),port=Number(policy.port),notes=String(values.notes||'').trim();
+    if(String(values.seed).trim()===''||!Number.isInteger(seed)||seed<0||seed>2**32-(dual?2:1))throw Error('环境种子须为 uint32 整数，双环境须预留递增空间');
+    if(String(values.instance).trim()===''||!Number.isInteger(instance)||instance<0||instance>19)throw Error('公共测试实例须为 0–19 的整数');
+    if(!Number.isInteger(attempt)||attempt<1||attempt>99)throw Error('尝试编号须为 1–99 的整数');
+    if(values.gpu_index===''||!Number.isInteger(gpu)||gpu<0||!notes)throw Error('请选择 GPU 并填写简短版本备注');
+    if(!Number.isInteger(port)||port<1024||port>65535)throw Error('策略端口须为 1024–65535 的整数');
+    if(selfTrained&&(!identity?.checkpoint||!identity.checkpoint_sha256||
+        identity.checkpoint!==policy.checkpoint||identity.checkpoint_sha256!==policy.checkpoint_sha256||!identity.tasks?.includes(Number(values.task))))
+      throw Error('训练权重、SHA256 与任务必须匹配所选推理服务');
+    if(!selfTrained&&task!=='turning_on_radio')throw Error('官方权重只支持 Radio 任务');
+    const request={version:'V_0_0',benchmark:'b1k2026',protocol:'b1k2026_websocket',task,instance,seed,
+      rollouts:1,gpu_index:gpu,policy_host:policy.host,policy_port:port,use_existing_policy:true,
+      record_video:values.record_video,notes,attempt,model_role:selfTrained?'self_trained':'official',
+      language_mode:identity?.language_mode||policy.language?.mode||'task_description'};
+    if(selfTrained)Object.assign(request,{checkpoint:identity.checkpoint,checkpoint_sha256:identity.checkpoint_sha256,engineering_only:true});
+    if(dual){
+      if(!selfTrained||task!=='make_microwave_popcorn')throw Error('当前双环境仅支持 Task40 训练权重');
+      const second=services.find(j=>j.benchmark==='b1k2026'&&j.state==='ready'&&
+        (j.host!==policy.host||Number(j.port)!==port)&&j.checkpoint_sha256===policy.checkpoint_sha256&&
+        j.task_name===policy.task_name&&j.language?.mode===policy.language?.mode);
+      if(!second)throw Error('双环境需要第二个同权重、同任务、同指令的就绪推理服务');
+      const secondInstance=Number(values.second_instance);
+      if(String(values.second_instance).trim()===''||!Number.isInteger(secondInstance)||secondInstance<0||secondInstance>19||secondInstance===instance)
+        throw Error('双环境需要两个不同的有效测试实例');
+      request.policy_endpoints=[{host:policy.host,port},{host:second.host,port:Number(second.port)}];
+      request.instances=[instance,secondInstance];
+    }
+    return request;
+  }
   const legacy={id:'b1k',label:'BEHAVIOR-1K 2025',training:{devices:['a100','a6000'],api:(a,d)=>endpoint('/api/training/',a,d),job:j=>j,detail:d=>d,options:o=>o,jobs:rows=>rows.filter(j=>!j.benchmark||j.benchmark==='b1k')},results:{managed:true},launch:{selfManaged:false,api:'/api/launch/jobs'}};
   const native={id:'b1k2026',label:'BEHAVIOR-1K 2026',training:{devices:['a100','local'],summaryDetails:j=>live.has(j.state),api:(a,d)=>endpoint('/api/training/',a,d,'b1k2026'),job:nativeJob,detail:nativeDetail,
     jobs:rows=>rows.filter(j=>j.benchmark==='b1k2026'&&j.category!=='engineering_test'&&j.version!=='V_1_2'),options:o=>({...o,model_versions:o.registered_model_versions||o.model_versions,
       datasets:(o.datasets||[]).flatMap(d=>(d.tasks||[d.task??d.task_id]).filter(Number.isInteger).map(task=>({...d,task,task_name:d.task_name||d.name||({0:'turning_on_radio',40:'make_microwave_popcorn'})[task]||'未记录任务',can_prepare:false}))),
-      checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:false,normalize:nativeResult},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026'}};
+      checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:false,normalize:nativeResult},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,
+        form:{modes:['single1','single2'],presets:['official-eval'],devices:['local'],rounds:1,episodesPerEnvironment:1,
+          hidden:['launch-template','launch-instances0','launch-instances1','launch-video-steps','launch-seed-mode','launch-wait','launch-diagnostics'],lockIdentity:true}}};
   const libero={id:'libero',label:'LIBERO',training:{devices:['local'],summaryDetails:j=>live.has(j.status),api:(a)=>'/api/benchmarks/'+a.replace(/([?&])arm=[^&]*/,'$1').replace(/[?&]$/,''),job:liberoJob,detail:liberoDetail,
     jobs:rows=>rows.filter(j=>j.kind==='libero_train'),options:(o,context={})=>{
       const suite=o.suites.find(s=>s.id===context.suite)||o.suites[0];

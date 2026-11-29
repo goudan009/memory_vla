@@ -10,8 +10,8 @@
   "mainline": ["trace-shared-ui", "reuse-launch-form", "verify-shared-interactions"],
   "nodes": [
     {"id":"trace-shared-ui","title":"核对界面复用边界","after":[],"parallel_branches":["observe-existing-evaluation"],"status":"completed","acceptance":"Identify actual shared training/results components and the remaining separate native evaluation form."},
-    {"id":"reuse-launch-form","title":"复用推理评估交互","after":["trace-shared-ui"],"parallel_branches":[],"status":"running","acceptance":"2025 and 2026 use the same task, GPU, mode, seed, notes, video and preview/start controls; native request conversion is in the Benchmark adapter. Unsupported backend capabilities remain explicit."},
-    {"id":"verify-shared-interactions","title":"验收共用交互与数据隔离","after":["reuse-launch-form"],"parallel_branches":[],"status":"pending","acceptance":"Adapter and browser checks verify exact checkpoint/service binding, single/dual environment requests, preview invalidation and switching back to 2025 without native restrictions."},
-    {"id":"observe-existing-evaluation","title":"核对既有双环境评估","after":[],"parallel_branches":["trace-shared-ui","reuse-launch-form"],"status":"running","acceptance":"Read-only checks of job 1739041d29fb and its artifacts; do not restart inference, evaluation or the HTTP service as part of frontend reuse."}
+    {"id":"reuse-launch-form","title":"复用推理评估交互","after":["trace-shared-ui"],"parallel_branches":[],"status":"completed","acceptance":"2025 and 2026 use the same task, GPU, mode, seed, notes, video and preview/start controls; native request conversion is in the Benchmark adapter. Unsupported backend capabilities remain explicit."},
+    {"id":"verify-shared-interactions","title":"验收共用交互与数据隔离","after":["reuse-launch-form"],"parallel_branches":[],"status":"completed","acceptance":"Adapter and browser checks verify exact checkpoint/service binding, single/dual environment requests, preview invalidation and switching back to 2025 without native restrictions."},
+    {"id":"observe-existing-evaluation","title":"核对既有双环境评估","after":[],"parallel_branches":["trace-shared-ui","reuse-launch-form"],"status":"completed","acceptance":"Read-only checks of job 1739041d29fb and its artifacts; do not restart inference, evaluation or the HTTP service as part of frontend reuse."}
   ]
 }

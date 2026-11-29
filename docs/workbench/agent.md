@@ -2,7 +2,7 @@
 
 在 4090 仓库所在主机使用 `http://127.0.0.1:8765`。设备的训练、推理与仿真能力见 [设备说明](../../train/DEVICES.md)。实际在线状态、支持任务、GPU 和路径以当前 API 响应为准。
 
-Agent先完整读取 [robot-vla-experiment-ops](../../.agents/skills/robot-vla-experiment-ops/robot-vla-experiment-ops/SKILL.md)，其规定执行、设备用途和验收；本手册只说明工作台接口。具体配方及授权以当前实验任务为准。2025 推理接口支持 A100 和 RTX 6000 Ada；2026 独立推理使用已验证的本机 4090（`benchmark=b1k2026&device=local`），与仿真共用设备但分别选择 GPU。
+Agent先完整读取 [robot-vla-experiment-ops](../../.agents/skills/robot-vla-experiment-ops/robot-vla-experiment-ops/SKILL.md)，其规定执行、设备用途和验收；本手册只说明工作台接口。具体配方及授权以当前实验任务为准。2025 推理接口支持 A100 和 RTX 6000 Ada；2026 独立推理支持 A100 和本机 4090（`benchmark=b1k2026&device=a100|local`），推理与仿真分别选择设备和 GPU。训练、推理和评估沿用同一套前端组件；公共评估表单通过 Benchmark 能力声明和请求转换接入原生后端，详见 [前端适配](frontend-adapters.md)。
 
 新部署时，将 [设备模板](../../configs/workbench_devices.example.json) 和 [外部源码模板](../../configs/workbench_sources.example.json) 分别复制为 `configs/workbench_devices.json` 和 `configs/workbench_sources.json`，填写实际 SSH 地址和绝对路径。这两个本机配置受 Git 忽略规则保护。HTTP 服务可用 `systemctl --user enable --now /实际仓库/scripts/systemd/memory-vla-web-8765.service` 持久启用；其 `KillMode=process` 保留独立作业进程，服务重载后从持久身份记录恢复查询。
 

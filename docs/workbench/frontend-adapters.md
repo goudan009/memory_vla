@@ -20,12 +20,15 @@
 - `results.normalize(raw)` 输出 `_folder`、`_raw`、`_benchmark`、`_episodes`、`_videos`、`_video_urls`、`_logs`、`_facts` 和统计值。
 - `results` 的记录通过 `_capabilities` 限定实时预览、旧版人工评价和删除接口。后端未支持的操作不启用。
 - `launch.api` 指定作业查询接口；`selfManaged` 表示后端自行加载推理策略；可用 `normalize(detail)` 转换作业与日志。
+- `launch.form` 声明共用评估表单支持的设备、运行方式、协议、轮数和字段编辑能力；`launch.request(values, context)` 将公共表单值转换为后端请求，并核对所选服务与 checkpoint 身份。界面仍使用同一个 `launch-new` 表单和预检/提交入口。
 
 原始记录保留在 `_raw`。缺少 Loss、Epoch、Q 或成功率时显示未记录，不合成指标。N1.7 结构化权重身份转换为页面使用的 checkpoint 路径，同时保留 run、累计 step 与 SHA256。只有 checkpoint 索引完整且归属一致时，才提供权重跳转。
 
 2025/2026 的缓存以 benchmark 与 device 分开，异步回复必须匹配当前范围。两者数据、输出路径与协议保持独立，复用的是组件与交互。
 
-2026 同样使用「启动推理 → 选择就绪服务 → 启动评估」。`/api/inference` 携带 `benchmark=b1k2026&device=local` 路由到 `native_inference_launch.py`，当前支持已验证的本机 4090 环境；2025 仍按原设备路由。评估显式传 `use_existing_policy=true`，验证服务的精确权重、任务、指令和进程身份；仿真 GPU 与推理 GPU 分开选择。评估结束保留独立推理服务，有活动评估依赖时拒绝关闭该服务。
+2026 同样使用「启动推理 → 选择就绪服务 → 配置评估 → 检查配置 → 启动评估」。训练沿用同一套四步配置、Loss、Checkpoint、参数和日志；推理沿用同一套设备、权重、服务选择；评估直接复用 2025 的任务、运行方式、GPU、种子、备注、录像和预检控件，不再保留独立的 `launch-n17` 表单。不同 Benchmark 各自保留表单草稿，切回 2025 恢复多轮、双卡和阶段恢复等原有选项。
+
+`/api/inference` 携带 `benchmark=b1k2026&device=local|a100` 接入 N1.7 原生推理；2025 仍按原设备路由。评估显式传 `use_existing_policy=true`，验证服务的精确权重、任务、指令和进程身份；仿真 GPU 与推理 GPU 分开选择。当前 2026 评估后端每环境运行一回合，共用轮数控件据此锁定并说明真实预算；单卡双环境要求两个同权重、同任务和指令的独立就绪服务，实例分别指定，种子由公共输入和其加一派生。复用 UI 不会将原生 WebSocket 协议转换为 2025 的 ZMQ 协议。评估结束保留独立推理服务，有活动评估依赖时拒绝关闭该服务。
 
 实验目录按「版本系列 → 具体版本 → 训练01 → Step → 评估01」组织，例如 `V0 → V0.0 → 训练01 → Step 2000 → 评估01`。训练优先使用登记的正式训练序号；长 run ID、原目录和说明在节点详情中保留，导航仍传原始身份，不重命名磁盘产物。
 
@@ -54,8 +57,8 @@
 
 ## 验证
 
-`node --test tests/workbench_adapters.cjs` 检查数据隔离、checkpoint 身份、缺失指标、在线 Loss 与备注回显。
+`node --test tests/workbench_adapters.cjs` 检查数据隔离、checkpoint 身份、缺失指标、在线 Loss、备注回显，以及公共表单到原生单/双环境请求的转换和服务绑定。
 
-`node tests/workbench_layout_browser.cjs` 用拦截接口检查 1440、1024、768、390、320 宽度，以及三种 benchmark 切换、共用训练详情、精确权重跳转、预检失效、结果与备注。测试不启动真实训练或评估。
+`node tests/workbench_layout_browser.cjs` 用拦截接口检查 1440、1024、768、390、320 宽度，以及三种 benchmark 切换、共用训练详情、精确权重跳转、预检失效、结果与备注；还核对原生请求中的种子/备注/录像、双环境独立端点，以及切回 2025 后多轮预算和表单草稿的恢复。测试不启动真实训练或评估。
 
 旧版 UI 测试中仍有依赖已移除的独立页面、旧文案及不完整 DOM 替身的断言，尚未全部迁移。后端回归中的两项检查因缺少历史文件 `Output/test_02/experiment_01/evidence/evaluation_protocol-v003.json` 未通过；不补造历史实验凭据。

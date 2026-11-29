@@ -687,7 +687,7 @@
 
           </section>
           <section id="eval-config" aria-label="启动评估">
-            <div class="section-head"><h2 id="eval-config-title">评估配置</h2><select id="launch-kind" aria-label="运行模式"><option value="new">新建策略评估</option><option value="n17">V0.0 / N1.7 / B1K-2026</option><option value="resume">续跑已有评估</option><optgroup label="历史开发工具（非正式评估）"><option value="restore">Task40 检查点恢复</option><option value="collect">Task40 轨迹采集 · Exp09</option><option value="forward">Task40 冻结前向 · Exp09</option></optgroup></select></div>
+            <div class="section-head"><h2 id="eval-config-title">评估配置</h2><select id="launch-kind" aria-label="运行模式"><option value="new">新建策略评估</option><option value="resume">续跑已有评估</option><optgroup label="历史开发工具（非正式评估）"><option value="restore">Task40 检查点恢复</option><option value="collect">Task40 轨迹采集 · Exp09</option><option value="forward">Task40 冻结前向 · Exp09</option></optgroup></select></div>
             <form id="launch-form">
               <div id="launch-device-field" class="launch-fields"><label class="wide">评估设备<select id="launch-device"><option value="local">4090 · 本机双卡</option><option value="a6000">RTX 6000 Ada · 单卡 48GB</option><option value="a100" disabled>A100 · 训练 / 推理设备</option></select><small id="launch-device-hint"></small></label></div>
               <div id="launch-policy-connection">
@@ -695,23 +695,9 @@
                 <div id="launch-checkpoint-note"></div>
                 <details id="launch-endpoint" class="compact-fold"><summary>连接设置</summary><div class="policy-path" id="launch-policy-details"></div><div class="launch-fields"><label>Policy 主机<input id="launch-host" value="172.28.62.17" required></label><label>Policy 端口<input id="launch-port" type="number" min="1" max="65535" value="5556" required></label></div></details>
               </div>
-              <fieldset id="launch-n17" class="launch-fields" hidden disabled>
-                <p id="n17-ready-state" class="wide mode-note" role="status">请选择已就绪的推理服务。</p>
-                <label hidden>权重来源<select id="n17-model-role"><option value="official">官方 Radio 权重</option><option value="self_trained">N1.7 训练 checkpoint</option></select></label>
-                <label id="n17-task-field" hidden>训练任务<select id="n17-task"></select></label>
-                <div id="n17-checkpoint-summary" class="wide mode-note" hidden></div>
-                <label>评估 GPU<select id="n17-gpu" required></select></label>
-                <label>公共测试序号<input id="n17-instance" type="number" min="0" max="19" step="1" value="0" required><small>0–19；实际实例由原生评估器解析。</small></label>
-                <label class="switch"><input id="n17-dual-env" type="checkbox">单卡双环境 Task40（两路独立A100服务）</label>
-                <label id="n17-instance2-field" hidden>第二环境实例<input id="n17-instance2" type="number" min="0" max="19" step="1" value="1"></label>
-                <p id="n17-dual-hint" class="wide mode-note" hidden>同一4090 GPU并发运行两个隔离仿真环境；每个环境使用独立策略会话与实例。</p>
-                <label>尝试编号<input id="n17-attempt" type="number" min="1" max="99" step="1" value="1" required><small>重复运行时递增，避免覆盖。</small></label>
-                <label>任务指令<select id="n17-language"><option value="task_description">打开收音机（任务原文）</option><option value="official_default">官方默认（复现原始服务）</option></select></label>
-                <label hidden>策略端口<input id="n17-port" type="number" min="1024" max="65535" value="8033"></label>
-                <label class="wide">运行备注<input id="n17-notes" value="V0.0 / N1.7 / B1K2026: official radio, RTC off" maxlength="200" required></label>
-                <label class="switch"><input id="n17-video" type="checkbox" checked>保存原生录像</label>
-              </fieldset>
               <fieldset id="launch-new">
+                <p id="launch-ready-state" class="mode-note" role="status" hidden></p>
+                <div id="launch-checkpoint-summary" class="mode-note" hidden></div>
                 <div class="form-block">
                 <div class="launch-fields task-fields">
                   <label class="wide">任务<select id="launch-task"><option value="21">Task21 · 收集儿童玩具</option></select></label>
@@ -721,6 +707,10 @@
                   <label>环境种子<input id="launch-seed" value="0" required placeholder="整数或 random"></label>
                   <label id="launch-debug-field" hidden>调试动作步数上限<input id="launch-debug-steps" type="number" min="1" value="1200" disabled></label>
                   <label>评估轮数<input id="launch-repetitions" type="number" min="1" step="1" value="1" required><small>默认 10 回合/轮</small></label>
+                  <div id="launch-native-instances" class="wide launch-fields" hidden>
+                    <label>公共测试序号<input id="launch-instance" type="number" min="0" max="19" step="1" value="0"><small>0–19；实际场景实例由评估器解析。</small></label>
+                    <label id="launch-instance2-field" hidden>第二环境实例<input id="launch-instance2" type="number" min="0" max="19" step="1" value="1"></label>
+                  </div>
                   <div class="wide mode-note" id="launch-mode-hint">默认10集，保留原生任务判定与timeout。</div>
                 </div>
                 </div>
@@ -737,6 +727,7 @@
                   <label>录像速度<select id="launch-video-steps"><option value="24">16 倍速（默认）</option><option value="48">32 倍速</option><option value="96">64 倍速</option><option value="3">2 倍速</option></select></label>
                   <label hidden>旧版模型标签<select id="launch-model"><option value="groot">groot</option><option value="grootmeory">grootmeory</option></select></label>
                   <label class="wide">运行备注<input id="launch-tag" placeholder="可选"></label>
+                  <label id="launch-attempt-field" hidden>尝试编号<input id="launch-attempt" type="number" min="1" max="99" step="1" value="1"><small>归档目录由工作台自动分配。</small></label>
                   <label class="switch"><input id="launch-video" type="checkbox" checked>保存每集录像</label>
                   <label class="switch"><input id="launch-wait" type="checkbox">空闲显存不足时排队</label>
                   <label class="switch"><input id="launch-diagnostics" type="checkbox">保留诊断文件</label>
@@ -956,6 +947,7 @@
       void window.trainingDashboard?.open();
     }else if(page==='launch'){
       void loadLaunchOptions();renderLaunchTemplates();void refreshLaunchJobs();void refreshInferenceJobs();void refreshAllInference();
+      if($('inference-panel').open)void loadInferenceOptions();
       updateLaunchAvailability();
       if(needsInference){if(window.benchmarkWorkbench?.current()!=='b1k2026')$('launch-kind').value='new';updateLaunchForm();openInferencePanel();}
     }
@@ -1033,11 +1025,12 @@
     for(const id of ['inference-source','inference-python'])$(id).readOnly=native;
   }
   function pendingPolicyBlocks() {
-    return ['new','n17'].includes($('launch-kind').value) && pendingInference &&
+    return $('launch-kind').value==='new' && pendingInference &&
       pendingInference.host===$('launch-host').value && String(pendingInference.port)===$('launch-port').value &&
       pendingInference.state!=='ready';
   }
   let embeddedPreviewKey=null;
+  const nativeLaunch=()=>window.benchmarkWorkbench?.current()==='b1k2026'&&$('launch-kind').value==='new';
   function updateLaunchAvailability() {
     if(window.benchmarkWorkbench?.current()==='libero'){
       let checked=false;try{checked=embeddedPreviewKey===JSON.stringify(collectLaunchRequest());}catch{}
@@ -1048,23 +1041,17 @@
     }
     const blocked=pendingPolicyBlocks();
     const kind=$('launch-kind').value;
-    const native=kind==='n17', collect=kind==='collect', forward=kind==='forward', usesDevice=kind==='new'||collect||native;
-    const selfTrained=native&&$('n17-model-role').value==='self_trained';
-    const trainedReady=Boolean(nativeCheckpointIdentity?.checkpoint&&nativeCheckpointIdentity?.checkpoint_sha256&&$('n17-task').value);
+    const native=nativeLaunch(), collect=kind==='collect', forward=kind==='forward', usesDevice=kind==='new'||collect;
     const policy=native?selectedNativePolicy():null;
-    const dual=$('n17-dual-env')?.checked;
-    const secondPolicy=dual?allInferenceJobs.find(j=>j.benchmark==='b1k2026'&&j.state==='ready'&&
-      (j.host!==policy?.host||Number(j.port)!==Number(policy?.port))&&j.checkpoint_sha256===policy?.checkpoint_sha256&&
-      j.task_name===policy?.task_name&&j.language?.mode===policy?.language?.mode):policy;
-    const nativeUnavailable=native&&(!policy||policy.state!=='ready'||!launchDeviceReady||!$('n17-gpu').value||
-      (dual&&(!secondPolicy||$('n17-model-role').value!=='self_trained'))||
-      (selfTrained?!trainedReady:!launchOptions?.model_versions?.V_0_0?.launch_ready));
+    let nativeError='';
+    if(native){try{collectLaunchRequest();}catch(error){nativeError=error.message;}}
+    const nativeUnavailable=native&&(!launchDeviceReady||Boolean(nativeError)||
+      (policy?.method!=='self_trained'&&!launchOptions?.model_versions?.V_0_0?.launch_ready));
     const unavailable=((collect||forward)&&!$('collect-policy').value)||(collect&&!$('collect-gpu').value)||nativeUnavailable;
     let checked=true;
     if(native||document.body.classList.contains('workbench-embedded')){try{checked=embeddedPreviewKey===JSON.stringify(collectLaunchRequest());}catch{checked=false;}}
     $('launch-submit').disabled=launchBusy||Boolean(blocked)||unavailable||!checked||(usesDevice&&(launchDeviceLoading||!launchDeviceReady));
-    const nativeState=$('n17-ready-state');
-    if(nativeState&&native)nativeState.textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':!policy?'先在上方启动推理，或选择已有服务。':policy.state!=='ready'?'等待推理服务加载完成。':dual&&!secondPolicy?'双环境需要第二个同checkpoint、同任务的就绪推理服务。':selfTrained&&!trainedReady?'请核对训练权重、SHA256 和任务映射。':dual?'两路独立策略已就绪 · 单4090双环境 · 请检查评估配置。':'推理已就绪 · 原生 WebSocket · 单环境 · 请检查评估配置。';
+    if(native)$('launch-ready-state').textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':nativeError||'推理已就绪，请检查评估配置。';
     $('launch-check').disabled=launchBusy||unavailable||(collect&&(launchDeviceLoading||!launchDeviceReady));
     $('launch-submit').textContent=!checked?'检查配置后启动':blocked?(pendingInference.state==='failed' || pendingInference.state==='stopped'?'推理未就绪':'等待推理就绪'):
       kind==='restore'?'启动检查点恢复':collect?'启动轨迹采集':forward?'启动冻结前向':kind==='resume'?'开始本次评估':'启动评估';
@@ -1325,12 +1312,7 @@
       const ti=job.serve_spec?.training_identity;
       nativeCheckpointIdentity=ti?{checkpoint:job.checkpoint,checkpoint_sha256:job.checkpoint_sha256,
         tasks:ti.tasks,language_mode:ti.language_mode,run:ti.run_id}:null;
-      $('n17-model-role').value=job.method==='self_trained'?'self_trained':'official';
-      updateN17Role();
-      $('n17-task').value=job.task_name;
-      $('n17-task').disabled=true;
-      $('n17-language').value=job.language?.mode||'task_description';
-      $('n17-language').disabled=true;
+      updateLaunchIdentity();
       embeddedPreviewKey=null;
     }
     if(job.method) $('launch-group').value=job.method;
@@ -1360,16 +1342,12 @@
       const gpus=loaded.gpus||[];
       const previous=$('launch-gpu').value;
       $('launch-gpu').innerHTML=gpus.map(g=>`<option value="${Number(g.index)}">GPU ${Number(g.index)} · ${esc(g.name)} · 空闲 ${((g.total_mb-g.used_mb)/1024).toFixed(1)} GiB</option>`).join('');
-      const nativeGPU=$('n17-gpu').value;
-      $('n17-gpu').innerHTML=$('launch-gpu').innerHTML;
-      if(gpus.some(g=>String(g.index)===nativeGPU)) $('n17-gpu').value=nativeGPU;
       if(gpus.some(g=>String(g.index)===previous)) $('launch-gpu').value=previous;
       $('launch-device-hint').textContent=launchDeviceReady?'在线 · 请选择该设备上的 GPU。推理服务可继续使用 A100。':'在线 · 仿真环境 / 资产正在准备，暂不可启动。';
       const task=$('launch-task').value||'21';
       $('launch-task').innerHTML=launchOptions.tasks.map(t=>`<option value="${t.id}">Task${t.id} · ${esc(t.name.replace(/_/g,' '))}</option>`).join('');
       $('launch-task').value=loaded.tasks.some(t=>String(t.id)===task)?task:String(loaded.tasks[0]?.id??'');
       $('launch-versions').innerHTML=Object.keys(launchOptions.versions||{}).sort((a,b)=>b.localeCompare(a,undefined,{numeric:true})).map(v=>`<option value="${esc(v)}">`).join('');
-      if(device==='local'&&loaded.model_versions?.V_0_0?.launch_ready&&$('launch-kind').value==='new'&&window.benchmarkWorkbench?.current()!=='b1k') $('launch-kind').value='n17';
       updateLaunchGroups();updateLaunchForm();
     }catch(error){if(!current()) return;launchDeviceReady=false;$('launch-device-hint').textContent='设备暂不可用：'+error.message;launchOptions=null;updateCollectionDevice();}
     finally{if(current()){launchDeviceLoading=false;updateLaunchAvailability();}}
@@ -1472,24 +1450,65 @@
     $('collect-device-note').textContent=launchOptions&&!supported?'该设备尚未开放 Task40 轨迹采集。':
       '';
   }
+  let launchFormBenchmark=null;
+  const launchFormDrafts=new Map();
+  function configureLaunchCapabilities(){
+    const benchmark=window.benchmarkWorkbench?.current()||'b1k';
+    const controls=[...$('launch-new').querySelectorAll('input,select')];
+    if(launchFormBenchmark!==benchmark){
+      if(launchFormBenchmark)launchFormDrafts.set(launchFormBenchmark,Object.fromEntries(controls.map(input=>[input.id,input.type==='checkbox'?input.checked:input.value])));
+      const saved=launchFormDrafts.get(benchmark);
+      if(saved)for(const input of controls){if(Object.hasOwn(saved,input.id)){if(input.type==='checkbox')input.checked=saved[input.id];else input.value=saved[input.id];}}
+      else if(benchmark==='b1k2026'){
+        $('launch-mode').value='single1';$('launch-preset').value='official-eval';
+        $('launch-seed').value='0';$('launch-tag').value='V0.0 / N1.7：原生闭环评估';
+      }
+      launchFormBenchmark=benchmark;embeddedPreviewKey=null;
+    }
+    const form=window.workbenchBenchmarks.get(benchmark).launch.form||{};
+    const native=Boolean(form.episodesPerEnvironment);
+    for(const [id,allowed] of [['launch-mode',form.modes],['launch-preset',form.presets],['launch-device',form.devices]]){
+      for(const option of $(id).options){option.disabled=id==='launch-device'&&option.value==='a100'||Boolean(allowed&&!allowed.includes(option.value));option.hidden=Boolean(allowed&&!allowed.includes(option.value));}
+      if(allowed&&!allowed.includes($(id).value))$(id).value=allowed[0];
+    }
+    for(const id of ['launch-template','launch-instances0','launch-instances1','launch-video-steps','launch-seed-mode','launch-wait','launch-diagnostics']){
+      $(id).closest('label').hidden=Boolean(form.hidden?.includes(id));
+      $(id).disabled=Boolean(form.hidden?.includes(id));
+    }
+    for(const id of ['launch-version','launch-group'])$(id).readOnly=Boolean(form.lockIdentity);
+    $('launch-task').disabled=Boolean(form.lockIdentity);
+    $('launch-repetitions').disabled=Boolean(form.rounds);
+    $('launch-episodes').disabled=Boolean(form.episodesPerEnvironment);
+    if(form.rounds)$('launch-repetitions').value=String(form.rounds);
+    if(form.episodesPerEnvironment)$('launch-episodes').value=String(form.episodesPerEnvironment*Number($('launch-mode').value.at(-1)));
+    $('launch-repetitions').nextElementSibling.textContent=native?'当前每个环境运行 1 回合':'默认 10 回合/轮';
+    $('launch-tag').required=native;$('launch-tag').maxLength=native?200:524288;
+    $('launch-tag').placeholder=native?'填写版本和本次评估目的':'可选';
+    for(const id of ['launch-native-instances','launch-attempt-field','launch-ready-state'])$(id).hidden=!native;
+    for(const id of ['launch-instance','launch-instance2','launch-attempt'])$(id).disabled=!native;
+    $('launch-instance2-field').hidden=!native||$('launch-mode').value!=='single2';
+    $('launch-instance2').disabled=!native||$('launch-mode').value!=='single2';
+    $('launch-checkpoint-summary').hidden=!native||!nativeCheckpointIdentity;
+    if(native)updateLaunchIdentity();
+  }
   function updateLaunchForm() {
     const libero=window.benchmarkWorkbench?.current()==='libero';
     $('launch-policy-connection').hidden=libero;
     $('launch-policy-connection').querySelectorAll('input,select').forEach(input=>input.disabled=libero);
     if($('launch-libero')){$('launch-libero').hidden=!libero;$('launch-libero').disabled=!libero;}
     if(libero){
-      for(const name of ['new','n17','resume','restore','collect']){$('launch-'+name).hidden=true;$('launch-'+name).disabled=true;}
+      for(const name of ['new','resume','restore','collect']){$('launch-'+name).hidden=true;$('launch-'+name).disabled=true;}
       $('model-config').hidden=true;$('launch-device-field').hidden=true;
       $('eval-config-title').textContent='评估配置';updateLaunchAvailability();return;
     }
+    configureLaunchCapabilities();
     updateResumeBudget();
     const singleDevice=$('launch-device').value==='a6000';
-    for(const option of $('launch-mode').options) option.disabled=singleDevice&&option.value.startsWith('dual');
+    for(const option of $('launch-mode').options) option.disabled=option.hidden||(singleDevice&&option.value.startsWith('dual'));
     if(singleDevice&&$('launch-mode').value.startsWith('dual')) $('launch-mode').value='single1';
-    const kind=$('launch-kind').value, native=kind==='n17', resume=kind==='resume', restore=kind==='restore', collect=kind==='collect', forward=kind==='forward';
+    const kind=$('launch-kind').value, native=nativeLaunch(), resume=kind==='resume', restore=kind==='restore', collect=kind==='collect', forward=kind==='forward';
     const dual=$('launch-mode').value.startsWith('dual'), debug=$('launch-preset').value==='fast-debug';
     $('launch-new').hidden=kind!=='new';$('launch-new').disabled=kind!=='new';
-    $('launch-n17').hidden=!native;$('launch-n17').disabled=!native;
     $('launch-resume').hidden=!resume;$('launch-resume').disabled=!resume;
     $('launch-restore').hidden=!restore;$('launch-restore').disabled=!restore;
     $('launch-collect').hidden=!(collect||forward);$('launch-collect').disabled=!(collect||forward);
@@ -1499,7 +1518,7 @@
     $('model-config').hidden=resume||restore;
     $('launch-policy-connection').hidden=!(kind==='new'||native);
     $('eval-config-title').textContent=resume?'继续评估':restore||collect||forward?'工程诊断':'评估配置';
-    $('launch-device-field').hidden=resume||restore||forward||native;
+    $('launch-device-field').hidden=resume||restore||forward;
     $('launch-device').disabled=resume||restore||forward||native||launchBusy;
     $('launch-host').disabled=resume||restore;$('launch-port').disabled=resume||restore;
     $('launch-gpu').disabled=dual;
@@ -1509,42 +1528,23 @@
     const total=rounds*perGPU*(dual?2:1),minimum=$('launch-mode').value.endsWith('2')?'24':'10';
     $('launch-mode-hint').textContent='共 '+total+' 回合 · 每卡空闲显存 > '+minimum+' GiB'+(debug?' · 非正式':'')+($('launch-seed-mode').value==='fixed'?' · 固定种子':'');
     $('launch-mode-hint').title=rounds+' 轮 × '+perGPU+' 回合/卡 × '+(dual?2:1)+' 卡。'+(debug?'调试不计正式成绩。':'使用原生任务判定与 timeout。')+($('launch-seed-mode').value==='fixed'?'固定种子重复不视为独立随机样本。':'后续回合按所选种子方式执行。');
-    $('launch-video-steps').disabled=!$('launch-video').checked;
-    updateN17Role();
+    if(native){
+      $('launch-mode-hint').textContent='共 '+($('launch-mode').value==='single2'?2:1)+' 回合 · 每环境 1 回合'+($('launch-mode').value==='single2'?' · 两路独立推理服务、实例和种子':'')+' · 原生任务判定';
+      $('launch-mode-hint').title='当前后端支持单卡单环境或双环境，每环境 1 回合。';
+    }
+    $('launch-video-steps').disabled=native||!$('launch-video').checked;
     if(collect) updateCollectionDevice();
     if(collect||forward) renderCollectionPolicies();
     updateLaunchAvailability();
   }
   function collectLaunchRequest() {
     if(window.benchmarkWorkbench?.current()==='libero')return window.liberoWorkflow.collectEvaluation();
-    if($('launch-kind').value==='n17'){
-      const policy=selectedNativePolicy();
-      if(!policy||policy.state!=='ready')throw Error('请先启动推理，或选择已就绪的推理服务');
-      const instance=Number($('n17-instance').value), port=Number($('launch-port').value);
-      const attempt=Number($('n17-attempt').value||'1'), language_mode=policy.language?.mode||'task_description';
-      const notes=$('n17-notes').value.trim(), gpu=$('n17-gpu').value;
-      const role=$('n17-model-role').value,selfTrained=role==='self_trained';
-      if(!Number.isInteger(instance)||instance<0||instance>19||!$('n17-instance').value) throw Error('公共测试实例须为 0–19 的整数');
-      if(!Number.isInteger(port)||port<1024||port>65535) throw Error('策略端口须为 1024–65535 的整数');
-      if(!Number.isInteger(attempt)||attempt<1||attempt>99) throw Error('尝试编号须为 1–99 的整数');
-      if(!notes||!gpu) throw Error('请选择 GPU 并填写简短版本备注');
-      if(selfTrained&&(!nativeCheckpointIdentity?.checkpoint||!nativeCheckpointIdentity?.checkpoint_sha256||!$('n17-task').value))
-        throw Error('训练权重、SHA256 与 Task 必须来自已登记的原生 checkpoint');
-      const request={version:'V_0_0',benchmark:'b1k2026',protocol:'b1k2026_websocket',task:selfTrained?$('n17-task').value:'turning_on_radio',instance,
-        rollouts:1,gpu_index:Number(gpu),policy_host:policy.host,policy_port:port,use_existing_policy:true,
-        record_video:$('n17-video').checked,notes,attempt,model_role:role,
-        ...(selfTrained?{checkpoint:nativeCheckpointIdentity.checkpoint,checkpoint_sha256:nativeCheckpointIdentity.checkpoint_sha256,
-          engineering_only:true,language_mode:nativeCheckpointIdentity.language_mode||language_mode}:{language_mode})};
-      if($('n17-dual-env').checked){
-        const second=Number($('n17-instance2').value),secondPolicy=allInferenceJobs.find(j=>j.benchmark==='b1k2026'&&j.state==='ready'&&
-          (j.host!==policy.host||Number(j.port)!==port)&&j.checkpoint_sha256===policy.checkpoint_sha256&&
-          j.task_name===policy.task_name&&j.language?.mode===policy.language?.mode);
-        if(!Number.isInteger(second)||second<0||second>19||second===instance)throw Error('双环境需要两个不同的有效测试实例');
-        if(!secondPolicy)throw Error('请选择或启动第二个同checkpoint、同任务的A100推理服务');
-        request.policy_endpoints=[{host:policy.host,port},{host:secondPolicy.host,port:Number(secondPolicy.port)}];
-        request.instances=[instance,second];
-      }
-      return request;
+    if(nativeLaunch()){
+      return window.workbenchBenchmarks.get('b1k2026').launch.request({task:Number($('launch-task').value),
+        mode:$('launch-mode').value,gpu_index:$('launch-gpu').value,seed:$('launch-seed').value,
+        notes:$('launch-tag').value,record_video:$('launch-video').checked,instance:$('launch-instance').value,
+        second_instance:$('launch-instance2').value,attempt:$('launch-attempt').value},
+        {policy:selectedNativePolicy(),identity:nativeCheckpointIdentity,services:allInferenceJobs});
     }
     if($('launch-kind').value==='forward'){
       const policy=selectedCollectionPolicy();
@@ -1632,20 +1632,17 @@
     }
     return request;
   }
-  function updateN17Role() {
-    const role=$('n17-model-role')?.value||'official',selfTrained=role==='self_trained';
-    $('n17-task-field').hidden=!selfTrained;
-    $('n17-checkpoint-summary').hidden=!selfTrained;
-    if(selfTrained&&nativeCheckpointIdentity){
-      const ids=nativeCheckpointIdentity.tasks||[];
-      const previous=$('n17-task').value;
-      $('n17-task').innerHTML=(launchOptions?.tasks||[]).filter(t=>ids.includes(Number(t.id))).map(t=>'<option value="'+esc(t.name)+'">Task'+Number(t.id)+' · '+esc(t.name.replaceAll('_',' '))+'</option>').join('');
-      if([...$('n17-task').options].some(option=>option.value===previous))$('n17-task').value=previous;
-      else if(ids.length===1&&$('n17-task').options.length===1)$('n17-task').selectedIndex=0;
-      $('n17-checkpoint-summary').textContent=nativeCheckpointIdentity.checkpoint+' · SHA256 '+nativeCheckpointIdentity.checkpoint_sha256;
-      $('n17-language').value=nativeCheckpointIdentity.language_mode==='official_default'?'official_default':'task_description';
-      $('n17-language').disabled=true;
-    }else $('n17-language').disabled=Boolean(selectedNativePolicy());
+  function updateLaunchIdentity() {
+    if(!nativeLaunch())return;
+    const policy=selectedNativePolicy(),task=launchOptions?.tasks?.find(t=>t.name===policy?.task_name);
+    const ids=nativeCheckpointIdentity?.tasks||[];
+    if(task)$('launch-task').value=String(task.id);
+    else if(!policy&&ids.length===1)$('launch-task').value=String(ids[0]);
+    else $('launch-task').value='';
+    $('launch-version').value=policy?.version||'V_0_0';
+    $('launch-group').value=policy?.method||'self_trained';
+    $('launch-checkpoint-summary').hidden=!nativeCheckpointIdentity;
+    $('launch-checkpoint-summary').textContent=nativeCheckpointIdentity?nativeCheckpointIdentity.checkpoint+' · SHA256 '+nativeCheckpointIdentity.checkpoint_sha256:'';
   }
   function selectedNativePolicy(){return inferenceJobs.find(j=>j.host===$('launch-host').value&&String(j.port)===$('launch-port').value&&j.benchmark==='b1k2026');}
   function copyLaunchTemplate() {
@@ -1741,7 +1738,10 @@
       }
     }
     if(!$('launch-service').value) $('launch-endpoint').open=true;
-    if($('launch-kind').value==='n17'&&selectedNativePolicy()&&$('n17-model-role').value!==selectedNativePolicy().method)applyEvaluationIdentity(host,Number(port));
+    const policy=nativeLaunch()?selectedNativePolicy():null;
+    if(policy&&($('launch-group').value!==policy.method||
+        (policy.method==='self_trained'&&(nativeCheckpointIdentity?.checkpoint!==policy.checkpoint||nativeCheckpointIdentity?.checkpoint_sha256!==policy.checkpoint_sha256))))
+      applyEvaluationIdentity(host,Number(port));
   }
   async function submitLaunch(start) {
     if(launchBusy) return;
@@ -1772,7 +1772,7 @@
     try{
       const request=collectLaunchRequest();
       const key=JSON.stringify(request);
-      if(start&&($('launch-kind').value==='n17'||document.body.classList.contains('workbench-embedded'))&&embeddedPreviewKey!==key)throw Error('配置已变化，请重新检查配置');
+      if(start&&(nativeLaunch()||document.body.classList.contains('workbench-embedded'))&&embeddedPreviewKey!==key)throw Error('配置已变化，请重新检查配置');
       embeddedPreviewKey=null;
       $('launch-message').textContent=start?'正在校验参数并提交启动…':'正在检查现有启动脚本参数…';
       const result=await launchAPI(start?'start':'preview',request);
@@ -2656,9 +2656,6 @@
   $("run-search").oninput=render; $("status-filter").onchange=render;
   $('preview-toggle').onchange=togglePreview;
   $('launch-kind').onchange=()=>{
-    if($('launch-kind').value==='n17'&&$('launch-device').value!=='local'){
-      $('launch-device').value='local';launchOptions=null;void loadLaunchOptions();
-    }
     updateLaunchForm();
     const kind=$('launch-kind').value;
     if(kind==='collect'||kind==='forward'){
@@ -2700,9 +2697,6 @@
     if(!launchBusy){$('launch-message').textContent='';$('launch-message').className='launch-message';}
   };
   $('launch-form').onchange=()=>{embeddedPreviewKey=null;$('launch-plan').hidden=true;updateLaunchAvailability();};
-  $('n17-model-role').onchange=()=>{updateN17Role();$('launch-plan').hidden=true;};
-  $('n17-dual-env').onchange=()=>{$('n17-instance2-field').hidden=!$('n17-dual-env').checked;$('n17-dual-hint').hidden=!$('n17-dual-env').checked;$('launch-plan').hidden=true;updateLaunchAvailability();};
-  $('n17-task').onchange=()=>{updateN17Role();$('launch-plan').hidden=true;};
   for(const id of ['launch-host','launch-port']) $(id).oninput=()=>{
     pendingInference=null;launchServiceChoice='';$('launch-service').value='';
     $('launch-plan').hidden=true;updatePolicySummary();updateLaunchAvailability();
@@ -2758,8 +2752,8 @@
   });
   $("refresh").onclick=refresh; refresh(); setInterval(refresh,5000);
 </script>
-<script src="/workbench_adapters.js?ui=14"></script>
-<script src="/benchmarks.js?ui=14"></script>
+<script src="/workbench_adapters.js?ui=15"></script>
+<script src="/benchmarks.js?ui=15"></script>
 <script src="/training.js?ui=12"></script>
 
 <script src="/agent_experiments.js"></script>
@@ -2805,7 +2799,7 @@
               !Array.isArray(target.tasks)||target.tasks.some(task=>!Number.isInteger(task)))
             throw Error('N1.7 checkpoint 缺少精确路径、SHA256 或已登记任务映射');
           selectPage('launch');selectLaunchView('new');
-          $('launch-device').value='local';$('launch-kind').value='n17';updateLaunchForm();
+          $('launch-device').value='local';$('launch-kind').value='new';updateLaunchForm();
           await loadLaunchOptions();
           if(!launchOptions||!launchDeviceReady)throw Error('N1.7 原生评估环境不可用');
           await loadInferenceOptions();
@@ -2813,10 +2807,10 @@
           $('launch-host').value='';$('launch-port').value='';
           nativeCheckpointIdentity={checkpoint:target.path,checkpoint_sha256:target.checkpoint_sha256,
             tasks:target.tasks,language_mode:target.language_mode||'task_description',run:target.run};
-          $('n17-model-role').value='self_trained';updateN17Role();
+          updateLaunchIdentity();
           $('inference-checkpoint').value=target.path;renderInferenceWeights();applyInferenceCheckpoint();
           $('inference-panel').open=true;
-          $('n17-notes').value='V0_0 / N1.7：训练 checkpoint · '+String(target.run||'').slice(0,80)+' · RTC off';
+          $('launch-tag').value='V0.0 / N1.7：训练 checkpoint · '+String(target.run||'').slice(0,80)+' · RTC off';
           $('launch-plan').hidden=true;$('launch-message').textContent='已载入训练权重。先在上方启动推理，再选择该服务评估。';
           updateLaunchAvailability();
           return;
