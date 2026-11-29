@@ -28,6 +28,7 @@ from benchmarks.b1k2026.contracts import (inspect_upstream, inspect_checkpoint, 
 from benchmarks.b1k2026.data.manifest import digest
 from benchmarks.b1k2026.capabilities import verified_engineering_run
 from benchmarks.b1k2026.artifact_paths import run_directory, find_run_directory
+from benchmarks.b1k2026.identity import allocate_train_number, run_id, preflight_id, validate_training_slot
 
 FINETUNE_REQUIRED = {'tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusion_model',
     'state_dropout_prob', 'global_batch_size', 'gradient_accumulation_steps', 'dataloader_num_workers',
@@ -128,7 +129,10 @@ class V12TrainingManager:
                            tasks=data['views']['train']['tasks'],ready=True,
                            train_episodes=len(data['views']['train']['episodes']),
                            validation_episodes=len(data['views']['validation']['episodes']))]
+        number = allocate_train_number(self.experiment_root / 'Output/B1k2026/v0/v00')
         return dict(device_id=self.device_id, device_label=self.label, benchmark='b1k2026',
+            next_training_identity=dict(run_id=run_id(number), preflight_run_id=preflight_id(number, 1),
+                                        formal_training_number=number),
             model_versions=versions if preflight else {}, registered_model_versions=versions,
             version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION, method_family=B1K2026_FAMILY,
             formal_training_available=bool(preflight), engineering_training_verified=bool(verified),
@@ -215,8 +219,6 @@ class V12TrainingManager:
             else:
                 from benchmarks.b1k2026.training.config import validate_four_gpu
                 validate_four_gpu(request)
-        if len(gpus) == 2 and gpus != [0, 1]:
-            raise ValueError('the approved two-A100 speed trial is restricted to GPUs 0 and 1')
         if preflight and (formal or not request['run_id'].endswith(tuple(f'__preflight{i:03d}' for i in range(1,1000)))):
             raise ValueError('engineering preflight requires an explicit preflight identity')
         if request.get('benchmark', 'b1k2026') != 'b1k2026':
@@ -231,6 +233,9 @@ class V12TrainingManager:
             raise ValueError('B1K-2026 benchmark task/plan must exist before training')
         artifact_number = (identity['train_number'] if identity.get('benchmark') == 'b1k2026'
                            else request.get('formal_training_number') if formal else None)
+        if identity.get('benchmark') == 'b1k2026':
+            validate_training_slot(self.experiment_root / 'Output/B1k2026/v0/v00', request['run_id'],
+                                   engineering=not formal, accept_preflight=request.get('accept_preflight'))
         job = run_directory(self.experiment_root, request['run_id'], training_number=artifact_number)
         try:
             find_run_directory(self.experiment_root, self.training, request['run_id'])
@@ -313,11 +318,15 @@ class V12TrainingManager:
             accepted_preflight(plan, self.training)
             supersedes = request.get('supersedes_run')
             prior_formal = [r for r in self.snapshot()['jobs'] if r.get('category') == 'formal_training']
-            if supersedes != 'v0_0__test04__exp01__run002':
-                raise ValueError('new first formal run must explicitly acknowledge the discarded pre-reset run002 identity')
-            for old in prior_formal:
-                if (old['run'] != supersedes or old['state'] != 'paused' or old.get('worker_alive')):
-                    raise ValueError('only the explicitly superseded, exited paused run002 may remain as a formal attempt')
+            if artifact_number == 1:
+                if supersedes != 'v0_0__test04__exp01__run002':
+                    raise ValueError('new first formal run must explicitly acknowledge the discarded pre-reset run002 identity')
+                for old in prior_formal:
+                    if (old['run'] != supersedes or old['state'] != 'paused' or old.get('worker_alive')):
+                        raise ValueError('only the explicitly superseded, exited paused run002 may remain as a formal attempt')
+            elif not any(old['run'] == run_id(artifact_number - 1) and old['state'] == 'complete'
+                         and not old.get('worker_alive') for old in prior_formal):
+                raise ValueError('independent control requires the preceding formal baseline to be complete')
         return plan
 
     def _spawn(self, job, plan, resume_checkpoint=None):

@@ -7,7 +7,7 @@
   "benchmark": "b1k2026",
   "model_version": "V_0_0",
   "identity": "Existing train001; new training identity must be allocated by Workbench options and revalidated at submission.",
-  "mainline": ["baseline-audit", "baseline-comparison", "baseline-decision"],
+  "mainline": ["baseline-audit", "low-lr-preflight", "low-lr-training", "baseline-decision"],
   "nodes": [
     {"id":"baseline-audit","title":"核对训练与推理差异","after":[],"parallel_branches":[],"status":"completed","acceptance":"Retain v022 audit: distinguish full success/Q from old task progress; record actual configurations and missing metrics without claiming causal attribution."},
     {"id":"baseline-comparison","title":"并行基线对照","after":["baseline-audit"],"parallel_branches":["checkpoint-comparison","low-lr-preflight"],"status":"running","acceptance":"Keep active paired closed-loop cases and run a matched, independently initialized lower-LR training control on idle A100 GPUs0/3."},

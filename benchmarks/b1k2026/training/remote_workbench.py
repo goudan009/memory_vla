@@ -120,13 +120,9 @@ except Exception as error:
             template.pop('device',None)
             template.pop('agent_plan',None)
             template['initiator']='user'
-            if value.get('accepted_preflight'):
-                template.update(engineering_only=False,preflight_only=False,formal_training_number=1,
-                                accept_preflight=value['accepted_preflight']['run_id'],
-                                run_id='b1k2026__v0__v00__train001',
-                                supersedes_run='v0_0__test04__exp01__run002',
-                                notes='V0_0 / N1.7：Task40首个两A100正式基线，Batch64，6000步')
-                template.pop('pause_after_steps',None);template.pop('stop_after_steps',None)
+            # Existing acceptance belongs to its exact recipe and parent run;
+            # it must not silently turn a fresh request into another train001.
+            template['run_id'] = value['next_training_identity']['preflight_run_id']
             value['request_template']=template
         return value
 
