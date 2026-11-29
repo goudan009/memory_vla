@@ -17,3 +17,5 @@ The user reiterates retraining authorization and asks to use idle A100s. Run one
 
 Plan v024 supersedes GPU placement above: user explicitly permits four A100 ranks if only inference is active. Explained configuration and rationale before any training submission. Prefer4×micro4×accum4=64 on GPUs0/1/2/3 with the same fused AdamW and scientific values; verify real coexistence/headroom during strict preflight. Retain2×8×4 on GPUs0/3 only as a measured-capacity fallback with its own matching preflight. No four-rank Batch128 or optimizer change is authorized by this placement adjustment.
 
+Plan v025: user explicitly requests continuing and deleting preflight outputs. After strict acceptance and verified formal launch, permanently delete the exact temporary preflight tree through Workbench preview/confirm, retaining only small evidence/cleanup receipts. Preserve all formal checkpoints, native evaluation results, data and other jobs.
+

@@ -1,0 +1,19 @@
+{
+  "version":"v025",
+  "goal":"Establish a usable N1.7 Task40 baseline and remove temporary preflight tensors after acceptance.",
+  "reason":"User says continue and explicitly requests deletion of preflight outputs to avoid accumulated resource use. Preserve a small strict-resume receipt, not temporary weights/optimizer states. Scientific recipe and active evaluations remain as v024.",
+  "created_at":"2026-11-30",
+  "author":"Codex / root continuation",
+  "benchmark":"b1k2026",
+  "model_version":"V_0_0",
+  "identity":"b1k2026__v0__v00__train002 and its actual preflight001, allocated by Workbench; existing comparison train001 unchanged.",
+  "mainline":["baseline-audit","low-lr-preflight","low-lr-training","baseline-decision"],
+  "nodes":[
+    {"id":"baseline-audit","title":"核对训练与推理差异","after":[],"parallel_branches":[],"status":"completed","acceptance":"Retain actual parameter audit. Old45% is task progress, full success0/10; new6000 evidence0/2. LR is a hypothesis, not established failure cause."},
+    {"id":"checkpoint-comparison","title":"配对保存点闭环","after":["baseline-audit"],"parallel_branches":["low-lr-preflight","low-lr-training"],"status":"running","acceptance":"Keep jobs90aaff8721b3/f7518606c5f6:10 episodes per checkpoint, instance indices0/1, seeds0..9 and exact original native protocol. Preserve connected8041-8044 episodes; future evaluations use one isolated service per checkpoint. Retain metrics/videos and release only our services once dependencies end."},
+    {"id":"low-lr-preflight","title":"低学习率严格恢复预检","after":["baseline-audit"],"parallel_branches":["checkpoint-comparison"],"status":"running","acceptance":"Actual Workbench jobtrain002__preflight001 uses four A100 GPUs0/1/2/3,4xmicro4xaccum4=64, same generic N1.7 base SHA6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d, Task40 180/20, train-only stats, frozen LLM/visual, tuned projector/DiT/VLLN, fused AdamW, cosine/warmup5%, WD1e-5, dropout0.2, seed42, BF16. Change peak LR1e-4 to1e-5 only.6000-step scheduler, pause50, strictly resume optimizer/scheduler/RNG/cursor to100 with all four rank updates and complete checkpoint proof; verify safe inference coexistence. Capacity fallback2x8x4 on0/3 requires a separately allocated matching preflight."},
+    {"id":"low-lr-training","title":"低学习率6000步对照训练","after":["low-lr-preflight"],"parallel_branches":["checkpoint-comparison"],"status":"pending","acceptance":"Preview/start exact accepted preflight recipe/source/data at canonical parenttrain002. Independently initialize from generic base,6000 optimizer steps, full saves every2000. Verify actual job/output, all ranks and real updates. Preserve live inference/evaluations/user jobs; acknowledge four-rank arithmetic/data sharding is not bitwise identical to two-rank reference."},
+    {"id":"cleanup-preflight","title":"清理预检临时产物","after":["low-lr-training"],"parallel_branches":["checkpoint-comparison"],"status":"pending","acceptance":"After strict preflight acceptance and verified formal launch, query actual terminal engineering jobs. Via protected Workbench delete preview/confirm with permanent=true, delete only the exact preflight output and its temporary checkpoints/optimizer state after checking no reader/dependency. Retain small archived acceptance and cleanup receipts, verify actual disappearance and freed bytes. Do not delete formal weights, evaluation results, source, datasets or ownership-unknown outputs."},
+    {"id":"baseline-decision","title":"选择基线与闭环验收","after":["checkpoint-comparison","low-lr-training","cleanup-preflight"],"parallel_branches":[],"status":"pending","acceptance":"After formal completion, compare exact new checkpoints under paired closed-loop protocol, reporting success/Q, video behavior and missing task progress. No usable-baseline claim from training loss alone."}
+  ]
+}

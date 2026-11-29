@@ -147,7 +147,7 @@ Before any new training submission, user requested configuration/rationale and e
 
 | 阶段 | 状态 | 记录 |
 | --- | --- | --- |
-| 低学习率严格恢复预检 | 待启动 | Four-rank Batch64 recipe and manifest import fix being validated. A1000/3 idle35/36MiB;1/2 inference20260/13519MiB. No new training job exists yet. |
+| 低学习率严格恢复预检 | 已提交 · 初始化中 | Workbench preview passed and start accepted `b1k2026__v0__v00__train002__preflight001`, launcherPID3703921, output`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/preflight001`. Actual4 rank PIDs3703977/3703978/3703979/3703980 observed. Snapshot digest`d52638e77c2fda661583a33938501b3615629f50f242489e75a66ab3e359aebd`, source commit2334a16 plus preserved dirty-tree hashes in job.json. GPU0–3 UUIDs182f3808/a9b38e95/996ed9bb/1bf501ca. Task40 manifestSHA2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786. No real optimizer step yet at initial check. |
 | 低学习率6000步对照训练 | 未启动 | Requires same four-rank recipe/source/data accepted after pause50 and strict resume100. |
 | 配对保存点闭环 | 进行中 | Existing20-episode budget preserved; no new evaluation submissions. |
 
