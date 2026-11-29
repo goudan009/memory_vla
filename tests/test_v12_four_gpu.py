@@ -91,6 +91,7 @@ def test_two_gpu_recipe_uses_batch64_fused_adamw_and_keeps_scheduler_horizon():
     validate_two_gpu(value)
     formal = copy.deepcopy(value)
     formal.update(engineering_only=False, preflight_only=False, formal_training_number=1,
+                  run_id='b1k2026__v0__v00__train001',
                   supersedes_run='v0_0__test04__exp01__run002')
     formal.pop('stop_after_steps')
     validate_two_gpu(formal)
@@ -102,11 +103,34 @@ def test_two_gpu_recipe_uses_batch64_fused_adamw_and_keeps_scheduler_horizon():
 def test_two_gpu_formal_requires_explicit_supersede():
     value = request()
     value.update(gpus=[0, 1], microbatch=8, effective_batch=64,
-                 engineering_only=False, preflight_only=False, formal_training_number=1)
+                 engineering_only=False, preflight_only=False, formal_training_number=1,
+                 run_id='b1k2026__v0__v00__train001')
     value['finetune'].update(global_batch_size=16, gradient_accumulation_steps=4)
     value['training']['optim'] = 'adamw_torch_fused'
     value.pop('stop_after_steps', None)
     with pytest.raises(ValueError, match='supersede'):
+        validate_two_gpu(value)
+
+
+def test_independent_lower_lr_control_preserves_recipe_and_resume_fingerprint():
+    value = json.loads((ROOT/'configs/b1k2026_task40_two_gpu.example.json').read_text())
+    value.update(run_id='b1k2026__v0__v00__train002__preflight001', gpus=[0, 3])
+    value['finetune']['learning_rate'] = 1e-5
+    validate_two_gpu(value)
+    plan = dict(request=value, data_manifest_sha256='a'*64,
+                source_revision='b'*40, adapter_source_sha256={'worker':'c'*64})
+    formal = copy.deepcopy(plan)
+    formal['request'].update(run_id='b1k2026__v0__v00__train002',
+                             engineering_only=False, preflight_only=False, formal_training_number=2)
+    formal['request'].pop('stop_after_steps')
+    formal['request'].pop('pause_after_steps')
+    validate_two_gpu(formal['request'])
+    assert fingerprint(formal) == fingerprint(plan)
+    formal['request']['formal_training_number'] = 1
+    with pytest.raises(ValueError, match='ordinal'):
+        validate_two_gpu(formal['request'])
+    value['finetune']['learning_rate'] = 3e-5
+    with pytest.raises(ValueError, match='learning rate'):
         validate_two_gpu(value)
 
 

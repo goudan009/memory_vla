@@ -40,3 +40,21 @@ def test_engineering_preflight_is_nested_under_canonical_train_identity():
     assert run_directory("/tmp/workbench", preflight) == (
         __import__("pathlib").Path("/tmp/workbench/Output/B1k2026/v0/v00/train001/preflight001")
     )
+
+
+def test_new_training_reserves_parent_and_binds_formal_to_its_preflight(tmp_path):
+    from benchmarks.b1k2026.identity import validate_training_slot
+    (tmp_path / 'train001').mkdir()
+    validate_training_slot(tmp_path, run_id(2) + '__preflight001', engineering=True)
+    with pytest.raises(ValueError, match='allocated'):
+        validate_training_slot(tmp_path, run_id(3) + '__preflight001', engineering=True)
+    parent = tmp_path / 'train002'
+    (parent / 'preflight001').mkdir(parents=True)
+    validate_training_slot(tmp_path, run_id(2), engineering=False,
+                           accept_preflight=run_id(2) + '__preflight001')
+    with pytest.raises(ValueError, match='same training'):
+        validate_training_slot(tmp_path, run_id(2), engineering=False,
+                               accept_preflight=run_id(1) + '__preflight001')
+    (parent / 'job.json').write_text('{}')
+    with pytest.raises(ValueError, match='already'):
+        validate_training_slot(tmp_path, run_id(2) + '__preflight002', engineering=True)

@@ -130,4 +130,15 @@ Deployed to the existing 8765 HTTP service after checking jobs and KillMode=proc
 
 step2000评估start在全局RESOURCE_START_LOCK后等待，HTTP客户端90秒超时；随后只读查到已受理的90aaff8721b3，未重发start。初始runner已生成env01/env02子进程；仍在校验远端权重身份，尚未据此宣称仿真动作已开始。
 
+# Plan v023 — overnight lower-LR control (2026-11-30)
+
+Agent Session: Codex / root continuation; controller4090, training/inferenceA100. Existing train001 is complete6000. At00:20 CST, A100 GPUs0/3 use35/36MiB; GPUs1/2 serve active evaluations. Existing paired evaluations remain running with no finished native metrics yet. Four services8041–8044 are redundant; keep connected episodes intact and share one isolated service per checkpoint next time. Preserve unrelated8034 and teleop processes.
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 并行基线对照 | 进行中 | Existing paired eval jobs90aaff8721b3/f7518606c5f6 retained. Lower LR1e-5 is a controlled hypothesis, not proven cause. |
+| 低学习率严格恢复预检 | 待启动 | Workbench currently hardcodes first formal ordinal, stale train001 template and GPU0/1; fix these source restrictions while retaining exact preflight/source/data gate. New identity comes from protected allocation. |
+| 低学习率6000步对照训练 | 未启动 | Same generic base, all other scientific parameters retained, GPUs0/3; formal submission requires completed matching strict-resume evidence. |
+| 选择基线与闭环验收 | 待开始 | No baseline accepted from loss alone; need actual native results and behavior evidence. |
+
 00:07 CST核对：四路均通过启动时远端权重复核。step2000仿真PID4050958/4051025，step4000仿真PID4055194/4055293，均有实际CPU活动并进入原生SimulationApp/场景加载，未发现启动异常；尚无完成回合，不宣称策略动作或任务成功。两组作业在工作台均为running，预算各10。共用runner负责固定预算回合及产物落盘；本轮未安排按评估结果自动派发重训或后台定时巡检。后续须读取真实结果和视频，再决定训练处方；无运行/排队依赖后，仅经工作台释放本次8041–8044四路服务，用户8033保留。

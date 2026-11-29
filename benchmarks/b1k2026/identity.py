@@ -57,3 +57,24 @@ def allocate_train_number(version_root: str | Path) -> int:
     while number in used:
         number += 1
     return number
+
+
+def validate_training_slot(version_root, value, *, engineering, accept_preflight=None):
+    """Recheck the advertised allocation under Workbench's submission lock.
+
+    A preflight reserves its parent train directory; formal training consumes
+    that reservation only with evidence belonging to the same training.
+    """
+    root = Path(version_root)
+    identity = parse_run_id(value)
+    parent = root / identity['train_id']
+    if (parent / 'job.json').exists():
+        raise ValueError('training identity already exists; resume the original job')
+    if engineering:
+        if not parent.exists() and identity['train_number'] != allocate_train_number(root):
+            raise ValueError('use the next Workbench allocated training identity')
+    else:
+        evidence = parse_run_id(accept_preflight or '')
+        if (evidence['train_id'] != identity['train_id'] or not evidence['preflight_id']
+                or not (parent / evidence['preflight_id']).is_dir()):
+            raise ValueError('formal training requires a preflight from the same training reservation')

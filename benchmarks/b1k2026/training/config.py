@@ -39,11 +39,13 @@ def validate_two_gpu(request):
     ft, training = request['finetune'], request.get('training', {})
     locked = dict(tune_llm=False, tune_visual=False, tune_projector=True,
                   tune_diffusion_model=True, state_dropout_prob=0.2,
-                  learning_rate=1e-4, weight_decay=1e-5, warmup_ratio=0.05,
+                  weight_decay=1e-5, warmup_ratio=0.05,
                   save_steps=2000, dataloader_num_workers=0,
                   shard_size=1024, episode_sampling_rate=0.1, num_shards_per_epoch=100000)
     if any(ft.get(k) != v for k, v in locked.items()):
         raise ValueError('two-A100 Task40 recipe differs from the approved native values')
+    if ft.get('learning_rate') not in (1e-4, 1e-5):
+        raise ValueError('two-A100 learning rate must use the baseline or approved lower-LR control')
     if request.get('engineering_only'):
         if ft.get('max_steps') != 6000:
             raise ValueError('two-A100 preflight keeps the formal 6000-step scheduler horizon')
@@ -66,9 +68,15 @@ def validate_two_gpu(request):
         if (not request.get('preflight_only') or not 2 < request.get('stop_after_steps', 0) <= 100
                 or request.get('pause_after_steps') != 50):
             raise ValueError('two-rank engineering acceptance needs a 50-step pause and <=100-step stop')
-    elif (request.get('formal_training_number') != 1 or request.get('stop_after_steps') is not None
-          or request.get('supersedes_run') != 'v0_0__test04__exp01__run002'):
-        raise ValueError('formal two-A100 run must explicitly supersede paused run002 and use first formal number')
+    else:
+        from benchmarks.b1k2026.identity import parse_run_id
+        number = parse_run_id(request['run_id'])['train_number']
+        if request.get('formal_training_number') != number or request.get('stop_after_steps') is not None:
+            raise ValueError('formal ordinal must match the canonical train identity and complete 6000 steps')
+        if number == 1 and request.get('supersedes_run') != 'v0_0__test04__exp01__run002':
+            raise ValueError('first formal run must explicitly supersede the discarded paused run002')
+        if number > 1 and request.get('supersedes_run') is not None:
+            raise ValueError('independent control does not supersede an existing training')
 
 
 def fingerprint(plan):
