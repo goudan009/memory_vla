@@ -1,7 +1,10 @@
 """Transfer contracts use actual hashes and subprocess-free fixture endpoints."""
 import hashlib
 import json
+import os
 from pathlib import Path
+import shlex
+import subprocess
 import sys
 
 import pytest
@@ -71,3 +74,25 @@ def test_source_checkout_restores_symlinks_and_empty_gitlinks(tmp_path):
     assert (Path(r['target'])/'AGENTS.md').is_symlink()
     assert (Path(r['target'])/'external_dependencies/LIBERO').is_dir()
     assert target_operation(r,'existing')['verified_files']==2
+
+
+def test_remote_rpc_source_is_self_contained_without_repository_checkout(tmp_path, monkeypatch):
+    import resource_transfers
+
+    r = recipe(tmp_path)
+    manager = TransferService(tmp_path, {'a100': {'host': 'fixture.invalid'}})
+    real_run = subprocess.run
+    captured = {}
+
+    def emulate_ssh(argv, *, input, **kwargs):
+        captured['command'] = argv[-1]
+        command = shlex.split(argv[-1])
+        assert command[:2] == ['python3', '-c']
+        environment = {'PATH': os.environ.get('PATH', ''), 'PYTHONNOUSERSITE': '1'}
+        return real_run([sys.executable, '-c', command[2]], input=input, text=True,
+                        capture_output=True, cwd=tmp_path, env=environment, timeout=kwargs.get('timeout', 30))
+
+    monkeypatch.setattr(resource_transfers.subprocess, 'run', emulate_ssh)
+    response = manager.rpc('A100', r, 'preview')
+    assert response['remaining_estimate_bytes'] == 17
+    assert 'resource_downloads' in captured['command']

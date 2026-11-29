@@ -1,0 +1,58 @@
+"""Prepare the pinned B1K-2026 Isaac Sim/OmniGibson process environment."""
+
+import os
+from pathlib import Path
+import subprocess
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def prepare_isolated_isaac_apps(behavior_root, eval_env):
+    """Stage OmniGibson's app files outside the read-only Isaac installation."""
+    # Do not inherit the legacy 2025/DeepMap Isaac path from the Workbench
+    # process. B1K-2026 is pinned to the installed Isaac Sim 5.1 tree.
+    isaac_path = Path("/opt/isaac-sim-5.1").resolve()
+    if not (isaac_path / "VERSION").is_file():
+        raise FileNotFoundError(f"pinned Isaac Sim installation is unavailable: {isaac_path}")
+    eval_env["ISAAC_PATH"] = str(isaac_path)
+    app_root = REPO_ROOT / "evaluation" / "V_1_2" / "runtime" / "isaac"
+    apps_path = app_root / "apps"
+    app_root.mkdir(parents=True, exist_ok=True)
+    apps_path.mkdir(parents=True, exist_ok=True)
+    for name in ("exts", "extscache", "extsPhysics", "extsUser", "extsDeprecated"):
+        target = app_root / name
+        source = isaac_path / name
+        if target.is_symlink():
+            if target.resolve() != source.resolve():
+                raise RuntimeError(f"unexpected isolated Isaac extension link: {target}")
+        elif target.exists():
+            if source.exists() or not target.is_dir() or any(target.iterdir()):
+                raise RuntimeError(f"isolated Isaac extension path is not a symlink: {target}")
+        elif source.exists():
+            target.symlink_to(source, target_is_directory=True)
+
+    source_kit = Path(behavior_root) / "OmniGibson" / "omnigibson" / "omnigibson_5_1_0.kit"
+    source_icon = Path(behavior_root) / "docs" / "assets" / "OmniGibson_logo.png"
+    if not source_kit.is_file() or not source_icon.is_file():
+        raise FileNotFoundError("pinned OmniGibson app kit or icon is missing")
+    from shutil import copy2
+    copy2(source_kit, apps_path / source_kit.name)
+    copy2(source_icon, apps_path / source_icon.name)
+    eval_env["EXP_PATH"] = str(apps_path)
+
+    # Reuse Isaac's official environment setup while retaining the evaluator
+    # interpreter and Python packages.
+    setup = isaac_path / "setup_python_env.sh"
+    if not setup.is_file():
+        raise FileNotFoundError(f"Isaac Sim Python setup is unavailable: {setup}")
+    command = ["/bin/bash", "-c", 'source "$1"; env -0', "b1k2026-isaac-env", str(setup)]
+    result = subprocess.run(command, env=eval_env, stdout=subprocess.PIPE, check=True)
+    for item in result.stdout.split(b"\0"):
+        if item and b"=" in item:
+            key, value = item.split(b"=", 1)
+            eval_env[key.decode()] = value.decode()
+    eval_env["CARB_APP_PATH"] = str(isaac_path / "kit")
+    eval_env["ISAAC_PATH"] = str(isaac_path)
+    eval_env["EXP_PATH"] = str(apps_path)
+    eval_env["LD_PRELOAD"] = str(isaac_path / "kit" / "libcarb.so")

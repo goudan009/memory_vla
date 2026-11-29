@@ -55,6 +55,10 @@ def test_native_eval_binds_exact_service_and_separates_sim_gpu(setup):
     assert plan['policy_identity']['external_process']['pid'] == os.getpid()
     assert plan['policy_identity']['env']['CUDA_VISIBLE_DEVICES'] == '0'
     assert plan['evaluator']['env']['CUDA_VISIBLE_DEVICES'] == '1'
+    assert plan['seed'] == plan['evaluator']['seed'] == 0
+    assert plan['evaluation_data']['task_id'] == 0
+    assert len(plan['evaluation_data']['sha256']) == 64
+    assert '/official/step000000/eval/task000/eval001' in plan['output']
     assert 'run_v12_b1k2026.py' in prepared['command']
 
 

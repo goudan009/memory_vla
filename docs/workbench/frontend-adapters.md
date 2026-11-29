@@ -4,11 +4,11 @@
 
 | 层 | 入口 | 职责 |
 | --- | --- | --- |
-| 训练组件 | `train/dashboard.html`、`train/dashboard.js` | 运行总览、历史、四步配置、Loss、Checkpoint、参数、日志 |
-| 推理评估组件 | `evaluation/scripts/result_viewer.html` | 独立启动推理、服务列表与选择、运行总览、预检与提交、结果列表、回合、视频、参数、日志 |
-| Benchmark 边界 | `evaluation/scripts/workbench_adapters.js` | API 路由、设备范围、原始数据到共用字段的转换、能力声明 |
-| 导航与标注 | `evaluation/scripts/benchmark_workbench.js` | Benchmark 切换、结果读取、按 benchmark/run/episode 保存备注 |
-| LIBERO 配置 | `evaluation/scripts/libero_workflow.js` | 套件、任务、权重、回合与时长字段，挂载到共用评估表单 |
+| 训练组件 | `workbench/ui/training/dashboard.html`、`dashboard.js`（旧 `train/` 路径为symlink） | 运行总览、历史、配置、Loss、Checkpoint、参数、日志 |
+| 推理评估组件 | `workbench/ui/result_viewer.html` | 独立启动推理、服务列表与选择、运行总览、预检与提交、结果列表、回合、视频、参数、日志 |
+| Benchmark 边界 | `workbench/ui/workbench_adapters.js` | API 路由、设备范围、原始数据到共用字段的转换、能力声明 |
+| 导航与标注 | `workbench/ui/benchmark_workbench.js` | Benchmark 切换、结果读取、按 benchmark/run/episode 保存备注 |
+| LIBERO 配置 | `workbench/ui/libero_workflow.js` | 套件、任务、权重、回合与时长字段，挂载到共用评估表单 |
 
 ## 数据约定
 

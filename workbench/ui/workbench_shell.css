@@ -1,0 +1,91 @@
+/* One header layout and one breakpoint contract on every workbench page. */
+body > header.workbench-header {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto auto;
+  align-items: center; gap: 14px; padding: 12px 24px; margin: 0;
+  min-height: 60px; width: 100%; border: 0; border-bottom: 1px solid var(--wb-border);
+  border-radius: 0; background: var(--wb-surface); color: var(--wb-ink);
+  position: static; font: 14px/1.5 system-ui,-apple-system,"Segoe UI","Noto Sans CJK SC",sans-serif;
+}
+.workbench-header .wb-brand {
+  display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  color: var(--wb-ink); text-decoration: none; white-space: nowrap; order: 0;
+}
+.workbench-header .wb-brand h1 { font: inherit; font-size: 19px; font-weight: 700; line-height: 1.5; letter-spacing: 0; margin: 0; }
+.workbench-header .wb-brand .brand-mark {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border-radius: 10px; color: white; background: var(--wb-accent); font: 700 17px/1 ui-monospace,monospace;
+}
+.workbench-header #caption { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body > header.workbench-header #nav {
+  display: flex; align-items: center; justify-content: flex-start; gap: 4px;
+  min-width: 0; min-height: 0; max-width: none; margin: 0; padding: 0;
+  border: 0; background: none; overflow: visible; flex-wrap: nowrap; order: 0;
+}
+.workbench-header #nav .page-tabs { display: flex; gap: 4px; min-width: 0; margin: 0; }
+.workbench-header #nav .wb-nav-item {
+  display: inline-flex; justify-content: center; align-items: center; flex: none;
+  border: 1px solid transparent; border-radius: 8px; padding: 8px 11px; margin: 0;
+  min-height: 36px; background: transparent; color: var(--wb-secondary);
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.5;
+  text-decoration: none; white-space: nowrap; box-shadow: none; cursor: pointer; order: 0;
+}
+.workbench-header #nav .wb-nav-item:is([aria-selected=true],[aria-current=page]) { background: var(--wb-selected); color: var(--wb-accent); border-color: transparent; box-shadow: none; }
+.workbench-header #nav .wb-nav-item:not([aria-selected=true]):not([aria-current=page]):hover { background: var(--wb-hover); border-color: transparent; }
+.workbench-header #nav .nav-label-full, .workbench-header #nav .nav-label-short { font: inherit; opacity: 1; }
+.workbench-header #nav .nav-label-full { display: inline; }
+.workbench-header #nav .nav-label-short { display: none; }
+.workbench-header .wb-benchmark-slot { min-width: 0; }
+body > header.workbench-header #benchmark-selector { display: block; margin: 0; padding: 0; border: 0; background: none; }
+.workbench-header #benchmark-selector > label { display: flex; align-items: center; gap: 8px; margin: 0; font: inherit; }
+.workbench-header .wb-benchmark-label { display: none; }
+.workbench-header #benchmark-selector #benchmark-choice {
+  width: 205px; min-width: 0; max-width: 100%; height: 36px; margin: 0; padding: 6px 8px;
+  border: 1px solid var(--wb-border); border-radius: 8px; background: var(--wb-surface);
+  color: var(--wb-secondary); font: inherit; font-size: 12px; cursor: pointer;
+}
+.workbench-header .header-actions { display: flex; align-items: center; gap: 6px; margin: 0; order: 0; }
+.workbench-header .header-actions button, .workbench-header .header-actions #refresh {
+  width: auto; min-width: 0; height: 36px; margin: 0; padding: 6px 10px;
+  border: 1px solid var(--wb-border); border-radius: 8px; background: var(--wb-surface); color: var(--wb-secondary);
+  font: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.workbench-header .header-actions #refresh { width: 36px; padding: 0; font-size: 17px; }
+.workbench-header .header-actions button:hover { background: var(--wb-hover); }
+.workbench-header .header-actions button:disabled { opacity: .5; cursor: default; }
+.workbench-header .header-actions #open-device-dialog { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.workbench-header .wb-device-status { width: 6px; height: 6px; flex: none; }
+.workbench-header #device-alert-dot:not([hidden]) { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--wb-warning); }
+.workbench-header :is(button, select, a):focus-visible { outline: 2px solid var(--wb-accent); outline-offset: 2px; }
+@media(max-width:1100px) {
+  body > header.workbench-header { grid-template-columns: minmax(0,1fr) auto; gap: 8px 14px; padding: 10px 16px; }
+  .workbench-header .wb-brand { grid-area: 1/1; }
+  .workbench-header .header-actions { grid-area: 1/2; }
+  body > header.workbench-header #nav { grid-area: 2/1; }
+  .workbench-header .wb-benchmark-slot { grid-area: 2/2; }
+}
+@media(max-width:700px) {
+  body > header.workbench-header { gap: 8px; padding: 10px 12px; }
+  .workbench-header .wb-brand { gap: 8px; }
+  .workbench-header .wb-brand h1 { font-size: 16px; }
+  body > header.workbench-header #nav { grid-area: 2/1/3/3; gap: 4px; width: 100%; }
+  .workbench-header #nav > .wb-nav-item { flex: 1 1 20%; }
+  .workbench-header #nav .page-tabs { flex: 4 1 80%; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  .workbench-header #nav .wb-nav-item { padding: 7px 4px; font-size: 12px; }
+  .workbench-header .wb-benchmark-slot { grid-area: 3/1/4/3; }
+  .workbench-header .wb-benchmark-label { display: inline; font-size: 12px; color: var(--wb-muted); }
+  .workbench-header #benchmark-selector > label { font-size: 12px; gap: 10px; }
+  .workbench-header #benchmark-selector #benchmark-choice { width: auto; flex: 1; }
+  .workbench-header .header-actions button { padding-inline: 8px; }
+}
+@media(max-width:540px) {
+  .workbench-header #nav .nav-label-full { display: none; }
+  .workbench-header #nav .nav-label-short { display: inline; }
+}
+@media(max-width:360px) {
+  body > header.workbench-header { padding-inline: 10px; }
+  .workbench-header .wb-brand h1 { font-size: 14px; }
+  .workbench-header .wb-brand .brand-mark { width: 28px; height: 28px; }
+  .workbench-header .header-actions { gap: 4px; }
+  .workbench-header .header-actions button { padding-inline: 7px; }
+  .workbench-header .header-actions #refresh { width: 32px; }
+}

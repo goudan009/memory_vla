@@ -1,8 +1,28 @@
+import os
+import subprocess
 import sys
 from pathlib import Path
 import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'evaluation/scripts'))
 from workbench_annotations import AnnotationStore, episode_keys
+from workbench.artifacts.annotations import AnnotationStore as CanonicalAnnotationStore
+
+
+def test_legacy_store_import_is_the_canonical_workbench_implementation():
+    assert AnnotationStore is CanonicalAnnotationStore
+
+
+def test_legacy_import_shims_work_with_only_the_old_pythonpath(tmp_path):
+    repository = Path(__file__).resolve().parents[1]
+    environment = os.environ.copy()
+    environment['PYTHONPATH'] = str(repository / 'evaluation/scripts')
+    subprocess.run(
+        [sys.executable, '-c',
+         'from checkpoint_notes import CheckpointNotes; '
+         'from workbench_annotations import AnnotationStore; '
+         'from workbench.artifacts.annotations import AnnotationStore as Canonical; '
+         'assert AnnotationStore is Canonical; assert CheckpointNotes.__name__ == "CheckpointNotes"'],
+        cwd=tmp_path, env=environment, check=True, capture_output=True, text=True)
 
 def test_isolation_persistence_and_clear(tmp_path):
     path = tmp_path/'notes.json'

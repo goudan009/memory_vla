@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资源管理 · 4090 工作台</title>
+<meta name="theme-color" content="#f7f6f3">
+<meta name="apple-mobile-web-app-title" content="4090 工作台">
+<link rel="manifest" href="/workbench.webmanifest">
+<link rel="icon" href="/workbench-icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/workbench-icon-192.png">
+<script>if(window.top===window.self) location.replace('/?page=registry');</script>
+<style>
+  :root{
+    --card:var(--wb-surface); --line:var(--wb-border); --ink:var(--wb-ink); --muted:var(--wb-secondary);
+    --green:var(--wb-accent); --soft:var(--wb-selected); --accent:var(--wb-accent); --accent-soft:var(--wb-selected);
+    --warn:var(--wb-warning); --warnbg:var(--wb-warning-soft); --bad:var(--wb-danger); --badbg:var(--wb-danger-soft);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--ink);
+       font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  a{color:var(--accent);text-decoration:none}
+  header{background:var(--wb-surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--wb-radius-panel);padding:12px 16px;
+         display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.4px}
+  .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  nav.tabs[hidden]{display:none!important}
+  nav.tabs{display:flex;gap:5px;overflow-x:auto;padding:0 0 8px;margin:16px 0 12px;border-bottom:1px solid var(--line)}
+  nav.tabs button{border:1px solid transparent;background:transparent;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--muted);border-radius:var(--wb-radius-control);white-space:nowrap}
+  nav.tabs button[data-v="exp"]{margin-left:auto;font-size:12px}
+  nav.tabs button[aria-selected="true"]{color:var(--accent);background:var(--accent-soft);border-color:var(--wb-selected-border);font-weight:650}
+  main{padding:0 0 4px}
+  button,select,input{font:inherit;border:1px solid var(--line);background:var(--wb-surface);color:var(--ink);
+        border-radius:var(--wb-radius-control);padding:6px 11px;cursor:pointer}
+  button:hover{background:var(--accent-soft);border-color:var(--wb-selected-border)}
+  :focus-visible{outline:2px solid var(--wb-accent);outline-offset:2px}
+  button:disabled{opacity:.65;cursor:wait}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--wb-surface)}
+  #rescan{background:var(--wb-surface);color:var(--wb-ink);border-color:var(--wb-border);white-space:nowrap}
+  .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .hint{color:var(--muted);font-size:12px}
+  table{width:100%;border-collapse:collapse;background:var(--wb-surface);border:1px solid var(--line);border-radius:var(--wb-radius-control);overflow:hidden}
+  th,td{padding:8px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+  th{background:var(--wb-subtle);font-weight:600;color:var(--muted);font-size:11.5px;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  .mono{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+  .empty{text-align:center;color:var(--muted);padding:36px}
+  .ledger-workspace{display:grid;grid-template-columns:minmax(220px,26%) minmax(0,1fr);gap:14px;align-items:start}
+  .ledger-list,.ledger-detail{background:var(--wb-surface);border:1px solid var(--line);border-radius:var(--wb-radius-panel);min-width:0}
+  .ledger-list{overflow:hidden}
+  .record-select{border:0;padding:0;background:transparent;color:var(--accent);font-weight:650;text-align:left;overflow-wrap:anywhere}
+  .record-context{display:block;margin-top:3px;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+  .ledger-list-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+  .ledger-list-head strong{font-size:13px}.ledger-list-head span{font-size:11px;color:var(--muted)}
+  .table-wrap{overflow:auto}.ledger-table{border:0;border-radius:0}.ledger-table th,.ledger-table td{padding:8px 10px;font-size:12px}
+  .ledger-filter{display:grid;grid-template-columns:minmax(200px,2fr) repeat(5,minmax(90px,1fr)) auto;gap:8px;align-items:center;margin:10px 0 12px;padding:10px;background:var(--wb-surface);border:1px solid var(--line);border-radius:var(--wb-radius-panel)}
+  .ledger-filter :is(input,select){min-width:0;width:100%;background:var(--wb-subtle)}.ledger-filter input{cursor:text}
+  .ledger-detail{padding:16px}.ledger-detail h3{font-size:16px;margin:0 0 4px;overflow-wrap:anywhere}.ledger-detail .detail-run{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-bottom:12px}
+  .detail-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .detail-heading button{font-size:12px;color:var(--accent)}
+  .detail-kicker{color:var(--accent);font-size:11px;font-weight:650;margin-bottom:5px}
+  .detail-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);margin:12px 0}.detail-metric{padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.detail-metric span{display:block;color:var(--muted);font-size:10px}.detail-metric strong{font-size:13px;font-variant-numeric:tabular-nums}
+  .detail-meta{display:grid;gap:9px;margin:12px 0}.detail-meta dt{color:var(--muted);font-size:10px}.detail-meta dd{margin:1px 0 0;font-size:11px;overflow-wrap:anywhere}.detail-actions{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);padding-top:12px}.detail-actions button,.detail-actions a{font-size:11px;padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--wb-surface);color:var(--ink)}
+  .secondary-filter{display:flex;flex-wrap:wrap}.secondary-filter input{flex:1 1 220px}.secondary-filter select{width:auto;max-width:100%}
+  .ledger-picker{max-height:480px;overflow:auto;padding:6px}
+  .ledger-picker button,.ledger-picker summary{width:100%;padding:6px 9px;border:1px solid transparent;border-radius:var(--wb-radius-control);text-align:left;overflow-wrap:anywhere}
+  .ledger-picker button{display:block}
+  .ledger-picker button[aria-current="true"]{background:var(--accent-soft);border-color:var(--wb-selected-border);color:var(--accent)}
+  .ledger-picker .compare-task{color:var(--accent);font-weight:650;font-size:12px}
+  .ledger-picker summary{cursor:pointer;font-weight:650;font-size:12px}
+  .ledger-picker summary:hover{background:var(--accent-soft)}
+  .tree-children{margin-left:6px;padding-left:6px;border-left:1px solid var(--line)}
+  .task-comparison .table-wrap{max-height:480px}
+  .task-comparison .ledger-table{min-width:0;table-layout:fixed;overflow:visible}
+  .task-comparison .ledger-table th{position:sticky;top:0;background:var(--wb-subtle);white-space:normal}
+  .task-comparison .ledger-table :is(th,td){padding:8px 6px}.task-comparison .ledger-table th:first-child{width:44%}
+  .resource-search-note{margin:0;padding:6px 14px;border-bottom:1px solid var(--line)}
+  #resource-detail .mono{padding:8px;background:var(--wb-subtle);border-radius:var(--wb-radius-control);font-size:12px}
+  #resource-detail .danger{color:var(--bad);border-color:var(--wb-danger-border)}
+  #resource-detail ul{margin:6px 0 0;padding-left:18px;overflow-wrap:anywhere}
+  dialog{width:min(480px,calc(100vw - 28px));border:1px solid var(--line);border-radius:var(--wb-radius-control);padding:0;color:var(--ink);box-shadow:0 18px 60px #19283b33}
+  dialog::backdrop{background:#19283b66}.dialog-head{padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600}
+  .dialog-body{padding:16px 18px;display:grid;gap:12px}.dialog-body label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+  .dialog-body input,.dialog-body textarea{width:100%;cursor:text}.dialog-body textarea{min-height:100px;resize:vertical}
+  .dialog-actions{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+  .status-pill{display:inline-flex;border-radius:4px;padding:2px 6px;background:var(--wb-hover);color:var(--muted);font-size:10px;white-space:nowrap}
+  .status-pill.complete{background:var(--soft);color:var(--green)}.status-pill.failed{background:var(--badbg);color:var(--bad)}
+  .status-pill.running{background:var(--warnbg);color:var(--warn)}
+  @media(max-width:960px){.ledger-filter{grid-template-columns:repeat(3,minmax(0,1fr))}.ledger-filter input{grid-column:1/-1}}
+  @media(max-width:700px){header{padding:14px 16px}.ledger-workspace{grid-template-columns:minmax(0,1fr)}.ledger-picker{max-height:240px}}
+  header>*,.detail-heading>*,.detail-metric,.ledger-list-head>*,.acts>*{min-width:0}
+  header,.hint,.mono,.detail-metric,.ledger-list-head,.ledger-detail td{overflow-wrap:anywhere}
+  .detail-heading{flex-wrap:wrap}.detail-heading h3{flex:1 1 180px}
+  .status-pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .dialog-body label,.dialog-body input,.dialog-body textarea{min-width:0}
+  @media(max-width:540px){
+    h1{font-size:21px}.ledger-detail{padding:14px}
+    .ledger-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .task-comparison .ledger-table{min-width:420px}
+  }
+  .hidden{display:none!important}
+  .storage-toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:16px 0 10px}
+  .storage-toolbar p{margin:3px 0 0}.storage-toolbar>*,.storage-actions>*{min-width:0}
+  .storage-toolbar label{display:flex;align-items:center;gap:8px;font-size:12px;min-width:0}
+  .storage-toolbar select{min-width:0;max-width:100%}
+  .storage-capacity{border:1px solid var(--line);border-radius:var(--wb-radius-panel);background:var(--wb-subtle);margin-bottom:14px;min-width:0}
+  .storage-capacity>summary{cursor:pointer;padding:10px 14px;font-size:12px;overflow-wrap:anywhere}
+  .storage-capacity .storage-disks{padding:0 12px 12px;margin:0}
+  .storage-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;border-bottom:1px solid var(--line)}
+  .storage-filters input{grid-column:1/-1;cursor:text}
+  .storage-filters :is(input,select){min-width:0;width:100%;font-size:12px;padding:7px}
+  .resource-info{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .resource-info>summary{cursor:pointer;font-size:12px;color:var(--muted)}
+  .resource-info .detail-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .resource-info .resource-full-path{grid-column:1/-1}
+  .storage-disks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;margin-bottom:14px}
+  .storage-disks>.storage-host-disks{display:contents}
+  .storage-disk{border:1px solid var(--line);border-radius:var(--wb-radius-panel);padding:12px 14px;background:var(--wb-surface);min-width:0;overflow-wrap:anywhere}
+  .storage-disk strong{display:block;font-size:12px}.storage-disk progress{width:100%;height:8px;accent-color:var(--accent);margin:8px 0 4px}
+  .storage-disk .hint{font-size:11px}.storage-disk.stale{background:var(--wb-warning-soft)}
+  .storage-browser{margin-top:12px;min-width:0}
+  .storage-actions,.storage-breadcrumbs{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .storage-actions button,.storage-breadcrumbs button{font-size:11px;padding:5px 8px;max-width:100%;overflow-wrap:anywhere}
+  .storage-breadcrumbs button{border:0;background:var(--accent-soft);text-align:left}
+  .storage-path{font-size:11px;color:var(--muted);overflow-wrap:anywhere;margin:8px 0}
+  .storage-search{width:100%;min-width:0;margin-bottom:8px;cursor:text}
+  .storage-entries{border:1px solid var(--line);border-radius:var(--wb-radius-control);max-height:480px;overflow:auto}
+  .storage-entry{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid var(--line)}
+  .storage-entry:last-child{border-bottom:0}.storage-entry>button:first-child{min-width:0;border:0;background:transparent;text-align:left;padding:0;overflow-wrap:anywhere;color:var(--accent)}
+  .storage-entry small{display:block;font-size:10px;color:var(--muted)}.storage-entry .storage-size{font-size:11px;color:var(--muted);white-space:nowrap}
+  .storage-entry .storage-delete{font-size:11px;padding:4px 6px;color:var(--bad)}
+  .storage-menu{min-width:0;font-size:11px}
+  .storage-menu>summary{cursor:pointer;color:var(--muted);padding:5px 8px;border:1px solid var(--line);border-radius:var(--wb-radius-control);list-style:none}
+  .storage-menu[open]>summary{margin-bottom:6px;background:var(--accent-soft)}
+  .storage-menu button{display:block;margin:4px 0;max-width:100%;white-space:normal}
+  .storage-entry .storage-menu>summary{font-size:16px;line-height:1;padding:4px 8px}
+  #resource-detail .storage-browser>.hint{margin-bottom:10px}
+  .storage-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto;padding:12px;background:var(--wb-subtle);border-radius:var(--wb-radius-control);font:12px/1.7 ui-monospace,monospace}
+  .storage-feedback{overflow-wrap:anywhere;white-space:pre-wrap}.storage-feedback:empty{display:none}
+  #storage-dialog label{min-width:0}#storage-dialog select{width:100%;min-width:0}#storage-dialog-path{overflow-wrap:anywhere}
+  #storage-dialog-error{color:var(--bad);overflow-wrap:anywhere}
+  @media(max-width:540px){.storage-entry{gap:6px;padding:8px}.storage-entry .storage-size{font-size:10px}}
+  #storage-disk-panel[hidden],#resource-download-panel[hidden],#storage-register[hidden],#resource-download-register[hidden]{display:none!important}#storage-disk-panel>summary,#resource-download-panel>summary{display:none}#storage-disk-panel{padding-top:12px}#resource-download-register{margin-top:10px}.download-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.download-controls select{flex:1 1 200px;min-width:0;max-width:100%}.download-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:10px 0}.download-summary>div{min-width:0;padding:9px;border:1px solid var(--line,var(--wb-border));border-radius:var(--wb-radius-control)}.download-summary strong,.download-summary small{display:block;overflow-wrap:anywhere}.download-summary small{color:var(--wb-muted);margin-bottom:4px}.download-raw{margin-top:10px}.download-raw pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}.download-raw summary{cursor:pointer}#resource-download-progress{width:100%}.download-summary[hidden],.download-raw[hidden]{display:none!important}
+
+  :root{--card:var(--wb-surface);--line:var(--wb-border);--ink:var(--wb-ink);--muted:var(--wb-muted);--green:var(--wb-accent);--soft:var(--wb-selected);--accent:var(--wb-accent);--accent-soft:var(--wb-selected);--warn:var(--wb-warning);--bad:var(--wb-danger)}
+  body{font:14px/1.55 system-ui,-apple-system,"Segoe UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+  header{border:0;border-radius:0;background:transparent;padding:0 0 10px;min-height:42px;gap:8px}
+  h1{font-size:19px;letter-spacing:0}
+  .sub{font-size:11px;margin-top:2px}
+  #rescan{border-color:var(--line);border-radius:var(--wb-radius-control);padding:7px 11px;color:var(--ink)}
+  nav.tabs{margin:0 0 14px;padding:0;gap:5px;background:var(--wb-surface);border:1px solid var(--line);border-radius:var(--wb-radius-control);overflow-x:auto;min-height:44px;align-items:center}
+  nav.tabs button{padding:9px 14px;border:0;border-bottom:2px solid transparent;border-radius:0;line-height:1.5}
+  nav.tabs button[aria-selected=true]{background:transparent;border-color:var(--accent);color:var(--accent)}
+  nav.tabs button[data-v=exp]{margin-right:8px}
+  .storage-toolbar{margin:0 0 12px;min-height:38px}
+  .storage-toolbar>div:first-child{font-size:14px}
+  .storage-toolbar label{gap:8px}
+  .storage-toolbar select{min-width:120px}
+  button,select,input{min-height:34px;border-radius:var(--wb-radius-control);padding:6px 10px}
+  .ledger-workspace{grid-template-columns:clamp(240px,26%,340px) minmax(0,1fr);gap:16px}
+  .ledger-list,.ledger-detail{border-radius:var(--wb-radius-panel)}
+  .ledger-list-head{padding:14px 15px;min-height:48px}
+  .ledger-picker{padding:8px;max-height:600px}
+  .ledger-picker summary{background:var(--wb-hover);border-radius:5px;padding:8px 9px}
+  .ledger-picker .tree-children{margin-left:5px;padding-left:7px}
+  .ledger-picker button{padding:9px 8px;border-radius:5px;font-size:12px}
+  .ledger-picker button[aria-current=true]{border-color:var(--wb-selected-border);box-shadow:inset 2px 0 var(--accent)}
+  .record-context{font-size:11px}
+  .storage-filters{padding:10px 12px;gap:6px}
+  .ledger-detail{padding:18px}
+  .ledger-detail h3{font-size:17px}
+  .detail-kicker{color:var(--muted);font-weight:500}
+  .storage-browser{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .storage-actions,.storage-breadcrumbs{margin:8px 0;gap:6px}
+  .storage-actions button,.storage-breadcrumbs button{font-size:12px;min-height:31px}
+  .storage-breadcrumbs button{background:var(--wb-hover)}
+  .storage-path{padding:7px 9px;background:var(--wb-subtle);border-radius:5px;font-size:11px}
+  .storage-search{height:36px;font-size:13px}
+  .storage-entries{border-radius:var(--wb-radius-control);max-height:520px}
+  .storage-entry{padding:10px 12px;gap:12px}
+  .storage-entry>button:first-child{min-height:32px;font-size:13px;color:var(--ink)}
+  .storage-entry small{font-size:11px;color:var(--muted)}
+  .storage-entry .storage-size{font-variant-numeric:tabular-nums}
+  .storage-entry:nth-child(even){background:var(--wb-subtle)}
+  .storage-entry:hover{background:var(--wb-hover)}
+  .storage-menu>summary{background:var(--wb-surface)}
+  .storage-capacity{background:var(--wb-surface);border-radius:var(--wb-radius-panel)}
+  #resource-download-panel>div{padding:20px!important}
+  .download-controls{padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .download-controls select{height:38px;background:var(--wb-surface);max-width:100%;flex:1 1 250px}
+  .download-controls button{height:38px;min-width:68px}
+  .download-summary{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:14px 0}
+  .download-summary>div{background:var(--wb-subtle);padding:12px 14px;border:0;border-radius:var(--wb-radius-control)}
+  .download-summary strong{font-size:18px;font-variant-numeric:tabular-nums;line-height:1.4}
+  .download-summary small{font-size:12px}
+  .download-raw{border-top:1px solid var(--line);padding-top:10px}
+  .storage-disks{gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+  .storage-disk{padding:16px;border-radius:var(--wb-radius-control)}
+  .storage-disk strong{font-size:14px}
+  .storage-disk progress{height:9px;margin:12px 0 8px}
+  .ledger-filter{margin-top:0}
+  .task-comparison .ledger-table th{background:var(--wb-background)}
+  @media(max-width:850px){.ledger-workspace{grid-template-columns:220px minmax(0,1fr)}}
+  @media(max-width:700px){.ledger-workspace{grid-template-columns:1fr;gap:12px}.ledger-picker{max-height:240px}.ledger-detail{padding:14px}.storage-toolbar{gap:8px}.storage-toolbar select{min-width:0}nav.tabs button{padding-inline:10px;font-size:12px}.storage-toolbar label{font-size:11px}.storage-toolbar .acts{gap:6px}.download-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:540px){h1{font-size:17px}.storage-entry{padding:9px 8px;gap:6px}.storage-entry>button:first-child{font-size:12px}.storage-entry small{font-size:10px}.download-controls select{flex-basis:100%}.download-controls button{flex:1;min-width:0}.download-summary>div{padding:10px}.download-summary strong{font-size:16px}#resource-download-panel>div{padding:14px!important}.storage-toolbar .acts{width:100%;justify-content:space-between}}
+
+  :root{--ink:var(--wb-ink);--muted:var(--wb-muted);--line:var(--wb-border);--green:var(--wb-accent);--accent:var(--wb-accent);--accent-soft:var(--wb-selected);--soft:var(--wb-selected)}
+  header h1{font-size:23px}
+  nav.tabs{padding:5px;gap:5px}
+  nav.tabs button{border:1px solid transparent;border-radius:var(--wb-radius-control);padding:8px 12px}
+  nav.tabs button[aria-selected=true]{background:var(--accent);color:var(--wb-surface);border-color:var(--accent);box-shadow:none}
+  .ledger-workspace{grid-template-columns:clamp(248px,20.4%,288px) minmax(0,1fr);gap:16px}
+  .ledger-picker button{border:1px solid transparent}
+  .ledger-picker button[aria-current=true]{background:var(--accent-soft);border-color:var(--wb-selected-border);box-shadow:none;color:var(--accent)}
+  .ledger-picker summary{background:var(--wb-border)}
+  .storage-entry:hover{background:var(--wb-hover)}
+  .status-pill.complete{background:var(--wb-border);color:var(--wb-secondary)}
+  .status-pill.running{background:var(--wb-selected);color:var(--wb-accent)}
+  .download-summary>div{background:var(--wb-subtle)}
+  @media(max-width:850px){.ledger-workspace{grid-template-columns:220px minmax(0,1fr)}}
+  @media(max-width:700px){.ledger-workspace{grid-template-columns:1fr}.ledger-picker{max-height:240px}header h1{font-size:19px}}
+  nav.tabs button[hidden]{display:none!important}
+  .registry-sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  header.registry-header{height:0;min-height:0;padding:0;margin:0;border:0}
+  nav.tabs{margin:0 0 12px;align-items:center}
+  nav.tabs .registry-rescan{margin-left:auto;border:1px solid var(--line);background:var(--wb-surface);color:var(--muted);border-radius:var(--wb-radius-control);font-size:12px}
+  .storage-toolbar{justify-content:flex-end;min-height:0;margin:0 0 10px}
+  .storage-toolbar>div.acts{margin-left:auto}
+  .storage-toolbar .acts button{font-size:12px}
+  @media(max-width:540px){nav.tabs{gap:3px}nav.tabs button{padding:7px 8px;font-size:11px}nav.tabs .registry-rescan{padding:6px 8px;font-size:11px}}
+/* Embedded registry: one central content column, no second directory hierarchy. */
+body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(--wb-accent);--accent-soft:var(--wb-selected);--line:var(--wb-border);background:var(--wb-surface);font-size:13px}
+.registry-embedded .registry-header{display:none!important}
+.registry-embedded main{padding:12px 14px!important}
+.registry-embedded #resource-toolbar{margin:0 0 12px;justify-content:flex-start}
+.registry-embedded #resource-toolbar .acts{margin:0;justify-content:flex-start;width:100%;gap:8px}
+.registry-embedded #resource-toolbar label{font-size:12px}
+.registry-embedded #resource-file-workspace{display:flex;flex-direction:column;gap:14px}
+.registry-embedded #resource-file-workspace.hidden{display:none!important}
+.registry-embedded .ledger-list,.registry-embedded .ledger-detail{width:100%;border:0;box-shadow:none;padding:0;border-radius:0}
+.registry-embedded .ledger-list-head{display:flex;justify-content:flex-start;gap:8px;padding:0 0 8px;min-height:0;border:0}
+.registry-embedded .ledger-list-head strong{font-size:13px}
+.registry-embedded .storage-filters{display:flex;gap:8px;align-items:center;padding:0 0 10px;border:0}
+.registry-embedded .storage-filters input{flex:1;min-width:90px}
+.registry-embedded #res-kind{display:none}
+.registry-embedded #res-state{width:auto;max-width:120px}
+.registry-embedded #res-rows{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:var(--wb-radius-control);padding:0}
+.registry-embedded .embedded-resource-row{display:grid;grid-template-columns:minmax(0,1fr) 66px 67px 16px;gap:8px;align-items:center;text-align:left;width:100%;background:var(--wb-surface);border:0;border-bottom:1px solid var(--wb-border);border-radius:0;padding:9px 11px;font-size:12px;color:var(--muted)}
+.registry-embedded .embedded-resource-row:last-child{border-bottom:0}
+.registry-embedded .embedded-resource-row .resource-name{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+.registry-embedded .embedded-resource-row[aria-current=true]{background:var(--wb-selected);box-shadow:inset 3px 0 var(--wb-accent)}
+.registry-embedded .embedded-resource-row[aria-current=true] .resource-name{color:var(--wb-accent)}
+.registry-embedded .resource-arrow{font-size:16px}
+.registry-embedded #resource-detail{padding:13px 0 0;border-top:1px solid var(--line)}
+.registry-embedded #resource-detail .detail-kicker{display:none}
+.registry-embedded #resource-detail h3{font-size:14px;line-height:1.5;margin:0 0 8px}
+.registry-embedded .storage-browser{margin-top:0;border:0;padding-top:0}
+.registry-embedded .storage-browser>.storage-path{font-size:11px;word-break:break-all}
+.registry-embedded .resource-info{margin:12px 0 0}
+.registry-embedded .storage-capacity{border:0;box-shadow:none}
+.registry-embedded .storage-disk{border:1px solid var(--line);border-radius:var(--wb-radius-control);background:var(--wb-surface)}
+.registry-embedded .storage-disk.stale{background:var(--wb-subtle)}
+.registry-embedded .storage-disk progress{accent-color:var(--wb-accent)}
+.registry-embedded .download-controls{gap:8px}
+.registry-embedded .resource-search-note{display:none}
+.registry-embedded .storage-entry{min-width:0}
+.registry-embedded .storage-menu summary{color:var(--muted)}
+.registry-embedded #res-message:empty{display:none}
+@media(max-width:450px){.registry-embedded .embedded-resource-row{grid-template-columns:minmax(0,1fr) 48px 53px 10px;gap:5px;padding:8px;font-size:11px}}
+
+/* Resource list: plain text, one level of grouping, no folder cards or glyphs. */
+#res-rows{padding:5px 9px 10px}
+.resource-host-group+.resource-host-group{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.resource-host-title{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;font-weight:600;padding:5px 6px}
+.resource-host-title small{font-size:11px;font-weight:400}
+#res-rows .resource-text-row{display:block;width:100%;background:transparent;border:1px solid transparent;border-radius:5px;text-align:left;padding:6px 8px;margin:1px 0;color:var(--ink)}
+#res-rows .resource-text-row:hover{background:var(--wb-subtle)}
+#res-rows .resource-text-row[aria-current=true]{background:var(--accent-soft);border-color:var(--wb-selected-border);box-shadow:none;color:var(--accent)}
+.resource-text-name{display:block;font-size:12px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.resource-text-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;line-height:1.5;margin-top:2px}
+.storage-entries{border-radius:var(--wb-radius-control)}
+.storage-entry{padding:6px 10px;gap:8px;grid-template-columns:minmax(0,1fr) 88px 32px}
+.storage-entry:nth-child(even){background:var(--wb-surface)}
+.storage-entry>button:first-child{display:block;min-height:28px;line-height:1.4;width:100%;overflow:hidden;color:var(--ink)}
+.storage-entry .storage-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.storage-entry[data-kind=directory] .storage-name{font-weight:600}
+.storage-entry .storage-size{text-align:right}
+.storage-entry .storage-menu>summary{text-align:center}
+.storage-entry small{font-size:10px;margin-top:2px}
+.storage-breadcrumbs button{background:transparent;padding:4px 3px;min-height:24px;color:var(--accent)}
+.storage-breadcrumbs button:hover{background:var(--wb-subtle)}
+@media(max-width:540px){.storage-entry{grid-template-columns:minmax(0,1fr) 66px 27px;padding:6px 7px;gap:5px}.storage-entry .storage-menu>summary{padding:4px}}
+</style>
+<link rel="stylesheet" href="/workbench_theme.css?ui=1">
+</head>
+<body>
+<header class="registry-header"><h1 class="registry-sr-only">资源管理</h1><div class="sub registry-sr-only" id="sub" role="status">读取中…</div></header>
+
+<nav class="tabs" id="nav" aria-label="实验台账视图">
+  <button data-v="res" aria-selected="true" aria-controls="resource-file-workspace">数据与权重</button>
+  <button data-v="downloads" aria-selected="false" aria-controls="resource-download-panel">下载任务</button>
+  <button data-v="disks" aria-selected="false" aria-controls="storage-disk-panel">磁盘空间</button>
+  <button data-v="exp" aria-selected="false" aria-controls="view-exp" hidden>历史任务对比</button>
+  <button type="button" id="rescan" class="registry-rescan" title="重新扫描资源">↻ 扫描</button>
+</nav>
+
+<main>
+  <section id="view-exp" class="hidden">
+    <div class="ledger-filter" aria-label="筛选实验记录">
+      <input id="ledger-task" type="search" placeholder="搜索任务、运行名、标记或备注…" aria-label="搜索实验记录">
+      <select id="ledger-version" aria-label="版本"><option value="all">全部版本</option></select>
+      <select id="ledger-arm" aria-label="实验组"><option value="all">全部实验组</option></select>
+      <select id="ledger-task-filter" aria-label="任务"><option value="all">全部任务</option></select>
+      <select id="ledger-status" aria-label="运行状态"><option value="all">全部状态</option><option value="complete">已完成</option><option value="running">运行中</option><option value="failed">失败 / 中断</option></select>
+      <select id="ledger-archived" aria-label="归档状态"><option value="active">未归档</option><option value="all">全部记录</option><option value="archived">只看已归档</option></select>
+      <button type="button" id="ledger-clear">清除筛选</button>
+    </div>
+    <div class="ledger-workspace">
+      <nav class="ledger-list" aria-label="实验记录目录"><div class="ledger-list-head"><strong>按任务浏览</strong><span id="ledger-count">0 条</span></div><div id="chains" class="ledger-picker"></div></nav>
+      <section class="ledger-detail task-comparison" id="experiment-detail" tabindex="-1" aria-label="任务对比与运行详情"><div class="empty">正在读取实验记录…</div></section>
+    </div>
+  </section>
+
+  <section id="view-res">
+    <div class="storage-toolbar" id="resource-toolbar"><div class="registry-sr-only"><strong id="resource-toolbar-title">资源文件</strong></div><div class="acts"><label>存放设备<select id="res-host" aria-label="存放位置"><option value="all">所有存放位置</option><option value="4090" selected>4090</option></select></label><button id="storage-register" type="button" class="primary">＋ 登记目录</button></div></div>
+    <details id="storage-disk-panel" class="storage-capacity" hidden><summary>磁盘 · <span id="storage-capacity-summary" role="status">正在查询…</span></summary><div class="acts" style="padding:0 12px 10px"><button id="storage-refresh-disks" type="button">刷新磁盘</button><span id="disk-visible-status" class="hint" role="status"></span></div><div id="storage-disks" class="storage-disks" aria-label="磁盘容量" aria-live="polite"></div></details>
+    <details id="resource-download-panel" class="storage-capacity" hidden>
+      <summary>下载任务</summary>
+      <div style="padding:12px">
+
+        <div class="download-controls"><select id="resource-download-choice" aria-label="下载配方"></select><button type="button" id="resource-download-refresh" title="刷新下载状态">刷新</button><button type="button" id="resource-download-preview">预检</button><button type="button" id="resource-download-start" class="primary" disabled>下载</button></div>
+        <p id="resource-download-message" class="hint" role="status"></p>
+        <div id="resource-download-summary" class="download-summary" hidden></div>
+        <progress id="resource-download-progress" max="1" value="0" hidden></progress>
+        <button type="button" id="resource-download-register" hidden>登记此资源</button>
+        <details id="resource-download-raw" class="download-raw" hidden><summary>路径、环境与完整记录</summary><pre id="resource-download-detail"></pre></details>
+      </div>
+    </details>
+    <div id="res-message" class="hint" role="status"></div>
+    <div class="ledger-workspace" id="resource-file-workspace">
+      <nav class="ledger-list" aria-label="资源目录"><div class="ledger-list-head"><strong>资源目录</strong><span id="res-count"></span></div>
+        <div class="storage-filters">
+          <input id="res-q" type="search" placeholder="搜索资源…" aria-label="搜索资源">
+          <select id="res-kind" aria-label="资源类型">
+            <option value="all">全部资源</option><option value="dataset">数据集</option>
+            <option value="weights">模型权重</option>
+          </select>
+          <select id="res-state" aria-label="资源清单状态"><option value="active">可见资源</option><option value="removed">已移除</option></select>
+        </div>
+        <p id="res-search-note" class="hint resource-search-note" hidden>跨目录搜索</p>
+        <div id="res-rows" class="ledger-picker"></div>
+      </nav>
+      <aside class="ledger-detail" id="resource-detail" tabindex="-1" aria-label="资源详情"></aside>
+    </div>
+  </section>
+</main>
+
+<dialog id="annotation-dialog">
+  <form id="annotation-form">
+    <div class="dialog-head">编辑实验标记</div>
+    <div class="dialog-body"><div class="hint" id="annotation-run"></div>
+      <label>标记<input id="annotation-label" maxlength="48" placeholder="例如：基线、动作修复前、复测"></label>
+      <label>备注<textarea id="annotation-notes" maxlength="500" placeholder="记录这次实验的目的、代码改动或观察"></textarea></label>
+    </div>
+    <div class="dialog-actions"><button type="button" id="annotation-cancel">取消</button><button class="primary" type="submit">保存</button></div>
+  </form>
+</dialog>
+<dialog id="storage-dialog">
+  <form id="storage-form">
+    <div class="dialog-head" id="storage-dialog-title"></div>
+    <div class="dialog-body">
+      <label id="storage-host-field">存放设备<select id="storage-host"></select></label>
+      <label id="storage-kind-field">资源类型<select id="storage-kind"><option value="dataset">数据集</option><option value="weights">模型权重</option></select></label>
+      <label id="storage-path-field">已有目录的绝对路径<input id="storage-path" placeholder="例如 /data/datasets/my_dataset"></label>
+      <label id="storage-name-field">名称<input id="storage-name" maxlength="200"></label>
+      <div id="storage-dialog-path" class="hint"></div><div id="storage-dialog-error" role="alert"></div>
+    </div>
+    <div class="dialog-actions"><button id="storage-dialog-cancel" type="button">取消</button><button id="storage-dialog-submit" type="submit" class="primary">保存</button></div>
+  </form>
+</dialog>
+
+<script>
+const registryParams=new URLSearchParams(location.search);
+const compareOnly = registryParams.get("mode")==="compare";
+const embeddedRegistry=registryParams.get('embedded')==='1'&&window.parent!==window;
+const embeddedSection=embeddedRegistry&&['datasets','weights','downloads','disks'].includes(registryParams.get('section'))?registryParams.get('section'):'datasets';
+let D = null, A = {}, VIEW = compareOnly ? "exp" : embeddedRegistry&&['downloads','disks'].includes(embeddedSection)?embeddedSection:"res", editingKey = null;
+if(embeddedRegistry){
+ document.body.classList.add('registry-embedded');
+ document.getElementById('nav').hidden=true;
+ document.getElementById('res-host').value='all';
+ document.getElementById('res-kind').value=embeddedSection==='weights'?'weights':'dataset';
+}
+if(compareOnly){document.getElementById("nav").hidden=true;document.querySelector("header h1").textContent="多次评估对比";document.getElementById("view-exp").classList.remove("hidden");document.getElementById("view-res").classList.add("hidden");}
+let selectedExperiment = null, selectedTask = null, experimentsByTask = new Map(), visibleExperiments = [];
+let resourceRows = [], selectedResource, resourceDetailStamp;
+const KIND_LABEL = {all:"全部", weights:"模型权重", dataset:"数据集"};
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function num(n,d=2){return (+n||0).toFixed(d);}
+function sizeTxt(g){ g=+g||0; return g>=1 ? num(g,1)+"G" : Math.round(g*1024)+"M"; }
+function openLedgerDialog(dialog){
+  dialog.style.top='16px';dialog.style.bottom='auto';dialog.style.marginBlock='0';
+  dialog.style.maxHeight=Math.max(160,window.parent.innerHeight-32)+'px';
+  dialog.showModal();
+  window.frameElement?.scrollIntoView({block:'start'});
+}
+function statusText(s){return ({complete:"完成",completed:"完成",running:"运行中",starting:"启动中",failed:"失败",interrupted:"中断",stopped:"已停止"})[s]||s||"未知";}
+function statusClass(s){return ["complete","completed"].includes(s)?"complete":["failed","interrupted"].includes(s)?"failed":s==="running"||s==="starting"?"running":"";}
+function metric(value,digits=1,suffix=""){return value==null?"—":`${num(value,digits)}${suffix}`;}
+function openBranches(path, expanded){
+  path.forEach((name,index)=>expanded.add(JSON.stringify(path.slice(0,index+1))));
+}
+function renderDirectory(rows, pathFor, renderItem, expanded, renderFolderIntro=()=> ''){
+  const root={folders:new Map(),items:[]};
+  for(const row of rows){
+    let branch=root;
+    for(const name of pathFor(row)){
+      if(!branch.folders.has(name))branch.folders.set(name,{folders:new Map(),items:[]});
+      branch=branch.folders.get(name);
+    }
+    branch.items.push(row);
+  }
+  function renderBranch(branch,path){
+    const folders=[...branch.folders].sort(([left],[right])=>left.localeCompare(right,'zh-CN',{numeric:true}));
+    return folders.map(([name,child])=>{
+      const childPath=[...path,name];
+      const key=JSON.stringify(childPath);
+      return `<details data-directory="${esc(key)}"${expanded.has(key)?' open':''}>
+        <summary>${esc(name)}</summary><div class="tree-children">${renderFolderIntro(childPath)}${renderBranch(child,childPath)}</div>
+      </details>`;
+    }).join('')+branch.items.map(renderItem).join('');
+  }
+  return renderBranch(root,[]);
+}
+const expandedExperiments=new Set(), expandedResources=new Set();
+for(const [id,expanded] of [['chains',expandedExperiments],['res-rows',expandedResources]]){
+  document.getElementById(id).addEventListener('toggle',event=>{
+    const folder=event.target;
+    if(!folder.dataset.directory)return;
+    if(folder.open)expanded.add(folder.dataset.directory);
+    else expanded.delete(folder.dataset.directory);
+  },true);
+}
+function evalRows(){
+  const items=(D.items||[]).filter(i=>i.kind==='eval');
+  return (D.experiments||[]).flatMap(c=>(c.evals||[]).map(e=>{
+    const item=items.find(i=>i.version===c.version&&i.group===c.arm&&String(i.task)===String(c.task)&&i.name===e.name)||{};
+    return {...e,...item,version:c.version,arm:c.arm,task:c.task,task_name:c.task_name,train:c.train,
+      recordKey:item.id||`${c.version}|${c.arm}|${c.task}|${e.name}`};
+  }));
+}
+
+function showTaskComparison(){
+  const detail=document.getElementById('experiment-detail');
+  const rows=experimentsByTask.get(selectedTask);
+  if(!rows){detail.innerHTML='<div class="empty">没有符合筛选条件的实验记录。</div>';return;}
+  const comparison=rows.map(row=>`<tr><td>
+    <button type="button" class="record-select" data-compare-record="${esc(row.recordKey)}">${esc(row.name)}</button>
+    <span class="record-context">${esc(row.version)} / ${esc(row.arm)} · ${esc(statusText(row.status))}${A[row.id]?.label?` · ${esc(A[row.id].label)}`:''}</span></td>
+    <td>${metric(row.success_rate==null?null:row.success_rate*100,1,'%')}</td><td>${metric(row.mean_q_score,3)}</td>
+    <td>${metric(row.mean_progress,1,'%')}</td></tr>`).join('');
+  detail.innerHTML=`<div class="detail-kicker">任务对比</div><h3>${esc(selectedTask)}</h3>
+    <p class="hint">${rows.length} 次评估 · 正式对比须使用相同评估协议、实例和种子。</p>
+    <div class="table-wrap"><table class="ledger-table"><thead><tr><th>运行 / 版本</th><th>成功率</th><th>Q Score</th><th>任务进度</th></tr></thead><tbody>${comparison}</tbody></table></div>`;
+}
+
+function renderExperimentDetail(row){
+  const detail=document.getElementById('experiment-detail');
+  if(!row){detail.innerHTML='<div class="empty">选择一条实验记录查看详情</div>';return;}
+  const annotation=A[row.id]||{}, path=row.path||'未记录', trainPath=row.train?.path||'未登记训练路径';
+  const archiveAction=annotation.hidden?`<button type="button" data-detail-restore="${esc(row.id)}">恢复台账记录</button>`:`<button type="button" data-detail-archive="${esc(row.id)}">归档台账记录</button>`;
+  detail.innerHTML=`<div class="detail-heading"><div class="detail-kicker">运行详情</div><button type="button" data-back-to-task>返回任务对比</button></div>
+    <h3>${esc(experimentTaskLabel(row))}</h3><div class="detail-run">${esc(row.name||'未命名运行')}</div>
+    <span class="status-pill ${statusClass(row.status)}">${esc(statusText(row.status))}</span>
+    <div class="detail-metrics"><div class="detail-metric"><span>Q Score</span><strong>${metric(row.mean_q_score,3)}</strong></div><div class="detail-metric"><span>成功率</span><strong>${metric(row.success_rate==null?null:row.success_rate*100,1,'%')}</strong></div><div class="detail-metric"><span>任务进度</span><strong>${metric(row.mean_progress,1,'%')}</strong></div><div class="detail-metric"><span>计划回合</span><strong>${esc(row.episodes??'—')}</strong></div></div>
+    <dl class="detail-meta"><div><dt>版本 / 实验组</dt><dd>${esc(row.version)} / ${esc(row.arm)}</dd></div><div><dt>更新时间</dt><dd>${esc(row.updated||'—')}</dd></div><div><dt>评估目录</dt><dd class="mono">${esc(path)}</dd></div><div><dt>训练来源</dt><dd class="mono">${esc(trainPath)}</dd></div><div><dt>标记与备注</dt><dd>${esc(annotation.label||'未标记')}${annotation.notes?` · ${esc(annotation.notes)}`:''}</dd></div></dl>
+    <div class="detail-actions"><button type="button" data-open-results="${esc(row.id?.startsWith('eval:')?row.id.slice(5):'')}">打开评估结果</button>${row.id?`<button type="button" data-detail-edit="${esc(row.id)}" data-name="${esc(row.name)}">编辑标记</button>${archiveAction}`:''}</div>`;
+}
+function experimentTaskLabel(row){
+  return `Task ${row.task}${row.task_name?` · ${row.task_name.replaceAll('_',' ')}`:''}`;
+}
+function experimentDirectories(row){
+  return [experimentTaskLabel(row), row.version, row.arm];
+}
+function renderExp(){
+  if(!D)return;
+  const version=document.getElementById('ledger-version').value, arm=document.getElementById('ledger-arm').value, task=document.getElementById('ledger-task-filter').value, status=document.getElementById('ledger-status').value;
+  const q=document.getElementById('ledger-task').value.trim().toLowerCase(), archived=document.getElementById('ledger-archived').value;
+  const rows=evalRows().filter(row=>{
+    const annotation=A[row.id]||{}, text=`${row.name} ${row.version} ${row.arm} ${experimentTaskLabel(row)} ${row.task_name||''} ${annotation.label||''} ${annotation.notes||''}`.toLowerCase();
+    const statusMatch=status==='all'||statusClass(row.status)===status;
+    const archivedMatch=archived==='all'||(archived==='archived'?annotation.hidden:!annotation.hidden);
+    return (version==='all'||row.version===version)&&(arm==='all'||row.arm===arm)&&(task==='all'||String(row.task)===task)&&statusMatch&&(!q||text.includes(q))&&archivedMatch;
+  }).sort((a,b)=>String(b.updated||'').localeCompare(String(a.updated||'')));
+  visibleExperiments=rows;
+  experimentsByTask=new Map();
+  for(const row of rows){
+    const taskLabel=experimentTaskLabel(row);
+    if(!experimentsByTask.has(taskLabel))experimentsByTask.set(taskLabel,[]);
+    experimentsByTask.get(taskLabel).push(row);
+  }
+  document.getElementById('ledger-count').textContent=`${rows.length} 条`;
+  const selected=rows.find(row=>row.recordKey===selectedExperiment);
+  selectedExperiment=selected?.recordKey||null;
+  if(selected)selectedTask=experimentTaskLabel(selected);
+  if(!experimentsByTask.has(selectedTask))selectedTask=experimentsByTask.keys().next().value;
+  if(selectedTask)openBranches(selected?experimentDirectories(selected):[selectedTask],expandedExperiments);
+  const renderTaskAction=path=>{
+    if(path.length!==1)return '';
+    const [taskLabel]=path;
+    return `<button type="button" class="compare-task" data-compare-task="${esc(taskLabel)}" aria-current="${!selectedExperiment&&taskLabel===selectedTask}">任务对比 · ${experimentsByTask.get(taskLabel).length} 次评估</button>`;
+  };
+  const renderItem=row=>`<button type="button" class="record-select" data-experiment="${esc(row.recordKey)}" aria-current="${row.recordKey===selectedExperiment}">
+    <span class="record-name">${esc(row.name)}</span><span class="record-context">${esc(statusText(row.status))} · 任务进度 ${metric(row.mean_progress,1,'%')}</span>
+  </button>`;
+  document.getElementById('chains').innerHTML=renderDirectory(rows,experimentDirectories,renderItem,expandedExperiments,renderTaskAction)||'<div class="empty">没有匹配的记录。</div>';
+  if(selected)renderExperimentDetail(selected);
+  else showTaskComparison();
+}
+
+const resourceKey=item=>JSON.stringify([item.kind,item.host,item.path||item.id||item.name]);
+const resourceSize=item=>item.size_gb==null?'—':sizeTxt(item.size_gb);
+function resourceDirectories(item){
+  return [item.host||'位置未记录', KIND_LABEL[item.kind]];
+}
+function renderRes(){
+  if(!D)return;
+  const kind=document.getElementById('res-kind').value;
+  const host=document.getElementById('res-host').value;
+  const query=document.getElementById('res-q').value.trim().toLowerCase();
+  const removed=document.getElementById('res-state').value==='removed';
+  resourceRows=(D.items||[]).filter(item=>
+    ['dataset','weights'].includes(item.kind) && (kind==='all'||item.kind===kind) &&
+    (host==='all'||item.host===host) && !!A[item.id]?.hidden===removed &&
+    `${item.name||''} ${item.path||''}`.toLowerCase().includes(query)
+  ).sort((left,right)=>(left.name||'').localeCompare(right.name||'','zh-CN',{numeric:true}));
+  document.getElementById('res-search-note').hidden=!query;
+  if(!resourceRows.some(item=>resourceKey(item)===selectedResource)){
+    selectedResource=resourceRows.length?resourceKey(resourceRows[0]):undefined;
+  }
+  document.getElementById('res-count').textContent=`${resourceRows.length} 项`;
+  // A flat text list grouped only by physical host; filters already select the kind.
+  const groups=new Map();
+  for(const item of resourceRows){
+    const host=item.host||'位置未记录';
+    if(!groups.has(host))groups.set(host,[]);
+    groups.get(host).push(item);
+  }
+  const renderItem=item=>`<button type="button" class="resource-text-row" data-resource="${esc(resourceKey(item))}" title="${esc(item.path||item.name||'')}">
+    <span class="resource-text-name">${esc(item.name||'未命名资源')}</span>
+    <span class="resource-text-meta"><span>${esc(KIND_LABEL[item.kind])}</span><span>${resourceSize(item)}</span></span>
+  </button>`;
+  document.getElementById('res-rows').innerHTML=[...groups].sort(([a],[b])=>a.localeCompare(b,'zh-CN',{numeric:true})).map(([host,items])=>
+    `<div class="resource-host-group"><div class="resource-host-title">${esc(host)} <small>${items.length}</small></div>${items.map(renderItem).join('')}</div>`
+  ).join('')||'<div class="empty">没有匹配的资源。</div>';
+  showResourceDetail();
+}
+function showResourceDetail(){
+  document.querySelectorAll('#res-rows [data-resource]').forEach(button=>button.setAttribute('aria-current',String(button.dataset.resource===selectedResource)));
+  const detail=document.getElementById('resource-detail');
+  const item=resourceRows.find(resource=>resourceKey(resource)===selectedResource);
+  if(embeddedRegistry)window.parent.postMessage({type:'memoryvla-resource',section:embeddedSection,item:item?{name:item.name,kind:item.kind,host:item.host,path:item.path,size:resourceSize(item),updated:item.updated,count:item.kind==='dataset'?item.n_parquet:item.n_files,removed:!!A[item.id]?.hidden}:null},location.origin);
+  if(!item){resourceDetailStamp=null;detail.innerHTML='<div class="empty">没有匹配的资源</div>';return;}
+  const removed=!!A[item.id]?.hidden;
+  const stamp=JSON.stringify([selectedResource,item,removed]);
+  if(resourceDetailStamp===stamp)return;
+  resourceDetailStamp=stamp;
+  const fileCount=item.kind==='dataset'?item.n_parquet:item.n_files;
+  const fileLabel=item.kind==='dataset'?'Parquet 文件数':'扫描识别的权重文件数';
+  const files=Array.isArray(item.files)?item.files:[];
+  detail.innerHTML=`<div class="detail-kicker">${esc(item.host||'位置未记录')} · ${esc(KIND_LABEL[item.kind])}${removed?' · 已移除':''}</div><h3>${esc(item.name||'未命名资源')}</h3>
+    <div id="resource-browser" class="storage-browser"></div>
+    <details class="resource-info"><summary>资源信息与管理</summary>
+    <dl class="detail-meta"><div><dt>存放位置</dt><dd>${esc(item.host||'—')}</dd></div>
+    <div><dt>容量</dt><dd>${resourceSize(item)}</dd></div><div><dt>更新时间</dt><dd>${esc(item.updated||'—')}</dd></div>
+    ${fileCount==null?'':`<div><dt>${fileLabel}</dt><dd>${esc(fileCount)}</dd></div>`}
+    <div class="resource-full-path"><dt>完整路径</dt><dd class="mono">${esc(item.path||'—')}</dd></div>
+    ${files.length?`<div class="resource-full-path"><dt>扫描记录的文件示例</dt><dd><ul>${files.map(path=>`<li>${esc(path)}</li>`).join('')}</ul></dd></div>`:''}</dl>
+    ${item.id?`<p class="hint">仅隐藏清单，不删除文件。</p><div class="detail-actions"><button type="button" data-resource-manage class="${removed?'':'danger'}">${removed?'恢复到清单':'从台账移除'}</button></div>`:''}</details>`;
+  window.registryStorage?.browse(item);
+}
+
+function show(v){
+  VIEW = v;
+  document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-selected", String(b.dataset.v===v)));
+  document.getElementById("view-exp").classList.toggle("hidden",v!=="exp");
+  document.getElementById("view-res").classList.toggle("hidden",v==="exp");
+  const byId=id=>document.getElementById(id);
+  byId("resource-toolbar").classList.toggle("hidden",v==="downloads");
+  byId("resource-toolbar-title").textContent=v==="disks"?"存储设备":"资源文件";
+  byId("storage-register").hidden=v!=="res";
+  byId("resource-file-workspace").classList.toggle("hidden",v!=="res");
+  byId("res-message").classList.toggle("hidden",v!=="res");
+  const disks=byId("storage-disk-panel"),downloads=byId("resource-download-panel");
+  disks.hidden=v!=="disks";disks.open=v==="disks";
+  downloads.hidden=v!=="downloads";downloads.open=v==="downloads";
+  if(v==="disks")window.registryStorage?.showDisks(byId("res-host").value,true);
+  if(!D)return;
+  if(v==="exp") renderExp();
+  if(v==="res") renderRes();
+}
+function fillHostSelects(){
+  const hosts=[...new Set([...(D.items||[]).filter(item=>KIND_LABEL[item.kind] && item.host).map(item=>item.host),...(D.hosts||[]).map(row=>row.host),...(window.registryStorage?.hosts||[]).map(row=>row.host)])].sort();
+  const filter=document.getElementById('res-host');
+  const previous=filter.value;
+  filter.innerHTML='<option value="all">所有存放位置</option>'+hosts.map(host=>`<option value="${esc(host)}">${esc(host)}</option>`).join('');
+  if(hosts.includes(previous)||previous==='all')filter.value=previous;
+}
+function fillLedgerFilters(){
+  const chains=D.experiments||[];
+  const versions=[...new Set(chains.map(c=>c.version))].sort((a,b)=>a.localeCompare(b,'zh-CN',{numeric:true}));
+  const arms=[...new Set(chains.map(c=>c.arm))].sort();
+  const tasks=[...new Map(chains.map(c=>[String(c.task),c.task_name||''])).entries()].sort((a,b)=>Number(a[0])-Number(b[0]));
+  const v=document.getElementById('ledger-version'),a=document.getElementById('ledger-arm'),t=document.getElementById('ledger-task-filter');
+  const oldV=v.value,oldA=a.value,oldT=t.value;
+  v.innerHTML='<option value="all">全部版本</option>'+versions.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  a.innerHTML='<option value="all">全部实验组</option>'+arms.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  t.innerHTML='<option value="all">全部任务</option>'+tasks.map(([id,name])=>`<option value="${esc(id)}">Task ${esc(id)}${name?` · ${esc(name)}`:''}</option>`).join('');
+  if(versions.includes(oldV))v.value=oldV;if(arms.includes(oldA))a.value=oldA;if(tasks.some(([id])=>id===oldT))t.value=oldT;
+}
+async function load(force){
+  const sub = document.getElementById("sub");
+  const scan = document.getElementById('rescan');
+  if(scan.disabled)return;
+  scan.disabled=true;
+  sub.textContent = force ? "扫描中…" : "读取中…";
+  try{
+    const response = await fetch(force?"/api/registry?force=1":"/api/registry", {cache:"no-store"});
+    const data = await response.json();
+    if(!response.ok||data.error)throw new Error(data.error||'读取实验台账失败');
+    const annotations=await fetch('/api/registry/annotations',{cache:'no-store'});
+    if(!annotations.ok)throw new Error('读取标记和归档状态失败');
+    A=await annotations.json();
+    D=data;
+    sub.textContent = D.items?.length ? `更新 ${D.generated_at}` : '暂无资源记录';
+    fillHostSelects(); fillLedgerFilters(); show(VIEW);
+  }catch(e){
+    sub.textContent = `更新失败：${e.message}`;
+    if(embeddedRegistry){document.getElementById('res-message').textContent='读取资源失败：'+e.message;}
+  }finally{scan.disabled=false;}
+}
+document.getElementById("nav").onclick = e => { const b = e.target.closest("button"); if(b?.dataset.v) show(b.dataset.v); };
+document.getElementById("rescan").onclick = () => load(true);
+["ledger-version","ledger-arm","ledger-task-filter","ledger-status"].forEach(id=>document.getElementById(id).addEventListener("change", renderExp));
+document.getElementById('ledger-archived').addEventListener('change',renderExp);
+document.getElementById('ledger-task').addEventListener('input',renderExp);
+function resetExperimentFilters(){
+  for(const id of ['ledger-version','ledger-arm','ledger-task-filter','ledger-status'])document.getElementById(id).value='all';
+  document.getElementById('ledger-archived').value='active';
+  document.getElementById('ledger-task').value='';
+}
+document.getElementById('ledger-clear').onclick=()=>{resetExperimentFilters();renderExp();};
+document.getElementById('chains').addEventListener('click',event=>{
+  const task=event.target.closest('[data-compare-task]');
+  const entry=event.target.closest('[data-experiment]');
+  if(!task&&!entry)return;
+  document.querySelector('#chains [aria-current="true"]')?.setAttribute('aria-current','false');
+  (task||entry).setAttribute('aria-current','true');
+  if(task){
+    selectedTask=task.dataset.compareTask;
+    selectedExperiment=null;
+    showTaskComparison();
+  }else{
+    selectedExperiment=entry.dataset.experiment;
+    const row=visibleExperiments.find(row=>row.recordKey===selectedExperiment);
+    selectedTask=experimentTaskLabel(row);
+    renderExperimentDetail(row);
+  }
+  if(matchMedia('(max-width:700px)').matches)document.getElementById('experiment-detail').focus();
+});
+document.getElementById('experiment-detail').addEventListener('click',async e=>{
+  const record=e.target.closest('[data-compare-record]');
+  const back=e.target.closest('[data-back-to-task]');
+  if(record||back){
+    selectedExperiment=record?.dataset.compareRecord||null;
+    renderExp();
+    document.getElementById('experiment-detail').focus();
+    return;
+  }
+  const results=e.target.closest('[data-open-results]');
+  if(results){window.parent.openRegistryResult(results.dataset.openResults);return;}
+  const edit=e.target.closest('[data-detail-edit]'),archive=e.target.closest('[data-detail-archive]'),restore=e.target.closest('[data-detail-restore]');
+  if(edit){editingKey=edit.dataset.detailEdit;document.getElementById('annotation-run').textContent=edit.dataset.name;document.getElementById('annotation-label').value=A[editingKey]?.label||'';document.getElementById('annotation-notes').value=A[editingKey]?.notes||'';document.getElementById('annotation-dialog').showModal();return;}
+  try{
+    if(archive&&confirm('仅从评估台账隐藏这条记录，原始结果、日志和录像不会删除。可以在“只看已归档”中恢复。')) await saveAnnotation(archive.dataset.detailArchive,{...(A[archive.dataset.detailArchive]||{}),hidden:true});
+    if(restore) await saveAnnotation(restore.dataset.detailRestore,{...(A[restore.dataset.detailRestore]||{}),hidden:false});
+  }catch(error){alert(error.message);}
+});
+async function saveAnnotation(key,value){
+  const response=await fetch('/api/registry/annotations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,label:value.label||'',notes:value.notes||'',hidden:!!value.hidden})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'保存失败');A=result;show(VIEW);
+}
+let resourceWritePending=false;
+document.getElementById('resource-detail').addEventListener('click',async event=>{
+  const button=event.target.closest('[data-resource-manage]');
+  if(!button||resourceWritePending)return;
+  const item=resourceRows.find(resource=>resourceKey(resource)===selectedResource);
+  if(!item?.id)return;
+  const hidden=!A[item.id]?.hidden;
+  if(hidden && !window.parent.confirm(`从台账移除「${item.name}」？原文件保留，可在「已移除」中恢复。`))return;
+  const message=document.getElementById('res-message');
+  resourceWritePending=true;
+  button.disabled=true;
+  try{
+    await saveAnnotation(item.id,{...A[item.id],hidden});
+    message.textContent=hidden?'已从台账移除，可在「已移除」中恢复。':'已恢复到资源清单。';
+  }catch(error){message.textContent=`操作失败：${error.message}`;}
+  finally{resourceWritePending=false;button.disabled=false;}
+});
+document.getElementById('annotation-form').addEventListener('submit',async e=>{e.preventDefault();try{await saveAnnotation(editingKey,{label:document.getElementById('annotation-label').value,notes:document.getElementById('annotation-notes').value,hidden:!!A[editingKey]?.hidden});document.getElementById('annotation-dialog').close();}catch(error){alert(error.message);}});
+document.getElementById('annotation-cancel').onclick=()=>document.getElementById('annotation-dialog').close();
+["res-kind","res-q","res-state"].forEach(id=>document.getElementById(id).addEventListener("input", renderRes));
+document.getElementById("res-host").addEventListener("input",()=>{if(VIEW==="disks")window.registryStorage?.showDisks(document.getElementById("res-host").value,true);else renderRes();});
+document.getElementById('res-rows').addEventListener('click',event=>{
+  const row=event.target.closest('[data-resource]');
+  if(!row)return;
+  selectedResource=row.dataset.resource;
+  showResourceDetail();
+  if(matchMedia('(max-width:700px)').matches)document.getElementById('resource-detail').focus();
+});
+if(embeddedRegistry){
+ const tools=document.querySelector('#resource-toolbar .acts');
+ const scan=document.getElementById('rescan');if(tools&&scan)tools.append(scan);
+ show(VIEW);
+}
+load(false);
+</script>
+<script src="/registry_storage.js?ui=text1"></script>
+<script src="/resource_downloads.js"></script>
+</body>
+</html>

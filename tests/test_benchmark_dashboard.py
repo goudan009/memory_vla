@@ -344,7 +344,7 @@ def test_libero_dataset_does_not_require_gpu(manager, libero_options):
     libero_options['gpus']=[]
     plan=manager.prepare(dict(kind='libero_dataset',suite='libero_spatial',tasks=[2,0]))
     assert plan['ready'] and plan['required_free_mb']==0 and plan['config']['tasks']==[0,2]
-    assert plan['stages'][0]['argv'][2].endswith('.prepare')
+    assert plan['stages'][0]['argv'][2] == 'benchmarks.libero.data.prepare'
 
 
 def test_libero_training_requires_own_data_and_resume_contract(manager, libero_options):
@@ -353,6 +353,7 @@ def test_libero_training_requires_own_data_and_resume_contract(manager, libero_o
     plan=manager.prepare(dict(kind='libero_train',tasks=[0],fine_tuning_mode='lora',arm='baseline'))
     assert plan['config']['checkpoint']==libero_options['libero']['base_checkpoint']
     assert plan['required_free_mb']==16000
+    assert plan['stages'][0]['argv'][2] == 'benchmarks.libero.training.train'
     saved=libero_options['libero']['checkpoints'][0]
     payload=dict(kind='libero_train',tasks=[0],checkpoint=saved['path'],steps=301)
     assert manager.prepare(payload)['config']['steps']==301
@@ -367,7 +368,7 @@ def test_libero_evaluation_rejects_b1k_checkpoint_and_keeps_protocol(manager, li
     checkpoint=libero_options['libero']['checkpoints'][0]['path']
     plan=manager.prepare(dict(kind='libero_eval',checkpoint=checkpoint,max_steps=0,trials=50))
     assert plan['config']['max_steps']==0 and plan['config']['trials']==50
-    assert plan['stages'][0]['argv'][2].endswith('.evaluate')
+    assert plan['stages'][0]['argv'][2] == 'benchmarks.libero.evaluation.evaluate'
     for extra in [dict(max_steps=221),dict(max_steps=-1),dict(trials=51),dict(trials=0)]:
         with pytest.raises(ValueError):manager.prepare(dict(kind='libero_eval',checkpoint=checkpoint,**extra))
 

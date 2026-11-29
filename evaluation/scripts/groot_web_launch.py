@@ -21,7 +21,7 @@ from groot_eval_control import EvaluationControl
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT/'src'))
-from v1_2_groot_baseline import contracts as v12_contracts
+from benchmarks.b1k2026 import contracts as v12_contracts
 from v1_2_groot_baseline import b1k2026_capabilities
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'train'))
 from run_identity import canonical_version
@@ -31,6 +31,10 @@ V12_TRAINED_RUN = (r'v1_2__test\d{2}__exp\d{2}__run\d{3,}__step\d{6,}'
 B1K2026_V0_TRAINED_RUN = (r'v0_0__test\d{2}__exp\d{2}__run\d{3,}__step\d{6,}'
                          r'__task(?:0|40)__instance\d{2}__attempt\d{2}')
 B1K2026_V0_OFFICIAL_RUN = r'b1k2026__v0_0__official__instance\d{2}__attempt\d{2}'
+from benchmarks.b1k2026.evaluation.workbench import (
+    B1K2026EvaluationMixin, B1K2026_TASK_IDS, B1K2026_EVAL_SEED,
+    B1K2026_BEHAVIOR_REVISION, b1k2026_evaluation_data_identity, v12_artifacts,
+)
 
 
 TASK40_EXPERIMENT_KINDS = ('task40_collect', 'task40_forward')
@@ -38,6 +42,8 @@ TASK40_DEFAULT_EXPERIMENT = 'experiment_09'
 TASK40_NEXT_EXPERIMENT = 'experiment_10'
 TASK40_BASELINE_EXPERIMENT = 'experiment_11'
 TASK40_OPENVLA_EXPERIMENT = 'experiment_12'
+
+
 
 
 def task40_approach_distance(truth):
@@ -67,24 +73,9 @@ def task40_artifacts(output):
             and (output / relative).is_file()]
 
 
-def v12_artifacts(output, *, artifact_reference=None):
-    """Expose native BEHAVIOR-1K JSON/video files without rewriting them."""
-    output = Path(output).resolve()
-    files = {}
-    for path in sorted(output.glob("json/*.json")):
-        files[path.relative_to(output).as_posix()] = "native rollout JSON"
-    for path in sorted(output.glob("videos/*")):
-        if path.is_file():
-            files[path.relative_to(output).as_posix()] = "native rollout video"
-    for name in ("job.json", "runner.json", "import_boundary.json", "server.log", "evaluator.log"):
-        if (output / name).is_file():
-            files[name] = "B1K-2026 run metadata" if name in ("job.json", "runner.json") else "B1K-2026 process log"
-    return [{'path': relative, 'label': label,
-             'url': '/api/launch/artifact?' + urlencode({'run': artifact_reference or output.name, 'path': relative})}
-            for relative, label in files.items()]
 
 
-class LaunchManager:
+class LaunchManager(B1K2026EvaluationMixin):
     def __init__(self, project_root, log_root=None):
         self.root = Path(project_root).resolve()
         self.evaluation = Path(os.environ.get('GROOT_EVAL_ROOT', str(self.root/'evaluation'))).resolve()
@@ -204,182 +195,8 @@ class LaunchManager:
                 "task40_collect": {"sim_slots": {str(gpu): 2 for gpu in (0, 1)
                     if (self.task40_experiment / 'metrics' / f'dual_gpu{gpu}_validated.json').is_file()}}}
 
-    @staticmethod
-    def _v12_config():
-        """Resolve only explicit V1.2 paths; never reuse the 2025 runtime."""
-        return {
-            'python': Path(os.environ.get('V12_GROOT_PYTHON',
-                '/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python')),
-            'upstream': Path(os.environ.get('V12_GROOT_ROOT',
-                '/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9')),
-            'behavior_python': Path(os.environ.get('V12_BEHAVIOR_PYTHON',
-                '/nvme3/envs/b1k2026-sim/bin/python')),
-            'behavior_root': Path(os.environ.get('V12_BEHAVIOR_ROOT',
-                '/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8')),
-            'checkpoint': Path(os.environ.get('V12_CHECKPOINT',
-                '/nvme3/checkpoints/memory_vla/official-n17-radio/turning_on_radio_GR00T-checkpoint-150000')),
-            'checkpoint_sha256': os.environ.get('V12_CHECKPOINT_SHA256',
-                'cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3'),
-            'task_metadata': Path(os.environ.get('V12_TASK_METADATA',
-                '/nvme3/datasets/b1k2026-task0-task40/meta/tasks.jsonl')),
-        }
 
-    def _v12_paths_ready(self):
-        config = self._v12_config()
-        return all(path.is_file() if key.endswith('python') else path.is_dir()
-                   for key, path in config.items()
-                   if key in ('python', 'upstream', 'behavior_python', 'behavior_root', 'checkpoint'))
 
-    def _v12_prepare(self, request, *, policy_only=False):
-        from benchmarks.b1k2026.artifact_paths import (next_eval_directory, next_eval_in_step,
-                                                        step_directory_for_run)
-        allowed = {'version', 'protocol', 'task', 'instance', 'rollouts', 'gpu_index',
-                   'policy_host', 'policy_port', 'run_tag', 'notes', 'record_video',
-                   'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
-                   'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
-        unknown = set(request) - allowed
-        if unknown:
-            raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
-        if canonical_version(request.get('version')) != v12_contracts.B1K2026_VERSION:
-            raise ValueError('B1K-2026 当前具体版本为 V0_0（V_0_0），V0 是 baseline 系列')
-        if request.get('benchmark', 'b1k2026') != 'b1k2026':
-            raise ValueError('V0_0 belongs exclusively to benchmark b1k2026')
-        if request.get('protocol') != v12_contracts.B1K2026:
-            raise ValueError('V0.0 必须使用原生 B1K-2026 WebSocket 协议')
-        role = request.get('model_role', 'official')
-        if role not in ('official', 'self_trained'):
-            raise ValueError('model_role must be official or self_trained')
-        task = request.get('task', 'turning_on_radio')
-        if role == 'official' and task != 'turning_on_radio':
-            raise ValueError('官方 radio 权重只允许 turning_on_radio')
-        if role == 'official' and any(k in request for k in ('checkpoint', 'checkpoint_sha256')):
-            raise ValueError('official radio checkpoint is fixed; use the explicit self_trained role')
-        training = None
-        if role == 'self_trained':
-            from v1_2_groot_baseline.b1k2026_data import TASKS
-            if request.get('engineering_only') is not True:
-                raise ValueError('self-trained evaluation is engineering-only until real acceptance')
-            if task not in TASKS.values() or not request.get('checkpoint') or not request.get('checkpoint_sha256'):
-                raise ValueError('explicit supported task and exact self-trained checkpoint/hash required')
-            checkpoint = Path(request['checkpoint']).resolve(strict=True)
-            if not (checkpoint.is_relative_to(self.root / 'training/b1k2026')
-                    or checkpoint.is_relative_to(self.root / 'Output/B1k2026/v0/v00')):
-                raise ValueError('checkpoint must belong to a native B1K-2026 workbench training job')
-            training = v12_contracts.inspect_training_checkpoint(checkpoint)
-            task_index = next(i for i, name in TASKS.items() if name == task)
-            if task_index not in training['tasks']:
-                raise ValueError('requested task was not in this training manifest')
-        instance = request.get('instance', 0)
-        rollouts = request.get('rollouts', 1)
-        gpu = request.get('gpu_index', 0)
-        if type(instance) is not int or not 0 <= instance < 20:
-            raise ValueError('public-test instance 必须为 0–19 的整数')
-        if type(rollouts) is not int or rollouts != 1:
-            raise ValueError('B1K-2026 当前原生入口只允许一个 rollout')
-        if type(gpu) is not int or gpu < 0:
-            raise ValueError('GPU 编号必须为非负整数')
-        attempt = request.get('attempt', 1)
-        if type(attempt) is not int or not 1 <= attempt <= 99:
-            raise ValueError('attempt 必须为 1–99 的整数')
-        language_mode = request.get('language_mode', 'official_default')
-        if training:
-            if 'language_mode' in request and language_mode != training['language_mode']:
-                raise ValueError('evaluation language must match the training manifest')
-            language_mode = training['language_mode']
-        if language_mode not in ('official_default', 'task_description', 'native_tasks') or (not training and language_mode == 'native_tasks'):
-            raise ValueError('language_mode 必须为 official_default 或 task_description')
-        config = self._v12_config()
-        if not self._v12_paths_ready():
-            raise ValueError('N1.7/B1K2026 独立环境或源码尚未就绪')
-        language = dict(mode=language_mode, text_prompt=v12_contracts.OFFICIAL_DEFAULT_PROMPT)
-        if training:
-            language = dict(mode=language_mode, task_index=task_index,
-                text_prompt=training['task_prompts'][str(task_index)],
-                data_manifest_sha256=training['data_manifest_sha256'])
-            if not language['text_prompt'].strip():
-                raise ValueError('empty training task prompt')
-        elif language_mode == 'task_description':
-            metadata = config['task_metadata']
-            raw = metadata.read_bytes()
-            tasks = [json.loads(line) for line in raw.decode('utf-8').splitlines() if line.strip()]
-            radio = [t for t in tasks if t.get('task_index') == 0]
-            if len(radio) != 1 or radio[0].get('task_name') != 'turning_on_radio' or radio[0].get('task') != v12_contracts.RADIO_TASK_DESCRIPTION:
-                raise ValueError('Task0 任务语言元数据不匹配')
-            language.update(text_prompt=radio[0]['task'], task_index=0,
-                            metadata=str(metadata), metadata_sha256=hashlib.sha256(raw).hexdigest())
-        version_root = self.root / 'Output/B1k2026/v0/v00'
-        if training:
-            try:
-                output = next_eval_directory(checkpoint)
-            except ValueError:
-                step_root = step_directory_for_run(self.root, training['run_id'], training['optimizer_step'])
-                output = next_eval_in_step(step_root)
-        else:
-            output = next_eval_directory(version_root, official=True)
-        host = request.get('policy_host', '127.0.0.1')
-        port = request.get('policy_port', 8000)
-        endpoint = dict(host=host, port=port, state='ready', version=v12_contracts.B1K2026_VERSION,
-                        benchmark='b1k2026',
-                        method='official', task_name='turning_on_radio', protocol=v12_contracts.B1K2026,
-                        checkpoint_sha256=config['checkpoint_sha256'])
-        if training:
-            spec = v12_contracts.trained_serve_spec(
-                python=config['python'],upstream=config['upstream'],checkpoint=checkpoint,
-                host=host,port=port,gpu_index=gpu,task_index=task_index,
-                verified_sha256=request['checkpoint_sha256'])
-            endpoint.update(method='self_trained',task_name=task,
-                            checkpoint_sha256=spec['checkpoint_sha256'],training_identity=training)
-        else:
-            spec = v12_contracts.official_serve_spec(
-                python=config['python'], upstream=config['upstream'], checkpoint=config['checkpoint'],
-                host=host, port=port, gpu_index=gpu,
-                verified_radio_sha256=config['checkpoint_sha256'])
-        spec['language'] = language
-        if policy_only:
-            return spec
-        existing = request.get('use_existing_policy', False)
-        if type(existing) is not bool:
-            raise ValueError('use_existing_policy 必须为开关')
-        if existing:
-            observed = self.policy_resolver(host, port) if self.policy_resolver else None
-            if not observed or any(observed.get(k) != spec.get(k) for k in
-                    ('protocol', 'benchmark', 'version', 'method', 'task_name', 'checkpoint_sha256', 'language')):
-                raise ValueError('请选择权重、任务和指令一致的已就绪 N1.7 推理服务')
-            spec = dict(observed['serve_spec'], external_process={
-                k: observed[k] for k in ('pid', 'start_ticks', 'host', 'port')})
-            endpoint.update(observed)
-            if any(j.get('state') in ('running', 'starting', 'queued', 'stopping') and
-                   j.get('policy_identity', {}).get('host') == host and
-                   j.get('policy_identity', {}).get('port') == port for j in self.snapshot()):
-                raise ValueError('该原生推理服务已有评估，每个服务仅允许一个环境')
-        if output.exists() and (not output.is_dir() or any(output.iterdir())):
-            raise ValueError('B1K-2026 评估输出必须是全新目录：' + str(output))
-        output.mkdir(parents=True, exist_ok=True)
-        eval_spec = (v12_contracts.trained_eval_spec if training else v12_contracts.official_eval_spec)(
-            python=config['behavior_python'], behavior_root=config['behavior_root'], output=output,
-            endpoint=endpoint, instance=instance, rollouts=rollouts)
-        eval_spec['env'] = {'CUDA_VISIBLE_DEVICES': str(gpu)}
-        note = request.get('notes') or (None if training else 'B1K-2026 / V0_0 / N1.7：official radio, RTC off')
-        if not isinstance(note, str) or not 1 <= len(note) <= 200:
-            raise ValueError('B1K-2026 notes 必须是 1–200 字符')
-        plan = dict(kind='b1k2026_websocket', version=v12_contracts.B1K2026_VERSION,
-                    benchmark='b1k2026', display_version=v12_contracts.B1K2026_DISPLAY_VERSION,
-                    method_family=v12_contracts.B1K2026_FAMILY,
-                    protocol=v12_contracts.B1K2026, task_id=task, group=role,
-                    instance=instance, rollouts=rollouts, output=str(output),
-                    gpus=[gpu], gpu_index=gpu, instances={str(gpu): [instance]}, notes=note,
-                    policy_identity=spec, evaluator=eval_spec,
-                    source_revision=spec['source']['revision'],
-                    checkpoint_sha256=spec['checkpoint_sha256'], rtc=False,
-                    official=not bool(training), model_role=role)
-        plan['artifact_path'] = output.relative_to(self.root).as_posix()
-        plan.update(attempt=attempt, language=language, use_existing_policy=existing)
-        runner = self.root / 'evaluation/scripts/run_v12_b1k2026.py'
-        argv = [str(config['behavior_python']), '-u', str(runner),
-                '--serve-spec', json.dumps(spec, ensure_ascii=False),
-                '--eval-spec', json.dumps(eval_spec, ensure_ascii=False),
-                '--output', str(output)]
-        return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}
 
     def argv(self, request):
         if not isinstance(request, dict):
@@ -894,6 +711,30 @@ class LaunchManager:
                 plan['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
                 (Path(plan['output']) / 'job.json').write_text(
                     json.dumps(plan, ensure_ascii=False, indent=2) + '\n')
+                if Path(plan['output']).is_relative_to(self.root / 'Output/B1k2026/v0/v00'):
+                    policy = plan.get('policy_identity', {})
+                    checkpoint = policy.get('checkpoint', {}).get('path')
+                    training_identity = policy.get('training_identity') or {}
+                    step = training_identity.get('optimizer_step')
+                    checkpoint_id = (f"{training_identity['run_id']}__step{step:06d}"
+                                     if training_identity.get('run_id') and type(step) is int
+                                     else 'official-sha256:' + str(plan.get('checkpoint_sha256')))
+                    evaluation = {
+                        'schema': 'b1k2026-evaluation-v1', 'benchmark': 'b1k2026',
+                        'run_id': training_identity.get('run_id'),
+                        'checkpoint_id': checkpoint_id,
+                        'checkpoint_path': checkpoint,
+                        'checkpoint_sha256': plan.get('checkpoint_sha256'),
+                        'task_id': B1K2026_TASK_IDS.get(plan.get('task_id')),
+                        'task': plan.get('task_id'), 'protocol': plan.get('protocol'),
+                        'training_data_manifest_sha256': training_identity.get('data_manifest_sha256'),
+                        'evaluation_data': plan.get('evaluation_data'),
+                        'instance': plan.get('instance'), 'attempt': plan.get('attempt'),
+                        'seed': plan.get('seed'), 'workbench_job_id': job_id,
+                        'state': 'running', 'metrics': None, 'artifacts': [],
+                    }
+                    (Path(plan['output']) / 'evaluation.json').write_text(
+                        json.dumps(evaluation, ensure_ascii=False, indent=2) + '\n')
             with log_path.open("ab") as log:
                 process = subprocess.Popen(prepared["argv"], cwd=self.root, stdin=subprocess.DEVNULL,
                                            stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -997,6 +838,20 @@ class LaunchManager:
                     'instance_id': result.get('instance_id'), 'steps': result.get('steps'),
                     'success': result.get('success'), 'q_score': result.get('q_score', {}).get('final'),
                 })
+            record_path = output / 'evaluation.json'
+            if record_path.is_file() and status['state'] != 'running':
+                try:
+                    record = json.loads(record_path.read_text(encoding='utf-8'))
+                except (OSError, ValueError):
+                    record = {}
+                record.update(
+                    state=status['state'], metrics=status['native_metrics'],
+                    native_episode_keys=status['native_episode_keys'],
+                    artifacts=sorted(set(status['native_results'] + status['videos'])),
+                    returncode=status['returncode'], completed_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+                pending = record_path.with_suffix('.pending')
+                pending.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n')
+                pending.replace(record_path)
         if plan.get('kind') in TASK40_EXPERIMENT_KINDS:
             if plan.get('kind') == 'task40_collect' and 'phase' not in plan:
                 # Restored workbench records contain a reduced plan.

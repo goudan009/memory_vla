@@ -9,11 +9,25 @@ from pathlib import Path
 
 
 ARTIFACT_ROOT = Path("Output/B1k2026/v0/v00")
-RUN_ID = re.compile(r"^b1k2026__v0__v00__train(?P<train>\d{3,})$")
+RUN_ID = re.compile(r"^b1k2026__v0__v00__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
 LEGACY_RUN_ID = re.compile(r"^v0_0__test(?P<test>\d{2})__exp(?P<exp>\d{2})__run(?P<run>\d{3,})(?:__preflight(?P<preflight>\d{3}))?$")
 TRAIN_DIR = re.compile(r"train\d{3,}")
 STEP_DIR = re.compile(r"step\d{6,}")
 EVAL_DIR = re.compile(r"eval\d{3,}")
+TASK_DIR = re.compile(r"task\d{3,}")
+
+
+def project_root_from_output(output) -> Path:
+    """Resolve the repository root from a canonical B1K-2026 job output path."""
+    path = Path(output).resolve()
+    for parent in (path, *path.parents):
+        if parent.name == "Output":
+            return parent.parent
+    raise ValueError("B1K-2026 output must be beneath the project's Output directory")
+
+
+def artifact_root_from_output(output) -> Path:
+    return project_root_from_output(output) / ARTIFACT_ROOT
 
 
 def identity_parts(run_id: str) -> dict[str, str | None]:
@@ -26,7 +40,7 @@ def identity_parts(run_id: str) -> dict[str, str | None]:
                     exp=legacy["exp"], run=legacy["run"], preflight=legacy["preflight"],
                     legacy="true")
     return dict(train=str(int(match["train"])), test=None, exp=None, run=None,
-                preflight=None, legacy=None)
+                preflight=(f"{int(match['preflight']):03d}" if match['preflight'] else None), legacy=None)
 
 
 def train_directory(project_root, run_id: str, *, training_number: int | None = None) -> Path:
@@ -40,7 +54,7 @@ def train_directory(project_root, run_id: str, *, training_number: int | None = 
 def run_directory(project_root, run_id: str, *, training_number: int | None = None) -> Path:
     base = train_directory(project_root, run_id, training_number=training_number)
     parts = identity_parts(run_id)
-    preflight = parts["preflight"] if parts["legacy"] else None
+    preflight = parts["preflight"]
     return base / f"preflight{preflight}" if preflight else base
 
 
@@ -116,3 +130,22 @@ def next_eval_directory(checkpoint, *, official: bool = False) -> Path:
             raise ValueError("self-trained checkpoint must be at stepNNNNNN/checkpoint")
         root = step
     return next_eval_in_step(root)
+
+
+def next_task_eval_directory(checkpoint, task_id: int, *, official: bool = False) -> Path:
+    """Allocate an evaluation directory scoped to an exact task and checkpoint.
+
+    The returned path is ``stepNNNNNN/eval/taskNNN/evalNNN``. The caller owns
+    creation under its Workbench lock; an occupied path is never overwritten.
+    """
+    if type(task_id) is not int or task_id < 0:
+        raise ValueError("evaluation task ID must be a nonnegative integer")
+    checkpoint = Path(checkpoint).resolve()
+    if official:
+        step = checkpoint / "official" / "step000000"
+    else:
+        step = checkpoint.parent
+        if not STEP_DIR.fullmatch(step.name) or checkpoint.name != "checkpoint":
+            raise ValueError("self-trained checkpoint must be at stepNNNNNN/checkpoint")
+    task_root = step / "eval" / f"task{task_id:03d}"
+    return _next_eval(task_root)

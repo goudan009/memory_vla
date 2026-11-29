@@ -6,6 +6,7 @@ from benchmarks.b1k2026.artifact_paths import (
     checkpoint_directory,
     find_run_directory,
     next_eval_directory,
+    next_task_eval_directory,
     run_directory,
     train_directory,
 )
@@ -43,6 +44,22 @@ def test_checkpoint_and_evaluation_sequence(tmp_path):
 def test_official_evaluation_has_separate_ascii_root(tmp_path):
     version = tmp_path / 'Output/B1k2026/v0/v00'
     assert next_eval_directory(version, official=True) == version / 'official/step000000/eval001'
+
+
+def test_task_scoped_evaluation_allocation_is_checkpoint_local(tmp_path):
+    checkpoint = train_directory(tmp_path, RUN, training_number=1) / 'step002000/checkpoint'
+    first = next_task_eval_directory(checkpoint, 40)
+    assert first == checkpoint.parent / 'eval/task040/eval001'
+    first.mkdir(parents=True)
+    (first / 'job.json').write_text('{}')
+    assert next_task_eval_directory(checkpoint, 40) == checkpoint.parent / 'eval/task040/eval002'
+    assert next_task_eval_directory(checkpoint, 0) == checkpoint.parent / 'eval/task000/eval001'
+
+
+def test_official_task_scoped_evaluation_uses_step_zero(tmp_path):
+    version = tmp_path / 'Output/B1k2026/v0/v00'
+    assert next_task_eval_directory(version, 0, official=True) == (
+        version / 'official/step000000/eval/task000/eval001')
 
 
 def test_find_new_and_legacy_run_without_rewriting_identity(tmp_path):

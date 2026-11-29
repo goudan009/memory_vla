@@ -1,0 +1,20 @@
+{
+  "goal": "Finish every currently executable repository migration step and explicitly record only concrete deployment/runtime blockers.",
+  "reason": "User requests all possible work completed now, with a persistent plan and a final list of work that cannot be completed; supersedes v017 without changing the active training recipe.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "identity": "b1k2026__v0__v00__train001",
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "mainline": ["preserve-active-run", "shared-ui", "shared-resources", "shared-jobs", "benchmark-boundaries", "docs-and-validation", "deployment-and-runtime"],
+  "nodes": [
+    {"id":"preserve-active-run","title":"保全活动训练","after":[],"parallel_branches":[],"status":"complete","acceptance":"GET only; preserve run identity, frozen snapshot, GPU0/1 workers and artifacts; do not restart/sync/control the active service or training."},
+    {"id":"shared-ui","title":"迁移既有工作台前端资源","after":["preserve-active-run"],"parallel_branches":[],"status":"complete","acceptance":"Existing assets belong to workbench/ui with unchanged public URLs and content; legacy references and source manifests resolve."},
+    {"id":"shared-resources","title":"迁移公共资源与设备模块","after":["shared-ui"],"parallel_branches":[],"status":"complete","acceptance":"Storage/download/transfer canonical implementations have shared ownership and self-contained SSH execution works without checkout or install."},
+    {"id":"shared-jobs","title":"迁移公共作业管理","after":["shared-resources"],"parallel_branches":[],"status":"complete","acceptance":"Shared controllers and remote RPC sources retain old imports, commands, queue identities and record compatibility."},
+    {"id":"benchmark-boundaries","title":"梳理Benchmark边界与产物契约","after":["shared-jobs"],"parallel_branches":[],"status":"complete_local","acceptance":"Remaining B1K-specific launch preparation extracted to its adapter; task-scoped artifact producers/readers match without changing unrelated benchmark protocols."},
+    {"id":"docs-and-validation","title":"文档回归审查和提交","after":["benchmark-boundaries"],"parallel_branches":[],"status":"in_progress","acceptance":"Focused tests, UI, isolated CLI/RPC, wheel, compile and diff checks run; review defects fixed; current docs and exact evidence committed on main."},
+    {"id":"deployment-and-runtime","title":"部署与真实链路验收","after":["docs-and-validation"],"parallel_branches":[],"status":"blocked_active_job","acceptance":"Only execute when existing active-job guard permits; otherwise identify exact missing prerequisite and distinguish local code completion from deployed/GPU acceptance."},
+    {"id":"training-final-artifacts","title":"核对训练最终产物","after":["preserve-active-run"],"parallel_branches":["shared-ui","shared-resources","shared-jobs","benchmark-boundaries","docs-and-validation"],"status":"running","acceptance":"Once the unchanged original job naturally completes, verify 6000 steps, full-state checkpoints at 2000/4000/6000 and report evidence via Workbench; otherwise report actual progress."}
+  ]
+}

@@ -61,6 +61,14 @@ def run_fields(run):
 
 def validate_run_identity(run, version, preflight=False):
     version = registered_version(version)
+    if version == 'V_0_0' and isinstance(run, str) and run.startswith('b1k2026__'):
+        from benchmarks.b1k2026.identity import parse_run_id
+        fields = parse_run_id(run)
+        if fields['model_version_id'] != version or bool(fields['preflight_id']) != preflight:
+            raise ValueError('B1K-2026 run/preflight identity does not match version or request type')
+        return dict(model_version=version, test_id=None, experiment_id=None,
+                    training_run=fields['train_id'], train_number=fields['train_number'],
+                    preflight_id=fields['preflight_id'], benchmark='b1k2026')
     fields = run_fields(run)
     if fields['model_version'] != version:
         raise ValueError('训练标识中的模型版本与 version 不一致；实验编号须单独写入 expNN')

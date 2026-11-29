@@ -23,7 +23,7 @@ description: 在 MemoryVLA / GR00T / B1K 仓库操作训练、推理、仿真评
 
 ## 当前版本路线
 
-V1.2 的基准及接续范围以 [N1.7 + B1K-2026 迁移计划](../../../../docs/v1_2/n17-baseline.md) 为准。已取消其 B1K-2025 专门适配、训练和评估开发；历史预检不得作为待办。V2.1 既有任务不受影响。
+当前工作聚焦 GR00T N1.7 + B1K-2026，同时允许用户明确要求的全仓架构迁移。已取消 B1K-2025 新适配、训练和评估开发；历史预检不得作为待办。迁移不得改写、删除或干扰既有Benchmark作业、权重和结果；研究配方仍以用户当前批准的任务为准。
 
 ## 授权与研究选择
 
@@ -44,7 +44,7 @@ V1.2 的基准及接续范围以 [N1.7 + B1K-2026 迁移计划](../../../../docs
 
 ## 实验产物目录层级
 
-- B1K-2026 新产物统一落在Benchmark专属根：`Output/B1k2026/v0/v00/`。训练路径为`trainNNN/stepNNNNNN/checkpoint/`及同一步的`evalNNN/`，训练配置、日志、指标、恢复事件和checkpoint索引放在`trainNNN/`。新身份使用`b1k2026__v0__v00__train001`，不包含`testNN`/`expNN`；checkpoint ID追加`__stepNNNNNN`。`trainNNN`同时是该版本的训练序号和身份字段，按工作台受保护分配，不能手工复用。官方权重没有训练运行，路径为`official/step000000/evalNNN/`。
+- B1K-2026 新产物统一落在Benchmark专属根：`Output/B1k2026/v0/v00/`。每个训练目录包含`trainNNN/run.json`和`data_manifest.json`；检查点位于`trainNNN/stepNNNNNN/checkpoint/`并含`checkpoint_manifest.json`；评估位于`stepNNNNNN/eval/taskNNN/evalNNN/evaluation.json`，按实际评估任务分层。官方权重没有训练运行，评估路径为`official/step000000/eval/taskNNN/evalNNN/`。新身份使用`b1k2026__v0__v00__train001`，不包含`testNN`/`expNN`；checkpoint ID追加`__stepNNNNNN`。`trainNNN`同时是该版本的训练序号和身份字段，按工作台受保护分配，不能手工复用。
 - 路径只用英文ASCII字符和数字。每份产物记录`benchmark`、模型系列/版本、B1K-2026 `run_id`/`train_id`、checkpoint ID/hash及工作台job ID。旧B1K-2026 `test/exp/run`身份只能出现在标记为discarded的审计映射中；不能用于新作业、兼容猜号或替代新身份。其他Benchmark旧元数据规则不变。
 - 其他Benchmark沿用各自已登记的根目录规则，不因B1K-2026改造而迁移或影响。历史B1K-2026路径采用只读兼容，不批量改名或搬动。
 - 同一checkpoint的评估按`eval001/002/003`顺序分配；不能覆盖已有评估或把不同checkpoint的评估放入同一step。每次分配须防止并发重复和已存在目录碰撞。

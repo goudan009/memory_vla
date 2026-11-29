@@ -6,13 +6,15 @@ New results belong under `Output/B1k2026/v0/v00/`:
 
 ```text
 train001/
-  train_config.json
+  run.json
+  data_manifest.json
   step002000/
-    checkpoint/
-    eval001/
+    checkpoint/checkpoint_manifest.json
+    eval/
+      task040/eval001/evaluation.json
 official/
   step000000/
-    eval001/
+    eval/task000/eval001/evaluation.json
 ```
 
 `trainNNN` is the B1K-2026 V0_0 training identity; its canonical run ID is
@@ -34,9 +36,9 @@ B1K-2026-only behavior is intended to live here, grouped by responsibility:
 - `evaluation/`: public Workbench-to-BEHAVIOR evaluation adapter.
 - `simulation/`: B1K-2026 simulator launch/runtime integration.
 
-The implementation has **not** been fully relocated yet. Current legacy files
-are listed in `docs/workbench/agent.md`; do not copy them into these folders as
-duplicates. Move one responsibility at a time, keep shared route code in the
-shared directories, then update the import and Workbench manifest and run the
-matching tests. Official GR00T and BEHAVIOR upstream code stays in its pinned
-external source tree, not duplicated here.
+The implementation is migrating incrementally. Training/data, inference,
+evaluation runners and the Isaac environment adapter now live in this package; legacy imports and CLI
+paths remain thin compatibility entry points. Shared route code stays in the
+Workbench. Continue one responsibility at a time, retaining compatibility
+until deployed callers are verified. Official GR00T and BEHAVIOR upstream code
+stays in its pinned external source tree, not duplicated here.

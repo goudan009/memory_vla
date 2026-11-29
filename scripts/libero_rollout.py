@@ -10,13 +10,14 @@ import time
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0,str(ROOT/'src'))
 sys.path.insert(0,str(ROOT/'third_party/LIBERO'))
 sys.path.append(str(ROOT/'src/v1_groot_memoryvla/.venv/lib/python3.10/site-packages'))
 os.environ.setdefault('MUJOCO_GL','egl')
 os.environ.setdefault('PYOPENGL_PLATFORM','egl')
 
-from v1_groot_memoryvla.benchmarks.libero.protocol import (
+from benchmarks.libero.protocol import (
     CONTRACT, HORIZONS, LIBERO_REVISION, atomic_json, camera_image, native_action, quat_axis_angle, read_json)
 
 

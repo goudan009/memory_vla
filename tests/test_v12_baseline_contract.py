@@ -28,6 +28,24 @@ def test_independent_version():
     assert "V_2_2" not in MODEL_VERSIONS
 
 
+def test_native_checkpoint_inspector_accepts_benchmark_owned_identity(tmp_path, monkeypatch):
+    checkpoint = tmp_path / 'checkpoint'
+    identity = dict(version='V_0_0', benchmark='b1k2026', complete=True,
+        parameter_update_verified=True,
+        run_id='b1k2026__v0__v00__train001__preflight001', optimizer_step=50,
+        source_revision=c.FORK_REVISION, tasks=[40], checkpoint_sha256='a'*64,
+        world_size=2, training_state_sha256={})
+    state_names = ['optimizer.pt','scheduler.pt','trainer_state.json','rng_state_0.pth',
+                   'dataset_state_rank0.json','rng_state_1.pth','dataset_state_rank1.json']
+    identity['training_state_sha256'] = {name:'b'*64 for name in state_names}
+    monkeypatch.setattr(c, 'read', lambda path: identity if Path(path).name == 'b1k2026_training.json'
+                        else {'global_step':50})
+    monkeypatch.setattr(c, 'inspect_checkpoint', lambda *a, **k: {})
+    monkeypatch.setattr(c, 'checkpoint_digest', lambda path: 'a'*64)
+    monkeypatch.setattr(c, 'file_sha256', lambda path: 'b'*64)
+    assert c.inspect_training_checkpoint(checkpoint)['run_id'] == identity['run_id']
+
+
 def checkpoint(root,model="Gr00tN1d7"):
     write(root/"config.json",dict(model_type=model,action_horizon=40,max_action_dim=132,max_state_dim=132))
     modes={k:dict(modality_keys=v,delta_indices=list(range(16)) if k=="action" else [0])
@@ -60,6 +78,10 @@ def test_model_and_protocol_gate(tmp_path,monkeypatch):
     output=tmp_path/"eval";output.mkdir()
     endpoint=dict(spec,state="ready")
     plan=c.official_eval_spec(python=python,behavior_root=tmp_path,output=output,endpoint=endpoint,instance=0,rollouts=1)
+    assert plan['seed'] == 0
+    with pytest.raises(ValueError, match='seed'):
+        c.official_eval_spec(python=python, behavior_root=tmp_path, output=output,
+                             endpoint=endpoint, instance=0, rollouts=1, seed=2**32)
     assert plan["num_envs"]==1 and "omnigibson.eval.eval" in plan["argv"]
     with pytest.raises(ValueError):
         c.official_eval_spec(python=python,behavior_root=tmp_path,output=output,

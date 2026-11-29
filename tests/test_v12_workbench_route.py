@@ -132,7 +132,7 @@ def _training_checkpoint(checkpoint):
     _fixture_checkpoint(checkpoint)
     for name in c.TRAINING_STATE_FILES:
         (checkpoint/name).write_text(json.dumps({'global_step':4} if name=='trainer_state.json' else {}))
-    identity=dict(version='V_0_0',benchmark='b1k2026',run_id='v0_0__test99__exp99__run999',
+    identity=dict(version='V_0_0',benchmark='b1k2026',run_id='b1k2026__v0__v00__train001',
         complete=True,parameter_update_verified=True,optimizer_step=4,tasks=[40],
         source_revision=c.FORK_REVISION,recipe_sha256='a'*64,data_manifest_sha256='b'*64,
         language_mode='task_description',task_prompts={'40':'Make microwave popcorn.'},
@@ -146,7 +146,7 @@ def test_self_trained_task40_route_does_not_unlock_official_radio(tmp_path,monke
     upstream=tmp_path/'upstream';upstream.mkdir()
     behavior=tmp_path/'behavior';behavior.mkdir()
     python=tmp_path/'python';python.touch()
-    checkpoint=tmp_path/'training/b1k2026/v0_0__test99__exp99__run999/native/checkpoint-4'
+    checkpoint=tmp_path/'Output/B1k2026/v0/v00/train001/step000004/checkpoint'
     checkpoint.mkdir(parents=True)
     identity=_training_checkpoint(checkpoint)
     monkeypatch.setattr(c,'inspect_upstream',lambda root:dict(root=str(root),revision=c.FORK_REVISION))
@@ -163,7 +163,11 @@ def test_self_trained_task40_route_does_not_unlock_official_radio(tmp_path,monke
     assert plan['language']['text_prompt']=='Make microwave popcorn.'
     assert plan['policy_identity']['training_identity']==identity
     assert plan['evaluator']['group']=='self_trained'
-    assert '/Output/B1k2026/v0/v00/train999/step000004/eval001' in plan['output']
+    assert '/Output/B1k2026/v0/v00/train001/step000004/eval/task040/eval001' in plan['output']
+    assert plan['seed'] == plan['evaluator']['seed'] == 0
+    assert plan['evaluation_data']['task_id'] == 40
+    assert plan['evaluation_data']['instance_index'] == 0
+    assert len(plan['evaluation_data']['sha256']) == 64
     assert plan['version'] == 'V_0_0'
     with pytest.raises(ValueError,match='官方 radio'):
         manager.prepare({**request,'model_role':'official'})
@@ -171,6 +175,10 @@ def test_self_trained_task40_route_does_not_unlock_official_radio(tmp_path,monke
         manager.prepare({**request,'task':'turning_on_radio'})
     with pytest.raises(ValueError,match='language'):
         manager.prepare({**request,'language_mode':'official_default'})
+    legacy=tmp_path/'training/b1k2026/legacy'
+    legacy.mkdir(parents=True)
+    with pytest.raises(ValueError,match='legacy output is read-only'):
+        manager.prepare({**request, 'checkpoint':str(legacy)})
     (checkpoint/'optimizer.pt').write_bytes(b'changed')
     with pytest.raises(ValueError,match='training state hash'):
         manager.prepare(request)
@@ -220,7 +228,8 @@ def test_self_trained_artifacts_and_restoration_use_native_outputs(tmp_path, ver
             server.shutdown();thread.join(timeout=5)
 
 
-def test_b1k2026_benchmark_path_artifacts_resolve_over_workbench_http(tmp_path):
+@pytest.mark.parametrize('evaluation_suffix', ['eval001', 'eval/task040/eval001'])
+def test_b1k2026_benchmark_path_artifacts_resolve_over_workbench_http(tmp_path, evaluation_suffix):
     import threading
     import urllib.request
     import view_results as viewer
@@ -228,20 +237,21 @@ def test_b1k2026_benchmark_path_artifacts_resolve_over_workbench_http(tmp_path):
     manager = LaunchManager(tmp_path, log_root=tmp_path / 'logs')
     manager.log_root.mkdir()
     (manager.log_root / 'new-layout.log').touch()
-    output = tmp_path / 'Output/B1k2026/v0/v00/train001/step000004/eval001'
+    relative_output = f'Output/B1k2026/v0/v00/train001/step000004/{evaluation_suffix}'
+    output = tmp_path / relative_output
     (output / 'json').mkdir(parents=True)
     (output / 'videos').mkdir()
     (output / 'json/popcorn.json').write_text(json.dumps(dict(instance_id=5, steps=12, success=False)))
     (output / 'videos/popcorn.mp4').write_bytes(b'fixture-video')
     plan = dict(job_id='new-layout', kind=c.B1K2026, version='V_0_0', benchmark='b1k2026',
-        output=str(output), artifact_path='Output/B1k2026/v0/v00/train001/step000004/eval001',
+        output=str(output), artifact_path=relative_output,
         gpus=[1], official=False, started_at='fixture', task_id='make_microwave_popcorn',
         notes='V0_0 / N1.7: path routing check')
     (output / 'job.json').write_text(json.dumps(plan))
     (output / 'runner.json').write_text(json.dumps(dict(state='complete', evaluator_argv=['python', 'evaluator.py'])))
     viewer.restore_evaluation_jobs(manager, [])
     job = manager.snapshot()[0]
-    assert job['folder'] == 'Output/B1k2026/v0/v00/train001/step000004/eval001'
+    assert job['folder'] == relative_output
     assert all('run=Output%2F' in artifact['url'] for artifact in job['artifacts'])
 
     class Handler(viewer.Handler):

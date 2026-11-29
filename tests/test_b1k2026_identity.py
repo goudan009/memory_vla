@@ -14,7 +14,8 @@ def test_new_identity_omits_test_and_experiment_fields():
     assert run == "b1k2026__v0__v00__train001"
     assert parse_run_id(run) == {
         "benchmark": "b1k2026", "model_family": "v0", "model_version": "v00",
-        "train_id": "train001", "train_number": 1,
+        "train_id": "train001", "train_number": 1, "preflight_id": None,
+        "model_version_id": "V_0_0",
     }
     checkpoint = checkpoint_id(run, 2000)
     assert checkpoint == "b1k2026__v0__v00__train001__step002000"
@@ -28,3 +29,14 @@ def test_train_number_is_allocated_independently_of_legacy_run_ids(tmp_path):
     assert allocate_train_number(root) == 2
     with pytest.raises(ValueError, match="trainNNN"):
         parse_run_id("v0_0__test04__exp01__run002")
+
+
+def test_engineering_preflight_is_nested_under_canonical_train_identity():
+    from benchmarks.b1k2026.identity import preflight_id
+    from benchmarks.b1k2026.artifact_paths import run_directory
+    preflight = preflight_id(1, 1)
+    assert preflight == "b1k2026__v0__v00__train001__preflight001"
+    assert parse_run_id(preflight)["preflight_id"] == "preflight001"
+    assert run_directory("/tmp/workbench", preflight) == (
+        __import__("pathlib").Path("/tmp/workbench/Output/B1k2026/v0/v00/train001/preflight001")
+    )

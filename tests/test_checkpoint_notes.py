@@ -11,9 +11,14 @@ import pytest
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / 'evaluation/scripts')]
 from checkpoint_notes import CheckpointNotes
+from workbench.artifacts.checkpoint_notes import CheckpointNotes as CanonicalCheckpointNotes
 import view_results as viewer
 
 DEVICES = {'a100': {'host': '172.28.62.17'}, 'a6000': {'host': '100.100.2.30'}}
+
+
+def test_legacy_import_is_the_canonical_workbench_implementation():
+    assert CheckpointNotes is CanonicalCheckpointNotes
 
 
 def test_persist_edit_clear_and_checkpoint_device_isolation(tmp_path):

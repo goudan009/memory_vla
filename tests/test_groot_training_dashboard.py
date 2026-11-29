@@ -1423,10 +1423,11 @@ def test_training_page_hides_cancelled_jobs_and_leaves_cancelled_detail():
     harness='''
 const assert=require('node:assert/strict');
 const elements={};
-global.window={addEventListener:()=>{}}; global.setInterval=()=>{};
+global.window={addEventListener:()=>{}, workbenchBenchmarks:{get:()=>({training:{devices:['a100'],api:(action)=>'/api/training/'+action,
+  jobs:rows=>rows,summaryDetails:()=>false,job:raw=>raw}}),display:{version:()=>'',training:()=>''}}}; global.setInterval=()=>{};
 global.document={getElementById(id) { return elements[id] ||= {
     textContent:'',innerHTML:'',hidden:false,scrollTop:0,
-    querySelectorAll:()=>[],setAttribute:()=>{}
+        querySelectorAll:()=>[],setAttribute:()=>{},append:()=>{}
 }; }};
 global.fetch=async()=>({ok:true,json:async()=>({jobs:[
     {run:'cancelled_pair',arm:'baseline',status:'cancelled'},
@@ -1439,13 +1440,14 @@ global.fetch=async()=>({ok:true,json:async()=>({jobs:[
 (async()=>{
   window.trainingTest.setup(); await window.trainingTest.refresh();
   const state=window.trainingTest.state();
+  assert.equal(document.getElementById('train-message').textContent,'');
   assert.deepEqual(state.jobs.map(j=>j.run),['still_training','completed_training']);
-  assert.equal(document.getElementById('train-count').textContent,'2 条');
+  assert.equal(document.getElementById('train-count').textContent,'1 / 2');
   assert.ok(!document.getElementById('train-jobs').innerHTML.includes('cancelled_pair'));
   assert.ok(!document.getElementById('train-jobs').innerHTML.includes('cancelled_memory'));
-  assert.equal(state.view,'new');
+  assert.equal(state.view,'overview');
   assert.equal(document.getElementById('train-monitor').hidden,true);
-  assert.equal(document.getElementById('train-config').hidden,false);
+  assert.equal(document.getElementById('train-config').hidden,true);
 })().catch(error=>{console.error(error);process.exitCode=1;});
 '''
     result=subprocess.run([str(node)],input=harness+script+assertions,text=True,capture_output=True)

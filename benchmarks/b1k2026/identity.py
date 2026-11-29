@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 
-RUN_ID = re.compile(r"^b1k2026__v0__v00__train(?P<train>\d{3,})$")
+RUN_ID = re.compile(r"^b1k2026__v0__v00__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
 CHECKPOINT_ID = re.compile(
     r"^(?P<run>b1k2026__v0__v00__train\d{3,})__step(?P<step>\d{6,})$"
 )
@@ -22,7 +22,15 @@ def parse_run_id(value: str) -> dict[str, str | int]:
     if not match:
         raise ValueError("B1K-2026 run ID must be b1k2026__v0__v00__trainNNN")
     return {"benchmark": "b1k2026", "model_family": "v0", "model_version": "v00",
-            "train_id": f"train{int(match['train']):03d}", "train_number": int(match["train"])}
+            "train_id": f"train{int(match['train']):03d}", "train_number": int(match["train"]),
+            "preflight_id": (f"preflight{int(match['preflight']):03d}" if match['preflight'] else None),
+            "model_version_id": "V_0_0"}
+
+
+def preflight_id(train_number: int, preflight_number: int) -> str:
+    if type(preflight_number) is not int or preflight_number < 1:
+        raise ValueError("preflight_number must be a positive integer")
+    return f"{run_id(train_number)}__preflight{preflight_number:03d}"
 
 
 def checkpoint_id(value: str, optimizer_step: int) -> str:
