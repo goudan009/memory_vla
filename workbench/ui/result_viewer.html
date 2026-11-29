@@ -1055,7 +1055,7 @@
   function managedPolicies(){
     const rows=new Map();
     for(const j of allInferenceJobs)rows.set(serviceKey(j.host,j.port),j);
-    for(const j of inferenceJobs)if(!rows.has(serviceKey(j.host,j.port)))rows.set(serviceKey(j.host,j.port),j);
+    for(const j of inferenceJobs)if(!allInferenceErrors[j._device]&&!rows.has(serviceKey(j.host,j.port)))rows.set(serviceKey(j.host,j.port),j);
     return [...rows.values()];
   }
   function policyAt(host,port){return managedPolicies().find(j=>j.host===host&&Number(j.port)===Number(port));}
@@ -1104,7 +1104,7 @@
     $('launch-submit').disabled=launchBusy||Boolean(blocked)||unavailable||!checked||(usesDevice&&(launchDeviceLoading||!launchDeviceReady));
     if(native)$('launch-ready-state').textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':nativeError||'推理已就绪，请检查评估配置。';
     $('launch-check').disabled=launchBusy||unavailable||(collect&&(launchDeviceLoading||!launchDeviceReady));
-    $('launch-submit').textContent=!checked?'检查配置后启动':blocked?'推理未就绪':
+    $('launch-submit').textContent=blocked?'推理未就绪':!checked?'检查配置后启动':
       kind==='restore'?'启动检查点恢复':collect?'启动轨迹采集':forward?'启动冻结前向':kind==='resume'?'开始本次评估':'启动评估';
   }
   async function inferenceAPI(path,payload,device=$('inference-device').value||'a100') {
@@ -1216,7 +1216,8 @@
       bindInferenceButtons($('inference-jobs'));
       renderLaunchServices(serviceSnapshot);
     }catch(error){
-      if(device!==$('inference-device').value) return;
+      if(device!==$('inference-device').value||benchmark!==window.benchmarkWorkbench?.current()) return;
+      allInferenceErrors[device]=true;allInferenceJobs=allInferenceJobs.filter(j=>j._device!==device);inferenceJobs=[];renderLaunchServices(serviceSnapshot);
       if(device==='a100'){
         collectionPolicies=[];renderCollectionPolicies(error.message);
       }
@@ -1719,9 +1720,9 @@
     if(window.benchmarkWorkbench?.current()==='b1k2026')data=null;
     const host=data?.remote?.host||'172.28.62.17';
     launchServices=(data?.remote?.processes||[]).filter(p=>p.kind==='inference' && p.configured_port &&
-      !inferenceJobs.some(j=>j.pid===p.pid && j.checkpoint===p.model && ['stopped','failed','stopping'].includes(j.state))).map(p=>({...p,host}));
+      !managedPolicies().some(j=>j.host===host&&j.pid===p.pid && j.checkpoint===p.model && ['stopped','failed','stopping'].includes(j.state))).map(p=>({...p,host}));
     for(const p of (data?.a6000?.processes||[]).filter(p=>p.kind==='inference'&&p.configured_port)){
-      if(!inferenceJobs.some(j=>j.host==='100.100.2.30'&&j.pid===p.pid&&['stopped','failed','stopping'].includes(j.state)))
+      if(!managedPolicies().some(j=>j.host==='100.100.2.30'&&j.pid===p.pid&&['stopped','failed','stopping'].includes(j.state)))
         launchServices.push({...p,host:'100.100.2.30'});
     }
     for(const job of managedPolicies().filter(j=>['ready','loading'].includes(j.state)&&!j.task40_diagnostics)){
@@ -1730,7 +1731,7 @@
           listening_ports:job.state==='ready'?[Number(job.port)]:[]});
       }
     }
-    if(pendingInference && ['ready','loading'].includes(pendingInference.state) && !launchServices.some(p=>p.host===pendingInference.host && Number(p.configured_port)===pendingInference.port)){
+    if(pendingInference && !allInferenceErrors[pendingInference._device] && ['ready','loading'].includes(pendingInference.state) && !launchServices.some(p=>p.host===pendingInference.host && Number(p.configured_port)===pendingInference.port)){
       launchServices.push({host:pendingInference.host,configured_port:pendingInference.port,
         model:pendingInference.checkpoint,gpu:String(pendingInference.gpu_index),
         listening_ports:pendingInference.state==='ready'?[pendingInference.port]:[]});
@@ -1761,8 +1762,10 @@
       launchServiceChoice=select.value;
       const p=launchServices.find(p=>p.host+':'+p.configured_port===select.value);
       if(p){$('launch-host').value=p.host;$('launch-port').value=String(p.configured_port);}
+      embeddedPreviewKey=null;$('launch-plan').hidden=true;
       if(p) applyEvaluationIdentity(p.host,p.configured_port);
-      $('launch-endpoint').open=!p;
+      else if(nativeLaunch()){nativeCheckpointIdentity=null;updateLaunchIdentity();}
+      $('launch-endpoint').open=!p&&window.benchmarkWorkbench?.current()!=='b1k2026';
       updatePolicySummary();updateLaunchAvailability();
     };
     updatePolicySummary();updateLaunchAvailability();
@@ -1776,7 +1779,7 @@
     $('launch-policy-summary').dataset.state=ready?'ready':'unavailable';
     $('launch-policy-summary').textContent=p?
       'GPU '+(p.gpu??'-')+' · '+host+':'+port+(ready?' · 已就绪 · 已关联':' · '+(managed?.state==='failed'?'启动失败':managed?.state==='stopped'?'已停止':'尚未就绪')):
-      (window.benchmarkWorkbench?.current()==='b1k2026'?'请先启动推理，或从列表选择已就绪服务。':'手动连接 '+host+':'+port);
+      (launchServiceChoice?'所选服务不可用，请重新选择或检查服务状态。':window.benchmarkWorkbench?.current()==='b1k2026'?'请先启动推理，或从列表选择已就绪服务。':'手动连接 '+host+':'+port);
     $('launch-policy-details').textContent=p?.model||'模型由此地址所连接的服务决定。';
     checkpointNotes.bind('launch-checkpoint-note',host,p?.model||'');
     for(const option of $('launch-service').options){
