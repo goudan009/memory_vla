@@ -777,10 +777,16 @@ class LaunchManager(B1K2026EvaluationMixin):
 
     def _status(self, job):
         code = job["process"].poll()
-        with job["log_path"].open("rb") as log:
-            header = log.read(65536).decode(errors="replace")
-            log.seek(max(0, job["log_path"].stat().st_size - 12000))
-            tail = log.read().decode(errors="replace")
+        try:
+            with job["log_path"].open("rb") as log:
+                header = log.read(65536).decode(errors="replace")
+                log.seek(max(0, os.fstat(log.fileno()).st_size - 12000))
+                tail = log.read().decode(errors="replace")
+        except FileNotFoundError:
+            if code is None:
+                raise  # A live worker losing its log needs investigation.
+            header = ''
+            tail = 'Historical artifacts were permanently deleted through Workbench resource cleanup.'
         plan = job["plan"]
         try:
             actual, _ = json.JSONDecoder().raw_decode(header.lstrip())

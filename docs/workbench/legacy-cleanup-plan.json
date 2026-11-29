@@ -1,0 +1,27 @@
+{
+  "version": "v001",
+  "authorization": "用户要求新增工作台删除功能并删除旧 outputs 和历史测试产物；只需保留仿真恢复功能。",
+  "mainline": ["inventory", "implementation", "verification", "preview", "delete", "receipt"],
+  "nodes": [
+    {"id":"inventory","after":[],"parallel_branches":[],"status":"complete","acceptance":"核对本机作业、旧目录和后台同步进程；保留当前 B1K2026 训练及资源。"},
+    {"id":"implementation","after":["inventory"],"parallel_branches":[],"status":"complete_local","acceptance":"公共资源服务提供固定历史范围的永久清理，GUI/API/CLI 使用相同后端；记录精确清单和确认摘要。"},
+    {"id":"verification","after":["implementation"],"parallel_branches":[],"status":"complete_local","acceptance":"70项资源/服务回归、语法和静态检查通过；旧工作台不重启。"},
+    {"id":"preview","after":["verification"],"parallel_branches":[],"status":"complete","acceptance":"1,407,845个文件、1,367,699,260,948字节；摘要517af9e0aef94409d0a0404da2b0a27729d4d00b577845f53fd22948a8e5dcb3；345个权限拒绝目录留作跳过项。"},
+    {"id":"delete","after":["preview"],"parallel_branches":[],"status":"partial","acceptance":"同一清理服务核对后删除全部清单内文件、0项文件失败；回执22d758b531974118b8d202c531aa23ea；因345个不可读目录未清空全部历史目录。"},
+    {"id":"receipt","after":["delete"],"parallel_branches":[],"status":"complete","acceptance":"释放1,367,699,260,948逻辑字节；8765旧jobs查询恢复300条；正式训练仍在A100双卡4478/6000后续查询至4508/6000。"},
+    {"id":"live-ui-deployment","after":["implementation"],"parallel_branches":[],"status":"deferred_active_training","acceptance":"代码含Workbench UI/API；当前8765不能热加载新API。活动训练期间未重启服务；需以后安全部署时从现有checkout重启，且无需重新清理产物。"}
+  ],
+  "protected": ["Output/B1k2026", "outputs/shared", "outputs/workbench_agent_bindings", "outputs/resource_transfers", "outputs/*.json", "代码与Git跟踪文件", "模型、数据集、部署快照"],
+  "deployment": "训练期间不重启8765；显式本机CLI模式复用相同清理服务与8765实时作业检查。",
+  "result": {
+    "state": "partial",
+    "deleted_files": 1407845,
+    "deleted_logical_bytes": 1367699260948,
+    "deleted_allocated_bytes": 1369649020928,
+    "unreadable_directories": 345,
+    "file_failures": 0,
+    "legacy_jobs_query": "300条可查询",
+    "training": "b1k2026__v0__v00__train001 running A100 GPU0/1; latest observed step4532/6000",
+    "active_receipt": "reports/resource_cleanup/22d758b531974118b8d202c531aa23ea.json"
+  }
+}

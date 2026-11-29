@@ -47,6 +47,10 @@ V_2_1 训练指标在工作台查询时转换为共享展示字段：Loss 沿用
 
 「添加已有目录」登记本机或已配置远端上已有的数据 / 权重文件夹，不执行上传或复制；登记保存在 `outputs/registry_resources.json`，重新扫描后仍保留。在目录内可新建文件夹，删除文件或文件夹时移入同级 `.workbench-trash`，页面提供恢复刚删除项目的入口。回收站仍占用磁盘，存储根目录不能删除，恢复时不覆盖已有同名数据。
 
+资源页另提供固定配方的历史测试产物永久清理：只覆盖明确列出的旧 `outputs/` 产品及 `Output/test_01|02|04/experiment_NN` 运行产物；保留 `Output/B1k2026`、当前训练、Git跟踪文件、旧目录中的源码/脚本/工作流/恢复锚点、共享元数据、数据集、模型和部署快照。必须先预览精确清单和摘要，输入 `DELETE LEGACY ARTIFACTS` 后才可提交；提交及后台执行会再次检查本机实时作业、文件身份和活动进程。运行中的旧同步 watcher 只有在预览明确列出精确进程身份后才会停止。每次执行在 `reports/resource_cleanup/<id>.json` 留回执；不可读、跨挂载点、软链接或发生变化的目标会被拒绝或跳过。GUI、HTTP和CLI共用清理后端；部署时不得为此重启正在服务活动训练的8765。
+
+尚未重启的旧服务可能在内存保留已清理的终态作业。CLI `resource cleanup-reconcile ID --local-repo /实际仓库` 只对该次清单中被删除、且旧服务实际报缺失的 `logs/<job-id>.log` 写极小清理说明占位，并保存回执；不恢复结果、权重或视频。新版作业查询直接兼容终态日志缺失，活跃作业日志缺失仍报错。历史引用修复完成后再次查询 jobs 验证，不能把删除成功当作工作台功能验收。
+
 资源接口为 `GET /api/registry/storage`（`action=hosts|disks|browse|size`，`host=4090|A100|A6000`，浏览时传绝对 `path`，可附 `query`、`offset`、`limit`），以及同路径的 POST（`action=register|mkdir|trash|restore`）。远端使用既有 `configs/workbench_devices.json` 的 SSH 配置，浏览和预览限制在已登记资源与数据存储目录中。
 
 单个 checkpoint 可在训练详情「权重、备注与控制」、推理权重选择、评估模型服务和评估结果「Checkpoint 备注」中编辑备注。同一设备、同一绝对路径共用一份备注，训练运行备注仍独立保留。填写后点击「保存备注」，清空再保存可删除；未保存的输入在本次页面自动刷新、切换权重时保留。备注存储于工作台 `outputs/checkpoint_notes.json`，不修改远端权重、训练配置或评估成绩。接口为 `GET /api/checkpoint-notes`（备注和设备映射）、同路径 POST（`device`、`checkpoint`、`notes`，最多2000字符）。旧结果缺少 checkpoint 或设备来源时不能编辑，需先核对身份。

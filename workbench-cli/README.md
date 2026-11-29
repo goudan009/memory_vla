@@ -37,5 +37,10 @@ memory-workbench resource download-status RECIPE_ID
 memory-workbench resource download-preview RECIPE_ID
 memory-workbench resource download-start RECIPE_ID
 memory-workbench resource register --host A100 --path /actual/resource --kind weights
+memory-workbench resource cleanup-preview --local-repo /path/to/memory_vla
+memory-workbench resource cleanup-status CLEANUP_ID --local-repo /path/to/memory_vla
+memory-workbench resource cleanup-reconcile CLEANUP_ID --local-repo /path/to/memory_vla
+memory-workbench resource cleanup-start CLEANUP_ID --local-repo /path/to/memory_vla \
+  --digest PREVIEW_DIGEST --confirm 'DELETE LEGACY ARTIFACTS'
 ```
-配方与执行规则见 [资源管理](../docs/workbench/resource_management.md)。Agent 不得绕开下载预检及回收保护。
+配方与执行规则见 [资源管理](../docs/workbench/resource_management.md)。历史清理只能操作内置的旧测试产物清单；本机CLI模式仍实时查询8765作业，GUI/API与CLI复用同一清理服务。Agent 不得绕开下载预检及回收保护。

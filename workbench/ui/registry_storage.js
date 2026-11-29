@@ -22,6 +22,39 @@
     if(!response.ok||data.error)throw Error(data.error||'资源操作失败');
     return data;
   };
+  let cleanupPreview=null;
+  const cleanupStatus=async jobId=>{
+    try{
+      const response=await fetch('/api/resources/cleanup?'+new URLSearchParams({action:'status',job_id:jobId}),{cache:'no-store'});
+      const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'查询失败');
+      $('resource-cleanup-result').textContent=JSON.stringify(data,null,2);
+      if(['preview','running'].includes(data.state))setTimeout(()=>void cleanupStatus(jobId),3000);
+    }catch(error){$('resource-cleanup-result').textContent='清理状态查询失败：'+error.message+'；作业 '+jobId;}
+  };
+  $('resource-cleanup-preview')?.addEventListener('click',async event=>{
+    const button=event.currentTarget;button.disabled=true;$('resource-cleanup-start').disabled=true;
+    $('resource-cleanup-result').textContent='正在核对工作台作业与精确文件清单…';
+    try{
+      const response=await fetch('/api/resources/cleanup?action=preview',{cache:'no-store'}),data=await response.json();
+      if(!response.ok||data.error)throw Error(data.error||'清理预览失败');
+      cleanupPreview=data;
+      $('resource-cleanup-result').textContent=JSON.stringify({job_id:data.job_id,file_count:data.file_count,bytes:data.bytes,
+        allocated_bytes:data.allocated_bytes,kept_count:data.kept_count,blockers:data.blockers,retire_processes:data.retire_processes,
+        errors_count:data.errors_count,error_sample:data.error_sample,digest:data.digest,confirm_text:data.confirm_text,receipt:data.receipt},null,2);
+      $('resource-cleanup-start').disabled=!!(data.blockers?.length||!data.file_count);
+    }catch(error){cleanupPreview=null;$('resource-cleanup-result').textContent='预览失败：'+error.message;}
+    finally{button.disabled=false;}
+  });
+  $('resource-cleanup-start')?.addEventListener('click',async event=>{
+    if(!cleanupPreview)return;const button=event.currentTarget;button.disabled=true;
+    try{
+      const response=await fetch('/api/resources/cleanup',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'start',job_id:cleanupPreview.job_id,digest:cleanupPreview.digest,confirm:$('resource-cleanup-confirm').value})});
+      const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'清理提交失败');
+      $('resource-cleanup-result').textContent=JSON.stringify(data,null,2);cleanupPreview=null;
+      setTimeout(()=>void cleanupStatus(data.job_id),1000);
+    }catch(error){$('resource-cleanup-result').textContent='提交失败：'+error.message;button.disabled=false;}
+  });
   function feedback(text){
     const target=$('res-message');
     target.textContent=text;

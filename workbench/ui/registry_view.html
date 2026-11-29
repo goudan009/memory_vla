@@ -336,6 +336,15 @@ body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(
         <details id="resource-download-raw" class="download-raw" hidden><summary>路径、环境与完整记录</summary><pre id="resource-download-detail"></pre></details>
       </div>
     </details>
+    <details id="resource-cleanup-panel" class="storage-capacity">
+      <summary>历史测试产物清理（永久删除）</summary>
+      <div style="padding:12px"><p class="hint">只处理固定范围内的旧 outputs 与历史测试产物；保留当前 B1K-2026、代码、模型和数据集。必须先预览，再输入确认语句。</p>
+        <button id="resource-cleanup-preview" type="button">生成清理预览</button>
+        <pre id="resource-cleanup-result" role="status" style="white-space:pre-wrap"></pre>
+        <label>确认语句 <input id="resource-cleanup-confirm" autocomplete="off" placeholder="DELETE LEGACY ARTIFACTS"></label>
+        <button id="resource-cleanup-start" class="danger" type="button" disabled>永久删除预览中的旧产物</button>
+      </div>
+    </details>
     <div id="res-message" class="hint" role="status"></div>
     <div class="ledger-workspace" id="resource-file-workspace">
       <nav class="ledger-list" aria-label="资源目录"><div class="ledger-list-head"><strong>资源目录</strong><span id="res-count"></span></div>

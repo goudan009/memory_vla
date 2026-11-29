@@ -32,6 +32,7 @@ import experiment_registry
 from workbench.resources.storage import StorageService, clean_path
 from workbench.resources.downloads import DownloadService
 from workbench.resources.transfers import TransferService
+from workbench.resources.cleanup import CleanupService
 from workbench.devices.status import ServiceMonitor
 import b1k_metrics
 import task_stage_diagnostics
@@ -492,6 +493,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self._storage().request(host,payload)
         return self._storage().request(host,payload)
 
+    def _cleanup_request(self):
+        origin = self.headers.get('Origin')
+        if origin and urlparse(origin).netloc != self.headers.get('Host'):
+            raise ValueError('请从本工作台提交清理')
+        length = int(self.headers.get('Content-Length', '0'))
+        if not 0 < length <= 8192:
+            raise ValueError('清理请求长度不正确')
+        payload = json.loads(self.rfile.read(length))
+        action = payload.get('action') if isinstance(payload, dict) else None
+        if action not in ('preview', 'start'):
+            raise ValueError('请选择清理预览或提交')
+        if action == 'start':
+            with RESOURCE_START_LOCK:
+                return CleanupService(PROJECT_ROOT).start(
+                    payload.get('job_id'), payload.get('digest'), payload.get('confirm'))
+        return CleanupService(PROJECT_ROOT).preview()
+
     def _check_resource_trash(self,host):
         """Fail closed for generic resource deletion when exact live dependencies are unknown."""
         device={'A100':'a100','A6000':'a6000','4090':'local'}.get(host)
@@ -947,6 +965,12 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, TypeError, subprocess.SubprocessError) as error:
                 self._json({'error':str(error)}, 400)
             return
+        if route == '/api/resources/cleanup':
+            try:
+                self._json(self._cleanup_request())
+            except (ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route == "/api/registry/annotations":
             try:
                 self._json(self._save_registry_annotation())
@@ -1347,6 +1371,20 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('未知的资源查询')
             except (ValueError, OSError, subprocess.SubprocessError) as error:
                 self._json({'error':str(error)}, 400)
+            return
+        if route == '/api/resources/cleanup':
+            query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                action = query.get('action')
+                service = CleanupService(PROJECT_ROOT)
+                if action == 'preview':
+                    self._json(service.preview())
+                elif action == 'status' and re.fullmatch(r'[a-f0-9]{32}', query.get('job_id', '')):
+                    self._json(service.summary(service.status(query['job_id'])))
+                else:
+                    raise ValueError('仅支持 preview 或 status')
+            except (ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
             return
         if route == "/api/registry/annotations":
             try:

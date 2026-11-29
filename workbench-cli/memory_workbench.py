@@ -42,6 +42,15 @@ def parser_for_cli():
             ap.add_argument("--token", required=True)
         if action == "trash":
             ap.add_argument("--confirm", action="store_true", required=True)
+    cleanup = actions.add_parser("cleanup-preview", help="预览固定的历史测试产物永久清理")
+    cleanup.add_argument("--local-repo", type=Path, help="本地 checkout；通过现有 8765 检查活动作业")
+    for action in ("cleanup-start", "cleanup-status", "cleanup-reconcile"):
+        ap = actions.add_parser(action, help="提交或查询历史清理回执")
+        ap.add_argument("job_id")
+        ap.add_argument("--local-repo", type=Path, help="本地 checkout；通过现有 8765 检查活动作业")
+        if action == "cleanup-start":
+            ap.add_argument("--digest", required=True)
+            ap.add_argument("--confirm", required=True)
     for action in ("download-options","download-status","download-preview","download-start",
                    "transfer-options","transfer-status","transfer-preview","transfer-start"):
         ap = actions.add_parser(action)
@@ -131,6 +140,29 @@ def task_request(args, base_url):
 
 
 def resource_request(args, base_url):
+    if args.action.startswith("cleanup-"):
+        action = args.action.removeprefix("cleanup-")
+        if args.local_repo:
+            local_repo = args.local_repo.resolve()
+            if not (local_repo / 'workbench/resources/cleanup.py').is_file():
+                raise ValueError('--local-repo 必须是包含清理服务的 MemoryVLA checkout')
+            sys.path.insert(0, str(local_repo))
+            from workbench.resources.cleanup import CleanupService
+            service = CleanupService(local_repo, base_url)
+            if action == "preview":
+                return service.preview()
+            if action == "status":
+                return service.summary(service.status(args.job_id))
+            if action == "reconcile":
+                return service.reconcile(args.job_id)
+            return service.start(args.job_id, args.digest, args.confirm)
+        if action == "reconcile":
+            raise ValueError('兼容旧服务的日志引用修复必须显式指定 --local-repo')
+        payload = {"action": action, "job_id": getattr(args, "job_id", None),
+                   "digest": getattr(args, "digest", None), "confirm": getattr(args, "confirm", None)}
+        if action == "status":
+            return request_json(base_url, "/api/resources/cleanup?" + urlencode(payload), args.timeout)
+        return request_json(base_url, "/api/resources/cleanup", args.timeout, payload)
     if args.action.startswith(("download-", "transfer-")):
         kind, action = args.action.split('-', 1)
         path = "/api/resources/" + ("transfers" if kind == "transfer" else "downloads")
@@ -191,3 +223,7 @@ def main():
     except KeyboardInterrupt:
         return 130
     return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

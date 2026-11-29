@@ -474,6 +474,21 @@ def test_background_launch_reports_actual_output_exit_and_prevents_gpu_overlap(t
     assert Path(result["log"]).is_file()
 
 
+def test_terminal_job_remains_queryable_after_log_cleanup(tmp_path):
+    manager = launcher(log_root=tmp_path / 'logs')
+    process = SimpleNamespace(pid=999999, poll=lambda: 0)
+    job = dict(id='retired', process=process, log_path=tmp_path/'deleted.log',
+               plan={'output': str(tmp_path/'deleted-output')}, started_at='yesterday',
+               command='retired test', gpus={0})
+    status = manager._status(job)
+    assert status['state'] == 'complete'
+    assert 'permanently deleted' in status['log_tail']
+    assert not status['result_ready']
+    job['process'] = SimpleNamespace(pid=999999, poll=lambda: None)
+    with pytest.raises(FileNotFoundError):
+        manager._status(job)
+
+
 def test_resume_rejects_paths_outside_evaluation_and_passes_only_explicit_overrides():
     with pytest.raises(ValueError):
         launcher().prepare({"resume_from": "../../etc"})

@@ -19,11 +19,11 @@ description: 在 MemoryVLA / GR00T / B1K 仓库操作训练、推理、仿真评
 
 ## 资源管理（下载、登记、删除、恢复）
 
-先读 [统一资源管理](../../../../docs/workbench/resource_management.md)。GUI 与 Agent 使用同一资源 API；先 hosts/disks/browse，再复用已存在资源。下载按 download-options → status → preview → start → status → register；仅管理员登记的固定 revision/清单、目标设备及环境。未配置、预检失败、目标已存在或响应不明时先查状态，不绕过工作台、不自行安装环境/切换下载源。回收前核对授权和依赖；训练 checkpoint 走受保护入口，不直接 rm。已运行的旧下载保留，不擅自接管。
+先读 [统一资源管理](../../../../docs/workbench/resource_management.md)。GUI 与 Agent 使用同一资源 API；先 hosts/disks/browse，再复用已存在资源。下载按 download-options → status → preview → start → status → register；仅管理员登记的固定 revision/清单、目标设备及环境。未配置、预检失败、目标已存在或响应不明时先查状态，不绕过工作台、不自行安装环境/切换下载源。回收前核对授权和依赖；训练 checkpoint 走受保护入口。历史测试产物永久清理仅走固定预览/摘要确认/回执流程，不扩展任意路径删除器；普通回收仍不释放磁盘。已运行的旧下载保留，不擅自接管。
 
 ## 当前版本路线
 
-当前工作聚焦 GR00T N1.7 + B1K-2026，同时允许用户明确要求的全仓架构迁移。已取消 B1K-2025 新适配、训练和评估开发；历史预检不得作为待办。迁移不得改写、删除或干扰既有Benchmark作业、权重和结果；研究配方仍以用户当前批准的任务为准。
+当前工作聚焦 GR00T N1.7 + B1K-2026，同时允许用户明确要求的全仓架构迁移。已取消 B1K-2025 新适配、训练和评估开发；历史预检不得作为待办。迁移不得干扰既有活动Benchmark作业；用户明确授权清理的历史测试产物可经工作台受保护流程删除，代码、运行资源和当前正式训练仍须保留。研究配方仍以用户当前批准的任务为准。
 
 ## 授权与研究选择
 

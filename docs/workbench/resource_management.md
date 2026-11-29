@@ -8,7 +8,7 @@
 2. 若另一设备已有校验通过的资源而目标设备没有，优先使用登记的 Workbench 跨设备传输配方（`transfer-options/status/preview/start`）；预览须显示精确源、目标、清单摘要、剩余字节和目标冲突检查，传输后逐文件复核并登记。不得把“源机已存在”误报成“目标机已就绪”。
 3. 只有所有可用设备都没有目标资源时，才使用管理员配置的固定下载配方：`resource download-options` → `resource download-status ID` → `resource download-preview ID` → `resource download-start ID`。未配置或预检失败即报告阻塞，不擅自 curl/wget/git clone、shell rsync、创建环境、换源、改变版本或下载目录。
 4. 传输/下载后台作业在目标设备执行；使用固定 revision、逐文件大小与摘要校验，先暂存再发布。锁防止同目标并行写入。状态持久化，服务重启后可查询；提交超时先查状态。失败重试同配方并保留已校验文件。完成后使用 register 登记。
-5. 目录登记、创建、回收、恢复都使用统一 resource API/CLI。删除前核对依赖、数据价值及用户授权；不直接 rm，训练 checkpoint 使用训练详情受保护接口。回收不释放磁盘。未接入的永久清理或非受控来源应报告阻塞，不自行绕过。
+5. 目录登记、创建、回收、恢复都使用统一 resource API/CLI。删除前核对依赖、数据价值及用户授权；训练 checkpoint 使用训练详情受保护接口。普通回收不释放磁盘。历史测试产物永久清理仅限专用固定范围：先生成带摘要预览，确认文本精确匹配，服务重新核对作业、进程和文件身份并生成审计回执；不得扩展为任意路径删除器。
 6. 传输/下载不占用 GPU 作为训练任务，不为资源同步修改模型配置。正在运行的旧下载不要接管或重启；核对原任务后登记完整资源。
 
 ## 部署
@@ -16,6 +16,8 @@
 下载配方位于 Git 忽略的 `configs/workbench_downloads.json`。跨机传输使用独立管理员配方，显式列出源/目标设备、绝对路径、revision/manifest 和逐文件摘要；禁止任意路径或临时 SSH 命令。下载配方只在资源查重确认其他设备没有可复用副本后使用。远程 SSH 复用现有设备配置。每个配方只允许一个明确目标；目标存在拒绝覆盖。目标根目录必须为真实绝对路径，禁止软链接。检查磁盘保守预留剩余清单+1 GiB；空间不足时先人工检查，禁止自动删除。
 
 跨机传输接口为 GET `/api/resources/transfers?action=options|status&recipe_id=ID`，POST 同路径 action=`preview|start`、recipe_id=ID 与预览返回的 `expected_job_id`。CLI 对应 `resource transfer-options/transfer-status/transfer-preview/transfer-start`。2026-11-29已通过4090→A100的N1.7通用权重、固定源码和Cosmos逐文件摘要验收；其他配方仍以各自真实状态为准。现有下载API为 GET `/api/resources/downloads?action=options|status&recipe_id=ID`、POST 同路径 action=`preview|start`。既有 `/api/registry/storage` 支持 hosts/disks/browse/stat/size/register/mkdir/trash/restore。传输/下载任务状态以真实校验字节为准，不把启动当作完成。
+
+固定历史清理接口为 GET `/api/resources/cleanup?action=preview|status&job_id=ID`、POST 同路径 action=`preview|start`；CLI 为 `resource cleanup-preview|cleanup-start|cleanup-status`。服务未重启时可显式指定 `--local-repo` 调用同一后端，但仍从当前8765核对实时作业。清理仅允许固定旧测试产物范围，确认摘要须与预览一致，回执写入 `reports/resource_cleanup/`。
 
 ## 实验管理与 Agent 正式训练
 
