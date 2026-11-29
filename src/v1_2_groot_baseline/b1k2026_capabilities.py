@@ -36,6 +36,17 @@ def verified_radio_jobs(repo, evaluation, config):
             output = (repo / accepted['output']).resolve()
             if not output.is_relative_to(evaluation.resolve() / 'V_1_2/official'):
                 continue
+            archived = False
+            if not output.exists():
+                original = output
+                output = repo / 'outputs/b1k2026_test_archive' / ('native-' + accepted['job_id'])
+                receipt = read(output / 'acceptance.json')
+                if (receipt.get('runtime_verified') is not True or receipt['job_id'] != accepted['job_id']
+                        or receipt['original_output'] != str(original)
+                        or any(hashlib.sha256((output/name).read_bytes()).hexdigest()!=sha
+                               for name,sha in receipt['files_sha256'].items())):
+                    continue
+                archived = True
             job, runner = read(output / 'job.json'), read(output / 'runner.json')
             policy = job['policy_identity']
             if (job['job_id'] != accepted['job_id'] or job['kind'] != B1K2026
@@ -50,7 +61,7 @@ def verified_radio_jobs(repo, evaluation, config):
                     or runner['state'] != 'complete' or runner['evaluator_returncode'] != 0):
                 continue
             results = list(output.glob('json/*.json'))
-            if len(results) != 1 or not any(output.glob('videos/*.mp4')):
+            if len(results) != 1 or (not archived and not any(output.glob('videos/*.mp4'))):
                 continue
             if hashlib.sha256(results[0].read_bytes()).hexdigest() != accepted['native_json_sha256']:
                 continue

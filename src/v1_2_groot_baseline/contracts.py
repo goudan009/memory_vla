@@ -279,7 +279,7 @@ def inspect_training_checkpoint(checkpoint):
     if checkpoint_digest(checkpoint) != identity.get('checkpoint_sha256'):
         raise ValueError('self-trained checkpoint hash mismatch')
     world = identity.get('world_size', 1)
-    if world not in (1,4):
+    if world not in (1,2,4):
         raise ValueError('unsupported training checkpoint world size')
     states = (TRAINING_STATE_FILES if world == 1 else
         ['optimizer.pt','scheduler.pt','trainer_state.json'] +

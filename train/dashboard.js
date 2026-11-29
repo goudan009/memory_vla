@@ -80,37 +80,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     converting:'转换中',syncing:'传输中',starting:'准备启动',not_prepared:'待准备'};
   const stateName = state => stateLabels[state] || state || '等待记录';
   const stateBadge = state => '<span class="status ' + (state === 'failed' ? 'failed' :
-    ['complete','completed','cancelled','stopped'].includes(state) ? 'complete' : 'running') + '">' + esc(stateName(state)) + '</span>';
+    ['complete','completed'].includes(state) ? 'complete' :
+    ['paused','cancelled','stopped','queued','waiting_for_four_runs','waiting_for_gpus','not_prepared'].includes(state) ? 'paused' : 'running') + '">' + esc(stateName(state)) + '</span>';
   let mounted = false, options = null, jobs = [], chosen = null, detail = null, busy = false, refreshing = false, view = 'overview', lastOptionsAt = 0, recommendation = null, jobActionBusy = false;
   let trainingDevice = 'a100', refreshPromise=null, switchingDevice=false;
   let jobDevices=['a100','a6000'], dashboardBenchmark='b1k', jobSnapshots=new Map();
   const is2026=()=>dashboardBenchmark==='b1k2026';
-  function adaptNativeJob(j,d){
-    if(j.benchmark!=='b1k2026')throw Error('训练记录 Benchmark 不匹配');
-    const c=d?.configuration||{},f=c.request?.finetune||{},last=d?.metrics?.at(-1);
-    return {...j,training_id:j.run,model_version:j.version,method:'baseline',status:j.state,
-      category:j.category==='engineering_test'?'engineering_preflight':j.category,
-      tasks:c.tasks||j.tasks,task:(c.tasks||j.tasks||[]).join('_')||j.task,
-      gpus:Array.isArray(j.gpus)?j.gpus.join(','):j.gpu_index==null?null:String(j.gpu_index),max_steps:c.optimizer_steps??j.max_steps,
-      last:last?{loss:last.loss,seconds:last.step_seconds,decisions_per_second_end_to_end:last.samples_per_second,throughput_unit:'样本 / 秒',peak_allocated_gib:Number.isFinite(last.cuda_peak_bytes)?last.cuda_peak_bytes/1024**3:null}:j.last,
-      parameter_summary:d?{learning_rate:f.learning_rate,global_decisions:c.batch?.effective,checkpoint:c.request?.base_checkpoint}:j.parameter_summary,
-      can_stop:false,can_cancel:false,can_delete:false,delete_block_reason:'原生作业管理接口与旧版不同；当前仅开放查看及证据导出',resume:{available:false}};
-  }
-  function adaptNativeDetail(d){
-    const c=d.configuration||{},q=c.request||{},f=q.finetune||{},i=d.checkpoint_index;
-    const points=(d.metrics||[]).filter(m=>Number.isFinite(m.step)&&Number.isFinite(m.loss)).map(m=>[m.step,m.loss]);
-    const checkpoints=i?.complete===true&&i.run_id===d.job?.run&&typeof i.checkpoint==='string'?[{path:i.checkpoint,step:i.optimizer_step,sha:i.checkpoint_sha256,tasks:i.tasks,language_mode:i.language_mode}]:[];
-    return {...d,config:c,notes:d.job?.notes,loss_series:points,curve:points,epochs:[],validation:[],validation_scope:'unrecorded',
-      curve_metadata:{has_epochs:false,steps_label:'实际记录点 Loss',blocks_label:'实际记录点 Loss'},checkpoints,
-      timing:{last_step_seconds:d.metrics?.at(-1)?.step_seconds},
-      training_parameters:{values:{steps:c.optimizer_steps,learning_rate:f.learning_rate,warmup_ratio:f.warmup_ratio,weight_decay:f.weight_decay,
-        accumulation:f.gradient_accumulation_steps,microbatch:c.batch?.microbatch,global_decisions:c.batch?.effective,seed:q.seed,gpus:q.gpus||[q.gpu_index],
-        tasks:c.tasks,checkpoint_interval:f.save_steps,dataset:q.data_manifest,gradient_checkpointing:q.gradient_checkpointing,
-        native_tuning:{tune_llm:f.tune_llm,tune_visual:f.tune_visual,tune_projector:f.tune_projector,tune_diffusion_model:f.tune_diffusion_model}},
-        sources:['job.json','metrics.jsonl','checkpoint_index.json']},initial_weights:{checkpoint:q.base_checkpoint,label:'GR00T N1.7',mode:null}};
-  }
+  const isLibero=()=>dashboardBenchmark==='libero';
+  const adapter=()=>window.workbenchBenchmarks.get(dashboardBenchmark).training;
+  const display=()=>window.workbenchBenchmarks.display;
+  const jobTitle=job=>display().version(jobVersion(job))+' · '+display().training(job);
+  const adaptNativeJob=(j,d)=>adapter().job(j,d);
+  const adaptNativeDetail=d=>adapter().detail(d);
   function configureBenchmark(next){
-    dashboardBenchmark=next;jobDevices=next==='b1k2026'?['a100','local']:['a100','a6000'];
+    dashboardBenchmark=next;jobDevices=[...adapter().devices];
+    checkedTrainingKey=null;wasNative=false;
+    el('train-checkpoint').value='';
+    el('train-auto-recommend').checked=next==='b1k';el('train-validation-enabled').checked=next==='b1k';
+    el('train-gpus').querySelectorAll('input').forEach(input=>{input.checked=false;input.disabled=false;});
     trainingDevice=jobDevices[0];jobSnapshots.clear();jobs=[];chosen=null;detail=null;options=null;lastOptionsAt=0;
     versionOpen.clear();taskOpen.clear();
     el('train-device').innerHTML=jobDevices.map(d=>'<option value="'+d+'">'+esc(deviceName(d))+'</option>').join('');
@@ -118,9 +105,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-device-label').textContent=deviceLabel();
     el('train-device-hint').hidden=next!=='b1k2026';
     el('train-device-hint').textContent='读取训练能力…';
+    el('train-verification').hidden=true;
+    el('train-job-category').hidden=next==='b1k2026';
+    if(next==='b1k2026')el('train-job-category').value='research';
     el('train-new').disabled=next==='b1k2026';
     el('train-new').title=next==='b1k2026'?'等待当前设备能力查询':'';
-    el('train-sync-once').disabled=false;el('train-autosync').disabled=next==='b1k2026';
+    el('train-sync-once').disabled=el('train-autosync').disabled=next!=='b1k';
+    el('train-sync-once').title=el('train-autosync').title=next==='b1k'?'':'此后端未提供同步接口';
     if(next==='b1k2026'){
       for(const id of ['train-test-id','train-experiment-id','train-run-number'])el(id).value='';
       el('train-version').value='V_0_0';
@@ -130,7 +121,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   const liveStates=new Set(['training','running','submitted','initializing','starting','validating','resuming','queued','waiting_for_gpus','waiting_for_four_runs','converting','syncing']);
   const queueStates=new Set(['queued','waiting_for_gpus','waiting_for_four_runs']);
   const deviceName=d=>d==='local'?'4090':d==='a100'?'A100':'RTX 6000 Ada';
-  let setupStep = 0;
+  let setupStep = 0, checkedTrainingKey=null;
   const setupLabels = ['实验与模型','数据任务','GPU 与验证','参数与启动'];
   let deleteTarget = null;
   let checkpointDeleteTarget = null, checkpointUndo = null;
@@ -166,11 +157,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   async function api(path, payload) {
     const device=trainingDevice;
-    const benchmark=is2026()?'b1k2026':null;
-    const response = await fetch('/api/training/' + path + (path.includes('?')?'&':'?') + 'device=' + device+(benchmark?'&benchmark='+benchmark:''), payload === undefined ? {cache:'no-store'} :
-      {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...payload,device,...(benchmark?{benchmark}:{})})});
+    const scope=dashboardBenchmark, benchmark=is2026()?'b1k2026':null;
+    const response = await fetch(adapter().api(path,device), payload === undefined ? {cache:'no-store'} :
+      {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(isLibero()?payload:{...payload,device,...(benchmark?{benchmark}:{})})});
     const result = await response.json();
-    if(device !== trainingDevice){
+    if(device !== trainingDevice||scope!==dashboardBenchmark){
       const error=Error('设备已切换');error.name='DeviceChanged';throw error;
     }
     if (!response.ok) throw Error(result.error || '训练请求失败');
@@ -191,6 +182,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
 
   function n17Mode() { return is2026() && el('train-version').value==='V_0_0'; }
+  const n17Validation=()=>({no:'不启用训练内验证',steps:'按步数验证',epoch:'按 Epoch 验证'})[options?.request_template?.training?.eval_strategy]||'验证方式见配方';
   function nativeMode() { return n17Mode() || el('train-version').value === 'V_2_1'; }
   let wasNative = false;
   const nativeFields=['scheduler','warmup','accum','wd','clip','normalization','save','validation','phase','attempt','llm','top','vision','dit','projector','vlln'];
@@ -221,7 +213,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-restore-recommendation').disabled=active;
     el('train-validation-enabled').disabled=active || !!options?.single_gpu;
     if(active) {
-      el('train-validation-enabled').checked=true;
+      el('train-validation-enabled').checked=!n17Mode();
       el('train-arm').value='baseline';
       if(!wasNative) {
         el('train-auto-recommend').checked=false;
@@ -235,8 +227,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-validation-percent-field').hidden=true;
       el('train-validation-gpu').disabled=true;
       el('train-validation-percent').disabled=true;
-      el('train-recommendation-status').textContent='原生训练 · 手动配置';
-      el('train-recommendation-summary').textContent='保留当前输入；默认值来自已核对的原生配方。';
+      el('train-recommendation-status').textContent=n17Mode()?(options?.accepted_preflight?'原生训练 · 已验收固定配方':'原生训练 · 固定配方待验收'):'原生训练 · 手动配置';
+      el('train-recommendation-summary').textContent=n17Mode()?'任务、初始权重与训练参数由后端配方锁定；可填写运行身份、备注并选择工程检测或正式训练。':'保留当前输入；默认值来自已核对的原生配方。';
       el('train-recommendation-details').hidden=true;
     } else if(wasNative) {
       el('train-auto-recommend').checked=true;
@@ -247,7 +239,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     for(const name of ['normalization','validation','top','vlln'])el('train-native-'+name).closest('label').hidden=n17Mode();
     if(n17Mode())for(const name of ['normalization','validation','top','vlln'])el('train-native-'+name).disabled=true;
     for(const id of ['train-steps','train-lr','train-microbatch','train-native-scheduler','train-native-warmup','train-native-accum','train-native-wd','train-native-clip','train-native-save','train-native-llm','train-native-vision','train-native-dit','train-native-projector'])
-      el(id).disabled=n17Mode();
+      el(id).disabled=n17Mode()||(id.startsWith('train-native-')&&!active);
+    if(!active)el('train-native-phase').querySelector('option[value="formal"]').disabled=false;
     if(!n17Mode())el('train-gpus').querySelectorAll('input').forEach(input=>{input.disabled=false;});
   }
   function updateNativePreview() {
@@ -256,16 +249,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(p?.native_context) {
       el('train-native-normalization').value=p.native_context.normalization;
       el('train-native-normalization').disabled=true;
-    } else el('train-native-normalization').disabled=false;
+    } else el('train-native-normalization').disabled=n17Mode();
     const sched=el('train-native-scheduler').value;
     if(sched==='constant')el('train-native-warmup').value='0';
-    el('train-native-warmup').disabled=sched==='constant';
+    el('train-native-warmup').disabled=n17Mode()||sched==='constant';
     if(el('train-native-llm').checked)el('train-native-top').value='0';
     el('train-native-top').disabled=el('train-native-llm').checked;
     const count=selectedGPUs().length,batch=count*Number(el('train-microbatch').value)*Number(el('train-native-accum').value);
     const steps=Number(el('train-steps').value),lr=Number(el('train-lr').value),w=Math.max(0,Math.min(.5,Number(el('train-native-warmup').value)/100||0));
     const baseStep=p?.native_context?.parent_step;
-    el('train-native-context').textContent=(context?'':'缺少原生训练上下文 · ')+'Batch '+batch+' · '+count+'/4 卡'+(baseStep!=null?' · 父权重 '+baseStep+' 步 · 新优化器':' · 独立训练');
+    el('train-native-context').textContent=(context||(n17Mode()&&options?.request_template)?'':'缺少原生训练上下文 · ')+'Batch '+batch+' · '+count+'/4 卡'+(baseStep!=null?' · 父权重 '+baseStep+' 步 · 新优化器':' · 独立训练');
     const parts=[['llm','LLM'],['vision','视觉'],['dit','DiT'],['projector','投影'],['vlln','VLLN']].filter(([key])=>el('train-native-'+key).checked).map(([,label])=>label);
     if(Number(el('train-native-top').value)>0&&!el('train-native-llm').checked)parts.unshift('LLM 末 '+el('train-native-top').value+' 层');
     el('train-native-components-summary').textContent=parts.length?'训练 '+parts.join(' / '):'未选训练组件';
@@ -284,6 +277,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       const p=structuredClone(options.request_template),preflight=el('train-native-phase').value==='preflight';
       if(!p?.finetune||!p?.training||!p.data_manifest||!p.base_sha256)throw Error('A100 未返回完整的 N1.7 原生训练模板');
       if(!options.datasets?.some(d=>d.task===40&&d.ready))throw Error('N1.7 Task40 数据清单尚未就绪');
+      if(selectedDatasets().length!==1||selectedDatasets()[0].task!==40)throw Error('当前配方固定使用 Task40');
       if(!preflight&&!options.accepted_preflight?.run_id)throw Error('正式训练需要已验收的四卡预检');
       const suffix='__preflight'+String(Number(el('train-native-attempt').value)).padStart(3,'0');
       Object.assign(p,{version:'V_0_0',benchmark:'b1k2026',run_id:runId+(preflight?suffix:''),
@@ -340,6 +334,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     seed:'train-seed', validation_interval:'train-validation-interval', disable_early_stopping:'train-early-stopping'
   };
   function updateRecommendation() {
+    if(isLibero()){el('train-recommendation-summary').textContent='使用所选套件的完整示教；训练预算由本次输入决定。';updateBatch();return;}
     if(nativeMode()){updateNativePreview();updateBatch();return;}
     const automatic = el('train-auto-recommend').checked, selected = selectedGPUs();
     const result = recommendTraining({datasets:selectedDatasets(), gpus:(options?.gpus || []).filter(gpu => selected.includes(gpu.index)),
@@ -372,6 +367,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function updateBatch() {
     const windows = Number(el('train-windows').value), count = selectedGPUs().length;
+    if(isLibero()){el('train-batch').textContent='每组 '+el('train-benchmark-group').value+' 帧 · seed '+el('train-benchmark-seed').value;updateSummary();return;}
     if(nativeMode()){
       el('train-batch').textContent='有效 Batch = '+count+' × '+el('train-microbatch').value+' × '+el('train-native-accum').value+' = '+count*Number(el('train-microbatch').value)*Number(el('train-native-accum').value);
       updateNativePreview();updateSummary();return;
@@ -383,17 +379,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function updateSummary() {
     const data = selectedDatasets(), gpus = selectedGPUs();
     const method = el('train-method').value.trim() || (el('train-arm').value === 'baseline' ? 'Baseline' : 'Memory');
-    el('train-submit-summary').innerHTML = '<strong>' + esc(el('train-version').value || '未填版本') + ' · ' + esc(method) +
-      ' · ' + (el('train-steps').value ? esc(el('train-steps').value) + ' 步' : '待设置训练步数') + '</strong>' +
+    const budget=n17Mode()&&el('train-native-phase').value==='preflight'?'工程检测 · 2 步暂停 / 4 步停止':el('train-steps').value?el('train-steps').value+' 步':'待设置训练预算';
+    el('train-submit-summary').innerHTML = '<strong>' + esc(isLibero()?'LIBERO':el('train-version').value || '未填版本') + ' · ' + esc(method) +
+      ' · ' + esc(budget) + '</strong>' +
       esc(data.length ? data.length + ' 个任务 · ' + data.slice(0,3).map(d => 'Task' + d.task).join(' / ') + (data.length>3?' 等':'') : '未选任务') + ' · ' +
       esc(gpus.length ? 'GPU ' + gpus.join(', ') : '未选训练 GPU');
     el('train-submit').textContent = el('train-enqueue').checked ? '加入训练队列' : '启动训练';
     const identity = ['test-id','experiment-id','run-number'].map(id => el('train-'+id).value);
     el('train-step-summary-0').textContent = identity.every(Boolean) ?
       el('train-version').value + ' · test' + identity[0] + ' / exp' + identity[1] + ' / run' + identity[2] : '待填写实验身份';
+    if(isLibero())el('train-step-summary-0').textContent='LIBERO · '+method+' · 作业身份由后端分配';
     el('train-step-summary-1').textContent = data.length ? '已选 ' + data.length + ' 个 · ' + data.filter(d=>d.ready).length + ' 个就绪' : '待选择任务';
-    el('train-step-summary-2').textContent = gpus.length ? '训练 GPU ' + gpus.join('、') + (el('train-validation-enabled').checked ? ' · 启用验证' : ' · 关闭验证') : '待选择训练 GPU';
-    el('train-step-summary-3').textContent = el('train-steps').value ? el('train-steps').value + ' 步 · ' + (el('train-enqueue').checked ? '排队启动' : '立即启动') : '待设置训练预算';
+    el('train-step-summary-2').textContent = gpus.length ? '训练 GPU ' + gpus.join('、') + ' · ' + (n17Mode()?n17Validation():el('train-validation-enabled').checked?'启用验证':'关闭验证') : '待选择训练 GPU';
+    el('train-step-summary-3').textContent = budget + ' · ' + (el('train-enqueue').checked ? '排队启动' : '立即启动');
     const batch = nativeMode() ? gpus.length * Number(el('train-microbatch').value) * Number(el('train-native-accum').value) : Number(el('train-windows').value) * 32;
     const rows = [
       ['实验身份',el('train-step-summary-0').textContent],
@@ -401,12 +399,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       ['初始权重',el('train-checkpoint').value.split('/').filter(Boolean).at(-1)||'尚未选择',el('train-checkpoint').value],
       ['训练数据',el('train-step-summary-1').textContent],
       ['运行资源',deviceLabel() + ' · ' + (gpus.length ? '训练 GPU '+gpus.join('、') : '未选训练 GPU') +
-        (nativeMode()?' · 原生内部验证20条':el('train-validation-enabled').checked ? ' · 验证 GPU '+el('train-validation-gpu').value+' / '+el('train-validation-percent').value+'%' : ' · 不启用验证')],
-      [nativeMode()?'有效 Batch':'决策 / 步上限',gpus.length&&batch>0?String(batch):'待配置'],
+        (n17Mode()?' · '+n17Validation():nativeMode()?' · 原生内部验证20条':el('train-validation-enabled').checked ? ' · 验证 GPU '+el('train-validation-gpu').value+' / '+el('train-validation-percent').value+'%' : ' · 不启用验证')],
+      [isLibero()?'每组有序帧数':nativeMode()?'有效 Batch':'决策 / 步上限',isLibero()?el('train-benchmark-group').value:gpus.length&&batch>0?String(batch):'待配置'],
       ['预算与启动',el('train-step-summary-3').textContent]
     ];
     el('train-review').innerHTML = rows.map(([label,value,full])=>'<div><dt>'+esc(label)+'</dt><dd'+(full?' title="'+esc(full)+'"':'')+'>'+esc(value)+'</dd></div>').join('');
-    el('train-memory-details').hidden = nativeMode() || el('train-arm').value !== 'memory_v1';
+    el('train-memory-details').hidden = isLibero() || nativeMode() || el('train-arm').value !== 'memory_v1';
     el('train-validation-details').hidden = nativeMode() || !el('train-validation-enabled').checked;
     el('train-validation-interval').disabled = nativeMode() || !el('train-validation-enabled').checked;
     el('train-lora-fields').querySelectorAll('input').forEach(input => {
@@ -462,7 +460,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const visible = (options?.datasets || []).map((data,index) => ({data,index})).filter(({data}) =>
       (!readyOnly || data.ready) && (!search || ('task' + data.task + ' ' + data.task + ' ' + data.task_name).toLowerCase().includes(search.replace(/^task\s+/, 'task'))));
     list.innerHTML = visible.map(({data,index}) => '<label class="train-task-choice"><input type="checkbox" data-task-index="' + index + '"' +
-      (selected.has(data.task) ? ' checked' : '') + '><span><strong>Task ' + esc(data.task) + '</strong><span class="train-task-name" title="' +
+      (selected.has(data.task) ? ' checked' : '') + (n17Mode()?' disabled':'') + '><span><strong>Task ' + esc(data.task) + '</strong><span class="train-task-name" title="' +
       esc(data.task_name || '') + '">' + esc((data.task_name || '').replaceAll('_',' ')) + '</span></span><small class="train-data-badge' +
       (data.ready ? ' ready' : '') + '">' + esc(data.ready ? deviceLabel()+' 就绪' : data.preparation?.status ? stateName(data.preparation.status) : data.can_prepare ? '待准备' : '数据未齐') + '</small></label>').join('') || '<div class="empty">没有符合条件的任务</div>';
     list.querySelectorAll('[data-task-index]').forEach(input => input.onchange = () => {
@@ -472,11 +470,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     list.scrollTop = scroll;
   }
   function selectTasks(predicate) {
+    if(n17Mode())return;
     for (const option of el('train-dataset').options) option.selected = predicate(options.datasets[Number(option.value)]);
     datasetHint();
     invalidatePlan();
   }
   function invalidatePlan() {
+    checkedTrainingKey=null;
     el('train-plan').hidden = true;
     el('train-plan-details').hidden = true;
     el('train-preview-result').hidden = true;
@@ -534,12 +534,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-split').title=selected.map(data=>data.dataset || '').join('\n');
     el('train-validation-gpu-field').hidden=el('train-validation-percent-field').hidden=nativeMode()||!enabled;
     el('train-validation-gpu').disabled=el('train-validation-percent').disabled=nativeMode()||!enabled;
-    if(nativeMode())el('train-split').textContent='Task40 · 180 训练 / 20 验证';
+    if(is2026())el('train-split').textContent=selected.map(d=>'Task'+d.task+' · '+(d.train_episodes??'未记录')+' 训练 / '+(d.validation_episodes??'未记录')+' 验证').join('；');
+    if(isLibero())el('train-split').textContent=selected.length+' 个任务 · '+selected.reduce((n,d)=>n+(d.episodes||0),0)+' 条已登记示教 · 不启用验证';
     el('train-prepare-data').disabled=!selected.some(data=>!data.ready && data.can_prepare && !['queued','starting','converting','syncing'].includes(data.preparation?.status));
     el('train-prepare-data').hidden=!selected.some(data=>!data.ready);
     el('train-task-count').textContent = '已选 ' + selected.length + ' 个';
     el('train-task-selection-summary').textContent = '已选 ' + selected.length + ' 个任务';
-    el('train-task-selection').innerHTML = selected.map(data => '<button type="button" data-remove-task="' + esc(data.task) + '" aria-label="移除 Task ' + esc(data.task) + '">Task ' + esc(data.task) + ' ×</button>').join('') || '<span class="train-hint">尚未选择任务</span>';
+    el('train-task-selection').innerHTML = selected.map(data => '<button type="button"'+(n17Mode()?' disabled':'')+' data-remove-task="' + esc(data.task) + '" aria-label="移除 Task ' + esc(data.task) + '">Task ' + esc(data.task) + ' ×</button>').join('') || '<span class="train-hint">尚未选择任务</span>';
     el('train-task-selection').querySelectorAll('[data-remove-task]').forEach(button => button.onclick = () =>
       selectTasks(data => selected.some(d => d.task === data.task) && String(data.task) !== button.dataset.removeTask));
     const selectedIds = new Set(selected.map(data => data.task));
@@ -553,19 +554,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   async function loadOptions() {
     const selected = selectedGPUs(), hadOptions = !!options, previous = new Set(selectedDatasets().map(d=>d.task)), validation = el('train-validation-gpu').value;
-    options = await api('options'); lastOptionsAt = Date.now();
+    options = adapter().options(await api('options'),{suite:el('train-benchmark-suite')?.value}); lastOptionsAt = Date.now();
     if(is2026()){
+      const verified=options.accepted_preflight;
+      el('train-verification').hidden=!verified;
+      el('train-verification').textContent=verified?'训练脚本与当前配方已通过四卡参数更新、保存及严格恢复检测。临时检测权重不计入正式训练。':'';
       el('train-device-hint').hidden=false;el('train-device-hint').textContent=options.reason||'按真实能力查询';
       const ready=trainingDevice==='a100'&&!!options.request_template;
       el('train-new').disabled=!ready;el('train-new').title=ready?'N1.7 / Task40 · 四卡参数与工程/正式阶段':'此设备仅查看历史工程记录';
       if(!ready)return;
       const p=options.request_template;
-      options.model_versions=options.registered_model_versions;
-      options.datasets=options.datasets.map(d=>({...d,task:40,task_name:'make_microwave_popcorn',can_prepare:false,preparation:{status:d.ready?'completed':'not_prepared'}}));
-      options.checkpoints=[{path:p.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}];
       if(!el('train-n17-template')){
         const section=document.createElement('details');section.className='compact-fold';section.id='train-n17-parameters';
-        section.innerHTML='<summary>N1.7 固定原生配方</summary><p class="train-hint">优化器、数据采样、精度与完整状态参数由已验收配方锁定；启动前会在预检结果中逐项展示。</p><pre id="train-n17-template" class="log" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
+        section.innerHTML='<summary>N1.7 固定原生配方</summary><p class="train-hint">优化器、数据采样、精度与完整状态参数由后端固定配方锁定；启动前会在预检结果中逐项展示。</p><pre id="train-n17-template" class="log" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
         el('train-native-config').append(section);
       }
       el('train-n17-template').textContent=JSON.stringify(p,null,2);
@@ -574,36 +575,43 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         el('train-notes').value=p.notes;wasNative=false;
       }
     }
-    if (options.model_versions) {
+    if (options.model_versions && !isLibero()) {
       const previousVersion = el('train-version').value;
       el('train-version').innerHTML = Object.entries(options.model_versions)
         .filter(([,entry]) => entry.backend === 'v1' || (is2026()&&entry.backend==='b1k2026') || (entry.backend==='v2_1' && options.native_stage1_context))
-        .map(([version,entry]) => '<option value="' + esc(version) + '">' + esc(version + ' · ' + entry.description) + '</option>').join('');
+        .map(([version,entry]) => '<option value="' + esc(version) + '">' + esc(display().version(version) + ' · ' + entry.description) + '</option>').join('');
       if ([...el('train-version').options].some(option => option.value === previousVersion)) el('train-version').value = previousVersion;
     }
     el('train-device-label').textContent=deviceLabel();
     updateNativeMode();
+    configureCapabilities(hadOptions);
     if(n17Mode()){
       const p=options.request_template,phase=el('train-native-phase').querySelector('option[value="formal"]');
+      el('train-fine-tuning').value='custom';el('train-fine-tuning').disabled=true;
+      el('train-seed').value=p.seed??'';el('train-seed').disabled=true;
+      el('train-native-vlln').checked=false;el('train-native-top').value='0';
+      for(const [field,key] of [['llm','tune_llm'],['vision','tune_visual'],['dit','tune_diffusion_model'],['projector','tune_projector']])el('train-native-'+field).checked=p.finetune[key]===true;
       phase.disabled=!options.accepted_preflight?.run_id;
       if(!options.accepted_preflight?.run_id&&el('train-native-phase').value==='formal')el('train-native-phase').value='preflight';
-      if(!hadOptions){
+      {
         el('train-microbatch').value=p.microbatch;el('train-native-save').value=p.finetune.save_steps;
         el('train-native-accum').value=p.finetune.gradient_accumulation_steps;
         el('train-steps').value=p.finetune.max_steps;el('train-lr').value=p.finetune.learning_rate;
         el('train-native-scheduler').value=p.training.lr_scheduler_type;
         el('train-native-warmup').value=String(p.finetune.warmup_ratio*100);
         el('train-native-wd').value=p.finetune.weight_decay;el('train-native-clip').value=p.training.max_grad_norm;
-        el('train-native-phase').value=options.accepted_preflight?.run_id?'formal':'preflight';
+        if(!hadOptions)el('train-native-phase').value=options.accepted_preflight?.run_id?'formal':'preflight';
       }
       for(const id of ['train-steps','train-lr','train-microbatch','train-native-scheduler','train-native-warmup','train-native-accum','train-native-wd','train-native-clip','train-native-save','train-native-llm','train-native-vision','train-native-dit','train-native-projector'])el(id).disabled=true;
-      el('train-gpus').querySelectorAll('input').forEach(input=>{input.checked=options.gpus.some(g=>g.index===Number(input.value));input.disabled=true;});
+
     }
     if(el('train-n17-parameters'))el('train-n17-parameters').hidden=!n17Mode();
     el('train-validation-enabled').disabled=nativeMode()||!!options.single_gpu;
     if(options.single_gpu) el('train-validation-enabled').checked=false;
     el('train-dataset').innerHTML = options.datasets.map((data,i) => '<option value="' + i + '">Task ' + data.task + ' · ' + esc(data.task_name) + ' · ' + (data.ready ? deviceLabel()+' 已就绪' : ['queued','starting','converting','syncing'].includes(data.preparation?.status) ? stateName(data.preparation.status) : data.can_prepare ? '待准备到当前设备' : '本机数据未齐') + '</option>').join('');
-    for (const option of el('train-dataset').options) option.selected=hadOptions?previous.has(options.datasets[Number(option.value)].task):Number(option.value)===0;
+    for (const option of el('train-dataset').options) option.selected=n17Mode()?options.datasets[Number(option.value)].task===40:hadOptions?previous.has(options.datasets[Number(option.value)].task):Number(option.value)===0;
+    el('train-dataset').disabled=n17Mode();
+    for(const id of ['train-select-ready','train-clear-tasks'])el(id).disabled=n17Mode();
     el('train-checkpoints').innerHTML = options.checkpoints.map(point => '<option value="' + esc(point.path) + '">' + esc(point.label) + '</option>').join('');
     if (!el('train-checkpoint').value) el('train-checkpoint').value = options.checkpoints[0]?.path || '';
     renderCheckpointChoices();
@@ -615,12 +623,61 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     }
     for (const gpu of options.gpus) el('train-gpus').querySelector('[data-gpu-reading="'+gpu.index+'"]').textContent =
       (gpu.used_mb/1024).toFixed(1) + ' / ' + (gpu.total_mb/1024).toFixed(0) + ' GiB' + (gpu.utilization==null?'':' · '+gpu.utilization+'%');
-    if(options.single_gpu && !hadOptions) el('train-gpus').querySelector('input').checked=true;
+    if(n17Mode())el('train-gpus').querySelectorAll('input').forEach(input=>{input.checked=(options.request_template.gpus||[]).includes(Number(input.value));input.disabled=true;});
+    if(options.single_gpu && !hadOptions && el('train-gpus').querySelector('input')) el('train-gpus').querySelector('input').checked=true;
     el('train-validation-gpu').innerHTML = options.gpus.map(gpu => '<option value="' + gpu.index + '">GPU ' + gpu.index + '</option>').join('');
     if (validation !== '') el('train-validation-gpu').value = validation;
     renderTaskChoices(); datasetHint(); updateBatch(); syncStatus(options.sync);
   }
+  function configureCapabilities(hadOptions){
+    const libero=isLibero();
+    el('train-fine-tuning').disabled=n17Mode();
+    if(!el('train-benchmark-suite')){
+      const field=document.createElement('label');field.id='train-benchmark-suite-field';
+      field.innerHTML='任务套件<select id="train-benchmark-suite"></select>';
+      el('train-setup-1').prepend(field);
+      el('train-benchmark-suite').onchange=async()=>{invalidatePlan();await loadOptions().catch(reportError);};
+      const extra=document.createElement('div');extra.id='train-benchmark-parameters';extra.className='train-config-fields';
+      extra.innerHTML='<label>每组有序帧数<input id="train-benchmark-group" type="number" min="1" max="32" value="16" required></label><label>保存间隔<input id="train-benchmark-save" type="number" min="1" max="10000" value="100" required></label><label>随机种子<input id="train-benchmark-seed" type="number" min="0" max="4294967295" value="42" required></label>';
+      el('train-setup-3').append(extra);
+    }
+    el('train-benchmark-suite-field').hidden=!libero;el('train-benchmark-parameters').hidden=!libero;
+    el('train-benchmark-suite').disabled=el('train-benchmark-group').disabled=el('train-benchmark-save').disabled=el('train-benchmark-seed').disabled=!libero;
+    el('train-form').querySelector('.train-run-identity').hidden=libero;
+    for(const id of ['train-test-id','train-experiment-id','train-run-number','train-version'])el(id).disabled=libero;
+    for(const id of ['train-tuning-details','train-advanced','train-memory-details','train-validation-details']){
+      if(libero)el(id).hidden=true;
+      if(libero)el(id).querySelectorAll('input,select').forEach(input=>input.disabled=true);
+    }
+    for(const id of ['train-windows','train-microbatch','train-enqueue','train-share','train-validation-enabled']){
+      const unsupported=libero||(n17Mode()&&['train-enqueue','train-share'].includes(id));
+      el(id).closest('label').hidden=unsupported||(id==='train-windows'&&nativeMode())||(id==='train-validation-enabled'&&n17Mode());
+      if(unsupported){el(id).disabled=true;if(el(id).type==='checkbox')el(id).checked=false;}
+      else if(!nativeMode())el(id).disabled=false;
+    }
+    for(const value of ['full','custom'])el('train-fine-tuning').querySelector('option[value="'+value+'"]').disabled=libero;
+    el('train-auto-recommend').disabled=el('train-restore-recommendation').disabled=libero||nativeMode();
+    if(libero){
+      el('train-auto-recommend').checked=false;
+      el('train-version').innerHTML='<option value="">由后端记录模型身份</option>';
+      const prior=options.selected_suite;
+      el('train-benchmark-suite').innerHTML=options.suites.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.title)+'</option>').join('');
+      el('train-benchmark-suite').value=prior;
+      if(!hadOptions){el('train-steps').value='300';el('train-lr').value='0.00001';el('train-fine-tuning').value='action_full';}
+    }
+    el('train-steps').min=libero?'1':nativeMode()?'1':'1000';el('train-steps').step=libero||nativeMode()?'1':'1000';
+  }
   function parameters() {
+    if(isLibero()){
+      const data=selectedDatasets(),gpus=selectedGPUs();
+      if(!data.length||data.some(d=>!d.ready))throw Error('请先准备所选任务示教');
+      if(gpus.length!==1)throw Error('LIBERO 当前仅支持选择一张 GPU');
+      return {kind:'libero_train',suite:el('train-benchmark-suite').value,tasks:data.map(d=>d.task),gpu:gpus[0],
+        checkpoint:el('train-checkpoint').value,arm:el('train-arm').value==='baseline'?'baseline':'memory',
+        fine_tuning_mode:el('train-fine-tuning').value,steps:Number(el('train-steps').value),
+        learning_rate:Number(el('train-lr').value),seed:Number(el('train-benchmark-seed').value),group_size:Number(el('train-benchmark-group').value),
+        save_interval:Number(el('train-benchmark-save').value),notes:el('train-notes').value.trim()};
+    }
     const version = el('train-version').value.trim();
     const test = Number(el('train-test-id').value), experiment = Number(el('train-experiment-id').value);
     const run = Number(el('train-run-number').value);
@@ -677,20 +734,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     busy = true; el('train-submit').disabled = el('train-check').disabled = true;
     try {
       const params = parameters();
+      const key=JSON.stringify({benchmark:dashboardBenchmark,device:trainingDevice,params});
+      if(start&&checkedTrainingKey!==key)throw Error('请先检查当前配置；修改后需要重新检查。');
+      checkedTrainingKey=null;
       message(start ? '提交训练…' : '检查配置…');
       const result = await api(start ? 'start' : 'preview', params);
+      if(!start&&result.ready===false)throw Error('当前设备资源不足，请调整设备或等待资源释放后重新检查。');
       el('train-plan').hidden = false; el('train-plan').textContent = JSON.stringify(result,null,2);
       el('train-plan-details').hidden = false;
       if (start) {
-        chosen = {run:result.run||result.run_id,arm:result.arm||'baseline'};
+        const submitted=result.job?adapter().job(result.job,result):result;
+        chosen = {run:submitted.run||result.run_id,arm:submitted.arm||'baseline'};
         message(result.status==='queued'?'已加入训练队列；GPU空闲后启动，源码快照已固定。':'训练已提交，源码快照已固定。');
         showDetailLoading();
         selectView('detail');
         await refresh();
       } else {
+        checkedTrainingKey=key;
         el('train-preview-result').hidden = false;
-        el('train-preview-result').innerHTML = '<strong>配置检查通过 · 尚未启动</strong><br>运行名称：' + esc(result.run_name||result.run_id) +
-          '<br>全局 ' + esc(result.global_decisions??result.batch?.effective) + ' 样本 / 优化步。启动后固定源码快照；完整参数可在下方展开查看。';
+        el('train-preview-result').innerHTML = '<strong>配置检查通过 · 尚未启动</strong><br>运行名称：' + esc(result.run_name||result.run_id||result.title) +
+          (isLibero()?'<br>每组 '+esc(params.group_size)+' 帧 · 目标 '+esc(params.steps)+' 步':'<br>全局 ' + esc(result.global_decisions??result.batch?.effective) + ' 样本 / 优化步')+'；完整参数可在下方展开查看。';
         el('train-preview-result').scrollIntoView({block:'nearest',behavior:'smooth'});
         message('配置检查通过，可确认下方结果后启动。');
       }
@@ -717,7 +780,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const cards=live.sort((a,b)=>Number(queueStates.has(a.job.status))-Number(queueStates.has(b.job.status)));
     list.innerHTML=cards.length?cards.map(({device,job},i)=>{
       const pct=Math.max(0,Math.min(100,Number(job.step||0)/(Number(job.max_steps)||1)*100));
-      return '<button type="button" class="workbench-live-row" data-live-train="'+i+'"><div class="workbench-live-head"><strong>'+esc(jobVersion(job)+' · '+taskLabel(job)+' · '+methodLabel(jobMethod(job)))+'</strong>'+stateBadge(job.status)+'</div><div class="subtle">'+esc(job.run)+' · '+esc(deviceName(device))+' · GPU '+esc(job.gpus??'未知')+' · '+esc(({agent:'Agent',user:'用户'})[job.initiator]||'未知来源')+'</div>'+jobParameterLine(job)+'<div class="progress-track"><span style="width:'+pct+'%"></span></div><div class="workbench-live-foot"><span>'+esc(job.step??'—')+' / '+esc(job.max_steps??'—')+' 步</span><span>Loss '+fmt(job.last?.loss)+'</span><span>详情 →</span></div></button>';
+      return '<button type="button" class="workbench-live-row" data-live-train="'+i+'"><div class="workbench-live-head"><strong>'+esc(jobTitle(job)+' · '+taskLabel(job))+'</strong>'+stateBadge(job.status)+'</div><div class="subtle">'+esc(methodLabel(jobMethod(job)))+' · '+esc(deviceName(device))+' · GPU '+esc(job.gpus??'未知')+' · '+esc(({agent:'Agent',user:'用户'})[job.initiator]||'未知来源')+'</div>'+jobParameterLine(job)+'<div class="progress-track"><span style="width:'+pct+'%"></span></div><div class="workbench-live-foot"><span>'+esc(job.step??'—')+' / '+esc(job.max_steps??'—')+' 步</span><span>Loss '+fmt(job.last?.loss)+'</span><span>详情 →</span></div></button>';
     }).join(''):'<p class="empty">'+(jobDevices.some(d=>jobSnapshots.get(d)?.error)?'部分设备不可查':'暂无运行任务')+'</p>';
     list.querySelectorAll('[data-live-train]').forEach(button=>button.onclick=async()=>{
       if(busy||jobActionBusy||switchingDevice)return;
@@ -756,7 +819,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         tasks.get(task).push(entry);
       });
       return '<details class="version-group" data-train-version="' + esc(version) + '"' + (open ? ' open' : '') + '>' +
-        '<summary>' + esc(version) + '<small>' + entries.length + ' 条</small></summary><div class="version-runs">' +
+        '<summary>' + esc(display().version(version)) + '<small>' + entries.length + ' 条</small></summary><div class="version-runs">' +
         [...tasks].sort(([a],[b])=>a.localeCompare(b,'zh-CN',{numeric:true})).map(([task,records]) => {
       const key = version + ':' + task;
       const expanded = filtering || (taskOpen.get(key) ?? (version === currentVersion && task === String(jobTask(currentJob()))));
@@ -769,7 +832,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       const progress = Math.max(0, Math.min(100, Number(job.step || 0) / (job.max_steps || 1) * 100));
       return '<button type="button" class="train-job run-card' + (selected ? ' selected' : '') +
         '" aria-pressed="' + selected + '" data-job="' + i + '" title="' + esc(job.name || job.run) + '">' +
-        '<div class="run-card-top"><strong>' + esc(methodLabel(jobMethod(job))) + ' · 第 ' + esc(job.train_number || 1) + ' 次训练</strong></div>' +
+        '<div class="run-card-top"><strong>' + esc(display().training(job)) + ' · ' + esc(methodLabel(jobMethod(job))) + '</strong></div>' +
         '<div class="subtle">' + stateBadge(job.status) + ' · GPU ' + esc(job.gpus) + ' · '+esc(({user:'用户',agent:'Agent'})[job.initiator]||'未知来源')+'</div>' +
         jobParameterLine(job)+
         (job.notes ? '<div class="train-job-note" title="' + esc(job.notes) + '">' + esc(job.notes) + '</div>' : '') +
@@ -834,7 +897,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-cancel-top').hidden = !job?.can_cancel;
     el('train-cancel-top').disabled = jobActionBusy;
     el('train-delete').disabled = jobActionBusy || !job?.can_delete;
-    el('train-checkpoint-delete').disabled = is2026() || jobActionBusy || !el('train-saved-checkpoint').value;
+    el('train-checkpoint-delete').disabled = dashboardBenchmark!=='b1k' || jobActionBusy || !el('train-saved-checkpoint').value;
     el('train-delete').title = job?.can_delete ? '删除训练记录，可选择是否保留输出目录' : job?.delete_block_reason || '请先结束训练和验证';
     el('train-action-hint').textContent = job?.can_stop ?
       (job.stop_after_step ? '将在第 ' + job.stop_after_step + ' 步保存后停止' : '停止时保留权重和日志') :
@@ -1200,15 +1263,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const requested = chosen;
     const result = await api('detail?run=' + encodeURIComponent(requested.run) + '&arm=' + encodeURIComponent(requested.arm));
     if (chosen !== requested) return;
-    detail = is2026()?adaptNativeDetail(result):result;
-    if(is2026()){const i=jobs.findIndex(j=>j.run===requested.run&&j.arm===requested.arm);if(i>=0)jobs[i]=adaptNativeJob(result.job,result);}
+    detail = adapter().detail(result);
+    {const i=jobs.findIndex(j=>j.run===requested.run&&j.arm===requested.arm);if(i>=0)jobs[i]=adapter().job(result.job,result);}
     drawDiagnosticCurve();
     const job = currentJob();
     const notes = detail.notes || job?.notes || '';
     el('train-detail-notes').textContent = notes ? '备注：' + notes : '';
     el('train-detail-notes').hidden = !notes;
     renderRecordedParameters(job);
-    el('train-detail-title').textContent = job?.name || chosen.run;
+    el('train-detail-title').textContent = jobTitle(job);
+    el('train-detail-title').title = job?.name || chosen.run;
     el('train-detail-subtitle').textContent = taskLabel(job) + ' · ' + (job?.method || (chosen.arm === 'baseline' ? 'baseline' : 'memory'));
     const tasks = jobTasks(job);
     el('train-detail-tasks').hidden = tasks.length < 2;
@@ -1223,7 +1287,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-runtime-controls').textContent = job?.can_cancel ? '管理排队 →' : job?.can_stop ? '权重 / 停止设置 →' :
       job?.status === 'failed' ? '查看运行日志 →' : '查看权重 →';
     const metrics = [['训练步数', (job?.step ?? '—') + ' / ' + (job?.max_steps ?? '—'), '优化步'],
-      ['最新 Loss', fmt(job?.last?.loss), '训练损失'],
+      ['最新 Loss', fmt(job?.last?.loss), job?.last?.loss_step!=null?'最近记录于 step '+job.last.loss_step:'训练损失'],
       ['训练吞吐', fmt(job?.last?.decisions_per_second_end_to_end), job?.last?.throughput_unit || '决策 / 秒'],
       ['峰值显存', fmt(job?.last?.peak_allocated_gib), 'GiB · 记录值']];
     el('train-metrics').innerHTML = metrics.map(([label,value,hint],i) => '<div class="metric' + (i === 1 ? ' primary' : '') + '"><label>' + label + '</label><strong>' + esc(value) + '</strong><small>' + hint + '</small></div>').join('');
@@ -1239,7 +1303,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       (timing.scope === 'recorded_training_intervals' ? '最近记录区间平均每步 ' : '最近一步 ') +
       Number(lastSeconds).toFixed(2) + ' s' + (timing.mean_step_seconds == null ? '' : ' · 全程平均 ' + timing.mean_step_seconds.toFixed(2) + ' s');
     const validation = job?.validation || {};
-    el('train-validation-info').textContent = is2026()?'独立验证指标未记录':job?.validation_enabled===false?'本次未启用验证':
+    el('train-validation-info').textContent = detail.validation_scope==='unrecorded'?'独立验证指标未记录':job?.validation_enabled===false?'本次未启用验证':
       (detail.validation_scope === 'internal' ? '训练内验证 · ' + detail.validation.length + ' 次记录' : '独立验证 · ' + stateName(validation.status)) +
       (validation.checkpoint_step != null ? ' · step ' + validation.checkpoint_step : '') +
       (validation.completed_episodes != null ? ' · ' + validation.completed_episodes + '/' + validation.total_episodes + ' 集' : '');
@@ -1280,7 +1344,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function updateCheckpointPath() {
     el('train-checkpoint-path').textContent = el('train-saved-checkpoint').value;
     checkpointNotes.bind('train-saved-checkpoint-note',trainingDevice,el('train-saved-checkpoint').value);
-    el('train-checkpoint-delete').disabled = is2026() || jobActionBusy || !el('train-saved-checkpoint').value;
+    el('train-checkpoint-delete').disabled = dashboardBenchmark!=='b1k' || jobActionBusy || !el('train-saved-checkpoint').value;
   }
   window.addEventListener('checkpoint-notes-updated',()=>{
     if (!mounted) return;
@@ -1298,9 +1362,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     refreshing = true;
     try {
       const devices=[...jobDevices],scope=dashboardBenchmark;
-      const settled=await Promise.allSettled(devices.map(async device=>{const response=await fetch('/api/training/jobs?device='+device+(scope==='b1k2026'?'&benchmark=b1k2026':''),{cache:'no-store'});const data=await response.json();if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'记录不可查');return data;}));
+      const source=adapter();
+      const settled=await Promise.allSettled(devices.map(async device=>{
+        const response=await fetch(source.api('jobs',device),{cache:'no-store'}),data=await response.json();
+        if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'记录不可查');
+        const rows=source.jobs(data.jobs),summaries=await Promise.allSettled(rows.map(async raw=>{
+          if(!source.summaryDetails?.(raw))return source.job(raw);
+          const job=source.job(raw),url=source.api('detail?'+new URLSearchParams({run:job.run,arm:job.arm||'baseline'}),device);
+          const reply=await fetch(url,{cache:'no-store'}),detail=await reply.json();
+          if(!reply.ok||detail.error)throw Error(detail.error||'指标不可查');
+          return source.job(raw,detail);
+        }));
+        return {...data,jobs:summaries.map((r,i)=>r.status==='fulfilled'?r.value:{...source.job(rows[i]),summary_error:String(r.reason)})};
+      }));
       if(scope!==dashboardBenchmark)return;
-      settled.forEach((r,i)=>jobSnapshots.set(devices[i],r.status==='fulfilled'?{...r.value,jobs:scope==='b1k2026'?r.value.jobs.filter(j=>j.benchmark==='b1k2026').map(j=>adaptNativeJob(j)):r.value.jobs}:{jobs:[],error:String(r.reason)}));
+      settled.forEach((r,i)=>jobSnapshots.set(devices[i],r.status==='fulfilled'?r.value:{jobs:[],error:String(r.reason)}));
       renderOverview();
       const result=jobSnapshots.get(trainingDevice);if(result.error){jobs=[];renderJobs();throw Error(deviceLabel()+' 不可查');}
       jobs=result.jobs.filter(job=>job.status!=='cancelled');syncStatus(result.sync);
@@ -1349,7 +1425,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     };
     el('train-prepare-data').onclick = async () => {
       try {
-        for (const data of selectedDatasets().filter(d=>!d.ready && d.can_prepare)) data.preparation=await api('dataset',{task:data.task});
+        if(isLibero()){
+          const payload={kind:'libero_dataset',suite:el('train-benchmark-suite').value,tasks:selectedDatasets().filter(d=>!d.ready).map(d=>d.task),gpu:selectedGPUs()[0]??0,notes:'准备所选 LIBERO 示教'};
+          await api('preview',payload);await api('start',payload);
+        }else for (const data of selectedDatasets().filter(d=>!d.ready && d.can_prepare)) data.preparation=await api('dataset',{task:data.task});
         renderTaskChoices();datasetHint();message('所选缺失数据已提交后台准备，完成后自动更新。');
       } catch(error) { reportError(error); }
     };
@@ -1553,6 +1632,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-use-checkpoint').onclick = async () => {
       const path = el('train-saved-checkpoint').value, source = currentJob()?.source;
       if (!path) return;
+      if(isLibero()){await window.liberoWorkflow.useCheckpoint(path);return;}
       if(is2026()){
         const point=detail?.checkpoints?.find(p=>p.path===path);
         if(!point?.sha||!Array.isArray(point.tasks)||point.tasks.some(task=>!Number.isInteger(task)))
@@ -1560,8 +1640,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         const target={type:'checkpoint',benchmark:'b1k2026',device:trainingDevice,run:chosen?.run,
           path,checkpoint_sha256:point.sha,tasks:point.tasks,language_mode:point.language_mode};
         try{
-          if(!window.unifiedWorkbenchPanel?.select)throw Error('原生评估页面不可用，请从实验谱系重新打开 checkpoint');
-          await window.unifiedWorkbenchPanel.select(target);
+          if(!window.workbenchNavigation?.select)throw Error('评估页面尚未就绪');
+          await window.workbenchNavigation.select(target);
         }catch(error){message(error.message,true);}
         return;
       }
@@ -1595,7 +1675,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         el('page-training').innerHTML = pageHTML; mounted = true; bind();
         window.benchmarkWorkbench?.trainingReady();selectView('overview');
       }
-      const next=window.benchmarkWorkbench?.current()==='b1k2026'?'b1k2026':'b1k';
+      const next=window.benchmarkWorkbench?.current()||'b1k';
       if(next!==dashboardBenchmark){if(refreshPromise)await refreshPromise;configureBenchmark(next);}
       await refresh(); await loadOptions();
     } catch(error) {

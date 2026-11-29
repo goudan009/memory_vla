@@ -1,8 +1,8 @@
 # 运行进度
 
-> 当前动作：四A100真实训练及step2→4严格恢复已验收；8765已提交正式run002，正在初始化。旧测试已归档，文件回收等待其他会话读者退出。
-> 完成量：资源/数据已完成，单卡与四卡工程训练各4/4步，既有闭环1/1；正式run002已提交，正式完成计数仍为0。
-> 下一步：核对正式四rank实际更新和Loss；按6000步/每2000完整保存继续运行。另一会话git读者退出后通过工作台精确回收旧run001工程产物。
+> 当前动作：按用户确认安全暂停四卡正式run002并保留step1858完整checkpoint；准备两卡Batch64工程预检，正式新run尚未提交。
+> 完成量：run002为1858/6000步后paused；检查点完整、worker退出；GPU0–2已释放，GPU3保留其他用户PI05作业。run001历史工程测试和评估保留；正式成功完成数仍为0。
+> 下一步：扩展并测试8765 B1K-2026两卡DDP/严格恢复入口；预检候选run003__preflight001，GPU0/1，Batch=2×8×4=64，step50暂停恢复至100。只有速度门槛通过才做新正式run的preview/start。
 > Agent Session：Codex root / 2026-11-28
 > 机器：4090-WYH，本机GPU1（真实UUID见task.md）
 > 代码版本：数据/请求f075360；首次启动修复57ebcb3；完整断点恢复接口修复6fe2660。
@@ -16,6 +16,15 @@
 | 同 run 严格恢复 | 已完成 | 首次恢复PID3005755因上游bool字段赋str失败，无额外更新；6fe2660修复并保存原错误和工程源码摘要。PID3023701恢复optimizer537项、累计step2、scheduler与数据游标2；继续step3/4，Loss1.0556/1.2040，两步均有非零梯度与参数更新，样本游标到4。19:03:37保存完成；工作台state=complete、step4、worker_alive=false。最终权重摘要20e6ea6d2a322f6ca6b3c1de028d21a2b5063e47c0d309b87f5aa4928d53e286，完整状态见checkpoint_index.json。26 passed/7 skipped、原生13 tests OK |
 | Task40 自训练闭环 | 已完成 · 1/1有效回合 | job076b8962918c，19:08:43→19:46:15，returncode0；Task40 index0/instance301/seed0，GPU1、port8040、task_description、temporal ensemble、RTCoff。原生4857步，success=false/Q-score0；正式训练0步。输出evaluation/b1k2026/V_0_0/self_trained/v0_0__test04__exp01__run001__step000004__task40__instance00__attempt01 |
 | 验收与归档 | 已完成 | 原生JSON529字节、MP4 25437478字节/4857帧/161.9s；完整解码通过，工作台GET四份产物均匹配。evaluator/策略/runner已退出、8040释放、GPU1回到6188MiB；report.md及training-acceptance-v031.json于e0756ea推送main，8765重载HTTP实测engineering_training_verified=true、正式训练false，3条原生job及6份JSON/视频保持一致；证据b1k2026-training-http-v031.json |
+
+2026-11-29 两卡提速阶段（计划v006→v007）：
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| run002速度根因 | 已定位 | 8765 detail读取1858步：step>10中位9.647s，均值15.060s，>20s共217/1847；每个长步的rank0–3计时同步一致。只读SSH确认A100 GPU3被其他用户LeRobot/PI05作业持续100%利用（约19.3GiB），其余GPU空闲。run002完整step1858 checkpoint保持paused且未改动。 |
+| 两卡入口与预检 | 已完成；工程目录已按授权清理 | 8765 B1K-2026入口显式支持2/4 rank动态nproc，正式run显式supersedes paused run002；新增fused AdamW选项及数据等待profile。100步预检job `v0_0__test04__exp01__run003__preflight001`，A100 GPU0/1，2×microbatch8×accum4=64；step50完整暂停，Workbench strict resume恢复至100；两rank RNG/游标/optimizer状态完整，worker退出。之后按Workbench `delete?preview=true, permanent=true` 精确清理其预检目录；原目录与权重不可恢复，工作台证据ZIP及strict-resume验收回执保留，仍可作为正式训练前置验收。 |
+| 两卡速度验收 | 已通过 | step11–100共90测量步：median 1.2955s、mean 3.3532s、Batch64有效吞吐19.08 decisions/s、>20s 3/90（3.33%）、显存峰值40.45GiB/卡。三次长步（step33/51/67）数据等待约51–55s，对应按需读/解码视频分片；step51另包含恢复后首批数据装载。门槛全部通过。 |
+| 正式两卡训练 | 被工作台Agent回执保护阻塞，未启动 | 首次start在代码同步摘要过期时返回`B1K-2026 code changed; synchronize and preview again`，但handler先写入了`outputs/workbench_agent_bindings/v0_0__test04__exp01__run003.json`的`submission_pending`。随后已确认A100 jobs无正式run003、正式输出目录未建；重新同步后正式preview再次通过，但工作台在第二次start因该pending回执拒绝重复提交（`该 Agent run 已有提交记录`）。按`docs/workbench/resource_management.md`，pending须人工核对后处理；未手改/删除回执、未更换run ID或绕过Agent绑定。run002仍paused/1858，预检run003__preflight001 complete/100，GPU3 LeRobot保留；无正式训练或新评估在运行。待人工按工作台受支持流程核对并处理pending后，使用相同run/config/plan重新提交。 |
 
 19:15更新：Task40 index0解析为官方instance301，seed0，原生timeout4856；场景导入完成，1个policy instance已加载，WebSocket health和connection通过，视频make_microwave_popcorn_301_0.mp4已写入。继续等待原生终态；下次检查不超过1分钟。训练证据ZIP已通过工作台导出，SHA256 c8896f832c699d636eb55a911c6111672bc23814a8dd0555febd5e6a2426becc。后端能力读取器及相关回归40 passed/7 skipped，commit be9f5ed已推送main；尚未创建真实闭环验收证据，能力不会提前标记通过。
 
@@ -55,3 +64,5 @@
 回归：42项相关CPU测试通过；新增清理保护和路由/四卡配置13项通过。共享页面浏览器回归通过；真实8765页面已读到完整N1.7模板，JS无错误。main已推送7451058；保留其他会话的共享前端修改与Git暂存区。长训练后续巡检不超过30分钟。
 
 01:17正式作业巡检：Workbench状态running，optimizer step20/6000；step20 loss=1.0729（step10=1.0799），grad_norm=0.1795，四rank记录一致的非零参数更新；普通step约9.4–9.8秒。峰值allocated约41.93GiB，显存各卡44821MiB，GPU3含LeRobot约64177MiB，四卡100%利用率，/nvme3仍余767GiB。step1零更新属于LR warmup预期。正式已提交不等于完成，正式完成计数仍0。旧run001 reader PID3199005仍打开checkpoint-4权重，回收preview继续禁止移动。
+
+2026-11-29两卡提速计划：用户确认run002保留暂停、从N1.7通用底座另开新run，允许Agent选择适当Batch，要求以真实预检保证速度有改善并在未改善时先定位。run002最终暂停于step1858，checkpoint摘要`d829236f74accd8d7cfb20f8cd504f8f3325e39e954b8cf88a2f94585afa982e`，world_size4完整状态含optimizer/scheduler及rank0–3 RNG/cursor，Workbench `state=paused`、worker退出。当前GPU0/1/2显存空闲；GPU3仅旧PI05单卡作业占用约19GiB。新计划v006锁定GPU0/1、有效Batch64（2×8×4）、先100步两卡strict-resume preflight；目标≥12 decisions/s、去warmup与暂停耗时后的step中位≤6秒、>20秒长步≤5%、峰值≤70GiB/卡。未经速度验收不启动正式训练。

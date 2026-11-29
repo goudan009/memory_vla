@@ -141,11 +141,12 @@ def train(job, resume_checkpoint=None):
         upstream_revision=plan['source_revision'], adapter_source_sha256=plan['adapter_source_sha256']))
 
     holder = {}
+    loader_clock = {'wait_seconds': 0.0, 'batches': 0}
     metrics = []
     snapshots = {}
     paused = False
     started = time.time()
-    previous = dict(time=started, samples=0)
+    previous = dict(time=started, samples=0, data_wait_seconds=0.0, batches=0)
     if (job / 'metrics.jsonl').is_file():
         metrics = [json.loads(line) for line in (job / 'metrics.jsonl').read_text().splitlines()]
 
@@ -197,12 +198,19 @@ def train(job, resume_checkpoint=None):
                    else holder['trainer'].optimizer.param_groups[0]['lr'],
                 gradient_norms={name: g for name, (_, _, _, g) in snapshots.items()}, parameter_delta=delta,
                 samples=samples, step_seconds=now-previous['time'],
+                data_wait_seconds=loader_clock['wait_seconds']-previous['data_wait_seconds'],
+                batches=loader_clock['batches']-previous['batches'],
                 samples_per_second=(samples-previous['samples'])/(now-previous['time']),
                 cuda_peak_bytes=torch.cuda.max_memory_allocated())
-            previous.update(time=now, samples=samples)
+            previous.update(time=now, samples=samples,
+                            data_wait_seconds=loader_clock['wait_seconds'], batches=loader_clock['batches'])
+            row['compute_seconds'] = max(0.0, row['step_seconds'] - row['data_wait_seconds'])
             ranks = gather(row)
             row = dict(row, rank_metrics=ranks, samples=sum(r['samples'] for r in ranks),
                        samples_per_second=sum(r['samples_per_second'] for r in ranks),
+                       data_wait_seconds=max(r['data_wait_seconds'] for r in ranks),
+                       compute_seconds=max(r['compute_seconds'] for r in ranks),
+                       batches=sum(r['batches'] for r in ranks),
                        cuda_peak_bytes=max(r['cuda_peak_bytes'] for r in ranks))
             metrics.append(row)
             if rank == 0:
@@ -245,8 +253,32 @@ def train(job, resume_checkpoint=None):
                 self.train_dataset.load_state_dict(json.loads((resume_checkpoint / name).read_text()))
                 previous['samples'] = self.train_dataset.cursor['samples']
             generator = torch.Generator().manual_seed(request['seed'])
-            return torch.utils.data.DataLoader(self.train_dataset, batch_size=self._train_batch_size,
+            dataloader = torch.utils.data.DataLoader(self.train_dataset, batch_size=self._train_batch_size,
                 collate_fn=self.data_collator, num_workers=0, generator=generator)
+
+            class TimedIterator:
+                def __init__(self, iterator):
+                    self.iterator = iterator
+                def __iter__(self):
+                    return self
+                def __next__(self):
+                    before = time.perf_counter()
+                    value = next(self.iterator)
+                    loader_clock['wait_seconds'] += time.perf_counter() - before
+                    loader_clock['batches'] += 1
+                    return value
+
+            class TimedDataLoader:
+                def __init__(self, wrapped):
+                    self.wrapped = wrapped
+                def __iter__(self):
+                    return TimedIterator(iter(self.wrapped))
+                def __len__(self):
+                    return len(self.wrapped)
+                def __getattr__(self, name):
+                    return getattr(self.wrapped, name)
+
+            return TimedDataLoader(dataloader)
 
         def compute_loss(self, *args, **kwargs):
             result = super().compute_loss(*args, **kwargs)
@@ -277,6 +309,7 @@ def train(job, resume_checkpoint=None):
                 raise RuntimeError('native checkpoint is missing complete training state')
             identity = dict(benchmark='b1k2026', version=plan['version'], display_version=plan['display_version'],
                 method_family=plan['method_family'], run_id=request['run_id'],
+                test_id=plan['test_id'], experiment_id=plan['experiment_id'], artifact_path=plan['artifact_path'],
                 optimizer_step=state.global_step, tasks=manifest['views']['train']['tasks'],
                 source_revision=plan['source_revision'], base_sha256=request['base_sha256'],
                 adapter_source_sha256=plan['adapter_source_sha256'],
@@ -287,13 +320,15 @@ def train(job, resume_checkpoint=None):
                 world_size=world, batch=plan['batch'], rank_update_verified=[r for r,v in enumerate(updates) if v],
                 parameter_update_verified=all(updates))
             write_json(checkpoint / 'b1k2026_training.json', identity)
-            canonical = job / 'checkpoints' / f"{request['run_id']}__step{state.global_step:06d}"
-            canonical.parent.mkdir(exist_ok=True)
+            step_directory = job / f'step{state.global_step:06d}'
+            step_directory.mkdir(exist_ok=True)
+            canonical = step_directory / 'checkpoint'
             if canonical.exists():
                 if canonical.resolve() != checkpoint.resolve():
                     raise ValueError('canonical checkpoint already belongs to another output')
             else:
-                canonical.symlink_to(checkpoint, target_is_directory=True)
+                checkpoint.rename(canonical)
+                checkpoint.symlink_to(os.path.relpath(canonical, checkpoint.parent), target_is_directory=True)
             write_json(job / 'checkpoint_index.json', dict(checkpoint=str(canonical), **identity))
 
     experiment.Gr00tTrainer = CursorTrainer

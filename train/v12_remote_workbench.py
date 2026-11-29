@@ -31,11 +31,16 @@ class V12RemoteTrainingManager(TrainingManager):
 
     def manifest(self):
         paths = list((self.root/'src/v1_2_groot_baseline').rglob('*.py'))
-        paths += [self.root/p for p in ['train/v12_workbench.py','train/v12_training_config.py',
+        paths += list((self.root/'benchmarks/b1k2026').glob('*.py'))
+        paths += [self.root/p for p in ['train/v12_workbench.py','train/v12_training_config.py','train/v12_acceptance.py',
                   'train/run_identity.py','scripts/train_v12_b1k2026.py','scripts/prepare_v12_b1k2026.py']]
         for task in (self.root/'Output').glob('test_*/experiment_*/task.md'):
             paths.append(task)
             paths.extend((task.parent/'workflow').glob('plan-v*.json'))
+        benchmark_task = self.root/'Output/B1k2026/v0/v00/task.md'
+        if benchmark_task.is_file():
+            paths.append(benchmark_task)
+            paths.extend((benchmark_task.parent/'workflow').glob('plan-v*.json'))
         hashes = {str(p.relative_to(self.root)):hashlib.sha256(p.read_bytes()).hexdigest()
                   for p in sorted(paths) if not any(part in SKIP for part in p.parts)}
         return dict(digest=hashlib.sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest(),
@@ -43,16 +48,23 @@ class V12RemoteTrainingManager(TrainingManager):
 
     def _remote(self, action, payload=None, **ignored):
         settings = dict(self.device['b1k2026'], device_id='a100', label=self.label)
-        settings['experiment_root'] = self.live
+        settings['experiment_root'] = settings['project']
+        settings['identity_root'] = self.live
         code = """
 import json,sys,shutil,hashlib
 from pathlib import Path
 live=Path(LIVE)
 root=live
-if ACTION in ('resume','stop','cancel','pause','detail','evidence','delete'):
+if ACTION in ('resume','stop','cancel','pause','detail','evidence'):
     run=PAYLOAD.get('run',PAYLOAD.get('run_id',''))
     if '/' in run or '..' in run: raise ValueError('invalid run')
     marker=Path(SETTINGS['training'])/run/'job.json'
+    if not marker.is_file():
+        artifact_root=Path(SETTINGS['experiment_root'])/'Output/B1k2026/v0/v00'
+        candidates=list(artifact_root.glob('train*/job.json'))+list(artifact_root.glob('train*/preflight*/job.json'))
+        candidates=[p for p in candidates if json.loads(p.read_text()).get('run_id')==run]
+        if len(candidates)>1: raise ValueError('duplicate run identity in B1K-2026 artifact paths')
+        if candidates: marker=candidates[0]
     if marker.is_file():root=Path(json.loads(marker.read_text()).get('adapter_root',str(live)))
 if ACTION=='start':
     manifest=json.loads((live/'web_source_manifest.json').read_text())

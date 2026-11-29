@@ -50,6 +50,10 @@ TASK40_ANNOTATIONS_LOCK = threading.Lock()
 PAGE = Path(__file__).with_name("result_viewer.html")
 WORKBENCH_APP_FILES = {
     "/workbench.webmanifest": "application/manifest+json",
+    "/workbench_install.js": "application/javascript; charset=utf-8",
+    "/workbench_theme.css": "text/css; charset=utf-8",
+    "/workbench_shell.js": "application/javascript; charset=utf-8",
+    "/workbench_shell.css": "text/css; charset=utf-8",
     "/workbench-icon-192.png": "image/png",
     "/workbench-icon-512.png": "image/png",
 }
@@ -82,6 +86,8 @@ class DetachedEvaluation:
 
 def restore_evaluation_jobs(manager, records):
     for row in reversed(records):
+        if row.get('kind') == 'b1k2026_websocket' and not Path(row['output']).is_dir():
+            continue
         manager.jobs.append(dict(id=row['id'],process=DetachedEvaluation(row),gpus=set(row['gpus']),
             log_path=Path(row['log']),command=row['command'],started_at=row['started_at'],
             process_start=row.get('process_start'),
@@ -94,6 +100,11 @@ def restore_evaluation_jobs(manager, records):
                     for p in (manager.evaluation / 'V_1_2' / group).glob('*/job.json')]
     native_paths.extend(p for group in ('official','self_trained')
                         for p in (manager.evaluation / 'b1k2026' / v12_contracts.B1K2026_VERSION / group).glob('*/job.json'))
+    artifact_root = manager.root / 'Output/B1k2026/v0/v00'
+    if artifact_root.is_dir():
+        native_paths.extend(artifact_root.glob('train*/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/preflight*/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('official/step*/eval*/job.json'))
     for path in sorted(native_paths):
         runner_path = path.with_name('runner.json')
         if not runner_path.is_file():
@@ -285,6 +296,7 @@ class Handler(BaseHTTPRequestHandler):
     service_monitor = None
     launch_manager = None
     inference_manager = None
+    native_inference_manager = None
     training_manager = None
     training_devices = None
     evaluation_devices = None
@@ -294,6 +306,19 @@ class Handler(BaseHTTPRequestHandler):
     agent_experiment_root = EVALUATION_ROOT.parent / 'Output'
     storage_service = None
     task40_launch_lock = threading.Lock()
+
+    def _inference_for(self, device='a100', benchmark=None):
+        if benchmark == 'b1k2026':
+            if device != 'local' or self.native_inference_manager is None:
+                raise ValueError('N1.7 独立推理当前使用已验证的本机 4090 环境')
+            return self.native_inference_manager
+        if benchmark not in (None, '', 'b1k'):
+            raise ValueError('未知推理 benchmark')
+        if not self.inference_devices:
+            return self.inference_manager
+        if device not in self.inference_devices:
+            raise ValueError('未知推理设备')
+        return self.inference_devices[device]
 
     def _evaluation_for(self, device='local', run=None):
         if run and self.evaluation_devices:
@@ -505,7 +530,10 @@ class Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(r'v[0-9_]+__test(\d{2})__exp(\d{2})__run\d+(?:__preflight\d+)?', run) if isinstance(run,str) else None
         if not match or not isinstance(binding, dict) or set(binding) != {'version','node'}:
             raise ValueError('Agent 新训练必须绑定规范 run_id 和 agent_plan（version、node）')
-        directory = self.agent_experiment_root / ('test_'+match[1]) / ('experiment_'+match[2])
+        if request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
+            directory = self.agent_experiment_root / 'B1k2026/v0/v00'
+        else:
+            directory = self.agent_experiment_root / ('test_'+match[1]) / ('experiment_'+match[2])
         if not directory.is_dir() or directory.resolve()!=directory.absolute():
             raise ValueError('实验目录不存在或为软链接')
         plans = workflow_plans(directory)
@@ -569,9 +597,7 @@ class Handler(BaseHTTPRequestHandler):
                 manager=self._evaluation_for(device,request.get('run') or request.get('resume_from'))
             elif route.startswith('/api/inference/'):
                 device=request.pop('device','a100')
-                if self.inference_devices:
-                    if device not in self.inference_devices: raise ValueError('未知推理设备')
-                    manager=self.inference_devices[device]
+                manager=self._inference_for(device, request.pop('benchmark', None))
             action = route.rsplit('/', 1)[-1]
             if route.startswith('/api/training/') and action not in ('preview','start'):
                 request.pop('benchmark',None)
@@ -620,6 +646,8 @@ class Handler(BaseHTTPRequestHandler):
         """Pin service starts while checking dependencies and removing weights."""
         host = manager.host.split('@')[-1]
         inference = list((self.inference_devices or {}).values()) or [self.inference_manager]
+        if self.native_inference_manager is not None:
+            inference.append(self.native_inference_manager)
         matching = [m for m in inference if m is not None and m.bind_host == host]
         checkpoint = request.get('checkpoint', '')
         with ExitStack() as stack:
@@ -1101,6 +1129,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", WORKBENCH_APP_FILES[route])
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(body)
             return
@@ -1110,7 +1139,21 @@ class Handler(BaseHTTPRequestHandler):
             path = query.get('path', [''])[0]
             outputs = []
             from groot_web_launch import V12_TRAINED_RUN, B1K2026_V0_TRAINED_RUN, B1K2026_V0_OFFICIAL_RUN
-            if re.fullmatch(B1K2026_V0_TRAINED_RUN, run) or re.fullmatch(B1K2026_V0_OFFICIAL_RUN, run):
+            if run.startswith('Output/B1k2026/v0/v00/'):
+                from groot_web_launch import v12_artifacts
+                artifact_root = (self.launch_manager.root / 'Output/B1k2026/v0/v00').resolve()
+                output = (self.launch_manager.root / run).resolve()
+                relative = output.relative_to(artifact_root).as_posix() if output.is_relative_to(artifact_root) else ''
+                valid_layout = (re.fullmatch(r'train\d{3,}/(?:preflight\d{3}/)?step\d{6,}/eval\d{3,}', relative)
+                                or re.fullmatch(r'official/step\d{6,}/eval\d{3,}', relative))
+                try:
+                    marker = json.loads((output / 'job.json').read_text())
+                except (OSError, ValueError):
+                    marker = {}
+                if (valid_layout and marker.get('kind') == 'b1k2026_websocket'
+                        and path in {item['path'] for item in v12_artifacts(output, artifact_reference=run)}):
+                    outputs.append(output)
+            elif re.fullmatch(B1K2026_V0_TRAINED_RUN, run) or re.fullmatch(B1K2026_V0_OFFICIAL_RUN, run):
                 from groot_web_launch import v12_artifacts
                 group = 'self_trained' if run.startswith('v0_0__') else 'official'
                 root = (self.launch_manager.evaluation / 'b1k2026' / v12_contracts.B1K2026_VERSION / group).resolve()
@@ -1220,6 +1263,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         ai_assets = {
+            '/workbench_adapters.js': ('workbench_adapters.js', 'application/javascript'),
             '/n17_training.js': ('n17_training.js', 'application/javascript'),
             '/workbench': ('unified_workbench.html', 'text/html'),
             '/workbench/': ('unified_workbench.html', 'text/html'),
@@ -1437,11 +1481,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "启动服务未初始化"}, 503)
             else:
                 try:
-                    if inference and self.inference_devices:
+                    if inference:
                         query=parse_qs(urlparse(self.path).query)
                         device=query.get('device',['a100'])[0]
-                        if device not in self.inference_devices: raise ValueError('未知推理设备')
-                        manager=self.inference_devices[device]
+                        manager=self._inference_for(device, query.get('benchmark',[None])[0])
                     if not inference and route.endswith('/options'):
                         query=parse_qs(urlparse(self.path).query)
                         manager=self._evaluation_for(query.get('device',['local'])[0])
@@ -1605,7 +1648,11 @@ def main() -> int:
     Handler.inference_devices={'a100':Handler.inference_manager}
     Handler.inference_devices.update({key:InferenceManager(EVALUATION_ROOT.parent,device['host'],device)
         for key,device in devices.items() if device.get('evaluation')})
+    from native_inference_launch import NativeInferenceManager
+    Handler.native_inference_manager = NativeInferenceManager(Handler.launch_manager)
     def resolve_policy(host,port):
+        if host == Handler.native_inference_manager.bind_host:
+            return Handler.native_inference_manager.resolve(host,port)
         for manager in Handler.inference_devices.values():
             if host==manager.bind_host: return manager.resolve(host,port)
         return None

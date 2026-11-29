@@ -1,0 +1,27 @@
+{
+  "benchmark": "b1k2026",
+  "model_family": "v0",
+  "model_version": "v00",
+  "recorded_at": "2026-11-29T12:05:16+08:00",
+  "new_identity_format": "b1k2026__v0__v00__trainNNN",
+  "status": "legacy_identities_discarded; new format awaits workbench integration",
+  "entries": [
+    {
+      "legacy_run_id": "v0_0__test04__exp01__run002",
+      "legacy_test_id": "test04",
+      "legacy_experiment_id": "exp01",
+      "legacy_version": "V_0_0",
+      "disposition": "permanently deleted through Workbench protected reset",
+      "workbench_job_id": "v0_0__test04__exp01__run002",
+      "cleanup_receipt": "/nvme3/projects/memory_vla/deployments/b1k2026_live/outputs/b1k2026_output_archive/v0_0__test04__exp01__run002-97a90257a40a/cleanup_receipt.json",
+      "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_live/outputs/b1k2026_output_archive/v0_0__test04__exp01__run002-97a90257a40a/v0_0__test04__exp01__run002-evidence.zip"
+    },
+    {
+      "legacy_run_id": "v0_0__test04__exp01__run003",
+      "legacy_test_id": "test04",
+      "legacy_experiment_id": "exp01",
+      "legacy_version": "V_0_0",
+      "disposition": "submission_pending receipt had no matching Workbench job; metadata converted to discarded tombstone, original values retained in legacy_identity"
+    }
+  ]
+}

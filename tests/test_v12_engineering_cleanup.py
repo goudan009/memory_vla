@@ -48,6 +48,48 @@ def test_relative_argv_reader_prevents_recycling(tmp_path):
 def test_formal_training_cannot_use_engineering_cleanup(tmp_path):
     manager, job, plan = manager_for(tmp_path)
     plan['formal_training'] = True
-    with pytest.raises(ValueError, match='restricted to explicit engineering tests'):
+    with pytest.raises(ValueError, match='explicit user authorization'):
         manager.delete(dict(preview=True))
     assert job.is_dir()
+
+
+def test_formal_training_requires_explicit_benchmark_reset_preview_and_audit(tmp_path):
+    manager, job, plan = manager_for(tmp_path)
+    plan.update(formal_training=True, formal_training_number=1, benchmark='b1k2026',
+                test_id='test04', experiment_id='exp01', version='V_0_0')
+    (job / 'weights.bin').write_bytes(b'formal checkpoint')
+    with pytest.raises(ValueError, match='explicit user authorization'):
+        manager.delete(dict(preview=True, permanent=True))
+    assert job.is_dir()
+
+    request = dict(preview=True, permanent=True, reset_scope='b1k2026_all_outputs',
+                   user_authorized=True)
+    preview = manager.delete(request)
+    assert preview['formal_training'] is True
+    assert preview['engineering_only'] is False
+    assert preview['targets'] == [str(job)]
+    confirm = dict(request, preview=False, confirm=True,
+                   expected_output=preview['expected_output'],
+                   expected_cleanup_digest=preview['expected_cleanup_digest'])
+    receipt = manager.delete(confirm)
+    assert not job.exists()
+    assert receipt['identity_status'] == 'discarded_by_user_authorized_b1k2026_reset'
+    assert receipt['legacy_identity'] == dict(run_id=job.name, test_id='test04',
+        experiment_id='exp01', version='V_0_0')
+    assert Path(receipt['evidence_archive']).is_file()
+
+
+def test_permanent_cleanup_removes_tensors_but_keeps_small_evidence(tmp_path):
+    manager, job, _ = manager_for(tmp_path)
+    (job / 'weights.bin').write_bytes(b'disposable tensors')
+    preview = manager.delete(dict(preview=True, permanent=True))
+    assert preview['recoverable'] is False
+    # Changing disposal mode requires a new preview.
+    with pytest.raises(ValueError, match='matching preview'):
+        manager.delete(dict(confirm=True, expected_output=str(job),
+            expected_cleanup_digest=preview['expected_cleanup_digest']))
+    result = manager.delete(dict(confirm=True, permanent=True, expected_output=str(job),
+        expected_cleanup_digest=preview['expected_cleanup_digest']))
+    assert not job.exists()
+    assert not (job.parent / '.workbench-trash').exists()
+    assert Path(result['evidence_archive']).is_file()

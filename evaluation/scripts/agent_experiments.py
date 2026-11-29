@@ -28,6 +28,9 @@ def experiment_catalog(output_root):
             # Keep the original Test 01 links addressable by their short IDs.
             key = name if root.name == 'test_01' else f'{root.name}/{name}'
             catalog[key] = (root, name)
+    benchmark_root = output_root / 'B1k2026' / 'v0'
+    if (benchmark_root / 'v00').is_dir() and (benchmark_root / 'v00').resolve() == benchmark_root / 'v00':
+        catalog['B1k2026/v0/v00'] = (benchmark_root, 'v00')
     return catalog
 
 
@@ -116,7 +119,9 @@ def experiment_record(root, name):
             marker = f'EXPERIMENT_{upstream.removeprefix("experiment_")}_ACCEPTED'
             matches = re.findall(rf'^\s*`?{marker}=(true|false)`?\s*$', report['markdown'], re.M) if report else []
             gates[upstream] = matches[-1] if matches else None
-    return {'name': name, 'path': f'Output/{root.name}/{name}',
+    path = (f'Output/B1k2026/{root.name}/{name}'
+            if root.parent.name == 'B1k2026' else f'Output/{root.name}/{name}')
+    return {'name': name, 'path': path,
             'task': document(directory, *task_names),
             'progress': document(directory, 'progress.md', 'PROGRESS.md'),
             'result': document(directory, 'result.md'),

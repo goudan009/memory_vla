@@ -63,7 +63,6 @@ function benchmarkMetrics(reports) {
         d.tasks.map(t=>['Task'+t.task+' · '+t.language,t.steps,Object.entries(t.image_shapes).map(([k,v])=>k+' '+v.join('×')).join(' / '),String(d.initial_state_index)+' / '+d.seed]));
     }
   }
-  if(typeof window!=='undefined' && window.liberoWorkflow) html += window.liberoWorkflow.metrics(reports);
   return html || '<div class="bench-empty">等待检查完成后生成指标。运行进度和日志会自动更新。</div>';
 }
 if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetrics,benchmarkTable};
@@ -74,20 +73,29 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   holder.innerHTML=window.__benchmarkHTML;
   delete window.__benchmarkHTML;
   const style=holder.querySelector('style');document.head.appendChild(style);
-  document.querySelector('.page-nav').append(holder.querySelector('#benchmark-selector'));
   const workspace=holder.querySelector('#bench-workspace'), resultSwitch=holder.querySelector('#bench-result-switch'), checks=holder.querySelector('#bench-code-checks');
   document.getElementById('page-results').before(resultSwitch,workspace);
   document.getElementById('page-training').before(checks);
-  document.getElementById('page-results').before(holder.querySelector('#n17-workspace'));
+
   const el=id=>document.getElementById(id), escape=benchmarkEscape;
   const titles={b1k2026:'BEHAVIOR-1K 2026',b1k:'BEHAVIOR-1K 2025',libero:'LIBERO',mikasa:'MIKASA-Robo',simpler:'SimplerEnv'};
   const status={starting:'启动中',running:'运行中',stopping:'停止中',stopped:'已停止',complete:'检查通过',failed:'检查失败',interrupted:'运行中断'};
   const requestedBenchmark=new URL(location.href).searchParams.get('benchmark');
   let benchmark=Object.hasOwn(titles,requestedBenchmark)?requestedBenchmark:'b1k2026';
   let page=new URL(location.href).searchParams.get('page')||'results', resultMode='policy', selectedId=null, detail=null;
-  let nativeJobs=[], nativeSelected=null, nativeRefresh=null, nativeVideo='', nativeEpisode=0, nativeTab='episodes';
+  let sharedLiberoResults=[];
+  let nativeRecords=[], nativeJobs=[], nativeSelected=null, nativeRefresh=null, nativeVideo='', nativeEpisode=0, nativeTab='episodes';
   const nativeGroupOpen=new Map();
-  const annotations=new Map();
+  const annotations=new Map(),runAnnotations=new Map();
+  const annotationRunKey=(kind,run)=>JSON.stringify([kind,run]);
+  async function hydrateAnnotations(records){
+    return Promise.all(records.map(async record=>{
+      const key=annotationRunKey(record._benchmark,record._raw.id);
+      if(!runAnnotations.has(key))runAnnotations.set(key,annotationAPI({benchmark:record._benchmark,run:record._raw.id}).then(d=>d.annotations||{}).catch(error=>{runAnnotations.delete(key);throw error;}));
+      try{return window.workbenchBenchmarks.annotate(record,await runAnnotations.get(key));}
+      catch(error){record._annotation_error=error.message;return record;}
+    }));
+  }
   let annotationTarget=null, annotationRequest=0, annotationSaving=false;
   const annotationPanel=document.createElement('section');
   annotationPanel.id='workbench-annotation';annotationPanel.className='review-box';annotationPanel.hidden=true;
@@ -115,6 +123,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     annotationAPI(target).then(data=>{
       if(request!==annotationRequest||annotationTarget?.key!==key)return;
       const value=data.annotations?.[episode]||{};annotations.set(key,value);writeAnnotation(value);
+      runAnnotations.set(annotationRunKey(kind,job.id),Promise.resolve(data.annotations||{}));
+      window.workbenchResults?.annotations(kind,job.id,data.annotations||{});
       annotationEnabled(true);el('wb-annotation-message').textContent=value.updated_at?'已载入标注':'';
     }).catch(error=>{if(request===annotationRequest)el('wb-annotation-message').textContent='读取失败：'+error.message;});
   }
@@ -123,6 +133,10 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const target=annotationTarget,value=clear?Object.fromEntries(annotationFields.map(k=>[k,''])):annotationValue();
     annotationSaving=true;annotationEnabled(false);
     try{const result=await annotationAPI(target,value);annotations.set(target.key,result);
+      const previous=await runAnnotations.get(annotationRunKey(target.benchmark,target.run))||{};
+      const values={...previous,[target.episode]:result};
+      runAnnotations.set(annotationRunKey(target.benchmark,target.run),Promise.resolve(values));
+      window.workbenchResults?.annotations(target.benchmark,target.run,values);
       if(annotationTarget?.key===target.key){writeAnnotation(result);el('wb-annotation-message').textContent=clear?'已清除':'已保存';}
     }catch(error){if(annotationTarget?.key===target.key)el('wb-annotation-message').textContent='保存失败：'+error.message;}
     finally{annotationSaving=false;if(annotationTarget?.key===target.key)annotationEnabled(true);}
@@ -163,11 +177,20 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   function route(nextPage){
     if(page!==nextPage)hideAnnotation();
     page=nextPage;
-    el('n17-workspace').hidden=true;
-    el('n17-training').hidden=true;
+
     if(benchmark==='b1k2026'&&page!=='results')el('video-player').pause();
     if(page==='registry'){
       workspace.hidden=true;checks.hidden=true;resultSwitch.hidden=true;return false;
+    }
+    if(benchmark==='libero'){
+      workspace.hidden=true;checks.hidden=true;resultSwitch.hidden=true;
+      for(const name of ['training','launch','results'])el('page-'+name).hidden=name!==page;
+      if(page==='launch'){
+        window.liberoWorkflow?.mountLaunch();
+        updateLaunchForm();void loadOptions();void refreshLaunchJobs();
+      }
+      if(page==='results'){window.workbenchResults?.set(sharedLiberoResults);void refresh();}
+      return page!=='training';
     }
     if(benchmark==='b1k2026'){
       workspace.hidden=true;checks.hidden=true;resultSwitch.hidden=true;
@@ -176,6 +199,12 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       stopPreview();
       if(page==='launch'){
         el('launch-kind').value='n17';
+        for(const option of el('inference-device').options)option.hidden=option.disabled=option.value!=='local';
+        if(el('inference-device').value!=='local'){
+          el('inference-port').value='8033';el('launch-host').value='127.0.0.1';el('launch-port').value='8033';
+          void selectInferenceDevice('local');
+        }
+        updateInferenceDiagnostics();
         if(el('launch-device').value!=='local'){
           el('launch-device').value='local';
           if(typeof launchOptions!=='undefined')launchOptions=null;
@@ -187,6 +216,12 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       return page==='results';
     }
     for(const option of el('launch-kind').options)option.hidden=option.disabled=option.value==='n17';
+    for(const option of el('inference-device').options)option.hidden=option.disabled=option.value==='local';
+    if(el('inference-device').value==='local'){
+      el('inference-port').value='5557';el('launch-host').value='172.28.62.17';el('launch-port').value='5556';
+      void selectInferenceDevice('a100');
+    }
+    updateInferenceDiagnostics();
     if(el('launch-kind').value==='n17')el('launch-kind').value='new';
     if(page!=='results')el('bench-pane-cameras').querySelector('video')?.pause();
     const native=isNative();
@@ -205,10 +240,9 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       el('bench-results-subtitle').textContent='开发快测与正式策略评估分开记录。';
     }
     if(!native || !checks.hidden)void refresh();
-    window.liberoWorkflow?.route(benchmark,page);
     return !native;
   }
-  function changeBenchmark(initial=false){
+  function changeBenchmark(initial=false,updateURL=true,nextPage=page){
     selection[currentKind()]=selectedId;
     const previousBenchmark=benchmark;
     benchmark=el('benchmark-choice').value;
@@ -221,15 +255,25 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       }
     }
     document.body.dataset.benchmark=benchmark;
-    const url=new URL(location.href);url.searchParams.set('benchmark',benchmark);history.replaceState(null,'',url);
+    if(previousBenchmark!==benchmark){
+      launchOptions=null;embeddedPreviewKey=null;nativeCheckpointIdentity=null;
+      launchJobSnapshot=[];launchDeviceErrors={};allInferenceJobs=[];allInferenceErrors={};
+      inferenceOptions=null;inferenceLoading=false;inferenceJobs=[];pendingInference=null;launchServices=[];launchServiceChoice=null;
+      for(const id of ['inference-checkpoint','inference-source','inference-python'])el(id).value='';
+      selectLaunchView('overview');
+      window.workbenchResults?.set([]);renderLaunchOverview();
+    }
+    if(updateURL){const url=new URL(location.href);url.searchParams.set('benchmark',benchmark);history.replaceState(null,'',url);}
+    el('page-tab-ai').href='/workbench?'+new URLSearchParams({benchmark});
     if(benchmark==='b1k2026'){
       el('benchmark-capability').textContent='N1.7 原生训练记录与评估已接入；正式训练能力以接口为准';
       el('benchmark-choice').title=el('benchmark-capability').textContent;
       el('benchmark-description').textContent='';
       document.querySelector('.page-foot').textContent='GR00T N1.7 · B1K-2026';
-      if(initial)route(page);else selectPage(page);return;
+      if(initial)route(nextPage);else selectPage(nextPage,updateURL);return;
     }
     selectedId=selection[currentKind()]||null;detail=null;
+    if(previousBenchmark!==benchmark){window.workbenchResults?.set([]);if(benchmark==='b1k')void window.refresh();}
     const available=benchmark==='b1k'?'训练、策略推理与闭环评估已接入':benchmark==='libero'?'示教准备、训练与策略评估已接入 · 本机单卡':'环境、训练与策略接口待接入';
     el('benchmark-capability').textContent=available;
     el('benchmark-choice').title=available;
@@ -245,7 +289,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     el('bench-results-subtitle').textContent=benchmark==='b1k'?'开发快测与正式策略评估分开记录。':benchmark==='libero'?'数据准备、训练、策略评估分别记录；短回合调试不计入完整时长成功率。':'该 benchmark 暂无已接入的运行记录。';
     el('bench-pane-cameras').querySelector('video')?.pause();
     stopPreview();el('video-player').pause();
-    if(initial)route(page);else selectPage(page);
+    if(initial)route(nextPage);else selectPage(nextPage,updateURL);
     renderList();renderDetail();
     if(isNative())void window.refresh();
   }
@@ -269,71 +313,18 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   // legacy review, preview, comparison or destructive endpoints.
   const nativeOutcome=m=>m?.success===true?'成功':m?.success===false?'失败':'未判定';
   const nativeMetrics=job=>Array.isArray(job?.native_metrics)?job.native_metrics:[];
-  const nativeResultJob=()=>nativeJobs.find(j=>j.id===nativeSelected)||null;
-  function nativeSetTab(name){
-    if(!['episodes','media','info'].includes(name))return;
-    nativeTab=name;
-    if(name!=='media')el('video-player').pause();
-    for(const key of ['episodes','media','info']){
-      el('pane-'+key).hidden=key!==name;
-      el('tab-'+key).setAttribute('aria-selected',String(key===name));
-    }
-  }
+  const nativeResultJob=()=>window.workbenchResults?.current()?._raw||null;
+  function nativeSetTab(name){window.workbenchResults?.tab(name);}
   function renderNativeResults(){
     if(benchmark!=='b1k2026'||page!=='results')return;
-    const search=el('run-search').value.trim().toLowerCase(), filter=el('status-filter').value;
-    const visible=nativeJobs.filter(j=>(!filter||j.state===filter)&&(!search||[j.id,j.folder,j.task_id,j.notes,j.state,j.policy_identity?.training_id,j.checkpoint_sha256,...nativeTags(j),'V1.2 N1.7 V_1_2'].join(' ').toLowerCase().includes(search)));
-    if(!visible.some(j=>j.id===nativeSelected)){nativeSelected=visible[0]?.id||null;nativeEpisode=0;nativeTab='episodes';}
-    el('run-count').textContent=visible.length+' / '+nativeJobs.length+' 条';
-    el('empty').hidden=visible.length>0;
-    el('empty').textContent=nativeJobs.length?'没有匹配的评估记录。':'暂无 2026 评估记录。';
-    const list=el('runs'), scroll=list.scrollTop;
-    const groups=new Map();
-    for(const job of visible){const task=job.task_id||'未记录任务';if(!groups.has(task))groups.set(task,[]);groups.get(task).push(job);}
-    const card=job=>{
-      const ms=nativeMetrics(job), known=ms.filter(m=>typeof m.success==='boolean'), qs=ms.filter(m=>typeof m.q_score==='number'&&Number.isFinite(m.q_score));
-      return '<button type="button" class="run-card'+(job.id===nativeSelected?' selected':'')+'" data-native-job="'+escape(job.id)+'" aria-pressed="'+String(job.id===nativeSelected)+'"><div class="run-card-top"><div class="run-group">'+escape(job.task_id||'原生评估')+'</div>'+statusBadge(job.state)+'</div><div class="run-name">'+escape(nativeTitle(job))+'</div><div class="subtle">'+escape([nativeRTC(job),job.attempt!=null?'尝试 '+job.attempt:null].filter(Boolean).join(' · '))+'</div><div class="run-numbers"><div><span>平均 Q</span>'+escape(qs.length?(qs.reduce((s,m)=>s+m.q_score,0)/qs.length).toFixed(3):'—')+'</div><div><span>成功率</span>'+escape(known.length?(100*known.filter(m=>m.success).length/known.length).toFixed(0)+'%':'—')+'</div><div><span>有效回合</span>'+ms.length+'</div></div><div class="run-card-bottom"><span>'+escape(job.started_at||'')+'</span></div></button>';
-    };
-    const filtering=Boolean(search||filter);
-    list.innerHTML=visible.length?'<details class="version-group" data-native-group="version"'+(filtering||nativeGroupOpen.get('version')!==false?' open':'')+'><summary>V1.2 · N1.7 <small>'+visible.length+' 次</small></summary><div class="version-runs">'+[...groups].map(([task,entries])=>'<details class="result-task-group" data-native-group="'+escape('task:'+task)+'"'+(filtering||nativeGroupOpen.get('task:'+task)!==false?' open':'')+'><summary>'+escape(task)+'<small>'+entries.length+' 次</small></summary><div class="result-task-runs">'+entries.map(card).join('')+'</div></details>').join('')+'</div></details>':'';
-    list.querySelectorAll('[data-native-group]').forEach(group=>group.ontoggle=()=>{if(!filtering&&group.isConnected)nativeGroupOpen.set(group.dataset.nativeGroup,group.open);});
-    list.scrollTop=scroll;
-    list.querySelectorAll('[data-native-job]').forEach(button=>button.onclick=()=>{nativeSelected=button.dataset.nativeJob;nativeEpisode=0;nativeTab='episodes';renderNativeResults();});
-    const job=nativeResultJob(), ms=nativeMetrics(job), known=ms.filter(m=>typeof m.success==='boolean'), qs=ms.filter(m=>typeof m.q_score==='number'&&Number.isFinite(m.q_score)), successes=known.filter(m=>m.success).length;
-    if(nativeEpisode>=ms.length)nativeEpisode=0;
-    el('detail-path').textContent=job?'V1.2 / N1.7 · B1K-2026':'选择一次评估';
-    el('detail-title').textContent=job?nativeTitle(job):'运行详情';
-    el('detail-subtitle').textContent=job?[job.started_at,nativeRTC(job),job.attempt!=null?'尝试 '+job.attempt:null,job.notes].filter(Boolean).join(' · '):'';
-    el('detail-status').innerHTML=job?statusBadge(job.state):'';
-    el('detail-mode').textContent=job?'原生评估 · '+nativeStatus(job):'';
-    el('result-export-analysis').disabled=!job;
-    el('evaluation-actions').innerHTML='';
-    const vals=[['任务成功率',known.length?(100*successes/known.length).toFixed(1)+'%':'—',known.length?successes+' / '+known.length+' 已判定':'尚无已判定结果'],['有效回合',job?String(ms.length):'—','原生回合记录'],['平均 Q',qs.length?(qs.reduce((s,m)=>s+m.q_score,0)/qs.length).toFixed(3):'—',qs.length+' / '+ms.length+' 已记录'],['动作步',ms.length?String(ms.reduce((s,m)=>s+(Number.isFinite(m.steps)?m.steps:0),0)):'—','不代表任务完成度']];
-    el('summary').innerHTML=vals.map(([label,value,hint],i)=>'<div class="metric '+(i===0?'primary':'')+'"><label>'+escape(label)+'</label><strong>'+escape(value)+'</strong><small>'+escape(hint)+'</small></div>').join('');
-    el('details').innerHTML=job?'<h2 class="block-title">回合记录 <small>'+ms.length+' 集 · 点击编号查看录像</small></h2><div class="table-wrap episode-table"><table class="table-small"><thead><tr><th>回合 / 实例</th><th>结果</th><th>终态 Q</th><th>动作步</th></tr></thead><tbody>'+(ms.map((m,i)=>'<tr><td><button type="button" class="episode-button" data-native-episode="'+i+'">第 '+(i+1)+' 集</button><div class="subtle">实例 '+escape(m.instance_id??'—')+'</div></td><td>'+nativeOutcome(m)+'</td><td>'+escape(m.q_score??'—')+'</td><td>'+escape(m.steps??'—')+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">尚无原生回合指标</td></tr>')+'</tbody></table></div><p class="subtle">回合完成不代表任务成功；Q 为终态目标条件得分。</p>':'<div class="empty">选择一条评估记录</div>';
-    el('details').querySelectorAll('[data-native-episode]').forEach(b=>b.onclick=()=>{nativeEpisode=Number(b.dataset.nativeEpisode);nativeTab='media';renderNativeResults();});
-    const artifacts=(job?.artifacts||[]).filter(a=>nativeArtifact(a));
-    const videos=artifacts.filter(a=>a.path?.endsWith('.mp4')), m=ms[nativeEpisode];
-    const video=m?videos.find(a=>String(a.path).includes('_'+m.instance_id+'_'))||(ms.length===1&&videos.length===1?videos[0]:null):null;
-    const source=video?nativeArtifact(video):'';
-    const picker=el('episode-select');picker.innerHTML=ms.map((item,i)=>'<option value="'+i+'">第 '+(i+1)+' 集 · 实例 '+escape(item.instance_id??'—')+' · '+nativeOutcome(item)+'</option>').join('');
-    picker.disabled=!ms.length;picker.value=String(nativeEpisode);
-    picker.onchange=()=>{nativeEpisode=Number(picker.value);renderNativeResults();};
-    el('episode-summary').innerHTML=[['本集结果',m?nativeOutcome(m):'—'],['Q 分数',m?.q_score??'—'],['动作步',m?.steps??'—']].map(([k,v])=>'<span>'+escape(k)+' <strong>'+escape(v)+'</strong></span>').join('');
-    const player=el('video-player');el('video-select').hidden=true;
-    if(source!==nativeVideo||player.getAttribute('src')!==(source||null)){
-      player.pause();if(source)player.src=source;else player.removeAttribute('src');player.load();nativeVideo=source;
-    }
-    player.hidden=!source;
-    el('video-empty').textContent=source?'原生完整录像':'暂无对应回合录像';
-    el('video-location').textContent=video?.path||'';
-    const facts=[['权重来源',job?nativeWeight(job):null],['Checkpoint',job?.policy_identity?.checkpoint],['权重 SHA256',job?.checkpoint_sha256||job?.policy_identity?.checkpoint_sha256],['源码版本',job?.source_revision||job?.policy_identity?.source?.revision],['所属训练',job?.policy_identity?.training_id],['指令模式',job?nativeLanguage(job):null],['任务指令',job?.language?.text_prompt],['RTC',job?nativeRTC(job):null],['公共测试实例序号',job?.instance],['尝试编号',job?.attempt],['评估协议',job?.protocol],['运行备注',job?.notes],['归档目录',job?.folder],['作业 ID',job?.id],['状态',job?nativeStatus(job):null]];
-    el('configuration-details').innerHTML=job?'<div class="facts">'+facts.map(([k,v])=>'<div class="fact"><label>'+escape(k)+'</label><strong>'+escape(v??'—')+'</strong></div>').join('')+'</div><div class="launch-job-artifacts">'+artifacts.filter(a=>!a.path?.endsWith('.mp4')).map(a=>'<a target="_blank" rel="noopener" href="'+escape(nativeArtifact(a))+'">'+escape(a.label||a.path)+'</a>').join(' · ')+'</div>':'';
-    el('log').textContent=job?.log_tail||'暂无内联日志；可在配置中打开原生记录与日志。';
-    const episodeKey=job?.native_episode_keys?.[nativeEpisode];
-    if(episodeKey)showAnnotation('b1k2026',job,episodeKey,el('pane-media'));else hideAnnotation();
-    showComparison(job);
-    nativeSetTab(nativeTab);
+    const adapter=window.workbenchBenchmarks.get(benchmark).results;
+    window.workbenchResults?.set(nativeRecords,nativeSelected?benchmark+'/'+nativeSelected:undefined);
+    nativeSelected=null;
+  }
+  function annotateResult(record,episode){
+    const job=record?._raw,key=episode?._annotation_key;
+    if(job&&key)showAnnotation(record._benchmark,job,key,el('pane-media'));else hideAnnotation();
+    if(record?._benchmark==='b1k2026')showComparison(job);else comparison.hidden=true;
   }
   async function refreshNative(){
     if(nativeRefresh)return nativeRefresh;
@@ -341,7 +332,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       try{
         const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store'}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'2026 评估记录不可查');
-        nativeJobs=data.jobs.filter(job=>job.kind==='b1k2026_websocket').sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
+        nativeJobs=data.jobs.filter(job=>job.kind==='b1k2026_websocket'&&job.version!=='V_1_2').sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
+        nativeRecords=await hydrateAnnotations(nativeJobs.map(window.workbenchBenchmarks.get('b1k2026').results.normalize));
         if(benchmark!=='b1k2026')return;
         renderNativeResults();el('evaluation-action-message').textContent='';
         el('caption').textContent='B1K-2026 · '+nativeJobs.filter(job=>job.native_metrics?.length).length+' 条有效回合';
@@ -368,24 +360,34 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   }
   function setButtons(){
     const anyRunning=jobs.some(j=>!j.legacy&&running(j.status));
-    for(const [id,kind] of [['bench-libero-start','libero'],['bench-code-start',el('bench-code-kind').value]]){
+    for(const [id,kind] of [['bench-code-start',el('bench-code-kind').value]]){
       const item=options?.catalog.find(c=>c.id===kind);
       el(id).disabled=busy||anyRunning||!item?.available||!options?.gpus.length;
       el(id).title=anyRunning?'已有快速检查运行中':!item?.available?'缺少依赖：'+(item?.missing||[]).join('、'):'';
     }
-    el('bench-libero-preview').disabled=busy;
+
     window.liberoWorkflow?.buttons({busy,anyRunning,options});
   }
   async function refresh(){
     if(benchmark==='b1k2026')return refreshNative();
+    if(benchmark==='libero'&&page==='launch')return refreshLaunchJobs();
     if(refreshing)return;refreshing=true;
     try{
       if(!options)await loadOptions();
-      const previous=jobs; jobs=(await api('jobs')).jobs;
+      const scope=benchmark,previous=jobs;const catalog=await api('jobs');
+      if(scope!==benchmark)return;jobs=catalog.jobs;
+      if(benchmark==='libero'&&page==='results'){
+        const candidates=jobs.filter(j=>j.kind==='libero_eval');
+        const records=await Promise.all(candidates.map(j=>api('detail?run='+encodeURIComponent(j.id))));
+        if(scope!==benchmark||page!=='results')return;
+        sharedLiberoResults=await hydrateAnnotations(records.map(window.workbenchBenchmarks.get('libero').results.normalize).filter(Boolean));
+        if(scope!==benchmark||page!=='results')return;
+        window.workbenchResults?.set(sharedLiberoResults);setButtons();return;
+      }
       if(Date.now()-optionsAt>20000 || previous.some(j=>running(j.status)&&jobs.some(n=>n.id===j.id&&!running(n.status))))await loadOptions();
       renderList();setButtons();
       if(selectedId){const requested=selectedId;const result=await api('detail?run='+encodeURIComponent(requested));if(requested===selectedId){detail=result;renderDetail();}}
-    }catch(error){message(page==='training'?(benchmark==='libero'?'libero-training-message':'bench-code-message'):page==='launch'?'bench-libero-message':'bench-detail-message',error.message,true);}
+    }catch(error){message(benchmark==='libero'?'evaluation-action-message':page==='training'?'bench-code-message':page==='launch'?'bench-libero-message':'bench-detail-message',error.message,true);}
     finally{refreshing=false;}
   }
   function renderList(){
@@ -422,7 +424,6 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       el('bench-pane-cameras').querySelector('video')?.pause();
       el('bench-pane-cameras').innerHTML=frames.length?'<div class="bench-camera-grid">'+frames.map(f=>'<figure><img loading="lazy" alt="Task'+f.task+' '+escape(f.camera)+' '+escape(f.when)+'" src="/api/benchmarks/image?run='+encodeURIComponent(j.id)+'&file='+encodeURIComponent(f.file)+'"><figcaption>Task'+f.task+' · '+(f.when==='start'?'初始':'结束')+' · '+(f.camera==='agentview'?'外部相机':'腕部相机')+'</figcaption></figure>').join('')+'</div>':'<div class="bench-empty">本记录没有相机截图。网页新启动的 LIBERO 检查会保存起止画面。</div>';
       el('bench-raw').textContent=JSON.stringify(detail.reports,null,2);
-      window.liberoWorkflow?.detail(j,detail.reports);
     }
     el('bench-export').disabled=false;
     const log=el('bench-log'), atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<35;
@@ -450,7 +451,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     finally{busy=false;setButtons();}
   }
   el('benchmark-choice').onchange=()=>changeBenchmark();
-  el('n17-to-results').onclick=()=>selectPage('results');
+
   el('bench-to-launch').onclick=()=>selectPage('launch');el('bench-to-results').onclick=()=>selectPage('results');
   el('bench-run-new').onclick=()=>{selectPage(benchmark==='b1k'?'training':'launch');if(benchmark==='b1k')checks.open=true;};
   el('bench-switch-libero').onclick=()=>{el('benchmark-choice').value='libero';changeBenchmark();};
@@ -459,8 +460,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   el('bench-suite').onchange=updateTasks;
   el('bench-gpu-refresh').onclick=()=>loadOptions().catch(e=>message('bench-libero-message',e.message,true));
   el('bench-code-kind').onchange=()=>{const action=el('bench-code-kind').value==='action';el('bench-arm-field').hidden=!action;el('bench-code-steps-field').hidden=!action;setButtons();};
-  el('bench-libero-form').onsubmit=e=>{e.preventDefault();void launch('libero');};
-  el('bench-libero-preview').onclick=()=>void launch('libero',true);
+
   el('bench-code-form').onsubmit=e=>{e.preventDefault();void launch(el('bench-code-kind').value);};
   el('bench-search').oninput=()=>{renderList();void refresh();};
   el('bench-job-list').onclick=e=>{const button=e.target.closest('[data-run]');if(button){selectedId=button.dataset.run;detail=null;renderList();renderDetail();void refresh();}};
@@ -469,10 +469,16 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   el('bench-stop').onclick=async()=>{if(!detail)return;el('bench-stop').disabled=true;try{await api('stop',{run:detail.job.id});await refresh();}catch(e){message('bench-detail-message',e.message,true);el('bench-stop').disabled=false;}};
   window.benchmarkWorkbench={selectRun:async target=>{
     if(benchmark==='b1k2026'){await refreshNative();if(!nativeJobs.some(j=>j.id===target.run))throw Error('找不到原生评估记录');el('run-search').value='';el('status-filter').value='';nativeSelected=target.run;nativeEpisode=0;nativeTab='episodes';renderNativeResults();}
-    else if(benchmark==='libero'){const catalog=await api('jobs');jobs=catalog.jobs;const value=await api('detail?run='+encodeURIComponent(target.run));if(!jobs.some(j=>j.id===target.run&&j.kind?.startsWith('libero')))throw Error('找不到 LIBERO 记录');selectedId=target.run;detail=value;renderList();renderDetail();}
+    else if(benchmark==='libero'){await refresh();window.workbenchResults.select('libero/'+target.run);}
     else throw Error('当前 Benchmark 尚未支持该记录');
-  },route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,liberoAnnotation,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const sidebar=el('page-training').querySelector('.run-browser');if(sidebar)sidebar.append(checks);return route(page);}};
+  },restoreFromURL:()=>{
+    const requested=new URLSearchParams(location.search).get('benchmark');
+    const target=Array.from(el('benchmark-choice').options).some(option=>option.value===requested)?requested:'b1k2026';
+    el('benchmark-choice').value=target;
+    if(target!==benchmark)changeBenchmark(false,false,workbenchPageFromURL());
+    else selectPage(workbenchPageFromURL(),false);
+  },route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,annotateResult,liberoAnnotation,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const sidebar=el('page-training').querySelector('.run-browser');if(sidebar)sidebar.append(checks);return route(page);}};
   el('benchmark-choice').value=benchmark;
   if(typeof agentBoardPage==='undefined'||!agentBoardPage)changeBenchmark(true);
-  setInterval(()=>{if(!workspace.hidden||(!checks.hidden&&checks.open))void refresh();},4000);
+  setInterval(()=>{if(!workspace.hidden||benchmark==='libero'||(!checks.hidden&&checks.open))void refresh();},4000);
 })();

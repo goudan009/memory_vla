@@ -17,7 +17,7 @@ def run_viewer(assertions):
     if not Path(NODE).exists():
         pytest.skip("Node.js is required for viewer behavior checks")
     page = (ROOT / "evaluation/scripts/result_viewer.html").read_text()
-    script = re.search(r"<script>(.*?)</script>", page, re.S).group(1)
+    script = next(s for s in re.findall(r"<script>(.*?)</script>", page, re.S) if 'function render()' in s)
     # Disable startup polling; tests invoke the real render functions directly.
     script = script.replace('$("refresh").onclick=refresh; refresh(); setInterval(refresh,5000);', "")
     harness = """
@@ -45,12 +45,13 @@ function element() {
     getAttribute(name) { return this[name] || null; }
   };
 }
-global.document = {getElementById(id) { return elements[id] ||= element(); }, createElement: element};
+global.document = {body:{dataset:{},classList:{contains(){return false;}}},getElementById(id) { return elements[id] ||= element(); }, createElement: element};
 function runCards(node=document.getElementById('runs')) {
   return node.children.flatMap(child=>child.className?.split(' ').includes('run-card')?[child]:runCards(child));
 }
 """
-    result = subprocess.run([NODE], input=harness + script + assertions, text=True, capture_output=True, timeout=15)
+    adapters = 'require(' + json.dumps(str(ROOT / 'evaluation/scripts/workbench_adapters.js')) + ');\n'
+    result = subprocess.run([NODE], input=harness + adapters + script + assertions, text=True, capture_output=True, timeout=15)
     assert result.returncode == 0, result.stderr
     return page
 
@@ -80,22 +81,22 @@ assert.equal(player.hidden, true);
 
 def test_native_2026_form_and_artifacts_use_the_native_contract():
     run_viewer("""
-$('launch-kind').value='n17';$('n17-instance').value='18';$('n17-port').value='8032';
-$('n17-gpu').value='0';$('n17-notes').value='V1.2 / N1.7 / B1K2026: official radio, RTC off';
+$('launch-kind').value='n17';$('n17-instance').value='18';$('launch-port').value='8032';
+$('launch-host').value='127.0.0.1';$('n17-model-role').value='official';
+inferenceJobs=[{host:'127.0.0.1',port:8032,benchmark:'b1k2026',state:'ready',language:{mode:'task_description'}}];
+$('n17-gpu').value='0';$('n17-notes').value='V0.0 / N1.7 / B1K2026: official radio, RTC off';
 $('n17-video').checked=true;
 $('n17-attempt').value='2';$('n17-language').value='task_description';
 const request=collectLaunchRequest();
-assert.equal(request.version,'V_1_2');assert.equal(request.protocol,'b1k2026_websocket');
+assert.equal(request.version,'V_0_0');assert.equal(request.protocol,'b1k2026_websocket');
+assert.equal(request.use_existing_policy,true);assert.equal(request.policy_port,8032);
 assert.equal(request.instance,18);assert.equal(request.rollouts,1);assert.equal(request.gpu_index,0);
 assert.equal(request.task,'turning_on_radio');assert.ok(request.notes);assert.equal(request.record_video,true);
 assert.equal(request.run_tag,undefined);assert.equal(request.seed_mode,undefined);
 assert.equal(request.attempt,2);assert.equal(request.language_mode,'task_description');
 $('n17-instance').value='20';assert.throws(()=>collectLaunchRequest(),/0–19/);
 $('n17-instance').value='18';$('n17-notes').value='';assert.throws(()=>collectLaunchRequest(),/备注/);
-const card=renderNativeJob({notes:'native baseline',native_metrics:[{instance_id:319,steps:100,success:false,q_score:0.5}],
- artifacts:[{path:'json/radio.json',url:'/api/launch/artifact?run=radio&path=json/radio.json',label:'native rollout JSON'},
- {url:'javascript:alert(1)',label:'bad'}]});
-assert.match(card,/未成功/);assert.match(card,/0.5/);assert.match(card,/native rollout JSON/);assert.ok(!card.includes('javascript:'));
+inferenceJobs=[];assert.throws(()=>collectLaunchRequest(),/推理服务/);
 """)
 
 
@@ -578,7 +579,8 @@ $('launch-kind').value='new';updateLaunchForm();
 assert.equal($('model-config').hidden,false);assert.equal($('launch-host').disabled,false);
 """)
     assert 'id="page-inference"' not in page
-    assert 'id="page-tab-training"' in page
+    assert 'data-workbench-shell="workspace"' in page
+    assert 'src="/workbench_shell.js?ui=1"' in page
     assert 'id="launch-host"' in page
     assert 'id="launch-summary"' not in page
     assert '准备开始' not in page

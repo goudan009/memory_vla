@@ -19,9 +19,10 @@ def write(path,value):
 
 
 def test_independent_version():
-    assert MODEL_VERSIONS["V_1_2"]["backend"]=="v1_2"
-    assert MODEL_VERSIONS["V_1_2"]["launch_ready"] is False
-    assert validate_run_identity("v1_2__test99__exp99__run999","V_1_2")["model_version"]=="V_1_2"
+    assert "V_1_2" not in MODEL_VERSIONS
+    assert validate_run_identity("v0_0__test99__exp99__run999","V_0_0")["model_version"]=="V_0_0"
+    with pytest.raises(ValueError):
+        validate_run_identity("v1_2__test99__exp99__run999","V_1_2")
     with pytest.raises(ValueError):
         validate_run_identity("v2_1__test99__exp99__run999","V_1_2")
     assert "V_2_2" not in MODEL_VERSIONS

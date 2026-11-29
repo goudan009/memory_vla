@@ -192,7 +192,11 @@ class StorageService:
             raise ValueError('未知存放设备')
         project = str(self.project) if host=='4090' else device.get('paths',{}).get('project', '/nvme3/projects/memory_vla')
         paths = (device or {}).get('paths',{})
-        defaults = [project+'/assets/datasets',project+'/checkpoints', paths.get('training',project+'/training'),
+        # Keep experiment artifacts visible to the shared resource browser.  The
+        # roots themselves remain protected; only their child resources may be
+        # recovered after dependency checks.
+        defaults = [project+'/assets/datasets',project+'/checkpoints', project+'/outputs', project+'/Output',
+                    paths.get('training',project+'/training'),
                     paths.get('datasets','/data/datasets'), '/data/models','/nvme3/datasets','/nvme3/models',
                     '/nvme3/huggingface',str(Path(project).parent.parent/'datasets'),str(Path(project).parent.parent/'models')]
         items = self.catalog().get('items', []) + self.registered()

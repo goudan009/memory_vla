@@ -50,6 +50,27 @@ def _terminate(process):
         process.wait(timeout=10)
 
 
+def policy_command(serve):
+    argv = list(serve['argv'])
+    language = serve.get('language', {})
+    if language.get('mode') in ('task_description', 'native_tasks'):
+        script = str(Path(serve['cwd']) / 'scripts/b1k/serve_b1k.py')
+        if argv[1:3] != ['-u', script]:
+            raise ValueError('unexpected native policy server script')
+        argv = [argv[0], '-u', str(Path(__file__).with_name('v12_b1k2026_server.py')),
+                '--official-script', script, '--text-prompt', language['text_prompt'], *argv[3:]]
+    return argv
+
+
+def policy_environment(serve):
+    env = os.environ.copy()
+    env.update(serve.get('env', {}))
+    env.setdefault('HF_HUB_CACHE', '/nvme3/models/.hf-cache/hub')
+    env.setdefault('GROOT_HF_LOCAL_FIRST', '1')
+    env.setdefault('GROOT_PATCH_MISTRAL', '1')
+    return env
+
+
 def _prepare_isolated_isaac_apps(behavior_root, eval_env):
     """Stage OmniGibson's app files outside the read-only Isaac installation."""
     # Do not inherit the legacy 2025/DeepMap Isaac path from the workbench
@@ -138,15 +159,12 @@ def main():
         "state": "starting",
     })
 
-    env = os.environ.copy()
-    env.update(serve.get("env", {}))
-    env.setdefault("HF_HUB_CACHE", "/nvme3/models/.hf-cache/hub")
-    env.setdefault("GROOT_HF_LOCAL_FIRST", "1")
-    env.setdefault("GROOT_PATCH_MISTRAL", "1")
+    env = policy_environment(serve)
     behavior_root = Path(evaluate["cwd"]).resolve()
     # Keep the official N1.7 server's upstream environment separate from the
     # Python 3.11 B1K-2026 evaluator compatibility paths.
     eval_env = env.copy()
+    eval_env.update(evaluate.get('env', {}))
     # B1K-2026 pins warp-lang==1.12.0. Put the isolated evaluator's site
     # packages first so Isaac Sim's bundled 1.8.x Warp extension cannot shadow
     # the required API (while Isaac's omni.* extensions remain available).
@@ -184,26 +202,25 @@ def main():
     evaluator_log = (output / "evaluator.log").open("ab")
     server = None
     try:
-        server_argv = list(serve['argv'])
+        server_argv = policy_command(serve)
         language = serve.get('language', {})
-        if language.get('mode') in ('task_description', 'native_tasks'):
-            script = str(Path(serve['cwd']) / 'scripts/b1k/serve_b1k.py')
-            if server_argv[1:3] != ['-u', script]:
-                raise ValueError('unexpected V1.2 official server script')
-            server_argv = [server_argv[0], '-u', str(Path(__file__).with_name('v12_b1k2026_server.py')),
-                           '--official-script', script, '--text-prompt', language['text_prompt'],
-                           *server_argv[3:]]
-        server = subprocess.Popen(
-            server_argv, cwd=serve["cwd"], env=env, stdin=subprocess.DEVNULL,
-            stdout=server_log, stderr=subprocess.STDOUT, start_new_session=True,
-        )
+        external = serve.get('external_process')
+        if external:
+            from native_inference_launch import process_ticks
+            if process_ticks(external['pid']) != external['start_ticks']:
+                raise ValueError('selected policy process is no longer running')
+        else:
+            server = subprocess.Popen(
+                server_argv, cwd=serve["cwd"], env=env, stdin=subprocess.DEVNULL,
+                stdout=server_log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
         _health(serve)
         _write(output / "runner.json", {
             "version": serve.get("version"), "protocol": serve.get("protocol"),
             "task": evaluate.get("task_name"), "checkpoint_sha256": serve.get("checkpoint_sha256"),
             "source_revision": serve.get("source", {}).get("revision"),
             "instance_indices": evaluate.get("instance_indices"), "num_rollouts": evaluate.get("num_rollouts"),
-            "state": "ready", "server_pid": server.pid, "evaluator_argv": evaluator_argv,
+            "state": "ready", "server_pid": external['pid'] if external else server.pid, "evaluator_argv": evaluator_argv,
             "server_argv": server_argv, "language": language,
         })
         completed = subprocess.run(

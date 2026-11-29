@@ -1,81 +1,54 @@
 <style>
-.benchmark-switch{background:#f5f7fa;border-bottom:1px solid var(--line);padding:14px max(24px,calc((100vw - 1488px)/2));display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-.benchmark-switch label{display:flex;gap:12px;align-items:center;font-size:12px;font-weight:600;color:var(--muted)}
-.benchmark-switch select{font-family:inherit;font-size:14px;font-weight:600;border:1px solid #c7d8f5;border-radius:8px;background:white;padding:9px 34px 9px 12px;min-width:210px}
-.benchmark-switch p{margin:0;font-size:12px;color:var(--muted)}
-.benchmark-switch strong{color:var(--ink);font-size:13px;display:block;margin-bottom:4px}
 .bench-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
-.bench-body{padding:20px}.bench-subtle{color:var(--muted);font-size:12px;line-height:1.7}.bench-status{font-size:11px;border-radius:5px;padding:3px 7px;background:#eef2f6;color:#63748b;white-space:nowrap}
-.bench-status.complete{background:#eaf1ff;color:#285fc6}.bench-status.failed,.bench-status.interrupted{background:#fceceb;color:#a63730}.bench-status.running,.bench-status.starting{background:#fff3df;color:#9a651b}
+.bench-body{padding:20px}.bench-subtle{color:var(--muted);font-size:12px;line-height:1.7}.bench-status{font-size:11px;border-radius:5px;padding:3px 7px;background:var(--wb-hover);color:var(--wb-muted);white-space:nowrap}
+.bench-status.complete{background:var(--wb-selected);color:var(--wb-accent)}.bench-status.failed,.bench-status.interrupted{background:var(--wb-danger-soft);color:var(--wb-danger)}.bench-status.running,.bench-status.starting{background:var(--wb-warning-soft);color:var(--wb-warning)}
 .bench-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:20px}
 .bench-form label{display:grid;gap:7px;font-size:12px;color:var(--muted)}
-.bench-form input,.bench-form select,.bench-search{border:1px solid var(--line);border-radius:7px;padding:9px 10px;font:inherit;min-width:0;width:100%;box-sizing:border-box;background:#fafcfb;color:var(--ink)}
+.bench-form input,.bench-form select,.bench-search{border:1px solid var(--line);border-radius:var(--wb-radius-control);padding:9px 10px;font:inherit;min-width:0;width:100%;box-sizing:border-box;background:var(--wb-subtle);color:var(--ink)}
 .bench-wide{grid-column:1/-1}.bench-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bench-actions .bench-subtle{margin-right:auto}
 .bench-message{white-space:pre-wrap;line-height:1.7;font-size:12px;color:var(--green);overflow-wrap:anywhere}.bench-message.error{color:var(--red)}
-.bench-jobs{max-height:620px;overflow:auto}.bench-job{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:white;padding:14px;display:grid;gap:7px}
-.bench-job[aria-selected=true]{background:#eaf1ff;box-shadow:inset 3px 0 #285fc6}.bench-job-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.bench-jobs{max-height:620px;overflow:auto}.bench-job{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--wb-surface);padding:14px;display:grid;gap:7px}
+.bench-job[aria-selected=true]{background:var(--wb-selected);box-shadow:inset 3px 0 var(--wb-accent)}.bench-job-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
 .bench-job small{font-size:11px;color:var(--muted)}.bench-empty{padding:32px 20px;color:var(--muted);text-align:center;font-size:13px;line-height:1.8}
-.bench-note{border-left:3px solid #e3c27b;background:#fffaf0;padding:12px 15px;font-size:12px;line-height:1.7;color:#806129;margin:0 0 18px}
+.bench-note{border-left:3px solid #e3c27b;background:var(--wb-warning-soft);padding:12px 15px;font-size:12px;line-height:1.7;color:var(--wb-warning);margin:0 0 18px}
 .bench-table{width:100%;border-collapse:collapse;font-size:12px}.bench-table th,.bench-table td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line)}.bench-table th{color:var(--muted);font-weight:500}.bench-table-scroll{overflow-x:auto}
 .bench-kpis{display:flex;gap:28px;flex-wrap:wrap;margin:0 0 18px}.bench-kpis small{color:var(--muted);display:block;font-size:11px}.bench-kpis strong{font-size:22px;font-weight:600;line-height:1.7}
-.bench-chart{width:100%;height:180px;display:block;background:#fafcfb;border-radius:7px}.bench-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;margin:10px 0 18px}
-.bench-camera-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.bench-camera-grid figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}.bench-camera-grid img{width:100%;max-height:300px;object-fit:contain;background:#19283b;display:block}.bench-camera-grid figcaption{padding:8px;font-size:11px;color:var(--muted)}
-.bench-progress{width:100%;height:7px;accent-color:#285fc6;margin:10px 0}.bench-configuration{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#f5f7f6;padding:12px;max-height:380px;overflow:auto}
+.bench-chart{width:100%;height:180px;display:block;background:var(--wb-subtle);border-radius:var(--wb-radius-control)}.bench-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;margin:10px 0 18px}
+.bench-camera-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.bench-camera-grid figure{margin:0;border:1px solid var(--line);border-radius:var(--wb-radius-control);overflow:hidden}.bench-camera-grid img{width:100%;max-height:300px;object-fit:contain;background:var(--wb-ink);display:block}.bench-camera-grid figcaption{padding:8px;font-size:11px;color:var(--muted)}
+.bench-progress{width:100%;height:7px;accent-color:var(--wb-accent);margin:10px 0}.bench-configuration{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:var(--wb-subtle);padding:12px;max-height:380px;overflow:auto}
 .bench-next{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:16px 20px;font-size:12px;color:var(--muted)}
-#bench-result-switch{display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap}#bench-result-switch button[aria-pressed=true]{background:var(--soft);color:var(--green);border-color:#ccdafa}
-#bench-code-checks{margin-bottom:18px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}#bench-code-checks>summary{padding:15px 20px;cursor:pointer;font-size:13px;font-weight:600}#bench-code-checks>summary small{font-weight:400;color:var(--muted);margin-left:10px}
-#bench-code-checks .bench-form{border-top:1px solid var(--line)}#bench-tasks{min-height:112px}
-.benchmark-switch>*,.benchmark-switch label,.bench-form>*,.bench-job-top>*,.bench-actions>*,.bench-kpis>*,.bench-camera-grid figure,.bench-next>*{min-width:0}
-.benchmark-switch label{max-width:100%}.benchmark-switch select{max-width:100%}
-.benchmark-switch,.bench-job,.bench-subtle,.bench-kpis,.bench-form label,.bench-camera-grid figcaption,.bench-next{overflow-wrap:anywhere}
+#bench-result-switch{display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap}#bench-result-switch button[aria-pressed=true]{background:var(--soft);color:var(--green);border-color:var(--wb-selected-border)}
+#bench-code-checks{margin-bottom:18px;background:var(--wb-surface);border:1px solid var(--line);border-radius:var(--wb-radius-panel);overflow:hidden}#bench-code-checks>summary{padding:15px 20px;cursor:pointer;font-size:13px;font-weight:600}#bench-code-checks>summary small{font-weight:400;color:var(--muted);margin-left:10px}
+#bench-code-checks .bench-form{border-top:1px solid var(--line)}#bench-tasks{min-height:112px}.bench-form>*,.bench-job-top>*,.bench-actions>*,.bench-kpis>*,.bench-camera-grid figure,.bench-next>*{min-width:0}.bench-job,.bench-subtle,.bench-kpis,.bench-form label,.bench-camera-grid figcaption,.bench-next{overflow-wrap:anywhere}
 .bench-job-top{flex-wrap:wrap}.bench-status{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .bench-body,.bench-form,.bench-next,#bench-code-checks>summary{padding-inline:var(--panel-pad)}
-.bench-form>details.bench-wide{border:1px solid var(--line);border-radius:8px}
+.bench-form>details.bench-wide{border:1px solid var(--line);border-radius:var(--wb-radius-control)}
 .bench-form>details.bench-wide>summary{padding:10px 14px;cursor:pointer}
-@media(max-width:800px){.benchmark-switch{padding:12px 16px;gap:10px}.bench-layout{grid-template-columns:1fr}.bench-jobs{max-height:230px}.bench-form{padding:16px}.bench-body{padding:16px}}
-@media(max-width:520px){.benchmark-switch label{width:100%}.benchmark-switch select{flex:1;min-width:0}.bench-form{grid-template-columns:1fr}.bench-camera-grid{grid-template-columns:1fr}.bench-next{flex-direction:column;align-items:flex-start}}
+@media(max-width:800px){.bench-layout{grid-template-columns:1fr}.bench-jobs{max-height:230px}.bench-form{padding:16px}.bench-body{padding:16px}}
+@media(max-width:520px){.bench-form{grid-template-columns:1fr}.bench-camera-grid{grid-template-columns:1fr}.bench-next{flex-direction:column;align-items:flex-start}}
 
-#bench-result-switch button[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:#c7d8f5}
-.bench-job[aria-selected=true]{background:var(--soft);box-shadow:none;border:1px solid #9abaf0}
-#bench-result-switch{margin-bottom:10px;gap:4px}#bench-result-switch button{padding:6px 10px;border-radius:6px}#bench-result-switch button[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:#c7d8f5}
-body[data-benchmark="b1k2026"] #inference-panel,
-body[data-benchmark="b1k2026"] #launch-overview .launch-live-grid>div:nth-child(2){display:none}
-body[data-benchmark="b1k2026"] #launch-overview .launch-live-grid{grid-template-columns:1fr}
-body.agent-board #n17-workspace{display:none}
-/* Same B1K shell; unsupported native capabilities must not call legacy endpoints. */
-body[data-benchmark="b1k2026"] #result-compare-open,
-body[data-benchmark="b1k2026"] #result-compare-panel,
-body[data-benchmark="b1k2026"] #result-note-panel,
-body[data-benchmark="b1k2026"] #preview-panel,
-body[data-benchmark="b1k2026"] #episode-note-panel,
-body[data-benchmark="b1k2026"] #review-box,
-body[data-benchmark="b1k2026"] #inference-panel,
-body[data-benchmark="b1k2026"] #model-config,
-body[data-benchmark="b1k2026"] #eval-config .step-number {display:none!important}
-body[data-benchmark="b1k2026"] #launch-create,
-body[data-benchmark="b1k2026"] #page-results .media-grid {grid-template-columns:minmax(0,1fr)}
-body[data-benchmark="b1k2026"] #eval-config {grid-column:1/-1}
+#bench-result-switch button[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:var(--wb-selected-border)}
+.bench-job[aria-selected=true]{background:var(--soft);box-shadow:none;border:1px solid var(--wb-selected-border)}
+#bench-result-switch{margin-bottom:10px;gap:4px}#bench-result-switch button{padding:6px 10px;border-radius:var(--wb-radius-control)}#bench-result-switch button[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:var(--wb-selected-border)}
+/* All result tables, tabs and media controls are shared. Capabilities govern actions. */
+body[data-benchmark="libero"] #inference-panel,
+body[data-benchmark="libero"] #launch-overview .launch-live-grid>div:nth-child(2),
+body[data-benchmark="libero"] #model-config,
+body[data-benchmark="libero"] #launch-kind {display:none!important}
+body[data-benchmark="libero"] #launch-create,
+body[data-benchmark="libero"] #launch-overview .launch-live-grid {grid-template-columns:minmax(0,1fr)}
+body[data-benchmark="libero"] #eval-config {grid-column:1/-1}
 #workbench-annotation[hidden],#workbench-comparison[hidden],#workbench-export[hidden]{display:none!important}
 #workbench-annotation .bench-form{padding:8px 0}
 #workbench-comparison .bench-table-scroll{margin-top:8px}
 #workbench-annotation textarea{width:100%;min-width:0;box-sizing:border-box;resize:vertical}
 body[data-benchmark="libero"] .bench-layout{gap:16px;grid-template-columns:minmax(270px,29%) minmax(0,1fr)}
-body[data-benchmark="libero"] .bench-job{border:1px solid var(--line);border-radius:7px;margin:0 0 6px;padding:10px}
-body[data-benchmark="libero"] .bench-job[aria-selected=true]{background:var(--soft);border-color:#7399eb}
+body[data-benchmark="libero"] .bench-job{border:1px solid var(--line);border-radius:var(--wb-radius-control);margin:0 0 6px;padding:10px}
+body[data-benchmark="libero"] .bench-job[aria-selected=true]{background:var(--soft);border-color:var(--wb-selected-border)}
 body[data-benchmark="libero"] #bench-results .page-intro,body[data-benchmark="libero"] #bench-training .page-intro,body[data-benchmark="libero"] #bench-launch .page-intro{display:none}
 @media(max-width:850px){body[data-benchmark="libero"] .bench-layout{grid-template-columns:minmax(0,1fr)}}
 </style>
-<div id="benchmark-selector" class="benchmark-switch">
- <label for="benchmark-choice">Benchmark<select id="benchmark-choice" aria-label="Benchmark"><option value="b1k2026" selected>BEHAVIOR-1K 2026</option><option value="b1k">BEHAVIOR-1K 2025 · 历史</option><option value="libero">LIBERO</option><option value="mikasa">MIKASA-Robo · 待接入</option><option value="simpler">SimplerEnv · 待接入</option></select></label>
- <div><strong id="benchmark-capability">训练、策略推理与闭环评估已接入</strong><p id="benchmark-description">三步共用当前 benchmark，记录按 benchmark 分开查看。</p></div>
-</div>
-<div id="n17-workspace" hidden>
- <section id="n17-training" hidden>
-  <div class="detail-heading"><h2>N1.7 · B1K-2026 训练</h2><button type="button" id="n17-training-refresh">刷新记录</button></div>
-  <div class="bench-body"><p id="n17-training-capability" role="status">读取训练能力与验收状态…</p><div class="bench-layout"><div id="n17-training-jobs" class="bench-job-list"></div><div id="n17-training-detail" style="min-width:0">选择训练查看进度、Loss、配置和日志。</div></div><button type="button" id="n17-to-results">查看评估结果</button></div>
- </section>
 
-</div>
 <div id="bench-workspace" hidden>
  <div id="bench-training" hidden>
   <div class="page-intro"><div><h2 id="bench-training-title">LIBERO · 训练</h2><p class="bench-subtle">所选 benchmark 的数据与机器人接口决定可用训练方式。</p></div></div>
@@ -83,27 +56,7 @@ body[data-benchmark="libero"] #bench-results .page-intro,body[data-benchmark="li
    <div class="bench-body"><p id="bench-training-description">当前已接通 LIBERO 环境检查；LIBERO 示教数据、动作归一化和机器人接口尚未接入当前训练器。</p><p class="bench-subtle">现有 B1K 训练任务与权重不会用于这里的训练。</p></div>
    <div class="bench-next"><span id="bench-training-next">可以先检查仿真环境，再准备对应示教与策略适配。</span><button type="button" id="bench-to-launch">进入推理评估 →</button></div>
   </section>
-  <section id="libero-training-card" hidden><div class="detail-heading"><h2>LIBERO · 新建训练 / 断点续训</h2><span class="bench-status">本机单卡</span></div>
-   <form id="libero-training-form" class="bench-form">
-    <label>套件<select id="libero-train-suite"></select></label><label>本机 GPU<select id="libero-train-gpu"></select></label>
-    <label class="bench-wide">训练任务<select id="libero-train-tasks" multiple required size="5"></select><small>按 Ctrl / Command 多选；每任务使用全部可用示教。</small></label>
-    <div class="bench-wide bench-actions"><span id="libero-data-state" class="bench-subtle"></span><button type="button" id="libero-prepare-data">准备所选任务数据</button></div>
-    <label>模型<select id="libero-train-arm"><option value="memory">V1 · Memory</option><option value="baseline">GR00T · Baseline</option></select></label>
-    <label>微调方式<select id="libero-train-mode"><option value="action_full">动作头全量 + 记忆</option><option value="lora">动作头 LoRA + 记忆</option></select><small>两种方式均冻结 Eagle；Baseline 不含记忆。</small></label>
-    <label class="bench-wide">初始化 / 续训权重<select id="libero-train-checkpoint"></select><small>通用预训练权重新建训练；LIBERO checkpoint 恢复模型与优化器，步数为目标总步数。</small></label>
-    <label>训练预算<select id="libero-train-preset"><option value="quick">快速迭代</option><option value="paper">论文步数参考</option><option value="custom">手动设置</option></select></label>
-    <label>目标总步数<input id="libero-train-steps" type="number" min="1" max="100000" value="300" required></label>
-    <details class="bench-wide"><summary>高级参数</summary><div class="bench-form">
-     <label>学习率<input id="libero-train-lr" type="number" min="0.00000001" max="0.001" step="any" value="0.00001" required></label>
-     <label>保存间隔<input id="libero-train-save" type="number" min="1" max="10000" value="100" required></label>
-     <label>每组有序帧数<input id="libero-train-group" type="number" min="1" max="32" value="16" required></label>
-     <label>随机种子<input id="libero-train-seed" type="number" min="0" max="4294967295" value="42" required></label>
-    </div></details>
-    <label class="bench-wide">备注<input id="libero-train-notes" maxlength="500" placeholder="例如：Spatial 三任务 · Memory 首轮"></label>
-    <div id="libero-training-message" class="bench-message bench-wide" role="status"></div>
-    <div class="bench-actions bench-wide"><span id="libero-recommendation" class="bench-subtle">快速迭代：每任务 300 步，上限 3000 步；用于检查与初步对照。</span><button id="libero-train-preview" type="button">检查配置</button><button id="libero-train-start" class="primary-button" type="submit">启动训练</button></div>
-   </form>
-  </section>
+
  </div>
  <div id="bench-launch" hidden>
   <div class="page-intro"><div><h2 id="bench-launch-title">LIBERO · 推理评估</h2><p class="bench-subtle" id="bench-launch-description">先选择当前可运行的评估方式。</p></div></div>
@@ -120,7 +73,7 @@ body[data-benchmark="libero"] #bench-results .page-intro,body[data-benchmark="li
      <label>每回合步数上限<input id="bench-steps" type="number" min="0" max="520" value="32" required><small id="libero-steps-help">0 表示套件完整时长；缩短时长仅用于调试。</small></label><label>环境 seed<input id="bench-seed" type="number" min="0" max="4294967295" value="42" required></label>
      <label class="bench-wide">运行备注<input id="bench-notes" maxlength="500" placeholder="例如：验证环境安装 / 修改相机后回归"></label>
      <div id="bench-libero-message" class="bench-message bench-wide" role="status"></div>
-     <div class="bench-actions bench-wide"><span class="bench-subtle" id="libero-eval-save-note">保存每回合录像、截图与结果</span><button type="button" id="bench-libero-preview">检查配置</button><button type="submit" id="bench-libero-start" class="primary-button">启动推理评估</button></div>
+     <div class="bench-actions bench-wide"><span class="bench-subtle" id="libero-eval-save-note">保存每回合录像、截图与结果</span></div>
     </form>
     <div id="bench-not-connected" class="bench-body" hidden><p>此 benchmark 的运行环境和策略接口尚未接入。</p><button type="button" id="bench-switch-libero">切换到 LIBERO 环境检查</button></div>
     <div class="bench-next"><span id="bench-last-run">结果会保存在当前 benchmark 下。</span><button type="button" id="bench-to-results">查看评估结果 →</button></div>

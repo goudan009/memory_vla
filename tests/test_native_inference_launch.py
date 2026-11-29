@@ -1,0 +1,169 @@
+"""Shared inference lifecycle and native evaluator ownership; no GPU processes."""
+import json
+import os
+from pathlib import Path
+import sys
+import socket
+import threading
+from types import SimpleNamespace
+from urllib.request import Request, urlopen
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'evaluation/scripts'))
+from groot_web_launch import LaunchManager
+import native_inference_launch as native
+import run_v12_b1k2026 as runner
+from v1_2_groot_baseline import contracts
+from test_v12_baseline_contract import checkpoint
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    ck = tmp_path / 'radio'
+    checkpoint(ck)
+    python = tmp_path / 'python'
+    python.touch()
+    config = dict(python=python, upstream=tmp_path, checkpoint=ck,
+        checkpoint_sha256=contracts.checkpoint_digest(ck), behavior_python=python, behavior_root=tmp_path)
+    monkeypatch.setattr(contracts, 'inspect_upstream', lambda p: dict(root=str(p), revision=contracts.FORK_REVISION))
+    launch = LaunchManager(tmp_path)
+    monkeypatch.setattr(launch, '_v12_config', lambda: config)
+    monkeypatch.setattr(launch, '_v12_paths_ready', lambda: True)
+    request = dict(version='V_0_0', benchmark='b1k2026', protocol=contracts.B1K2026,
+        model_role='official', task='turning_on_radio', policy_host='127.0.0.1', policy_port=8033,
+        language_mode='official_default', instance=1, attempt=1, gpu_index=1)
+    return launch, request
+
+
+def test_independent_policy_preview_does_not_allocate_an_evaluation(setup):
+    launch, request = setup
+    spec = launch._v12_prepare(request, policy_only=True)
+    assert not launch.evaluation.exists()
+    assert spec['protocol'] == contracts.B1K2026
+    assert spec['task_name'] == 'turning_on_radio'
+
+
+def test_native_eval_binds_exact_service_and_separates_sim_gpu(setup):
+    launch, request = setup
+    spec = launch._v12_prepare(dict(request, gpu_index=0), policy_only=True)
+    launch.policy_resolver = lambda host, port: dict(spec, serve_spec=spec,
+        pid=os.getpid(), start_ticks=native.process_ticks(os.getpid()), state='ready')
+    prepared = launch.prepare(dict(request, use_existing_policy=True))
+    plan = prepared['plan']
+    assert plan['use_existing_policy']
+    assert plan['policy_identity']['external_process']['pid'] == os.getpid()
+    assert plan['policy_identity']['env']['CUDA_VISIBLE_DEVICES'] == '0'
+    assert plan['evaluator']['env']['CUDA_VISIBLE_DEVICES'] == '1'
+    assert 'run_v12_b1k2026.py' in prepared['command']
+
+
+def test_native_eval_rejects_a_different_checkpoint_service(setup):
+    launch, request = setup
+    spec = launch._v12_prepare(request, policy_only=True)
+    launch.policy_resolver = lambda host, port: dict(spec, checkpoint_sha256='wrong')
+    with pytest.raises(ValueError, match='已就绪'):
+        launch.prepare(dict(request, use_existing_policy=True))
+
+
+def test_external_evaluation_never_starts_or_terminates_selected_service(setup, monkeypatch):
+    launch, request = setup
+    spec = launch._v12_prepare(request, policy_only=True)
+    launch.policy_resolver = lambda host, port: dict(spec, serve_spec=spec,
+        pid=os.getpid(), start_ticks=native.process_ticks(os.getpid()), state='ready')
+    prepared = launch.prepare(dict(request, use_existing_policy=True))
+    monkeypatch.setattr(sys, 'argv', prepared['argv'][2:])
+    monkeypatch.setattr(runner, '_prepare_isolated_isaac_apps', lambda *a: None)
+    monkeypatch.setattr(runner, '_health', lambda *a: None)
+    monkeypatch.setattr(runner.subprocess, 'Popen', lambda *a, **k: pytest.fail('external service must be reused'))
+    monkeypatch.setattr(runner.os, 'killpg', lambda *a: pytest.fail('external service must survive evaluation'))
+    output = Path(prepared['plan']['output'])
+    def evaluate(*args, **kwargs):
+        (output / 'json').mkdir()
+        (output / 'json/radio.json').write_text('{"success":false}')
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(runner.subprocess, 'run', evaluate)
+    assert runner.main() == 0
+    assert json.loads((output / 'runner.json').read_text())['state'] == 'complete'
+
+
+def test_stop_refuses_changed_pid_or_a_service_used_by_evaluation(setup, monkeypatch):
+    launch, _ = setup
+    manager = native.NativeInferenceManager(launch)
+    request = dict(pid=os.getpid(), start_ticks=native.process_ticks(os.getpid()), port=8033, checkpoint='/radio')
+    manager.jobs = [dict(request, state='ready')]
+    monkeypatch.setattr(launch, 'snapshot', lambda: [dict(state='running', policy_identity=dict(host='127.0.0.1', port=8033))])
+    monkeypatch.setattr(native.os, 'killpg', lambda *a: pytest.fail('in-use service cannot be stopped'))
+    with pytest.raises(ValueError, match='身份'):
+        manager.stop(dict(request, start_ticks=1))
+    with pytest.raises(ValueError, match='仍被评估使用'):
+        manager.stop(request)
+
+
+def test_shared_policy_lifecycle_persists_and_recovers_without_restarting(setup, monkeypatch):
+    launch, _ = setup
+    manager = native.NativeInferenceManager(launch)
+    config = launch._v12_config()
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+    request = dict(checkpoint=str(config['checkpoint']), gpu_index=1, port=port,
+                   source_dir=str(config['upstream']), python_path=str(config['python']),
+                   task='turning_on_radio', language_mode='official_default')
+    monkeypatch.setattr(manager, 'options', lambda: {'gpus': [{'index': 1}]})
+    calls = []
+    def popen(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return SimpleNamespace(pid=os.getpid(), poll=lambda: None)
+    monkeypatch.setattr(native.subprocess, 'Popen', popen)
+    class Health:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+    monkeypatch.setattr(native, 'urlopen', lambda *args, **kwargs: Health())
+    job = manager.start(request)
+    assert job['state'] == 'loading'
+    assert calls[0][1]['env']['CUDA_VISIBLE_DEVICES'] == '1'
+    assert calls[0][1]['start_new_session'] is True
+    assert not launch.evaluation.exists()
+    restored = native.NativeInferenceManager(launch)
+    assert restored.snapshot()['jobs'][0]['state'] == 'ready'
+    assert restored.resolve('127.0.0.1', port)['pid'] == os.getpid()
+    assert len(calls) == 1
+    monkeypatch.setattr(launch, 'snapshot', lambda: [])
+    stopped = []
+    monkeypatch.setattr(native.os, 'killpg', lambda *args: stopped.append(args))
+    restored.stop({k: job[k] for k in ('pid', 'start_ticks', 'port', 'checkpoint')})
+    assert stopped == [(os.getpid(), native.signal.SIGTERM)]
+    assert restored.jobs[0]['state'] == 'stopping'
+
+
+def test_shared_inference_http_routes_by_benchmark():
+    import view_results as viewer
+    class Manager:
+        def __init__(self, name): self.name = name
+        def options(self): return {'backend': self.name}
+        def snapshot(self): return {'jobs': [{'backend': self.name}]}
+        def prepare(self, request): return {'backend': self.name, 'request': request}
+    class Handler(viewer.Handler):
+        inference_manager = Manager('2025')
+        inference_devices = {'a100': inference_manager}
+        native_inference_manager = Manager('2026')
+    with viewer.ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f'http://127.0.0.1:{server.server_port}'
+            for benchmark, device, expected in [('b1k', 'a100', '2025'), ('b1k2026', 'local', '2026')]:
+                with urlopen(base + f'/api/inference/options?device={device}&benchmark={benchmark}') as response:
+                    assert json.load(response)['backend'] == expected
+                with urlopen(base + f'/api/inference/jobs?device={device}&benchmark={benchmark}') as response:
+                    assert json.load(response)['jobs'][0]['backend'] == expected
+                payload = dict(device=device, benchmark=benchmark, checkpoint='/exact/checkpoint')
+                request = Request(base + '/api/inference/preview', data=json.dumps(payload).encode(),
+                                  headers={'Content-Type': 'application/json'})
+                with urlopen(request) as response:
+                    assert json.load(response) == dict(backend=expected, request={'checkpoint': '/exact/checkpoint'})
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)

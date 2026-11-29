@@ -1,13 +1,13 @@
 {
   "id": "/",
-  "name": "4090 WYH工作台",
-  "short_name": "4090 WYH工作台",
+  "name": "4090 工作台",
+  "short_name": "4090 工作台",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#123e34",
-  "background_color": "#f3f6f4",
+  "theme_color": "#f7f6f3",
+  "background_color": "#f7f6f3",
   "icons": [
     {
       "src": "/workbench-icon-192.png",

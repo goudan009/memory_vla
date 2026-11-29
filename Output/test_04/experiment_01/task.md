@@ -54,3 +54,17 @@ NaN、无梯度/参数更新、缺少训练状态或OOM时停止问题作业并�
 执行计划：workflow/plan-v001.json。实际请求：configs/training.json、configs/dataset-preview.json。进展：progress.md。所有新训练/评估均填写V0_0简短备注。
 
 2026-11-29接续计划v005：四rank工程作业已真实更新并完成step2保存/退出，正从原完整checkpoint严格恢复。另一会话的git add正在读取run001权重，证据归档和工程分类先完成；文件回收等其退出后经Workbench保护入口执行，与正式训练并行。保留历史run001编号，正式完成计数仍为0，正式#1候选run002；配方、数据、底座、预算不变。
+
+## 用户确认的两卡提速重启（2026-11-29，计划v006）
+
+- 原正式`v0_0__test04__exp01__run002`经8765安全暂停于optimizer step1858；完整四rank训练状态保留，不能在同run改成两卡严格恢复。用户确认保留该checkpoint，另从通用N1.7底座新开两卡run；旧run不删除、不覆盖。
+- 两卡预检候选`v0_0__test04__exp01__run003__preflight001`，GPU0/1；Batch由Agent选择为`2×microbatch8×accumulation4=64`，workers0保证rank本地cursor严格恢复；先实测显存和吞吐。使用fused AdamW实现（保持AdamW更新规则），gradient checkpointing先保留以控制显存。
+- 工程预检最多100步，step50安全暂停、退出并严格同run恢复至100。正式6000步、每2000步保存只在性能门槛通过后提交；正式身份另做工作台查重，不复用run002。
+- 速度门槛、失败停机条件、工作台适配和验收证据见`workflow/plan-v006.json`。预检不通过就不重启正式训练；根据可观测profile定位再做单变量预检。无新增仿真预算。
+
+## 两卡提速实测及正式方案（计划v007）
+
+- 两卡工作台工程预检`v0_0__test04__exp01__run003__preflight001`经8765完成100 optimizer steps，在step50保存完整checkpoint并由同一两rank恢复至100；worker已退出，预检不计正式训练次数。
+- 测量步11–100：step中位1.2955秒、均值3.3532秒（包含偶发分片载入长停顿）、Batch64聚合吞吐19.08 decisions/s；>20秒3/90步（3.33%）；峰值40.45GiB/GPU。达到v006门槛（median≤6s、≥12 decisions/s、长步≤5%、峰值≤70GiB、严格恢复通过）。
+- 根因证据：run002四rank中217/1847步超过20秒，四rank在同一步同步变慢；GPU3由其他PI05/LeRobot进程100%利用、约19GiB占用。两卡GPU0/1避开该争用后常态step约1.3秒。剩余少数约50秒长步的数据等待来自上游按需读取/解码新视频分片；此次占比3.33%，保留torchcodec、used-frame decoding及workers0的精确恢复语义，不为提速改数据或科学设置。
+- 正式run候选`v0_0__test04__exp01__run003`，从通用N1.7底座独立初始化，Task40、两卡Batch64、6000步、每2000步完整保存。显式supersedes暂停的run002，但不删除或改写run002的正式尝试历史；只有新run完整成功后正式训练计数为#1。详细值见`configs/a100-two-gpu-formal.json`与`workflow/plan-v007.json`。

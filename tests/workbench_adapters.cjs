@@ -1,0 +1,98 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const adapters=require('../evaluation/scripts/workbench_adapters.js');
+test('compact labels retain canonical identity and evaluation ordering across task filters',()=>{
+ assert.equal(adapters.display.version('V_0_0'),'V0.0');
+ assert.equal(adapters.display.version('V_2_1'),'V2.1');
+ assert.equal(adapters.display.training({formal_training_number:1,run:'run002'}),'训练01');
+ assert.equal(adapters.display.training({run:'unknown'}),'训练记录');
+ const rows=[{_folder:'second',version:'V_0_0',task_id:40,started_at:'2026-11-29',policy_identity:{checkpoint:'/one'}},
+ {_folder:'first',version:'V_0_0',task_id:0,started_at:'2026-11-28',policy_identity:{checkpoint:'/one'}},
+ {_folder:'other',version:'V_0_0',policy_identity:{checkpoint:'/two'}}];
+ const labels=adapters.display.evaluations(rows);
+ assert.equal(labels.get('second'),'评估02');assert.equal(labels.get('first'),'评估01');assert.equal(labels.get('other'),'评估01');
+ assert.equal(rows[0]._folder,'second');assert.equal(rows[0].policy_identity.checkpoint,'/one');
+});
+test('training scopes cannot mix 2025 and 2026 on the same device',()=>{
+ const rows=[{run:'old'},{run:'new',benchmark:'b1k2026'}];
+ assert.deepEqual(adapters.get('b1k').training.jobs(rows).map(j=>j.run),['old']);
+ assert.deepEqual(adapters.get('b1k2026').training.jobs(rows).map(j=>j.run),['new']);
+ assert.match(adapters.get('b1k2026').training.api('jobs','a100'),/benchmark=b1k2026/);
+});
+test('native engineering checks and retired versions stay out of formal history',()=>{
+ const rows=[{run:'formal-four-steps',benchmark:'b1k2026',step:4,category:'formal_training'},
+ {run:'test',benchmark:'b1k2026',category:'engineering_test'},
+ {run:'retired',benchmark:'b1k2026',version:'V_1_2'}];
+ assert.deepEqual(adapters.get('b1k2026').training.jobs(rows).map(j=>j.run),['formal-four-steps']);
+});
+test('native detail uses recorded loss and only a complete checkpoint belonging to this run',()=>{
+ const detail={job:{run:'new'},metrics:[{step:1,loss:.5},{step:2,loss:.2},{step:3}],configuration:{},checkpoint_index:{complete:true,run_id:'other',checkpoint:'/wrong'}};
+ const normalize=adapters.get('b1k2026').training.detail;
+ assert.deepEqual(normalize(detail).curve,[[1,.5],[2,.2]]);
+ assert.deepEqual(normalize(detail).checkpoints,[]);
+ detail.checkpoint_index.run_id='new';assert.equal(normalize(detail).checkpoints[0].path,'/wrong');
+ assert.deepEqual(normalize(detail).epochs,[]);
+});
+test('native latest Loss uses the most recent recorded loss even between logging steps',()=>{
+ const job={benchmark:'b1k2026',run:'live',state:'running',step:11,max_steps:20};
+ const d={job,configuration:{optimizer_steps:20},metrics:[{step:10,loss:.25,step_seconds:3,elapsed_seconds:30},{step:11,loss:null,step_seconds:5,elapsed_seconds:35}]};
+ const r=adapters.get('b1k2026').training.job(job,d);
+ assert.equal(r.last.loss,.25);assert.equal(r.last.loss_step,10);assert.equal(r.last.seconds,5);
+ const timing=adapters.get('b1k2026').training.detail(d).timing;
+ assert.equal(timing.elapsed_seconds,35);assert.equal(timing.eta_seconds,36);
+});
+test('native options preserve real tasks, registered version and source configuration',()=>{
+ const source={datasets:[{tasks:[0,40],path:'/data',ready:true}],registered_model_versions:{V_0_0:{backend:'b1k2026'}},request_template:{base_checkpoint:'/base',gpus:[0,1,2,3]}};
+ const result=adapters.get('b1k2026').training.options(source);
+ assert.deepEqual(result.datasets.map(d=>d.task),[0,40]);
+ assert.equal(result.model_versions.V_0_0.backend,'b1k2026');
+ assert.equal(result.request_template,source.request_template);
+});
+test('native results retain unknown metrics and reject unsafe artifact URLs',()=>{
+ const r=adapters.get('b1k2026').results.normalize({id:'one',state:'running',native_metrics:[{success:false}],artifacts:[{path:'x.mp4',url:'https://other.test/api/launch/artifact'},{path:'y.mp4',url:'javascript:alert(1)'}]});
+ assert.equal(r._folder,'b1k2026/one');assert.equal(r.mean_q_score,null);assert.equal(r.success_rate,0);
+ assert.deepEqual(r._videos,[]);assert.equal(r._capabilities.manage,false);
+});
+test('native structured checkpoint identity becomes the shared display contract',()=>{
+ const identity={checkpoint:{path:'/native/checkpoint-4'},source:{revision:'abc'},training_identity:{run_id:'native-run',optimizer_step:4},language:{task_index:40}};
+ const r=adapters.get('b1k2026').results.normalize({id:'one',task_id:'make_microwave_popcorn',policy_identity:identity});
+ assert.equal(r.policy_identity.checkpoint,'/native/checkpoint-4');
+ assert.equal(r.policy_identity.training_id,'native-run');
+ assert.equal(r.policy_identity.checkpoint_step,4);
+ assert.equal(r.task_id,40);assert.equal(r.version,'未登记版本');
+ assert.equal(r._raw.policy_identity,identity);
+});
+test('native result configuration preserves observed service and simulation metadata',()=>{
+ const identity={host:'127.0.0.1',port:8033,gpu_index:1,method:'self_trained',checkpoint:{path:'/exact/checkpoint'},training_identity:{run_id:'run',optimizer_step:2000}};
+ const r=adapters.get('b1k2026').results.normalize({id:'run1',version:'V_0_0',task_id:'make_microwave_popcorn',gpus:[0],rollouts:1,
+   protocol:'b1k2026_websocket',policy_identity:identity,notes:'checked',native_metrics:[]});
+ assert.equal(r.configuration.policy_server,'127.0.0.1:8033');
+ assert.equal(r.configuration.n_envs_per_gpu,1);
+ assert.equal(r.configuration.mode,'single');
+ assert.deepEqual(r.configuration.gpus,[0]);
+ assert.equal(r.configuration.inference_gpu,1);
+ assert.equal(r.policy_identity.checkpoint,'/exact/checkpoint');
+});
+test('saved annotations update shared episode notes and completion without treating a clear as reviewed',()=>{
+ const r=adapters.get('b1k2026').results.normalize({id:'one',native_episode_keys:['episode.json'],native_metrics:[{success:false}]});
+ adapters.annotate(r,{'episode.json':{notes:'已接近目标',cause:'控制执行'}});
+ assert.equal(r._episodes[0].notes,'已接近目标');assert.equal(r._episodes[0].human_reviewed,true);
+ assert.equal(r._video_episodes.constructor,Object);
+ adapters.annotate(r,{'episode.json':{notes:'',cause:'',updated_at:'now'}});
+ assert.equal(r._episodes[0].human_reviewed,false);
+});
+test('LIBERO training reads progress from live JSON logs before terminal report exists',()=>{
+ const d={job:{id:'run',kind:'libero_train',status:'running',config:{tasks:[0],steps:300}},reports:[],log:'loading\n{"step":4,"loss":0.125}\n'};
+ assert.deepEqual(adapters.get('libero').training.detail(d).curve,[[4,.125]]);
+ assert.equal(adapters.get('libero').training.job(d.job,d).step,4);
+ assert.equal(adapters.get('libero').training.api('detail?run=run&arm=baseline'),'/api/benchmarks/detail?run=run');
+});
+test('LIBERO pending evaluations remain visible, debug success never becomes a formal score',()=>{
+ const d={job:{id:'eval',kind:'libero_eval',status:'running',config:{tasks:[0,1],trials:5}},reports:[]};
+ const normalize=adapters.get('libero').results.normalize;
+ assert.equal(normalize(d).requested_episodes,10);assert.equal(normalize(d).success_rate,null);
+ d.reports=[{data:{type:'libero_eval',mode:'debug',success_rate:1,episodes:[{task:0,trial:1,initial_state_index:3,valid:true,success:true,steps:32,video:'one.mp4'}]}}];
+ const r=normalize(d);assert.equal(r.success_rate,null);assert.equal(r.evaluation_mode,'fast-debug');
+ assert.equal(r._episodes[0]._annotation_key,'task:0:trial:1:initial:3');
+ assert.match(r._video_urls['one.mp4'],/^\/api\/benchmarks\/video\?/);
+});

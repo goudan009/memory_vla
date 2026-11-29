@@ -1,0 +1,47 @@
+{
+  "goal": "以更快且可严格恢复的两卡配置，从通用GR00T-N1.7权重重新完成B1K-2026 Task40 V0_0首个正式基线；若吞吐未达到预设门槛则不启动正式训练并定位瓶颈。",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "用户确认保留四卡run002的完整step1858 checkpoint，另开两卡新run；训练速度优先，Batch由Agent按吞吐与显存实测选择。两卡改变world size，旧run不能严格改卡恢复；先做100步工程预检与step50严格暂停恢复，达到速度门槛后才正式从N1.7通用底座初始化。",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "budget": {
+    "formal_optimizer_steps": 6000,
+    "effective_batch": 64,
+    "save_steps": 2000,
+    "preflight_steps": 100,
+    "new_simulation_rollouts": 0
+  },
+  "run_id_policy": "保留v0_0__test04__exp01__run002及其step001858完整断点不删除；先duplicate-check v0_0__test04__exp01__run003__preflight001，再为正式新初始化run分配独立runNNN。正式训练完成前正式完成计数仍为0；首个成功完成的正式run记#1。",
+  "locked_configuration": {
+    "tasks": [40],
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "gpus": [0, 1],
+    "world_size": 2,
+    "microbatch_per_rank": 8,
+    "gradient_accumulation_steps": 4,
+    "effective_batch": 64,
+    "optimizer": "AdamW fused implementation; same AdamW update rule",
+    "gradient_checkpointing": true,
+    "dataloader_num_workers": 0,
+    "scheduler_steps": 6000,
+    "save_steps": 2000
+  },
+  "throughput_gate": {
+    "reference": "run002四卡普通step约9.6秒、整体均值约15.1秒；按其Batch128估算整体约8.5 decisions/s。",
+    "acceptance": "100步两卡工程预检、剔除首10步和暂停保存开销后，optimizer step中位数≤6秒，聚合吞吐≥12 decisions/s，>20秒长步不超过测量步数的5%；真实显存峰值≤70GiB/卡，无OOM或NCCL错误；step50完整保存、同一两rank恢复至100并逐rank核对optimizer/RNG/cursor。任一项失败则不启动正式run，基于分阶段profile定位并提出单变量修正。"
+  },
+  "mainline": ["pause-run002", "two-gpu-adapter", "duplicate-check", "two-gpu-preflight", "throughput-gate", "formal-preview", "formal-train", "archive"],
+  "nodes": [
+    {"id":"pause-run002","title":"保留四卡run002断点","after":[],"parallel_branches":[],"acceptance":"8765报告run002 paused/worker退出；step1858模型、optimizer、scheduler、4-rank RNG和cursor完整且hash验证通过；旧产物不删除。"},
+    {"id":"two-gpu-adapter","title":"两卡工作台及恢复适配","after":["pause-run002"],"parallel_branches":[],"acceptance":"公共8765训练入口显式支持两张指定A100、nproc-per-node匹配world size；同recipe预检和strict resume校验rank集合；保留四卡历史配方与其他benchmark不变。"},
+    {"id":"duplicate-check","title":"新run身份及资源预检","after":["two-gpu-adapter"],"parallel_branches":[],"acceptance":"工作台preview验证唯一run身份、GPU0/1容量、N1.7底座/data manifest和Task40-only；不与GPU3 LeRobot/V2.1冲突。"},
+    {"id":"two-gpu-preflight","title":"两卡100步严格恢复预检","after":["duplicate-check"],"parallel_branches":[],"acceptance":"同一预检run两张真实A100更新；step50完整checkpoint后退出；Workbench同run strict resume恢复两rank optimizer/scheduler/RNG/cursor并继续到100。"},
+    {"id":"throughput-gate","title":"吞吐与显存验收","after":["two-gpu-preflight"],"parallel_branches":[],"acceptance":"达到locked_configuration.throughput_gate全部阈值；报告per-step、aggregate decisions/s、长步比例、GPU0/1利用率/显存和分阶段计时。未通过即停止，不提交正式训练。"},
+    {"id":"formal-preview","title":"两卡正式训练preview","after":["throughput-gate"],"parallel_branches":[],"acceptance":"独立正式run从通用N1.7底座初始化，匹配预检源码、数据、2×8×4=64、6000步/2000保存、备注和Agent plan绑定；旧run002保持paused。"},
+    {"id":"formal-train","title":"V0_0 Task40首个成功正式run","after":["formal-preview"],"parallel_branches":[],"acceptance":"经8765提交且核实真实两rank；速度持续符合预检趋势，否则optimizer边界暂停并诊断；完成6000 updates和2000/4000/6000完整checkpoint。"},
+    {"id":"archive","title":"训练验收归档","after":["formal-train"],"parallel_branches":[],"acceptance":"Workbench training_report、loss/梯度/更新/吞吐/资源/断点证据完整；成功闭环另按获批预算进行，完成训练后正式计数#1。"}
+  ]
+}

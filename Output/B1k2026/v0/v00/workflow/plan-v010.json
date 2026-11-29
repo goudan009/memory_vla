@@ -1,0 +1,19 @@
+{
+  "goal": "Permanently remove all existing B1K-2026 training/evaluation outputs through a protected, auditable Workbench reset, then establish benchmark-owned output and code conventions without touching inputs or other Benchmarks.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "User explicitly authorized deleting every prior B1K-2026 artifact including paused run002, and requested replacing test/exp-based names with a clean Benchmark/version/train/step/eval hierarchy. The old delete route rejects formal runs, so add an exact-scope protected reset path rather than bypassing it.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "budget": {"formal_optimizer_steps": 0, "effective_batch": 0, "save_steps": 0, "new_simulation_rollouts": 0},
+  "mainline": ["inventory-and-identity-contract", "protected-reset-route", "preview-all-targets", "delete-authorized-outputs", "verify-empty-output-root", "benchmark-code-ownership"],
+  "nodes": [
+    {"id":"inventory-and-identity-contract","title":"枚举2026产物并锁定新身份命名","after":[],"parallel_branches":[],"acceptance":"Only B1K-2026 outputs are targeted. New run IDs omit test/exp and map one-to-one to trainNNN. Old identities survive only in cleanup audit metadata; no new jobs are created."},
+    {"id":"protected-reset-route","title":"增加仅限B1K-2026的受保护永久清理入口","after":["inventory-and-identity-contract"],"parallel_branches":[],"acceptance":"Requires exact benchmark scope, explicit user authorization, terminal/exited worker, no active readers, preview digest and matching confirmation; archives evidence and receipt outside deleted output trees."},
+    {"id":"preview-all-targets","title":"预览全部旧训练与评估输出","after":["protected-reset-route"],"parallel_branches":[],"acceptance":"Preview names exact run002 training directory, linked evaluations and all existing B1K-2026 result directories; no model/data/code/shared logs or unrelated Benchmark are included."},
+    {"id":"delete-authorized-outputs","title":"按确认预览永久清理B1K-2026旧产物","after":["preview-all-targets"],"parallel_branches":[],"acceptance":"Only exact previewed targets are removed through Workbench; immutable old run/test/exp values remain in the audit receipt, not active job listings."},
+    {"id":"verify-empty-output-root","title":"复核清理结果及新目录规范","after":["delete-authorized-outputs"],"parallel_branches":[],"acceptance":"Workbench reports no old B1K-2026 training/evaluation outputs; Output/B1k2026/v0/v00 retains task/workflow documents only; no training/evaluation is launched."},
+    {"id":"benchmark-code-ownership","title":"梳理公共入口与B1K-2026专属代码归属","after":["inventory-and-identity-contract"],"parallel_branches":[],"acceptance":"Document shared Workbench/router code separately from benchmark-only training/data/inference/simulation modules; identify Mercedes/mark-gun code only if an exact repository match exists."}
+  ]
+}

@@ -87,6 +87,36 @@ def test_hidden_task_without_public_instruction_stays_in_catalog(accepted):
     assert not task['launch_ready']
 
 
+def test_retired_version_cleanup_keeps_runtime_acceptance_without_weights(accepted):
+    import threading
+    from groot_web_launch import LaunchManager
+    root, config, output = accepted
+    manager = object.__new__(LaunchManager)
+    manager.root, manager.evaluation = root, root / 'evaluation'
+    manager.lock, manager.jobs = threading.RLock(), []
+    manager._v12_config = lambda: config
+    preview = manager.delete(dict(version='V_1_2', preview=True))
+    with pytest.raises(ValueError, match='matching preview'):
+        manager.delete(dict(version='V_1_2', confirm=True))
+    result = manager.delete(dict(version='V_1_2', confirm=True,
+        expected_output=preview['expected_output'], expected_cleanup_digest=preview['expected_cleanup_digest']))
+    assert result['recoverable'] is False
+    assert not (root / 'evaluation/V_1_2').exists()
+    assert cap.verified_radio_jobs(root, root / 'evaluation', config) == ['accepted-radio']
+    archive = root / 'outputs/b1k2026_test_archive/native-accepted-radio'
+    assert not list(archive.rglob('*.mp4'))
+    (archive / 'json/radio.json').write_text('{}')
+    assert cap.verified_radio_jobs(root, root / 'evaluation', config) == []
+
+
+def test_removed_version_cannot_launch_new_evaluation():
+    from groot_web_launch import LaunchManager
+    manager = object.__new__(LaunchManager)
+    for version in ('V_1_2', 'V1.2'):
+        with pytest.raises(ValueError, match='已移除'):
+            manager.prepare(dict(version=version))
+
+
 @pytest.fixture
 def engineering(accepted):
     root, config, _ = accepted

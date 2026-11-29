@@ -42,6 +42,14 @@ V1.2 的基准及接续范围以 [N1.7 + B1K-2026 迁移计划](../../../../docs
 - 历史路径、作业 ID 和 checkpoint 保持稳定。只对证据已核实的错误身份添加只读映射并保留原值；旧记录缺少测试/实验编号时，不推测它们来生成新分支 ID。
 - 推理和评估必须绑定确切 checkpoint ID、路径和 hash；`latest` 只能解析到实体 checkpoint，不能作为权重身份。
 
+## 实验产物目录层级
+
+- B1K-2026 新产物统一落在Benchmark专属根：`Output/B1k2026/v0/v00/`。训练路径为`trainNNN/stepNNNNNN/checkpoint/`及同一步的`evalNNN/`，训练配置、日志、指标、恢复事件和checkpoint索引放在`trainNNN/`。新身份使用`b1k2026__v0__v00__train001`，不包含`testNN`/`expNN`；checkpoint ID追加`__stepNNNNNN`。`trainNNN`同时是该版本的训练序号和身份字段，按工作台受保护分配，不能手工复用。官方权重没有训练运行，路径为`official/step000000/evalNNN/`。
+- 路径只用英文ASCII字符和数字。每份产物记录`benchmark`、模型系列/版本、B1K-2026 `run_id`/`train_id`、checkpoint ID/hash及工作台job ID。旧B1K-2026 `test/exp/run`身份只能出现在标记为discarded的审计映射中；不能用于新作业、兼容猜号或替代新身份。其他Benchmark旧元数据规则不变。
+- 其他Benchmark沿用各自已登记的根目录规则，不因B1K-2026改造而迁移或影响。历史B1K-2026路径采用只读兼容，不批量改名或搬动。
+- 同一checkpoint的评估按`eval001/002/003`顺序分配；不能覆盖已有评估或把不同checkpoint的评估放入同一step。每次分配须防止并发重复和已存在目录碰撞。
+- 老路径默认只读。用户明确授权B1K-2026全量重置时，仅可通过工作台专用受保护流程：逐一列出精确目标、确认没有活跃worker/读者、执行永久删除前保存证据与清理回执，并将旧身份标记discarded；不得触及模型/数据资源、代码或其他Benchmark。常规删除仍使用各自Benchmark原受保护入口。绝不直接`rm`、手工移动/改名或绕过preview/confirm。
+
 ## 工作台与资源
 
 1. 状态/方案使用只读 GET。先查 services、options、jobs，按宿主机及GPU UUID核对实时容量、作业、权重、数据与入口，优先复用匹配结果和服务。

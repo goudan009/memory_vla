@@ -8,7 +8,7 @@ import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'train'))
-from v12_training_config import validate_four_gpu, fingerprint
+from v12_training_config import validate_four_gpu, validate_two_gpu, fingerprint
 
 
 def request():
@@ -43,3 +43,81 @@ def test_weights_only_checkpoint_is_not_accepted_for_four_rank_resume():
     value['training']['save_only_model']=True
     with pytest.raises(ValueError,match='full-state'):
         validate_four_gpu(value)
+
+
+def test_archived_recipe_acceptance_survives_tensor_cleanup(tmp_path):
+    from v12_acceptance import accepted_preflight, receipt_path
+    value = request()
+    run = 'v0_0__test04__exp01__run002__preflight001'
+    value['accept_preflight'] = run
+    plan = dict(request=value, data_manifest_sha256='a'*64, source_revision='b'*40,
+                adapter_source_sha256={'worker': 'c'*64})
+    evidence = dict(accepted=True, run_id=run, optimizer_step=4, fingerprint=fingerprint(plan),
+        identity=dict(run_id=run, optimizer_step=4, complete=True, parameter_update_verified=True,
+                      world_size=4, rank_update_verified=[0,1,2,3]),
+        resume_events=[dict(rank=rank, step=2, optimizer_max_step=2) for rank in range(4)])
+    path = receipt_path(tmp_path, run)
+    path.parent.mkdir()
+    path.write_text(json.dumps(evidence))
+    assert accepted_preflight(plan, tmp_path)['archived'] is True
+    plan['request']['finetune']['learning_rate'] = .01
+    with pytest.raises(ValueError, match='recipe/source/data'):
+        accepted_preflight(plan, tmp_path)
+    plan['request']['finetune']['learning_rate'] = 1e-4
+    evidence['resume_events'].pop()
+    path.write_text(json.dumps(evidence))
+    with pytest.raises(ValueError, match='evidence'):
+        accepted_preflight(plan, tmp_path)
+
+
+def test_two_gpu_recipe_uses_batch64_fused_adamw_and_keeps_scheduler_horizon():
+    value = request()
+    value.update(gpus=[0, 1], microbatch=8, effective_batch=64,
+                 engineering_only=True, preflight_only=True,
+                 stop_after_steps=100, pause_after_steps=50)
+    value['finetune'].update(global_batch_size=16, gradient_accumulation_steps=4)
+    value['training']['optim'] = 'adamw_torch_fused'
+    validate_two_gpu(value)
+    formal = copy.deepcopy(value)
+    formal.update(engineering_only=False, preflight_only=False, formal_training_number=1,
+                  supersedes_run='v0_0__test04__exp01__run002')
+    formal.pop('stop_after_steps')
+    validate_two_gpu(formal)
+    formal['effective_batch'] = 128
+    with pytest.raises(ValueError, match='batch equation'):
+        validate_two_gpu(formal)
+
+
+def test_two_gpu_formal_requires_explicit_supersede():
+    value = request()
+    value.update(gpus=[0, 1], microbatch=8, effective_batch=64,
+                 engineering_only=False, preflight_only=False, formal_training_number=1)
+    value['finetune'].update(global_batch_size=16, gradient_accumulation_steps=4)
+    value['training']['optim'] = 'adamw_torch_fused'
+    value.pop('stop_after_steps', None)
+    with pytest.raises(ValueError, match='supersede'):
+        validate_two_gpu(value)
+
+
+def test_two_rank_preflight_receipt_accepts_both_rank_updates(tmp_path):
+    from v12_acceptance import accepted_preflight, receipt_path
+    value = request()
+    value.update(gpus=[0, 1], microbatch=8, effective_batch=64,
+                 engineering_only=True, preflight_only=True,
+                 stop_after_steps=100, pause_after_steps=50)
+    value['finetune'].update(global_batch_size=16, gradient_accumulation_steps=4)
+    value['training']['optim'] = 'adamw_torch_fused'
+    run = 'v0_0__test04__exp01__run003__preflight001'
+    value['run_id'] = run
+    value['accept_preflight'] = run
+    plan = dict(run_id=run, request=value, data_manifest_sha256='a'*64,
+                source_revision='b'*40, adapter_source_sha256={'worker': 'c'*64})
+    evidence = dict(accepted=True, run_id=run, optimizer_step=100,
+        fingerprint=fingerprint(plan), identity=dict(run_id=run, optimizer_step=100,
+            complete=True, parameter_update_verified=True, world_size=2,
+            rank_update_verified=[0, 1]),
+        resume_events=[dict(rank=rank, step=50, optimizer_max_step=50) for rank in (0, 1)])
+    path = receipt_path(tmp_path, run)
+    path.parent.mkdir()
+    path.write_text(json.dumps(evidence))
+    assert accepted_preflight(plan, tmp_path)['optimizer_step'] == 100
