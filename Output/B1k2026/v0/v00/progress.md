@@ -111,3 +111,21 @@ Failed startup evidence is retained: `464b714ff9c1` / eval001 failed because Isa
 Deployed to the existing 8765 HTTP service after checking jobs and KillMode=process. External :8443/workbench returns HTTP200; services local/remote/a6000 remain healthy. Read-only live Chromium at 390px confirmed eval003 append/delete buttons, shared append target/service selector, editable rounds and recording speed with no horizontal overflow or script errors. Existing eval003 still has exactly two recorded episodes. Screenshots: `/nvme3/tmp/memory_vla/shared-launch-review/live-native-controls-390.png` and `live-native-recording-390.png`.
 
 > Limitation: a true continuation from an intermediate simulator stage within the same episode is still not supported; pausing preserves completed episodes, then the user may continue remaining budget or explicitly append independent episodes. Real-GPU pause and recording output were not exercised in this UI/API repair.
+
+# Plan v022 — usable baseline assessment (2026-11-29 / 2026-11-30)
+
+> 当前动作：step2000/4000两组闭环均已通过工作台启动，共20回合；核对场景和策略执行。
+> 完成量：训练/推理审计完成；新增闭环 0/20，尚未验收基线能力。
+> Agent Session：Codex / root continuation；机器：4090 发起，A100 推理，4090 仿真。
+> 代码版本：计划提交 24ba1f1；A100 部署 digest f70e8570380ed11d11e8bcc6bd6e6fd01c1341caf011ab8f9946f33fb2db3209，上游 ace36d935b376fbf25cd56371e23877b95407c40。
+> 配置：workflow/step2000-eval.json、workflow/step4000-eval.json；每权重两环境、每环境5回合、实例索引0/1、seed0..9、temporal ensemble、RTC off、原始任务文本。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 核对训练与推理差异 | 已完成 | 6000步Loss有限并持续下降；验证关闭，没有过拟合曲线。新版2个不同实例/seed均失败；旧45%为Task Progress，旧完整成功0/10。审计与参数表见baseline_assessment_2026-11-29.md。未确立应修改的训练超参。 |
+| 配对保存点闭环 | 进行中 · 0/20回合 | 四路A100推理preview通过且均ready。step2000 SHA a99f2ecdb10e433f1aee13dd6262dd7e937d5670659d01be357c12c28f10b542，GPU1服务8041 PID3650837/ticks1430746375与8042 PID3653979/ticks1430755987；闭环作业90aaff8721b3，PID4050419，4090 GPU0双环境，输出train001/step002000/eval/task040/eval001，预算10回合。step4000 SHA 700e02da3c28c1dcda4ff99ed62f2c3f4e27cf78874b2d168529556c8eb05580，A100 GPU2服务8043 PID3659663/ticks1430772260与8044 PID3662412/ticks1430780121；闭环作业f7518606c5f6，PID4054222，4090 GPU1双环境，输出train001/step004000/eval/task040/eval001，预算10回合。两组原生任务文本、实例、种子、控制协议、超时一致；没有改动训练权重或科学配置。 |
+| 选择基线与重训决策 | 待开始 | 用户已授权必要重训。目前先比较已有保存点，不重复相同配方/seed。没有已验收的可用Baseline，不把服务ready当作闭环成功。 |
+
+工作台23:54:49重载使前一轮两个只读推理预检连接断开；核对jobs无新增服务后重新预览。未重复提交作业，未改动既有用户服务8033。4090 GPU1另有已运行17天的用户teleop进程PID1493945，约6038MiB显存；保留该进程，当前双环境预算留有余量。
+
+step2000评估start在全局RESOURCE_START_LOCK后等待，HTTP客户端90秒超时；随后只读查到已受理的90aaff8721b3，未重发start。初始runner已生成env01/env02子进程；仍在校验远端权重身份，尚未据此宣称仿真动作已开始。
