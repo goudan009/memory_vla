@@ -11,6 +11,24 @@ import argparse
 import sys
 
 
+def preload_numba():
+    # Isaac bundles an older coverage API, while the evaluator's Numba has
+    # optional integration for a newer one. Simulation does not collect code
+    # coverage: load Numba without that optional integration, without changing
+    # either shared installation or the coverage module used by other code.
+    missing = object()
+    previous = sys.modules.get('coverage', missing)
+    sys.modules['coverage'] = None
+    try:
+        import numba
+        return numba
+    finally:
+        if previous is missing:
+            sys.modules.pop('coverage', None)
+        else:
+            sys.modules['coverage'] = previous
+
+
 def preload_transport():
     # Kit's pip archive contains websockets 12. Import the B1K-compatible
     # implementation before SimulationApp inserts that archive into sys.path.
@@ -101,9 +119,12 @@ def main():
     if not 0 <= wrapper.b1k2026_seed < 2**32:
         raise ValueError("B1K-2026 evaluation seed must be in [0, 2**32)")
     sys.argv = [sys.argv[0], *upstream_args]
+    # Pin Isaac's matching CFFI Python/binary pair before OmniGibson or its
+    # dependencies have a chance to import the other shared runtime's backend.
+    print("V1.2 evaluator CFFI: " + json.dumps(preload_cffi()), flush=True)
+    preload_numba()
     from omnigibson.eval.utils import eval_utils as eval_seed_module
     eval_seed_module.DEFAULT_EVAL_SEED = wrapper.b1k2026_seed
-    print("V1.2 evaluator CFFI: " + json.dumps(preload_cffi()), flush=True)
     print("V1.2 evaluator transport: " + json.dumps(preload_transport()), flush=True)
     output = Path(sys.argv[sys.argv.index("--output-dir") + 1])
     configure_simulation_app(output)

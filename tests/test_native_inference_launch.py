@@ -153,12 +153,14 @@ def test_shared_inference_http_routes_by_benchmark():
         inference_manager = Manager('2025')
         inference_devices = {'a100': inference_manager}
         native_inference_manager = Manager('2026')
+        native_inference_devices = {'a100': Manager('2026-a100')}
     with viewer.ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             base = f'http://127.0.0.1:{server.server_port}'
-            for benchmark, device, expected in [('b1k', 'a100', '2025'), ('b1k2026', 'local', '2026')]:
+            for benchmark, device, expected in [('b1k', 'a100', '2025'), ('b1k2026', 'local', '2026'),
+                                                 ('b1k2026', 'a100', '2026-a100')]:
                 with urlopen(base + f'/api/inference/options?device={device}&benchmark={benchmark}') as response:
                     assert json.load(response)['backend'] == expected
                 with urlopen(base + f'/api/inference/jobs?device={device}&benchmark={benchmark}') as response:
@@ -171,3 +173,58 @@ def test_shared_inference_http_routes_by_benchmark():
         finally:
             server.shutdown()
             thread.join(timeout=5)
+
+
+def test_two_environment_preview_isolates_sessions_outputs_and_seeds(setup):
+    launch, request = setup
+    spec = launch._v12_prepare(request, policy_only=True)
+    def resolve(host, port):
+        service = dict(spec, host=host, port=port)
+        return dict(service, serve_spec=service, state='ready', pid=os.getpid(),
+                    start_ticks=native.process_ticks(os.getpid()))
+    launch.policy_resolver = resolve
+    payload = dict(request, use_existing_policy=True, instances=[1, 2],
+        policy_endpoints=[dict(host='127.0.0.1', port=8033), dict(host='127.0.0.1', port=8034)])
+    prepared = launch.prepare(payload)
+    plan = prepared['plan']
+    children = plan['parallel_environments']
+    assert plan['rollouts'] == 2 and plan['instances'] == {'1': [1, 2]}
+    assert [c['eval_spec']['seed'] for c in children] == [0, 1]
+    assert [c['serve_spec']['port'] for c in children] == [8033, 8034]
+    assert [c['eval_spec']['instance_indices'] for c in children] == [[1], [2]]
+    assert all(c['eval_spec']['env']['CUDA_VISIBLE_DEVICES'] == '1' for c in children)
+    assert all(not Path(c['output']).exists() for c in children)
+    assert [Path(c['output']).name for c in children] == ['env01', 'env02']
+    with pytest.raises(ValueError, match='不同策略服务'):
+        launch.prepare(dict(payload, policy_endpoints=[payload['policy_endpoints'][0]] * 2))
+    launch.policy_resolver = lambda host, port: dict(resolve(host, port), checkpoint_sha256='wrong')
+    with pytest.raises(ValueError, match='已就绪'):
+        launch.prepare(payload)
+
+
+def test_parallel_runner_keeps_children_in_managed_group_and_writes_recoverable_summary(tmp_path, monkeypatch):
+    children = [dict(instance=i, output=str(tmp_path / f'env{i+1:02d}'),
+                     serve_spec={}, eval_spec={}) for i in range(2)]
+    monkeypatch.setattr(sys, 'argv', ['runner', '--parallel-specs', json.dumps(children), '--output', str(tmp_path)])
+    calls = []
+    def start(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return SimpleNamespace(pid=100 + len(calls), wait=lambda: 0)
+    monkeypatch.setattr(runner.subprocess, 'Popen', start)
+    assert runner.main() == 0
+    summary = json.loads((tmp_path / 'runner.json').read_text())
+    assert summary['state'] == 'complete' and len(summary['parallel_environments']) == 2
+    assert '--parallel-specs' in summary['evaluator_argv']
+    assert all(not kwargs.get('start_new_session') for _, kwargs in calls)
+
+
+def test_stop_checks_secondary_environment_policy(setup, monkeypatch):
+    launch, _ = setup
+    manager = native.NativeInferenceManager(launch)
+    request = dict(pid=os.getpid(), start_ticks=native.process_ticks(os.getpid()), port=8034, checkpoint='/radio')
+    manager.jobs = [dict(request, state='ready')]
+    monkeypatch.setattr(launch, 'snapshot', lambda: [dict(state='running', policy_identities=[
+        dict(host='127.0.0.1', port=8033), dict(host='127.0.0.1', port=8034)])])
+    monkeypatch.setattr(native.os, 'killpg', lambda *a: pytest.fail('secondary service still in use'))
+    with pytest.raises(ValueError, match='仍被评估使用'):
+        manager.stop(request)

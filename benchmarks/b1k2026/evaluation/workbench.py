@@ -44,9 +44,16 @@ def v12_artifacts(output, *, artifact_reference=None):
     files = {}
     for path in sorted(output.glob("json/*.json")):
         files[path.relative_to(output).as_posix()] = "native rollout JSON"
+    for path in sorted(output.glob('env*/json/*.json')):
+        files[path.relative_to(output).as_posix()] = 'native rollout JSON'
     for path in sorted(output.glob("videos/*")):
         if path.is_file():
             files[path.relative_to(output).as_posix()] = "native rollout video"
+    for path in sorted(output.glob('env*/videos/*')):
+        if path.is_file():
+            files[path.relative_to(output).as_posix()] = 'native rollout video'
+    for path in sorted(output.glob('env*/*.log')):
+        files[path.relative_to(output).as_posix()] = 'B1K-2026 process log'
     for name in ("job.json", "runner.json", "import_boundary.json", "server.log", "evaluator.log"):
         if (output / name).is_file():
             files[name] = "B1K-2026 run metadata" if name in ("job.json", "runner.json") else "B1K-2026 process log"
@@ -88,6 +95,7 @@ class B1K2026EvaluationMixin:
                    'policy_host', 'policy_port', 'run_tag', 'notes', 'record_video',
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
+        allowed.update({'policy_endpoints', 'instances'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -97,6 +105,13 @@ class B1K2026EvaluationMixin:
             raise ValueError('V0_0 belongs exclusively to benchmark b1k2026')
         if request.get('protocol') != v12_contracts.B1K2026:
             raise ValueError('V0.0 必须使用原生 B1K-2026 WebSocket 协议')
+        existing = request.get('use_existing_policy', False)
+        if type(existing) is not bool:
+            raise ValueError('use_existing_policy 必须为开关')
+        host = request.get('policy_host', '127.0.0.1')
+        port = request.get('policy_port', 8000)
+        observed = self.policy_resolver(host, port) if existing and self.policy_resolver else None
+        remote = bool(observed and observed.get('external_verifier'))
         role = request.get('model_role', 'official')
         if role not in ('official', 'self_trained'):
             raise ValueError('model_role must be official or self_trained')
@@ -115,10 +130,16 @@ class B1K2026EvaluationMixin:
                 raise ValueError('self-trained evaluation is engineering-only until real acceptance')
             if task not in TASKS.values() or not request.get('checkpoint') or not request.get('checkpoint_sha256'):
                 raise ValueError('explicit supported task and exact self-trained checkpoint/hash required')
-            checkpoint = Path(request['checkpoint']).resolve(strict=True)
+            checkpoint = Path(request['checkpoint']).resolve(strict=not remote)
             if not checkpoint.is_relative_to(self.root / 'Output/B1k2026/v0/v00'):
                 raise ValueError('new B1K-2026 evaluations require a canonical Output/B1k2026 checkpoint; legacy output is read-only')
-            training = v12_contracts.inspect_training_checkpoint(checkpoint)
+            if remote:
+                training = observed.get('training_identity')
+                if (not training or observed.get('checkpoint', {}).get('path') != str(checkpoint)
+                        or training.get('checkpoint_sha256') != request['checkpoint_sha256']):
+                    raise ValueError('远端 checkpoint 必须与所选已就绪服务完全一致')
+            else:
+                training = v12_contracts.inspect_training_checkpoint(checkpoint)
             task_index = next(i for i, name in TASKS.items() if name == task)
             if task_index not in training['tasks']:
                 raise ValueError('requested task was not in this training manifest')
@@ -145,7 +166,8 @@ class B1K2026EvaluationMixin:
         if language_mode not in ('official_default', 'task_description', 'native_tasks') or (not training and language_mode == 'native_tasks'):
             raise ValueError('language_mode 必须为 official_default 或 task_description')
         config = self._v12_config()
-        if not self._v12_paths_ready():
+        paths_ready = (config['python'].is_file() and config['upstream'].is_dir()) if policy_only else self._v12_paths_ready()
+        if not paths_ready:
             raise ValueError('N1.7/B1K2026 独立环境或源码尚未就绪')
         language = dict(mode=language_mode, text_prompt=v12_contracts.OFFICIAL_DEFAULT_PROMPT)
         if training:
@@ -168,13 +190,18 @@ class B1K2026EvaluationMixin:
             output = next_task_eval_directory(checkpoint, task_id)
         else:
             output = next_task_eval_directory(version_root, task_id, official=True)
-        host = request.get('policy_host', '127.0.0.1')
-        port = request.get('policy_port', 8000)
         endpoint = dict(host=host, port=port, state='ready', version=v12_contracts.B1K2026_VERSION,
                         benchmark='b1k2026',
                         method='official', task_name='turning_on_radio', protocol=v12_contracts.B1K2026,
                         checkpoint_sha256=config['checkpoint_sha256'])
-        if training:
+        if remote:
+            spec = dict(observed['serve_spec'])
+            if (spec.get('task_name') != task or spec.get('method') != role
+                    or spec.get('checkpoint_sha256') != request.get('checkpoint_sha256', config['checkpoint_sha256'])):
+                raise ValueError('所选远端服务与请求的任务、权重或来源不一致')
+            endpoint.update(method=spec['method'], task_name=spec['task_name'],
+                            checkpoint_sha256=spec['checkpoint_sha256'], training_identity=training)
+        elif training:
             spec = v12_contracts.trained_serve_spec(
                 python=config['python'],upstream=config['upstream'],checkpoint=checkpoint,
                 host=host,port=port,gpu_index=gpu,task_index=task_index,
@@ -189,16 +216,14 @@ class B1K2026EvaluationMixin:
         spec['language'] = language
         if policy_only:
             return spec
-        existing = request.get('use_existing_policy', False)
-        if type(existing) is not bool:
-            raise ValueError('use_existing_policy 必须为开关')
         if existing:
-            observed = self.policy_resolver(host, port) if self.policy_resolver else None
             if not observed or any(observed.get(k) != spec.get(k) for k in
                     ('protocol', 'benchmark', 'version', 'method', 'task_name', 'checkpoint_sha256', 'language')):
                 raise ValueError('请选择权重、任务和指令一致的已就绪 N1.7 推理服务')
             spec = dict(observed['serve_spec'], external_process={
                 k: observed[k] for k in ('pid', 'start_ticks', 'host', 'port')})
+            if remote:
+                spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
             if any(j.get('state') in ('running', 'starting', 'queued', 'stopping') and
                    j.get('policy_identity', {}).get('host') == host and
@@ -234,4 +259,53 @@ class B1K2026EvaluationMixin:
                 '--serve-spec', json.dumps(spec, ensure_ascii=False),
                 '--eval-spec', json.dumps(eval_spec, ensure_ascii=False),
                 '--output', str(output)]
+        endpoints = request.get('policy_endpoints')
+        instances = request.get('instances')
+        if endpoints is not None:
+            if (not existing or not isinstance(endpoints, list) or len(endpoints) != 2
+                    or not isinstance(instances, list) or len(instances) != 2
+                    or len(set(instances)) != 2 or any(type(i) is not int or not 0 <= i < 20 for i in instances)):
+                raise ValueError('双环境评估须选择两个独立就绪服务和两个不同公共测试实例')
+            parallel = []
+            if endpoints[0] != {'host': host, 'port': port}:
+                raise ValueError('第一路服务必须与当前选择的模型服务一致')
+            for slot, (choice, env_instance) in enumerate(zip(endpoints, instances)):
+                if (not isinstance(choice, dict) or set(choice) != {'host', 'port'}
+                        or choice == {'host': host, 'port': port}):
+                    if slot == 0 and choice == {'host': host, 'port': port}:
+                        pass
+                    else:
+                        raise ValueError('双环境必须绑定两个不同策略服务')
+                observed_policy = observed if choice == {'host': host, 'port': port} else self.policy_resolver(choice['host'], choice['port'])
+                if (not observed_policy or observed_policy.get('state') != 'ready'
+                        or any(observed_policy.get(k) != spec.get(k) for k in
+                               ('protocol', 'benchmark', 'version', 'method', 'task_name', 'checkpoint_sha256', 'language'))):
+                    raise ValueError('双环境两路服务必须属于同一版本、任务、指令和 checkpoint')
+                if observed_policy.get('port') == port and choice.get('host') == host:
+                    service_spec = dict(spec)
+                else:
+                    service_spec = dict(observed_policy['serve_spec'])
+                service_spec['external_process'] = {k: observed_policy[k]
+                    for k in ('pid', 'start_ticks', 'host', 'port')}
+                if observed_policy.get('external_verifier'):
+                    service_spec['external_verifier'] = observed_policy['external_verifier']
+                child_output = output / f'env{slot + 1:02d}'
+                child_eval = dict(eval_spec, output=str(child_output), instance_indices=[env_instance],
+                                  seed=(seed + slot) % 2**32, policy_identity=observed_policy)
+                child_argv = list(eval_spec['argv'])
+                for flag, value in [('--instance-indices', str(env_instance)),
+                                    ('--host', choice['host']), ('--port', str(choice['port'])),
+                                    ('--output-dir', str(child_output))]:
+                    child_argv[child_argv.index(flag) + 1] = value
+                child_eval['argv'] = child_argv
+                child_eval['evaluation_data'] = b1k2026_evaluation_data_identity(config, task, task_id, env_instance)
+                child_eval['env'] = {'CUDA_VISIBLE_DEVICES': str(gpu)}
+                parallel.append({'serve_spec': service_spec, 'eval_spec': child_eval,
+                                 'output': str(child_output), 'instance': env_instance})
+            plan['parallel_environments'] = parallel
+            plan['policy_identities'] = [child['serve_spec'] for child in parallel]
+            plan['instances'] = {str(gpu): instances}
+            plan['rollouts'] = 2
+            argv = [str(config['behavior_python']), '-u', str(runner),
+                    '--parallel-specs', json.dumps(parallel, ensure_ascii=False), '--output', str(output)]
         return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}

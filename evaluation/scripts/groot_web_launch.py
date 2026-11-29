@@ -668,10 +668,11 @@ class LaunchManager(B1K2026EvaluationMixin):
         with self.lock:
             if plan.get('use_existing_policy'):
                 endpoint = plan['policy_identity']
-                if any(job['process'].poll() is None and
-                       (job['plan'].get('policy_identity') or {}).get('host') == endpoint['host'] and
-                       (job['plan'].get('policy_identity') or {}).get('port') == endpoint['port']
-                       for job in self.jobs):
+                endpoints = plan.get('policy_identities') or [endpoint]
+                if any(job['process'].poll() is None and any(
+                       previous.get('host') == selected['host'] and previous.get('port') == selected['port']
+                       for previous in (job['plan'].get('policy_identities') or [job['plan'].get('policy_identity') or {}])
+                       for selected in endpoints) for job in self.jobs):
                     raise ValueError('该原生推理服务已有评估，每个服务仅允许一个环境')
             collect = plan.get('kind') == 'task40_collect'
             experiment = plan.get('kind') in TASK40_EXPERIMENT_KINDS
@@ -813,6 +814,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 "process_start": job.get('process_start'), "batch": plan.get('batch')}
         if plan.get('kind') == 'b1k2026_websocket':
             status['benchmark'] = 'b1k2026'
+            status['policy_identities'] = plan.get('policy_identities')
+            status['parallel_environments'] = plan.get('parallel_environments')
             try:
                 archived = json.loads((output/'job.json').read_text(encoding='utf-8'))
             except (OSError, ValueError):
@@ -829,9 +832,12 @@ class LaunchManager(B1K2026EvaluationMixin):
                                   else output.name)
             status['artifacts'] = v12_artifacts(output, artifact_reference=artifact_reference)
             native_json = sorted(output.glob('json/*.json'))
+            native_json.extend(sorted(output.glob('env*/json/*.json')))
             status['result_ready'] = bool(native_json)
             status['native_results'] = [str(path.relative_to(output)) for path in native_json]
-            status['videos'] = [str(path.relative_to(output)) for path in sorted(output.glob('videos/*')) if path.is_file()]
+            videos = [path for path in output.glob('videos/*') if path.is_file()]
+            videos.extend(path for path in output.glob('env*/videos/*') if path.is_file())
+            status['videos'] = [str(path.relative_to(output)) for path in sorted(videos)]
             status['native_metrics'] = []
             status['native_episode_keys'] = []
             for path in native_json:

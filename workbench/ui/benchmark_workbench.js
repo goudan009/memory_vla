@@ -199,11 +199,11 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       stopPreview();
       if(page==='launch'){
         el('launch-kind').value='n17';
-        for(const option of el('inference-device').options)option.hidden=option.disabled=option.value!=='local';
-        if(el('inference-device').value!=='local'){
-          el('inference-port').value='8033';el('launch-host').value='127.0.0.1';el('launch-port').value='8033';
-          void selectInferenceDevice('local');
+        for(const option of el('inference-device').options)option.hidden=option.disabled=!['local','a100'].includes(option.value);
+        if(!['local','a100'].includes(el('inference-device').value)){
+          void selectInferenceDevice('a100');
         }
+        if(Number(el('inference-port').value)<8000)el('inference-port').value='8033';
         updateInferenceDiagnostics();
         if(el('launch-device').value!=='local'){
           el('launch-device').value='local';

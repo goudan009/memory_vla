@@ -1,0 +1,16 @@
+[Unit]
+Description=4090 Workbench HTTP and job management
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/nvme3/projects/memory_vla
+ExecStart=/usr/bin/python3 /nvme3/projects/memory_vla/evaluation/scripts/view_results.py --host 127.0.0.1 --port 8765 --no-browser
+Restart=on-failure
+RestartSec=3
+# Jobs own their process groups and persisted identities. Reloading the HTTP
+# service must preserve running simulations and remote inference services.
+KillMode=process
+
+[Install]
+WantedBy=default.target

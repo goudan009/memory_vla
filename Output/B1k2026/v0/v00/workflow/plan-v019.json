@@ -1,0 +1,17 @@
+{
+  "goal": "Restore A100 native inference and run Task40 evaluation on one 4090 with two isolated environments using the latest complete formal checkpoint.",
+  "reason": "User explicitly requests A100 inference, canonical checkpoint placement and a single-GPU two-environment Task40 evaluation. The HTTP service was absent; v018 runtime observations are stale.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "identity": "b1k2026__v0__v00__train001",
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "mainline": ["restore-workbench", "verify-checkpoint", "a100-inference", "dual-environment-evaluation", "runtime-evidence"],
+  "nodes": [
+    {"id":"restore-workbench","title":"恢复工作台连接","after":[],"parallel_branches":[],"status":"completed","acceptance":"8765 and external frontend respond; GET services/jobs verifies actual resources without controlling existing training."},
+    {"id":"verify-checkpoint","title":"核对最新训练与规范权重","after":["restore-workbench"],"parallel_branches":[],"status":"completed","acceptance":"Inspect actual complete checkpoint, optimizer step, manifest and hash; preserve canonical run/checkpoint paths; any necessary transfer uses Workbench preview/start."},
+    {"id":"a100-inference","title":"接通A100原生推理","after":["verify-checkpoint"],"parallel_branches":[],"status":"completed","acceptance":"Shared UI exposes supported devices; remote N1.7 preview/start binds exact checkpoint and verified source; real service is ready on A100 with recorded process identity."},
+    {"id":"dual-environment-evaluation","title":"单4090双环境Task40评估","after":["a100-inference"],"parallel_branches":[],"status":"running","acceptance":"Workbench preview/start launches two isolated native Task40 environments on one real 4090, with distinct policy sessions, seeds and canonical outputs; no legacy 2025 runner."},
+    {"id":"runtime-evidence","title":"核对实际运行与归档证据","after":["dual-environment-evaluation"],"parallel_branches":[],"status":"running","acceptance":"Record actual inference and evaluation job IDs, endpoint readiness, GPU, checkpoint identity, output and observed progress; report concrete remaining blockers without claiming unobserved completion."}
+  ]
+}

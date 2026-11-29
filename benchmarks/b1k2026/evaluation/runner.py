@@ -81,10 +81,43 @@ _prepare_isolated_isaac_apps = prepare_isolated_isaac_apps
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--serve-spec", required=True, type=_json)
-    parser.add_argument("--eval-spec", required=True, type=_json)
+    parser.add_argument("--serve-spec", type=_json)
+    parser.add_argument("--eval-spec", type=_json)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--parallel-specs", type=_json)
     args = parser.parse_args()
+    if args.parallel_specs:
+        output = args.output.resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        children = []
+        summary = {'state': 'starting', 'parallel_environments': [],
+                   'evaluator_argv': [sys.executable, str(Path(__file__).resolve()), '--parallel-specs',
+                                      json.dumps(args.parallel_specs), '--output', str(output)]}
+        _write(output / 'runner.json', summary)
+        for child in args.parallel_specs:
+            argv = [sys.executable, '-u', str(Path(__file__).resolve()),
+                    '--serve-spec', json.dumps(child['serve_spec'], ensure_ascii=False),
+                    '--eval-spec', json.dumps(child['eval_spec'], ensure_ascii=False),
+                    '--output', child['output']]
+            log = (output / Path(child['output']).name / 'evaluator-parent.log')
+            log.parent.mkdir(parents=True, exist_ok=True)
+            stream = log.open('ab')
+            children.append((subprocess.Popen(argv, cwd=REPO_ROOT, stdin=subprocess.DEVNULL,
+                stdout=stream, stderr=subprocess.STDOUT), stream, child))
+            summary['parallel_environments'].append({'instance': child['instance'],
+                'output': child['output'], 'pid': children[-1][0].pid})
+            _write(output / 'runner.json', summary)
+        results = []
+        for process, stream, child in children:
+            code = process.wait()
+            stream.close()
+            results.append({'instance': child['instance'], 'output': child['output'], 'returncode': code})
+        summary.update(state='complete' if all(r['returncode'] == 0 for r in results) else 'failed',
+                       parallel_environments=results)
+        _write(output / 'runner.json', summary)
+        return 0 if all(r['returncode'] == 0 for r in results) else 1
+    if not args.serve_spec or not args.eval_spec:
+        parser.error('--serve-spec and --eval-spec are required for a single environment')
     serve = args.serve_spec
     evaluate = args.eval_spec
     output = args.output.resolve()
@@ -97,9 +130,13 @@ def main():
     sys.path.insert(0, str(REPO_ROOT / 'src'))
     from benchmarks.b1k2026.contracts import checkpoint_digest, inspect_training_checkpoint
     checkpoint = serve['checkpoint']['path']
-    if checkpoint_digest(checkpoint) != serve['checkpoint_sha256']:
+    remote = serve.get('external_verifier')
+    if remote:
+        from benchmarks.b1k2026.inference.remote_workbench import verify_remote_policy
+        verify_remote_policy(serve)
+    elif checkpoint_digest(checkpoint) != serve['checkpoint_sha256']:
         raise ValueError('checkpoint changed after workbench preview')
-    if serve.get('method') == 'self_trained':
+    if not remote and serve.get('method') == 'self_trained':
         if inspect_training_checkpoint(checkpoint) != serve['training_identity']:
             raise ValueError('self-trained checkpoint identity changed after preview')
 
@@ -164,11 +201,11 @@ def main():
         server_argv = policy_command(serve)
         language = serve.get('language', {})
         external = serve.get('external_process')
-        if external:
+        if external and not remote:
             from benchmarks.b1k2026.inference.workbench import process_ticks
             if process_ticks(external['pid']) != external['start_ticks']:
                 raise ValueError('selected policy process is no longer running')
-        else:
+        elif not external:
             server = subprocess.Popen(
                 server_argv, cwd=serve["cwd"], env=env, stdin=subprocess.DEVNULL,
                 stdout=server_log, stderr=subprocess.STDOUT, start_new_session=True,

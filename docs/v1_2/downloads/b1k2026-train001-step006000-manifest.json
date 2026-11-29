@@ -1,0 +1,125 @@
+{
+  "resources": [
+    {
+      "name": "b1k2026-train001-step006000",
+      "revision": "b1k2026__v0__v00__train001__step006000:a74cb3304218b5cffaeadb59190c999df901b47ed22db24bf9e335af10b20a7b",
+      "files": [
+        {
+          "path": "b1k2026_training.json",
+          "bytes": 2880,
+          "sha256": "dd0a5e730fb269a6a231f62708b381163aac644f8e04bb8bc68e8b03a13b65ac"
+        },
+        {
+          "path": "config.json",
+          "bytes": 2146,
+          "sha256": "6e9b72bc2372383af27599811e944b7aa72d0537bf06764aff32f7c5a0d53e4a"
+        },
+        {
+          "path": "dataset_state_rank0.json",
+          "bytes": 13254,
+          "sha256": "b4c1b8bd2f46d06b4337f0ed220e83e0519e123622c0ae35a434fece27bba238"
+        },
+        {
+          "path": "dataset_state_rank1.json",
+          "bytes": 13218,
+          "sha256": "56a02e3be1713069a0464ff41df46895001c28a4e73ebb18c7dd70aea5e73489"
+        },
+        {
+          "path": "embodiment_id.json",
+          "bytes": 2226,
+          "sha256": "e0ee9ef7abc2c324318363d2d809631df5524245698021a6477e48f0b2e52f7f"
+        },
+        {
+          "path": "experiment_cfg/conf.yaml",
+          "bytes": 5855,
+          "sha256": "8bb1a466d613574da56b69b2d26e88e3e3565b78081047c2eeeb32612c2549f3"
+        },
+        {
+          "path": "experiment_cfg/config.yaml",
+          "bytes": 5822,
+          "sha256": "c357c9b4f81c5147a62b0248b02a67608e40baaaa6bb90b70cdc842c9e192675"
+        },
+        {
+          "path": "experiment_cfg/dataset_statistics.json",
+          "bytes": 76744,
+          "sha256": "ee594ae4d9e1c50fd9121592d8d0ac6b2d9028e6995c235b7258949d73a36833"
+        },
+        {
+          "path": "experiment_cfg/final_model_config.json",
+          "bytes": 1479,
+          "sha256": "db81e0e1dbe45ecbb50e857a137a4b3f13c3e93e11a47f20d663d2d317a0acc6"
+        },
+        {
+          "path": "experiment_cfg/final_processor_config.json",
+          "bytes": 2550988,
+          "sha256": "bcf1ade9b680dcb67d50647b5abb928323d794fb44e6f22d4fb081459697b2f4"
+        },
+        {
+          "path": "model-00001-of-00003.safetensors",
+          "bytes": 4986649584,
+          "sha256": "cbcaea5ee88f1e0f1465043920a2647c67e7de17d24adfd1c477742a6168edec"
+        },
+        {
+          "path": "model-00002-of-00003.safetensors",
+          "bytes": 4970792616,
+          "sha256": "cb33ceb213b51fbb3a4b7ec94d370f7f774e55145ca0fe95d1f0f5cfb9cf91cf"
+        },
+        {
+          "path": "model-00003-of-00003.safetensors",
+          "bytes": 2618758696,
+          "sha256": "7f3fc6ab537e5c923c18925a165619681441b2c3c0701ab1f69446ee8a292ef7"
+        },
+        {
+          "path": "model.safetensors.index.json",
+          "bytes": 104913,
+          "sha256": "12117379d91d029c5979a585d07ba794001730c9516d6de5512e3dedfee30730"
+        },
+        {
+          "path": "optimizer.pt",
+          "bytes": 12964602198,
+          "sha256": "77138597d42bee1289e3f094dda9f1f6f8e0a112034e5c02fe355fe4a5c66d8a"
+        },
+        {
+          "path": "processor_config.json",
+          "bytes": 29045,
+          "sha256": "9716f939961fd410ebb41b1995498315784f9da89c6643e7c2beaaa29056b910"
+        },
+        {
+          "path": "rng_state_0.pth",
+          "bytes": 14917,
+          "sha256": "2b386d5a72c230e9beb38173e30f79f155499cc8a57a0e1c2e4bb613db44d96e"
+        },
+        {
+          "path": "rng_state_1.pth",
+          "bytes": 14917,
+          "sha256": "fb63b0f6d55e400c7a8eecf4106c3fb7a3b389e1cbed9bffa25aeb25c1758803"
+        },
+        {
+          "path": "scheduler.pt",
+          "bytes": 1465,
+          "sha256": "2c960d31406b345d9ea0d680e904d6145dbe0fc3b960fbf26ae378848e83ec25"
+        },
+        {
+          "path": "statistics.json",
+          "bytes": 4369837,
+          "sha256": "57fd54b62217da1ce12fbf8011ff65e2129b0d85638637c8d00f6a9e156c5d59"
+        },
+        {
+          "path": "trainer_state.json",
+          "bytes": 84213,
+          "sha256": "447b2ebe3f69c5b3a1abba3f726190fce45bd295af81d424e0b8fdc14bd4740e"
+        },
+        {
+          "path": "training_args.bin",
+          "bytes": 5905,
+          "sha256": "08c14661c5cab166f2039682ac3747bec4ed8a3caceffe46c1a0de3db30d8165"
+        },
+        {
+          "path": "wandb_config.json",
+          "bytes": 54,
+          "sha256": "0d2576e4f34a05837c4f84c63a258b51c7a8cad521e56bc627d19460d35d4ca1"
+        }
+      ]
+    }
+  ]
+}

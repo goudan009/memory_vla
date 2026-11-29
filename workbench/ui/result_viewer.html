@@ -702,6 +702,9 @@
                 <div id="n17-checkpoint-summary" class="wide mode-note" hidden></div>
                 <label>评估 GPU<select id="n17-gpu" required></select></label>
                 <label>公共测试序号<input id="n17-instance" type="number" min="0" max="19" step="1" value="0" required><small>0–19；实际实例由原生评估器解析。</small></label>
+                <label class="switch"><input id="n17-dual-env" type="checkbox">单卡双环境 Task40（两路独立A100服务）</label>
+                <label id="n17-instance2-field" hidden>第二环境实例<input id="n17-instance2" type="number" min="0" max="19" step="1" value="1"></label>
+                <p id="n17-dual-hint" class="wide mode-note" hidden>同一4090 GPU并发运行两个隔离仿真环境；每个环境使用独立策略会话与实例。</p>
                 <label>尝试编号<input id="n17-attempt" type="number" min="1" max="99" step="1" value="1" required><small>重复运行时递增，避免覆盖。</small></label>
                 <label>任务指令<select id="n17-language"><option value="task_description">打开收音机（任务原文）</option><option value="official_default">官方默认（复现原始服务）</option></select></label>
                 <label hidden>策略端口<input id="n17-port" type="number" min="1024" max="65535" value="8033"></label>
@@ -1049,14 +1052,19 @@
     const selfTrained=native&&$('n17-model-role').value==='self_trained';
     const trainedReady=Boolean(nativeCheckpointIdentity?.checkpoint&&nativeCheckpointIdentity?.checkpoint_sha256&&$('n17-task').value);
     const policy=native?selectedNativePolicy():null;
+    const dual=$('n17-dual-env')?.checked;
+    const secondPolicy=dual?allInferenceJobs.find(j=>j.benchmark==='b1k2026'&&j.state==='ready'&&
+      (j.host!==policy?.host||Number(j.port)!==Number(policy?.port))&&j.checkpoint_sha256===policy?.checkpoint_sha256&&
+      j.task_name===policy?.task_name&&j.language?.mode===policy?.language?.mode):policy;
     const nativeUnavailable=native&&(!policy||policy.state!=='ready'||!launchDeviceReady||!$('n17-gpu').value||
+      (dual&&(!secondPolicy||$('n17-model-role').value!=='self_trained'))||
       (selfTrained?!trainedReady:!launchOptions?.model_versions?.V_0_0?.launch_ready));
     const unavailable=((collect||forward)&&!$('collect-policy').value)||(collect&&!$('collect-gpu').value)||nativeUnavailable;
     let checked=true;
     if(native||document.body.classList.contains('workbench-embedded')){try{checked=embeddedPreviewKey===JSON.stringify(collectLaunchRequest());}catch{checked=false;}}
     $('launch-submit').disabled=launchBusy||Boolean(blocked)||unavailable||!checked||(usesDevice&&(launchDeviceLoading||!launchDeviceReady));
     const nativeState=$('n17-ready-state');
-    if(nativeState&&native)nativeState.textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':!policy?'先在上方启动推理，或选择已有服务。':policy.state!=='ready'?'等待推理服务加载完成。':selfTrained&&!trainedReady?'请核对训练权重、SHA256 和任务映射。':'推理已就绪 · 原生 WebSocket · 单环境 · 请检查评估配置。';
+    if(nativeState&&native)nativeState.textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':!policy?'先在上方启动推理，或选择已有服务。':policy.state!=='ready'?'等待推理服务加载完成。':dual&&!secondPolicy?'双环境需要第二个同checkpoint、同任务的就绪推理服务。':selfTrained&&!trainedReady?'请核对训练权重、SHA256 和任务映射。':dual?'两路独立策略已就绪 · 单4090双环境 · 请检查评估配置。':'推理已就绪 · 原生 WebSocket · 单环境 · 请检查评估配置。';
     $('launch-check').disabled=launchBusy||unavailable||(collect&&(launchDeviceLoading||!launchDeviceReady));
     $('launch-submit').textContent=!checked?'检查配置后启动':blocked?(pendingInference.state==='failed' || pendingInference.state==='stopped'?'推理未就绪':'等待推理就绪'):
       kind==='restore'?'启动检查点恢复':collect?'启动轨迹采集':forward?'启动冻结前向':kind==='resume'?'开始本次评估':'启动评估';
@@ -1231,7 +1239,7 @@
     if(inferenceOverviewBusy)return;
     inferenceOverviewBusy=true;
     try{
-      const benchmark=window.benchmarkWorkbench?.current(),devices=benchmark==='b1k2026'?['local']:['a100','a6000'];
+      const benchmark=window.benchmarkWorkbench?.current(),devices=benchmark==='b1k2026'?['local','a100']:['a100','a6000'];
       const replies=await Promise.allSettled(devices.map(device=>inferenceAPI('jobs',undefined,device)));
       if(benchmark!==window.benchmarkWorkbench?.current())return;
       allInferenceJobs=[];allInferenceErrors={};
@@ -1522,11 +1530,21 @@
       if(!notes||!gpu) throw Error('请选择 GPU 并填写简短版本备注');
       if(selfTrained&&(!nativeCheckpointIdentity?.checkpoint||!nativeCheckpointIdentity?.checkpoint_sha256||!$('n17-task').value))
         throw Error('训练权重、SHA256 与 Task 必须来自已登记的原生 checkpoint');
-      return {version:'V_0_0',benchmark:'b1k2026',protocol:'b1k2026_websocket',task:selfTrained?$('n17-task').value:'turning_on_radio',instance,
+      const request={version:'V_0_0',benchmark:'b1k2026',protocol:'b1k2026_websocket',task:selfTrained?$('n17-task').value:'turning_on_radio',instance,
         rollouts:1,gpu_index:Number(gpu),policy_host:policy.host,policy_port:port,use_existing_policy:true,
         record_video:$('n17-video').checked,notes,attempt,model_role:role,
         ...(selfTrained?{checkpoint:nativeCheckpointIdentity.checkpoint,checkpoint_sha256:nativeCheckpointIdentity.checkpoint_sha256,
           engineering_only:true,language_mode:nativeCheckpointIdentity.language_mode||language_mode}:{language_mode})};
+      if($('n17-dual-env').checked){
+        const second=Number($('n17-instance2').value),secondPolicy=allInferenceJobs.find(j=>j.benchmark==='b1k2026'&&j.state==='ready'&&
+          (j.host!==policy.host||Number(j.port)!==port)&&j.checkpoint_sha256===policy.checkpoint_sha256&&
+          j.task_name===policy.task_name&&j.language?.mode===policy.language?.mode);
+        if(!Number.isInteger(second)||second<0||second>19||second===instance)throw Error('双环境需要两个不同的有效测试实例');
+        if(!secondPolicy)throw Error('请选择或启动第二个同checkpoint、同任务的A100推理服务');
+        request.policy_endpoints=[{host:policy.host,port},{host:secondPolicy.host,port:Number(secondPolicy.port)}];
+        request.instances=[instance,second];
+      }
+      return request;
     }
     if($('launch-kind').value==='forward'){
       const policy=selectedCollectionPolicy();
@@ -1763,7 +1781,7 @@
       const collect=request.task40_collect;
       const forward=request.task40_forward;
       const endpoint=`推理 ${esc(request.policy_host)}:${esc(request.policy_port)} · ${esc(plan?.policy_identity?.checkpoint||'')}`;
-      const info=plan?.kind==='b1k2026_websocket'?`V0.0 / N1.7 / B1K-2026 · 实例 ${esc(plan.instance)} · 尝试 ${esc(plan.attempt||1)} · 1 回合 · RTC 关闭<br>${esc(plan.notes)}<br>任务指令：${esc(plan.language?.text_prompt||'官方默认')}<br>权重 SHA256 ${esc(plan.checkpoint_sha256)}`:
+      const info=plan?.kind==='b1k2026_websocket'?`V0.0 / N1.7 / B1K-2026 · 实例 ${esc(plan.parallel_environments?.map(e=>e.instance).join('、')??plan.instance)} · 尝试 ${esc(plan.attempt||1)} · ${esc(plan.rollouts||1)} 回合${plan.parallel_environments?' · 单卡双环境':''} · RTC 关闭<br>${esc(plan.notes)}<br>任务指令：${esc(plan.language?.text_prompt||'官方默认')}<br>权重 SHA256 ${esc(plan.checkpoint_sha256)}`:
         plan&&forward?`批次 ${esc(request.batch)} · 本地控制器<br>${endpoint}`:
         plan&&request.restore_checkpoint?`仿真 GPU ${esc(request.sim_gpu)} · 恢复 ${esc(request.restore_checkpoint)} · 重复 ${esc(request.restore_repeats)} 次 · 每次最多 ${esc(request.cycles)} 次决策<br>${endpoint}`:
         plan&&collect?`${request.controlled_reclosure?'受控重关 · ':''}仿真 GPU ${esc(request.sim_gpu)} · 实例 ${esc(request.instances.join(', '))} · 每实例 ${esc(request.repetitions||1)} 次 · 基础种子 ${esc(request.seed)} · 每条最多 ${esc(request.cycles)} 次决策<br>${endpoint}`:
@@ -2683,6 +2701,7 @@
   };
   $('launch-form').onchange=()=>{embeddedPreviewKey=null;$('launch-plan').hidden=true;updateLaunchAvailability();};
   $('n17-model-role').onchange=()=>{updateN17Role();$('launch-plan').hidden=true;};
+  $('n17-dual-env').onchange=()=>{$('n17-instance2-field').hidden=!$('n17-dual-env').checked;$('n17-dual-hint').hidden=!$('n17-dual-env').checked;$('launch-plan').hidden=true;updateLaunchAvailability();};
   $('n17-task').onchange=()=>{updateN17Role();$('launch-plan').hidden=true;};
   for(const id of ['launch-host','launch-port']) $(id).oninput=()=>{
     pendingInference=null;launchServiceChoice='';$('launch-service').value='';

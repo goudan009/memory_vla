@@ -22,10 +22,10 @@ def process_ticks(pid):
 
 
 class NativeInferenceManager:
-    def __init__(self, launch):
+    def __init__(self, launch, bind_host='127.0.0.1'):
         self.launch = launch
         self.root = launch.root
-        self.bind_host = self.host = '127.0.0.1'
+        self.bind_host = self.host = bind_host
         self.lock = threading.RLock()
         self.record = self.root / 'outputs/shared/web_launch/native_inference_jobs.json'
         self.jobs = json.loads(self.record.read_text()) if self.record.is_file() else []
@@ -39,20 +39,22 @@ class NativeInferenceManager:
 
     def options(self):
         config = self.launch._v12_config()
-        entries = [dict(path=str(config['checkpoint']), label='官方 Radio 权重',
-                        model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256'])]
+        entries = []
+        if config['checkpoint'].is_dir():
+            entries.append(dict(path=str(config['checkpoint']), label='官方 Radio 权重',
+                        model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256']))
         checkpoint_indexes = list((self.root / 'training/b1k2026').glob('*/checkpoint_index.json'))
         artifact_root = self.root / 'Output/B1k2026/v0/v00'
         if artifact_root.is_dir():
             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))
-            checkpoint_indexes.extend(artifact_root.glob('train*/preflight*/checkpoint_index.json'))
         for path in sorted(set(checkpoint_indexes)):
             item = json.loads(path.read_text())
             if item.get('complete') is True and Path(item.get('checkpoint', '')).is_dir():
                 entries.append(dict(path=item['checkpoint'], model_role='self_trained',
                     checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],
                     language_mode=item['language_mode'],
-                    label=f"训练权重 · Step {item['optimizer_step']}"))
+                    run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
+                    label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item['optimizer_step']}"))
         output = subprocess.check_output(['nvidia-smi', '--query-gpu=index,name,memory.total,memory.used',
                                           '--format=csv,noheader,nounits'], text=True, timeout=10)
         gpus = []
@@ -107,7 +109,7 @@ class NativeInferenceManager:
                        task_name=spec['task_name'], language=spec['language'],
                        checkpoint_sha256=spec['checkpoint_sha256'],
                        label='官方 Radio 权重' if spec['method'] == 'official' else
-                             f"训练权重 · Step {spec['training_identity']['optimizer_step']}",
+                             f"{spec['training_identity']['run_id']} · Step {spec['training_identity']['optimizer_step']}",
                        started_at=time.strftime('%Y-%m-%d %H:%M:%S'))
             self.processes[proc.pid] = proc
             self.jobs.append(job)
@@ -157,9 +159,10 @@ class NativeInferenceManager:
             if len(matches) != 1 or ticks is None or ticks != request['start_ticks']:
                 raise ValueError('推理进程身份已变化，请刷新列表')
             for job in self.launch.snapshot():
-                policy = job.get('policy_identity') or {}
+                policies = job.get('policy_identities') or [job.get('policy_identity') or {}]
                 if (job['state'] in ('running', 'starting', 'stopping', 'queued') and
-                        policy.get('host') == self.bind_host and policy.get('port') == request['port']):
+                        any(policy.get('host') == self.bind_host and policy.get('port') == request['port']
+                            for policy in policies)):
                     raise ValueError('该推理服务仍被评估使用，请先停止对应评估')
             os.killpg(request['pid'], signal.SIGTERM)
             matches[0]['state'] = 'stopping'

@@ -98,7 +98,7 @@ def restore_evaluation_jobs(manager, records):
         manager.jobs.append(dict(id=row['id'],process=DetachedEvaluation(row),gpus=set(row['gpus']),
             log_path=Path(row['log']),command=row['command'],started_at=row['started_at'],
             process_start=row.get('process_start'),
-            plan={k:row.get(k) for k in ['output','task_id','version','group','kind','seed','policy_identity','policy_port','batch','notes','language','attempt']}))
+            plan={k:row.get(k) for k in ['output','task_id','version','group','kind','seed','policy_identity','policy_identities','parallel_environments','policy_port','batch','notes','language','attempt']}))
     # The isolated 2026 commissioning service has its own in-memory jobs.
     # Recover completed native runs from their original metadata when the
     # primary dashboard loads, without rewriting native results or history.
@@ -307,6 +307,7 @@ class Handler(BaseHTTPRequestHandler):
     launch_manager = None
     inference_manager = None
     native_inference_manager = None
+    native_inference_devices = None
     training_manager = None
     training_devices = None
     evaluation_devices = None
@@ -319,6 +320,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _inference_for(self, device='a100', benchmark=None):
         if benchmark == 'b1k2026':
+            if self.native_inference_devices and device in self.native_inference_devices:
+                return self.native_inference_devices[device]
             if device != 'local' or self.native_inference_manager is None:
                 raise ValueError('N1.7 独立推理当前使用已验证的本机 4090 环境')
             return self.native_inference_manager
@@ -1702,7 +1705,22 @@ def main() -> int:
         for key,device in devices.items() if device.get('evaluation')})
     from native_inference_launch import NativeInferenceManager
     Handler.native_inference_manager = NativeInferenceManager(Handler.launch_manager)
+    Handler.native_inference_devices = {'local': Handler.native_inference_manager}
+    if getattr(Handler, 'b1k2026_training', None):
+        from benchmarks.b1k2026.inference.remote_workbench import RemoteNativeInferenceManager
+        Handler.native_inference_devices['a100'] = RemoteNativeInferenceManager(
+            Handler.launch_manager, Handler.b1k2026_training)
     def resolve_policy(host,port):
+        for manager in Handler.native_inference_devices.values():
+            if host == manager.bind_host:
+                try:
+                    value = manager.resolve(host, port)
+                    if value:
+                        return value
+                except ValueError:
+                    # A100 also hosts historical 2025 services; resolve by port.
+                    if host == '127.0.0.1':
+                        raise
         if host == Handler.native_inference_manager.bind_host:
             return Handler.native_inference_manager.resolve(host,port)
         for manager in Handler.inference_devices.values():
