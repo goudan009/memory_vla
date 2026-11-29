@@ -26,7 +26,8 @@ def load(name,path):
 def test_source_manifest_includes_all_versions_eval_and_exact_vendor(tmp_path):
     from dashboard import TrainingManager
     paths=['src/v1_groot_memoryvla/a.py','src/v2_groot_memoryvla/b.py','src/v3_bodymemory/c.py',
-           'evaluation/scripts/entry.py','scripts/entry.py','train/tool.py','configs/setting.json']
+           'evaluation/scripts/entry.py','scripts/entry.py','train/tool.py','configs/setting.json',
+           'benchmarks/b1k2026/__init__.py','workbench/ui/entry.js']
     for name in paths:
         path=tmp_path/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('source')
     vendor=tmp_path.parent/(tmp_path.name+'_vendor');vendor.mkdir();(vendor/'simulator.py').write_text('same physics')
@@ -63,6 +64,11 @@ def test_sync_preserves_launcher_links_and_materializes_vendor(tmp_path,monkeypa
     (root/'evaluation/scripts/tasks.py').write_text('VALUE="canonical"\n')
     (root/'evaluation/scripts/entry.py').write_text('from tasks import VALUE\nprint(VALUE)\n')
     (root/'scripts/entry.py').symlink_to('../evaluation/scripts/entry.py')
+    (root/'workbench/ui').mkdir(parents=True, exist_ok=True)
+    (root/'workbench/ui/page.js').write_text('const canonical = true;\n')
+    (root/'evaluation/scripts/page.js').symlink_to('../../workbench/ui/page.js')
+    (root/'benchmarks/b1k2026').mkdir(parents=True, exist_ok=True)
+    (root/'benchmarks/b1k2026/__init__.py').write_text('')
     external=tmp_path/'external';external.mkdir()
     (external/'model.py').write_text('source')
     (external/'alias.py').symlink_to('model.py')
@@ -82,6 +88,9 @@ def test_sync_preserves_launcher_links_and_materializes_vendor(tmp_path,monkeypa
     try:
         manager._sync(force=True)
         assert (live/'scripts/entry.py').is_symlink()
+        assert (live/'evaluation/scripts/page.js').is_symlink()
+        assert (live/'evaluation/scripts/page.js').read_bytes() == (root/'workbench/ui/page.js').read_bytes()
+        assert (live/'benchmarks/b1k2026/__init__.py').is_file()
         assert not (live/'vendor/code/alias.py').is_symlink()
         assert (live/'vendor/docs/icon.png').read_bytes()==b'icon'
         snapshot=tmp_path/'snapshot';shutil.copytree(live,snapshot,symlinks=True)

@@ -70,7 +70,7 @@ const dir=path.join(__dirname,'../evaluation/scripts'),read=name=>fs.readFileSyn
  await page.locator('.lineage-node').filter({hasText:'评估01'}).click();await page.locator('#inspector [data-action="result"]').click();await page.waitForURL(u=>u.pathname==='/');
  q=new URL(page.url()).searchParams;assert.equal(q.get('benchmark'),'b1k2026');assert.equal(JSON.parse(q.get('lineage_target')).run,'radio');
  await page.goto(base);await page.locator('.lineage-node').first().waitFor();
- const output=process.env.SCREENSHOT_DIR||'workbench-screenshots';fs.mkdirSync(output,{recursive:true});
+ const output=process.env.SCREENSHOT_DIR||'workbench/screenshots';fs.mkdirSync(output,{recursive:true});
  for(const width of [1440,1024,768,390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'overflow '+width);if([1440,390].includes(width))await page.screenshot({path:output+'/experiment-'+width+'.png'});}
  assert.deepEqual(errors,[]);
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

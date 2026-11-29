@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'src/v1_2_groot_baseline/**'
+      - 'benchmarks/b1k2026/**'
       - 'train/run_identity.py'
       - 'tests/test_v12_baseline_contract.py'
       - '.github/workflows/v12-baseline-contract.yml'
@@ -17,6 +18,7 @@ jobs:
         with:
           sparse-checkout: |
             src/v1_2_groot_baseline
+            benchmarks
             train/run_identity.py
             tests/test_v12_baseline_contract.py
           sparse-checkout-cone-mode: false

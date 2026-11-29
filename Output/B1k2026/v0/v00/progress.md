@@ -82,6 +82,24 @@ Read-only GET confirms the unchanged formal Task40 run `b1k2026__v0__v00__train0
 
 Failed startup evidence is retained: `464b714ff9c1` / eval001 failed because Isaac's bundled coverage lacks Numba's expected Tracer API. `a3983877213f` / eval002 passed that import but failed because early OmniGibson seed import loaded the incompatible CFFI backend before CFFI isolation. The evaluator now preloads the matched Isaac CFFI pair first, disables only Numba's optional code-coverage integration during import, and restores coverage module state. Full actual-environment import/JIT probe passed before eval003. These failures have zero valid episodes and must not enter a success-rate denominator. No scientific configuration or checkpoint changed.
 
+# Plan v020 — reuse the shared training, inference and evaluation interface
+
+> 当前动作：共用界面已完成并在8765确认生效；Task40原有评估已结束。
+> 完成量：4/4计划节点完成；Task40有效回合2/2完成，成功0/2。
+> Agent Session：Codex / root continuation；机器：4090，既有推理在A100。
+> 代码版本：计划提交97f6344及本次共用前端实现；配置与权重保持train001 / step006000不变。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 核对界面复用边界 | 已完成 | 训练、推理服务与结果组件原已共用；剩余分叉为独立launch-n17评估表单。 |
+| 复用推理评估交互 | 已完成 | 删除独立表单；2026使用2025的launch-new公共控件及检查/提交流程。workbench_adapters.js声明能力并转换原生请求；保留精确checkpoint/hash、任务、seed、备注、录像和双环境独立策略身份。修复展开推理面板切换Benchmark后未重新读取权重的问题。 |
+| 验收共用交互与数据隔离 | 已完成 | Node适配测试15/15；聚焦Python界面测试3/3；真实Chromium在1440/1024/768/390/320宽度全部通过，覆盖公共表单、双环境请求、预检失效、2025多轮/双卡/阶段恢复以及两边草稿恢复。实时8765的390px页面无脚本错误或横向溢出，A100可用且无独立2026表单。Python旧界面全套27通过12失败；读取修改前HTML对照也是同样12项失败（26通过，排除已更新的原生表单测试），没有新增失败。未重启HTTP或重新启动实验。 |
+| 核对既有双环境评估 | 已完成 | 工作台1739041d29fb为complete，returncode=0。实例301/seed0与302/seed1均4857步结束，success=false、Q=0，成功0/2；不能据此声称模型成功。eval003/env01与env02各有原生JSON和MP4，失败启动eval001/002仍保留且不计成绩分母。 |
+
+2026后端当前每环境一回合，界面据实际能力锁定；2025的多轮与阶段恢复仍保留，复用UI不表示2026已支持这些后端能力。证据与结果位于`train001/step006000/eval/task040/eval003/`；未改变训练、权重、任务协议或运行源码快照。
+
+收尾核对：工作台无运行中或排队评估依赖后，经受保护的`/api/inference/stop`关闭本批A100 PID3381003/port8033与PID3387669/port8034；工作台均回报stopped。`/api/services`确认两进程已消失，GPU0/1显存分别35/32 MiB。评估JSON、两路录像和训练权重保留，无重跑或资源删除。
+
 # Plan v021 — shared native evaluation controls (2026-11-29)
 
 | Stage | Status | Evidence |

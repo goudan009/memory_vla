@@ -37,6 +37,7 @@ from workbench.devices.status import ServiceMonitor
 import b1k_metrics
 import task_stage_diagnostics
 import vlm_stage_diagnosis
+import vlm_service
 import human_review
 import episode_notes
 from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans
@@ -884,6 +885,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
+        if route in ('/api/vlm/service/start', '/api/vlm/service/stop'):
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从本工作台管理视觉诊断服务')
+                self._json(vlm_service.service('start' if route.endswith('/start') else 'stop'))
+            except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route == '/api/workbench/annotations':
             try:
                 origin = self.headers.get('Origin')
@@ -1110,6 +1120,13 @@ class Handler(BaseHTTPRequestHandler):
                 remaining -= len(chunk)
 
     def do_GET(self):
+        route = urlparse(self.path).path
+        if route in ('/api/vlm/service', '/api/vlm/service/logs'):
+            try:
+                self._json(vlm_service.service('logs' if route.endswith('/logs') else 'status'))
+            except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
+                self._json({'error': str(error)}, 503)
+            return
         if urlparse(self.path).path == '/api/workbench/annotations':
             try:
                 request = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}

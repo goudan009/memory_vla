@@ -63,7 +63,12 @@ def deletion_allowed(path, request):
         return False
     if any(part.startswith(('checkpoint-','step-')) or part=='training' for part in resolved.parts):
         return False
-    if any(resolved.is_relative_to(Path(root).resolve()) for root in request.get('training_roots',[])):
+    # New task-aware training runs also contain manifests and resume state;
+    # the run and all its children use the protected training/evaluation APIs.
+    if re.search(r'/Output/B1k2026/v\d+/v\d+/train\d{3,}(?:/|$)', resolved.as_posix()):
+        return False
+    if any(resolved.is_relative_to(Path(root).resolve()) or Path(root).resolve().is_relative_to(resolved)
+           for root in request.get('training_roots',[])):
         return False
     if path.is_dir() and (path/'.workbench-downloads').exists():
         return False
@@ -196,6 +201,7 @@ class StorageService:
         # roots themselves remain protected; only their child resources may be
         # recovered after dependency checks.
         defaults = [project+'/assets/datasets',project+'/checkpoints', project+'/outputs', project+'/Output',
+                    project+'/Output/B1k2026/v0/v00',
                     paths.get('training',project+'/training'),
                     paths.get('datasets','/data/datasets'), '/data/models','/nvme3/datasets','/nvme3/models',
                     '/nvme3/huggingface',str(Path(project).parent.parent/'datasets'),str(Path(project).parent.parent/'models')]
