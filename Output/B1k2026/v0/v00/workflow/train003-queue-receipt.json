@@ -1,0 +1,269 @@
+{
+  "recorded_at": "2026-11-29T17:56:56.995596+00:00",
+  "plan": "v027",
+  "plan_commit": "2046560",
+  "benchmark": "b1k2026",
+  "formal_run": "b1k2026__v0__v00__train003",
+  "learning_rate": 3e-05,
+  "max_steps": 6000,
+  "new_formal_training_count": 1,
+  "automatic_preflight": {
+    "pause_step": 50,
+    "stop_step": 100,
+    "scheduler_horizon": 6000,
+    "cleanup_after_formal_update": true
+  },
+  "queue_capabilities": {
+    "enqueue": true,
+    "resume": true,
+    "cancel": true,
+    "auto_resume_preflight": true,
+    "cleanup_preflight": true,
+    "strict_budget": true
+  },
+  "sync": {
+    "enabled": false,
+    "state": "synced",
+    "host": "172.28.62.17",
+    "live_source": "/nvme3/projects/memory_vla/deployments/b1k2026_live",
+    "digest": "0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d",
+    "error": null,
+    "last_synced": "2026-11-30T01:55:35.718763",
+    "file_count": 108
+  },
+  "jobs": [
+    {
+      "run": "b1k2026__v0__v00__train002",
+      "state": "running",
+      "step": 1014,
+      "worker_alive": true,
+      "pid": 3745128,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002",
+      "gpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "parameter_summary": {
+        "learning_rate": 1e-05,
+        "global_decisions": 64,
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+      },
+      "queue": {
+        "status": null,
+        "supervisor_alive": null,
+        "waiting_for_runs": null,
+        "capacity_available": null,
+        "checked_at": null
+      }
+    },
+    {
+      "run": "b1k2026__v0__v00__train003",
+      "state": "queued",
+      "step": 0,
+      "worker_alive": false,
+      "pid": null,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003",
+      "gpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "parameter_summary": {
+        "learning_rate": 3e-05,
+        "global_decisions": 64,
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+      },
+      "queue": {
+        "status": "queued",
+        "supervisor_alive": true,
+        "waiting_for_runs": [
+          "b1k2026__v0__v00__train002",
+          "b1k2026__v0__v00__train003__preflight001"
+        ],
+        "capacity_available": false,
+        "checked_at": 1795975070.1148
+      }
+    },
+    {
+      "run": "b1k2026__v0__v00__train003__preflight001",
+      "state": "queued",
+      "step": 0,
+      "worker_alive": false,
+      "pid": null,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003/preflight001",
+      "gpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "parameter_summary": {
+        "learning_rate": 3e-05,
+        "global_decisions": 64,
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+      },
+      "queue": {
+        "status": "queued",
+        "supervisor_alive": true,
+        "waiting_for_runs": [
+          "b1k2026__v0__v00__train002"
+        ],
+        "capacity_available": false,
+        "checked_at": 1795975070.0493836
+      }
+    }
+  ],
+  "configurations": {
+    "b1k2026__v0__v00__train002": {
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5",
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/training/worker.py": "e294e4f57bf2f234590694981dfec56b528dbd6fa57bdc5d24425e3ba0f64d42",
+        "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/training/config.py": "6b3d7ccc7119225503835702c7a8dc6b7f4af4086b097481e6fca02b75b2c9a4",
+        "benchmarks/b1k2026/training/workbench.py": "4b1150052cd7632db4befc94270012ae681f30200e12a2a2ae741a11c8b5341e",
+        "benchmarks/b1k2026/training/remote_workbench.py": "bea06f91756c254bcc8e81de080a015016a745153f7f6c4606d3b91acddb2b0e",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+        "benchmarks/b1k2026/identity.py": "e4ab5135088f7f74ba9ac353c30bb9534d2f4a38ff2bb0bb8a02cb10c5598ec9",
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad"
+      },
+      "recipe_sha256": "a262f7c2b61ea2521bde0dd7812622fc1c33db286decb4cf102ec4deeff8b01c",
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "batch": {
+        "world_size": 4,
+        "microbatch": 4,
+        "accumulation": 4,
+        "effective": 64
+      },
+      "preflight_pending": null
+    },
+    "b1k2026__v0__v00__train003__preflight001": {
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d",
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/training/worker.py": "e294e4f57bf2f234590694981dfec56b528dbd6fa57bdc5d24425e3ba0f64d42",
+        "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/training/config.py": "25b0977886598e619cb308a4a45c0ab3d13c0cc1600e7b7436a964c0c8b470a9",
+        "benchmarks/b1k2026/training/workbench.py": "f8acaa297159ed4541b0b962c56cf16647f704d9e8e1766e3059c79044c31cde",
+        "benchmarks/b1k2026/training/remote_workbench.py": "c194045d757a9bfaf82641ffb4e3d03fef7edebd760fee77856fbeaf3bf383bb",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+        "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+        "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "recipe_sha256": "0eb461e20439b3a2da6794fdc6984de347f2943aed61e7c195dbdd0b762ba7a9",
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "batch": {
+        "world_size": 4,
+        "microbatch": 4,
+        "accumulation": 4,
+        "effective": 64
+      },
+      "preflight_pending": null
+    },
+    "b1k2026__v0__v00__train003": {
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d",
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/training/worker.py": "e294e4f57bf2f234590694981dfec56b528dbd6fa57bdc5d24425e3ba0f64d42",
+        "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/training/config.py": "25b0977886598e619cb308a4a45c0ab3d13c0cc1600e7b7436a964c0c8b470a9",
+        "benchmarks/b1k2026/training/workbench.py": "f8acaa297159ed4541b0b962c56cf16647f704d9e8e1766e3059c79044c31cde",
+        "benchmarks/b1k2026/training/remote_workbench.py": "c194045d757a9bfaf82641ffb4e3d03fef7edebd760fee77856fbeaf3bf383bb",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+        "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+        "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "recipe_sha256": "8cc78ad93d7cfecc3d880fe66ec31ee6422436ee17788b096f03286cebe59a9d",
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "batch": {
+        "world_size": 4,
+        "microbatch": 4,
+        "accumulation": 4,
+        "effective": 64
+      },
+      "preflight_pending": true
+    }
+  },
+  "preserved_evaluations": [
+    {
+      "id": "1739041d29fb",
+      "state": "complete",
+      "pid": 0,
+      "completed": 2
+    },
+    {
+      "id": "f7518606c5f6",
+      "state": "running",
+      "pid": 4054222,
+      "completed": 6
+    },
+    {
+      "id": "90aaff8721b3",
+      "state": "running",
+      "pid": 4050419,
+      "completed": 6
+    }
+  ],
+  "bindings": {
+    "b1k2026__v0__v00__train003": {
+      "run_id": "b1k2026__v0__v00__train003",
+      "version": "v027",
+      "node": "queued-control",
+      "experiment": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00",
+      "notes": "V0_0 / N1.7：Task40学习率3e-5独立对照，四A100 Batch64，6000步",
+      "recorded_at": 1795974975.915782,
+      "device": "a100",
+      "status": "submitted",
+      "receipt": {
+        "job_id": "b1k2026__v0__v00__train003",
+        "run_id": "b1k2026__v0__v00__train003",
+        "state": "queued",
+        "pid": 3878696,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003",
+        "notes": "V0_0 / N1.7：Task40学习率3e-5独立对照，四A100 Batch64，6000步"
+      }
+    },
+    "b1k2026__v0__v00__train003__preflight001": {
+      "run_id": "b1k2026__v0__v00__train003__preflight001",
+      "version": "v027",
+      "node": "queued-preflight",
+      "experiment": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00",
+      "notes": "V0_0 / N1.7：训练03学习率3e-5对照，四卡Batch64严格续跑预检",
+      "recorded_at": 1795974728.9563034,
+      "device": "a100",
+      "status": "submitted",
+      "receipt": {
+        "job_id": "b1k2026__v0__v00__train003__preflight001",
+        "run_id": "b1k2026__v0__v00__train003__preflight001",
+        "state": "queued",
+        "pid": 3870899,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003/preflight001",
+        "notes": "V0_0 / N1.7：训练03学习率3e-5对照，四卡Batch64严格续跑预检"
+      }
+    }
+  },
+  "validation": {
+    "python_passed": 233,
+    "environment_skipped": 7,
+    "isolated_browser": "passed; all writes intercepted"
+  },
+  "recovery": "Preflight supervisor initially failed at step0 on terminal queues/name_migration/config.json. Terminal record filtered; original run recovered via Workbench preview/resume with exact new source hashes and reason. No training worker had spawned. Live rollout rediscovery fixed by exact runner argv/output and PID start token; existing PIDs preserved.",
+  "acceptance": "Durable queued submission verified, not GPU dispatch or baseline capability acceptance."
+}
