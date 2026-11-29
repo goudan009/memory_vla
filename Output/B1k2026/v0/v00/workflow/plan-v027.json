@@ -1,0 +1,19 @@
+{
+  "version": "v027",
+  "created_at": "2026-11-30",
+  "author": "Codex / root",
+  "goal": "Publish shared N1.7 queue/resume backend and submit exactly one independent train003 LR bracket control behind train002.",
+  "reason": "User explicitly authorizes backend deployment during active training, delegates train003 parameter selection, and requests a durable overnight queue without further confirmation. Overrides v026 deployment pause and provisional no-third-run decision; preserve all workers and frozen source.",
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "mainline": ["publish-backend", "queued-preflight", "queued-control", "baseline-decision"],
+  "nodes": [
+    {"id":"publish-backend","title":"上线共用队列与续跑后端","after":[],"parallel_branches":["low-lr-training","checkpoint-comparison"],"acceptance":"Run focused regression; verify service KillMode=process, persisted training/inference/evaluation identities, reload only8765 HTTP process with user authorization, sync separate live control source through Workbench. Preserve train002 immutable snapshot/PID and other active workers. Confirm queue capabilities online."},
+    {"id":"low-lr-training","title":"低学习率6000步对照训练","after":[],"parallel_branches":["publish-backend","checkpoint-comparison"],"acceptance":"Preserve train002 four-A100 LR1e-5 Batch64 6000steps, exact source and optimizer lineage. No pause or restart for this deployment."},
+    {"id":"checkpoint-comparison","title":"配对保存点闭环","after":[],"parallel_branches":["publish-backend","low-lr-training"],"acceptance":"Preserve existing90aaff8721b3/f7518606c5f6 budgets and dependent inference services; no new rollout budget in this submission."},
+    {"id":"queued-preflight","title":"排队训练03严格恢复预检","after":["publish-backend"],"parallel_branches":["low-lr-training","checkpoint-comparison"],"acceptance":"Use Workbench allocated train003 preflight identity, initiator=agent, notes, planv027/node queued-preflight; preview/start identical recipe. Wait explicit dependency train002; fourA100 4x4x4=64, generic base/resetoptimizer, Task40 180/20, peakLR3e-5 only science change, cosine5%warmup WD1e-5 BF16 seed42, horizon6000 save2000. Automatic pause50 strictresume100, no earlier GPU spawn; verify durable supervisor/process/status receipt."},
+    {"id":"queued-control","title":"排队训练03中间学习率对照","after":["queued-preflight"],"parallel_branches":["low-lr-training","checkpoint-comparison"],"acceptance":"Submit one formal train003 via Workbench preview/start with exact pending matching automatic preflight. Execution waits train002 complete plus accepted preflight; 6000independent updates from same generic N1.7 base, frozenLLM/vision tunedprojector/DiT/VLLN, LR3e-5 cosine warmup5% WD1e-5 stateDropout0.2 Batch64 seed42, fullsave2000. Verify actual jobID/queue/output; protected automatic preflight evidence archive/cleanup after first formal update. No further training jobs."},
+    {"id":"baseline-decision","title":"基线闭环后续验收","after":["queued-control","low-lr-training","checkpoint-comparison"],"parallel_branches":[],"acceptance":"Queue acceptance is not GPU execution or usable-baseline acceptance. After exact checkpoint completion compare native success/Q/progress and videos under matched protocol; do not infer LR causal proof from decreasing loss or queued status. Keep inference preprocessing question separate."}
+  ],
+  "selection": {"learning_rate":0.00003,"rationale":"A bounded logarithmic LR bracket between already scheduled1e-5 and original1e-4 is the least-confounded additional overnight training under delegated choice. No causal evidence supports changing other science parameters. Exploratory capacity candidate, not guaranteed improvement.","new_training_count":1,"formal_steps":6000,"preflight_max_steps":100}
+}
