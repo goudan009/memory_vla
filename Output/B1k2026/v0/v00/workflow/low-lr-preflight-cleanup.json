@@ -1,0 +1,22 @@
+{
+  "state":"deleted",
+  "benchmark":"b1k2026",
+  "run":"b1k2026__v0__v00__train002__preflight001",
+  "device":"a100",
+  "target":"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/preflight001",
+  "permanent":true,
+  "recoverable":false,
+  "allocated_bytes_before":63680659456,
+  "verified_target_exists_after":false,
+  "cleanup_digest":"b72953a77b238086e70f6f44dcd3c26fdda7b7c0264594c6a3618c2b25957c6d",
+  "recorded_at":"2026-11-30T00:47:27.044877",
+  "acceptance_receipt":"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/preflight_evidence/b1k2026__v0__v00__train002__preflight001.json",
+  "acceptance_sha256":"063aaecf1343fb52112ab6221b1771dd5b64f6c3905ebc2c69a075abe771c927",
+  "acceptance_receipt_bytes":76567,
+  "evidence_archive":"/nvme3/projects/memory_vla/deployments/b1k2026_live/outputs/b1k2026_test_archive/b1k2026__v0__v00__train002__preflight001-b72953a77b23/b1k2026__v0__v00__train002__preflight001-evidence.zip",
+  "evidence_archive_bytes":83803,
+  "cleanup_receipt_bytes":2680,
+  "formal_training_verified_running":"b1k2026__v0__v00__train002",
+  "formal_step_at_final_check":47,
+  "prior_checkpoint_directories_and_training_identities_present":[2000,4000,6000]
+}
