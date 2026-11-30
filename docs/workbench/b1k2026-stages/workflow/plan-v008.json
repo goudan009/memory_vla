@@ -1,0 +1,17 @@
+{
+  "version": "v008",
+  "created_at": "2026-12-01",
+  "goal": "按18号任务书完成官方八阶段实测、认证和原工作台闭环验收",
+  "reason": "接续v007；用户本轮明确授权根据实际测量确定物理认证参数，执行重复测量后冻结参数，不再等待任务书中此前要求的单独参数确认；其他方法、数据、训练和执行架构不变",
+  "budget": {"training_steps": 0, "episode": 8180, "max_actions": 3322},
+  "mainline": ["tests", "capture", "calibrate", "certify", "publish", "diagnostic", "report"],
+  "nodes": [
+    {"id": "tests", "title": "新增认证代码回归", "after": [], "parallel": [], "acceptance": "实际Python、Node与相关共用回归通过，记录跳过及日志"},
+    {"id": "capture", "title": "8180全量官方候选采集", "after": ["tests"], "parallel": [], "acceptance": "同一官方capture真实八起点、三导航终点、三相机与状态摘要；保留最终state[N]回调限制"},
+    {"id": "calibrate", "title": "恢复与稳定性测量", "after": ["capture"], "parallel": [], "acceptance": "重复测量全部阶段，具名记录恢复差异、动态漂移及真值；按用户本轮授权据实冻结参数，离散身份错误不得用数值阈值消除"},
+    {"id": "certify", "title": "逐阶段原动作余段认证", "after": ["calibrate"], "parallel": [], "acceptance": "前置、初始目标未满足、恢复、短时传播及持续目标全部通过才认证；失败保留原证据"},
+    {"id": "publish", "title": "真实bundle发布与安全部署", "after": ["certify"], "parallel": [], "acceptance": "实际complete认证作业、bundle与snapshot摘要一致，只发布通过集合；不打断其他活动作业"},
+    {"id": "diagnostic", "title": "真实GR00T单环境阶段闭环", "after": ["publish"], "parallel": [], "acceptance": "复用确切N1.7 checkpoint及原任务语言，按通过集合验收开门单阶段、连续三阶段、独立两阶段、录像及仅剩余单元续跑；如范围不足据实阻塞，不扩大成其他环境或正式训练"},
+    {"id": "report", "title": "真实验收交付", "after": ["diagnostic"], "parallel": [], "acceptance": "提交真实报告、progress及必要工程修复到main，失败和未执行明确分列"}
+  ]
+}
