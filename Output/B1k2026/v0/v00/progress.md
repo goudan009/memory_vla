@@ -1,5 +1,21 @@
 # Progress
 
+## Latest — plan v031 / deterministic prefetch repair (2026-11-30)
+
+> 当前动作：训练04已通过工作台在step356完整保存并暂停，worker_alive=false；实现隔离CPU预取并验收真实数据等价性。
+> Agent Session：Codex / root；控制4090、训练及数据验收A100。
+> 配置：原train004科学参数不变；原冻结快照16de64c...保留。计划提交977ca47。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 训练04完整断点暂停 | 已完成 | 工作台stop_after_step356；正式checkpoint为train004/step000356/checkpoint，四rank RNG和dataset_state、optimizer、scheduler均存在，训练进程已退出。 |
+| 隔离进程分片预取修复 | 已完成 · 待原生验收 | spawned CPU进程，每rank最多预取下一片；保留cursor-v1和原种子。14项预取回归通过，相关链路73通过7跳过。原生CPU首测暴露已缓存decoder句柄跨进程失效，添加失败回归后修复为子进程清空缓存重新打开；未部署给正式worker。 |
+| 预取与严格恢复验收 | 进行中 | 本地合成数据精确顺序/RNG/恢复/清理通过，真实N1.7处理器及checkpoint游标对比尚待运行。 |
+| 原训练04工程续跑 | 待开始 | 仅在数据等价性通过、工作台source-bound preview确认后，从step356恢复。 |
+| 跨分片吞吐复核 | 待开始 | 必须观察真实分片边界，不能用普通步耗时冒充整体加速。 |
+
+已有v030固定验证集和全checkpoint闭环比较仍未完成，本次性能修复不宣称baseline能力验收通过。
+
 ## Latest — plan v030 / train004 constant-LR control (2026-11-30 11:24 CST)
 
 > 当前动作：训练04已由工作台自动从排队转为四A100正式训练；最近API核对66/6000步、worker_alive=true。此前历史记录的“禁止train004”已被本次用户明确方案取代。

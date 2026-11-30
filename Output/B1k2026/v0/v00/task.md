@@ -1,5 +1,9 @@
 # B1K2026 / V0 / V00
 
+## Authorized data-loading repair (2026-11-30, plan v031)
+
+User authorizes pausing train004 to remove synchronous shard-preparation stalls. Preserve its exact scientific recipe, model/optimizer/scheduler/RNG/data cursor and6000-step total budget. Pause through Workbench at a complete optimizer boundary; implement bounded independent-process CPU prefetch with unchanged per-shard seeds and consumed cursor. Verify sample tensor equivalence, training RNG isolation, cross-shard/epoch recovery and process cleanup before source-bound Workbench engineering resume of the same run. Do not restart from generic weights or overwrite original snapshots. Existing v030 validation/closed-loop obligations remain pending and unchanged.
+
 Train the first B1K-2026 / GR00T N1.7 V0_0 Task40 baseline for 6000 optimizer steps on two A100 GPUs, then refactor the repository into shared Workbench code and Benchmark-owned implementations. The user selected this order: finish and verify the training checkpoint before starting the broad code relocation.
 
 Canonical run ID: `b1k2026__v0__v00__train001`. Artifacts: `Output/B1k2026/v0/v00/train001/run.json`, `data_manifest.json`, `stepNNNNNN/checkpoint/checkpoint_manifest.json`, and task-scoped `stepNNNNNN/eval/taskNNN/evalNNN/evaluation.json`. The training manifest records only datasets actually used; each evaluation is nested under its exact checkpoint and task. Task40 data remains isolated at 180 training / 20 validation episodes. Use A100 GPU 0 and 1, effective batch 64 (`2 × microbatch 8 × accumulation 4`), 6000 optimizer steps and full checkpoints every 2000 steps. Preserve the existing A100 GPU 3 job and all other jobs/resources.

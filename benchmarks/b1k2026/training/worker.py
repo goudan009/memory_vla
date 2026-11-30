@@ -208,7 +208,7 @@ def train(job, resume_checkpoint=None):
     from transformers import TrainerCallback
     from gr00t.experiment import experiment
     from gr00t.data.dataset import factory
-    factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset)
+    factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True)
     if rank == 0:
         write_json(job / 'runtime_environment.json', dict(python=sys.version, executable=sys.executable, world_size=world,
         torch=torch.__version__, cuda=torch.version.cuda,
@@ -464,8 +464,13 @@ def train(job, resume_checkpoint=None):
     experiment.CheckpointFormatCallback = PublishCheckpoint
     if rank == 0:
         config.save(job / 'effective_config.yaml')
-    with single_gpu_unwrap():
-        experiment.run(config)
+    try:
+        with single_gpu_unwrap():
+            experiment.run(config)
+    finally:
+        trainer = holder.get('trainer')
+        if trainer is not None:
+            trainer.train_dataset.close()
     barrier()
     if rank != 0:
         return
