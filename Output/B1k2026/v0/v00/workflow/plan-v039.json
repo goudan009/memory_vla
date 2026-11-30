@@ -1,0 +1,125 @@
+{
+  "version": "v039",
+  "parent_plan": "v038",
+  "created_at": "2026-11-30",
+  "author": "Codex /root",
+  "goal": "Measure reusable single-A100 and two-A100 hardware settings at Batch64; stop before formal training.",
+  "reason": "Continue user-authorized v037 performance work after concurrent v038 metric-validation plan; preserve its separate nodes without dispatching its jobs.",
+  "mainline": [
+    "inventory",
+    "performance",
+    "report",
+    "cleanup"
+  ],
+  "nodes": [
+    {
+      "id": "inventory",
+      "title": "资源与配方核对",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "Verify live Workbench inventory, UUIDs, source/data/base identities and unchanged scientific recipe; preserve GPU0/1 external workloads."
+    },
+    {
+      "id": "performance",
+      "title": "单卡与双卡性能预检",
+      "after": [
+        "inventory"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Workbench preview/start engineering preflights only, at most100 updates each and at most8 adaptive candidates; Batch64, stride8, seed42, unchanged Train001 scientific recipe. Compare microbatch16/32 and checkpointing on/off where safe; start16, include native shard transitions, finite gradients/updates, per-rank memory, utilization, timing, data waits and complete-state save/resume. Single rank accumulation4/2; two ranks accumulation2/1. Stop after sufficient evidence; no synthetic memory filling."
+    },
+    {
+      "id": "report",
+      "title": "可复用参数与证据归档",
+      "after": [
+        "performance"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Publish actual timings, sample throughput, per-card VRAM, shard transition evidence, numerical/update/resume outcomes, recommendations for1/2 A100 and measured limitations. Do not equate speed with task success."
+    },
+    {
+      "id": "cleanup",
+      "title": "工程产物受保护清理",
+      "after": [
+        "report"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Archive terminal engineering evidence first, inspect dependencies, use Workbench protected preview/confirm cleanup for exclusive temporary weights; preserve receipt and historical/formal results; no formal or additive dispatch."
+    },
+    {
+      "id": "audit",
+      "title": "评分口径与历史记录核对",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "Compare pinned 2025 checker blob and ever-check aggregation with migrated scorer and native Q/goal metrics; fingerprint existing training metadata and evaluation results before validation; focused regression tests."
+    },
+    {
+      "id": "simulation",
+      "title": "真实仿真评分验收",
+      "after": [
+        "audit"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Use shared Workbench preview/start with exact train001 step6000 checkpoint, Task40 public-test instances0/1, seeds0/1, one round per environment, temporal ensemble and RTC off. Observe real per-check transitions, cumulative/current goal progress and native Q; inspect logs, rollout JSON and video. An unavailable scorer or initial-only score does not pass transition acceptance."
+    },
+    {
+      "id": "acceptance",
+      "title": "回归与证据归档",
+      "after": [
+        "simulation"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Report exact definitions, real job/output/status and transition evidence, regression results and historical before/after hashes. Preserve old missing values; no backfill or overwrites. Release only this validation's inference service after terminal state and no dependents. Clearly separate metric acceptance from model capability."
+    }
+  ],
+  "locked": {
+    "version": "V_0_0",
+    "training_reservation": "b1k2026__v0__v00__train005",
+    "initialization": "generic GR00T-N1.7",
+    "train_episodes": 180,
+    "validation_episodes": 20,
+    "observation_stride": 8,
+    "sampling_phase": 0,
+    "action_horizon": 16,
+    "effective_batch": 64,
+    "learning_rate": 0.0001,
+    "scheduler": "cosine",
+    "scheduler_horizon": 6000,
+    "seed": 42
+  },
+  "budget": {
+    "engineering_steps_per_candidate_max": 100,
+    "engineering_candidates_max": 8,
+    "formal_optimizer_steps": 0,
+    "train001_additional_steps": 0,
+    "a100_ranks": [
+      1,
+      2
+    ]
+  },
+  "authorization": {
+    "gpu_performance_preflight": true,
+    "strict_resume_engineering": true,
+    "train005_start": false,
+    "train001_start": false
+  },
+  "prohibitions": [
+    "No formal training or Train001 continuation",
+    "No LR ablations or architecture changes",
+    "No new branches/worktrees",
+    "No interruption of other workloads",
+    "No artificial memory occupation"
+  ],
+  "parallel_plan": "v038",
+  "parallel_branches": [
+    {
+      "plan": "v038",
+      "nodes": [
+        "audit",
+        "simulation",
+        "acceptance"
+      ],
+      "authorization": "unchanged separate session"
+    }
+  ]
+}
