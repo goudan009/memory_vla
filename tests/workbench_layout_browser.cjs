@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const root=path.join(__dirname,'..'), evaluation=name=>fs.readFileSync(path.join(root,'evaluation/scripts',name),'utf8'), training=name=>fs.readFileSync(path.join(root,'train',name),'utf8');
+const root=path.join(__dirname,'..'), evaluation=name=>fs.readFileSync(path.join(root,'workbench/ui',name),'utf8'), training=name=>fs.readFileSync(path.join(root,'workbench/ui/training',name),'utf8');
 const base='http://workbench.test', output=process.env.SCREENSHOT_DIR||'workbench/screenshots';
 fs.mkdirSync(output,{recursive:true});
 const gpu=index=>({index,name:'NVIDIA A100',total_mb:81920,used_mb:12000,utilization:20});

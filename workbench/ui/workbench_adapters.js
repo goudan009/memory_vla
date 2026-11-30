@@ -60,11 +60,16 @@
   function nativeDetail(d){
     const c=d.configuration||{},q=c.request||{},f=q.finetune||{},i=d.checkpoint_index;
     const points=(d.metrics||[]).filter(m=>finite(m.step)&&finite(m.loss)).map(m=>[m.step,m.loss]);
+    // lr_used is the LR of the completed optimizer step; lr is the next scheduler value.
+    // Historical logs may not contain global norms or masked component loss; preserve missingness.
+    const series=read=>(d.metrics||[]).flatMap(m=>finite(m.step)&&finite(read(m))?[[m.step,read(m)]]:[]);
+    const diagnostic_series={learning_rate:series(m=>m.lr_used),gradient_norm:series(m=>m.global_gradient_norm)};
+    for(const key of ['base','torso','left_arm','right_arm','left_gripper','right_gripper'])diagnostic_series[key]=series(m=>m.flow_loss?.[key]);
     const checkpoints=d.checkpoints??(i?.complete===true&&i.run_id===d.job?.run&&typeof i.checkpoint==='string'?[{path:i.checkpoint,step:i.optimizer_step,sha:i.checkpoint_sha256,tasks:i.tasks,language_mode:i.language_mode}]:[]);
     const recent=(d.metrics||[]).filter(m=>finite(m.step_seconds)&&m.step_seconds>0).slice(-20),last=d.metrics?.at(-1),average=mean(recent.map(m=>m.step_seconds));
     const remaining=finite(c.optimizer_steps)&&finite(d.job?.step)?Math.max(0,c.optimizer_steps-d.job.step):null;
     return {...d,config:c,notes:d.job?.notes,loss_series:points,curve:points,epochs:[],validation:[],validation_scope:'unrecorded',
-      curve_metadata:{has_epochs:false,steps_label:'实际记录点 Loss',blocks_label:'实际记录点 Loss'},checkpoints,
+      curve_metadata:{has_epochs:false,steps_label:'实际记录点 Loss',blocks_label:'实际记录点 Loss'},checkpoints,diagnostic_series,
       timing:{last_step_seconds:last?.step_seconds,elapsed_seconds:last?.elapsed_seconds,recent_mean_step_seconds:average,recent_samples:recent.length,
         remaining_steps:remaining,eta_seconds:live.has(d.job?.state)&&remaining!=null&&average!=null?remaining*average:null,scope:'recorded_training_intervals'},
       training_parameters:{values:{steps:c.optimizer_steps,learning_rate:f.learning_rate,warmup_ratio:f.warmup_ratio,weight_decay:f.weight_decay,
