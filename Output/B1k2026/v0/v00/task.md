@@ -1,5 +1,9 @@
 # B1K2026 / V0 / V00
 
+## Training-detail latency optimization (2026-11-30, plan v034)
+
+User requests fixing slow training-detail reads. Profile remote execution, payload transport and browser loading before changing the existing Workbench detail path. Keep every recorded display metric and true Epoch semantics, retain full raw evidence through its existing download, and prevent duplicate pending frontend reads. No new training, validation, services or scientific changes; deploy through the existing Workbench sync and verify measured before/after latency.
+
 ## Actual Epoch and clear Loss display (2026-11-30, plan v033)
 
 This supersedes the v032 sample-equivalent Epoch display. Count a complete dataset traversal only after every rank has actually consumed its assigned shards for that pass, using the native shuffled-all-shards schedule and recorded consumed cursors. Never label sample/frame quotients or Trainer budget fractions as Epoch. Missing historical evidence remains unrecorded. Show Step, actual Epoch, training Loss and checkpoint-bound validation Loss as primary metrics, with separate training/validation plots; fold diagnostics, per-group errors and validation management. Preserve scientific configuration, immutable workers, checkpoints and all prior evaluation obligations; no new training or GPU validation is authorized by this UI/statistics task.

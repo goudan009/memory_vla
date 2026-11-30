@@ -47,6 +47,8 @@ V0_0 的批准配方支持 LR1e-5 的 `constant_with_warmup`，6000步预算、5
 
 训练详情默认展示训练步数、真实 Epoch、训练 Loss、验证 Loss，以及分开的训练/验证曲线。验证 Loss 绑定 checkpoint 的训练步数；尚无结果时显示未验证。学习率、梯度、分部件损失、动作误差、验证操作及统计细节默认折叠。
 
+详情API保留每一步的标量、分组Flow Loss及紧凑游标，不传每步重复的各rank参数名/调试张量统计；真实Epoch仍先用完整全rank游标计算。完整原始metrics.jsonl保持不变，可从原证据ZIP下载。共用前端对尚未完成的相同详情请求复用在途请求，9秒刷新缓存从响应完成时计算，避免慢响应期间重复堆积。
+
 N1.7 单训练集的原生调度先打乱全部分片，再循环下一遍。仅当全部 rank 的已消费游标越过同一轮全部分片时，才计一个完整数据 Epoch。分片数和有效样本数读取真实初始化日志，不以累计样本/原始帧数、Trainer预算比例或100000分片调度轮数冒充数据 Epoch；预取不计入。train004为567分片、580495个有效动作窗口起点，6000步后仍是第1轮、已完成0轮。日志不足以核对历史遍历时显示未记录。Epoch训练均值只汇总本轮原生训练Loss记录；跨轮区间不混入均值，未完成轮明确标记，完整Epoch曲线不纳入未完成轮。
 
 已发布完整 checkpoint 可在「Epoch 明细与验证管理」选择验证 GPU，检查配置后启动固定验证。接口为同一 `/api/training/validation-preview|validation-start|validation-stop`，带 `benchmark=b1k2026`、`device=a100`、`run`；预览/启动带精确 `checkpoint` 和 `gpu`，启动回传预览的 `expected_checkpoint_sha256`，停止带 `job_id`。共用 BenchmarkManager/benchmark_worker 执行持久作业，不另开HTTP或推理端口。训练详情返回 `validation_jobs`、真实结果及验证日志。

@@ -243,12 +243,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   const trainingDetailReads=new Map();
   async function readTrainingDetail(url){
     const previous=trainingDetailReads.get(url);
-    if(previous&&Date.now()-previous.at<9000)return previous.promise;
-    for(const [key,value] of trainingDetailReads)if(Date.now()-value.at>=9000)trainingDetailReads.delete(key);
+    if(previous&&(previous.pending||Date.now()-previous.at<9000))return previous.promise;
+    for(const [key,value] of trainingDetailReads)if(!value.pending&&Date.now()-value.at>=9000)trainingDetailReads.delete(key);
     const promise=(async()=>{const response=await fetch(url,{cache:'no-store'}),data=await response.json();
       if(!response.ok||data.error)throw Error(data.error||'训练详情不可查');return data;})();
-    trainingDetailReads.set(url,{at:Date.now(),promise});
-    try{return await promise;}catch(error){trainingDetailReads.delete(url);throw error;}
+    const entry={at:Date.now(),promise,pending:true};
+    trainingDetailReads.set(url,entry);
+    try{const data=await promise;entry.pending=false;entry.at=Date.now();return data;}
+    catch(error){if(trainingDetailReads.get(url)===entry)trainingDetailReads.delete(url);throw error;}
   }
   async function api(path, payload) {
     const device=trainingDevice;

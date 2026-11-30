@@ -288,3 +288,17 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 真实train004已完成6000步。日志记录567分片、580495个有效动作窗口起点；当前仍在第1个完整数据遍历内，完成0轮，不能把384000个已采样样本除以原始帧数得到的0.658当作完整Epoch。控制代码通过既有/api/training/sync发布，无HTTP或worker重启；最终live digest为0d2fd31957f46ac1ab5fefb104521d68da91b616d566ecdb3ebf17dc30f8f936，121files，2026-11-30T15:02:42。既有固定验证和闭环义务保持原状，本次未扩展实验预算，也不以Loss页面验收宣称Baseline能力合格。
 
+# Plan v034 — training-detail latency optimization (2026-11-30)
+
+> 当前动作：已上线并验收；不改变训练、实验结果和原始证据。
+> Agent Session：Codex / root；机器：4090工作台、A100只读分析/控制代码；计划提交6c74102。
+> 新训练/验证/服务0；没有停止或重启HTTP、训练、推理或仿真进程。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| profile-detail | 已完成 | train004/6000步的HTTP响应88117395bytes，TTFB12.617s、总12.642s。A100 cProfile：detail1.479s、其中原始JSON解析1.092s，输出JSON序列化另1.206s；单纯模块导入0.020s。原响应包含每步全部rank及重复参数名/更新调试记录。前端缓存从请求发出时起算9秒，慢请求可被重复发送；定向测试先复现这两个问题。 |
+| remove-bottleneck | 已完成 | 详情只传每步标量、分组Flow Loss和紧凑游标，保留全部6000点；真实Epoch在投影前继续用完整全rank记录计算。原metrics.jsonl及现有证据ZIP保持完整。共用前端在途请求不因9秒TTL过期，缓存有效期从完成响应起算；失败可重新查询。未增加新服务/缓存守护进程或修改冻结worker。 |
+| acceptance | 已上线并验收 | Python61passed/7环境相关skipped，原始证据ZIP不变的追加测试通过；Node适配器25项和详情请求2项通过；共享Firefox三Benchmark/五屏宽及读写隔离通过。线上接口连续三次2.409/2.402/2.340s，响应4293169bytes（减少95.1%），6000点、最近Loss0.0476和Epoch1/完成0保持一致。线上Firefox选择train004到完成渲染4296ms，指标含验证Loss0.026741；所有线上操作只读。 |
+
+通过既有/api/training/sync发布，live digest80741475e14882835154427d1af85e9cc5ce94cb216013d051d7c9f5fb01dea7，122files，2026-11-30T15:12:23。浏览器冷加载还包含作业/配置等初始化，4.296秒不等同于2.3–2.4秒单详情接口时延，不承诺跨网络固定耗时。测试临时CPU/browser目录由测试生命周期自行回收，无正式数据或checkpoint删除。
+

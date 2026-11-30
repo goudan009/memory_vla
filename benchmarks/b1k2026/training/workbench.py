@@ -759,13 +759,20 @@ class V12TrainingManager:
         epoch_progress = traversal_epochs(metrics,train_log,len(self._gpus(plan['request'])),
             plan['request'].get('finetune',{}).get('num_shards_per_epoch'))
         validation = records(self,plan['run_id'])
-        return dict(job=state, configuration=plan, metrics=metrics, checkpoints=checkpoints,
+        # Curves need scalar measurements and compact group losses, not the
+        # repeated parameter names/per-rank debugging evidence (~88 MB/6000
+        # steps). Compute Epoch above from full cursors; keep the raw JSONL
+        # unchanged and available through the existing evidence download.
+        display_metrics = [{k:v for k,v in row.items()
+                            if not isinstance(v,(dict,list)) or k in ('flow_loss','dataset_cursor')}
+                           for row in metrics]
+        return dict(job=state, configuration=plan, metrics=display_metrics, checkpoints=checkpoints,
             epoch_progress=epoch_progress,epochs=epoch_progress['epochs'],validation=validation['results'],
             validation_jobs=validation['jobs'],validation_log_tail=validation['log_tail'],
             validation_capabilities=dict(available=True,protocol='n17-heldout-five-anchors-v1',
                 seed=42,episodes=20,anchors_per_episode=5,minimum_free_mib=20000),
             analysis_report=report_data,
-            log_tail=(job / 'train.log').read_text(errors='replace')[-16000:] if (job / 'train.log').is_file() else '',
+            log_tail=train_log[-16000:],
             checkpoint_index=index)
 
     def validation_preview(self, request):
