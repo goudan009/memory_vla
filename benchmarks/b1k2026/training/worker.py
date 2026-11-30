@@ -175,6 +175,10 @@ def train(job, resume_checkpoint=None):
 
     plan = json.loads((job / 'job.json').read_text())
     request = plan['request']
+    from benchmarks.b1k2026.training.performance import validate_performance, GPUMonitor, wait_for_pair
+    performance = validate_performance(request)
+    if performance and resume_checkpoint:
+        raise ValueError('performance-only runs have no resumable checkpoint')
     for name, expected in plan['adapter_source_sha256'].items():
         if digest(PROJECT_ROOT / name) != expected:
             raise ValueError('adapter source changed since preview: ' + name)
@@ -278,6 +282,10 @@ def train(job, resume_checkpoint=None):
 
         def on_step_begin(self, args, state, control, optimizer=None, **kwargs):
             nonlocal lr_used
+            if performance and state.global_step == 20:
+                if request.get('gpu_sharing_group'):
+                    wait_for_pair(job, request['gpu_sharing_group'])
+                previous['time'] = time.time()
             lr_used = optimizer.param_groups[0]['lr']
 
         def on_pre_optimizer_step(self, args, state, control, model=None, **kwargs):
@@ -312,6 +320,8 @@ def train(job, resume_checkpoint=None):
                 batches=loader_clock['batches']-previous['batches'],
                 samples_per_second=(samples-previous['samples'])/(now-previous['time']),
                 cuda_peak_bytes=torch.cuda.max_memory_allocated())
+            if performance:
+                row.update(wall_time=now, step_started_at=previous['time'])
             row.update(cuda_allocated_bytes=torch.cuda.memory_allocated(),
                        cuda_reserved_bytes=torch.cuda.memory_reserved(),
                        cuda_peak_reserved_bytes=torch.cuda.max_memory_reserved(),
@@ -363,6 +373,8 @@ def train(job, resume_checkpoint=None):
                 control.should_save = control.should_training_stop = True
             if state.global_step >= ft.max_steps:
                 control.should_save = True
+            if performance:
+                control.should_save = False
 
         def on_log(self, args, state, control, logs=None, **kwargs):
             if logs and 'loss' in logs:
@@ -385,6 +397,14 @@ def train(job, resume_checkpoint=None):
                 return norm
             self.accelerator.clip_grad_norm_ = measured_clip
             self.add_callback(Observer())
+
+        def _save_checkpoint(self, *args, **kwargs):
+            if not performance:
+                return super()._save_checkpoint(*args, **kwargs)
+
+        def save_model(self, *args, **kwargs):
+            if not performance:
+                return super().save_model(*args, **kwargs)
 
         def create_scheduler(self, num_training_steps, optimizer=None):
             if plan.get('continuation'):
@@ -512,6 +532,9 @@ def train(job, resume_checkpoint=None):
     experiment.CheckpointFormatCallback = PublishCheckpoint
     if rank == 0:
         config.save(job / 'effective_config.yaml')
+    monitor = GPUMonitor(job, request['gpus'][0]) if performance else None
+    if monitor:
+        monitor.start()
     try:
         with single_gpu_unwrap():
             experiment.run(config)
@@ -519,8 +542,17 @@ def train(job, resume_checkpoint=None):
         trainer = holder.get('trainer')
         if trainer is not None:
             trainer.train_dataset.close()
+        if monitor:
+            monitor.close()
     barrier()
     if rank != 0:
+        return
+    if performance:
+        if (len(metrics) != 120 or metrics[-1]['step'] != 120
+                or not any(any(value > 0 for value in row['parameter_delta'].values()) for row in metrics)):
+            raise RuntimeError('performance run did not complete its 120 real updates')
+        write_json(job / 'status.json', dict(state='complete', step=120, pid=os.getpid(),
+            checkpoint=None, performance_only=True, checkpoint_saved=False))
         return
     index = json.loads((job / 'checkpoint_index.json').read_text())
     if not index['parameter_update_verified']:

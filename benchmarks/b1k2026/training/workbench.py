@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 import subprocess
@@ -41,6 +42,7 @@ FINETUNE_REQUIRED = {'tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusio
 NATIVE_TRAINING_FIELDS = {'optim','lr_scheduler_type','max_grad_norm','bf16','tf32','fp16','use_ddp',
                         'logging_steps','save_total_limit','save_only_model','eval_strategy'}
 ADAPTER_FILES = ('benchmarks/b1k2026/training/worker.py',
+    'benchmarks/b1k2026/training/performance.py',
     'benchmarks/b1k2026/training/sampling.py',
     'benchmarks/b1k2026/training/video.py',
     'benchmarks/b1k2026/training/continuation.py',
@@ -53,6 +55,7 @@ ADAPTER_FILES = ('benchmarks/b1k2026/training/worker.py',
     'benchmarks/b1k2026/identity.py', 'benchmarks/b1k2026/artifact_paths.py',
     'workbench/jobs/training_queue.py')
 PREFLIGHT_EXECUTION_FILES = ('benchmarks/b1k2026/training/worker.py',
+    'benchmarks/b1k2026/training/performance.py',
     'benchmarks/b1k2026/training/sampling.py',
     'benchmarks/b1k2026/training/video.py',
     'benchmarks/b1k2026/training/continuation.py',
@@ -132,6 +135,44 @@ class V12TrainingManager:
     def _gpus(self, request):
         return request.get('gpus', [request.get('gpu_index')])
 
+    def _validate_gpu_sharing(self, request):
+        if 'gpu_sharing_group' not in request:
+            return
+        group = request['gpu_sharing_group']
+        if (not isinstance(group, str) or re.fullmatch(r'[A-Za-z0-9_-]{1,64}', group) is None
+                or self.device_id != 'a100' or len(self._gpus(request)) != 1
+                or request.get('engineering_only') is not True
+                or request.get('preflight_only') is not True
+                or request.get('enqueue') or request.get('auto_resume_preflight')):
+            raise ValueError('gpu_sharing_group requires an explicit single-A100 direct engineering preflight')
+
+    def _check_gpu_reservations(self, request):
+        """Only two explicitly paired engineering workers may share a GPU.
+
+        The ordinary launch remains exclusive. Matching groups are opt-in on
+        both jobs; this never grants access to a formal or unpaired worker.
+        Free-memory admission remains a separate mandatory check.
+        """
+        self._validate_gpu_sharing(request)
+        selected = set(self._gpus(request))
+        peers = [row for row in self.snapshot()['jobs']
+                 if row['run'] != request.get('run_id')
+                 and selected.intersection(row.get('gpus', [row.get('gpu_index')]))
+                 and (row.get('worker_alive') or row['state'] in
+                      ('running', 'starting', 'queued', 'waiting_for_gpus'))]
+        if not peers:
+            return
+        group = request.get('gpu_sharing_group')
+        if group is not None and len(peers) == 1:
+            _, peer = self._job({'run': peers[0]['run']})
+            other = peer['request']
+            self._validate_gpu_sharing(other)
+            if (not peer.get('formal_training') and not peer.get('continuation')
+                    and other.get('gpu_sharing_group') == group):
+                return
+        raise ValueError('selected GPU already has a live B1K-2026 training job; '
+                         'only two matching opt-in engineering preflights may share it')
+
     def _capacity(self, request):
         gpus = self._gpus(request)
         rows = [g for g in gpu_info() if g['index'] in gpus]
@@ -188,7 +229,8 @@ class V12TrainingManager:
                     explicit_learning_rate=True,strict_budget=False,enqueue=False),
                 hardware=['gpus','microbatch','effective_batch','video_backend','decode_only_used_frames',
                           'gradient_checkpointing','minimum_free_mib','seed',
-                          'data_preparation_workers','data_prefetch_shards','video_decode_threads']))
+                          'data_preparation_workers','data_prefetch_shards','video_decode_threads',
+                          'gpu_sharing_group','performance_only']))
 
     def accepted_preflight(self):
         from benchmarks.b1k2026.training.acceptance import accepted_preflight, validate_receipt
@@ -241,13 +283,16 @@ class V12TrainingManager:
                    'decode_only_used_frames','training','preflight_only','accept_preflight','formal_training_number',
                    'stop_after_steps','supersedes_run','enqueue','depends_on',
                    'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase',
-                   'data_preparation_workers','data_prefetch_shards','video_decode_threads','stage_selection'}
+                   'data_preparation_workers','data_prefetch_shards','video_decode_threads','stage_selection',
+                   'gpu_sharing_group','performance_only'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         from benchmarks.b1k2026.training.resume import preparation_options
         preparation_options(request)
         from benchmarks.b1k2026.training.video import decode_threads
         decode_threads(request)
+        from benchmarks.b1k2026.training.performance import validate_performance
+        performance = validate_performance(request)
         required = {'version','run_id','initiator','notes','engineering_only','base_checkpoint','base_sha256',
                     'data_manifest','finetune','seed','gradient_checkpointing','minimum_free_mib'}
         if not request.get('gpus'):
@@ -274,6 +319,7 @@ class V12TrainingManager:
         if identity['model_version'] != B1K2026_VERSION or type(request.get('engineering_only')) is not bool:
             raise ValueError('explicit B1K-2026 V0_0 training category required')
         formal = request['engineering_only'] is False
+        self._validate_gpu_sharing(request)
         gpus = self._gpus(request)
         distributed = len(gpus) > 1
         stage_preflight_requested = (isinstance(request.get('stage_selection'), dict)
@@ -325,7 +371,7 @@ class V12TrainingManager:
                 raise ValueError('positive integer required: ' + key)
         budget = request.get('stop_after_steps', ft['max_steps'])
         if (type(budget) is not int or not 0 < budget <= ft['max_steps'] or
-                (not formal and budget > 100) or ft['save_steps'] > ft['max_steps']):
+                (not formal and budget > (120 if performance else 100)) or ft['save_steps'] > ft['max_steps']):
             raise ValueError('engineering budget is at most 100 optimizer steps; save within budget')
         if ft['dataloader_num_workers'] != 0:
             raise ValueError('strict cursor currently requires dataloader_num_workers=0')
@@ -344,8 +390,8 @@ class V12TrainingManager:
         if request.get('pause_after_steps') is not None and (type(request['pause_after_steps']) is not int
                 or not 0 < request['pause_after_steps'] < budget):
             raise ValueError('pause_after_steps must be inside the engineering budget')
-        if not enqueue and any(set(row.get('gpus',[row.get('gpu_index')])) & set(gpus) and row['state'] in ('running','starting','queued','waiting_for_gpus') for row in self.snapshot()['jobs']):
-            raise ValueError('selected GPU already has a live B1K-2026 training job')
+        if not enqueue:
+            self._check_gpu_reservations(request)
         selected = ([g for g in gpu_info() if g['index'] in gpus] if enqueue else self._capacity(request))
         if len(selected) != len(gpus) or any(g['total_mb'] < request['minimum_free_mib'] for g in selected):
             raise ValueError('selected GPU inventory cannot satisfy the queued training')
@@ -1262,7 +1308,8 @@ class V12TrainingManager:
             name, evidence = self.evidence(dict(run=job_id(plan)))
             (archive / name).write_bytes(evidence)
             acceptance = None
-            if request.get('permanent') is True and '__preflight' in plan['run_id'] and status['state'] == 'complete':
+            if (request.get('permanent') is True and '__preflight' in plan['run_id']
+                    and status['state'] == 'complete' and not plan['request'].get('performance_only')):
                 from benchmarks.b1k2026.training.acceptance import archive_preflight
                 acceptance = archive_preflight(plan, self.training)
             moves = []
