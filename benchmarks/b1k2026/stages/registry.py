@@ -66,6 +66,7 @@ class StageRegistry:
             raise ValueError("stage IDs must be nonempty and unique")
         self.episodes = {}
         self.lengths = {}
+        self.transition_gaps = {}
         for ep in payload["episodes"]:
             eid = _integer(ep["source_episode_id"], "source_episode_id")
             length = _integer(ep["length"], "episode length", 1)
@@ -87,6 +88,22 @@ class StageRegistry:
                 optional = {k: _string(item[k], k) if item.get(k) is not None else None
                             for k in ("skill_prompt", "state_ref", "goal_ref")}
                 occurrences.append(Occurrence(stage_id, oid, start, end, **optional))
+            # Gaps are eligible for continuous diagnostic planning only if
+            # they are explicitly recorded and contain no original skill.
+            # Missing/unmatched raw skills must never be mistaken for gaps.
+            gaps = set()
+            raw = ep.get("raw_annotation", {}).get("skill_annotation", [])
+            raw_ranges = [tuple(s["frame_duration"]) for s in raw]
+            for interval in ep.get("annotation_gaps", []):
+                lo, hi = interval
+                lo = _integer(lo, "gap start")
+                hi = _integer(hi, "gap end")
+                if not lo < hi <= length:
+                    raise ValueError("invalid annotation gap")
+                if raw_ranges and not any(a < hi and lo < b for a,b in raw_ranges):
+                    if not any(o.start < hi and lo < o.end for o in occurrences):
+                        gaps.add((lo,hi))
+            self.transition_gaps[eid] = frozenset(gaps)
             self.episodes[eid] = tuple(occurrences)
             self.lengths[eid] = length
         if not self.episodes:
