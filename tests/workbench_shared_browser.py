@@ -24,6 +24,8 @@ def main():
         notes='native fixture',started_at='2026-11-29 10:00:00',protocol='b1k2026_websocket',
         evaluation_protocol={'timeout_multiplier':1.5},
         native_metrics=[dict(instance_id=301,steps=20,success=False,q_score=.2,task_progress=50,current_task_progress=0,
+            task_progress_definition='ever_satisfied_task_conditions_v1',
+            legacy_task_progress=62.5,legacy_task_progress_definition='groot_2025_ever_checks_v1',legacy_task_progress_status='available',
             duration_s=12,time={'simulator_time':6,'normalized_time':.8},agent_distance={'base':2,'left':3,'right':4},
             termination_reason='timeout',task_conditions=[dict(id=0,label='Put the bag inside',satisfied=False,ever_satisfied=True),
                                                        dict(id=1,label='Heat the popcorn',satisfied=False,ever_satisfied=False)])],
@@ -111,8 +113,8 @@ def main():
             annotation_gate.set()
             browser.js("""
               chooseEpisode(1);
-              if(!$('summary').textContent.includes('平均累计任务进度')||!$('summary').textContent.includes('50.0%'))throw Error('Cumulative progress missing');
-              if(!$('details').textContent.includes('当前 0.0%')||!$('details').textContent.includes('平均底座移动'))throw Error('Current progress or efficiency missing');
+              if(!$('summary').textContent.includes('平均任务进度')||!$('summary').textContent.includes('62.5%'))throw Error('2025 task progress missing');
+              if(!$('details').textContent.includes('累计目标 50.0%')||!$('details').textContent.includes('最终目标 0.0%')||!$('details').textContent.includes('平均底座移动'))throw Error('Goal progress or efficiency missing');
               if(!$('details').textContent.includes('曾满足，当前失效')||!$('configuration-details').textContent.includes('× 1.5'))throw Error('Conditions or timeout missing');
               const metricPanel=$('details').querySelector('[data-metric-panel="efficiency"]');metricPanel.open=true;
               renderDetails(window.workbenchResults.current());

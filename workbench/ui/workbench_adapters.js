@@ -135,8 +135,10 @@
     for(const e of episodes){
       // Old native task_progress is goal progress, never GR00T Task Progress.
       e.cumulative_goal_progress=e.task_progress??null;
+      e.cumulative_goal_progress_definition=e.task_progress_definition??null;
       e.final_goal_progress=e.current_task_progress??null;
       e.task_progress=e.legacy_task_progress??null;
+      e.task_progress_definition=e.legacy_task_progress_definition??null;
       e.normalized_time=e.time?.normalized_time;
       for(const part of ['base','left','right']){
         e['distance_'+part]=e.agent_distance?.[part];

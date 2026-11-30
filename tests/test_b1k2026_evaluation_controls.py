@@ -131,6 +131,26 @@ def test_changed_episode_still_updates_archive_and_invalidates_delete_preview(na
     assert output.is_dir()
 
 
+def test_added_missing_metric_fields_do_not_rewrite_historical_archive(native):
+    manager, request = native
+    output = archive(manager, manager.prepare(request)['plan'])
+    (output / 'evaluation.json').write_text('{}')
+    manager.snapshot()
+    record_path = output / 'evaluation.json'
+    record = json.loads(record_path.read_text())
+    # A sealed archive from before the migration has no new nullable fields.
+    for metric in record['metrics']:
+        for key in list(metric):
+            if key.startswith('legacy_'):
+                del metric[key]
+    record_path.write_text(json.dumps(record))
+    original = record_path.read_bytes()
+    original_stat = record_path.stat()
+    manager.snapshot()
+    assert record_path.read_bytes() == original
+    assert record_path.stat().st_mtime_ns == original_stat.st_mtime_ns
+
+
 def test_native_video_sampling_keeps_policy_steps_and_seeds_distinct():
     from benchmarks.b1k2026.evaluation.evaluator import configure_recording
     frames, seeds = [], []

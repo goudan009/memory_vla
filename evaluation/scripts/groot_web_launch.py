@@ -902,7 +902,16 @@ class LaunchManager(B1K2026EvaluationMixin):
                     returncode=status['returncode'])
                 # Polling an unchanged terminal job must not replace its archive:
                 # delete confirmation binds the inode/mtime as well as its contents.
-                if any(record.get(key) != value for key, value in updates.items()):
+                def archive_value(key, value):
+                    # New optional display fields must not rewrite sealed historical
+                    # results merely because an older adapter omitted null keys.
+                    if key == 'metrics' and isinstance(value, list):
+                        return [{k: v for k, v in row.items() if v is not None}
+                                for row in value]
+                    return value
+
+                if any(archive_value(key, record.get(key)) != archive_value(key, value)
+                       for key, value in updates.items()):
                     record.update(updates, completed_at=time.strftime('%Y-%m-%d %H:%M:%S'))
                     pending = record_path.with_suffix('.pending')
                     pending.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n')

@@ -18,7 +18,8 @@ test('native progress and efficiency retain zeros, coverage and missing historic
    {success:false,task_progress:50,current_task_progress:0,q_score:0,duration_s:10,time:{simulator_time:5,normalized_time:.8},agent_distance:{base:0,left:2,right:3}},
    {success:false,q_score:0,time:{simulator_time:6},agent_distance:{base:4}},
    {valid:false,task_progress:100,duration_s:999}]});
- assert.equal(r.mean_task_progress,50);assert.equal(r.task_progress_episodes,1);
+ assert.equal(r.mean_task_progress,null);assert.equal(r.task_progress_episodes,0);
+ assert.equal(r.mean_cumulative_goal_progress,50);assert.equal(r.mean_final_goal_progress,0);
  assert.equal(r._episodes[0].current_task_progress,0);assert.equal(r.mean_q_score,0);
  assert.equal(r._efficiency.find(m=>m.key==='distance_base').value,2);
  assert.equal(r._efficiency.find(m=>m.key==='duration_s').value,10);
@@ -35,10 +36,23 @@ test('native sealed JSON fills efficiency through an existing dashboard and cach
  const read=async()=>{reads++;return {time:{simulator_time:10},agent_distance:{base:2},workbench:{task_progress:50,current_task_progress:0}};};
  const adapter=adapters.get('b1k2026').results;
  const enriched=await adapter.enrich(job,read);
- assert.equal(adapter.normalize(enriched).mean_task_progress,50);
+ assert.equal(adapter.normalize(enriched).mean_task_progress,null);
+ assert.equal(adapter.normalize(enriched).mean_cumulative_goal_progress,50);
  assert.equal(enriched.native_metrics[0].agent_distance.base,2);
  await adapter.enrich(job,read);assert.equal(reads,1);
  assert.equal(job.native_metrics[0].time,undefined);
+});
+test('migrated Task Progress retains its own definition and never relabels historical goal progress',()=>{
+ const raw={id:'scored',native_metrics:[{success:false,q_score:0,task_progress:50,current_task_progress:0,
+   task_progress_definition:'ever_satisfied_task_conditions_v1',legacy_task_progress:62.5,
+   legacy_task_progress_definition:'groot_2025_ever_checks_v1'}]};
+ const r=adapters.get('b1k2026').results.normalize(raw),e=r._episodes[0];
+ assert.equal(r.mean_task_progress,62.5);
+ assert.equal(e.task_progress_definition,'groot_2025_ever_checks_v1');
+ assert.equal(e.cumulative_goal_progress_definition,'ever_satisfied_task_conditions_v1');
+ assert.equal(e.cumulative_goal_progress,50);
+ assert.equal(raw.native_metrics[0].task_progress,50);
+ assert.equal(raw.native_metrics[0].task_progress_definition,'ever_satisfied_task_conditions_v1');
 });
 test('2026 adapts the shared evaluation form while preserving service, checkpoint and seed',()=>{
  const request=adapters.get('b1k2026').launch.request(sharedLaunch,{policy:nativePolicy,identity:nativeIdentity,services:[nativePolicy]});

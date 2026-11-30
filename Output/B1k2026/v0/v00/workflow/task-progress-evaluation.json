@@ -1,0 +1,15 @@
+{
+  "device":"local", "benchmark":"b1k2026", "version":"V_0_0",
+  "protocol":"b1k2026_websocket", "model_role":"self_trained",
+  "task":"make_microwave_popcorn", "instance":0, "seed":0, "rollouts":1,
+  "gpu_index":0,
+  "checkpoint":"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint",
+  "checkpoint_sha256":"a74cb3304218b5cffaeadb59190c999df901b47ed22db24bf9e335af10b20a7b",
+  "engineering_only":true, "language_mode":"task_description", "use_existing_policy":true,
+  "policy_host":"172.28.62.17", "policy_port":8033,
+  "instances":[0,1],
+  "policy_endpoints":[{"host":"172.28.62.17","port":8033},{"host":"172.28.62.17","port":8033}],
+  "environment_gpus":[0,0],
+  "notes":"V0_0 / N1.7：2025 Task Progress迁移真实仿真验收，TE开启、RTC关闭",
+  "record_video":true, "video_steps_per_render":24
+}
