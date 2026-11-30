@@ -96,6 +96,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   const trainingDrafts=new Map();
   let formDefaults=null,restoreDraft=false,scopeGeneration=0;
   let validationPreview=null,validationBusy=false,validationRenderScope=null;
+  let trainingStages=null;
   const validationScope=()=>JSON.stringify([dashboardBenchmark,trainingDevice,chosen?.run]);
   function invalidateValidation(){validationPreview=null;el('train-fixed-validation-start').disabled=true;el('train-fixed-validation-status').textContent='';}
   function validationRequest(){return {run:chosen?.run,checkpoint:el('train-fixed-validation-checkpoint').value,gpu:Number(el('train-fixed-validation-gpu').value)};}
@@ -157,6 +158,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     trainingDrafts.set(draftKey(),{values:formValues(),tasks:options?selectedDatasets().map(d=>d.task):null,gpus:options?selectedGPUs():null});
   }
   function resetTrainingScope(){
+    trainingStages?.dispose();
     scopeGeneration++;
     invalidateValidation();
     applyFormValues(formDefaults);restoreDraft=true;
@@ -466,6 +468,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         engineering_only:preflight,preflight_only:preflight,base_checkpoint:el('train-checkpoint').value,
         enqueue:el('train-enqueue').checked});
       p.observation_stride=Number(el('train-observation-stride').value);p.sampling_phase=0;
+      const stageSelection=trainingStages?.request();
+      if(stageSelection)throw Error('阶段训练执行尚未验收');
       p.gradient_checkpointing=el('train-n17-gradient-checkpointing').checked;
       p.finetune.learning_rate=Number(el('train-n17-lr-choice').value);
       p.training.lr_scheduler_type=el('train-native-scheduler').value;
@@ -783,7 +787,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-checkpoint-note').textContent = label + ' · 新建优化器';
     el('train-checkpoint-note').title = el('train-checkpoint').value;
   }
+  function syncTrainingStages(){
+    if(!window.workbenchStageScope)return;
+    if(!trainingStages)trainingStages=window.workbenchStageScope.create(el('train-stage-selector'),'train',invalidatePlan);
+    const data=selectedDatasets();
+    if(!n17Mode()||data.length!==1){trainingStages.dispose();return;}
+    void trainingStages.setScope({task:Number(data[0].task),device:trainingDevice,stride:()=>Number(el('train-observation-stride').value)||1});
+    void trainingStages.preview();
+  }
   function datasetHint() {
+    syncTrainingStages();
     const selected=selectedDatasets(),enabled=el('train-validation-enabled').checked;
     const validation=enabled?2*Number(el('train-validation-percent').value):0;
     el('train-split').textContent=selected.length ? selected.length+' 个任务 · 共 '+selected.length*(200-validation)+' 集训练 / '+selected.length*validation+' 集验证'+
@@ -1972,6 +1985,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-check').onclick = () => void submit(false);
     el('train-form').oninput = event => {
       invalidatePlan();
+      if(event.target.id==='train-observation-stride')void trainingStages?.preview();
       if(nativeMode()&&['train-native-llm','train-native-top','train-native-vision','train-native-dit','train-native-projector','train-native-vlln'].includes(event.target.id))el('train-fine-tuning').value='custom';
       if(n17Mode()&&event.target.id==='train-n17-lr-choice')el('train-lr').value=el('train-n17-lr-choice').value;
       if(n17Mode()&&event.target.id==='train-native-phase')updateN17Controls({applyReservation:true});

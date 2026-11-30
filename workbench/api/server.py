@@ -1229,6 +1229,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path).path
+        if route in ('/api/b1k2026/stages/options', '/api/b1k2026/stages/preview'):
+            from benchmarks.b1k2026.stages.catalog import registry_options, sampling_preview
+            try:
+                query = parse_qs(urlparse(self.path).query)
+                task = int(query.get('task', [''])[0])
+                device = query.get('device', [''])[0]
+                if route.endswith('/options'):
+                    value = registry_options(PROJECT_ROOT, task, device)
+                else:
+                    value = sampling_preview(PROJECT_ROOT, task, device, query.get('stage', []),
+                        query.get('sha', [''])[0], int(query.get('stride', ['1'])[0]))
+                self._json(value)
+            except (ValueError, OSError, TypeError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route == '/api/launch/pipeline':
             benchmark = parse_qs(urlparse(self.path).query).get('benchmark', ['b1k'])[0]
             if self.evaluation_pipeline is None:
@@ -1457,6 +1472,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         ai_assets = {
             '/workbench_adapters.js': ('workbench_adapters.js', 'application/javascript'),
+            '/stage_selector.js': ('stage_selector.js', 'application/javascript'),
+            '/stage_selector.css': ('stage_selector.css', 'text/css'),
+            '/stage_scope.js': ('stage_scope.js', 'application/javascript'),
             '/n17_training.js': ('n17_training.js', 'application/javascript'),
             '/workbench': ('unified_workbench.html', 'text/html'),
             '/workbench/': ('unified_workbench.html', 'text/html'),

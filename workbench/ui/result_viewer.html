@@ -10,6 +10,9 @@
   <link rel="apple-touch-icon" href="/workbench-icon-192.png">
   <title>4090 工作台</title>
   <script src="/workbench_install.js" defer></script>
+  <link rel="stylesheet" href="/stage_selector.css?ui=1">
+  <script src="/stage_selector.js?ui=1"></script>
+  <script src="/stage_scope.js?ui=1"></script>
   <style>
     :root { color-scheme:light; --ink:var(--wb-ink); --muted:var(--wb-muted); --line:var(--wb-border); --green:var(--wb-accent); --red:var(--wb-danger); --amber:var(--wb-warning); --paper:var(--wb-background); --white:var(--wb-surface); --soft:var(--wb-selected); --panel-pad:20px; }
     * { box-sizing:border-box }
@@ -975,6 +978,7 @@
                 <h3>运行与回合</h3>
                 <div class="launch-fields task-fields">
                   <label class="wide" id="launch-task-label">任务<select id="launch-task"><option value="21">Task21 · 收集儿童玩具</option></select></label>
+                  <div class="wide" id="launch-stage-selector" hidden></div>
                   <label>运行方式<select id="launch-mode"><option value="single1">单卡 · 1 环境</option><option value="single2">单卡 · 2 环境</option><option value="dual1">双卡 · 各 1 环境</option><option value="dual2">双卡 · 各 2 环境</option></select></label>
                   <label>评估 GPU<select id="launch-gpu"><option value="1">GPU 1</option><option value="0">GPU 0</option></select></label>
                   <label>评估协议<select id="launch-preset"><option value="official-eval">正式评估</option><option value="fast-debug">快速调试（非正式）</option></select></label>
@@ -1281,7 +1285,18 @@
   function clearUnifiedPolicy(){
     pendingInference=null;launchServiceChoice='';$('launch-host').value='';$('launch-port').value='';$('launch-service').value='';nativeCheckpointIdentity=null;
   }
+  var evaluationStages=null;
+  function syncEvaluationStages(){
+    if(!window.workbenchStageScope)return;
+    if(!evaluationStages)evaluationStages=window.workbenchStageScope.create($('launch-stage-selector'),'eval',()=>{pipelineDraft=null;});
+    if(window.benchmarkWorkbench?.current()!=='b1k2026'||$('launch-kind').value!=='new'){evaluationStages.dispose();return;}
+    const taskName=launchWizardMode==='new'&&wizardEnabled()?$('inference-native-task').value:selectedNativePolicy()?.task_name;
+    const task=({turning_on_radio:0,make_microwave_popcorn:40})[taskName];
+    if(task===undefined){evaluationStages.dispose();return;}
+    void evaluationStages.setScope({task,device:'local'});
+  }
   function updateLaunchWizard(){
+    syncEvaluationStages();
     const panel=$('launch-create');if(!panel)return;
     const enabled=wizardEnabled(),native=window.benchmarkWorkbench?.current()==='b1k2026';
     $('launch-eval-device-fixed').hidden=!(enabled&&native);
@@ -2317,6 +2332,7 @@
     $('launch-policy-connection').querySelectorAll('input,select').forEach(input=>input.disabled=libero);
     if($('launch-libero')){$('launch-libero').hidden=!libero;$('launch-libero').disabled=!libero;}
     if(libero){
+      evaluationStages?.dispose();
       for(const name of ['new','resume','restore','collect']){$('launch-'+name).hidden=true;$('launch-'+name).disabled=true;}
       $('model-config').hidden=true;$('launch-device-field').hidden=true;
       $('launch-ready-state').hidden=true;
@@ -2374,6 +2390,8 @@
         {policy:selectedNativePolicy(),services:managedPolicies(),secondService:$('launch-second-service').value,additional:$('launch-resume-budget').value==='additional'?Number($('launch-resume-count').value):null});
     }
     if(nativeLaunch()){
+      const stageSelection=evaluationStages?.request();
+      if(stageSelection)throw Error('阶段闭环执行尚未验收');
       return window.workbenchBenchmarks.get('b1k2026').launch.request({task:draft?.task??Number($('launch-task').value),
         mode:$('launch-mode').value,gpu_index:$('launch-gpu').value,seed:$('launch-seed').value,
         notes:$('launch-tag').value,record_video:$('launch-video').checked,instance:$('launch-instance').value,
@@ -3099,7 +3117,22 @@
       `<details data-metric-panel="efficiency"><summary>双手距离与归一化效率</summary><div class="facts">${(r._efficiency||[]).filter(m=>!main.includes(m)).map(m=>`<div class="fact"><label>${esc(m.label)} · ${m.count} 回合</label><strong>${value(m.value,m.unit)}</strong></div>`).join('')}</div><p class="subtle">归一化效率为人类演示均值除以本回合值，不是任务完成百分比。仿真时长与实际等待、推理耗时分开记录。</p></details>`;
     return efficiency+(episode?`<h2 class="block-title">第 ${episode.episode_index} 集指标 <small>${esc(episode.termination_label||'终止原因未记录')}</small></h2><div>${taskProgressInfo(episode)}</div>${taskConditions(episode)}<details data-metric-panel="episode-efficiency"><summary>本集耗时与移动距离</summary><div class="facts">${fields.map(f=>`<div class="fact"><label>${esc(f.label)}</label><strong>${value(episode[f.key],f.unit)}</strong></div>`).join('')}</div></details>${episode.progress_timeline_url?`<a href="${esc(episode.progress_timeline_url)}" target="_blank" rel="noopener">查看任务条件变化时间线</a>`:''}`:'');
   }
+  function stageRate(v){return typeof v==='number'&&Number.isFinite(v)?(100*v).toFixed(1)+'%':'—';}
+  function renderStageResults(r){
+    const d=r?._stage_summary;if(d?.protocol!=='diagnostic-stage-v1')return '';
+    const mode=x=>x==='independent'?'独立':'连续';
+    const rows=(d.stages||[]).map(s=>'<tr><td>'+esc(s.stage_id)+'</td><td>'+mode(s.execution)+'</td><td>'+esc(s.success)+' / '+esc(s.attempted)+'</td><td>'+stageRate(s.attempted_success_rate)+'</td><td>'+stageRate(s.planned_success_rate)+'</td><td>'+esc(s.not_reached)+'</td><td>'+esc(s.invalid)+'</td></tr>').join('');
+    const transitions=(d.transitions||[]).map(t=>'<tr><td>'+esc(t.from_stage)+' → '+esc(t.to_stage)+'</td><td>'+esc(t.success)+' / '+esc(t.attempted)+'</td><td>'+stageRate(t.conditional_success_rate)+'</td></tr>').join('');
+    return '<h2 class="block-title">阶段能力分析 <small>诊断评估 · 非官方完整任务成绩</small></h2>'+
+      '<div class="table-wrap"><table class="table-small"><thead><tr><th>阶段</th><th>执行</th><th>成功 / 尝试</th><th>尝试成功率</th><th>计划达成率</th><th>未到达</th><th>无效</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      (transitions?'<h2 class="block-title">阶段衔接</h2><div class="table-wrap"><table class="table-small"><thead><tr><th>阶段转移</th><th>成功 / 尝试</th><th>条件成功率</th></tr></thead><tbody>'+transitions+'</tbody></table></div>':'');
+  }
   function renderSummary(r) {
+    if(r?._stage_summary){
+      const units=r._stage_summary.units||[];
+      $('summary').innerHTML=units.map(u=>'<div class="metric"><label>'+(u.execution==='independent'?'独立技能':'连续阶段')+'成功率</label><strong>'+stageRate(u.success_rate)+'</strong><small>'+esc(u.success)+' 成功 / '+esc(u.valid)+' 有效 · '+esc(u.invalid)+' 无效</small></div>').join('');
+      return;
+    }
     const done=r?.completed_episodes??r?.recorded_episodes??0, asked=r?.requested_episodes??0;
     const vals=[["有效回合",r?`${done} / ${asked}`:"—",['cancelled','paused','interrupted'].includes(r?.status)?`暂停中 · ${Math.max(0,asked-(r.recorded_episodes??done+(r.invalid_episodes??0)))} 回合尚未执行`:r?`${r.invalid_episodes??0} 个无效回合`:"尚未选择评估"],["平均 Q",qmean(r),r?.evaluation_mode==="fast-debug"?"调试 · 不计正式成绩":`0–1 · ${r?.q_score_episodes??0}/${done} 回合已记录`],["任务成功率",pct(r?.success_rate),r?`${r.successful_episodes??0} 个完整成功回合`:"完整任务成功比例"],["平均任务进度",r?.mean_task_progress==null?"—":`${num(r.mean_task_progress)}%`,"与 Q 分数分别统计"]];
     const ordered=[vals[2],vals[0],vals[1],vals[3]];
@@ -3124,7 +3157,7 @@
     $("detail-subtitle").textContent=taskLabel(r)+(bound.checkpoint_step!=null?' · Step '+bound.checkpoint_step:'');
     $("detail-subtitle").title=[bound.training_id,bound.checkpoint].filter(Boolean).join(' · ');
     $("detail-status").innerHTML=statusBadge(r.status);
-    $("detail-mode").textContent=debug?"调试 · 不计正式成绩":r.evaluation_mode==="official-eval"?"正式评估":r.evaluation_mode==='native-eval'?'原生评估':'历史记录';
+    $("detail-mode").textContent=debug?"调试 · 不计正式成绩":r.evaluation_mode==="official-eval"?"正式评估":r.evaluation_mode==='native-eval'?'原生评估':r.evaluation_mode==='diagnostic-stage'?'阶段诊断':'历史记录';
     const facts=[["结果",`${r.successful_episodes??0} 成功 / ${r.completed_episodes??0} 有效 / ${r.invalid_episodes??0} 无效`],["总动作步",Number(r.total_action_steps||0).toLocaleString()],["随机种子",`${c.base_seed??"-"} (${c.seed_mode??"-"})`],["Policy Server",c.policy_server]];
     facts.push(["Q 记录覆盖",`${r.q_score_episodes??0} / ${r.completed_episodes??0} 有效回合（缺失不按0计算）`]);
     if(c.repetitions) facts.push(['评估规模',`${c.repetitions} 轮 · 共 ${r.requested_episodes} 回合`]);
@@ -3155,10 +3188,11 @@
       const table=$('episode-table');table.querySelectorAll('th')[3].textContent='任务进度 / 目标达成';
       for(const [i,cell] of [...table.querySelectorAll('[data-label="任务进度"]')].entries())cell.innerHTML=taskProgressInfo(eps[i]);
     }
-    if(r._task_progress||r.mean_cumulative_goal_progress!=null||r.mean_final_goal_progress!=null){
+    if(!r._stage_summary&&(r._task_progress||r.mean_cumulative_goal_progress!=null||r.mean_final_goal_progress!=null)){
       $('details').insertAdjacentHTML('beforeend',`<h2 class="block-title">目标状态</h2><div class="facts"><div class="fact"><label>平均累计目标达成率</label><strong>${progressPercent(r.mean_cumulative_goal_progress)}</strong></div><div class="fact"><label>平均最终目标达成率</label><strong>${progressPercent(r.mean_final_goal_progress)}</strong></div></div>`);
     }
-    $('details').insertAdjacentHTML('beforeend',renderEvaluationMetrics(r));
+    $('details').insertAdjacentHTML('beforeend',renderStageResults(r));
+    if(!r._stage_summary)$('details').insertAdjacentHTML('beforeend',renderEvaluationMetrics(r));
     for(const panel of $('details').querySelectorAll('details[data-metric-panel]'))panel.open=openMetrics.has(panel.dataset.metricPanel);
     $("configuration-details").innerHTML=`<div class="facts">${facts.map(([l,v])=>`<div class="fact"><label>${esc(l)}</label><strong>${esc(safe(v))}</strong></div>`).join("")}</div><p class="subtle">Q 为回合结束时的评分（0–1），与累计任务进度不同。平均 Q 仅统计有记录的有效正式回合。悬停回合行可查看 GPU、env 和 seed。</p>`;
     if(r._facts)$("configuration-details").innerHTML+='<div class="facts">'+r._facts.map(([k,v])=>'<div class="fact"><label>'+esc(k)+'</label><strong>'+esc(v??'—')+'</strong></div>').join('')+'</div>';
