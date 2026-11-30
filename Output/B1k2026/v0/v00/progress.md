@@ -2,7 +2,7 @@
 
 ## Latest — plan v031 / deterministic prefetch repair (2026-11-30)
 
-> 当前动作：训练04已通过工作台从step356严格恢复，实测更新至step376；核对实际跨片吞吐中，原训练科学参数和预算不变。
+> 当前动作：性能修复已验收，训练04从step356严格续跑，最近实测step438/6000且运行正常；四rank均已跨分片，原训练科学参数和预算不变。
 > Agent Session：Codex / root；控制4090、训练及数据验收A100。
 > 配置：原train004科学参数不变；原冻结快照16de64c...保留。计划提交977ca47。
 
@@ -10,9 +10,9 @@
 | --- | --- | --- |
 | 训练04完整断点暂停 | 已完成 | 工作台stop_after_step356；正式checkpoint为train004/step000356/checkpoint，四rank RNG和dataset_state、optimizer、scheduler均存在，训练进程已退出。 |
 | 隔离进程分片预取修复 | 已完成 | spawned CPU进程，每rank最多预取下一片；保留cursor-v1和原种子。15项预取/像素校验回归通过；完整选择88通过7跳过。原生CPU首测暴露已缓存decoder句柄跨进程失效，添加失败回归后修复为子进程清空缓存重新打开；像素digest修正为比较真实PIL图像内容。源码1b368da/bd3bc83。 |
-| 预取与严格恢复验收 | 数据路径通过；实际续跑待核对 | 真实N1.7处理器，从rank0 step356游标读取637样本并跨片，图像/状态/动作/顺序/最终cursor完全相同，训练RNG不变，样本摘要9e5cfe8f...。模拟45秒计算重叠后换片等待41.10秒→0.631秒；不是GPU吞吐测量。完整checkpoint摘要a0a9f919...。见workflow/train004-prefetch-data-proof.json。 |
+| 预取与严格恢复验收 | 已完成 | 真实N1.7处理器，从rank0 step356游标读取637样本并跨片，图像/状态/动作/顺序/最终cursor完全相同，训练RNG不变，样本摘要9e5cfe8f...。模拟45秒计算重叠后换片等待41.10秒→0.631秒；实际四rank优化器537项、scheduler step356、cursor均恢复并继续更新。完整checkpoint摘要a0a9f919...。见workflow/train004-prefetch-data-proof.json。 |
 | 原训练04工程续跑 | 已恢复 · 376/6000 | source-bound preview/start确认step356、engineering_revision=true、discarded_unsaved_steps=0；同job launcher822482、四rank822490..822493，冻结快照6650dee7...。各rank537个optimizer条目、optimizer/scheduler step356，cursor samples5696及offset与原checkpoint一致；实际继续更新，LR1e-5。见workflow/train004-prefetch-resume-receipt.json。 |
-| 跨分片吞吐复核 | 待开始 | 必须观察真实分片边界，不能用普通步耗时冒充整体加速。 |
+| 跨分片吞吐复核 | 已完成 · 64步跨四rank分片 | 同作业同推理共卡条件：修复前157..356共200步均值4.173秒，datawait2.343秒；修复后358..421共64步均值1.973秒，datawait0.119秒，最长3.367秒，约32.44样本/秒、2.115倍吞吐。rank1/3/0/2分别在377/386/396/399步跨片。排除首步357的82.629秒恢复/首片加载，不当作零启动开销或全程完工保证。CPU可用约397GiB，GPU训练约41906MiB/卡；8033/8034及两活动评估保留。 |
 
 已有v030固定验证集和全checkpoint闭环比较仍未完成，本次性能修复不宣称baseline能力验收通过。
 

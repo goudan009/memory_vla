@@ -18,5 +18,15 @@
   "local_regression": {"passed": 88, "skipped": 7},
   "scientific_configuration_changed": false,
   "formal_training_restart_from_zero": false,
-  "gpu_speed_acceptance": "pending actual resumed cross-shard observations"
+  "gpu_speed_acceptance": {
+    "accepted": true,
+    "observed_running_step": 438,
+    "before": {"first_step": 157, "last_step": 356, "steps": 200, "mean_seconds": 4.172933188676834, "mean_data_wait_seconds": 2.342596738282591},
+    "after": {"first_step": 358, "last_step": 421, "steps": 64, "mean_seconds": 1.9730096869170666, "median_seconds": 1.871606707572937, "max_seconds": 3.366525650024414, "mean_data_wait_seconds": 0.11902061515138485, "samples_per_second": 32.437752548495304},
+    "all_four_ranks_crossed_shards": true,
+    "rank_transition_steps": {"0": 396, "1": 377, "2": 399, "3": 386},
+    "steady_state_speedup": 2.115,
+    "startup_step357_seconds_excluded": 82.629,
+    "note": "Actual same-run four-A100 updates, same inference services active before/after.64-step window covers all four rank transitions; not a whole-run completion-time guarantee."
+  }
 }

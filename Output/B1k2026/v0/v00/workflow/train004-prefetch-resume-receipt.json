@@ -18,5 +18,14 @@
   "scientific_configuration_changed": false,
   "preview_then_resume": true,
   "submission_state": "starting",
-  "runtime_acceptance": "pending actual updates and cross-shard throughput"
+  "runtime_acceptance": {
+    "state": "running",
+    "observed_step": 438,
+    "restored_optimizer_entries_per_rank": 537,
+    "restored_optimizer_and_scheduler_step": 356,
+    "restored_samples_per_rank": 5696,
+    "actual_learning_rate": 0.00001,
+    "all_four_ranks_crossed_shards": true,
+    "speed_evidence": "train004-prefetch-data-proof.json"
+  }
 }
