@@ -1208,7 +1208,10 @@ class Handler(BaseHTTPRequestHandler):
         route = urlparse(self.path).path
         if route == '/api/launch/pipeline':
             benchmark = parse_qs(urlparse(self.path).query).get('benchmark', ['b1k'])[0]
-            self._json({'jobs': self.evaluation_pipeline.snapshot(benchmark) if self.evaluation_pipeline else []})
+            if self.evaluation_pipeline is None:
+                self._json({'api_version': 1, 'available': False, 'error': '统一启动服务未初始化'}, 503)
+                return
+            self._json({'api_version': 1, 'available': True, 'jobs': self.evaluation_pipeline.snapshot(benchmark)})
             return
         if route in ('/api/vlm/service', '/api/vlm/service/logs'):
             try:
