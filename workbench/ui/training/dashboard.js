@@ -170,6 +170,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     restoreDraft=false;
     const draft=trainingDrafts.get(draftKey());if(!draft)return;
     applyFormValues(draft.values,true);
+    if(n17Mode()&&!n17FormalLocked())el('train-lr').value=el('train-n17-lr-choice').value;
     if(draft.tasks&&!el('train-dataset').disabled)for(const option of el('train-dataset').options)option.selected=draft.tasks.includes(options.datasets[Number(option.value)].task);
     if(draft.gpus)el('train-gpus').querySelectorAll('input:not(:disabled)').forEach(input=>input.checked=draft.gpus.includes(Number(input.value)));
     renderCheckpointChoices();renderTaskChoices();datasetHint();updateBatch();invalidatePlan();
@@ -333,7 +334,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-validation-gpu').disabled=true;
       el('train-validation-percent').disabled=true;
       el('train-recommendation-status').textContent=n17Mode()?(options?.accepted_preflight?'原生训练 · 已验收固定配方':'原生训练 · 固定配方待验收'):'原生训练 · 手动配置';
-      el('train-recommendation-summary').textContent=n17Mode()?'科学配方由后端登记；工程预检可选择采样间隔与硬件，正式训练须继承匹配的预检。':'保留当前输入；默认值来自已核对的原生配方。';
+      el('train-recommendation-summary').textContent=n17Mode()?'工程预检可选择采样间隔、已登记学习率与硬件；正式训练须继承匹配的预检。':'保留当前输入；默认值来自已核对的原生配方。';
       el('train-recommendation-details').hidden=true;
     } else if(wasNative) {
       el('train-auto-recommend').checked=true;
@@ -347,8 +348,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el(id).disabled=n17Mode()||(id.startsWith('train-native-')&&!active);
     el('train-observation-stride-field').hidden=!n17Mode();
     el('train-observation-stride').disabled=!n17Mode();
-    if(n17Mode())updateN17Controls();
-    else el('train-batch-assist').hidden=true;
+    updateN17Controls();
     if(!active)el('train-native-phase').querySelector('option[value="formal"]').disabled=false;
     if(!n17Mode())el('train-gpus').querySelectorAll('input').forEach(input=>{input.disabled=false;});
   }
@@ -357,15 +357,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const active=n17Mode(),locked=n17FormalLocked();
     el('train-observation-stride-field').hidden=!active;
     el('train-batch-assist').hidden=!active;
+    el('train-n17-lr-field').hidden=!active;
+    el('train-lr').closest('label').hidden=active;
+    el('train-n17-lr-choice').disabled=!active||locked;
+    el('train-n17-gradient-checkpointing').disabled=!active||locked;
+    const scheduler=el('train-native-scheduler');
+    for(const option of scheduler.options){option.disabled=false;option.hidden=false;}
     if(!active)return;
     const reservation=options?.training_reservations?.[0]?.request;
     if(locked&&applyReservation&&reservation){
       const fields={'train-microbatch':reservation.microbatch,'train-native-accum':reservation.finetune.gradient_accumulation_steps,
-        'train-observation-stride':reservation.observation_stride??1};
+        'train-observation-stride':reservation.observation_stride??1,'train-lr':reservation.finetune.learning_rate,
+        'train-native-scheduler':reservation.training.lr_scheduler_type};
       for(const [id,v] of Object.entries(fields))el(id).value=v;
       el('train-n17-gradient-checkpointing').checked=reservation.gradient_checkpointing===true;
       el('train-gpus').querySelectorAll('input').forEach(node=>node.checked=(reservation.gpus||[]).includes(Number(node.value)));
     }
+    const lr=Number(el('train-lr').value);
+    const lrChoice=el('train-n17-lr-choice');
+    lrChoice.value=String([1e-4,3e-5,1e-5].includes(lr)?lr:1e-4);
+    el('train-lr').value=lrChoice.value;
+    const allowed=lrChoice.value==='0.00001'?['cosine','constant_with_warmup']:['cosine'];
+    for(const option of scheduler.options){option.disabled=!allowed.includes(option.value);option.hidden=option.disabled;}
+    if(!allowed.includes(scheduler.value))scheduler.value='cosine';
+    scheduler.disabled=locked;
     for(const id of ['train-observation-stride','train-microbatch','train-native-accum','train-n17-gradient-checkpointing'])
       el(id).disabled=locked;
     el('train-gpus').querySelectorAll('input').forEach(node=>node.disabled=locked);
@@ -452,6 +467,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         enqueue:el('train-enqueue').checked});
       p.observation_stride=Number(el('train-observation-stride').value);p.sampling_phase=0;
       p.gradient_checkpointing=el('train-n17-gradient-checkpointing').checked;
+      p.finetune.learning_rate=Number(el('train-n17-lr-choice').value);
+      p.training.lr_scheduler_type=el('train-native-scheduler').value;
       p.finetune.global_batch_size=p.gpus.length*p.microbatch;
       p.finetune.gradient_accumulation_steps=Number(el('train-native-accum').value);
       p.effective_batch=p.finetune.global_batch_size*p.finetune.gradient_accumulation_steps;
@@ -617,12 +634,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       ['模型',[['版本',display().version(el('train-version').value)],['方法',method],['训练批次',el('train-step-summary-0').textContent],['初始权重',weight,el('train-checkpoint').value]]],
       ['数据',[['任务',taskText],['就绪',data.length?data.filter(d=>d.ready).length+' / '+data.length:'—'],...(n17Mode()?[['读取顺序','随机分片'],['观测间隔','Stride '+el('train-observation-stride').value],['动作监督','连续 16 帧']]:[])]],
       ['资源',[['设备',deviceLabel()],['GPU',gpus.length?gpus.join('、'):'待选择'],['验证',n17Mode()?n17Validation():el('train-validation-enabled').checked?'启用':'关闭']]],
-      ['参数',[['预算',budget],['学习率',el('train-lr').value||'待配置'],[isLibero()?'每组帧数':nativeMode()?'有效 Batch':'决策 / 步上限',isLibero()?(el('train-benchmark-group')?.value||'待配置'):gpus.length&&batch>0?String(batch):'待配置'],...(n17Mode()?[['每卡样本 / 累积',el('train-microbatch').value+' / '+el('train-native-accum').value],['梯度检查点',el('train-n17-gradient-checkpointing').checked?'开启':'关闭']]:[]),['启动',el('train-enqueue').checked?'排队':'立即']]]
+      ['参数',[['预算',budget],['学习率',el('train-lr').value||'待配置'],...(n17Mode()?[['调度',el('train-native-scheduler').value]]:[]),[isLibero()?'每组帧数':nativeMode()?'有效 Batch':'决策 / 步上限',isLibero()?(el('train-benchmark-group')?.value||'待配置'):gpus.length&&batch>0?String(batch):'待配置'],...(n17Mode()?[['每卡样本 / 累积',el('train-microbatch').value+' / '+el('train-native-accum').value],['梯度检查点',el('train-n17-gradient-checkpointing').checked?'开启':'关闭']]:[]),['启动',el('train-enqueue').checked?'排队':'立即']]]
     ];
     el('train-review').innerHTML=groups.map(([title,rows],i)=>'<section class="train-review-group" data-review-step="'+i+'" data-current="'+(i===setupStep)+'"><h4>'+esc(title)+'</h4><dl>'+rows.map(([label,value,full])=>'<div><dt>'+esc(label)+'</dt><dd'+(full?' title="'+esc(full)+'"':'')+'>'+esc(value)+'</dd></div>').join('')+'</dl></section>').join('');
     el('train-data-context').textContent=deviceLabel()+' · '+(n17Mode()?'配方已指定任务':'选择需要用于训练的任务');
     el('train-resource-context').textContent=deviceLabel()+' · '+(n17Mode()?(n17FormalLocked()?'继承已提交预检的 GPU':'选择两张或四张 A100'):'选择训练 GPU');
-    el('train-parameter-context').textContent=n17Mode()?(n17FormalLocked()?'正式训练继承预检配方。':'可选采样间隔与硬件批量；其余为已登记配方。'):'设置训练预算与优化策略。';
+    el('train-parameter-context').textContent=n17Mode()?(n17FormalLocked()?'正式训练继承预检配方。':'可选采样间隔、已登记学习率和硬件批量。'):'设置训练预算与优化策略。';
     el('train-task-shortcuts-slot').hidden=n17Mode();
     el('train-native-attempt').closest('label').hidden=el('train-native-phase').value!=='preflight';
     el('train-setup-3').querySelector('.train-recommendation .train-actions').hidden=n17Mode()||isLibero();
@@ -847,8 +864,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
           el('train-n17-gradient-checkpointing').checked=p.gradient_checkpointing===true;
         }
         el('train-native-save').value=p.finetune.save_steps;
-        el('train-steps').value=p.finetune.max_steps;el('train-lr').value=p.finetune.learning_rate;
-        el('train-native-scheduler').value=p.training.lr_scheduler_type;
+        el('train-steps').value=p.finetune.max_steps;
+        if(!hadOptions||n17FormalLocked()){el('train-lr').value=p.finetune.learning_rate;el('train-native-scheduler').value=p.training.lr_scheduler_type;}
         el('train-native-warmup').value=String(p.finetune.warmup_ratio*100);
         el('train-native-wd').value=p.finetune.weight_decay;el('train-native-clip').value=p.training.max_grad_norm;
         if(!hadOptions)el('train-native-phase').value=options.training_reservations?.length?'formal':'preflight';
@@ -1956,6 +1973,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-form').oninput = event => {
       invalidatePlan();
       if(nativeMode()&&['train-native-llm','train-native-top','train-native-vision','train-native-dit','train-native-projector','train-native-vlln'].includes(event.target.id))el('train-fine-tuning').value='custom';
+      if(n17Mode()&&event.target.id==='train-n17-lr-choice')el('train-lr').value=el('train-n17-lr-choice').value;
       if(n17Mode()&&event.target.id==='train-native-phase')updateN17Controls({applyReservation:true});
       if(n17Mode()&&event.target.id==='train-microbatch')updateN17Controls({adjustAccum:true});
       if (Object.values(recommendedFields).includes(event.target.id)) {
