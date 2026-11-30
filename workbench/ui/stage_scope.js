@@ -39,7 +39,8 @@
         if(token!==generation)return;
         if(!response.ok)throw Error(data.error||"阶段索引读取失败");
         pending=false;
-        if(!data.available)return;
+        if(data.available===false)return;
+        if(data.available!==true)throw Error("阶段索引响应不完整");
         if(data.task_id!==next.task||data.device!==next.device)throw Error("阶段作用域不匹配");
         component=root.workbenchStageSelector.mount(body,data,kind,()=>{void preview();onChange();});
         host.hidden=false;void preview();onChange();

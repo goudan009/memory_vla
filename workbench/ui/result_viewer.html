@@ -3188,7 +3188,7 @@
       const table=$('episode-table');table.querySelectorAll('th')[3].textContent='任务进度 / 目标达成';
       for(const [i,cell] of [...table.querySelectorAll('[data-label="任务进度"]')].entries())cell.innerHTML=taskProgressInfo(eps[i]);
     }
-    if(r._task_progress||r.mean_cumulative_goal_progress!=null||r.mean_final_goal_progress!=null){
+    if(!r._stage_summary&&(r._task_progress||r.mean_cumulative_goal_progress!=null||r.mean_final_goal_progress!=null)){
       $('details').insertAdjacentHTML('beforeend',`<h2 class="block-title">目标状态</h2><div class="facts"><div class="fact"><label>平均累计目标达成率</label><strong>${progressPercent(r.mean_cumulative_goal_progress)}</strong></div><div class="fact"><label>平均最终目标达成率</label><strong>${progressPercent(r.mean_final_goal_progress)}</strong></div></div>`);
     }
     $('details').insertAdjacentHTML('beforeend',renderStageResults(r));

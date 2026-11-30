@@ -96,7 +96,9 @@ def evaluation_plan(registry, selection, source_episode_id=None):
                 missing.append(f"{o.occurrence_id}:goal_ref")
             if selection.language == "skill" and not o.skill_prompt:
                 missing.append(f"{o.occurrence_id}:skill_prompt")
-        units.append({"source_episode_id": source_episode_id,
+        units.append({"unit_id": f"ep{source_episode_id}-f{initial.start}-f{group[-1].end}",
+                      "execution": selection.execution,
+                      "source_episode_id": source_episode_id,
                       "start_frame": initial.start, "end_frame_exclusive": group[-1].end,
                       "state_ref": initial.state_ref, "missing": missing,
                       "stages": [{"stage_id": o.stage_id, "occurrence_id": o.occurrence_id,
