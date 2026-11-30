@@ -255,6 +255,12 @@ def load_runs(root: Path) -> list[dict]:
         # Include legacy/resumed runs without modifying their result files.
         # Missing Q is unknown, rather than a zero or an inferred task progress.
         valid = [episode for episode in result["_episodes"] if episode.get("valid")]
+        # Normalize display only; never rewrite legacy results or infer missing goal values.
+        if result["_episodes"]:
+            for key in ("task_progress", "cumulative_goal_progress", "final_goal_progress"):
+                values = [e[key] for e in valid if e.get(key) is not None]
+                result["mean_" + key] = sum(values) / len(values) if values else None
+                result[key + "_episodes"] = len(values)
         q_scores = [episode["q_score"] for episode in valid if episode.get("q_score") is not None]
         result["q_score_episodes"] = len(q_scores)
         result["missing_q_score_episodes"] = len(valid) - len(q_scores)
