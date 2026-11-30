@@ -1,0 +1,370 @@
+{
+  "schema": "b1k2026-evaluation-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train001",
+  "checkpoint_id": "b1k2026__v0__v00__train001__step002000",
+  "checkpoint_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/checkpoint",
+  "checkpoint_sha256": "a99f2ecdb10e433f1aee13dd6262dd7e937d5670659d01be357c12c28f10b542",
+  "task_id": 40,
+  "task": "make_microwave_popcorn",
+  "protocol": "b1k2026_websocket",
+  "training_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "evaluation_data": {
+    "benchmark": "b1k2026",
+    "protocol": "public_test",
+    "assets_root": "/nvme3/datasets/b1k2026-assets/data",
+    "task_id": 40,
+    "task": "make_microwave_popcorn",
+    "instance_index": 0,
+    "behavior_source_revision": "a8247a8cc1633fe1ca0cc66aa07243d46c64f155",
+    "asset_versions": {
+      "behavior-1k-assets": "3.9.0",
+      "omnigibson-robot-assets": "3.8.2"
+    },
+    "sha256": "f633d641543d45209b388fb6ae22c010ccf138129084b9c7b84554baa2c49a07"
+  },
+  "instance": 0,
+  "attempt": 1,
+  "seed": 0,
+  "workbench_job_id": "90aaff8721b3",
+  "state": "complete",
+  "metrics": [
+    {
+      "instance_id": 301,
+      "rollout_id": 0,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 3.924285949382977,
+        "left": 20.79005636626971,
+        "right": 27.541836660026092
+      },
+      "normalized_agent_distance": {
+        "base": 2.1922969199919535,
+        "left": 0.13594479736887377,
+        "right": 0.3154655264008006
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 1,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 4.23643176479348,
+        "left": 22.69148771691107,
+        "right": 30.231103471167444
+      },
+      "normalized_agent_distance": {
+        "base": 2.0307656248582098,
+        "left": 0.1245533142321766,
+        "right": 0.2874026748076382
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 2,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 3.7666892902049085,
+        "left": 20.3219359376817,
+        "right": 32.52184379305618
+      },
+      "normalized_agent_distance": {
+        "base": 2.2840216798269504,
+        "left": 0.13907631677744675,
+        "right": 0.26715889957798467
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 3,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 3.04321950991762,
+        "left": 19.399307738807693,
+        "right": 21.183430641394807
+      },
+      "normalized_agent_distance": {
+        "base": 2.8270060611674013,
+        "left": 0.14569076577645487,
+        "right": 0.41015547231625893
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 4,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 3.423191234714807,
+        "left": 20.164974928251468,
+        "right": 22.99319643132185
+      },
+      "normalized_agent_distance": {
+        "base": 2.5132104548394447,
+        "left": 0.14015886506460795,
+        "right": 0.3778726470654741
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 0,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.7985526313870395,
+        "left": 18.933866491599474,
+        "right": 27.71379152870213
+      },
+      "normalized_agent_distance": {
+        "base": 3.074160515514771,
+        "left": 0.14927220498010615,
+        "right": 0.3135081676212238
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 1,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.1505125098184408,
+        "left": 19.857311756004492,
+        "right": 22.551779948656076
+      },
+      "normalized_agent_distance": {
+        "base": 4.000534737985008,
+        "left": 0.14233044405647596,
+        "right": 0.38526892421712244
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 2,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.302279512947351,
+        "left": 15.568077699076639,
+        "right": 19.825898455711467
+      },
+      "normalized_agent_distance": {
+        "base": 3.736818206311659,
+        "left": 0.1815445718238952,
+        "right": 0.43823991227479564
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 3,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 1.8449972757769046,
+        "left": 19.14051072521397,
+        "right": 25.77442265766149
+      },
+      "normalized_agent_distance": {
+        "base": 4.662987914915648,
+        "left": 0.14766063667657983,
+        "right": 0.33709775444445617
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 4,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.6851698999961826,
+        "left": 13.756171359367727,
+        "right": 27.688080880965572
+      },
+      "normalized_agent_distance": {
+        "base": 3.203968583147096,
+        "left": 0.20545687649313382,
+        "right": 0.31379928559703785
+      },
+      "task_progress": null,
+      "current_task_progress": null,
+      "task_progress_definition": null,
+      "task_conditions": null,
+      "duration_s": null,
+      "termination_reason": null,
+      "evaluation_protocol": null,
+      "progress_timeline": null
+    }
+  ],
+  "artifacts": [
+    "env01/json/make_microwave_popcorn_301_0.json",
+    "env01/json/make_microwave_popcorn_301_1.json",
+    "env01/json/make_microwave_popcorn_301_2.json",
+    "env01/json/make_microwave_popcorn_301_3.json",
+    "env01/json/make_microwave_popcorn_301_4.json",
+    "env01/videos/make_microwave_popcorn_301_0.mp4",
+    "env01/videos/make_microwave_popcorn_301_1.mp4",
+    "env01/videos/make_microwave_popcorn_301_2.mp4",
+    "env01/videos/make_microwave_popcorn_301_3.mp4",
+    "env01/videos/make_microwave_popcorn_301_4.mp4",
+    "env02/json/make_microwave_popcorn_302_0.json",
+    "env02/json/make_microwave_popcorn_302_1.json",
+    "env02/json/make_microwave_popcorn_302_2.json",
+    "env02/json/make_microwave_popcorn_302_3.json",
+    "env02/json/make_microwave_popcorn_302_4.json",
+    "env02/videos/make_microwave_popcorn_302_0.mp4",
+    "env02/videos/make_microwave_popcorn_302_1.mp4",
+    "env02/videos/make_microwave_popcorn_302_2.mp4",
+    "env02/videos/make_microwave_popcorn_302_3.mp4",
+    "env02/videos/make_microwave_popcorn_302_4.mp4"
+  ],
+  "resume_history": [],
+  "native_episode_keys": [
+    "env01/json/make_microwave_popcorn_301_0.json",
+    "env01/json/make_microwave_popcorn_301_1.json",
+    "env01/json/make_microwave_popcorn_301_2.json",
+    "env01/json/make_microwave_popcorn_301_3.json",
+    "env01/json/make_microwave_popcorn_301_4.json",
+    "env02/json/make_microwave_popcorn_302_0.json",
+    "env02/json/make_microwave_popcorn_302_1.json",
+    "env02/json/make_microwave_popcorn_302_2.json",
+    "env02/json/make_microwave_popcorn_302_3.json",
+    "env02/json/make_microwave_popcorn_302_4.json"
+  ],
+  "returncode": 0,
+  "completed_at": "2026-11-30 11:17:15"
+}

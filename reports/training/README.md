@@ -9,6 +9,9 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state。�
 
 | 设备 / run / arm | 归档状态 | optimizer step / 当前停止目标 | 首100 Loss | 末100 Loss | 原始记录数 |
 | --- | --- | --- | --- | --- | --- |
+| [a100/b1k2026__v0__v00__train001/baseline](runs/a100/b1k2026__v0__v00__train001/baseline/training_report.md) | complete | 6000 / 6000 | 未记录 | 未记录 | 6000 |
+| [a100/b1k2026__v0__v00__train002/baseline](runs/a100/b1k2026__v0__v00__train002/baseline/training_report.md) | complete | 6000 / 6000 | 未记录 | 未记录 | 6000 |
+| [a100/b1k2026__v0__v00__train003/baseline](runs/a100/b1k2026__v0__v00__train003/baseline/training_report.md) | failed | 2000 / 6000 | 未记录 | 未记录 | 2000 |
 | [a100/v1__test01__exp13__run001/memory_v1](runs/a100/v1__test01__exp13__run001/memory_v1/training_report.md) | completed | 16000 / 16000 | 0.018298337 | 0.010263368 | 16000 |
 | [a100/v2.1__test01__exp14__run001/baseline](runs/a100/v2.1__test01__exp14__run001/baseline/training_report.md) | completed | 6000 / 6000 | 0.080086173 | 0.014469525 | 6000 |
 | [a100/v2_1__test02__exp01__run001/baseline](runs/a100/v2_1__test02__exp01__run001/baseline/training_report.md) | completed | 3000 / 3000 | 0.014303987 | 0.011696154 | 3000 |
@@ -67,6 +70,317 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state。�
 | [evaluation/V_1/baseline_ex1/task0_eval03/results.json](evaluations/eadd60eed01eead0/results.json) | V_1_baseline_task0_34_40_train02 | /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-020000 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 43.333333 |
 | [evaluation/V_0/baseline/groot_task22_1/results.json](evaluations/fa1d752da59738bb/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 20.666667 |
 | [evaluation/V_0/baseline/groot_task34_1/results.json](evaluations/fa77092b6350fd5b/results.json) | 未记录 | 未记录 | complete / 未记录 | 未记录 | 10 / 10 | 0 / 10 | 30 |
+
+## b1k2026__v0__v00__train001 / baseline / a100
+
+证据：[清单](runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-ec023d01060a/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-ec023d01060a/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train001/baseline/latest.json)。
+
+原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c`；源码 digest：`100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c`。
+
+身份字段（直接沿用工作台，不补猜历史编号）：{"model_version": null, "test_id": null, "experiment_id": null, "training_id": null, "run": "b1k2026__v0__v00__train001"}
+
+初始权重 / 恢复：{"initialization": "independent generic base; optimizer/scheduler reset", "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026", "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"}
+
+原始指标：已归档；step 范围 1–6000；重复 step 0；非递增转换 0；范围内缺步 0；不完整尾行 0。
+
+预算记录：当前停止目标 6000；原始配置 steps 未记录。终态 completed 只描述本次工作台目标。
+
+### 实际记录配方
+
+字段来源：["job.json", "effective_config.yaml"]
+
+| 参数 | 值 |
+| --- | --- |
+| accept_preflight | b1k2026__v0__v00__train001__preflight001 |
+| base_checkpoint | /nvme3/models/GR00T-N1.7-3B-b1k2026 |
+| base_sha256 | 6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d |
+| benchmark | b1k2026 |
+| data_manifest | /nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json |
+| dataloader_num_workers | 0 |
+| decode_only_used_frames | True |
+| effective_batch | 64 |
+| engineering_only | False |
+| episode_sampling_rate | 0.1 |
+| finetune | {"dataloader_num_workers": 0, "episode_sampling_rate": 0.1, "global_batch_size": 16, "gradient_accumulation_steps": 4, "learning_rate": 0.0001, "max_steps": 6000, "num_shards_per_epoch": 100000, "save_steps": 2000, "shard_size": 1024, "state_dropout_prob": 0.2, "tune_diffusion_model": true, "tune_llm": false, "tune_projector": true, "tune_visual": false, "warmup_ratio": 0.05, "weight_decay": 1e-05} |
+| formal_training_number | 1 |
+| global_batch_size | 16 |
+| gpus | [0, 1] |
+| gradient_accumulation_steps | 4 |
+| gradient_checkpointing | True |
+| initiator | agent |
+| learning_rate | 0.0001 |
+| max_steps | 6000 |
+| microbatch | 8 |
+| minimum_free_mib | 44000 |
+| notes | V0_0 / N1.7：Task40首个两A100正式基线，Batch64，6000步 |
+| num_shards_per_epoch | 100000 |
+| preflight_only | False |
+| run_id | b1k2026__v0__v00__train001 |
+| save_steps | 2000 |
+| seed | 42 |
+| shard_size | 1024 |
+| state_dropout_prob | 0.2 |
+| supersedes_run | v0_0__test04__exp01__run002 |
+| training | {"bf16": true, "eval_strategy": "no", "fp16": false, "logging_steps": 10, "lr_scheduler_type": "cosine", "max_grad_norm": 1.0, "optim": "adamw_torch_fused", "save_only_model": false, "save_total_limit": 5, "tf32": true, "use_ddp": true} |
+| training.bf16 | True |
+| training.eval_strategy | no |
+| training.fp16 | False |
+| training.logging_steps | 10 |
+| training.lr_scheduler_type | cosine |
+| training.max_grad_norm | 1 |
+| training.optim | adamw_torch_fused |
+| training.save_only_model | False |
+| training.save_total_limit | 5 |
+| training.tf32 | True |
+| training.use_ddp | True |
+| tune_diffusion_model | True |
+| tune_llm | False |
+| tune_projector | True |
+| tune_visual | False |
+| version | V_0_0 |
+| video_backend | torchcodec |
+| warmup_ratio | 0.05 |
+| weight_decay | 1e-05 |
+
+### 指标覆盖
+
+| 字段 | 有限记录 | 零值记录 | 缺失或非有限 | 均值 | 最小 / 最大 |
+| --- | --- | --- | --- | --- | --- |
+| cuda_peak_bytes | 6000 | 0 | 0 | 4.341731e+10 | 38527932928 / 43418125312 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.bias | 6000 | 0 | 0 | 0.0011012111 | 0.00022542458 / 0.0045935665 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight | 6000 | 0 | 0 | 0.010253643 | 0.0037103915 / 0.034656323 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_2.bias | 6000 | 0 | 0 | 0.0030228726 | 0.0006489628 / 0.012478902 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_2.weight | 6000 | 0 | 0 | 0.013988057 | 0.0040490828 / 0.051839933 |
+| lr | 6000 | 1 | 0 | 5e-05 | 0 / 0.0001 |
+| samples_per_second | 6000 | 0 | 0 | 45.229612 | 0.99433255 / 51.699771 |
+| step_seconds | 6000 | 0 | 0 | 4.1649967 | 1.2335393 / 64.524171 |
+
+### 按原始 epoch 字段汇总
+
+| epoch 原值 | 记录数 | 有限 Loss 均值 |
+| --- | --- | --- |
+| unrecorded | 6000 | 未记录 |
+
+### 工作台列出的 checkpoint
+
+仅列元数据；权重与 optimizer tensor 留在训练设备。完整性标记见事件清单中的原始文件。
+
+| optimizer step | 原始路径 |
+| --- | --- |
+| 6000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint |
+| 4000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step004000/checkpoint |
+| 2000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/checkpoint |
+
+### 闭环评估
+
+尚未归档已结束且明确绑定本 run / checkpoint 的评估。
+
+## b1k2026__v0__v00__train002 / baseline / a100
+
+证据：[清单](runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-13ecea23d4b5/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-13ecea23d4b5/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train002/baseline/latest.json)。
+
+原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5`；源码 digest：`1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5`。
+
+身份字段（直接沿用工作台，不补猜历史编号）：{"model_version": null, "test_id": null, "experiment_id": null, "training_id": null, "run": "b1k2026__v0__v00__train002"}
+
+初始权重 / 恢复：{"initialization": "independent generic base; optimizer/scheduler reset", "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026", "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"}
+
+原始指标：已归档；step 范围 1–6000；重复 step 0；非递增转换 0；范围内缺步 0；不完整尾行 0。
+
+预算记录：当前停止目标 6000；原始配置 steps 未记录。终态 completed 只描述本次工作台目标。
+
+### 实际记录配方
+
+字段来源：["job.json", "effective_config.yaml"]
+
+| 参数 | 值 |
+| --- | --- |
+| accept_preflight | b1k2026__v0__v00__train002__preflight001 |
+| base_checkpoint | /nvme3/models/GR00T-N1.7-3B-b1k2026 |
+| base_sha256 | 6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d |
+| benchmark | b1k2026 |
+| data_manifest | /nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json |
+| dataloader_num_workers | 0 |
+| decode_only_used_frames | True |
+| effective_batch | 64 |
+| engineering_only | False |
+| episode_sampling_rate | 0.1 |
+| finetune | {"dataloader_num_workers": 0, "episode_sampling_rate": 0.1, "global_batch_size": 16, "gradient_accumulation_steps": 4, "learning_rate": 1e-05, "max_steps": 6000, "num_shards_per_epoch": 100000, "save_steps": 2000, "shard_size": 1024, "state_dropout_prob": 0.2, "tune_diffusion_model": true, "tune_llm": false, "tune_projector": true, "tune_visual": false, "warmup_ratio": 0.05, "weight_decay": 1e-05} |
+| formal_training_number | 2 |
+| global_batch_size | 16 |
+| gpus | [0, 1, 2, 3] |
+| gradient_accumulation_steps | 4 |
+| gradient_checkpointing | True |
+| initiator | agent |
+| learning_rate | 1e-05 |
+| max_steps | 6000 |
+| microbatch | 4 |
+| minimum_free_mib | 44000 |
+| notes | V0_0 / N1.7：Task40低学习率1e-5重训对照，四A100 Batch64，6000步 |
+| num_shards_per_epoch | 100000 |
+| preflight_only | False |
+| run_id | b1k2026__v0__v00__train002 |
+| save_steps | 2000 |
+| seed | 42 |
+| shard_size | 1024 |
+| state_dropout_prob | 0.2 |
+| training | {"bf16": true, "eval_strategy": "no", "fp16": false, "logging_steps": 10, "lr_scheduler_type": "cosine", "max_grad_norm": 1.0, "optim": "adamw_torch_fused", "save_only_model": false, "save_total_limit": 5, "tf32": true, "use_ddp": true} |
+| training.bf16 | True |
+| training.eval_strategy | no |
+| training.fp16 | False |
+| training.logging_steps | 10 |
+| training.lr_scheduler_type | cosine |
+| training.max_grad_norm | 1 |
+| training.optim | adamw_torch_fused |
+| training.save_only_model | False |
+| training.save_total_limit | 5 |
+| training.tf32 | True |
+| training.use_ddp | True |
+| tune_diffusion_model | True |
+| tune_llm | False |
+| tune_projector | True |
+| tune_visual | False |
+| version | V_0_0 |
+| video_backend | torchcodec |
+| warmup_ratio | 0.05 |
+| weight_decay | 1e-05 |
+
+### 指标覆盖
+
+| 字段 | 有限记录 | 零值记录 | 缺失或非有限 | 均值 | 最小 / 最大 |
+| --- | --- | --- | --- | --- | --- |
+| cuda_peak_bytes | 6000 | 0 | 0 | 4.2352796e+10 | 38527736320 / 42353433600 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.bias | 6000 | 0 | 0 | 0.0022103728 | 0.00043939421 / 0.0053434772 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight | 6000 | 0 | 0 | 0.021971541 | 0.0059792539 / 0.04467402 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_2.bias | 6000 | 0 | 0 | 0.0073189093 | 0.0014245819 / 0.013148348 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_2.weight | 6000 | 0 | 0 | 0.039179419 | 0.0092146732 / 0.077058084 |
+| lr | 6000 | 1 | 0 | 5e-06 | 0 / 1e-05 |
+| samples_per_second | 6000 | 0 | 0 | 36.690675 | 0.98286522 / 53.689111 |
+| step_seconds | 6000 | 0 | 0 | 4.4100433 | 1.191776 / 65.002144 |
+
+### 按原始 epoch 字段汇总
+
+| epoch 原值 | 记录数 | 有限 Loss 均值 |
+| --- | --- | --- |
+| unrecorded | 6000 | 未记录 |
+
+### 工作台列出的 checkpoint
+
+仅列元数据；权重与 optimizer tensor 留在训练设备。完整性标记见事件清单中的原始文件。
+
+| optimizer step | 原始路径 |
+| --- | --- |
+| 6000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint |
+| 4000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/checkpoint |
+| 2000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/checkpoint |
+
+### 闭环评估
+
+尚未归档已结束且明确绑定本 run / checkpoint 的评估。
+
+## b1k2026__v0__v00__train003 / baseline / a100
+
+证据：[清单](runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-a06e0550c1de/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-a06e0550c1de/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train003/baseline/latest.json)。
+
+原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d`；源码 digest：`0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d`。
+
+身份字段（直接沿用工作台，不补猜历史编号）：{"model_version": null, "test_id": null, "experiment_id": null, "training_id": null, "run": "b1k2026__v0__v00__train003"}
+
+初始权重 / 恢复：{"initialization": "independent generic base; optimizer/scheduler reset", "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026", "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"}
+
+原始指标：已归档；step 范围 1–2000；重复 step 0；非递增转换 0；范围内缺步 0；不完整尾行 0。
+
+预算记录：当前停止目标 6000；原始配置 steps 未记录。终态 completed 只描述本次工作台目标。
+
+### 实际记录配方
+
+字段来源：["job.json", "effective_config.yaml"]
+
+| 参数 | 值 |
+| --- | --- |
+| accept_preflight | b1k2026__v0__v00__train003__preflight001 |
+| base_checkpoint | /nvme3/models/GR00T-N1.7-3B-b1k2026 |
+| base_sha256 | 6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d |
+| benchmark | b1k2026 |
+| cleanup_preflight | True |
+| data_manifest | /nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json |
+| dataloader_num_workers | 0 |
+| decode_only_used_frames | True |
+| depends_on | ["b1k2026__v0__v00__train002"] |
+| effective_batch | 64 |
+| engineering_only | False |
+| enqueue | True |
+| episode_sampling_rate | 0.1 |
+| finetune | {"dataloader_num_workers": 0, "episode_sampling_rate": 0.1, "global_batch_size": 16, "gradient_accumulation_steps": 4, "learning_rate": 3e-05, "max_steps": 6000, "num_shards_per_epoch": 100000, "save_steps": 2000, "shard_size": 1024, "state_dropout_prob": 0.2, "tune_diffusion_model": true, "tune_llm": false, "tune_projector": true, "tune_visual": false, "warmup_ratio": 0.05, "weight_decay": 1e-05} |
+| formal_training_number | 3 |
+| global_batch_size | 16 |
+| gpus | [0, 1, 2, 3] |
+| gradient_accumulation_steps | 4 |
+| gradient_checkpointing | True |
+| initiator | agent |
+| learning_rate | 3e-05 |
+| max_steps | 6000 |
+| microbatch | 4 |
+| minimum_free_mib | 44000 |
+| notes | V0_0 / N1.7：Task40学习率3e-5独立对照，四A100 Batch64，6000步 |
+| num_shards_per_epoch | 100000 |
+| preflight_only | False |
+| run_id | b1k2026__v0__v00__train003 |
+| save_steps | 2000 |
+| seed | 42 |
+| shard_size | 1024 |
+| state_dropout_prob | 0.2 |
+| training | {"bf16": true, "eval_strategy": "no", "fp16": false, "logging_steps": 10, "lr_scheduler_type": "cosine", "max_grad_norm": 1.0, "optim": "adamw_torch_fused", "save_only_model": false, "save_total_limit": 5, "tf32": true, "use_ddp": true} |
+| training.bf16 | True |
+| training.eval_strategy | no |
+| training.fp16 | False |
+| training.logging_steps | 10 |
+| training.lr_scheduler_type | cosine |
+| training.max_grad_norm | 1 |
+| training.optim | adamw_torch_fused |
+| training.save_only_model | False |
+| training.save_total_limit | 5 |
+| training.tf32 | True |
+| training.use_ddp | True |
+| tune_diffusion_model | True |
+| tune_llm | False |
+| tune_projector | True |
+| tune_visual | False |
+| version | V_0_0 |
+| video_backend | torchcodec |
+| warmup_ratio | 0.05 |
+| weight_decay | 1e-05 |
+
+### 指标覆盖
+
+| 字段 | 有限记录 | 零值记录 | 缺失或非有限 | 均值 | 最小 / 最大 |
+| --- | --- | --- | --- | --- | --- |
+| cuda_peak_bytes | 2000 | 0 | 0 | 4.2348497e+10 | 38527736320 / 42350408704 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.bias | 2000 | 0 | 0 | 0.0019970567 | 0.00046249593 / 0.0041632955 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight | 2000 | 0 | 0 | 0.018464969 | 0.0071212081 / 0.046854418 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_2.bias | 2000 | 0 | 0 | 0.0065815234 | 0.0014421562 / 0.011111205 |
+| gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_2.weight | 2000 | 0 | 0 | 0.032053296 | 0.010176715 / 0.079247057 |
+| lr | 2000 | 0 | 0 | 2.5970619e-05 | 1e-07 / 3e-05 |
+| samples_per_second | 2000 | 0 | 0 | 48.289379 | 0.92227973 / 54.262487 |
+| step_seconds | 2000 | 0 | 0 | 4.006755 | 1.1801023 / 69.693668 |
+
+### 按原始 epoch 字段汇总
+
+| epoch 原值 | 记录数 | 有限 Loss 均值 |
+| --- | --- | --- |
+| unrecorded | 2000 | 未记录 |
+
+### 工作台列出的 checkpoint
+
+仅列元数据；权重与 optimizer tensor 留在训练设备。完整性标记见事件清单中的原始文件。
+
+| optimizer step | 原始路径 |
+| --- | --- |
+| 2000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003/step002000/checkpoint |
+
+### 闭环评估
+
+尚未归档已结束且明确绑定本 run / checkpoint 的评估。
 
 ## v1__test01__exp13__run001 / memory_v1 / a100
 

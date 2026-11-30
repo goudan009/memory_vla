@@ -1,0 +1,25 @@
+{
+  "task": "make_microwave_popcorn",
+  "instance_id": 302,
+  "rollout_id": 1,
+  "steps": 4857,
+  "success": false,
+  "agent_distance": {
+    "base": 2.1505125098184408,
+    "left": 19.857311756004492,
+    "right": 22.551779948656076
+  },
+  "normalized_agent_distance": {
+    "base": 4.000534737985008,
+    "left": 0.14233044405647596,
+    "right": 0.38526892421712244
+  },
+  "q_score": {
+    "final": 0.0
+  },
+  "time": {
+    "simulator_steps": 4857,
+    "simulator_time": 161.9,
+    "normalized_time": 0.6666203417747582
+  }
+}
