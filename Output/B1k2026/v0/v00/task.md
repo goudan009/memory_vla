@@ -1,5 +1,9 @@
 # B1K2026 / V0 / V00
 
+## Task40 stage local acceptance (2026-11-30, plan v043)
+
+User requests all acceptance in docs/workbench/b1k2026-stages/13-ready-for-local-run.md. After target-device stage audit, use a newly allocated engineering identity for only the last actual Task40 stage, stride1 and original task language, generic V0_0 initialization, unchanged 180/20 split and two-A100 Batch64 recipe (2×micro8×accum4). Execute4 optimizer steps with complete pause2/resume and final held-out validation. Formal6000-step training is preview-only, not authorized to start. Preserve independent v042 work and every existing/frozen job; physical tolerance parameters require measured calibration and user approval. Detailed acceptance plan: docs/workbench/b1k2026-stages/workflow/plan-v004.json.
+
 ## Train005 stride and continuation framework (2026-11-30, plan v036)
 
 The user's full Train005 task supersedes earlier Epoch presentation restrictions: expose raw frames, effective anchors, consumed decisions, sample-equivalent epochs and actual shard cycles separately. Add observation_stride1(default)/2/4/8 before native shard generation; Train005 uses8 phase0, preserving continuous16-action supervision and fixed held-out validation. Implement completed-run additive training that retains optimizer/RNG/cursor with explicit phase LR/scheduler and independent lineage; prepare Train0016000→15000 only, with no formal continuation launch or default LR choice. The latest user instruction supersedes v035 automatic launch: finish implementation, CPU sampling audit and shared Workbench regressions, then pause. No GPU preflight, strict-resume training, formal launch, enqueue or automatic dispatch until renewed explicit authorization. Preserve all other jobs, historical results and native archival. Details: train005/task.md and workflow/plan-v036.json.
