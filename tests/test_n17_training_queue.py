@@ -110,10 +110,16 @@ def test_archived_receipt_cannot_hide_changed_training_execution(tmp_path):
         accepted_preflight(plan,tmp_path/'training')
 
 
-@pytest.mark.parametrize('matching,number',[(True,2),(False,2),(True,4)])
-def test_formal_prepare_defers_only_exact_submitted_automatic_preflight(tmp_path,matching,number):
+@pytest.mark.parametrize('matching,number,world_size',[(True,2,2),(False,2,2),(True,4,2),(True,2,1)])
+def test_formal_prepare_defers_only_exact_submitted_automatic_preflight(tmp_path,matching,number,world_size):
     request=json.loads((ROOT/'configs/b1k2026_task40_two_gpu.example.json').read_text())
     for key in ('device','agent_plan'):request.pop(key)
+    if world_size == 1:
+        request.update(gpus=[0], microbatch=64, effective_batch=64, observation_stride=8,
+            sampling_phase=0, gradient_checkpointing=True, data_preparation_workers=2,
+            data_prefetch_shards=2, video_decode_threads=1)
+        request['finetune'].update(global_batch_size=64, gradient_accumulation_steps=1, learning_rate=1e-4)
+        request['training']['use_ddp'] = False
     base=tmp_path/'base';base.mkdir()
     manifest=tmp_path/'data.json'
     native.atomic(manifest,dict(benchmark='b1k2026',schema='native-v3-split-v1',upstream_revision='revision',

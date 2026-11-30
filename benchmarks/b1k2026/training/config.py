@@ -36,6 +36,17 @@ def validate_four_gpu(request, *, stage_preflight=False):
         raise ValueError('first formal training must complete the approved 6000-step budget')
 
 
+def validate_single_gpu(request):
+    """User-approved Stride8 Batch64 recipe; retain the strict resume gate."""
+    if (request.get('observation_stride') != 8 or request.get('sampling_phase') != 0
+            or request.get('microbatch') != 64 or request.get('gradient_checkpointing') is not True
+            or request.get('data_preparation_workers') != 2 or request.get('data_prefetch_shards') != 2
+            or request.get('video_decode_threads') != 1
+            or request.get('finetune', {}).get('learning_rate') != 1e-4):
+        raise ValueError('single-A100 formal recipe requires approved Stride8 micro64 GC and pipeline2/2/1')
+    validate_two_gpu(request, world_size=1)
+
+
 def validate_two_gpu(request, *, world_size=2, stage_preflight=False):
     """Batch64 baseline/control; optionally place it on four A100 ranks."""
     ft, training = request['finetune'], request.get('training', {})
@@ -59,7 +70,7 @@ def validate_two_gpu(request, *, world_size=2, stage_preflight=False):
         raise ValueError('two-A100 formal recipe requires 6000 optimizer steps')
     native = dict(optim='adamw_torch_fused', lr_scheduler_type='cosine', max_grad_norm=1.0,
                   bf16=True, tf32=True, fp16=False, logging_steps=10,
-                  save_total_limit=5, save_only_model=False, eval_strategy='no', use_ddp=True)
+                  save_total_limit=5, save_only_model=False, eval_strategy='no', use_ddp=world_size > 1)
     scheduler = training.get('lr_scheduler_type')
     if scheduler == 'constant_with_warmup' and ft['learning_rate'] == 1e-5:
         native['lr_scheduler_type'] = scheduler

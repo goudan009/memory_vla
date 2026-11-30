@@ -325,10 +325,13 @@ class V12TrainingManager:
         stage_preflight_requested = (isinstance(request.get('stage_selection'), dict)
                                     and request['engineering_only'] is True and preflight is True)
         if distributed or formal:
-            if (not self.device or self.device_id != 'a100' or len(gpus) not in (2,4) or len(set(gpus)) != len(gpus)
+            if (not self.device or self.device_id != 'a100' or len(gpus) not in (1,2,4) or len(set(gpus)) != len(gpus)
                     or any(type(g) is not int or g < 0 for g in gpus)):
-                raise ValueError('N1.7 distributed training requires two or four distinct configured A100 GPUs')
-            if len(gpus) == 2:
+                raise ValueError('N1.7 training requires one, two or four distinct configured A100 GPUs')
+            if len(gpus) == 1:
+                from benchmarks.b1k2026.training.config import validate_single_gpu
+                validate_single_gpu(request)
+            elif len(gpus) == 2:
                 from benchmarks.b1k2026.training.config import validate_two_gpu
                 validate_two_gpu(request, stage_preflight=stage_preflight_requested)
             else:
@@ -411,7 +414,7 @@ class V12TrainingManager:
             raise ValueError('data preparation source revision mismatch')
         if not manifest['views']['train']['tasks'] or not set(manifest['views']['train']['tasks']) <= {0,40}:
             raise ValueError('only scoped Task0/40 engineering data supported')
-        if distributed and (manifest['views']['train']['tasks'] != [40] or
+        if (distributed or formal) and (manifest['views']['train']['tasks'] != [40] or
                 len(manifest['views']['train']['episodes']) != 180 or len(manifest['views']['validation']['episodes']) != 20):
             raise ValueError('distributed recipe is restricted to Task40 180/20')
         subprocess.check_call([str(self.python), '-c',
