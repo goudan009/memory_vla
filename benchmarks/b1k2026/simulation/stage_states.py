@@ -47,36 +47,59 @@ def compare_state(expected, actual, *, atol):
     import torch
     if not math.isfinite(atol) or atol < 0:
         raise ValueError('explicit finite nonnegative state tolerance required')
-    errors = []
+    errors, details = [], []
+    max_abs_error = 0.
+    def mismatch(path, reason, a, b, absolute_error=None):
+        errors.append(path+': '+reason)
+        def value(v):
+            if v is None or type(v) in (str, int, bool):
+                return v
+            if type(v) is float:
+                return v if math.isfinite(v) else repr(v)
+            if isinstance(v, torch.Tensor):
+                return dict(type='tensor', dtype=str(v.dtype), shape=list(v.shape))
+            return dict(type=type(v).__name__)
+        row=dict(path=path, reason=reason, expected=value(a), actual=value(b))
+        if absolute_error is not None:
+            row['absolute_error']=absolute_error
+        details.append(row)
     def compare(a, b, path):
+        nonlocal max_abs_error
         if isinstance(a, torch.Tensor):
             if (not isinstance(b, torch.Tensor) or a.dtype != b.dtype or a.shape != b.shape
                     or not torch.isfinite(a).all() or not torch.isfinite(b).all()):
-                errors.append(path+': tensor schema/nonfinite')
+                mismatch(path,'tensor schema/nonfinite',a,b)
             elif a.is_floating_point():
+                error=float((a.cpu()-b.cpu()).abs().max()) if a.numel() else 0.
+                max_abs_error=max(max_abs_error,error)
                 if not torch.allclose(a.cpu(), b.cpu(), atol=atol, rtol=0):
-                    errors.append(path+': numerical drift')
+                    mismatch(path,'numerical drift',a,b,error)
             elif not torch.equal(a.cpu(), b.cpu()):
-                errors.append(path+': discrete state changed')
+                mismatch(path,'discrete state changed',a,b)
         elif isinstance(a, dict):
             if not isinstance(b, dict) or set(a) != set(b):
-                errors.append(path+': state keys changed')
+                mismatch(path,'state keys changed',a,b)
             else:
                 for key in a:
                     compare(a[key], b[key], path+'/'+str(key))
         elif isinstance(a, (list, tuple)):
             if type(a) != type(b) or len(a) != len(b):
-                errors.append(path+': sequence schema changed')
+                mismatch(path,'sequence schema changed',a,b)
             else:
                 for index, (x, y) in enumerate(zip(a, b)):
                     compare(x, y, path+'/'+str(index))
         elif type(a) is float and type(b) is float:
-            if not math.isfinite(a) or not math.isfinite(b) or abs(a-b) > atol:
-                errors.append(path+': scalar drift')
+            finite=math.isfinite(a) and math.isfinite(b)
+            error=abs(a-b) if finite else None
+            if finite:
+                max_abs_error=max(max_abs_error,error)
+            if not finite or error > atol:
+                mismatch(path,'scalar drift',a,b,error)
         elif type(a) != type(b) or a != b:
-            errors.append(path+': value changed')
+            mismatch(path,'value changed',a,b)
     compare(expected, actual, 'state')
-    return dict(passed=not errors, differences=errors)
+    return dict(passed=not errors, differences=errors, details=details,
+                max_abs_error=max_abs_error)
 
 
 class NativeStateStore:

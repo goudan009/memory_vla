@@ -64,6 +64,12 @@ class OfficialSceneStore:
         if type(propagation_steps) is not int or propagation_steps<1:
             raise ValueError('positive propagation budget required')
         expected=state_fields(json.loads(path.read_text()),self.robot.name)
+        # env.reset loads the initial scene's empty particles but leaves the
+        # native macro-particle allocator at its previous next ID. Use its
+        # public reset lifecycle before scene.restore recreates the particles;
+        # the complete saved registry must still pass exact discrete readback.
+        for system in tuple(self.env.scene.active_systems.values()):
+            system.reset()
         self.sim.restore([str(path)])
         restore_bindings(self.env.scene,self.env.task,entry['bindings'])
         if self.env.robots[0][0] is not self.robot:
