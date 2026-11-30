@@ -770,7 +770,9 @@
 #page-training #train-config #train-wizard-message-slot #train-message{position:static;box-shadow:none}
 #page-training #train-config #train-development-slot:not(:has(#bench-code-checks:not([hidden]))){padding:0}
 @container(max-width:860px){
- #page-training #train-monitor #train-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+ #page-training #train-monitor #train-metrics{grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));gap:12px}
+ #page-training #train-monitor #train-metrics>.metric strong{font-size:clamp(15px,2.65cqi,20px);letter-spacing:-.35px}
+ #page-training #train-monitor #train-metrics>.metric small{font-size:10px;line-height:1.5}
  #page-training #train-monitor .detail-heading{flex-wrap:wrap}
  #page-training #train-monitor #train-header-actions{justify-content:flex-start;margin-left:0;flex-wrap:wrap}
 }
@@ -788,6 +790,7 @@
  #page-training #train-config .train-form-body{grid-template-columns:minmax(0,1fr)}
  #page-training #train-config #train-review-details{position:static}
 }
+@media(max-width:600px){#page-training #train-monitor #train-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}}
 </style>
 
 <p id="train-device-hint" class="train-hint" hidden></p>
