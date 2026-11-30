@@ -34,3 +34,5 @@ Code deployed through existing training sync, autosync disabled. After checking 
 | C | 2 | 32 | 1 | 64 | Not executed; conditional on B evidence |
 
 Pending authorization: measured shard-transition performance, optional checkpointing-off numerics/memory, actual two-rank pause/resume, final hardware choice, Train005 preview/start, checkpoints2000/4000/6000, fixed validation and native closed-loop videos/success/Q. No training success or stability claim follows from framework acceptance.
+
+Final publication: implementation commit `bb3a3af`, merged remote main as `73eeef6` and pushed through the existing archive publisher. Shared three-benchmark/five-viewport browser checks passed again after merging peer UI changes; all writes mocked. Final Workbench sync at2026-11-30T16:13:28 returned digest `11e5e03ad862090d92c72fa697f5ab62561efbb3a2629e11a89b64ed9ce5e0dd`,127files,autosync disabled. The earlier digest above identifies the initial code acceptance deployment. No training dispatch occurred.
