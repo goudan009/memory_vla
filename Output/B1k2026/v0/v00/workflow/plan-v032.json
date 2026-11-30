@@ -1,0 +1,19 @@
+{
+  "version": "v032",
+  "parent_plan": "v031",
+  "created_at": "2026-11-30",
+  "author": "Codex / root",
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "goal": "Provide shared Workbench Epoch and fixed held-out validation functionality for N1.7, including existing checkpoints.",
+  "reason": "User requests the Epoch and validation functionality available in the historical 2025 Workbench. Preserve the running train004 immutable worker and all scientific settings; fulfil previously approved fixed-validation protocol independently.",
+  "mainline": ["metrics-contract", "validation-adapter", "shared-ui", "deployment-acceptance"],
+  "nodes": [
+    {"id":"metrics-contract","title":"Epoch与验证口径核对","after":[],"parallel_branches":[],"acceptance":"Identify historical shared components and N1.7 recorded sampling semantics. Never label Trainer budget fractions as full-data epochs; retain missing legacy values."},
+    {"id":"validation-adapter","title":"固定验证执行与记录接入","after":["metrics-contract"],"parallel_branches":[],"acceptance":"Independent held-out validation through existing shared Workbench lifecycle and preview/start, exact checkpoint/hash, training normalization, fixed samples/noise/time/seeds, normalized flow and action errors, physical-group errors and progress/logs. Preserve training data stream and all formal checkpoints."},
+    {"id":"shared-ui","title":"共用Epoch与验证展示","after":["validation-adapter"],"parallel_branches":[],"acceptance":"Shared training detail displays truthful sampled Epoch/progress and validation curves/table/logs with preview/start controls. Verify B1K2026/LIBERO/historical2025 scope isolation and responsive layout without real training writes."},
+    {"id":"deployment-acceptance","title":"上线与真实验证验收","after":["shared-ui"],"parallel_branches":[],"acceptance":"Deploy through existing Workbench source/control paths preserving active training/inference/evaluations. Preview and submit an authorized checkpoint validation only with verified resource capacity, inspect actual job/output and archive evidence; distinguish code/test completion from real validation completion."}
+  ],
+  "budget": {"new_formal_runs":0,"additional_training_steps":0,"validation_episodes":20,"validation_seed":42},
+  "preserve": ["v030 fixed-validation and matched closed-loop obligations", "running train004 scientific configuration and frozen snapshot", "all existing run and checkpoint identities"]
+}
