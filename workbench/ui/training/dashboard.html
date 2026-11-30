@@ -864,6 +864,20 @@
  #page-training #train-monitor{--train-content-inset:16px;--train-section-gap:12px}
  #page-training #train-config{--train-content-inset:16px}
 }
+
+#page-training .train-sampling-panel{margin-top:18px}
+#page-training .train-sampling-strip{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;margin:4px 0 8px}
+#page-training .train-sampling-strip span{height:15px;background:#e8edf4;border-radius:2px}
+#page-training .train-sampling-strip span[data-selected="true"]{background:#85a5d0}
+#page-training .train-sampling-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 14px;background:#f7f9fc;border:1px solid #e4eaf2;border-radius:6px}
+#page-training .train-sampling-stats div{display:grid;gap:5px;min-width:0}
+#page-training .train-sampling-stats small{font-size:11px;color:#738195;overflow-wrap:anywhere}
+#page-training .train-sampling-stats strong{font-size:20px;font-weight:600;color:#344965;font-variant-numeric:tabular-nums}
+#page-training .train-batch-presets{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+#page-training .train-batch-presets button{border:1px solid #dce3ed;border-radius:6px;background:#fff;color:#586b83;padding:6px 10px;font-size:12px}
+#page-training .train-batch-presets button[aria-pressed="true"]{background:#edf3fc;border-color:#8eabd2;color:#34577e}
+#page-training #train-batch-check[data-invalid="true"]{color:#a75b36}
+#page-training #train-batch-check[data-invalid="false"]{color:#586b83}
 </style>
 
 <p id="train-device-hint" class="train-hint" hidden></p>
@@ -952,7 +966,7 @@
      <details id="train-recommendation-details" hidden><summary>查看推荐依据</summary><p id="train-recommendation-notes"></p></details>
     </div>
     <div id="train-phase-fields" class="train-config-fields train-phase-fields" hidden>
-      <label>运行阶段<select id="train-native-phase"><option value="preflight">工程预检（4 步）</option><option value="formal">正式训练</option></select></label>
+      <label>运行阶段<select id="train-native-phase"><option value="preflight">工程预检</option><option value="formal">正式训练</option></select></label>
       <label>预检序号<input id="train-native-attempt" type="number" min="1" max="999" step="1" value="1" required></label>
     </div>
     <div class="train-config-fields train-hyperparameters">
@@ -960,15 +974,26 @@
      <label>学习率<input id="train-lr" type="number" min="0.000000001" max="0.01" step="any" value="0.00001" required></label>
      <label>全局窗口数 / 优化步<input id="train-windows" type="number" min="1" max="180" value="3" required><span class="train-hint">最多 32 决策/窗口</span></label>
      <label>Microbatch / GPU<input id="train-microbatch" type="number" min="1" max="32" value="4" required><span class="train-hint">每卡并行决策数</span></label>
-     <label id="train-observation-stride-field" hidden>Observation Stride<select id="train-observation-stride"><option value="1">1 · 全帧（默认）</option><option value="2">2</option><option value="4">4</option><option value="8">8</option></select><span class="train-hint">训练观测锚点，phase 0；动作仍为连续16帧</span></label>
+     
     </div>
+    <section id="train-observation-stride-field" class="train-form-section train-sampling-panel" hidden>
+      <h3 class="train-form-heading">数据采样</h3>
+      <div class="train-config-fields">
+        <label>样本读取顺序<select id="train-sampling-order" disabled><option>随机分片（已支持）</option><option>示范内顺序（尚未接入）</option></select></label>
+        <label>观测采样间隔（Stride）<select id="train-observation-stride"><option value="1">1 · 每帧（默认）</option><option value="2">2 · 每隔 2 帧</option><option value="4">4 · 每隔 4 帧</option><option value="8">8 · 每隔 8 帧</option></select></label>
+        <div class="train-wide"><div id="train-sampling-strip" class="train-sampling-strip" aria-hidden="true"></div><p class="train-hint">蓝色：候选观测帧。选出的锚点仍随机读取；每个锚点监督连续 16 帧动作。</p></div>
+        <div class="train-wide train-sampling-stats"><div><small>观测锚点（审计参考）</small><strong id="train-anchor-preview">—</strong></div><div><small>预计等效 Epoch（正式预算）</small><strong id="train-epoch-preview">—</strong></div></div>
+        <p id="train-sampling-source" class="train-wide train-hint"></p>
+      </div>
+    </section>
     <div id="train-native-config" class="train-form-section" hidden>
      <h3 class="train-form-heading">优化策略</h3>
      <div class="train-config-fields">
 
       <label>学习率调度<select id="train-native-scheduler"><option value="cosine">Cosine</option><option value="constant">Constant</option><option value="constant_with_warmup">Constant + Warmup</option><option value="linear">Linear</option></select></label>
       <label>Warmup (%)<input id="train-native-warmup" type="number" min="0" max="50" step="0.1" value="5" required></label>
-      <label>梯度累积 / GPU<input id="train-native-accum" type="number" min="1" max="64" value="8" required></label>
+      <label>梯度累积 / GPU<input id="train-native-accum" type="number" min="1" max="64" value="8" required><span class="train-hint">累积多少次前向/反向后更新一次参数</span></label>
+      <div id="train-batch-assist" class="train-wide" hidden><div class="train-batch-presets" id="train-batch-presets"></div><p id="train-batch-check" class="train-hint" role="status"></p><label class="train-check"><input id="train-n17-gradient-checkpointing" type="checkbox" checked>梯度检查点（节省显存，增加重算）</label><p class="train-hint">关闭前须通过实际显存、吞吐和恢复预检；不改变有效 Batch。</p></div>
       <div class="train-wide train-hint" id="train-native-context"></div>
       <div class="train-wide train-lr-preview"><div class="train-lr-preview-head"><span>预计学习率</span><small>根据当前配置计算</small></div><svg id="train-native-lr-chart" viewBox="0 0 360 120" width="100%" height="140" role="img" aria-label="预计学习率曲线"></svg></div>
      </div>
@@ -986,7 +1011,7 @@
       <label class="train-check"><input id="train-native-dit" type="checkbox" checked>动作 DiT</label>
       <label class="train-check"><input id="train-native-projector" type="checkbox" checked>状态 / 动作投影及解码</label>
       <label class="train-check"><input id="train-native-vlln" type="checkbox" checked>动作 VLLN</label>
-      <div class="train-wide train-hint">固定 Task40 · 180/20 · seed42 · 4 卡。暂不支持 LoRA。</div>
+      <div class="train-wide train-hint">固定 Task40 · 180/20 · seed42。N1.7 支持两卡或四卡；暂不支持 LoRA。</div>
      </div></details>
     </div>
     
@@ -1063,17 +1088,17 @@
    <div id="train-monitor-body">
 
    <form id="train-additional-panel" class="details" hidden>
-    <h3>追加训练</h3><p class="train-hint">保留模型、Optimizer、RNG和采样进度，在独立阶段目录保存结果。原训练记录和预算保留。新阶段学习率与调度器需明确选择。</p>
+    <h3>追加训练</h3><p id="train-additional-budget-preview" class="train-info" role="status"></p><p class="train-hint">原训练结束后增加新的预算；保留模型、Adam状态、随机数和采样位置，重新设置本阶段学习率。结果独立保存。</p>
     <div class="train-config-fields">
      <label>新增优化步<input id="train-additional-steps" type="number" min="1" step="1" required></label>
      <label>新阶段学习率<input id="train-additional-lr" type="number" min="0.000000001" step="any" required></label>
      <label>新阶段调度器<select id="train-additional-scheduler" required><option value="">请选择</option><option value="constant">Constant</option><option value="constant_with_warmup">Constant + Warmup</option><option value="cosine">Cosine</option></select></label>
-     <label>新阶段Warmup比例<input id="train-additional-warmup" type="number" min="0" max="0.99" step="any" required></label>
+     <label>新阶段 Warmup 比例（0–0.99）<input id="train-additional-warmup" type="number" min="0" max="0.99" step="any" required><span class="train-hint">例如 0.05 = 5%；恒定学习率不使用 Warmup</span></label>
     </div><div class="train-actions"><button type="submit">预检并追加训练</button><button id="train-additional-close" type="button">收起</button></div><p id="train-additional-message" role="status"></p>
    </form>
 
    <form id="train-resume-panel" class="details" hidden>
-    <h3>断点续训</h3><p id="train-resume-summary" class="train-info"></p>
+    <h3>严格断点恢复</h3><p id="train-resume-summary" class="train-info"></p>
     <div class="train-config-fields train-command-fields"><label>训练总步数<input id="train-resume-steps" type="number" min="1000" step="1000" required></label><label id="train-resume-checkpoint-field" hidden>检查点保存间隔（步）<input id="train-resume-checkpoint-interval" type="number" min="1000" step="1000" value="1000" required disabled></label><div class="train-actions"><button id="train-resume-submit" type="submit">确认续跑</button><button id="train-resume-close" type="button">收起</button></div></div>
     <p id="train-resume-budget" class="train-hint"></p>
     <p id="train-resume-checkpoint-note" class="train-hint" hidden>从本次续跑起，按累计步数的整数倍保存完整检查点；停止点和训练结束时也会保存。更频繁保存会增加磁盘占用和保存耗时。</p>
