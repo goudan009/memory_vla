@@ -656,10 +656,107 @@
 #page-training #train-pane-logs #train-log-feedback{color:#456a99}
 #page-training #train-pane-logs .train-log-refresh-hint{margin-left:auto}
 @media(max-width:760px){#page-training #train-pane-logs{padding:14px}#page-training #train-pane-logs .train-log-toolbar{padding:10px;gap:8px}#page-training #train-pane-logs #train-log{padding:12px;font-size:11px}#page-training #train-pane-logs .train-log-footer{padding:8px 10px}}
+
+/* Wizard: fixed visual rhythm, real capability-dependent fields, one summary. */
+#page-training #train-config{container-type:inline-size;overflow:visible}
+#page-training #train-config .train-new-heading{padding:22px 24px 18px;align-items:center;justify-content:space-between;min-height:0}
+#page-training #train-config .train-new-heading h2{font-size:21px;line-height:1.4;margin:0}
+#page-training #train-config .train-wizard-subtitle{margin-top:4px;color:#738195}
+#page-training #train-config .train-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:0 24px 18px;margin:0;background:white;border:0}
+#page-training #train-config .train-steps button[data-train-setup-step]{height:42px;min-height:42px;align-items:center;justify-content:flex-start;padding:8px 9px;gap:7px;white-space:nowrap;overflow:hidden;font-size:12px}
+#page-training #train-config .train-step-number{display:inline-grid;place-items:center;flex:none;width:21px;height:21px;border-radius:50%;background:#f3f5f8;color:#738195;font-size:11px;font-weight:500}
+#page-training #train-config .train-steps button[aria-current=step] .train-step-number{background:#fff;color:#456a99}
+#page-training #train-config .train-steps button[data-visited=true]:not([aria-current]){background:#f7f9fc;color:#586b83}
+#page-training #train-config .train-steps button[data-visited=true]:not([aria-current]) .train-step-number{color:#456a99;background:#eaf0f9}
+#page-training #train-config .train-form-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,240px);align-items:start;gap:18px;padding:18px 24px 20px;margin:0;min-height:0;border-top:1px solid #e8edf3;background:white}
+#page-training #train-config .train-setup-panel{gap:14px;align-content:start;min-width:0;padding:0;margin:0}
+#page-training #train-config .train-step-intro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#page-training #train-config .train-form-section{min-width:0;padding:0;margin:0;border:0;background:white;box-shadow:none}
+#page-training #train-config .train-wizard-section-head{margin:0 0 14px;padding:0}
+#page-training #train-config .train-wizard-section-head h3,#page-training #train-config .train-form-heading{margin:0;padding:0;font-size:15px;line-height:1.5;font-weight:600;color:#26364a}
+#page-training #train-config .train-wizard-section-head p{margin:4px 0 0;color:#738195;font-size:12px;line-height:1.5}
+#page-training #train-config .train-config-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 14px;padding:0;margin:0;background:white;align-items:start}
+#page-training #train-config .train-config-fields label:not(.train-check){display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:500;min-width:0;color:#586b83}
+#page-training #train-config .train-config-fields input:not([type=checkbox]),#page-training #train-config .train-config-fields select,#page-training #train-config .train-config-fields textarea{box-sizing:border-box;min-width:0;width:100%;min-height:38px;margin:0;padding:8px 10px;font-size:13px;color:#26364a;background:#fff;border:1px solid #dce3ed;border-radius:6px;box-shadow:none}
+#page-training #train-config .train-config-fields :is(input,select,textarea):disabled{color:#65758a;background:#f7f9fc;border-color:#e8edf3;opacity:1;cursor:default}
+#page-training #train-config .train-config-fields textarea{min-height:68px;resize:vertical}
+#page-training #train-config .train-config-fields label>.train-hint,#page-training #train-config #train-checkpoint-note{font-size:11px;color:#738195;font-weight:400;line-height:1.5}
+#page-training #train-config #train-config-device-slot .train-device-tools{display:flex;align-items:flex-end;gap:8px;margin:0 0 14px;padding:0;background:white;border:0}
+#page-training #train-config #train-config-device-slot .train-device-tools label{display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:12px;flex:1;color:#586b83}
+#page-training #train-config #train-device{width:100%;min-height:38px;padding:8px 10px;border:1px solid #dce3ed;border-radius:6px}
+#page-training #train-config #train-refresh{min-height:38px;width:38px;padding:0;border:1px solid #dce3ed;background:white;border-radius:6px}
+#page-training #train-config #train-resource-capability{font-size:11px;line-height:1.5;color:#738195;margin:0 0 12px;padding:9px 11px;background:#f7f9fc;border-radius:5px;border:1px solid #e8edf3}
+#page-training #train-config #train-resource-capability:empty{display:none}
+#page-training #train-config .train-gpus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+#page-training #train-config .train-gpu{padding:10px 12px;min-height:58px;min-width:0;border:1px solid #dce3ed;border-radius:6px;background:#fff}
+#page-training #train-config .train-gpu:has(input:checked){border-color:#b9cbe3;background:#eaf0f9}
+#page-training #train-config .train-gpu small{font-size:11px;white-space:normal}
+#page-training #train-config .train-task-head{margin:0 0 10px;gap:6px 10px}
+#page-training #train-config .train-task-head .train-wizard-section-head{margin:0;flex:1;min-width:150px}
+#page-training #train-config .train-task-shortcuts button{font-size:11px;color:#456a99;padding:5px 7px;min-height:28px;border:1px solid #dce3ed;border-radius:5px;background:#fff}
+#page-training #train-config .train-task-list{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:0;max-height:320px;overflow:auto}
+#page-training #train-config .train-task-choice{padding:11px 8px;min-height:64px}
+#page-training #train-config .train-task-choice .train-task-name{display:block;font-size:10px;line-height:1.4;color:#738195;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#page-training #train-config .train-task-choice .train-data-badge{font-size:10px;background:none;border:0;color:#738195;padding:0;margin:4px 0 0}
+#page-training #train-config .train-task-choice .train-data-badge.ready{color:#456a99}
+#page-training #train-config .train-data-summary{margin:10px 0 0;padding:9px 11px;border:1px solid #e8edf3;background:#f7f9fc;border-radius:5px;color:#586b83}
+#page-training #train-config .train-data-summary:empty{display:none}
+#page-training #train-config .train-recommendation{margin:0 0 12px;padding:11px 12px;border:1px solid #e8edf3;background:#f7f9fc;border-radius:6px;color:#586b83}
+#page-training #train-config #train-recommendation-status{margin:0 0 4px;font-size:12px;color:#456a99;font-weight:550}
+#page-training #train-config #train-recommendation-summary{font-size:11px;line-height:1.6;color:#738195}
+#page-training #train-config .train-phase-fields{padding:0 0 13px;margin:0 0 13px;border-bottom:1px solid #e8edf3}
+#page-training #train-config #train-native-config{margin:14px 0 0;padding:14px 0 0;border-top:1px solid #e8edf3}
+#page-training #train-config #train-native-config>.train-form-heading{margin-bottom:12px}
+#page-training #train-config #train-native-context{margin:0;padding:0;font-size:11px}
+#page-training #train-config .train-lr-preview{border:1px solid #dce3ed;border-radius:6px;padding:10px 12px;background:#fff}
+#page-training #train-config .train-lr-preview-head{display:flex;justify-content:space-between;gap:8px;color:#586b83;font-size:12px}
+#page-training #train-config .train-lr-preview-head small{font-size:10px;color:#738195}
+#page-training #train-config #train-native-lr-chart{width:100%;height:auto;max-height:150px;display:block}
+#page-training #train-config :is(.train-form-extras,#train-native-config)>.compact-fold{margin:8px 0 0;padding:0;border:1px solid #dce3ed;border-radius:6px;background:#fff;box-shadow:none}
+#page-training #train-config .train-form-extras{display:grid;gap:7px;padding:0;margin:0;border:0;background:white}
+#page-training #train-config .train-form-extras>.compact-fold{margin:0}
+#page-training #train-config :is(.train-form-extras,#train-native-config)>.compact-fold>summary,#page-training #train-config #train-plan-details>summary{padding:10px 12px;font-size:12px;font-weight:500;line-height:1.5;background:#fff;color:#586b83;border:0}
+#page-training #train-config :is(.train-form-extras,#train-native-config)>.compact-fold[open]>summary,#page-training #train-config #train-plan-details[open]>summary{border-bottom:1px solid #e8edf3;background:#f7f9fc}
+#page-training #train-config :is(.train-form-extras,#train-native-config)>.compact-fold>.train-config-fields{padding:12px}
+#page-training #train-config #train-n17-parameters>p{margin:10px 12px}
+#page-training #train-config :is(#train-n17-template,#train-plan){margin:0;max-height:280px;padding:12px;background:#f7f9fc;color:#586b83;font:11px/1.6 ui-monospace,monospace;overflow:auto;border:0;border-radius:0}
+#page-training #train-config #train-review-details{position:sticky;top:12px;padding:13px 14px;background:#f7f9fc;border:1px solid #dce3ed;border-radius:7px;min-width:0}
+#page-training #train-config .train-review-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 8px}
+#page-training #train-config .train-review-head h3{font-size:13px;margin:0;padding:0}
+#page-training #train-config #train-summary-state{font-size:10px;color:#738195}
+#page-training #train-config #train-summary-state[data-checked=true]{color:#456a99}
+#page-training #train-config #train-review{display:block;margin:0;padding:0}
+#page-training #train-config #train-review>.train-review-group{display:block;margin:0;padding:10px 0;background:none;border-top:1px solid #e5eaf1;border-radius:0}
+#page-training #train-config .train-review-group:last-child{padding-bottom:0}
+#page-training #train-config .train-review-group h4{margin:0 0 6px;font-size:11px;color:#738195;font-weight:500}
+#page-training #train-config .train-review-group dl{margin:0;display:grid;gap:6px}
+#page-training #train-config .train-review-group dl>div{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr);gap:8px;align-items:baseline}
+#page-training #train-config .train-review-group dt{font-size:11px;color:#738195;margin:0}
+#page-training #train-config .train-review-group dd{font-size:11px;font-weight:550;line-height:1.5;color:#34465e;text-align:right;word-break:break-word;margin:0}
+#page-training #train-config .train-review-group[data-current=true] h4{color:#456a99;font-weight:600}
+#page-training #train-config .train-preview-panel{border:1px solid #b9cbe3;border-radius:7px;background:#f7f9fc;overflow:hidden}
+#page-training #train-config .train-preview-result{padding:12px 14px;margin:0;border:0;border-radius:0;background:none;color:#586b83;line-height:1.6}
+#page-training #train-config .train-preview-result strong{display:block;color:#345a89;font-weight:600;font-size:13px;margin:0 0 7px}
+#page-training #train-config .train-preview-result dl{display:grid;gap:7px;margin:0}
+#page-training #train-config .train-preview-result dl>div{display:grid;grid-template-columns:65px minmax(0,1fr);gap:8px}
+#page-training #train-config .train-preview-result dt{color:#738195}
+#page-training #train-config .train-preview-result dd{margin:0;overflow-wrap:anywhere}
+#page-training #train-config #train-plan-details{margin:0;border:0;border-top:1px solid #dce3ed;border-radius:0}
+#page-training #train-config #train-wizard-message-slot{padding:0 24px}
+#page-training #train-config #train-wizard-message-slot:has(#train-message:empty){display:none}
+#page-training #train-config #train-wizard-message-slot #train-message{margin:0 0 8px;padding:8px 10px;font-size:12px;line-height:1.5}
+#page-training #train-config .launch-actions{position:sticky;bottom:0;z-index:4;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0;padding:12px 24px;border-top:1px solid #dce3ed;background:#fff;border-radius:0 0 7px 7px;box-shadow:none}
+#page-training #train-config #train-wizard-check-state{font-size:12px;color:#738195}
+#page-training #train-config .train-step-actions{margin-left:auto;gap:7px}
+#page-training #train-config .train-step-actions button{min-height:36px;font-size:12px}
+#page-training #train-config #train-development-slot:not(:empty){padding:12px 24px;border-top:1px solid #e8edf3}
+#page-training #train-config #train-development-slot #bench-code-checks{margin:0}
+@container(max-width:680px){#page-training #train-config .train-form-body{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}#page-training #train-config #train-review-details{position:static}#page-training #train-config #train-review{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}#page-training #train-config .train-steps{padding:0 16px 14px;grid-template-columns:repeat(2,minmax(0,1fr))}#page-training #train-config .train-new-heading,#page-training #train-config .launch-actions{padding:14px 16px}#page-training #train-config #train-wizard-message-slot{padding:0 16px}}
+@container(max-width:390px){#page-training #train-config .train-config-fields,#page-training #train-config #train-review{grid-template-columns:1fr}#page-training #train-config .train-gpus{grid-template-columns:1fr}}
 </style>
 
 <p id="train-device-hint" class="train-hint" hidden></p>
-<div id="train-message" class="train-message" role="status"></div>
+<div id="train-global-message-slot"><div id="train-message" class="train-message" role="status"></div></div>
 <div class="layout">
  <section class="run-browser" aria-label="选择训练记录">
   <div class="section-head"><h2>训练记录</h2><span id="train-count" class="subtle">读取中…</span></div>
@@ -685,7 +782,8 @@
     <div id="train-setup-0" class="train-setup-panel" data-train-setup-panel="0">
     <p class="train-step-intro" tabindex="-1">实验与模型</p>
     <div class="train-form-section">
-    <h3 class="train-form-heading">实验与模型</h3>
+    <div class="train-wizard-section-head"><h3 class="train-form-heading">实验与模型</h3><p>确定训练设备、模型版本与初始权重。</p></div>
+    <div id="train-config-device-slot"></div>
     <div class="train-config-fields train-identity">
      <label>模型版本<select id="train-version" required><option value="V_1">V_1</option><option value="V_2">V_2（历史方法）</option></select></label>
      <label>训练方法<select id="train-arm"><option value="baseline">Baseline · 无记忆微调</option><option value="memory_v1">Memory · 完整记忆</option></select></label>
@@ -703,14 +801,14 @@
     <div id="train-setup-1" class="train-setup-panel" data-train-setup-panel="1" hidden>
     <p class="train-step-intro" tabindex="-1">选择任务</p>
     <div class="train-form-section">
-     <div class="train-task-head"><h3 class="train-form-heading">选择训练任务 <small id="train-task-count" class="train-hint"></small></h3><div class="train-task-shortcuts" id="train-task-shortcuts-slot"><button id="train-select-ready" type="button">全选已就绪</button><button id="train-clear-tasks" type="button">清空</button></div></div>
+     <div class="train-task-head"><div class="train-wizard-section-head"><h3 class="train-form-heading">训练任务</h3><p id="train-data-context"></p></div><small id="train-task-count" class="train-hint"></small><div class="train-task-shortcuts" id="train-task-shortcuts-slot"><button id="train-select-ready" type="button">全选已就绪</button><button id="train-clear-tasks" type="button">清空</button></div></div>
      <div class="train-task-picker">
       <select id="train-dataset" multiple hidden aria-label="已选训练任务"></select>
       
       <div id="train-task-list" class="train-task-list" tabindex="-1" role="group" aria-label="训练任务多选列表"></div>
       
       <details class="train-selected-tasks"><summary id="train-task-selection-summary">已选任务</summary><div id="train-task-selection" class="train-task-selection" aria-label="已选任务"></div></details>
-      <div id="train-split" class="train-hint" aria-live="polite"></div>
+      <div id="train-split" class="train-hint train-data-summary" aria-live="polite"></div>
       <button id="train-prepare-data" type="button">准备缺失数据</button>
       <span id="train-data-status" class="train-hint"></span>
      </div>
@@ -719,7 +817,7 @@
     <div id="train-setup-2" class="train-setup-panel" data-train-setup-panel="2" hidden>
     <p class="train-step-intro" tabindex="-1">分配资源</p>
     <div class="train-form-section">
-    <h3 class="train-form-heading">计算资源</h3><div id="train-config-device-slot"></div><p class="train-hint" id="train-resource-capability"></p>
+    <div class="train-wizard-section-head"><h3 class="train-form-heading">计算资源</h3><p id="train-resource-context"></p></div><p class="train-hint" id="train-resource-capability"></p>
     <div class="train-config-fields">
      <div class="train-wide"><div class="train-hint">训练 GPU · 可多选</div><div id="train-gpus" class="train-gpus"></div></div>
      <label class="train-wide train-check"><input id="train-enqueue" type="checkbox">等待空闲 GPU</label>
@@ -735,12 +833,16 @@
     <p class="train-step-intro" tabindex="-1">训练参数</p>
 
     <div class="train-form-section">
-    <h3 class="train-form-heading">训练参数</h3>
+    <div class="train-wizard-section-head"><h3 class="train-form-heading">训练参数</h3><p id="train-parameter-context"></p></div>
     <div class="train-recommendation" aria-label="训练参数推荐">
      <div class="train-actions"><label class="train-check"><input id="train-auto-recommend" type="checkbox" checked>自动推荐参数</label><button id="train-restore-recommendation" type="button">恢复推荐</button></div>
      <p id="train-recommendation-status" role="status">等待生成推荐</p>
      <p id="train-recommendation-summary">请选择训练任务和 GPU。</p>
      <details id="train-recommendation-details" hidden><summary>查看推荐依据</summary><p id="train-recommendation-notes"></p></details>
+    </div>
+    <div id="train-phase-fields" class="train-config-fields train-phase-fields" hidden>
+      <label>运行阶段<select id="train-native-phase"><option value="preflight">工程预检（4 步）</option><option value="formal">正式训练</option></select></label>
+      <label>预检序号<input id="train-native-attempt" type="number" min="1" max="999" step="1" value="1" required></label>
     </div>
     <div class="train-config-fields train-hyperparameters">
      <label>训练步数<input id="train-steps" type="number" min="1000" step="1000" placeholder="选择任务和 GPU 后推荐" required></label>
@@ -749,15 +851,14 @@
      <label>Microbatch / GPU<input id="train-microbatch" type="number" min="1" max="32" value="4" required><span class="train-hint">每卡并行决策数</span></label>
     </div>
     <div id="train-native-config" class="train-form-section" hidden>
-     <h3 class="train-form-heading">原生训练参数</h3>
+     <h3 class="train-form-heading">优化策略</h3>
      <div class="train-config-fields">
-      <label>运行阶段<select id="train-native-phase"><option value="preflight">工程预检（4 步）</option><option value="formal">正式训练</option></select></label>
-      <label>预检序号<input id="train-native-attempt" type="number" min="1" max="999" step="1" value="1" required></label>
+
       <label>学习率调度<select id="train-native-scheduler"><option value="cosine">Cosine</option><option value="constant">Constant</option><option value="constant_with_warmup">Constant + Warmup</option><option value="linear">Linear</option></select></label>
       <label>Warmup (%)<input id="train-native-warmup" type="number" min="0" max="50" step="0.1" value="5" required></label>
       <label>梯度累积 / GPU<input id="train-native-accum" type="number" min="1" max="64" value="8" required></label>
       <div class="train-wide train-hint" id="train-native-context"></div>
-      <div class="train-wide"><svg id="train-native-lr-chart" viewBox="0 0 360 120" width="100%" height="140" role="img" aria-label="预计学习率曲线"></svg></div>
+      <div class="train-wide train-lr-preview"><div class="train-lr-preview-head"><span>预计学习率</span><small>根据当前配置计算</small></div><svg id="train-native-lr-chart" viewBox="0 0 360 120" width="100%" height="140" role="img" aria-label="预计学习率曲线"></svg></div>
      </div>
      <details class="compact-fold" id="train-native-advanced"><summary>优化器、归一化与保存</summary><div class="train-config-fields">
       <label>Weight decay<input id="train-native-wd" type="number" min="0" max="1" step="any" value="0.00001" required></label>
@@ -834,12 +935,11 @@
     <div class="train-sync-state train-hint">启动时固定源码快照；自动同步仅传代码。</div>
    </details>
     </div>
-    <div id="train-preview-result" class="train-preview-result" role="status" hidden></div>
-    <details id="train-plan-details" class="train-form-extras compact-fold" hidden><summary>完整预检记录</summary><pre id="train-plan" class="log" hidden></pre></details>
+    <section id="train-preview-panel" class="train-preview-panel" hidden><div id="train-preview-result" class="train-preview-result" role="status" hidden></div><details id="train-plan-details" class="compact-fold" hidden><summary>查看完整预检记录</summary><pre id="train-plan" class="log" hidden></pre></details></section>
     </div>
-    <aside id="train-review-details" class="train-summary-card" aria-label="本次训练摘要"><h3>本次配置</h3><dl id="train-review" class="train-review"></dl><span class="train-preview-state pending">待配置检查</span><span class="train-preview-state checked">配置检查通过</span></aside>
+    <aside id="train-review-details" class="train-summary-card" aria-label="本次训练摘要"><div class="train-review-head"><h3>配置概览</h3><span id="train-summary-state"></span></div><div id="train-review" class="train-review"></div></aside>
     </div>
-    <div class="launch-actions"><span id="train-wizard-check-state" role="status"></span><div id="train-submit-summary" class="train-submit-summary" aria-live="polite"></div><div class="train-step-actions"><button id="train-previous" type="button" hidden>上一步</button><button id="train-next" class="primary-button" type="button">下一步：数据任务</button><button id="train-check" type="button" hidden>检查配置</button><button id="train-submit" class="primary-button" type="submit" hidden disabled>启动训练</button></div></div>
+    <div id="train-wizard-message-slot"></div><div class="launch-actions"><span id="train-wizard-check-state" role="status"></span><div id="train-submit-summary" class="train-submit-summary" aria-live="polite"></div><div class="train-step-actions"><button id="train-previous" type="button" hidden>上一步</button><button id="train-next" class="primary-button" type="button">下一步：数据任务</button><button id="train-check" type="button" hidden>检查配置</button><button id="train-submit" class="primary-button" type="submit" hidden disabled>启动训练</button></div></div>
    </form>
    <div id="train-development-slot"></div>
   </section>
