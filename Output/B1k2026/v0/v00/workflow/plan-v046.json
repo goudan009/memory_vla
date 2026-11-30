@@ -1,0 +1,85 @@
+{
+  "version": "v046",
+  "parent_plan": "v045",
+  "created_at": "2026-11-30",
+  "author": "Codex /root",
+  "goal": "Single-A100 sequential microbatch96/128/160/192 efficiency sweep with GC off",
+  "reason": "User explicitly requests H96,I128,J160,K192,accum1,GCoff,20warmup+100measurement; stop larger batches immediately after OOM.",
+  "mainline": [
+    "performance-large-batch"
+  ],
+  "nodes": [
+    {
+      "id": "performance-adapter",
+      "title": "Isolated performance engineering mode",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "Default exclusive GPU and checkpoint behavior retained; opt-in engineering pairs only; CPU regression tests"
+    },
+    {
+      "id": "performance-test",
+      "title": "Same-GPU A-E real training comparison",
+      "after": [
+        "performance-adapter"
+      ],
+      "parallel_branches": [],
+      "acceptance": "One idle A100; A64 B32 C16 D2x32 E2x16,accum1; same generic base,Task40,Stride8,precision/freezing.120 updates each;20 warmup;100 recorded.Independent models/optimizers,not DDP.Only common post-warmup interval for paired aggregate.allocated/reserved/nvidia-smi memory+utilization.OOM ends group.No formal eval/checkpoints; final results in chat,no written report."
+    },
+    {
+      "id": "stage-acceptance",
+      "title": "Task40末技能阶段本地验收",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "13-ready-for-local-run：目标设备真实审计后，仅末技能stride1，原Task40语言/180-20 split，V0_0通用初始化，2×micro8×accum4=64，原科学配方和6000步scheduler，工程4步暂停2严格恢复、最终checkpoint held-out验证；正式同配方只preview，不start。docs/workbench/b1k2026-stages/workflow/plan-v004.json"
+    },
+    {
+      "id": "performance-gc-test",
+      "title": "Single-process F32/G64 without gradient checkpointing",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "Same idle A100 GPU2 as A-E, sequential independent generic N1.7 initializations; F32 G64,accum1,GC off. Same Task40180/20,Stride8 phase0,BF16/TF32,2 preparation workers/2 prefetched shards/1 decode thread,freezing and scientific recipe as B/A.120 updates each (20warmup+100measured),cover shard switches; allocated/reserved/nvidia-smi memory and utilization,loss/gradient/update checks. Stop group on OOM. No evaluation,large checkpoints or formal training; direct chat results,no report."
+    },
+    {
+      "id": "performance-large-batch",
+      "title": "Sequential H/I/J/K large-microbatch short tests",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "Same idle A100 GPU2 as F/G; independent generic N1.7 initializations,Task40180/20,Stride8 phase0,BF16/TF32,identical frozen modules/source and scientific recipe except requested Batch96/128/160/192;accum1,GCoff,2 preparation workers/2 prefetched shards/1 decode thread. Sequential120real updates each:20warmup+100measurement including actual shard switches. Record allocated/reserved/nvidia-smi memory,utilization,step time,samples/s,updates/s,data waits,finite loss/gradient and parameter update. OOM terminates group and cancels all larger candidates. No evaluation,large checkpoints,formal defaults or formal training; direct chat delivery,no report."
+    }
+  ],
+  "budget": {
+    "engineering_workers": 13,
+    "steps_per_worker": 120,
+    "warmup_steps": 20,
+    "measured_steps": 100,
+    "formal_steps": 0,
+    "additional_workers": 4,
+    "additional_optimizer_steps": 480,
+    "early_stop": "First OOM ends batch escalation; maximum480 supplemental optimizer updates"
+  },
+  "authorization": {
+    "engineering_only": true,
+    "shared_gpu_pairs": true,
+    "formal_train005": false,
+    "train001_continuation": false,
+    "gc_disabled_supplement": true,
+    "large_batch_supplement": [
+      96,
+      128,
+      160,
+      192
+    ],
+    "stop_increasing_after_oom": true
+  },
+  "retained_parallel_plan": "v042",
+  "stage_acceptance": {
+    "engineering_optimizer_steps": 4,
+    "pause_after_steps": 2,
+    "formal_optimizer_steps": 0,
+    "source_plan": "docs/workbench/b1k2026-stages/workflow/plan-v004.json",
+    "task": "docs/workbench/b1k2026-stages/13-ready-for-local-run.md",
+    "observation_stride": 1,
+    "stage": "only final actual registry stage",
+    "gpus": "two actual available A100 GPUs; exact UUIDs from preview"
+  }
+}
