@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import time
+from .legacy_progress import LegacyProgress
 
 TIMEOUT_MULTIPLIER = 1.5
 PROGRESS_DEFINITION = 'ever_satisfied_task_conditions_v1'
@@ -16,10 +17,12 @@ class TaskProgressMetric:
         self.output = Path(output)
         self.rollout = rollout
         self.human_steps = human_steps
+        self.legacy = LegacyProgress(env_accessor)
 
     def reset(self, env=None):
         task = self.env_accessor.shared_env.task
         self.labels = list(task.activity_natural_language_goal_conditions)
+        self.legacy.reset()
         self.ever = set()
         self.current = None
         self.steps = 0
@@ -38,6 +41,7 @@ class TaskProgressMetric:
                                   ever_satisfied=i in self.ever) for i, label in enumerate(self.labels)]
                             if self.current is not None else [],
             task_progress_definition=PROGRESS_DEFINITION,
+            **self.legacy.snapshot(),
             action_steps=self.steps, duration_s=time.monotonic() - self.started,
             termination_reason=self.termination_reason,
             evaluation_protocol=dict(timeout_multiplier=TIMEOUT_MULTIPLIER, max_steps=self.max_steps,
@@ -47,6 +51,7 @@ class TaskProgressMetric:
 
     def step(self, env=None, action=None, obs=None, reward=None, terminated=None, truncated=None, info=None):
         self.steps += 1
+        self.legacy.step()
         goal = (info or {}).get('done', {}).get('goal_status')
         if goal is not None and self.labels:
             self.current = {int(i) for i in goal['satisfied']}
@@ -58,7 +63,8 @@ class TaskProgressMetric:
         elif terminated:
             self.termination_reason = 'terminated'
         # Record transitions, including lost conditions, rather than thousands of identical frames.
-        event_key = (tuple(sorted(self.current)) if self.current is not None else None, self.termination_reason)
+        event_key = (tuple(sorted(self.current)) if self.current is not None else None, self.termination_reason,
+                     self.legacy.status, tuple((self.legacy.current or {}).items()))
         if event_key != self.last_event:
             self.last_event = event_key
             path = self.output / self.timeline
@@ -84,4 +90,6 @@ def native_episode_metrics(result):
                 **{key: extra.get(key) for key in (
                     'task_progress', 'current_task_progress', 'task_progress_definition',
                     'task_conditions', 'duration_s', 'termination_reason', 'evaluation_protocol',
-                    'progress_timeline')})
+                    'progress_timeline', 'legacy_task_progress', 'legacy_task_progress_definition',
+                    'legacy_task_progress_source', 'legacy_task_progress_status',
+                    'legacy_task_progress_error', 'legacy_task_checks')})
