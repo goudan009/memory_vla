@@ -6,6 +6,7 @@ import subprocess
 from benchmarks.b1k2026.evaluation.snapshot_requests import requests
 from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin, B1K2026_BEHAVIOR_REVISION
 from benchmarks.b1k2026.data.manifest import digest
+from .official_replay import MODES as OFFICIAL_MODES, CAPTURE, SMOKE
 
 KIND = 'b1k2026_stage_restore'
 MODES = ('legacy_initial_state', 'native_scene_action_rebuild')
@@ -13,6 +14,8 @@ CERTIFY_MODE = 'native_stage_certification'
 SOURCES = [
     'benchmarks/b1k2026/simulation/restore_workbench.py',
     'benchmarks/b1k2026/simulation/restore_probe.py',
+    'benchmarks/b1k2026/simulation/official_raw.py',
+    'benchmarks/b1k2026/simulation/official_replay.py',
     'benchmarks/b1k2026/simulation/semantic_trace.py',
     'benchmarks/b1k2026/simulation/stage_scene.py',
     'benchmarks/b1k2026/simulation/stage_states.py',
@@ -30,12 +33,12 @@ SOURCES = [
 
 def prepare(manager, request):
     from workbench.jobs.benchmarks import local_gpus
-    if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification'}:
+    if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification', 'capture_job'}:
         raise ValueError('unsupported stage restoration preflight fields')
     if request.get('episode') != 8180:
         raise ValueError('this engineering preflight is pinned to held-out episode 8180')
     mode = request.get('mode', 'both')
-    if mode not in ('both', *MODES, CERTIFY_MODE):
+    if mode not in ('both', *MODES, CERTIFY_MODE, *OFFICIAL_MODES):
         raise ValueError('unknown native restore mode')
     limit = request.get('max_actions', 1)
     if type(limit) is not int or not 1 <= limit <= 3322:
@@ -76,6 +79,35 @@ def prepare(manager, request):
                 source_sha256={name: digest(manager.root/name) for name in SOURCES})
     if mode == CERTIFY_MODE:
         spec['certification'] = settings
+    if mode in OFFICIAL_MODES:
+        from .official_raw import source
+        spec['official_source'] = source(manager.root,row)
+    if mode == SMOKE:
+        from pathlib import Path
+        import re
+        job_id=request.get('capture_job')
+        if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
+            raise ValueError('exact completed official capture job ID required')
+        directory=manager._directory(job_id)
+        state=json.loads((directory/'state.json').read_text())
+        plan=json.loads((directory/'plan.json').read_text())
+        report=json.loads((directory/'restore.official_state_capture.json').read_text())
+        if (state.get('status')!='complete' or plan['config'].get('mode')!=CAPTURE or
+                report.get('passed') is not True or report['official_source']!=spec['official_source'] or
+                report['registry_sha256']!=raw['registry_sha256'] or report['source_sha256']!=spec['source_sha256']):
+            raise ValueError('official capture job evidence or source mismatch')
+        from benchmarks.b1k2026.evaluation.task40_predicates import STAGE_IDS
+        selected=[q for q in raw['requests'] if q['stage_id']==STAGE_IDS[1]]
+        if len(selected)!=1 or limit!=selected[0]['end_action_index_exclusive']:
+            raise ValueError('smoke probe is pinned to actual door skill end frame')
+        entry=report['snapshots'][selected[0]['occurrence_id']]
+        path=directory/entry['path']
+        if (entry['request']!=selected[0] or Path(entry['path']).name!=entry['path'] or
+                path.is_symlink() or digest(path)!=entry['sha256']):
+            raise ValueError('candidate scene identity changed')
+        spec['capture']=dict(job_id=job_id,path=str(path),snapshot=entry)
+    elif 'capture_job' in request:
+        raise ValueError('capture_job only valid for official snapshot smoke')
     argv = ['python3', '-m', 'benchmarks.b1k2026.simulation.restore_probe',
             '--spec', '{run}/restore-spec.json', '--output', '{run}/restore.json']
     return dict(config=dict(kind=KIND, benchmark='b1k2026', gpu=gpu,
