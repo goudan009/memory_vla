@@ -45,7 +45,8 @@ class V12RemoteTrainingManager(TrainingManager):
     def manifest(self):
         paths = list((self.root/'src/v1_2_groot_baseline').rglob('*.py'))
         paths += list((self.root/'benchmarks/b1k2026').rglob('*.py'))
-        paths += [self.root/p for p in ['train/run_identity.py','workbench/jobs/training_queue.py',
+        paths += [self.root/p for p in ['benchmarks/__init__.py','workbench/__init__.py',
+            'workbench/jobs/__init__.py','train/run_identity.py','workbench/jobs/training_queue.py',
             'workbench/jobs/benchmarks.py','workbench/jobs/benchmark_worker.py']]
         for task in (self.root/'Output').glob('test_*/experiment_*/task.md'):
             paths.append(task)

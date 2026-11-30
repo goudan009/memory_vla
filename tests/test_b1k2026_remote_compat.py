@@ -1,5 +1,6 @@
 """Old immutable B1K-2026 snapshots remain addressable after package migration."""
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +14,24 @@ from benchmarks.b1k2026.training.remote_workbench import REMOTE_MANAGER_IMPORT, 
 
 
 class RemoteSnapshotCompatibilityTest(unittest.TestCase):
+    def test_deployed_queue_resolves_benchmark_package_before_sibling_module(self):
+        manager = V12RemoteTrainingManager.__new__(V12RemoteTrainingManager)
+        manager.root = ROOT
+        manifest = manager.manifest()
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory)
+            for name in manifest['files']:
+                target = snapshot / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / name, target)
+            queue = snapshot / 'workbench/jobs/training_queue.py'
+            code = ('import sys,runpy,importlib.util; '
+                    f'sys.path.insert(0,{str(queue.parent)!r}); '
+                    f'runpy.run_path({str(queue)!r},run_name="deployment_probe"); '
+                    'assert importlib.util.find_spec("benchmarks.b1k2026") is not None')
+            subprocess.run([sys.executable, '-c', code], cwd=directory, check=True,
+                           capture_output=True, text=True, env={**os.environ, 'PYTHONPATH': ''})
+
     def test_complete_remote_payload_compiles_before_ssh_dispatch(self):
         manager = V12RemoteTrainingManager.__new__(V12RemoteTrainingManager)
         manager.device = {'b1k2026': {'project': '/project', 'training': '/training'}}
