@@ -9,7 +9,7 @@ B1K-2026 使用共用 `/api/training`、训练四步表单及 `workbench/jobs/tr
 - `enqueue:true`：预览核对 GPU 真实容量，但允许当前显存繁忙。启动时才重新检查剩余显存、冻结源码、数据清单和验收凭证。
 - `depends_on:[run_id]`：仅接受已登记的同 Benchmark 训练。依赖暂停时等待；依赖失败、取消或丢失时不启动后续训练。
 - 同设备队列共享 FIFO 记录和 `.gpu_queue.lock`。GPU 不重叠的作业可独立启动；不得抢占现有 worker。推理共存依实际剩余容量判断。
-- 正式 trainNNN 默认等待前一个正式训练完成。尚未验收的正式请求仅可入队等待该训练号自己、配方完全一致的自动预检，不接受别的训练号的凭证。
+- 正式 trainNNN 默认等待前一个正式训练完成；显式 `depends_on` 则按该已登记正式参考训练判断，不强制等待无关的上一序号。尚未验收的正式请求仅可入队等待该训练号自己、配方完全一致的自动预检，不接受别的训练号的凭证。已清理的预检依赖仍须通过完整归档凭证校验，不因临时目录消失而跳过验收。
 
 持久记录位于设备训练根的 `queues/<run>/`：`config.json`、`status.json`、`process.json` 和 `supervisor.log`。监督进程脱离 HTTP 生命周期；生命周期文件锁防止重复启动。HTTP 重载不终止它。监督进程自身退出后，可通过同一 `resume` 的预览/提交重启原队列；等待记录保留原 FIFO 时间，取消后重新入队则重新排位。
 
@@ -30,6 +30,16 @@ B1K-2026 使用共用 `/api/training`、训练四步表单及 `workbench/jobs/tr
 正式训练默认 `cleanup_preflight:true`。确认正式 worker 至少完成一次更新后，仅清理其 `accept_preflight` 指向的、已完成且进程退出的专属预检。先调用原受保护删除预览，再携输出身份和摘要确认永久删除；保存验收 receipt、轻量证据 ZIP 和 `preflight_cleanup.json`。临时模型/optimizer 张量释放的是磁盘空间；预检进程退出后才释放显存。
 
 失败、暂停、仍被引用或尚需续跑的预检不自动误删；清理被保护条件拒绝时记录 `cleanup_pending` 并重试。清理不是 GET 查询的副作用，也不扫描删除正式 checkpoint。已归档凭证仍核对配方、数据、上游和实际训练执行源码，不能用旧 receipt 隐藏训练代码变化。
+
+## 固定学习率对照与自动归档
+
+V0_0 的批准配方支持 LR1e-5 的 `constant_with_warmup`，6000步预算、5% warmup（300步）；既有 cosine 保持不变。调度器属于配置指纹，严格恢复不允许改换调度器。train004 已通过真实四 rank 50→100 严格续跑，正式首次更新后工作台自动永久清理其预检张量；具体凭证见实验 `workflow/train004-submission-receipt.json`。这是执行链路验收，不代表闭环能力合格。
+
+共用 `memory-vla-training-archive.timer` 每5分钟收集原生正式训练终态及本机已结束的原生评估。N1.7 目录映射在 `benchmarks/b1k2026/training/archive.py`，仍使用共用采集器、SHA-256清单、报告和校验入口；不另起服务。报告位于 `reports/training/runs/a100/<run>/baseline/training_report.md`，模型、optimizer张量及视频不复制。原视频路径保留在评估记录。
+
+新 worker 记录每优化步全 rank 的分组 masked flow velocity MSE、实际使用/下一步 LR、全局梯度范数、各可训练模块的参数变化抽样、采样游标、速度与显存；每1000步输出窗口均值、CSV和SVG。参数变化抽样不等于逐参数全量差分，采样游标不等于唯一episode覆盖率。原生 Trainer 的 `loss.jsonl` 日志区间 Loss 单独汇总，不能与分组MSE混算；历史未采集的分组指标不回填。
+
+正在追加的评估不当作终态归档。固定离线验证、物理动作误差、抖动和关键阶段仅在实际执行并记录后报告；自动归档不代替执行这些评估。
 
 ## 验收与上线边界
 

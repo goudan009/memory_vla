@@ -1,5 +1,26 @@
 # Progress
 
+## Latest — plan v030 / train004 constant-LR control (2026-11-30 11:24 CST)
+
+> 当前动作：训练04已由工作台自动从排队转为四A100正式训练；最近API核对66/6000步、worker_alive=true。此前历史记录的“禁止train004”已被本次用户明确方案取代。
+> Agent Session：Codex / root continuation；控制与归档4090，训练/推理A100，闭环4090。
+> 代码版本：v030绑定提交fe751f5；实际训练使用冻结快照16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab。后续本机归档修改不替换该快照，不重启8765。
+> 配置：workflow/train004-training.json；完整实跑核对：workflow/train004-submission-receipt.json；本机outputs/workbench_agent_bindings/已验证v030/constant-training、submitted及真实job ID。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 固定学习率兼容与观测核对 | 已完成 | 与实际训练02 finetune配置完全一致，training仅cosine→constant_with_warmup；相同通用N1.7底座SHA6f381d7c...、数据SHA2c8239dd...。原生环境验证0..6000完整LR曲线及多个optimizer/scheduler恢复点：300步warmup，随后固定1e-5。原生Trainer/TrainingArguments支持该配置；72个相关CPU回归通过、7个依赖环境跳过；原生环境额外4项通过。统计为detach观察，不新增forward/RNG，不改变训练目标或流。 |
+| 保留已有训练与评估 | 已完成保留；闭环仍运行 | train001/002已完成6000；train003队列failed、step2000完整checkpoint保留，不自动恢复或清理。保留8033/8034共享服务与活动评估56ac5af61a60/9f7a14a5b521；未启动8046或其他新推理端口，未抢占既有进程。 |
+| 训练04严格恢复预检 | 已完成 · 100/100；张量已清理 | job b1k2026__v0__v00__train004__preflight001，经同一HTTP preview/start及队列自动50→100严格恢复。四rank optimizer_max_step50、scheduler_epoch50，各rank samples/offset800，保留11个完整状态文件hash；恢复后真实更新至100。完整checkpointSHA6f1f3912451d740349f85c80874459f5856c2d94ed1bc2a8d212d2d08475af97。正式首次更新后工作台于11:23:08经受保护预览/确认永久删除唯一preflight001目录，已核实不存在，不可恢复；保留验收凭证与160416-byte证据ZIP、清理回执，正式checkpoint未动。验收凭证SHA02542a33ba66542eaffa61bcb17e41b7e0dab447472d5ec93bb8b0861dcf666c。 |
+| 训练04固定学习率6000步 | 实跑 · 66/6000 | job b1k2026__v0__v00__train004，队列监督PID684463、worker launcher713709、rank0PID713761；输出/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004。四rank同一作业，4×4×4=64；从通用底座独立初始化、optimizer/scheduler重置，正式第50步累计3200样本，lr_used1.6333333333333335e-6、nextLR1.6666666666666667e-6。各主要可训练模块都有非零变化，峰值42350410752bytes/卡（约39.44GiB）；原生分组Loss/梯度/游标/速度持续落盘。正式配方SHA0536ebe012967159ea1fc5fe3621434407963cd23565323fdc601598b094d551。完整保存2000/4000/6000；运行尚未达到300步plateau，不能把原生CPU调度器检查冒充GPU已过300。 |
+| 统一固定验证集离线验证 | 未执行 · 执行入口待补 | 用户明确授权固定离线验证，覆盖Skill默认限制；现有工作台无已接入的N1.7固定离线验证执行入口。没有绕过工作台私启脚本、没有虚构验证集样本/noise/time或动作误差。后续需在共享作业生命周期接入适配，再对全部实际保存点执行；训练流保持不变。 |
+| 保存点同协议闭环比较 | 部分完成；2条活动评估 | train001 step2000/4000与train002 step2000各10有效回合，均0/10完整成功、Q0。train001 step6000活动job56ac5af61a60，原预算10；train002 step4000原只有2回合，本轮复用job9f7a14a5b521/8034端口追加8，runnerPID433408，seed_cursor2→10，目标累计10，旧结果保留。配置workflow/train002-step4000-topup.json。train002 step6000、train003 step2000和未来train004保存点仍待闭环；6000配置仅准备/推理预览，不是已提交。4090 GPU0已有双环境，不能再塞一组双环境导致显存不足；native wait_for_gpu字段未证实有排队执行语义，未将其当有效队列使用。 |
+| 完整参数曲线与比较归档 | 自动归档已接通；最终实验验收待完成 | 接现有5分钟memory-vla-training-archive.timer，不新增HTTP/私有管理器。01/02/03正式终态参数、Loss日志、checkpoint小型元数据、冻结源码及已完成原生闭环已归档；N1.7 collector不复制模型/optimizer或视频。新04每1000步均值/CSV/SVG将随终态收集。历史Trainer日志区间Loss单列，缺失分组/物理误差不补造。原生归档17项测试通过，整库已归档载荷1301文件与49份旧评估校验通过；原生评估清单另逐项校验，活动追加不当终态。报告reports/training/runs/a100/<run>/baseline/training_report.md。 |
+
+工作台持久队列负责每5秒监督04进度/依赖与受保护清理，不需要Agent会话保持。现有归档定时器下次约11:27 CST检查终态/评估，之后每5分钟继续；它只归档，不派发尚缺离线验证或未来闭环。后续人员不重复提交train004、不自动续03、不把训练loss下降或服务ready当Baseline验收通过；当前结论仍为部分完成，不能归因cosine或宣称能力恢复。
+
+## Earlier records
+
 2026-11-29: User specified `Output/B1k2026/v0/v00/train001/step002000/eval001`. Implemented shared path helpers in `benchmarks/b1k2026/artifact_paths.py`; training/checkpoint publication, strict run discovery, evaluation output allocation, result restoration/artifact URLs, Agent plan lookup, and A100 source manifest now use the benchmark-owned path while retaining read-only legacy discovery. New metadata carries `artifact_path` plus existing full `run_id`, `test_id`, and `experiment_id`.
 
 Local verification: 94 passed, 7 skipped across B1K-2026 path, training chain, workbench route, capability, launch, viewer and inference tests; Python compile checks and `plan-v008`/Agent catalog validation pass. No training/evaluation was launched.

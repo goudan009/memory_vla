@@ -16,11 +16,14 @@ import math
 from pathlib import Path
 import re
 import subprocess
+import sys
+from types import SimpleNamespace
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 REPORT = Path('reports/training')
 STATE = Path('outputs/shared/training_archive/state.json')
 TERMINAL = {'complete', 'completed', 'stopped', 'paused', 'failed', 'cancelled'}
@@ -81,6 +84,8 @@ def fingerprint(job):
 
 def remote_snapshot(device, job):
     request = dict(output=job['output'], arm=safe(job['arm']), source=job.get('source'))
+    if job.get('benchmark') == 'b1k2026':
+        request['benchmark'] = 'b1k2026'
     script = 'REQUEST='+repr(request)+'\n'+(ROOT/'scripts/training_archive_remote.py').read_text()
     data = subprocess.check_output(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
         device['host'], 'python3 -'], input=script.encode(), timeout=240)
@@ -123,6 +128,8 @@ def statistics(data, parameters):
     def loss(row):
         if 'loss' in row:
             return row['loss']
+        if numeric((row.get('flow_loss') or {}).get('total')):
+            return row['flow_loss']['total']
         if parameters.get('recipe') == 'native_random_v2' and numeric(row.get('fm')):
             return row['fm']
         weight = parameters.get('state_weight')
@@ -141,9 +148,10 @@ def statistics(data, parameters):
         epochs[str(row.get('epoch', 'unrecorded'))].append(loss(row))
         for key, value in row.items():
             if key in {'loss', 'fm', 'state', 'seconds', 'learning_rate', 'lr', 'gradient_norm',
-                       'gradient_norm_after_clip', 'grad_norm', 'peak_allocated_gib', 'decisions_per_second_end_to_end'}:
+                       'gradient_norm_after_clip', 'grad_norm', 'peak_allocated_gib', 'decisions_per_second_end_to_end',
+                       'lr_used','global_gradient_norm','cuda_peak_bytes','samples_per_second','step_seconds'}:
                 fields[key].append(value)
-            elif isinstance(value, dict) and ('grad' in key or key in ('body_flow_mse', 'part_loss')):
+            elif isinstance(value, dict) and ('grad' in key or key in ('body_flow_mse', 'part_loss','flow_loss')):
                 for sub, v in value.items():
                     fields[key+'.'+sub].append(v)
     coverage = {}
@@ -170,11 +178,17 @@ def archive(root, device_id, device, job, detail):
     metric = files.pop('metrics.jsonl', b'')
     metric_origin = origins.pop('metrics.jsonl', None)
     stats = statistics(metric, parameters)
-    event_id = fingerprint(job)+'-'+sha(encoded(origins))[:12]
-    event = directory/'events'/event_id
+    if job.get('benchmark') == 'b1k2026':
+        from benchmarks.b1k2026.training.archive import trainer_loss_summary
+        detail = dict(detail, trainer_loss=trainer_loss_summary(files.get('recorded/loss.jsonl', b'')))
     payload = dict(job=job, detail=detail, statistics=stats)
     for name in ('curve', 'loss_series', 'metrics','diagnostic_series','analysis_report'):
         payload['detail'] = {k:v for k,v in payload['detail'].items() if k != name}
+    identity = encoded(origins)
+    if job.get('benchmark') == 'b1k2026':
+        identity += encoded(payload)  # New derived fields create a new immutable native snapshot.
+    event_id = fingerprint(job)+'-'+sha(identity)[:12]
+    event = directory/'events'/event_id
     files['workbench.json'] = encoded(payload)
     origins['workbench.json'] = dict(path='workbench training/jobs and training/detail', selection='JSON snapshot')
     parts = []
@@ -271,6 +285,8 @@ def render_run_report(root, directory, record):
     def val(row):
         if numeric(row.get('loss')):
             return row['loss']
+        if numeric((row.get('flow_loss') or {}).get('total')):
+            return row['flow_loss']['total']
         if params.get('recipe') == 'native_random_v2':
             return row.get('fm')
         if numeric(row.get('fm')) and numeric(row.get('state')) and numeric(params.get('state_weight')):
@@ -316,16 +332,23 @@ def render_run_report(root, directory, record):
     for row in rows:
         groups[max(0,row['step']-1)//1000].append(row)
     for k,group in sorted(groups.items()):
-        lr = [r.get('lr',r.get('learning_rate')) for r in group if numeric(r.get('lr',r.get('learning_rate')))]
+        lr = [r.get('lr_used', r.get('lr',r.get('learning_rate'))) for r in group
+              if numeric(r.get('lr_used', r.get('lr',r.get('learning_rate'))))]
         values = [f'{k*1000+1}–{(k+1)*1000}',len(group),avg(val(r) for r in group),
                   lr[0] if lr else None,lr[-1] if lr else None,
-                  avg(r.get('grad_norm',r.get('gradient_norm')) for r in group)]
+                  avg(r.get('grad_norm',r.get('gradient_norm',r.get('global_gradient_norm'))) for r in group)]
         for name in ('base','torso','left_arm','right_arm','left_gripper','right_gripper'):
-            values.append(avg((r.get('part_loss') or r.get('body_flow_mse') or {}).get(name) for r in group))
+            values.append(avg((r.get('part_loss') or r.get('body_flow_mse') or r.get('flow_loss') or {}).get(name) for r in group))
         lines.append('| '+' | '.join(fmt(v) for v in values)+' |')
     lines += ['', '### 按实际 epoch 字段汇总', '', '| epoch | 记录数 | Loss |','| --- | ---: | ---: |']
     for k,v in stats.get('epochs',{}).items():
         lines.append('| '+' | '.join(fmt(x) for x in (k,v.get('records'),v.get('mean_loss')))+' |')
+    if job.get('benchmark') == 'b1k2026':
+        lines += ['', '### 原生 Trainer 日志 Loss（历史训练可用；不与分组 MSE 混算）', '',
+                  '来自原始 loss.jsonl 的日志区间均值；每1000步按记录汇总，末尾不足1000步单独标记。', '',
+                  '| 步数范围 | 日志记录数 | 平均 Loss | 完整窗口 |', '| --- | ---: | ---: | --- |']
+        for window in detail.get('trainer_loss', {}).get('windows', []):
+            lines.append('| '+' | '.join(fmt(window[k]) for k in ('range','records','mean_loss','complete'))+' |')
     lines += ['', '### 验证指标（独立于训练记录）', '', '| step | FM Loss | 样本数 |','| ---: | ---: | ---: |']
     validation = {r.get('step'):r for r in (detail.get('validation') or []) if isinstance(r,dict)}
     for p in sorted(rec.glob('validation-*.json')):
@@ -365,7 +388,11 @@ def render_run_report(root, directory, record):
                 lines.append('| '+' | '.join(fmt(r.get(k)) for k in
                     ('episode_index','instance_id','seed','success','q_score','task_progress','native_termination'))+' |')
         lines += ['']
-    if not found: lines.append('尚未归档匹配的终态评估。训练结束不等于评估完成。')
+    if not found and job.get('benchmark') != 'b1k2026':
+        lines.append('尚未归档匹配的终态评估。训练结束不等于评估完成。')
+    if job.get('benchmark') == 'b1k2026':
+        from benchmarks.b1k2026.training.archive import report_evaluations
+        lines.extend(report_evaluations(directory, fmt))
     lines += ['', '## 7. 证据与局限', '',
               f'- [归档清单](events/{record["event"]}/MANIFEST.json)',
               f'- [工作台原始快照](events/{record["event"]}/workbench.json)',
@@ -385,7 +412,7 @@ def render(root):
         '由 `scripts/training_archive.py` 按固定规则生成，无 LLM 参与。原始数据及 SHA-256 清单见各事件链接。', '',
         '首次安装只补录指定历史 run；随后自动记录工作台新训练及已有训练的完成、暂停、失败、取消事件。',
         '训练显示最近一次归档终态；训练恢复后，等下一个终态再更新。评估独立收录完成、中断、失败和取消的结果，不要求训练已归档。运行中的评估不计作终态。', '',
-        'Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state。首尾均值各取最多100条记录，'
+        'Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N1.7 分组 flow MSE 与 Trainer 日志区间 Loss 分列。首尾均值各取最多100条记录，'
         '保留重复 step 并报告数量；缺失/非有限值不当作零。epoch 均值不代表完整 epoch。', '',
         '| 设备 / run / arm | 归档状态 | optimizer step / 当前停止目标 | 首100 Loss | 末100 Loss | 原始记录数 |',
         '| --- | --- | --- | --- | --- | --- |']
@@ -433,7 +460,10 @@ def render(root):
             lines.append(f"| {fmt(checkpoint.get('step'))} | {fmt(checkpoint.get('path'))} |")
         lines += ['', '### 闭环评估', '']
         evals = sorted((path.parent/'evaluations').glob('*/results.json'))
-        if not evals:
+        if j.get('benchmark') == 'b1k2026':
+            from benchmarks.b1k2026.training.archive import report_evaluations
+            lines.extend(report_evaluations(path.parent, fmt))
+        elif not evals:
             lines += ['尚未归档已结束且明确绑定本 run / checkpoint 的评估。']
         for result in evals:
             value = load(result)
@@ -494,6 +524,12 @@ def verify(root):
             digest = expected.get(name+'_sha256')
             if digest and sha((path.parent/(name+('.json' if name == 'results' else '.jsonl'))).read_bytes()) != digest:
                 raise ValueError('Evaluation checksum mismatch: '+str(path))
+    native = list((root/REPORT).glob('runs/*/*/*/native_evaluations/*/MANIFEST.json'))
+    for path in native:
+        for name, expected in load(path)['files'].items():
+            data = (path.parent/name).read_bytes()
+            if len(data) != expected['bytes'] or sha(data) != expected['sha256']:
+                raise ValueError('Native evaluation checksum mismatch: '+str(path.parent/name))
     print(json.dumps(dict(verified_payload_files=count, verified_evaluations=len(eval_origins))))
 
 
@@ -532,6 +568,9 @@ def scan(args):
                         errors[key] = repr(error)
                         continue  # retry; never acknowledge a failed export
                 state['jobs'][key] = current
+            if device_id == 'a100' and devices.get(device_id, {}).get('b1k2026'):
+                from benchmarks.b1k2026.training.archive import scan_training
+                scan_training(SimpleNamespace(**globals()), args, root, devices[device_id], state, archived, errors)
             state.setdefault('devices_initialized', [])
             if device_id not in state['devices_initialized']:
                 state['devices_initialized'].append(device_id)
@@ -542,6 +581,8 @@ def scan(args):
             except Exception as error:
                 errors['evaluation_jobs'] = repr(error)
             evaluations(root, eval_jobs)
+            from benchmarks.b1k2026.training.archive import archive_evaluations
+            archive_evaluations(SimpleNamespace(**globals()), root, eval_jobs)
             render(root)
             if args.publish:
                 publish(root)

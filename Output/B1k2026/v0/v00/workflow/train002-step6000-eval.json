@@ -1,0 +1,40 @@
+{
+  "device": "local",
+  "benchmark": "b1k2026",
+  "version": "V_0_0",
+  "protocol": "b1k2026_websocket",
+  "model_role": "self_trained",
+  "task": "make_microwave_popcorn",
+  "instance": 0,
+  "seed": 0,
+  "rollouts": 5,
+  "gpu_index": 0,
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+  "checkpoint_sha256": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+  "engineering_only": true,
+  "language_mode": "task_description",
+  "use_existing_policy": true,
+  "policy_host": "172.28.62.17",
+  "policy_port": 8046,
+  "instances": [
+    0,
+    1
+  ],
+  "policy_endpoints": [
+    {
+      "host": "172.28.62.17",
+      "port": 8046
+    },
+    {
+      "host": "172.28.62.17",
+      "port": 8046
+    }
+  ],
+  "environment_gpus": [
+    0,
+    0
+  ],
+  "notes": "V0_0 / N1.7：train002 step6000低LR对照，Task40同实例seed、TE开RTC关",
+  "record_video": true,
+  "video_steps_per_render": 24
+}

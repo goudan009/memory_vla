@@ -32,6 +32,29 @@ def collect(request):
         files[name] = base64.b64encode(data).decode()
         origins[name] = dict(path=str(path), bytes=len(data), sha256=hashlib.sha256(data).hexdigest(), **extra)
 
+    if request.get('benchmark') == 'b1k2026':
+        # Native artifacts have no legacy arm/run subtree. Keep the immutable
+        # configuration and small evidence only, never weight/optimizer tensors.
+        names = ['job.json','run.json','data_manifest.json','status.json','effective_config.yaml',
+                 'trainable_parameters.json','parameter_modules.json','loss.jsonl','checkpoint_index.json',
+                 'training_report.md','resume_events.jsonl','runtime_environment.json','preflight_cleanup.json',
+                 'loss_windows_1000.json','training_curves.csv','flow_loss_curves.svg']
+        add(root/'metrics.jsonl', 'metrics.jsonl')
+        for name in names:
+            add(root/name, 'recorded/'+name)
+        for pattern in ('step*/checkpoint/*manifest.json', 'step*/checkpoint/b1k2026_training.json',
+                        'step*/checkpoint/processor_config.json','step*/checkpoint/statistics.json',
+                        'validation/*.json'):
+            for path in sorted(root.glob(pattern)):
+                add(path, 'recorded/'+path.relative_to(root).as_posix())
+        add(root/'train.log', 'recorded/logs/train.log', tail=256*1024)
+        if source and source.is_dir():
+            add(source/'web_source_manifest.json', 'source/web_source_manifest.json')
+            plan = json.loads((root/'job.json').read_text())
+            for name in plan.get('adapter_source_sha256', {}):
+                add(source/name, 'source/'+name)
+        return dict(files=files, origins=origins, metric_found='metrics.jsonl' in files)
+
     metric = next((p for p in (root/arm/'metrics/metrics.jsonl', root/'run/metrics.jsonl') if p.is_file()), None)
     if metric:
         add(metric, 'metrics.jsonl')

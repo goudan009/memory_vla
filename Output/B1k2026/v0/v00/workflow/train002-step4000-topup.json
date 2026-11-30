@@ -1,0 +1,7 @@
+{
+  "device":"local", "benchmark":"b1k2026",
+  "resume_from":"Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001",
+  "additional_episodes":8,
+  "policy_host":"172.28.62.17", "policy_port":8034,
+  "policy_endpoints":[{"host":"172.28.62.17","port":8034},{"host":"172.28.62.17","port":8034}]
+}

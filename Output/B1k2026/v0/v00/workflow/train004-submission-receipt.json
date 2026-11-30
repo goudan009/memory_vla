@@ -1,0 +1,374 @@
+{
+  "checked_at": "2026-11-30T11:23:59.940222+08:00",
+  "run_id": "b1k2026__v0__v00__train004",
+  "version": "V_0_0",
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004",
+  "state": {
+    "state": "running",
+    "step": 50,
+    "pid": 713761
+  },
+  "worker": {
+    "pid": 713709,
+    "process_start": "1434827644"
+  },
+  "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "adapter_source_sha256": {
+    "benchmarks/b1k2026/training/worker.py": "36a0ef170792f30192c121a88bd5cff5b93a720529b373ecc355dce10ccf13fa",
+    "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+    "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+    "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+    "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+    "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+    "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+    "benchmarks/b1k2026/training/config.py": "11a1eca20b42d7ba4af8db31425c60b3ce4b3eef8f1acd0b75bb2613f37a9791",
+    "benchmarks/b1k2026/training/workbench.py": "71c688cceabdb303a9e933b9adafdd6ef5188e105fe5c406b85fe38a52a9e54f",
+    "benchmarks/b1k2026/training/remote_workbench.py": "c194045d757a9bfaf82641ffb4e3d03fef7edebd760fee77856fbeaf3bf383bb",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+    "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+    "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+  },
+  "recipe_sha256": "0536ebe012967159ea1fc5fe3621434407963cd23565323fdc601598b094d551",
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+  "configuration_file": "workflow/train004-training.json",
+  "preflight": {
+    "run_id": "b1k2026__v0__v00__train004__preflight001",
+    "optimizer_step": 100,
+    "accepted": true,
+    "fingerprint": "60f7a780a7180a8a3e1e46f09ced67bcb9b1c1197dac071d3efccc2a97cc696c",
+    "identity": {
+      "optimizer_step": 100,
+      "complete": true,
+      "parameter_update_verified": true,
+      "rank_update_verified": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "world_size": 4,
+      "checkpoint_sha256": "6f1f3912451d740349f85c80874459f5856c2d94ed1bc2a8d212d2d08475af97"
+    },
+    "receipt_sha256": "02542a33ba66542eaffa61bcb17e41b7e0dab447472d5ec93bb8b0861dcf666c",
+    "receipt_bytes": 76785,
+    "resume_events": [
+      {
+        "rank": 0,
+        "step": 50,
+        "optimizer_max_step": 50,
+        "scheduler_epoch": 50,
+        "scheduler_lr": [
+          0.0000016666666666666667,
+          0.0000016666666666666667
+        ],
+        "data_samples": 800,
+        "data_offset": 800,
+        "training_state_sha256": {
+          "optimizer.pt": "5274b77d5ac2dc751074c33c67c54822025947347fcb4daebaa557c39a7e0a31",
+          "scheduler.pt": "2278d2f21bc4c134cf02b8931cc15ed20c85bc578fcf8faafab0834957b385c7",
+          "trainer_state.json": "f65fbe43a1594a4084ac3ff42de5ede60854d5429d00afc1a214b84e553d8dc1",
+          "rng_state_0.pth": "a0621e3a3d13c36f13daec65c10b448c348d7539f299e9e6d7d1f18b3f3f0a8a",
+          "dataset_state_rank0.json": "8bc14794d41774e70edc66d66815c7454339261017089596398da22bd4079ce5",
+          "rng_state_1.pth": "41b8e7b0c7ec86c25d8b368836dcd18bd5e2ac9877eecd6441031a1a2485ee8d",
+          "dataset_state_rank1.json": "1d0308da3a6286802d636d771b06ef1ab42ed406d1135199477d163569b381f9",
+          "rng_state_2.pth": "bced0021a772efd7b13d8cd37ba20a3eb1f73b37bec1ef801a21e06c66d7f8c5",
+          "dataset_state_rank2.json": "0ca4b06b5ffbb8c12d89e6f75112a2bbae8f7e5293278630a21bafb772443410",
+          "rng_state_3.pth": "458eee5378f9dc7cc1a7016587f3d9a744f57c5fd3411e53d9c0c141debc0164",
+          "dataset_state_rank3.json": "be3c58686d63bc80d4a53a925c453f68a22b191967ba0e14611330fd1293db96"
+        }
+      },
+      {
+        "rank": 1,
+        "step": 50,
+        "optimizer_max_step": 50,
+        "scheduler_epoch": 50,
+        "scheduler_lr": [
+          0.0000016666666666666667,
+          0.0000016666666666666667
+        ],
+        "data_samples": 800,
+        "data_offset": 800,
+        "training_state_sha256": {
+          "optimizer.pt": "5274b77d5ac2dc751074c33c67c54822025947347fcb4daebaa557c39a7e0a31",
+          "scheduler.pt": "2278d2f21bc4c134cf02b8931cc15ed20c85bc578fcf8faafab0834957b385c7",
+          "trainer_state.json": "f65fbe43a1594a4084ac3ff42de5ede60854d5429d00afc1a214b84e553d8dc1",
+          "rng_state_0.pth": "a0621e3a3d13c36f13daec65c10b448c348d7539f299e9e6d7d1f18b3f3f0a8a",
+          "dataset_state_rank0.json": "8bc14794d41774e70edc66d66815c7454339261017089596398da22bd4079ce5",
+          "rng_state_1.pth": "41b8e7b0c7ec86c25d8b368836dcd18bd5e2ac9877eecd6441031a1a2485ee8d",
+          "dataset_state_rank1.json": "1d0308da3a6286802d636d771b06ef1ab42ed406d1135199477d163569b381f9",
+          "rng_state_2.pth": "bced0021a772efd7b13d8cd37ba20a3eb1f73b37bec1ef801a21e06c66d7f8c5",
+          "dataset_state_rank2.json": "0ca4b06b5ffbb8c12d89e6f75112a2bbae8f7e5293278630a21bafb772443410",
+          "rng_state_3.pth": "458eee5378f9dc7cc1a7016587f3d9a744f57c5fd3411e53d9c0c141debc0164",
+          "dataset_state_rank3.json": "be3c58686d63bc80d4a53a925c453f68a22b191967ba0e14611330fd1293db96"
+        }
+      },
+      {
+        "rank": 2,
+        "step": 50,
+        "optimizer_max_step": 50,
+        "scheduler_epoch": 50,
+        "scheduler_lr": [
+          0.0000016666666666666667,
+          0.0000016666666666666667
+        ],
+        "data_samples": 800,
+        "data_offset": 800,
+        "training_state_sha256": {
+          "optimizer.pt": "5274b77d5ac2dc751074c33c67c54822025947347fcb4daebaa557c39a7e0a31",
+          "scheduler.pt": "2278d2f21bc4c134cf02b8931cc15ed20c85bc578fcf8faafab0834957b385c7",
+          "trainer_state.json": "f65fbe43a1594a4084ac3ff42de5ede60854d5429d00afc1a214b84e553d8dc1",
+          "rng_state_0.pth": "a0621e3a3d13c36f13daec65c10b448c348d7539f299e9e6d7d1f18b3f3f0a8a",
+          "dataset_state_rank0.json": "8bc14794d41774e70edc66d66815c7454339261017089596398da22bd4079ce5",
+          "rng_state_1.pth": "41b8e7b0c7ec86c25d8b368836dcd18bd5e2ac9877eecd6441031a1a2485ee8d",
+          "dataset_state_rank1.json": "1d0308da3a6286802d636d771b06ef1ab42ed406d1135199477d163569b381f9",
+          "rng_state_2.pth": "bced0021a772efd7b13d8cd37ba20a3eb1f73b37bec1ef801a21e06c66d7f8c5",
+          "dataset_state_rank2.json": "0ca4b06b5ffbb8c12d89e6f75112a2bbae8f7e5293278630a21bafb772443410",
+          "rng_state_3.pth": "458eee5378f9dc7cc1a7016587f3d9a744f57c5fd3411e53d9c0c141debc0164",
+          "dataset_state_rank3.json": "be3c58686d63bc80d4a53a925c453f68a22b191967ba0e14611330fd1293db96"
+        }
+      },
+      {
+        "rank": 3,
+        "step": 50,
+        "optimizer_max_step": 50,
+        "scheduler_epoch": 50,
+        "scheduler_lr": [
+          0.0000016666666666666667,
+          0.0000016666666666666667
+        ],
+        "data_samples": 800,
+        "data_offset": 800,
+        "training_state_sha256": {
+          "optimizer.pt": "5274b77d5ac2dc751074c33c67c54822025947347fcb4daebaa557c39a7e0a31",
+          "scheduler.pt": "2278d2f21bc4c134cf02b8931cc15ed20c85bc578fcf8faafab0834957b385c7",
+          "trainer_state.json": "f65fbe43a1594a4084ac3ff42de5ede60854d5429d00afc1a214b84e553d8dc1",
+          "rng_state_0.pth": "a0621e3a3d13c36f13daec65c10b448c348d7539f299e9e6d7d1f18b3f3f0a8a",
+          "dataset_state_rank0.json": "8bc14794d41774e70edc66d66815c7454339261017089596398da22bd4079ce5",
+          "rng_state_1.pth": "41b8e7b0c7ec86c25d8b368836dcd18bd5e2ac9877eecd6441031a1a2485ee8d",
+          "dataset_state_rank1.json": "1d0308da3a6286802d636d771b06ef1ab42ed406d1135199477d163569b381f9",
+          "rng_state_2.pth": "bced0021a772efd7b13d8cd37ba20a3eb1f73b37bec1ef801a21e06c66d7f8c5",
+          "dataset_state_rank2.json": "0ca4b06b5ffbb8c12d89e6f75112a2bbae8f7e5293278630a21bafb772443410",
+          "rng_state_3.pth": "458eee5378f9dc7cc1a7016587f3d9a744f57c5fd3411e53d9c0c141debc0164",
+          "dataset_state_rank3.json": "be3c58686d63bc80d4a53a925c453f68a22b191967ba0e14611330fd1293db96"
+        }
+      }
+    ]
+  },
+  "cleanup": {
+    "state": "deleted",
+    "target_exists": false,
+    "recoverable": false,
+    "recorded_at": "2026-11-30T11:23:08.858078",
+    "receipt_sha256": "20d9cc6c71b5d0c75610b1e02cce8d6fb06de1a450b41c0a331cf0c8a57d5ab4",
+    "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab/outputs/b1k2026_test_archive/b1k2026__v0__v00__train004__preflight001-96f6f64c5c5a/b1k2026__v0__v00__train004__preflight001-evidence.zip",
+    "evidence_archive_bytes": 160416
+  },
+  "observed_metrics": {
+    "step": 50,
+    "samples": 3200,
+    "lr": 0.0000016666666666666667,
+    "lr_used": 0.0000016333333333333335,
+    "flow_loss": {
+      "total": 1.0789254437322202,
+      "base": 1.0295502146085103,
+      "torso": 1.0203917026519775,
+      "left_arm": 1.0692771673202515,
+      "left_gripper": 1.0126166641712189,
+      "right_arm": 1.0287340879440308,
+      "right_gripper": 1.946372240781784
+    },
+    "global_gradient_norm": 0.24572543799877167,
+    "cuda_peak_bytes": 42350410752,
+    "step_seconds": 1.8925998210906982,
+    "samples_per_second": 33.87150619172625
+  },
+  "rank_updates": [
+    {
+      "rank": 0,
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.012086739763617516,
+          "scalar_abs_delta": 4.842877388000488e-8
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.00025595040642656386,
+          "scalar_abs_delta": 6.258487701416016e-7
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0026062128599733114,
+          "scalar_abs_delta": 0.0000017862766981124878
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.12958797812461853,
+          "scalar_abs_delta": 0.0000015459954738616943
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.0003614482993725687,
+          "scalar_abs_delta": 9.238719940185547e-7
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.00037586272810585797,
+          "scalar_abs_delta": 0.0000018477439880371094
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0009989665122702718,
+          "scalar_abs_delta": 5.662441253662109e-7
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 800,
+        "samples": 800
+      }
+    },
+    {
+      "rank": 1,
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.012086739763617516,
+          "scalar_abs_delta": 4.842877388000488e-8
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.00025595040642656386,
+          "scalar_abs_delta": 6.258487701416016e-7
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0026062128599733114,
+          "scalar_abs_delta": 0.0000017862766981124878
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.12958797812461853,
+          "scalar_abs_delta": 0.0000015459954738616943
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.0003614482993725687,
+          "scalar_abs_delta": 9.238719940185547e-7
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.00037586272810585797,
+          "scalar_abs_delta": 0.0000018477439880371094
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0009989665122702718,
+          "scalar_abs_delta": 5.662441253662109e-7
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 800,
+        "samples": 800
+      }
+    },
+    {
+      "rank": 2,
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.012086739763617516,
+          "scalar_abs_delta": 4.842877388000488e-8
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.00025595040642656386,
+          "scalar_abs_delta": 6.258487701416016e-7
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0026062128599733114,
+          "scalar_abs_delta": 0.0000017862766981124878
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.12958797812461853,
+          "scalar_abs_delta": 0.0000015459954738616943
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.0003614482993725687,
+          "scalar_abs_delta": 9.238719940185547e-7
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.00037586272810585797,
+          "scalar_abs_delta": 0.0000018477439880371094
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0009989665122702718,
+          "scalar_abs_delta": 5.662441253662109e-7
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 800,
+        "samples": 800
+      }
+    },
+    {
+      "rank": 3,
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.012086739763617516,
+          "scalar_abs_delta": 4.842877388000488e-8
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.00025595040642656386,
+          "scalar_abs_delta": 6.258487701416016e-7
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0026062128599733114,
+          "scalar_abs_delta": 0.0000017862766981124878
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.12958797812461853,
+          "scalar_abs_delta": 0.0000015459954738616943
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.0003614482993725687,
+          "scalar_abs_delta": 9.238719940185547e-7
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.00037586272810585797,
+          "scalar_abs_delta": 0.0000018477439880371094
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0009989665122702718,
+          "scalar_abs_delta": 5.662441253662109e-7
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 800,
+        "samples": 800
+      }
+    }
+  ]
+}
