@@ -12,8 +12,8 @@
 | status | complete |
 | step | 6000 |
 | 目标步数 | 6000 |
-| 归档事件 | 2c962be59ed138503f27-66cceee98feb |
-| 归档时间 | 2026-11-30T04:56:35.774036+00:00 |
+| 归档事件 | ad95682c2816059da307-585a0ce4b646 |
+| 归档时间 | 2026-11-30T06:06:48.908485+00:00 |
 | 训练备注 | V0_0 / N1.7：Task40首个两A100正式基线，Batch64，6000步 |
 | 源码摘要 | 100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c |
 | 初始权重/续训 | {"initialization": "independent generic base; optimizer/scheduler reset", "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026", "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"} |
@@ -142,7 +142,7 @@
 
 | step | FM Loss | 样本数 |
 | ---: | ---: | ---: |
-| 未记录 | 未记录 | 未记录 |
+| 6000 | 0.014349386 | 100 |
 
 ### 指标覆盖
 
@@ -180,8 +180,8 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/2c962be59ed138503f27-66cceee98feb/MANIFEST.json)
-- [工作台原始快照](events/2c962be59ed138503f27-66cceee98feb/workbench.json)
+- [归档清单](events/ad95682c2816059da307-585a0ce4b646/MANIFEST.json)
+- [工作台原始快照](events/ad95682c2816059da307-585a0ce4b646/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/train.log](events/2c962be59ed138503f27-66cceee98feb/recorded/logs/train.log)
+- [recorded/logs/train.log](events/ad95682c2816059da307-585a0ce4b646/recorded/logs/train.log)

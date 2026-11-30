@@ -996,7 +996,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train001/baseline/events/2c962be59ed138503f27-66cceee98feb/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train001/baseline/events/2c962be59ed138503f27-66cceee98feb/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train001/baseline/latest.json)。
+证据：[清单](runs/a100/b1k2026__v0__v00__train001/baseline/events/ad95682c2816059da307-585a0ce4b646/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train001/baseline/events/ad95682c2816059da307-585a0ce4b646/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c`；源码 digest：`100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c`。
 
