@@ -110,18 +110,22 @@ def test_archived_receipt_cannot_hide_changed_training_execution(tmp_path):
         accepted_preflight(plan,tmp_path/'training')
 
 
-@pytest.mark.parametrize('matching',[True,False])
-def test_formal_prepare_defers_only_exact_submitted_automatic_preflight(tmp_path,matching):
+@pytest.mark.parametrize('matching,number',[(True,2),(False,2),(True,4)])
+def test_formal_prepare_defers_only_exact_submitted_automatic_preflight(tmp_path,matching,number):
     request=json.loads((ROOT/'configs/b1k2026_task40_two_gpu.example.json').read_text())
     for key in ('device','agent_plan'):request.pop(key)
     base=tmp_path/'base';base.mkdir()
     manifest=tmp_path/'data.json'
     native.atomic(manifest,dict(benchmark='b1k2026',schema='native-v3-split-v1',upstream_revision='revision',
         views=dict(train=dict(tasks=[40],episodes=list(range(180))),validation=dict(episodes=list(range(20))))))
-    request.update(run_id='b1k2026__v0__v00__train002__preflight001',enqueue=True,
+    request.update(run_id=f'b1k2026__v0__v00__train{number:03d}__preflight001',enqueue=True,
         auto_resume_preflight=True,base_checkpoint=str(base),base_sha256='base',data_manifest=str(manifest))
     root=tmp_path/'Output/B1k2026/v0/v00';root.mkdir(parents=True)
-    prior=root/'train001';prior.mkdir()
+    reference = 'b1k2026__v0__v00__train002' if number == 4 else 'b1k2026__v0__v00__train001'
+    prior=root/('train002' if number == 4 else 'train001');prior.mkdir()
+    if number == 4:
+        for reserved in (1, 3):
+            (root/f'train{reserved:03d}').mkdir(exist_ok=True)
     (root/'task.md').write_text('fixture')
     device=dict(device_id='a100',label='fixture',training=str(tmp_path/'training'),
         experiment_root=str(tmp_path),identity_root=str(tmp_path),base_checkpoint=str(base),
@@ -135,10 +139,12 @@ def test_formal_prepare_defers_only_exact_submitted_automatic_preflight(tmp_path
         pending=manager.prepare(request)
         job=Path(pending['output']);job.mkdir(parents=True)
         native.atomic(job/'job.json',pending);native.atomic(job/'status.json',dict(state='queued',step=0))
-        native.atomic(prior/'job.json',dict(pending,run_id='b1k2026__v0__v00__train001',formal_training=True))
+        native.atomic(prior/'job.json',dict(pending,run_id=reference,formal_training=True))
         native.atomic(prior/'status.json',dict(state='complete',step=6000))
-        formal=dict(request,run_id='b1k2026__v0__v00__train002',engineering_only=False,
-            preflight_only=False,formal_training_number=2,accept_preflight=request['run_id'])
+        if number == 4:
+            request['depends_on'] = [reference]
+        formal=dict(request,run_id=f'b1k2026__v0__v00__train{number:03d}',engineering_only=False,
+            preflight_only=False,formal_training_number=number,accept_preflight=request['run_id'])
         for key in ('pause_after_steps','stop_after_steps','auto_resume_preflight'):formal.pop(key)
         if not matching:formal['finetune']=dict(formal['finetune'],learning_rate=1e-5)
         with patch('benchmarks.b1k2026.training.acceptance.accepted_preflight',side_effect=ValueError('not finished')):

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Workbench worker for native GR00T N1.7 B1K-2026 training."""
 import argparse
+import csv
 from contextlib import contextmanager
 import hashlib
 import importlib.metadata
@@ -21,6 +22,72 @@ def write_json(path, value):
     temporary = path.with_suffix('.pending')
     temporary.write_text(json.dumps(value, indent=2))
     temporary.replace(path)
+
+
+ACTION_GROUPS = {'base': (0, 3), 'torso': (3, 7), 'left_arm': (7, 14),
+                 'left_gripper': (14, 15), 'right_arm': (15, 22), 'right_gripper': (22, 23)}
+
+
+def detached_flow_statistics(action_loss, action_mask):
+    """Read native *already masked* velocity MSE; no forward/RNG/autograd changes."""
+    import torch
+    loss, mask = action_loss.detach().float(), action_mask.detach().float()
+    if loss.shape != mask.shape or loss.shape[-1] < 23:
+        raise ValueError('native R1Pro loss/mask layout changed')
+    slices = [(0, loss.shape[-1]), *ACTION_GROUPS.values()]
+    return torch.stack([torch.stack((loss[..., start:end].sum(), mask[..., start:end].sum()))
+                        for start, end in slices])
+
+
+def parameter_module(name):
+    name = name.removeprefix('module.')
+    if 'action_head.' in name:
+        return 'action_head.' + name.split('action_head.', 1)[1].split('.')[0]
+    return name.split('.')[0]
+
+
+def archive_training_metrics(job, rows):
+    """Rebuilt from cumulative evidence after resume; never invent missing legacy fields."""
+    groups = ['total', *ACTION_GROUPS]
+    windows = []
+    for start in sorted({((row['step'] - 1) // 1000) * 1000 + 1 for row in rows}):
+        selected = [r for r in rows if start <= r['step'] < start + 1000]
+        means = {}
+        for group in groups:
+            values = [r.get('flow_loss', {}).get(group) for r in selected]
+            present = [v for v in values if v is not None]
+            means[group] = sum(present) / len(present) if present else None
+        windows.append(dict(first_step=start, last_step=max(r['step'] for r in selected),
+            recorded_steps=len(selected), complete=len(selected) == 1000, mean_flow_loss=means))
+    write_json(job / 'loss_windows_1000.json', dict(
+        definition='Arithmetic mean of per-optimizer-step global masked velocity MSE; partial windows labelled.',
+        windows=windows))
+    fields = ['step', 'lr_used', 'lr', 'global_gradient_norm', 'step_seconds', 'samples_per_second', 'cuda_peak_bytes', *groups]
+    with (job / 'training_curves.csv').open('w', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({**{key: row.get(key) for key in fields if key not in groups},
+                             **{group: row.get('flow_loss', {}).get(group) for group in groups}})
+    series = []
+    colors = ['#111827', '#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#db2777']
+    for index, group in enumerate(groups):
+        points = [(r['step'], r.get('flow_loss', {}).get(group)) for r in rows]
+        points = [(x, y) for x, y in points if y is not None]
+        if points:
+            series.append((group, colors[index], points))
+    if series:
+        xmax = max(x for _, _, points in series for x, _ in points)
+        ymax = max(y for _, _, points in series for _, y in points) or 1
+        svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="520" viewBox="0 0 1000 520">',
+               '<rect width="1000" height="520" fill="white"/>',
+               '<text x="40" y="24">Global masked flow velocity MSE (not action error / task success)</text>']
+        for i, (group, color, points) in enumerate(series):
+            coords = ' '.join(f'{40+x/max(xmax,1)*920:.2f},{450-y/ymax*390:.2f}' for x, y in points)
+            svg += [f'<polyline fill="none" stroke="{color}" stroke-width="1" points="{coords}"/>',
+                    f'<text x="{40+i*135}" y="490" fill="{color}">{group}</text>']
+        svg += [f'<text x="40" y="470">step 0 to {xmax}; MSE 0 to {ymax:.6g}</text>', '</svg>']
+        (job / 'flow_loss_curves.svg').write_text('\n'.join(svg))
 
 
 @contextmanager
@@ -153,6 +220,8 @@ def train(job, resume_checkpoint=None):
     loader_clock = {'wait_seconds': 0.0, 'batches': 0}
     metrics = []
     snapshots = {}
+    flow_batches = []
+    lr_used = None
     paused = False
     started = time.time()
     previous = dict(time=started, samples=0, data_wait_seconds=0.0, batches=0)
@@ -167,6 +236,11 @@ def train(job, resume_checkpoint=None):
                 raise RuntimeError('trainable parameters missing from optimizer')
             if rank == 0:
                 write_json(job / 'trainable_parameters.json', {name: list(p.shape) for name, p in expected.items()})
+                modules = {}
+                for name, p in model.named_parameters():
+                    entry = modules.setdefault(parameter_module(name), dict(trainable_parameters=0, frozen_parameters=0))
+                    entry['trainable_parameters' if p.requires_grad else 'frozen_parameters'] += p.numel()
+                write_json(job / 'parameter_modules.json', modules)
             if resume_checkpoint:
                 if not optimizer.state:
                     raise RuntimeError('resume did not restore optimizer state')
@@ -183,16 +257,23 @@ def train(job, resume_checkpoint=None):
                         for event in events:
                             stream.write(json.dumps(event)+'\n')
 
+        def on_step_begin(self, args, state, control, optimizer=None, **kwargs):
+            nonlocal lr_used
+            lr_used = optimizer.param_groups[0]['lr']
+
         def on_pre_optimizer_step(self, args, state, control, model=None, **kwargs):
             snapshots.clear()
+            observed_modules = set()
             for name, p in model.named_parameters():
                 if p.requires_grad and p.grad is not None:
                     if not torch.isfinite(p.grad).all():
                         raise RuntimeError('nonfinite gradient: ' + name)
-                    if len(snapshots) < 4 and p.grad.float().norm().item() > 0:
+                    module = parameter_module(name)
+                    if module not in observed_modules and p.grad.float().norm().item() > 0:
                         position = p.grad.detach().flatten().abs().argmax().item()
                         snapshots[name] = (p, position, p.detach().flatten()[position].float().cpu().clone(),
                                            p.grad.detach().float().norm().item())
+                        observed_modules.add(module)
             if not snapshots:
                 raise RuntimeError('no nonzero trainable gradient')
 
@@ -203,6 +284,7 @@ def train(job, resume_checkpoint=None):
             now = time.time()
             samples = holder['trainer'].train_dataset.cursor['samples']
             row = dict(step=state.global_step, rank=rank, elapsed_seconds=now - started,
+                lr_used=lr_used,
                 lr=holder['trainer'].get_learning_rates()[0] if hasattr(holder['trainer'], 'get_learning_rates')
                    else holder['trainer'].optimizer.param_groups[0]['lr'],
                 gradient_norms={name: g for name, (_, _, _, g) in snapshots.items()}, parameter_delta=delta,
@@ -211,6 +293,17 @@ def train(job, resume_checkpoint=None):
                 batches=loader_clock['batches']-previous['batches'],
                 samples_per_second=(samples-previous['samples'])/(now-previous['time']),
                 cuda_peak_bytes=torch.cuda.max_memory_allocated())
+            # Include all microbatches, including DDP-local masks, without
+            # additional model calls or random draws.
+            packed = torch.stack(flow_batches).sum(0).cpu().tolist() if flow_batches else None
+            flow_batches.clear()
+            row['flow_statistics'] = packed
+            row['module_update_samples'] = {parameter_module(name): dict(parameter=name,
+                gradient_norm=snapshots[name][3], scalar_abs_delta=change)
+                for name, change in delta.items()}
+            row['dataset_cursor'] = {k: v for k, v in holder['trainer'].train_dataset.cursor.items() if k != 'order'}
+            if hasattr(holder['trainer'], 'current_gradient_norm'):
+                row['global_gradient_norm'] = holder['trainer'].current_gradient_norm
             previous.update(time=now, samples=samples,
                             data_wait_seconds=loader_clock['wait_seconds'], batches=loader_clock['batches'])
             row['compute_seconds'] = max(0.0, row['step_seconds'] - row['data_wait_seconds'])
@@ -221,11 +314,19 @@ def train(job, resume_checkpoint=None):
                        compute_seconds=max(r['compute_seconds'] for r in ranks),
                        batches=sum(r['batches'] for r in ranks),
                        cuda_peak_bytes=max(r['cuda_peak_bytes'] for r in ranks))
+            if all(r.get('flow_statistics') is not None for r in ranks):
+                row['flow_loss'] = {}
+                for i, group in enumerate(['total', *ACTION_GROUPS]):
+                    numerator = sum(r['flow_statistics'][i][0] for r in ranks)
+                    denominator = sum(r['flow_statistics'][i][1] for r in ranks)
+                    row['flow_loss'][group] = numerator / denominator if denominator else None
             metrics.append(row)
             if rank == 0:
                 with (job / 'metrics.jsonl').open('a') as stream:
                     stream.write(json.dumps(row) + '\n')
                 write_json(job / 'status.json', dict(state='running', step=state.global_step, pid=os.getpid()))
+                if state.global_step % 1000 == 0:
+                    archive_training_metrics(job, metrics)
             pause = pause_requested(job, state.global_step) or (not resume_checkpoint and request.get('pause_after_steps') == state.global_step)
             if any(gather(pause)):
                 paused = True
@@ -249,6 +350,12 @@ def train(job, resume_checkpoint=None):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             holder['trainer'] = self
+            original_clip = self.accelerator.clip_grad_norm_
+            def measured_clip(*clip_args, **clip_kwargs):
+                norm = original_clip(*clip_args, **clip_kwargs)
+                self.current_gradient_norm = float(norm.detach().cpu()) if hasattr(norm, 'detach') else float(norm)
+                return norm
+            self.accelerator.clip_grad_norm_ = measured_clip
             self.add_callback(Observer())
 
         def train(self, resume_from_checkpoint=None, **kwargs):
@@ -289,12 +396,14 @@ def train(job, resume_checkpoint=None):
 
             return TimedDataLoader(dataloader)
 
-        def compute_loss(self, *args, **kwargs):
-            result = super().compute_loss(*args, **kwargs)
-            loss = result[0] if isinstance(result, tuple) else result
+        def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+            loss, outputs = super().compute_loss(model, inputs, return_outputs=True,
+                                                 num_items_in_batch=num_items_in_batch)
             if not torch.isfinite(loss).all():
                 raise RuntimeError('nonfinite actual training loss')
-            return result
+            if model.training:
+                flow_batches.append(detached_flow_statistics(outputs['action_loss'], outputs['action_mask']))
+            return (loss, outputs) if return_outputs else loss
 
     original_format = experiment.CheckpointFormatCallback
 
@@ -349,6 +458,7 @@ def train(job, resume_checkpoint=None):
                 training_state_sha256=identity['training_state_sha256'],
                 workbench_job_id=request['run_id']))
             write_json(job / 'checkpoint_index.json', dict(checkpoint=str(canonical), **identity))
+            archive_training_metrics(job, metrics)
 
     experiment.Gr00tTrainer = CursorTrainer
     experiment.CheckpointFormatCallback = PublishCheckpoint
@@ -364,11 +474,21 @@ def train(job, resume_checkpoint=None):
         raise RuntimeError('no measured parameter update; training is not accepted')
     write_json(job / 'status.json', dict(state='paused' if paused else 'complete',
         step=index['optimizer_step'], checkpoint=index['checkpoint'], pid=os.getpid()))
+    archive_training_metrics(job, metrics)
+    category = 'engineering test' if request['engineering_only'] else f"formal training #{request['formal_training_number']}"
     (job / 'training_report.md').write_text(
-        f"# B1K-2026 {'engineering test' if request['engineering_only'] else 'formal training #1'}\n\nRun: {request['run_id']}\n\n"
+        f"# B1K-2026 {category}\n\nRun: {request['run_id']}\n\n"
         f"Optimizer steps: {index['optimizer_step']}\n\nState: {'paused' if paused else 'complete'}\n\n"
         f"Checkpoint: {index['checkpoint']}\n\nParameter update measured: true. "
-        "Model reload, strict-resume comparison and simulation task success require their separate acceptance.\n")
+        "Model reload, strict-resume comparison and simulation task success require their separate acceptance.\n\n"
+        f"Scheduler: {request.get('training', {}).get('lr_scheduler_type')}\n\n"
+        "Actual full parameters: job.json / effective_config.yaml; source/environment: runtime_environment.json.\n\n"
+        "Metrics: training_curves.csv, flow_loss_curves.svg, loss_windows_1000.json, metrics.jsonl, loss.jsonl, "
+        "parameter_modules.json. Group flow loss is velocity MSE, not physical action error. "
+        "Module deltas sample one nonzero-gradient scalar per module, not every parameter. "
+        "Dataset cursors record consumed samples/shards, not a count of unique episodes.\n\n"
+        "Fixed validation and matched closed-loop results: pending separate Workbench jobs; "
+        "do not infer task capability from training loss.\n")
 
 
 def main():

@@ -775,7 +775,8 @@ class V12TrainingManager:
         with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
             for name in ('job.json','run.json','data_manifest.json','status.json','effective_config.yaml','trainable_parameters.json',
                          'metrics.jsonl','loss.jsonl','checkpoint_index.json','training_report.md','resume_events.jsonl',
-                         'runtime_environment.json','retry_events.jsonl','resume_attempts.jsonl','train.log'):
+                         'runtime_environment.json','retry_events.jsonl','resume_attempts.jsonl','train.log',
+                         'parameter_modules.json','loss_windows_1000.json','training_curves.csv','flow_loss_curves.svg'):
                 if (job / name).is_file():
                     archive.write(job / name,name)
             for checkpoint in self._checkpoints(job,plan):
