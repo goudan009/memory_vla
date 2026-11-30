@@ -23,7 +23,7 @@
     }
   ],
   "device": "a100",
-  "event": "120c379b1fa8ccea5279-0f7d425b57c9",
+  "event": "e2da579146b438b47b8d-0f7d425b57c9",
   "initial_weights": {
     "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
     "label": "V2_1 原始起点",
@@ -73,6 +73,17 @@
     "name": "v2_1__test02__exp01__run003",
     "notes": "User-authorized plan-v005 native_random_v2 Stage1 formal6000 after real four-A100 strict pause/resume gate; then exact step6000 A100 inference and dual4090 dual2 Task40 10 valid episodes; no Stage2",
     "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2_1__test02__exp01__run003",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
+      "global_decisions": 64,
+      "learning_rate": 0.0001,
+      "microbatch": 2,
+      "scheduler": "cosine",
+      "seed": 42,
+      "train_episodes": 180,
+      "validation_episodes": 20,
+      "warmup_ratio": 0.05
+    },
     "queue": {
       "created_at": "2026-11-27T19:39:39.577678",
       "jobs": [

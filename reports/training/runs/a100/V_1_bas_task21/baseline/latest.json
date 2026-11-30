@@ -1,0 +1,196 @@
+{
+  "arm": "baseline",
+  "checkpoints": [
+    {
+      "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21/baseline/checkpoints/step-010000",
+      "step": 10000
+    },
+    {
+      "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21/baseline/checkpoints/step-002000",
+      "step": 2000
+    }
+  ],
+  "device": "a100",
+  "event": "beb92da0fd21450178ec-d3a5b048e156",
+  "initial_weights": {
+    "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+    "label": "官方 GR00T N1.6-BEHAVIOR1k · B1K 微调",
+    "mode": "resume",
+    "optimizer_restored": true,
+    "resume_checkpoint": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21/baseline/checkpoints/step-001000",
+    "resume_record": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21/baseline/config/resume-step-001000.json",
+    "resume_step": 1000,
+    "source_file": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21/baseline/config/ddp.json"
+  },
+  "job": {
+    "arm": "baseline",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "checkpoint_interval": 1000,
+    "delete_block_reason": "",
+    "gpus": "0,1",
+    "initiator": "unknown",
+    "last": {
+      "decisions_per_second_end_to_end": 22.172146954164976,
+      "gradient_norm": 0.04889971762895584,
+      "loss": 0.0014343913917400641,
+      "peak_allocated_gib": 33.110904693603516,
+      "seconds": 2.8865044116973877,
+      "step": 10000
+    },
+    "max_steps": 10000,
+    "method": "baseline",
+    "method_description": "",
+    "model_version": "V_1",
+    "name": "V_1_baseline_task21_train01",
+    "naming_schema": "legacy",
+    "notes": "",
+    "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+      "frozen_eagle": true,
+      "global_decisions_max": 64,
+      "global_windows_per_step": 2,
+      "learning_rate": 1e-05,
+      "microbatch": 4,
+      "seed": 42,
+      "train_episodes": 180,
+      "validation_episodes": 20
+    },
+    "queue": null,
+    "resume": {
+      "available": false,
+      "reason": "历史运行缺少完整网页启动命令，请使用原 CLI 续跑",
+      "step": 10000
+    },
+    "run": "V_1_bas_task21",
+    "source": "/nvme3/projects/memory_vla/deployments/20261109_2100_task21_ddp_async_s42_2plus2_r2",
+    "source_digest": null,
+    "source_dir": "/nvme3/projects/memory_vla/deployments/20261109_2100_task21_ddp_async_s42_2plus2_r2",
+    "status": "completed",
+    "step": 10000,
+    "stop_after_step": 10000,
+    "stop_reason": "both arms stale for four validation rounds",
+    "task": 21,
+    "task_id": 21,
+    "train_number": 1,
+    "training_complete": true,
+    "training_id": "V_1_bas_task21",
+    "training_seed": null,
+    "validation": {
+      "best_loss": 0.002761313837660035,
+      "status": "completed",
+      "validated_steps": [
+        1000,
+        2000,
+        3000,
+        4000,
+        5000,
+        6000,
+        7000,
+        8000,
+        9000,
+        10000
+      ]
+    },
+    "validation_enabled": true,
+    "version": "V_1"
+  },
+  "metrics_recorded": true,
+  "parameter_sources": [
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21/config/ddp_launch.json",
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21/baseline/config/ddp.json"
+  ],
+  "parameters": {
+    "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+    "checkpoint_interval": 1000,
+    "dataset": "/nvme3/data_wyh/datasets/b1k2025_groot_task21_v1_200",
+    "frozen_eagle": true,
+    "global_decisions_max": 64,
+    "global_windows_per_step": 2,
+    "gpus": "0,1",
+    "learning_rate": 1e-05,
+    "microbatch": 4,
+    "original_steps": 10000,
+    "seed": 42,
+    "steps": 10000,
+    "stop_after_step": 10000,
+    "tasks": [
+      21
+    ],
+    "train_episodes": 180,
+    "validation_enabled": null,
+    "validation_episodes": 20,
+    "validation_gpu": 1,
+    "validation_interval": 1000
+  },
+  "run": "V_1_bas_task21",
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {
+      "0": {
+        "mean_loss": 0.0029344111431902293,
+        "records": 6630
+      },
+      "1": {
+        "mean_loss": 0.0030072138505424077,
+        "records": 3370
+      }
+    },
+    "fields": {
+      "decisions_per_second_end_to_end": {
+        "finite": 10000,
+        "maximum": 31.186905367563604,
+        "mean": 21.791341269035904,
+        "minimum": 10.579424271574366,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norm": {
+        "finite": 10000,
+        "maximum": 13.375722885131836,
+        "mean": 0.08665187911950052,
+        "minimum": 0.015815213322639465,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "loss": {
+        "finite": 10000,
+        "maximum": 0.033106394548667595,
+        "mean": 0.0029589456555679135,
+        "minimum": 0.00013547611911235435,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "peak_allocated_gib": {
+        "finite": 10000,
+        "maximum": 33.110904693603516,
+        "mean": 33.109565157699585,
+        "minimum": 25.875686645507812,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "seconds": {
+        "finite": 10000,
+        "maximum": 3.82908296585083,
+        "mean": 2.9704610912561416,
+        "minimum": 2.0521433353424072,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      }
+    },
+    "finite_loss": 10000,
+    "first_step": 1,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": 10000,
+    "loss_first100": 0.0028270320824276495,
+    "loss_last100": 0.0027013656406256813,
+    "loss_min": 0.00013547611911235435,
+    "nonincreasing_transitions": 0,
+    "records": 10000,
+    "unique_steps": 10000
+  }
+}

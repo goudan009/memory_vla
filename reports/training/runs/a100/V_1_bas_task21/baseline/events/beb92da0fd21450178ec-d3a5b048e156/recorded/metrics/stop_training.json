@@ -1,0 +1,5 @@
+{
+  "stop_after_step": 10000,
+  "based_on_validation_step": 7000,
+  "reason": "both arms stale for four validation rounds"
+}

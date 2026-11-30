@@ -1,0 +1,13 @@
+{
+  "status": "cancelled",
+  "step": 0,
+  "total_steps": 2,
+  "cancellation": {
+    "status": "cancelled",
+    "affected_runs": [
+      "V_1_memory_task40_train02"
+    ],
+    "requested_at": "2026-11-23T13:19:46.475340",
+    "reason": "User cancelled the pending training queue from the dashboard"
+  }
+}

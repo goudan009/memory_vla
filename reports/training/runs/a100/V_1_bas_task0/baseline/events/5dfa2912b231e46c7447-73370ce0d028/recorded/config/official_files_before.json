@@ -1,0 +1,54 @@
+{
+  "config.json": {
+    "size": 1839,
+    "mtime_ns": 1793883115197401764
+  },
+  ".gitattributes": {
+    "size": 1519,
+    "mtime_ns": 1793883115250400957
+  },
+  "LICENSE": {
+    "size": 4063,
+    "mtime_ns": 1793883115279400515
+  },
+  "README.md": {
+    "size": 2432,
+    "mtime_ns": 1793883115175402099
+  },
+  "statistics.json": {
+    "size": 262849,
+    "mtime_ns": 1793883116285385195
+  },
+  "model-00001-of-00002.safetensors": {
+    "size": 4991091456,
+    "mtime_ns": 1793884256485020802
+  },
+  "embodiment_id.json": {
+    "size": 148,
+    "mtime_ns": 1793883115325399815
+  },
+  "SAFETY_and_SECURITY.md": {
+    "size": 1102,
+    "mtime_ns": 1793883115176402084
+  },
+  "model.safetensors.index.json": {
+    "size": 121820,
+    "mtime_ns": 1793883116160387099
+  },
+  "EXPLAINABILITY.md": {
+    "size": 2540,
+    "mtime_ns": 1793883115075403622
+  },
+  "PRIVACY.md": {
+    "size": 551,
+    "mtime_ns": 1793883115176402084
+  },
+  "model-00002-of-00002.safetensors": {
+    "size": 1582283096,
+    "mtime_ns": 1793883967146427213
+  },
+  "processor_config.json": {
+    "size": 9555,
+    "mtime_ns": 1793883116253385682
+  }
+}

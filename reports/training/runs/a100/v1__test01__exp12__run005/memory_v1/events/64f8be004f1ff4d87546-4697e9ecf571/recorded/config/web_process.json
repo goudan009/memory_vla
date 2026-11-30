@@ -1,0 +1,17 @@
+{
+  "run": "v1__test01__exp12__run005",
+  "training_id": "v1__test01__exp12__run005",
+  "version": "V_1",
+  "method": "memory",
+  "train_number": 5,
+  "arm": "memory_v1",
+  "pid": 2622602,
+  "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005",
+  "source": "/nvme3/projects/memory_vla/deployments/v1__test01__exp12__run005",
+  "source_digest": "2c6303abbb99f97da09cce1b3b0ffabf6a7b83bd1ce91bbb7add76ff02f865fc",
+  "command": "bash /nvme3/projects/memory_vla/deployments/v1__test01__exp12__run005/train/run_groot_train.sh --source-dir /nvme3/projects/memory_vla/deployments/v1__test01__exp12__run005 --python-path /nvme3/projects/memory_vla/envs/n1d6-p0/bin/python --dataset /nvme3/data_wyh/datasets/b1k2025_groot_task40_v1_200 --checkpoint /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k --split /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/config/data_split.json --arm memory_v1 --steps 6000 --global-windows-per-step 8 --microbatch 4 --seed 42 --learning-rate 2e-05 --output /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005 --gpus 0,1,2,3 --fine-tuning-mode full --no-freeze-llm --no-freeze-vision --no-freeze-vision-projector --no-freeze-action-dit --no-freeze-action-projector --no-freeze-action-vlln --no-freeze-memory --lora-targets llm,action_dit --lora-rank 16 --lora-alpha 32.0 --lora-dropout 0.0 --llm-last-n-layers 0 --gradient-checkpointing --weight-decay 0 --max-grad-norm 1.0 --optimizer-eps 1e-08 --memory-cognitive-residual-scope eos --no-memory-cognitive-residual-projection --memory-length 16 --memory-conditioning openvla --memory-residual-readout delta --memory-cognitive-qk-norm none --image-augmentation --no-validation --allow-service-pids 3352625 3352626 3352627 3352628",
+  "status": "resuming",
+  "resume_step": 2000,
+  "steps": 6000,
+  "attempt": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/config/web_resumes/resume-001"
+}

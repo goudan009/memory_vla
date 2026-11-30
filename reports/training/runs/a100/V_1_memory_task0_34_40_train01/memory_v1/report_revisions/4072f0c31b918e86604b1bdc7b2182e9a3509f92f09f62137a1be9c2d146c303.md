@@ -1,0 +1,113 @@
+# 训练分析报告
+
+由工作台归档程序生成；不含 AI 推断。缺失字段为未记录，不以零替代。
+
+## 1. 实验身份与权重
+
+| 字段 | 值 |
+| --- | --- |
+| run | V_1_memory_task0_34_40_train01 |
+| device | a100 |
+| arm | memory_v1 |
+| status | cancelled |
+| step | 0 |
+| 目标步数 | 18000 |
+| 归档事件 | 0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb |
+| 归档时间 | 2026-11-30T04:56:06.159756+00:00 |
+| 训练备注 |  |
+| 源码摘要 | d1c9b60286daab93050aa22e36d17cec976439669aec00dde2f7f86d3b6e3ea3 |
+| 初始权重/续训 | {"checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k", "label": "官方 GR00T N1.6-BEHAVIOR1k · B1K 微调", "mode": "fresh", "optimizer_restored": false, "resume_checkpoint": null, "resume_record": null, "resume_step": 0, "source_file": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train01/config/web_launch.json"} |
+
+## 2. 实际训练配置
+
+配置来源：["/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train01/config/web_launch.json", "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train01/config/ddp_launch.json"]
+
+| 参数 | 值 |
+| --- | --- |
+| checkpoint | /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k |
+| dataset | /nvme3/data_wyh/datasets/b1k2025_groot_tasks0_34_40_v1_600 |
+| global_decisions_max | 128 |
+| global_windows_per_step | 4 |
+| gpus | 2,3 |
+| learning_rate | 1e-05 |
+| microbatch | 4 |
+| original_steps | 18000 |
+| seed | 42 |
+| steps | 18000 |
+| stop_after_step | 未记录 |
+| tasks | [0, 34, 40] |
+| train_episodes | 540 |
+| validation_enabled | 未记录 |
+| validation_episodes | 60 |
+| validation_gpu | 3 |
+| validation_interval | 3000 |
+
+## 3. 实际运行与数据
+
+| 字段 | 值 |
+| --- | --- |
+| prepared.mode | 未记录 |
+| prepared.train_frames | 未记录 |
+| prepared.val_frames | 未记录 |
+| prepared.train_valid_anchors | 未记录 |
+| prepared.accepted_cells | 未记录 |
+| prepared.hashes | 未记录 |
+| split | 未记录 |
+| 初始权重分片 SHA-256 | 未记录 |
+| 统计量来源 | 未记录 |
+
+## 4. 训练指标
+
+训练 Loss 为记录点/日志区间值；验证 Loss 单独列出。不同动作归一化、mask、噪声采样及数据划分下的 Loss 不宜直接比较。
+首尾统计为最多100条日志记录；日志间隔可能大于1步，步号间隔不等于丢失训练更新。
+
+| 字段 | 值 |
+| --- | --- |
+| records | 0 |
+| first_step | 未记录 |
+| last_step | 未记录 |
+| duplicate_steps | 0 |
+| nonincreasing_transitions | 0 |
+| interior_missing_steps | 0 |
+| incomplete_tail_records | 0 |
+| finite_loss | 0 |
+| loss_first100 | 未记录 |
+| loss_last100 | 未记录 |
+| loss_min | 未记录 |
+
+### 每1000 optimizer steps 的训练记录均值
+
+| 步数范围 | 记录数 | Loss | LR首值 | LR末值 | 梯度范数 | 底盘 | 躯干 | 左臂 | 右臂 | 左夹爪 | 右夹爪 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+
+### 按实际 epoch 字段汇总
+
+| epoch | 记录数 | Loss |
+| --- | ---: | ---: |
+
+### 验证指标（独立于训练记录）
+
+| step | FM Loss | 样本数 |
+| ---: | ---: | ---: |
+| 未记录 | 未记录 | 未记录 |
+
+### 指标覆盖
+
+| 字段 | 有限记录 | 缺失/非有限 | 均值 | 最小 | 最大 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+
+## 5. Checkpoint
+
+| step | 路径 |
+| ---: | --- |
+
+## 6. 闭环评估（仅明确绑定本 run 的终态记录）
+
+尚未归档匹配的终态评估。训练结束不等于评估完成。
+
+## 7. 证据与局限
+
+- [归档清单](events/0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb/MANIFEST.json)
+- [工作台原始快照](events/0a1d8c5df7b9f2b9cfed-7ef7ddeef7cb/workbench.json)
+- 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
+- 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。

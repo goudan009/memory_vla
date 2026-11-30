@@ -1,0 +1,4885 @@
+{
+  "benchmark": "b1k2026",
+  "schema": "native-v3-split-v1",
+  "source": "/nvme3/datasets/b1k2026-task0-task40",
+  "upstream_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "source_files": {
+    "data/chunk-040/file-000.parquet": "38b673fcbcf449b91ed8eb5db1e196025bfc116e8df615a94f5fd52e8cfe59e3",
+    "data/chunk-040/file-001.parquet": "91f7b6af84f22c3b6c3dac91e978083f07254f95879fa690a25ec702df9d00e2",
+    "data/chunk-040/file-002.parquet": "6c0bd2a48049ee8cf6982679dfd602a69615f12bfa6b1571c666792c7fb4414e"
+  },
+  "language_mode": "task_description",
+  "skill_supervision": false,
+  "views": {
+    "train": {
+      "path": "/nvme3/datasets/b1k2026-v0_0-task40-a100/train",
+      "episodes": [
+        8000,
+        8001,
+        8002,
+        8003,
+        8004,
+        8005,
+        8006,
+        8007,
+        8008,
+        8009,
+        8010,
+        8011,
+        8012,
+        8013,
+        8014,
+        8015,
+        8016,
+        8017,
+        8018,
+        8019,
+        8020,
+        8021,
+        8022,
+        8023,
+        8024,
+        8025,
+        8026,
+        8027,
+        8028,
+        8029,
+        8030,
+        8031,
+        8032,
+        8033,
+        8034,
+        8035,
+        8036,
+        8037,
+        8038,
+        8039,
+        8040,
+        8041,
+        8042,
+        8043,
+        8044,
+        8045,
+        8046,
+        8047,
+        8048,
+        8049,
+        8050,
+        8051,
+        8052,
+        8053,
+        8054,
+        8055,
+        8056,
+        8057,
+        8058,
+        8059,
+        8060,
+        8061,
+        8062,
+        8063,
+        8064,
+        8065,
+        8066,
+        8067,
+        8068,
+        8069,
+        8070,
+        8071,
+        8072,
+        8073,
+        8074,
+        8075,
+        8076,
+        8077,
+        8078,
+        8079,
+        8080,
+        8081,
+        8082,
+        8083,
+        8084,
+        8085,
+        8086,
+        8087,
+        8088,
+        8089,
+        8090,
+        8091,
+        8092,
+        8093,
+        8094,
+        8095,
+        8096,
+        8097,
+        8098,
+        8099,
+        8100,
+        8101,
+        8102,
+        8103,
+        8104,
+        8105,
+        8106,
+        8107,
+        8108,
+        8109,
+        8110,
+        8111,
+        8112,
+        8113,
+        8114,
+        8115,
+        8116,
+        8117,
+        8118,
+        8119,
+        8120,
+        8121,
+        8122,
+        8123,
+        8124,
+        8125,
+        8126,
+        8127,
+        8128,
+        8129,
+        8130,
+        8131,
+        8132,
+        8133,
+        8134,
+        8135,
+        8136,
+        8137,
+        8138,
+        8139,
+        8140,
+        8141,
+        8142,
+        8143,
+        8144,
+        8145,
+        8146,
+        8147,
+        8148,
+        8149,
+        8150,
+        8151,
+        8152,
+        8153,
+        8154,
+        8155,
+        8156,
+        8157,
+        8158,
+        8159,
+        8160,
+        8161,
+        8162,
+        8163,
+        8164,
+        8165,
+        8166,
+        8167,
+        8168,
+        8169,
+        8170,
+        8171,
+        8172,
+        8173,
+        8174,
+        8175,
+        8176,
+        8177,
+        8178,
+        8179
+      ],
+      "rows": 583195,
+      "tasks": [
+        40
+      ],
+      "task_prompts": {
+        "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+      },
+      "videos": {
+        "videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-000.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-000.mp4",
+        "videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-001.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-001.mp4",
+        "videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-002.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-002.mp4",
+        "videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-000.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-000.mp4",
+        "videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-001.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-001.mp4",
+        "videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-002.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-002.mp4",
+        "videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-003.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-003.mp4",
+        "videos/observation.rgb.zed_link_camera_0/chunk-040/file-000.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.zed_link_camera_0/chunk-040/file-000.mp4",
+        "videos/observation.rgb.zed_link_camera_0/chunk-040/file-001.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.zed_link_camera_0/chunk-040/file-001.mp4",
+        "videos/observation.rgb.zed_link_camera_0/chunk-040/file-002.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.zed_link_camera_0/chunk-040/file-002.mp4",
+        "videos/observation.rgb.zed_link_camera_0/chunk-040/file-003.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.zed_link_camera_0/chunk-040/file-003.mp4",
+        "videos/observation.rgb.zed_link_camera_0/chunk-040/file-004.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.zed_link_camera_0/chunk-040/file-004.mp4",
+        "videos/observation.rgb.zed_link_camera_0/chunk-040/file-005.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.zed_link_camera_0/chunk-040/file-005.mp4"
+      },
+      "files": {
+        "data/chunk-040/file-000.parquet": "a4ff1ffd4b4279a66825a1cf1ab47064aea4d9c2795c1e5161a45b3c89315d80",
+        "data/chunk-040/file-001.parquet": "ba1c9db23d8a047b0effab9715c85951023a1c3b611d8013f789acbbee528b46",
+        "data/chunk-040/file-002.parquet": "12361c0bb6749cf2c976a5c1b6fff843f83f0f7d9229ee75765fe5ae2ef3a47c",
+        "meta/info.json": "54061cb6661fb4bbc140c9849bd98c88e07a18c2d95d97b0b22296680ad51605",
+        "meta/modality.json": "1734fca68a4c54fbd594748c67b588528e15d2d785811147f0b0ce2dfed8996b",
+        "meta/tasks.parquet": "ed948a2ee24f7b6d537e68409215f19ab25aadd54a6eae922d2f131e1592d07b",
+        "meta/stats.json": "a854c0665ccb87ccba3de91dbb764234a8979e5239917a6faa4f834f228127a9",
+        "meta/relative_stats.json": "e70192bd417fc1301b6ead6bf5f6711f6d017aa046293dd6a223c45977308a70",
+        "meta/episodes/chunk-000/file-000.parquet": "3394b6db8b03f2120272ff53750f5ca2bda304699bbe2cb68083a69fac6f9c2b"
+      },
+      "video_spans": [
+        {
+          "episode_index": 8000,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 0.0,
+              "to_timestamp": 129.3
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 0.0,
+              "to_timestamp": 129.3
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 0.0,
+              "to_timestamp": 129.3
+            }
+          }
+        },
+        {
+          "episode_index": 8001,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 129.3,
+              "to_timestamp": 275.9
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 129.3,
+              "to_timestamp": 275.9
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 129.3,
+              "to_timestamp": 275.9
+            }
+          }
+        },
+        {
+          "episode_index": 8002,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 275.9,
+              "to_timestamp": 391.3666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 275.9,
+              "to_timestamp": 391.3666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 275.9,
+              "to_timestamp": 391.3666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8003,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 391.3666666666667,
+              "to_timestamp": 509.4
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 391.3666666666667,
+              "to_timestamp": 509.4
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 391.3666666666667,
+              "to_timestamp": 509.4
+            }
+          }
+        },
+        {
+          "episode_index": 8004,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 509.4,
+              "to_timestamp": 636.8
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 509.4,
+              "to_timestamp": 636.8
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 509.4,
+              "to_timestamp": 636.8
+            }
+          }
+        },
+        {
+          "episode_index": 8005,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 636.8,
+              "to_timestamp": 748.1333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 636.8,
+              "to_timestamp": 748.1333333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 636.8,
+              "to_timestamp": 748.1333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8006,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 748.1333333333333,
+              "to_timestamp": 846.0333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 748.1333333333333,
+              "to_timestamp": 846.0333333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 748.1333333333333,
+              "to_timestamp": 846.0333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8007,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 846.0333333333333,
+              "to_timestamp": 972.1999999999999
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 846.0333333333333,
+              "to_timestamp": 972.1999999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 846.0333333333333,
+              "to_timestamp": 972.1999999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8008,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 972.1999999999999,
+              "to_timestamp": 1071.3999999999999
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 972.1999999999999,
+              "to_timestamp": 1071.3999999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 972.1999999999999,
+              "to_timestamp": 1071.3999999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8009,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1071.3999999999999,
+              "to_timestamp": 1233.1666666666665
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1071.3999999999999,
+              "to_timestamp": 1233.1666666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1071.3999999999999,
+              "to_timestamp": 1233.1666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8010,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1233.1666666666665,
+              "to_timestamp": 1357.533333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1233.1666666666665,
+              "to_timestamp": 1357.533333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1233.1666666666665,
+              "to_timestamp": 1357.533333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8011,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1357.533333333333,
+              "to_timestamp": 1470.5666666666664
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1357.533333333333,
+              "to_timestamp": 1470.5666666666664
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1357.533333333333,
+              "to_timestamp": 1470.5666666666664
+            }
+          }
+        },
+        {
+          "episode_index": 8012,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1470.5666666666664,
+              "to_timestamp": 1580.0666666666664
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1470.5666666666664,
+              "to_timestamp": 1580.0666666666664
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1470.5666666666664,
+              "to_timestamp": 1580.0666666666664
+            }
+          }
+        },
+        {
+          "episode_index": 8013,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1580.0666666666664,
+              "to_timestamp": 1715.0666666666664
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1580.0666666666664,
+              "to_timestamp": 1715.0666666666664
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1580.0666666666664,
+              "to_timestamp": 1715.0666666666664
+            }
+          }
+        },
+        {
+          "episode_index": 8014,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1715.0666666666664,
+              "to_timestamp": 1830.2666666666664
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1715.0666666666664,
+              "to_timestamp": 1830.2666666666664
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1715.0666666666664,
+              "to_timestamp": 1830.2666666666664
+            }
+          }
+        },
+        {
+          "episode_index": 8015,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1830.2666666666664,
+              "to_timestamp": 1923.9333333333332
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1830.2666666666664,
+              "to_timestamp": 1923.9333333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1830.2666666666664,
+              "to_timestamp": 1923.9333333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8016,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1923.9333333333332,
+              "to_timestamp": 2032.6666666666665
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1923.9333333333332,
+              "to_timestamp": 2032.6666666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 1923.9333333333332,
+              "to_timestamp": 2032.6666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8017,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2032.6666666666665,
+              "to_timestamp": 2137.1666666666665
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2032.6666666666665,
+              "to_timestamp": 2137.1666666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2032.6666666666665,
+              "to_timestamp": 2137.1666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8018,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2137.1666666666665,
+              "to_timestamp": 2258.0
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2137.1666666666665,
+              "to_timestamp": 2258.0
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2137.1666666666665,
+              "to_timestamp": 2258.0
+            }
+          }
+        },
+        {
+          "episode_index": 8019,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2258.0,
+              "to_timestamp": 2348.9
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2258.0,
+              "to_timestamp": 2348.9
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2258.0,
+              "to_timestamp": 2348.9
+            }
+          }
+        },
+        {
+          "episode_index": 8020,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2348.9,
+              "to_timestamp": 2471.2333333333336
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2348.9,
+              "to_timestamp": 2471.2333333333336
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2348.9,
+              "to_timestamp": 2471.2333333333336
+            }
+          }
+        },
+        {
+          "episode_index": 8021,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2471.2333333333336,
+              "to_timestamp": 2577.9
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2471.2333333333336,
+              "to_timestamp": 2577.9
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2471.2333333333336,
+              "to_timestamp": 2577.9
+            }
+          }
+        },
+        {
+          "episode_index": 8022,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2577.9,
+              "to_timestamp": 2679.6
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2577.9,
+              "to_timestamp": 2679.6
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2577.9,
+              "to_timestamp": 2679.6
+            }
+          }
+        },
+        {
+          "episode_index": 8023,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2679.6,
+              "to_timestamp": 2775.5666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2679.6,
+              "to_timestamp": 2775.5666666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2679.6,
+              "to_timestamp": 2775.5666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8024,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2775.5666666666666,
+              "to_timestamp": 2908.2
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2775.5666666666666,
+              "to_timestamp": 2908.2
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2775.5666666666666,
+              "to_timestamp": 2908.2
+            }
+          }
+        },
+        {
+          "episode_index": 8025,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2908.2,
+              "to_timestamp": 3022.3666666666663
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2908.2,
+              "to_timestamp": 3022.3666666666663
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 2908.2,
+              "to_timestamp": 3022.3666666666663
+            }
+          }
+        },
+        {
+          "episode_index": 8026,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3022.3666666666663,
+              "to_timestamp": 3113.5999999999995
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3022.3666666666663,
+              "to_timestamp": 3113.5999999999995
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3022.3666666666663,
+              "to_timestamp": 3113.5999999999995
+            }
+          }
+        },
+        {
+          "episode_index": 8027,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3113.5999999999995,
+              "to_timestamp": 3210.8333333333326
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3113.5999999999995,
+              "to_timestamp": 3210.8333333333326
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3113.5999999999995,
+              "to_timestamp": 3210.8333333333326
+            }
+          }
+        },
+        {
+          "episode_index": 8028,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3210.8333333333326,
+              "to_timestamp": 3336.666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3210.8333333333326,
+              "to_timestamp": 3336.666666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3210.8333333333326,
+              "to_timestamp": 3336.666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8029,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3336.666666666666,
+              "to_timestamp": 3448.9999999999995
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3336.666666666666,
+              "to_timestamp": 3448.9999999999995
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3336.666666666666,
+              "to_timestamp": 3448.9999999999995
+            }
+          }
+        },
+        {
+          "episode_index": 8030,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3448.9999999999995,
+              "to_timestamp": 3592.7999999999997
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3448.9999999999995,
+              "to_timestamp": 3592.7999999999997
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3448.9999999999995,
+              "to_timestamp": 3592.7999999999997
+            }
+          }
+        },
+        {
+          "episode_index": 8031,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3592.7999999999997,
+              "to_timestamp": 3698.633333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3592.7999999999997,
+              "to_timestamp": 3698.633333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3592.7999999999997,
+              "to_timestamp": 3698.633333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8032,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3698.633333333333,
+              "to_timestamp": 3825.5666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3698.633333333333,
+              "to_timestamp": 3825.5666666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3698.633333333333,
+              "to_timestamp": 3825.5666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8033,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 0.0,
+              "to_timestamp": 99.66666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3825.5666666666666,
+              "to_timestamp": 3925.233333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3825.5666666666666,
+              "to_timestamp": 3925.233333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8034,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 99.66666666666667,
+              "to_timestamp": 215.66666666666669
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3925.233333333333,
+              "to_timestamp": 4041.233333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 3925.233333333333,
+              "to_timestamp": 4041.233333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8035,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 215.66666666666669,
+              "to_timestamp": 313.5
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4041.233333333333,
+              "to_timestamp": 4139.066666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4041.233333333333,
+              "to_timestamp": 4139.066666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8036,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 313.5,
+              "to_timestamp": 418.1666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4139.066666666667,
+              "to_timestamp": 4243.733333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4139.066666666667,
+              "to_timestamp": 4243.733333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8037,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 418.1666666666667,
+              "to_timestamp": 548.0333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4243.733333333334,
+              "to_timestamp": 4373.6
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4243.733333333334,
+              "to_timestamp": 4373.6
+            }
+          }
+        },
+        {
+          "episode_index": 8038,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 548.0333333333333,
+              "to_timestamp": 685.6666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4373.6,
+              "to_timestamp": 4511.233333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4373.6,
+              "to_timestamp": 4511.233333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8039,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 685.6666666666666,
+              "to_timestamp": 806.7333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4511.233333333334,
+              "to_timestamp": 4632.3
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4511.233333333334,
+              "to_timestamp": 4632.3
+            }
+          }
+        },
+        {
+          "episode_index": 8040,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 806.7333333333333,
+              "to_timestamp": 897.1666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4632.3,
+              "to_timestamp": 4722.733333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4632.3,
+              "to_timestamp": 4722.733333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8041,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 897.1666666666667,
+              "to_timestamp": 1027.0
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4722.733333333334,
+              "to_timestamp": 4852.566666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4722.733333333334,
+              "to_timestamp": 4852.566666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8042,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1027.0,
+              "to_timestamp": 1124.6333333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4852.566666666667,
+              "to_timestamp": 4950.2
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4852.566666666667,
+              "to_timestamp": 4950.2
+            }
+          }
+        },
+        {
+          "episode_index": 8043,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1124.6333333333334,
+              "to_timestamp": 1203.9
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4950.2,
+              "to_timestamp": 5029.466666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 4950.2,
+              "to_timestamp": 5029.466666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8044,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1203.9,
+              "to_timestamp": 1321.8000000000002
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5029.466666666666,
+              "to_timestamp": 5147.366666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 0.0,
+              "to_timestamp": 117.9
+            }
+          }
+        },
+        {
+          "episode_index": 8045,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1321.8000000000002,
+              "to_timestamp": 1434.6000000000001
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5147.366666666666,
+              "to_timestamp": 5260.166666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 117.9,
+              "to_timestamp": 230.7
+            }
+          }
+        },
+        {
+          "episode_index": 8046,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1434.6000000000001,
+              "to_timestamp": 1537.3666666666668
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5260.166666666666,
+              "to_timestamp": 5362.9333333333325
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 230.7,
+              "to_timestamp": 333.46666666666664
+            }
+          }
+        },
+        {
+          "episode_index": 8047,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1537.3666666666668,
+              "to_timestamp": 1652.9333333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5362.9333333333325,
+              "to_timestamp": 5478.499999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 333.46666666666664,
+              "to_timestamp": 449.0333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8048,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1652.9333333333334,
+              "to_timestamp": 1758.8333333333335
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5478.499999999999,
+              "to_timestamp": 5584.399999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 449.0333333333333,
+              "to_timestamp": 554.9333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8049,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1758.8333333333335,
+              "to_timestamp": 1859.7333333333336
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5584.399999999999,
+              "to_timestamp": 5685.299999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 554.9333333333333,
+              "to_timestamp": 655.8333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8050,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1859.7333333333336,
+              "to_timestamp": 1969.5666666666668
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5685.299999999998,
+              "to_timestamp": 5795.133333333331
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 655.8333333333333,
+              "to_timestamp": 765.6666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8051,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1969.5666666666668,
+              "to_timestamp": 2110.266666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5795.133333333331,
+              "to_timestamp": 5935.833333333331
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 765.6666666666666,
+              "to_timestamp": 906.3666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8052,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2110.266666666667,
+              "to_timestamp": 2228.5
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 5935.833333333331,
+              "to_timestamp": 6054.066666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 906.3666666666666,
+              "to_timestamp": 1024.6
+            }
+          }
+        },
+        {
+          "episode_index": 8053,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2228.5,
+              "to_timestamp": 2331.366666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6054.066666666665,
+              "to_timestamp": 6156.933333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1024.6,
+              "to_timestamp": 1127.4666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8054,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2331.366666666667,
+              "to_timestamp": 2447.6333333333337
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6156.933333333332,
+              "to_timestamp": 6273.199999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1127.4666666666665,
+              "to_timestamp": 1243.7333333333331
+            }
+          }
+        },
+        {
+          "episode_index": 8055,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2447.6333333333337,
+              "to_timestamp": 2556.433333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6273.199999999998,
+              "to_timestamp": 6381.999999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1243.7333333333331,
+              "to_timestamp": 1352.533333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8056,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2556.433333333334,
+              "to_timestamp": 2661.4000000000005
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6381.999999999998,
+              "to_timestamp": 6486.966666666664
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1352.533333333333,
+              "to_timestamp": 1457.4999999999998
+            }
+          }
+        },
+        {
+          "episode_index": 8057,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2661.4000000000005,
+              "to_timestamp": 2770.0333333333338
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6486.966666666664,
+              "to_timestamp": 6595.599999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1457.4999999999998,
+              "to_timestamp": 1566.1333333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8058,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2770.0333333333338,
+              "to_timestamp": 2875.3000000000006
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6595.599999999998,
+              "to_timestamp": 6700.866666666664
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1566.1333333333332,
+              "to_timestamp": 1671.3999999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8059,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2875.3000000000006,
+              "to_timestamp": 2947.6666666666674
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6700.866666666664,
+              "to_timestamp": 6773.233333333331
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1671.3999999999999,
+              "to_timestamp": 1743.7666666666664
+            }
+          }
+        },
+        {
+          "episode_index": 8060,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2947.6666666666674,
+              "to_timestamp": 3050.333333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6773.233333333331,
+              "to_timestamp": 6875.899999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1743.7666666666664,
+              "to_timestamp": 1846.4333333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8061,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3050.333333333334,
+              "to_timestamp": 3165.8666666666672
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6875.899999999998,
+              "to_timestamp": 6991.433333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1846.4333333333332,
+              "to_timestamp": 1961.9666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8062,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3165.8666666666672,
+              "to_timestamp": 3278.466666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 6991.433333333332,
+              "to_timestamp": 7104.033333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1961.9666666666665,
+              "to_timestamp": 2074.5666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8063,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3278.466666666667,
+              "to_timestamp": 3376.2000000000003
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 7104.033333333332,
+              "to_timestamp": 7201.7666666666655
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2074.5666666666666,
+              "to_timestamp": 2172.2999999999997
+            }
+          }
+        },
+        {
+          "episode_index": 8064,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3376.2000000000003,
+              "to_timestamp": 3479.166666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 7201.7666666666655,
+              "to_timestamp": 7304.733333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2172.2999999999997,
+              "to_timestamp": 2275.2666666666664
+            }
+          }
+        },
+        {
+          "episode_index": 8065,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3479.166666666667,
+              "to_timestamp": 3597.6000000000004
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 7304.733333333332,
+              "to_timestamp": 7423.166666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2275.2666666666664,
+              "to_timestamp": 2393.7
+            }
+          }
+        },
+        {
+          "episode_index": 8066,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3597.6000000000004,
+              "to_timestamp": 3698.266666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 7423.166666666665,
+              "to_timestamp": 7523.833333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2393.7,
+              "to_timestamp": 2494.3666666666663
+            }
+          }
+        },
+        {
+          "episode_index": 8067,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3698.266666666667,
+              "to_timestamp": 3821.9333333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 7523.833333333332,
+              "to_timestamp": 7647.499999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2494.3666666666663,
+              "to_timestamp": 2618.033333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8068,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 0.0,
+              "to_timestamp": 106.46666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 7647.499999999999,
+              "to_timestamp": 7753.966666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2618.033333333333,
+              "to_timestamp": 2724.4999999999995
+            }
+          }
+        },
+        {
+          "episode_index": 8069,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 106.46666666666667,
+              "to_timestamp": 241.0
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 7753.966666666665,
+              "to_timestamp": 7888.499999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2724.4999999999995,
+              "to_timestamp": 2859.033333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8070,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 241.0,
+              "to_timestamp": 344.73333333333335
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 0,
+              "from_timestamp": 7888.499999999999,
+              "to_timestamp": 7992.233333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2859.033333333333,
+              "to_timestamp": 2962.766666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8071,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 344.73333333333335,
+              "to_timestamp": 441.43333333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 0.0,
+              "to_timestamp": 96.7
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2962.766666666666,
+              "to_timestamp": 3059.466666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8072,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 441.43333333333334,
+              "to_timestamp": 531.1666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 96.7,
+              "to_timestamp": 186.43333333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3059.466666666666,
+              "to_timestamp": 3149.199999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8073,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 531.1666666666666,
+              "to_timestamp": 624.0666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 186.43333333333334,
+              "to_timestamp": 279.33333333333337
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3149.199999999999,
+              "to_timestamp": 3242.099999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8074,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 624.0666666666666,
+              "to_timestamp": 712.3
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 279.33333333333337,
+              "to_timestamp": 367.5666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3242.099999999999,
+              "to_timestamp": 3330.333333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8075,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 712.3,
+              "to_timestamp": 811.3
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 367.5666666666667,
+              "to_timestamp": 466.5666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3330.333333333332,
+              "to_timestamp": 3429.333333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8076,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 811.3,
+              "to_timestamp": 914.3666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 466.5666666666667,
+              "to_timestamp": 569.6333333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3429.333333333332,
+              "to_timestamp": 3532.3999999999987
+            }
+          }
+        },
+        {
+          "episode_index": 8077,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 914.3666666666666,
+              "to_timestamp": 1012.2666666666665
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 569.6333333333334,
+              "to_timestamp": 667.5333333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3532.3999999999987,
+              "to_timestamp": 3630.299999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8078,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1012.2666666666665,
+              "to_timestamp": 1123.2666666666664
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 667.5333333333334,
+              "to_timestamp": 778.5333333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3630.299999999999,
+              "to_timestamp": 3741.299999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8079,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1123.2666666666664,
+              "to_timestamp": 1222.9999999999998
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 778.5333333333334,
+              "to_timestamp": 878.2666666666668
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3741.299999999999,
+              "to_timestamp": 3841.033333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8080,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1222.9999999999998,
+              "to_timestamp": 1313.533333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 878.2666666666668,
+              "to_timestamp": 968.8000000000001
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3841.033333333332,
+              "to_timestamp": 3931.5666666666652
+            }
+          }
+        },
+        {
+          "episode_index": 8081,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1313.533333333333,
+              "to_timestamp": 1449.1666666666665
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 968.8000000000001,
+              "to_timestamp": 1104.4333333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3931.5666666666652,
+              "to_timestamp": 4067.1999999999985
+            }
+          }
+        },
+        {
+          "episode_index": 8082,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1449.1666666666665,
+              "to_timestamp": 1547.0666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1104.4333333333334,
+              "to_timestamp": 1202.3333333333335
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4067.1999999999985,
+              "to_timestamp": 4165.0999999999985
+            }
+          }
+        },
+        {
+          "episode_index": 8083,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1547.0666666666666,
+              "to_timestamp": 1640.8999999999999
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1202.3333333333335,
+              "to_timestamp": 1296.1666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4165.0999999999985,
+              "to_timestamp": 4258.933333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8084,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1640.8999999999999,
+              "to_timestamp": 1730.9333333333332
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1296.1666666666667,
+              "to_timestamp": 1386.2
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4258.933333333332,
+              "to_timestamp": 4348.966666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8085,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1730.9333333333332,
+              "to_timestamp": 1827.2999999999997
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1386.2,
+              "to_timestamp": 1482.5666666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4348.966666666665,
+              "to_timestamp": 4445.333333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8086,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1827.2999999999997,
+              "to_timestamp": 1914.4333333333332
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1482.5666666666666,
+              "to_timestamp": 1569.7
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4445.333333333332,
+              "to_timestamp": 4532.466666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8087,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1914.4333333333332,
+              "to_timestamp": 1995.6333333333332
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1569.7,
+              "to_timestamp": 1650.9
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4532.466666666665,
+              "to_timestamp": 4613.666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8088,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1995.6333333333332,
+              "to_timestamp": 2076.833333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1650.9,
+              "to_timestamp": 1732.1000000000001
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4613.666666666665,
+              "to_timestamp": 4694.866666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8089,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2076.833333333333,
+              "to_timestamp": 2183.2
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1732.1000000000001,
+              "to_timestamp": 1838.4666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4694.866666666665,
+              "to_timestamp": 4801.233333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8090,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2183.2,
+              "to_timestamp": 2284.6
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1838.4666666666667,
+              "to_timestamp": 1939.8666666666668
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4801.233333333332,
+              "to_timestamp": 4902.633333333331
+            }
+          }
+        },
+        {
+          "episode_index": 8091,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2284.6,
+              "to_timestamp": 2385.233333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 1939.8666666666668,
+              "to_timestamp": 2040.5000000000002
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4902.633333333331,
+              "to_timestamp": 5003.266666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8092,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2385.233333333333,
+              "to_timestamp": 2499.9666666666662
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2040.5000000000002,
+              "to_timestamp": 2155.2333333333336
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5003.266666666665,
+              "to_timestamp": 5117.999999999998
+            }
+          }
+        },
+        {
+          "episode_index": 8093,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2499.9666666666662,
+              "to_timestamp": 2648.566666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2155.2333333333336,
+              "to_timestamp": 2303.8333333333335
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 0.0,
+              "to_timestamp": 148.6
+            }
+          }
+        },
+        {
+          "episode_index": 8094,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2648.566666666666,
+              "to_timestamp": 2753.8999999999996
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2303.8333333333335,
+              "to_timestamp": 2409.166666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 148.6,
+              "to_timestamp": 253.93333333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8095,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2753.8999999999996,
+              "to_timestamp": 2850.233333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2409.166666666667,
+              "to_timestamp": 2505.5000000000005
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 253.93333333333334,
+              "to_timestamp": 350.26666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8096,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2850.233333333333,
+              "to_timestamp": 2949.833333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2505.5000000000005,
+              "to_timestamp": 2605.1000000000004
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 350.26666666666665,
+              "to_timestamp": 449.8666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8097,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2949.833333333333,
+              "to_timestamp": 3053.733333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2605.1000000000004,
+              "to_timestamp": 2709.0000000000005
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 449.8666666666667,
+              "to_timestamp": 553.7666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8098,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3053.733333333333,
+              "to_timestamp": 3158.5666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2709.0000000000005,
+              "to_timestamp": 2813.833333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 553.7666666666667,
+              "to_timestamp": 658.6
+            }
+          }
+        },
+        {
+          "episode_index": 8099,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3158.5666666666666,
+              "to_timestamp": 3248.2999999999997
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2813.833333333334,
+              "to_timestamp": 2903.566666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 658.6,
+              "to_timestamp": 748.3333333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8100,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3248.2999999999997,
+              "to_timestamp": 3358.533333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 2903.566666666667,
+              "to_timestamp": 3013.8
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 748.3333333333334,
+              "to_timestamp": 858.5666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8101,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3358.533333333333,
+              "to_timestamp": 3463.1999999999994
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3013.8,
+              "to_timestamp": 3118.4666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 858.5666666666667,
+              "to_timestamp": 963.2333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8102,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3463.1999999999994,
+              "to_timestamp": 3559.1999999999994
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3118.4666666666667,
+              "to_timestamp": 3214.4666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 963.2333333333333,
+              "to_timestamp": 1059.2333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8103,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3559.1999999999994,
+              "to_timestamp": 3677.4999999999995
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3214.4666666666667,
+              "to_timestamp": 3332.766666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1059.2333333333333,
+              "to_timestamp": 1177.5333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8104,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3677.4999999999995,
+              "to_timestamp": 3775.3999999999996
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3332.766666666667,
+              "to_timestamp": 3430.666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1177.5333333333333,
+              "to_timestamp": 1275.4333333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8105,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 0.0,
+              "to_timestamp": 109.2
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3430.666666666667,
+              "to_timestamp": 3539.866666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1275.4333333333334,
+              "to_timestamp": 1384.6333333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8106,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 109.2,
+              "to_timestamp": 194.9
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3539.866666666667,
+              "to_timestamp": 3625.5666666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1384.6333333333334,
+              "to_timestamp": 1470.3333333333335
+            }
+          }
+        },
+        {
+          "episode_index": 8107,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 194.9,
+              "to_timestamp": 292.26666666666665
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3625.5666666666666,
+              "to_timestamp": 3722.9333333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1470.3333333333335,
+              "to_timestamp": 1567.7
+            }
+          }
+        },
+        {
+          "episode_index": 8108,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 292.26666666666665,
+              "to_timestamp": 408.3333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3722.9333333333334,
+              "to_timestamp": 3839.0
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1567.7,
+              "to_timestamp": 1683.7666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8109,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 408.3333333333333,
+              "to_timestamp": 529.4333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3839.0,
+              "to_timestamp": 3960.1
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1683.7666666666667,
+              "to_timestamp": 1804.8666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8110,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 529.4333333333333,
+              "to_timestamp": 638.7666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 3960.1,
+              "to_timestamp": 4069.4333333333334
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1804.8666666666666,
+              "to_timestamp": 1914.1999999999998
+            }
+          }
+        },
+        {
+          "episode_index": 8111,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 638.7666666666667,
+              "to_timestamp": 736.3
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4069.4333333333334,
+              "to_timestamp": 4166.966666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1914.1999999999998,
+              "to_timestamp": 2011.7333333333331
+            }
+          }
+        },
+        {
+          "episode_index": 8112,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 736.3,
+              "to_timestamp": 862.5333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4166.966666666667,
+              "to_timestamp": 4293.200000000001
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2011.7333333333331,
+              "to_timestamp": 2137.9666666666662
+            }
+          }
+        },
+        {
+          "episode_index": 8113,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 862.5333333333333,
+              "to_timestamp": 1000.6999999999999
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4293.200000000001,
+              "to_timestamp": 4431.366666666668
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2137.9666666666662,
+              "to_timestamp": 2276.1333333333328
+            }
+          }
+        },
+        {
+          "episode_index": 8114,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1000.6999999999999,
+              "to_timestamp": 1073.0
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4431.366666666668,
+              "to_timestamp": 4503.666666666668
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2276.1333333333328,
+              "to_timestamp": 2348.433333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8115,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1073.0,
+              "to_timestamp": 1176.5
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4503.666666666668,
+              "to_timestamp": 4607.166666666668
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2348.433333333333,
+              "to_timestamp": 2451.933333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8116,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1176.5,
+              "to_timestamp": 1289.7333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4607.166666666668,
+              "to_timestamp": 4720.4000000000015
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2451.933333333333,
+              "to_timestamp": 2565.166666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8117,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1289.7333333333333,
+              "to_timestamp": 1384.5
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4720.4000000000015,
+              "to_timestamp": 4815.166666666668
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2565.166666666666,
+              "to_timestamp": 2659.933333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8118,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1384.5,
+              "to_timestamp": 1491.2
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4815.166666666668,
+              "to_timestamp": 4921.866666666668
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2659.933333333333,
+              "to_timestamp": 2766.6333333333328
+            }
+          }
+        },
+        {
+          "episode_index": 8119,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1491.2,
+              "to_timestamp": 1601.9
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 4921.866666666668,
+              "to_timestamp": 5032.5666666666675
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2766.6333333333328,
+              "to_timestamp": 2877.3333333333326
+            }
+          }
+        },
+        {
+          "episode_index": 8120,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1601.9,
+              "to_timestamp": 1702.5333333333335
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5032.5666666666675,
+              "to_timestamp": 5133.200000000001
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2877.3333333333326,
+              "to_timestamp": 2977.966666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8121,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1702.5333333333335,
+              "to_timestamp": 1793.4
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5133.200000000001,
+              "to_timestamp": 5224.0666666666675
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2977.966666666666,
+              "to_timestamp": 3068.8333333333326
+            }
+          }
+        },
+        {
+          "episode_index": 8122,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1793.4,
+              "to_timestamp": 1876.0333333333335
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5224.0666666666675,
+              "to_timestamp": 5306.700000000001
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3068.8333333333326,
+              "to_timestamp": 3151.466666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8123,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1876.0333333333335,
+              "to_timestamp": 1974.6000000000001
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5306.700000000001,
+              "to_timestamp": 5405.266666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3151.466666666666,
+              "to_timestamp": 3250.0333333333324
+            }
+          }
+        },
+        {
+          "episode_index": 8124,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1974.6000000000001,
+              "to_timestamp": 2061.0
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5405.266666666667,
+              "to_timestamp": 5491.666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3250.0333333333324,
+              "to_timestamp": 3336.4333333333325
+            }
+          }
+        },
+        {
+          "episode_index": 8125,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2061.0,
+              "to_timestamp": 2185.8333333333335
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5491.666666666667,
+              "to_timestamp": 5616.5
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3336.4333333333325,
+              "to_timestamp": 3461.266666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8126,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2185.8333333333335,
+              "to_timestamp": 2288.3
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5616.5,
+              "to_timestamp": 5718.966666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3461.266666666666,
+              "to_timestamp": 3563.7333333333327
+            }
+          }
+        },
+        {
+          "episode_index": 8127,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2288.3,
+              "to_timestamp": 2406.566666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5718.966666666666,
+              "to_timestamp": 5837.233333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3563.7333333333327,
+              "to_timestamp": 3681.9999999999995
+            }
+          }
+        },
+        {
+          "episode_index": 8128,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2406.566666666667,
+              "to_timestamp": 2506.7000000000003
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5837.233333333333,
+              "to_timestamp": 5937.366666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3681.9999999999995,
+              "to_timestamp": 3782.1333333333328
+            }
+          }
+        },
+        {
+          "episode_index": 8129,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2506.7000000000003,
+              "to_timestamp": 2623.2333333333336
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 5937.366666666666,
+              "to_timestamp": 6053.9
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3782.1333333333328,
+              "to_timestamp": 3898.666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8130,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2623.2333333333336,
+              "to_timestamp": 2724.5333333333338
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6053.9,
+              "to_timestamp": 6155.2
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3898.666666666666,
+              "to_timestamp": 3999.9666666666662
+            }
+          }
+        },
+        {
+          "episode_index": 8131,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2724.5333333333338,
+              "to_timestamp": 2827.433333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6155.2,
+              "to_timestamp": 6258.099999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3999.9666666666662,
+              "to_timestamp": 4102.866666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8132,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2827.433333333334,
+              "to_timestamp": 2939.1000000000004
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6258.099999999999,
+              "to_timestamp": 6369.766666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4102.866666666666,
+              "to_timestamp": 4214.533333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8133,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2939.1000000000004,
+              "to_timestamp": 3051.3666666666672
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6369.766666666666,
+              "to_timestamp": 6482.033333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4214.533333333333,
+              "to_timestamp": 4326.799999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8134,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3051.3666666666672,
+              "to_timestamp": 3163.2666666666673
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6482.033333333333,
+              "to_timestamp": 6593.9333333333325
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4326.799999999999,
+              "to_timestamp": 4438.699999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8135,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3163.2666666666673,
+              "to_timestamp": 3278.2000000000007
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6593.9333333333325,
+              "to_timestamp": 6708.866666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4438.699999999999,
+              "to_timestamp": 4553.633333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8136,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3278.2000000000007,
+              "to_timestamp": 3372.433333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6708.866666666666,
+              "to_timestamp": 6803.099999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4553.633333333332,
+              "to_timestamp": 4647.866666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8137,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3372.433333333334,
+              "to_timestamp": 3463.333333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6803.099999999999,
+              "to_timestamp": 6893.999999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4647.866666666666,
+              "to_timestamp": 4738.7666666666655
+            }
+          }
+        },
+        {
+          "episode_index": 8138,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3463.333333333334,
+              "to_timestamp": 3595.566666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 6893.999999999999,
+              "to_timestamp": 7026.233333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4738.7666666666655,
+              "to_timestamp": 4870.999999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8139,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3595.566666666667,
+              "to_timestamp": 3695.5333333333338
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7026.233333333333,
+              "to_timestamp": 7126.199999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4870.999999999999,
+              "to_timestamp": 4970.966666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8140,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 0.0,
+              "to_timestamp": 106.63333333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7126.199999999999,
+              "to_timestamp": 7232.833333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4970.966666666665,
+              "to_timestamp": 5077.5999999999985
+            }
+          }
+        },
+        {
+          "episode_index": 8141,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 106.63333333333334,
+              "to_timestamp": 180.5
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7232.833333333332,
+              "to_timestamp": 7306.699999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5077.5999999999985,
+              "to_timestamp": 5151.466666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8142,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 180.5,
+              "to_timestamp": 243.43333333333334
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7306.699999999999,
+              "to_timestamp": 7369.633333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5151.466666666665,
+              "to_timestamp": 5214.399999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8143,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 243.43333333333334,
+              "to_timestamp": 313.26666666666665
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7369.633333333332,
+              "to_timestamp": 7439.466666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 0.0,
+              "to_timestamp": 69.83333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8144,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 313.26666666666665,
+              "to_timestamp": 388.4
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7439.466666666665,
+              "to_timestamp": 7514.5999999999985
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 69.83333333333333,
+              "to_timestamp": 144.96666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8145,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 388.4,
+              "to_timestamp": 458.0333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7514.5999999999985,
+              "to_timestamp": 7584.233333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 144.96666666666667,
+              "to_timestamp": 214.60000000000002
+            }
+          }
+        },
+        {
+          "episode_index": 8146,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 458.0333333333333,
+              "to_timestamp": 531.6666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7584.233333333332,
+              "to_timestamp": 7657.866666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 214.60000000000002,
+              "to_timestamp": 288.23333333333335
+            }
+          }
+        },
+        {
+          "episode_index": 8147,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 531.6666666666666,
+              "to_timestamp": 622.5999999999999
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 1,
+              "from_timestamp": 7657.866666666665,
+              "to_timestamp": 7748.799999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 288.23333333333335,
+              "to_timestamp": 379.1666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8148,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 622.5999999999999,
+              "to_timestamp": 692.3
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 0.0,
+              "to_timestamp": 69.7
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 379.1666666666667,
+              "to_timestamp": 448.8666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8149,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 692.3,
+              "to_timestamp": 778.6333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 69.7,
+              "to_timestamp": 156.03333333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 448.8666666666667,
+              "to_timestamp": 535.2
+            }
+          }
+        },
+        {
+          "episode_index": 8150,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 778.6333333333333,
+              "to_timestamp": 840.8666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 156.03333333333333,
+              "to_timestamp": 218.26666666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 535.2,
+              "to_timestamp": 597.4333333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8151,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 840.8666666666667,
+              "to_timestamp": 919.3
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 218.26666666666665,
+              "to_timestamp": 296.7
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 597.4333333333334,
+              "to_timestamp": 675.8666666666668
+            }
+          }
+        },
+        {
+          "episode_index": 8152,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 919.3,
+              "to_timestamp": 981.9
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 296.7,
+              "to_timestamp": 359.3
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 675.8666666666668,
+              "to_timestamp": 738.4666666666668
+            }
+          }
+        },
+        {
+          "episode_index": 8153,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 981.9,
+              "to_timestamp": 1079.4
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 359.3,
+              "to_timestamp": 456.8
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 738.4666666666668,
+              "to_timestamp": 835.9666666666668
+            }
+          }
+        },
+        {
+          "episode_index": 8154,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 1079.4,
+              "to_timestamp": 1132.2
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 456.8,
+              "to_timestamp": 509.6
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 835.9666666666668,
+              "to_timestamp": 888.7666666666668
+            }
+          }
+        },
+        {
+          "episode_index": 8155,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 1132.2,
+              "to_timestamp": 1235.3666666666668
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 509.6,
+              "to_timestamp": 612.7666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 888.7666666666668,
+              "to_timestamp": 991.9333333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8156,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 1235.3666666666668,
+              "to_timestamp": 1377.1666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 612.7666666666667,
+              "to_timestamp": 754.5666666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 991.9333333333334,
+              "to_timestamp": 1133.7333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8157,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 1377.1666666666667,
+              "to_timestamp": 1498.2
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 754.5666666666666,
+              "to_timestamp": 875.5999999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1133.7333333333333,
+              "to_timestamp": 1254.7666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8158,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 1498.2,
+              "to_timestamp": 1625.5
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 875.5999999999999,
+              "to_timestamp": 1002.8999999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1254.7666666666667,
+              "to_timestamp": 1382.0666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8159,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 1625.5,
+              "to_timestamp": 1764.1666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1002.8999999999999,
+              "to_timestamp": 1141.5666666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1382.0666666666666,
+              "to_timestamp": 1520.7333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8160,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 1764.1666666666667,
+              "to_timestamp": 1883.5666666666668
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1141.5666666666666,
+              "to_timestamp": 1260.9666666666667
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1520.7333333333333,
+              "to_timestamp": 1640.1333333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8161,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 1883.5666666666668,
+              "to_timestamp": 2031.4
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1260.9666666666667,
+              "to_timestamp": 1408.8
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1640.1333333333334,
+              "to_timestamp": 1787.9666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8162,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 2031.4,
+              "to_timestamp": 2156.2333333333336
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1408.8,
+              "to_timestamp": 1533.6333333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1787.9666666666667,
+              "to_timestamp": 1912.8
+            }
+          }
+        },
+        {
+          "episode_index": 8163,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 2156.2333333333336,
+              "to_timestamp": 2269.0000000000005
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1533.6333333333332,
+              "to_timestamp": 1646.3999999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 1912.8,
+              "to_timestamp": 2025.5666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8164,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 2269.0000000000005,
+              "to_timestamp": 2396.6000000000004
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1646.3999999999999,
+              "to_timestamp": 1773.9999999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2025.5666666666666,
+              "to_timestamp": 2153.1666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8165,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 2396.6000000000004,
+              "to_timestamp": 2533.7333333333336
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1773.9999999999998,
+              "to_timestamp": 1911.1333333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2153.1666666666665,
+              "to_timestamp": 2290.2999999999997
+            }
+          }
+        },
+        {
+          "episode_index": 8166,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 2533.7333333333336,
+              "to_timestamp": 2649.8
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 1911.1333333333332,
+              "to_timestamp": 2027.1999999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2290.2999999999997,
+              "to_timestamp": 2406.3666666666663
+            }
+          }
+        },
+        {
+          "episode_index": 8167,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 2649.8,
+              "to_timestamp": 2769.3
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2027.1999999999998,
+              "to_timestamp": 2146.7
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2406.3666666666663,
+              "to_timestamp": 2525.8666666666663
+            }
+          }
+        },
+        {
+          "episode_index": 8168,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 2769.3,
+              "to_timestamp": 2887.766666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2146.7,
+              "to_timestamp": 2265.1666666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2525.8666666666663,
+              "to_timestamp": 2644.333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8169,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 2887.766666666667,
+              "to_timestamp": 3016.7333333333336
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2265.1666666666665,
+              "to_timestamp": 2394.133333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2644.333333333333,
+              "to_timestamp": 2773.2999999999997
+            }
+          }
+        },
+        {
+          "episode_index": 8170,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 3016.7333333333336,
+              "to_timestamp": 3173.3333333333335
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2394.133333333333,
+              "to_timestamp": 2550.733333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2773.2999999999997,
+              "to_timestamp": 2929.8999999999996
+            }
+          }
+        },
+        {
+          "episode_index": 8171,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 3173.3333333333335,
+              "to_timestamp": 3311.0
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2550.733333333333,
+              "to_timestamp": 2688.3999999999996
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 2929.8999999999996,
+              "to_timestamp": 3067.566666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8172,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 3311.0,
+              "to_timestamp": 3421.633333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2688.3999999999996,
+              "to_timestamp": 2799.033333333333
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3067.566666666666,
+              "to_timestamp": 3178.1999999999994
+            }
+          }
+        },
+        {
+          "episode_index": 8173,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 3421.633333333333,
+              "to_timestamp": 3537.2666666666664
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2799.033333333333,
+              "to_timestamp": 2914.666666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3178.1999999999994,
+              "to_timestamp": 3293.8333333333326
+            }
+          }
+        },
+        {
+          "episode_index": 8174,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 3537.2666666666664,
+              "to_timestamp": 3669.433333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 2914.666666666666,
+              "to_timestamp": 3046.8333333333326
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3293.8333333333326,
+              "to_timestamp": 3425.999999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8175,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 3669.433333333333,
+              "to_timestamp": 3802.7666666666664
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3046.8333333333326,
+              "to_timestamp": 3180.166666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3425.999999999999,
+              "to_timestamp": 3559.3333333333326
+            }
+          }
+        },
+        {
+          "episode_index": 8176,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 0.0,
+              "to_timestamp": 144.16666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3180.166666666666,
+              "to_timestamp": 3324.3333333333326
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3559.3333333333326,
+              "to_timestamp": 3703.499999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8177,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 144.16666666666666,
+              "to_timestamp": 280.1333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3324.3333333333326,
+              "to_timestamp": 3460.2999999999993
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3703.499999999999,
+              "to_timestamp": 3839.466666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8178,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 280.1333333333333,
+              "to_timestamp": 415.79999999999995
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3460.2999999999993,
+              "to_timestamp": 3595.966666666666
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3839.466666666666,
+              "to_timestamp": 3975.1333333333323
+            }
+          }
+        },
+        {
+          "episode_index": 8179,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 415.79999999999995,
+              "to_timestamp": 518.6333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3595.966666666666,
+              "to_timestamp": 3698.7999999999993
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 3975.1333333333323,
+              "to_timestamp": 4077.966666666666
+            }
+          }
+        }
+      ]
+    },
+    "validation": {
+      "path": "/nvme3/datasets/b1k2026-v0_0-task40-a100/validation",
+      "episodes": [
+        8180,
+        8181,
+        8182,
+        8183,
+        8184,
+        8185,
+        8186,
+        8187,
+        8188,
+        8189,
+        8190,
+        8191,
+        8192,
+        8193,
+        8194,
+        8195,
+        8196,
+        8197,
+        8198,
+        8199
+      ],
+      "rows": 64360,
+      "tasks": [
+        40
+      ],
+      "task_prompts": {
+        "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+      },
+      "videos": {
+        "videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-002.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-002.mp4",
+        "videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-003.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-003.mp4",
+        "videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-004.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-004.mp4",
+        "videos/observation.rgb.zed_link_camera_0/chunk-040/file-005.mp4": "/nvme3/datasets/b1k2026-task0-task40/videos/observation.rgb.zed_link_camera_0/chunk-040/file-005.mp4"
+      },
+      "files": {
+        "data/chunk-040/file-002.parquet": "feab48ecc56eea170029d25388521e65dac38ef20fc5fa03c5430b942175d93e",
+        "meta/info.json": "39b8f6b23e74fd5a40289ceaa914c8e8488d402122aea55125bdbdaf0d3a52fd",
+        "meta/modality.json": "1734fca68a4c54fbd594748c67b588528e15d2d785811147f0b0ce2dfed8996b",
+        "meta/tasks.parquet": "ed948a2ee24f7b6d537e68409215f19ab25aadd54a6eae922d2f131e1592d07b",
+        "meta/stats.json": "ac605e981be98b0a8c532c1311375c8dd8cf81d4a2b04945c20049e24ce273aa",
+        "meta/relative_stats.json": "e52a7a192abb3814ffe0e8a8fce4d39f841484d5b382a6a0ad0451a56a8bebe7",
+        "meta/episodes/chunk-000/file-000.parquet": "87375be1d77ce03c59f0be37a490e3bc477a198651c9ae28011fdcb2aa9e876b"
+      },
+      "video_spans": [
+        {
+          "episode_index": 8180,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 518.6333333333333,
+              "to_timestamp": 629.3666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3698.7999999999993,
+              "to_timestamp": 3809.5333333333324
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 4077.966666666666,
+              "to_timestamp": 4188.699999999999
+            }
+          }
+        },
+        {
+          "episode_index": 8181,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 629.3666666666667,
+              "to_timestamp": 743.2666666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3809.5333333333324,
+              "to_timestamp": 3923.4333333333325
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 4188.699999999999,
+              "to_timestamp": 4302.5999999999985
+            }
+          }
+        },
+        {
+          "episode_index": 8182,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 743.2666666666667,
+              "to_timestamp": 866.4
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 3923.4333333333325,
+              "to_timestamp": 4046.5666666666657
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 4302.5999999999985,
+              "to_timestamp": 4425.733333333332
+            }
+          }
+        },
+        {
+          "episode_index": 8183,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 866.4,
+              "to_timestamp": 972.3333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4046.5666666666657,
+              "to_timestamp": 4152.499999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 4425.733333333332,
+              "to_timestamp": 4531.666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8184,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 972.3333333333333,
+              "to_timestamp": 1088.8333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4152.499999999999,
+              "to_timestamp": 4268.999999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 4531.666666666665,
+              "to_timestamp": 4648.166666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8185,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1088.8333333333333,
+              "to_timestamp": 1210.1333333333332
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4268.999999999999,
+              "to_timestamp": 4390.299999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 4648.166666666665,
+              "to_timestamp": 4769.466666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8186,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1210.1333333333332,
+              "to_timestamp": 1322.9666666666665
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4390.299999999999,
+              "to_timestamp": 4503.133333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 4769.466666666665,
+              "to_timestamp": 4882.299999999998
+            }
+          }
+        },
+        {
+          "episode_index": 8187,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1322.9666666666665,
+              "to_timestamp": 1440.7333333333331
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4503.133333333332,
+              "to_timestamp": 4620.899999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 4882.299999999998,
+              "to_timestamp": 5000.066666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8188,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1440.7333333333331,
+              "to_timestamp": 1520.2333333333331
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4620.899999999999,
+              "to_timestamp": 4700.399999999999
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 5000.066666666665,
+              "to_timestamp": 5079.566666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8189,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1520.2333333333331,
+              "to_timestamp": 1632.8666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4700.399999999999,
+              "to_timestamp": 4813.033333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 3,
+              "from_timestamp": 5079.566666666665,
+              "to_timestamp": 5192.199999999998
+            }
+          }
+        },
+        {
+          "episode_index": 8190,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1632.8666666666666,
+              "to_timestamp": 1741.0666666666666
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4813.033333333332,
+              "to_timestamp": 4921.233333333332
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 0.0,
+              "to_timestamp": 108.2
+            }
+          }
+        },
+        {
+          "episode_index": 8191,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1741.0666666666666,
+              "to_timestamp": 1856.2
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 4921.233333333332,
+              "to_timestamp": 5036.366666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 108.2,
+              "to_timestamp": 223.33333333333334
+            }
+          }
+        },
+        {
+          "episode_index": 8192,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1856.2,
+              "to_timestamp": 1955.5
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5036.366666666665,
+              "to_timestamp": 5135.666666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 223.33333333333334,
+              "to_timestamp": 322.6333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8193,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 1955.5,
+              "to_timestamp": 2049.133333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5135.666666666665,
+              "to_timestamp": 5229.299999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 322.6333333333333,
+              "to_timestamp": 416.26666666666665
+            }
+          }
+        },
+        {
+          "episode_index": 8194,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 2049.133333333333,
+              "to_timestamp": 2156.5333333333333
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5229.299999999998,
+              "to_timestamp": 5336.699999999998
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 416.26666666666665,
+              "to_timestamp": 523.6666666666666
+            }
+          }
+        },
+        {
+          "episode_index": 8195,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 2156.5333333333333,
+              "to_timestamp": 2241.6
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5336.699999999998,
+              "to_timestamp": 5421.766666666665
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 523.6666666666666,
+              "to_timestamp": 608.7333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8196,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 2241.6,
+              "to_timestamp": 2334.866666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5421.766666666665,
+              "to_timestamp": 5515.033333333331
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 608.7333333333333,
+              "to_timestamp": 702.0
+            }
+          }
+        },
+        {
+          "episode_index": 8197,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 2334.866666666667,
+              "to_timestamp": 2437.1333333333337
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5515.033333333331,
+              "to_timestamp": 5617.299999999997
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 702.0,
+              "to_timestamp": 804.2666666666667
+            }
+          }
+        },
+        {
+          "episode_index": 8198,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 2437.1333333333337,
+              "to_timestamp": 2558.2000000000003
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5617.299999999997,
+              "to_timestamp": 5738.366666666664
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 804.2666666666667,
+              "to_timestamp": 925.3333333333333
+            }
+          }
+        },
+        {
+          "episode_index": 8199,
+          "cameras": {
+            "observation.rgb.zed_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 5,
+              "from_timestamp": 2558.2000000000003,
+              "to_timestamp": 2663.966666666667
+            },
+            "observation.rgb.left_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 2,
+              "from_timestamp": 5738.366666666664,
+              "to_timestamp": 5844.1333333333305
+            },
+            "observation.rgb.right_realsense_link_camera_0": {
+              "chunk_index": 40,
+              "file_index": 4,
+              "from_timestamp": 925.3333333333333,
+              "to_timestamp": 1031.1
+            }
+          }
+        }
+      ]
+    }
+  },
+  "statistics_scope": "each split independently; training uses train statistics only"
+}

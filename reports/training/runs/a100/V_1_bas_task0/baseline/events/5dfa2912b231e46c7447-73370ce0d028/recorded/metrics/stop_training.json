@@ -1,0 +1,9 @@
+{
+  "stop_after_step": 3000,
+  "reason": "User requested baseline pause after saving step 3000 for closed-loop evaluation; memory_v1 continues",
+  "requested_at": "2026-11-10T21:25:00+08:00",
+  "arm": "baseline",
+  "original_max_steps": 5000,
+  "keep_async_validation": true,
+  "keep_optimizer_and_rank_state": true
+}

@@ -12,8 +12,8 @@
 | status | completed |
 | step | 16000 |
 | 目标步数 | 16000 |
-| 归档事件 | 204b3706c90523df31cb-958f37778991 |
-| 归档时间 | 2026-11-27T06:20:13.960485+00:00 |
+| 归档事件 | d44ca29f5e00898bb3cd-958f37778991 |
+| 归档时间 | 2026-11-30T04:55:40.450804+00:00 |
 | 训练备注 | User confirmed 2026-11-25. Direct four-A100 start, no queue; resumable full checkpoints every 2000 steps. |
 | 源码摘要 | 68b6d82b8ed2608046b86ab39c58442d22f122f5e46fc4e62c2dafc05324fc85 |
 | 初始权重/续训 | {"checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B", "label": "官方 GR00T N1.6-3B · 通用预训练", "mode": "resume", "optimizer_restored": true, "resume_checkpoint": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001/memory_v1/checkpoints/v1__test01__exp13__run001__step011000", "resume_record": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001/config/web_resume_latest.json", "resume_step": 11000, "source_file": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001/memory_v1/config/ddp.json"} |
@@ -316,10 +316,10 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/204b3706c90523df31cb-958f37778991/MANIFEST.json)
-- [工作台原始快照](events/204b3706c90523df31cb-958f37778991/workbench.json)
+- [归档清单](events/d44ca29f5e00898bb3cd-958f37778991/MANIFEST.json)
+- [工作台原始快照](events/d44ca29f5e00898bb3cd-958f37778991/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/controller.log](events/204b3706c90523df31cb-958f37778991/recorded/logs/controller.log)
-- [recorded/logs/memory_v1_torchrun.log](events/204b3706c90523df31cb-958f37778991/recorded/logs/memory_v1_torchrun.log)
-- [recorded/logs/policy_v1__test01__exp13__run001_v1__test01__exp13__run001__step016000_port5557.log](events/204b3706c90523df31cb-958f37778991/recorded/logs/policy_v1__test01__exp13__run001_v1__test01__exp13__run001__step016000_port5557.log)
+- [recorded/logs/controller.log](events/d44ca29f5e00898bb3cd-958f37778991/recorded/logs/controller.log)
+- [recorded/logs/memory_v1_torchrun.log](events/d44ca29f5e00898bb3cd-958f37778991/recorded/logs/memory_v1_torchrun.log)
+- [recorded/logs/policy_v1__test01__exp13__run001_v1__test01__exp13__run001__step016000_port5557.log](events/d44ca29f5e00898bb3cd-958f37778991/recorded/logs/policy_v1__test01__exp13__run001_v1__test01__exp13__run001__step016000_port5557.log)

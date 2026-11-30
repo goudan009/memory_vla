@@ -1,0 +1,14 @@
+{
+  "checkpoint": {
+    "step": 1000,
+    "epoch": 0,
+    "position": 1000,
+    "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21/baseline/checkpoints/step-001000",
+    "world_size": 2,
+    "global_windows_per_step": 2,
+    "seed": 42
+  },
+  "source": "/nvme3/projects/memory_vla/deployments/20261109_2100_task21_ddp_async_s42_resume_r4/src/v1_groot_memoryvla/experiment/task21_ddp.py",
+  "optimizer_restored": true,
+  "rank_memory_and_cursor_restored": true
+}

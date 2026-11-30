@@ -1,0 +1,31 @@
+{
+  "run": "V_1_memory_task0_34_40_train01",
+  "training_id": "V_1_memory_task0_34_40_train01",
+  "train_number": 1,
+  "arm": "memory_v1",
+  "method": "memory",
+  "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train01",
+  "source": "/nvme3/projects/memory_vla/deployments/V_1_memory_task0_34_40_train01",
+  "gpus": [
+    2,
+    3
+  ],
+  "validation_gpu": 3,
+  "version": "V_1",
+  "tasks": [
+    0,
+    34,
+    40
+  ],
+  "task": "0_34_40",
+  "naming_schema": "groot-runs-v2",
+  "seed": 42,
+  "steps": 18000,
+  "dataset": "/nvme3/data_wyh/datasets/b1k2025_groot_tasks0_34_40_v1_600",
+  "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+  "global_windows_per_step": 4,
+  "global_decisions": 128,
+  "learning_rate": 1e-05,
+  "microbatch": 4,
+  "method_description": "Three-task joint training from unchanged official B1K checkpoint"
+}

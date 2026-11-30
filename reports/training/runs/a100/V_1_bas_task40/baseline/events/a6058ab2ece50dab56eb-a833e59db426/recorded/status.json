@@ -1,0 +1,11 @@
+{
+  "status": "completed",
+  "steps_each": 3000,
+  "selected_checkpoints": {
+    "baseline": {
+      "step": 1000,
+      "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task40/baseline/checkpoints/step-001000",
+      "validation_loss": 0.003518534682277182
+    }
+  }
+}

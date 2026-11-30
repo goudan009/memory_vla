@@ -1,0 +1,44 @@
+{
+  "steps_each": 18000,
+  "commands": {
+    "baseline": {
+      "CUDA_VISIBLE_DEVICES": "0,1",
+      "argv": [
+        "bash",
+        "/nvme3/projects/memory_vla/deployments/V_1_baseline_task0_34_40_train01/train/run_groot_train.sh",
+        "--source-dir",
+        "/nvme3/projects/memory_vla/deployments/V_1_baseline_task0_34_40_train01",
+        "--python-path",
+        "/nvme3/projects/memory_vla/envs/n1d6-p0/bin/python",
+        "--dataset",
+        "/nvme3/data_wyh/datasets/b1k2025_groot_tasks0_34_40_v1_600",
+        "--split",
+        "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/data_split.json",
+        "--checkpoint",
+        "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+        "--output",
+        "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01",
+        "--arm",
+        "baseline",
+        "--gpus",
+        "0,1",
+        "--async-validation-gpu",
+        "0",
+        "--steps",
+        "18000",
+        "--global-windows-per-step",
+        "4",
+        "--microbatch",
+        "4",
+        "--learning-rate",
+        "1e-05",
+        "--seed",
+        "42",
+        "--validation-interval",
+        "3000",
+        "--disable-early-stopping",
+        "--allow-service-pids"
+      ]
+    }
+  }
+}

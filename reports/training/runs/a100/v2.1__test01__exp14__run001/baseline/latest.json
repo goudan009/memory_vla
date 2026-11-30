@@ -15,7 +15,7 @@
     }
   ],
   "device": "a100",
-  "event": "ca1b08b235aff1cf5f75-680092cc16ac",
+  "event": "d5fe737945ed3dfdcd46-680092cc16ac",
   "initial_weights": {
     "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
     "label": "V2_1 原始起点",
@@ -119,6 +119,16 @@
     "name": "v2.1__test01__exp14__run001",
     "notes": "Confirmed V2.1 Stage1: generic GR00T, 180/20, 6000 updates, original expert; deterministic CUDA and strict four-rank replay passed.",
     "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v2.1__test01__exp14__run001",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
+      "global_decisions": 64,
+      "global_windows_per_step": 2,
+      "learning_rate": 1e-05,
+      "microbatch": 2,
+      "seed": 42,
+      "train_episodes": 180,
+      "validation_episodes": 20
+    },
     "queue": {
       "created_at": "2026-11-27T00:54:50.008277",
       "jobs": [

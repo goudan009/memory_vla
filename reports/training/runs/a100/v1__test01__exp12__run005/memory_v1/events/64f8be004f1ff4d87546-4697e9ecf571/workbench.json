@@ -1,0 +1,1123 @@
+{
+  "detail": {
+    "arm": "memory_v1",
+    "checkpoint": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints",
+    "checkpoints": [
+      {
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints/v1__test01__exp12__run005__step006000",
+        "step": 6000
+      },
+      {
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints/v1__test01__exp12__run005__step004000",
+        "step": 4000
+      },
+      {
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints/v1__test01__exp12__run005__step002000",
+        "step": 2000
+      }
+    ],
+    "config": {
+      "action_head_sha256": "9b461281c2e89ab6e58e0fdeac36e14b7f3e26f77947bc7b3cc620d5266841bd",
+      "arm": "memory_v1",
+      "async_validation": false,
+      "budget_note": "Keep global_windows_per_step fixed to compare GPU counts; old single-card run used 1",
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+      "checkpoint_interval": 2000,
+      "complete_groups": 4977,
+      "dataloader_workers": 2,
+      "dataset": "/nvme3/data_wyh/datasets/b1k2025_groot_task40_v1_200",
+      "decisions_per_window": 16,
+      "episode_slot_owner": {},
+      "eval_interval": 500,
+      "fine_tuning_mode": "full",
+      "freeze_action_dit": false,
+      "freeze_action_projector": false,
+      "freeze_action_vlln": false,
+      "freeze_llm": false,
+      "freeze_memory": false,
+      "freeze_vision": false,
+      "freeze_vision_projector": false,
+      "frozen_eagle": false,
+      "fusion_dit_layers": null,
+      "fusion_state_lambda": null,
+      "fusion_state_panel": null,
+      "fusion_variant": null,
+      "global_decisions_per_step": 128,
+      "global_windows_per_step": 8,
+      "gpu_name": "NVIDIA A100-SXM4-80GB",
+      "gradient_accumulation_steps": 8,
+      "gradient_checkpointing": true,
+      "image_augmentation": true,
+      "learning_rate": 2e-05,
+      "llm_last_n_layers": 0,
+      "lora_alpha": 32.0,
+      "lora_dropout": 0.0,
+      "lora_rank": 16,
+      "lora_targets": "llm,action_dit",
+      "max_grad_norm": 1.0,
+      "memory_cognitive_qk_norm": "none",
+      "memory_cognitive_residual_projection": false,
+      "memory_cognitive_residual_scope": "eos",
+      "memory_conditioning": "openvla",
+      "memory_length": 16,
+      "memory_residual_readout": "delta",
+      "microbatch": 4,
+      "no_validation": true,
+      "optimizer_eps": 1e-08,
+      "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005",
+      "paired": false,
+      "patience": 0,
+      "rank_owner": "slot modulo world_size",
+      "resume_step": 0,
+      "scheduler": "constant",
+      "seed": 42,
+      "sharding": "FULL_SHARD",
+      "steps": 6000,
+      "steps_per_epoch": 622,
+      "train_only": false,
+      "trainable_parameters": 3400431328,
+      "training_protocol": "memoryvla_openvla_b1k_v1",
+      "upstream_commit": "d732ea9072bc063399ccc817aed74ab172eb50be",
+      "validation": "0 whole independent Episodes",
+      "warmup_steps": 0,
+      "weight_decay": 0.0,
+      "windows_per_epoch": 5155,
+      "world_size": 4
+    },
+    "epochs": [
+      {
+        "complete": true,
+        "epoch": 1,
+        "first": 1,
+        "last": 622,
+        "loss": 0.010980408306907335,
+        "steps": 622
+      },
+      {
+        "complete": true,
+        "epoch": 2,
+        "first": 623,
+        "last": 1244,
+        "loss": 0.008810268548270987,
+        "steps": 622
+      },
+      {
+        "complete": true,
+        "epoch": 3,
+        "first": 1245,
+        "last": 1866,
+        "loss": 0.00854626014241484,
+        "steps": 622
+      },
+      {
+        "complete": true,
+        "epoch": 4,
+        "first": 1867,
+        "last": 2488,
+        "loss": 0.008039469224377462,
+        "steps": 622
+      },
+      {
+        "complete": true,
+        "epoch": 5,
+        "first": 2489,
+        "last": 3110,
+        "loss": 0.007816975798078758,
+        "steps": 622
+      },
+      {
+        "complete": true,
+        "epoch": 6,
+        "first": 3111,
+        "last": 3732,
+        "loss": 0.007697458053399281,
+        "steps": 622
+      },
+      {
+        "complete": true,
+        "epoch": 7,
+        "first": 3733,
+        "last": 4354,
+        "loss": 0.007495937861030058,
+        "steps": 622
+      },
+      {
+        "complete": true,
+        "epoch": 8,
+        "first": 4355,
+        "last": 4976,
+        "loss": 0.0072505666132396404,
+        "steps": 622
+      },
+      {
+        "complete": true,
+        "epoch": 9,
+        "first": 4977,
+        "last": 5598,
+        "loss": 0.0070603463103479855,
+        "steps": 622
+      },
+      {
+        "complete": false,
+        "epoch": 10,
+        "first": 5599,
+        "last": 6000,
+        "loss": 0.0068713037840477855,
+        "steps": 402
+      }
+    ],
+    "initial_weights": {
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+      "label": "官方 GR00T N1.6-BEHAVIOR1k · B1K 微调",
+      "mode": "resume",
+      "optimizer_restored": true,
+      "resume_checkpoint": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/checkpoints/v1__test01__exp12__run005__step002000",
+      "resume_record": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/config/web_resume_latest.json",
+      "resume_step": 2000,
+      "source_file": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/config/ddp.json"
+    },
+    "log_tail": "d.memory_\": 0.01288546435534954, \"memory.cognitive\": 0.00011884768173331395, \"memory.perceptual\": 0.010771731846034527}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.06733106821775436, \"body_flow_mse\": {\"base\": 0.03252916860704621, \"torso\": 0.002078115402809999, \"left_arm\": 0.002241824582337618, \"left_gripper\": 0.00023567697280668654, \"right_arm\": 0.0003839267971800707, \"right_gripper\": 0.0003185370696883183}}\n{\"kind\": \"train\", \"step\": 5890, \"total_steps\": 6000, \"progress_percent\": 98.16666666666667, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.007484343823307427, \"seconds\": 9.505748748779297, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.3192814290523529, \"train_and_gradient_sync_seconds_max_rank\": 9.231876373291016, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.465535791321797, \"peak_allocated_gib\": 20.62693977355957, \"gradient_norm\": 0.07293958961963654, \"episodes\": [402630, 400270], \"component_grad_norms\": {\"backbone\": 0.025631753727793694, \"action_head.model\": 0.014845900237560272, \"action_head.memory_\": 0.015431229956448078, \"memory.cognitive\": 0.00012020021677017212, \"memory.perceptual\": 0.013776185922324657}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.07293958961963654, \"body_flow_mse\": {\"base\": 0.034454706773734266, \"torso\": 0.004264584664952054, \"left_arm\": 0.0010102432372929928, \"left_gripper\": 0.0002585802340036025, \"right_arm\": 0.0036421469363371478, \"right_gripper\": 0.01889213900130926}}\n{\"kind\": \"train\", \"step\": 5900, \"total_steps\": 6000, \"progress_percent\": 98.33333333333333, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.0078122283703123685, \"seconds\": 9.565921783447266, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.36844295263290405, \"train_and_gradient_sync_seconds_max_rank\": 9.285801887512207, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.380832803953025, \"peak_allocated_gib\": 20.625782012939453, \"gradient_norm\": 0.10450822860002518, \"episodes\": [400140, 401050], \"component_grad_norms\": {\"backbone\": 0.02946481481194496, \"action_head.model\": 0.01715344935655594, \"action_head.memory_\": 0.018547922372817993, \"memory.cognitive\": 0.00020399091590661556, \"memory.perceptual\": 0.016594747081398964}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.10450822860002518, \"body_flow_mse\": {\"base\": 0.03350454254177748, \"torso\": 0.00419374740567946, \"left_arm\": 0.0012132349446411744, \"left_gripper\": 0.00020531428367576154, \"right_arm\": 0.0012490365515986923, \"right_gripper\": 0.04495142592304546}}\n{\"kind\": \"train\", \"step\": 5910, \"total_steps\": 6000, \"progress_percent\": 98.5, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.004682284101363621, \"seconds\": 9.321497917175293, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.35463112592697144, \"train_and_gradient_sync_seconds_max_rank\": 9.037914276123047, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.731698610815977, \"peak_allocated_gib\": 20.62693977355957, \"gradient_norm\": 0.1372208297252655, \"episodes\": [400340, 403000], \"component_grad_norms\": {\"backbone\": 0.022657690569758415, \"action_head.model\": 0.012298098765313625, \"action_head.memory_\": 0.012838432565331459, \"memory.cognitive\": 0.00015948353393469006, \"memory.perceptual\": 0.01286350004374981}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.1372208297252655, \"body_flow_mse\": {\"base\": 0.02054130630858708, \"torso\": 0.0012536975068542233, \"left_arm\": 0.0007487436752333971, \"left_gripper\": 0.00021080292049191485, \"right_arm\": 0.005033364554297545, \"right_gripper\": 0.0003682653095893329}}\n{\"kind\": \"train\", \"step\": 5920, \"total_steps\": 6000, \"progress_percent\": 98.66666666666667, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.00783394221434719, \"seconds\": 9.522907257080078, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.3109828531742096, \"train_and_gradient_sync_seconds_max_rank\": 9.248945236206055, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.441273399447919, \"peak_allocated_gib\": 20.627023696899414, \"gradient_norm\": 0.12358920276165009, \"episodes\": [400550, 402750], \"component_grad_norms\": {\"backbone\": 0.027211934328079224, \"action_head.model\": 0.014385966584086418, \"action_head.memory_\": 0.01769205741584301, \"memory.cognitive\": 0.00010779411968542263, \"memory.perceptual\": 0.017032846808433533}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.12358920276165009, \"body_flow_mse\": {\"base\": 0.04480192684665477, \"torso\": 0.002188829017768512, \"left_arm\": 0.00032186788160158485, \"left_gripper\": 0.00020748188626384945, \"right_arm\": 0.0015949573184376017, \"right_gripper\": 0.02339431543077808}}\n{\"kind\": \"train\", \"step\": 5930, \"total_steps\": 6000, \"progress_percent\": 98.83333333333333, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.006996629592322279, \"seconds\": 9.31110668182373, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.32033419609069824, \"train_and_gradient_sync_seconds_max_rank\": 9.035489082336426, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.747023245890803, \"peak_allocated_gib\": 20.627023696899414, \"gradient_norm\": 0.07996054738759995, \"episodes\": [401460, 400030], \"component_grad_norms\": {\"backbone\": 0.025243934243917465, \"action_head.model\": 0.013224386610090733, \"action_head.memory_\": 0.015533124096691608, \"memory.cognitive\": 0.00015102853649295866, \"memory.perceptual\": 0.014336863532662392}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.07996054738759995, \"body_flow_mse\": {\"base\": 0.032113836389423035, \"torso\": 0.0010765932108824927, \"left_arm\": 0.0001716307258123249, \"left_gripper\": 0.00019799115557361802, \"right_arm\": 0.002736704859021951, \"right_gripper\": 0.039718256673950236}}\n{\"kind\": \"train\", \"step\": 5940, \"total_steps\": 6000, \"progress_percent\": 99.0, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.007103119649400469, \"seconds\": 9.457403182983398, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.31665265560150146, \"train_and_gradient_sync_seconds_max_rank\": 9.153193473815918, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.534370643128442, \"peak_allocated_gib\": 20.627023696899414, \"gradient_norm\": 0.07969460636377335, \"episodes\": [402550, 400530], \"component_grad_norms\": {\"backbone\": 0.02695452608168125, \"action_head.model\": 0.014971226453781128, \"action_head.memory_\": 0.015762846916913986, \"memory.cognitive\": 0.0002549371565692127, \"memory.perceptual\": 0.014600003138184547}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.07969460636377335, \"body_flow_mse\": {\"base\": 0.03029273197656342, \"torso\": 0.004897047110262065, \"left_arm\": 0.00043920761696166925, \"left_gripper\": 0.00047980322096918826, \"right_arm\": 0.004909824743403338, \"right_gripper\": 0.014982337128458312}}\n{\"kind\": \"train\", \"step\": 5950, \"total_steps\": 6000, \"progress_percent\": 99.16666666666667, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.004900189775526087, \"seconds\": 9.326240539550781, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.3220004141330719, \"train_and_gradient_sync_seconds_max_rank\": 9.04970645904541, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.72471570480911, \"peak_allocated_gib\": 20.627023696899414, \"gradient_norm\": 0.05869203060865402, \"episodes\": [401280, 400110], \"component_grad_norms\": {\"backbone\": 0.015989409759640694, \"action_head.model\": 0.010962318629026413, \"action_head.memory_\": 0.013216669671237469, \"memory.cognitive\": 9.088794467970729e-05, \"memory.perceptual\": 0.009981062263250351}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.05869203060865402, \"body_flow_mse\": {\"base\": 0.027768506683059968, \"torso\": 0.002318709249720996, \"left_arm\": 0.0004268702554587175, \"left_gripper\": 0.000278609973292987, \"right_arm\": 0.002351361039732832, \"right_gripper\": 0.00039777567280907533}}\n{\"kind\": \"train\", \"step\": 5960, \"total_steps\": 6000, \"progress_percent\": 99.33333333333333, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.005947910303348181, \"seconds\": 9.622432708740234, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.3494952619075775, \"train_and_gradient_sync_seconds_max_rank\": 9.355567932128906, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.302249428435621, \"peak_allocated_gib\": 20.62693977355957, \"gradient_norm\": 0.08370848000049591, \"episodes\": [401470, 400230], \"component_grad_norms\": {\"backbone\": 0.02014293149113655, \"action_head.model\": 0.012586505152285099, \"action_head.memory_\": 0.01218984555453062, \"memory.cognitive\": 0.00015815102960914373, \"memory.perceptual\": 0.010370881296694279}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.08370848000049591, \"body_flow_mse\": {\"base\": 0.03232707230684658, \"torso\": 0.005134487502573393, \"left_arm\": 0.00033427573764908757, \"left_gripper\": 0.0003229107603601733, \"right_arm\": 0.002304406939012032, \"right_gripper\": 0.0004890782515758474}}\n{\"kind\": \"train\", \"step\": 5970, \"total_steps\": 6000, \"progress_percent\": 99.5, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.006585256382095395, \"seconds\": 9.344844818115234, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.3475988507270813, \"train_and_gradient_sync_seconds_max_rank\": 9.03646183013916, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.697391716111598, \"peak_allocated_gib\": 20.62693977355957, \"gradient_norm\": 0.08300107717514038, \"episodes\": [401160, 400420], \"component_grad_norms\": {\"backbone\": 0.021794866770505905, \"action_head.model\": 0.013592677190899849, \"action_head.memory_\": 0.013597768731415272, \"memory.cognitive\": 0.000468706974061206, \"memory.perceptual\": 0.012474850751459599}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.08300107717514038, \"body_flow_mse\": {\"base\": 0.034388137498657066, \"torso\": 0.0017852171315553278, \"left_arm\": 0.00028512007741353173, \"left_gripper\": 0.0001812148921089829, \"right_arm\": 0.0034869833146201146, \"right_gripper\": 0.014569678191719504}}\n{\"kind\": \"train\", \"step\": 5980, \"total_steps\": 6000, \"progress_percent\": 99.66666666666667, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.0074289363610660075, \"seconds\": 9.509130477905273, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.3469001352787018, \"train_and_gradient_sync_seconds_max_rank\": 9.239816665649414, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.460747046999883, \"peak_allocated_gib\": 20.62693977355957, \"gradient_norm\": 0.13447073101997375, \"episodes\": [400010, 402860], \"component_grad_norms\": {\"backbone\": 0.03711245581507683, \"action_head.model\": 0.018225032836198807, \"action_head.memory_\": 0.024516509845852852, \"memory.cognitive\": 0.00037508553941734135, \"memory.perceptual\": 0.024425270035862923}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.13447073101997375, \"body_flow_mse\": {\"base\": 0.02586758763936814, \"torso\": 0.008178645280850105, \"left_arm\": 0.00013486125811011464, \"left_gripper\": 0.00022761753984923416, \"right_arm\": 0.003948941066482803, \"right_gripper\": 0.03173395834483017}}\n{\"kind\": \"train\", \"step\": 5990, \"total_steps\": 6000, \"progress_percent\": 99.83333333333333, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.0055001725331749185, \"seconds\": 9.24878978729248, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.3126949965953827, \"train_and_gradient_sync_seconds_max_rank\": 8.980963706970215, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.839648531731969, \"peak_allocated_gib\": 20.627023696899414, \"gradient_norm\": 0.11660265922546387, \"episodes\": [400020, 400960], \"component_grad_norms\": {\"backbone\": 0.028050515800714493, \"action_head.model\": 0.012799227610230446, \"action_head.memory_\": 0.011837148107588291, \"memory.cognitive\": 0.00010931726865237579, \"memory.perceptual\": 0.011978283524513245}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.11660265922546387, \"body_flow_mse\": {\"base\": 0.017444578482051536, \"torso\": 0.0027378716829389305, \"left_arm\": 0.0005201717506549487, \"left_gripper\": 0.00022290917354439443, \"right_arm\": 0.0035854358980681616, \"right_gripper\": 0.03425657671323279}}\n{\"kind\": \"train\", \"step\": 6000, \"total_steps\": 6000, \"progress_percent\": 100.0, \"arm\": \"memory_v1\", \"rank\": 0, \"epoch\": 9, \"loss\": 0.00584079519558145, \"seconds\": 9.551152229309082, \"world_size\": 4, \"decode_processor_backbone_seconds_max_rank\": 0.341674268245697, \"train_and_gradient_sync_seconds_max_rank\": 9.281274795532227, \"global_windows\": 8, \"global_decisions\": 128, \"local_decisions\": 32, \"decisions_per_second_end_to_end\": 13.401524436728547, \"peak_allocated_gib\": 20.627023696899414, \"gradient_norm\": 0.05373544618487358, \"episodes\": [402530, 400580], \"component_grad_norms\": {\"backbone\": 0.02150058187544346, \"action_head.model\": 0.009624581784009933, \"action_head.memory_\": 0.013919909484684467, \"memory.cognitive\": 6.363654392771423e-05, \"memory.perceptual\": 0.013353765942156315}, \"learning_rate\": 2e-05, \"microbatch\": 4, \"gradient_accumulation_steps\": 8, \"gpu_name\": \"NVIDIA A100-SXM4-80GB\", \"gpu_peak_reserved_gib\": 37.623046875, \"gradient_norm_after_clip\": 0.05373544618487358, \"body_flow_mse\": {\"base\": 0.04053781496865364, \"torso\": 0.0001775745733993972, \"left_arm\": 0.0008719639949309307, \"left_gripper\": 0.00016270522110062302, \"right_arm\": 0.0007712074735276733, \"right_gripper\": 0.0003496396270747937}}\n{\"kind\": \"checkpoint\", \"stage\": \"saving\", \"step\": 6000, \"rank\": 3}\n{\"kind\": \"checkpoint\", \"stage\": \"saving\", \"step\": 6000, \"rank\": 1}\n{\"kind\": \"checkpoint\", \"stage\": \"saving\", \"step\": 6000, \"rank\": 2}\n{\"kind\": \"checkpoint\", \"stage\": \"saving\", \"step\": 6000, \"rank\": 0}\n{\"kind\": \"checkpoint\", \"stage\": \"saved\", \"step\": 6000, \"rank\": 2, \"seconds\": 33.16094224341214}\n{\"kind\": \"checkpoint\", \"stage\": \"saved\", \"step\": 6000, \"rank\": 1, \"seconds\": 33.16106814518571}{\"kind\": \"checkpoint\", \"stage\": \"saved\", \"step\": 6000, \"rank\": 3, \"seconds\": 33.16122705861926}\n{\"kind\": \"checkpoint\", \"stage\": \"saved\", \"step\": 6000, \"rank\": 0, \"seconds\": 33.16085027344525}\n\n",
+    "notes": "Agent Experiment 12 | formal FSDP Task40 full fine-tuning | Output/test_01/experiment_12",
+    "run": "v1__test01__exp12__run005",
+    "timing": {
+      "elapsed_seconds": 95063.43954181671,
+      "eta_seconds": 0.0,
+      "last_step_seconds": 9.551152229309082,
+      "mean_step_seconds": 15.843906590302785,
+      "profile_after_step": 0,
+      "recent_mean_step_seconds": 9.459525928497314,
+      "recent_samples": 50,
+      "recent_window": 50,
+      "remaining_steps": 0,
+      "scope": "optimizer_loop",
+      "timed_steps": 6000
+    },
+    "training_parameters": {
+      "sources": [
+        "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/config/web_launch.json",
+        "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/config/ddp_launch.json",
+        "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005/memory_v1/config/ddp.json"
+      ],
+      "values": {
+        "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+        "checkpoint_interval": 2000,
+        "dataloader_workers": 2,
+        "dataset": "/nvme3/data_wyh/datasets/b1k2025_groot_task40_v1_200",
+        "disable_early_stopping": false,
+        "fine_tuning_mode": "full",
+        "freeze_action_dit": false,
+        "freeze_action_projector": false,
+        "freeze_action_vlln": false,
+        "freeze_llm": false,
+        "freeze_memory": false,
+        "freeze_vision": false,
+        "freeze_vision_projector": false,
+        "frozen_eagle": false,
+        "global_decisions_max": 128,
+        "global_windows_per_step": 8,
+        "gpus": "0,1,2,3",
+        "gradient_accumulation_steps": 8,
+        "gradient_checkpointing": true,
+        "image_augmentation": true,
+        "learning_rate": 2e-05,
+        "llm_last_n_layers": 0,
+        "lora_alpha": 32.0,
+        "lora_dropout": 0.0,
+        "lora_rank": 16,
+        "lora_targets": "llm,action_dit",
+        "max_grad_norm": 1.0,
+        "memory_cognitive_qk_norm": "none",
+        "memory_cognitive_residual_projection": false,
+        "memory_cognitive_residual_scope": "eos",
+        "memory_conditioning": "openvla",
+        "memory_length": 16,
+        "memory_residual_readout": "delta",
+        "microbatch": 4,
+        "optimizer_eps": 1e-08,
+        "original_steps": 6000,
+        "scheduler": "constant",
+        "seed": 42,
+        "sharding": "FULL_SHARD",
+        "steps": 6000,
+        "stop_after_step": null,
+        "tasks": [
+          40
+        ],
+        "train_episodes": 200,
+        "training_protocol": "memoryvla_openvla_b1k_v1",
+        "validation_enabled": false,
+        "validation_episodes": 0,
+        "validation_gpu": null,
+        "validation_interval": 500,
+        "warmup_steps": 0,
+        "weight_decay": 0.0
+      }
+    },
+    "validation": [],
+    "validation_log_tail": ""
+  },
+  "job": {
+    "arm": "memory_v1",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "checkpoint_interval": 2000,
+    "delete_block_reason": "",
+    "experiment_id": "exp12",
+    "gpus": "0,1,2,3",
+    "initiator": "unknown",
+    "last": {
+      "decisions_per_second_end_to_end": 13.401524436728547,
+      "gradient_norm": 0.05373544618487358,
+      "loss": 0.00584079519558145,
+      "peak_allocated_gib": 20.627023696899414,
+      "seconds": 9.551152229309082,
+      "step": 6000
+    },
+    "max_steps": 6000,
+    "method": "memory",
+    "method_description": "",
+    "model_version": "V_1",
+    "name": "v1__test01__exp12__run005",
+    "naming_schema": "groot-runs-v2",
+    "notes": "Agent Experiment 12 | formal FSDP Task40 full fine-tuning | Output/test_01/experiment_12",
+    "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp12__run005",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+      "fine_tuning_mode": "full",
+      "frozen_eagle": false,
+      "global_decisions_max": 128,
+      "global_windows_per_step": 8,
+      "gradient_accumulation_steps": 8,
+      "learning_rate": 2e-05,
+      "memory_length": 16,
+      "microbatch": 4,
+      "scheduler": "constant",
+      "seed": 42,
+      "train_episodes": 200,
+      "training_protocol": "memoryvla_openvla_b1k_v1",
+      "validation_episodes": 0,
+      "warmup_steps": 0
+    },
+    "queue": null,
+    "resume": {
+      "available": false,
+      "reason": "Exp12 has reached its locked training budget",
+      "step": 6000
+    },
+    "run": "v1__test01__exp12__run005",
+    "source": "/nvme3/projects/memory_vla/deployments/v1__test01__exp12__run005",
+    "source_digest": "2c6303abbb99f97da09cce1b3b0ffabf6a7b83bd1ce91bbb7add76ff02f865fc",
+    "source_dir": "/nvme3/projects/memory_vla/deployments/v1__test01__exp12__run005",
+    "status": "completed",
+    "step": 6000,
+    "stop_after_step": null,
+    "stop_reason": null,
+    "task": 40,
+    "task_id": 40,
+    "test_id": "test01",
+    "train_number": 5,
+    "training_complete": true,
+    "training_id": "v1__test01__exp12__run005",
+    "training_run": "run005",
+    "training_seed": 42,
+    "validation": {},
+    "validation_enabled": false,
+    "version": "V_1"
+  },
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {
+      "0": {
+        "mean_loss": 0.010980408306907335,
+        "records": 622
+      },
+      "1": {
+        "mean_loss": 0.008810268548270987,
+        "records": 622
+      },
+      "2": {
+        "mean_loss": 0.00854626014241484,
+        "records": 622
+      },
+      "3": {
+        "mean_loss": 0.008039469224377462,
+        "records": 622
+      },
+      "4": {
+        "mean_loss": 0.007816975798078758,
+        "records": 622
+      },
+      "5": {
+        "mean_loss": 0.007697458053399281,
+        "records": 622
+      },
+      "6": {
+        "mean_loss": 0.007495937861030058,
+        "records": 622
+      },
+      "7": {
+        "mean_loss": 0.0072505666132396404,
+        "records": 622
+      },
+      "8": {
+        "mean_loss": 0.0070603463103479855,
+        "records": 622
+      },
+      "9": {
+        "mean_loss": 0.0068713037840477855,
+        "records": 402
+      }
+    },
+    "fields": {
+      "body_flow_mse.base": {
+        "finite": 6000,
+        "maximum": 0.16101628619556627,
+        "mean": 0.03684374873264175,
+        "minimum": 0.012179079244436302,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "body_flow_mse.left_arm": {
+        "finite": 6000,
+        "maximum": 0.010708035106030625,
+        "mean": 0.001132520961620964,
+        "minimum": 8.684252251051865e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "body_flow_mse.left_gripper": {
+        "finite": 6000,
+        "maximum": 0.008886295004231215,
+        "mean": 0.0004245947285857329,
+        "minimum": 0.0001428175078217464,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "body_flow_mse.right_arm": {
+        "finite": 6000,
+        "maximum": 0.022594676484004594,
+        "mean": 0.003745210251210271,
+        "minimum": 0.0003198530490148447,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "body_flow_mse.right_gripper": {
+        "finite": 6000,
+        "maximum": 0.27321993094486546,
+        "mean": 0.029376558772814396,
+        "minimum": 0.00023485205065298942,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "body_flow_mse.torso": {
+        "finite": 6000,
+        "maximum": 0.03978843788536324,
+        "mean": 0.002958005467356083,
+        "minimum": 0.0001280922738260415,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "component_grad_norms.action_head.memory_": {
+        "finite": 601,
+        "maximum": 0.3348926305770874,
+        "mean": 0.02235706733344448,
+        "minimum": 0.0076251281425356865,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "component_grad_norms.action_head.model": {
+        "finite": 601,
+        "maximum": 0.12317587435245514,
+        "mean": 0.016518747300752586,
+        "minimum": 0.008103432133793831,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "component_grad_norms.backbone": {
+        "finite": 601,
+        "maximum": 0.48423582315444946,
+        "mean": 0.04445950128602952,
+        "minimum": 0.011459066532552242,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "component_grad_norms.memory.cognitive": {
+        "finite": 601,
+        "maximum": 0.23729966580867767,
+        "mean": 0.001283106601555594,
+        "minimum": 6.363654392771423e-05,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "component_grad_norms.memory.perceptual": {
+        "finite": 601,
+        "maximum": 0.4667963683605194,
+        "mean": 0.024959161093523616,
+        "minimum": 0.007000136189162731,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "decisions_per_second_end_to_end": {
+        "finite": 6000,
+        "maximum": 13.950509672028588,
+        "mean": 10.94456711811195,
+        "minimum": 3.434506220087662,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norm": {
+        "finite": 6000,
+        "maximum": 1.6362712383270264,
+        "mean": 0.10728152488855024,
+        "minimum": 0.037903256714344025,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norm_after_clip": {
+        "finite": 6000,
+        "maximum": 1.0,
+        "mean": 0.10709746993767719,
+        "minimum": 0.037903256714344025,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "learning_rate": {
+        "finite": 601,
+        "maximum": 2e-05,
+        "mean": 1.9999999999999744e-05,
+        "minimum": 2e-05,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "loss": {
+        "finite": 6000,
+        "maximum": 0.036264699388993904,
+        "mean": 0.008100371305817405,
+        "minimum": 0.0034420812899043085,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.gate_fusion_blocks.proj.bias": {
+        "finite": 601,
+        "maximum": 0.0009794974466785789,
+        "mean": 5.52255033025049e-06,
+        "minimum": 2.422289924197685e-07,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.gate_fusion_blocks.proj.weight": {
+        "finite": 601,
+        "maximum": 0.22684863209724426,
+        "mean": 0.0012494621868685976,
+        "minimum": 6.054448749637231e-05,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.attn_norm.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.attn_norm.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.ffn.0.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.ffn.0.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.ffn.2.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.ffn.2.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.ffn_norm.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.ffn_norm.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.k_proj.bias": {
+        "finite": 601,
+        "maximum": 4.011284815419458e-08,
+        "mean": 1.0280090550245664e-10,
+        "minimum": 1.3634093853909235e-12,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.k_proj.weight": {
+        "finite": 601,
+        "maximum": 0.0010882391361519694,
+        "mean": 2.0533997323086444e-06,
+        "minimum": 6.711828870464842e-09,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.q_proj.bias": {
+        "finite": 601,
+        "maximum": 4.970086138200713e-06,
+        "mean": 9.47185438831406e-09,
+        "minimum": 2.6245266376845322e-11,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.q_proj.weight": {
+        "finite": 601,
+        "maximum": 0.0011113608488813043,
+        "mean": 2.0980583832452882e-06,
+        "minimum": 6.737345792373617e-09,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.v_proj.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0._fsdp_wrapped_module.v_proj.weight": {
+        "finite": 601,
+        "maximum": 0.00968158058822155,
+        "mean": 3.6538623997900946e-05,
+        "minimum": 1.7922221786648151e-06,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.attn_norm.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.attn_norm.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.ffn.0.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.ffn.0.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.ffn.2.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.ffn.2.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.ffn_norm.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.ffn_norm.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.k_proj.bias": {
+        "finite": 601,
+        "maximum": 1.4478404253281951e-08,
+        "mean": 7.795712421851681e-11,
+        "minimum": 1.5422190434433158e-12,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.k_proj.weight": {
+        "finite": 601,
+        "maximum": 0.00026398885529488325,
+        "mean": 1.0784497709014095e-06,
+        "minimum": 1.469666344178222e-08,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.q_proj.bias": {
+        "finite": 601,
+        "maximum": 6.0164506976434495e-06,
+        "mean": 2.417747376767777e-08,
+        "minimum": 3.140994964123678e-10,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.q_proj.weight": {
+        "finite": 601,
+        "maximum": 0.0002727516111917794,
+        "mean": 1.094952863566443e-06,
+        "minimum": 1.4223712874184002e-08,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.v_proj.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1._fsdp_wrapped_module.v_proj.weight": {
+        "finite": 601,
+        "maximum": 0.053263552486896515,
+        "mean": 0.0002092628925544195,
+        "minimum": 1.137534127337858e-05,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.timestep_encoder.mlp.0.bias": {
+        "finite": 601,
+        "maximum": 6.670741186098894e-07,
+        "mean": 2.089604077922272e-09,
+        "minimum": 5.2809645545437434e-11,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.timestep_encoder.mlp.0.weight": {
+        "finite": 601,
+        "maximum": 3.0311368391267024e-05,
+        "mean": 9.677460428651154e-08,
+        "minimum": 2.4393840281078383e-09,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.timestep_encoder.mlp.2.bias": {
+        "finite": 601,
+        "maximum": 3.118497104992457e-08,
+        "mean": 1.0752066110481643e-10,
+        "minimum": 1.9027078090178007e-12,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.timestep_encoder.mlp.2.weight": {
+        "finite": 601,
+        "maximum": 5.994931416353211e-05,
+        "mean": 1.8624952604994696e-07,
+        "minimum": 4.598425640267578e-09,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.gate_fusion_blocks.proj.bias": {
+        "finite": 601,
+        "maximum": 0.0016742432489991188,
+        "mean": 0.0001328632582145911,
+        "minimum": 3.821305654128082e-05,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.gate_fusion_blocks.proj.weight": {
+        "finite": 601,
+        "maximum": 0.025374239310622215,
+        "mean": 0.001990726918831294,
+        "minimum": 0.0006101878825575113,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.attn_norm.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.attn_norm.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.ffn.0.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.ffn.0.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.ffn.2.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.ffn.2.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.ffn_norm.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.ffn_norm.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.k_proj.bias": {
+        "finite": 601,
+        "maximum": 2.160708723053517e-09,
+        "mean": 6.265008690237965e-10,
+        "minimum": 2.7529029056339027e-10,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.k_proj.weight": {
+        "finite": 601,
+        "maximum": 1.6876814697752707e-05,
+        "mean": 6.90381389797218e-06,
+        "minimum": 3.0213320769689744e-06,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.q_proj.bias": {
+        "finite": 601,
+        "maximum": 6.318118266790407e-06,
+        "mean": 1.919353802844181e-06,
+        "minimum": 6.722979719597788e-07,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.q_proj.weight": {
+        "finite": 601,
+        "maximum": 1.533226532046683e-05,
+        "mean": 6.598282500994788e-06,
+        "minimum": 2.9669347441085847e-06,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.v_proj.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0._fsdp_wrapped_module.v_proj.weight": {
+        "finite": 601,
+        "maximum": 0.04955793544650078,
+        "mean": 0.0031667530804736148,
+        "minimum": 0.000858018291182816,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.attn_norm.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.attn_norm.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.ffn.0.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.ffn.0.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.ffn.2.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.ffn.2.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.ffn_norm.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.ffn_norm.weight": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.k_proj.bias": {
+        "finite": 601,
+        "maximum": 2.0411301537848203e-09,
+        "mean": 7.119792623833979e-10,
+        "minimum": 3.2833499807871647e-10,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.k_proj.weight": {
+        "finite": 601,
+        "maximum": 2.1724754333263263e-05,
+        "mean": 8.159380086710397e-06,
+        "minimum": 2.931501740022213e-06,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.q_proj.bias": {
+        "finite": 601,
+        "maximum": 1.6117047607622226e-06,
+        "mean": 5.361410005399101e-07,
+        "minimum": 1.8202132423539297e-07,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.q_proj.weight": {
+        "finite": 601,
+        "maximum": 2.102666076098103e-05,
+        "mean": 8.085136721036574e-06,
+        "minimum": 3.0173348477546824e-06,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.v_proj.bias": {
+        "finite": 0,
+        "maximum": null,
+        "mean": null,
+        "minimum": null,
+        "missing_or_nonfinite": 6000,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1._fsdp_wrapped_module.v_proj.weight": {
+        "finite": 601,
+        "maximum": 0.009591417387127876,
+        "mean": 0.00078330125121017,
+        "minimum": 0.00025832175742834806,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.timestep_encoder.mlp.0.bias": {
+        "finite": 601,
+        "maximum": 5.7228543681731026e-08,
+        "mean": 1.9984095972415975e-08,
+        "minimum": 6.6786642882732394e-09,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.timestep_encoder.mlp.0.weight": {
+        "finite": 601,
+        "maximum": 9.556249551678775e-07,
+        "mean": 3.3009019112231306e-07,
+        "minimum": 1.0899894675731048e-07,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.timestep_encoder.mlp.2.bias": {
+        "finite": 601,
+        "maximum": 3.3339986327263205e-09,
+        "mean": 1.0574842411424702e-09,
+        "minimum": 5.169644157199116e-10,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.timestep_encoder.mlp.2.weight": {
+        "finite": 601,
+        "maximum": 1.8948098841065075e-06,
+        "mean": 6.323599973521761e-07,
+        "minimum": 2.1198843569436576e-07,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.excite.1.bias": {
+        "finite": 601,
+        "maximum": 0.0007083227392286062,
+        "mean": 5.443732616473553e-05,
+        "minimum": 1.0488548468856607e-05,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.excite.1.weight": {
+        "finite": 601,
+        "maximum": 0.008320237509906292,
+        "mean": 0.0005656192324220353,
+        "minimum": 0.0001317437126999721,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.excite.3.bias": {
+        "finite": 601,
+        "maximum": 0.001885687466710806,
+        "mean": 0.0001412816565120519,
+        "minimum": 4.456311580725014e-05,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.excite.3.weight": {
+        "finite": 601,
+        "maximum": 0.002778986468911171,
+        "mean": 0.00016376843740667732,
+        "minimum": 5.534310912480578e-05,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.expand.weight": {
+        "finite": 601,
+        "maximum": 0.15952681005001068,
+        "mean": 0.011398911175896071,
+        "minimum": 0.00349826249293983,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.reduce.weight": {
+        "finite": 601,
+        "maximum": 0.4279191195964813,
+        "mean": 0.021076027818408463,
+        "minimum": 0.005723059177398682,
+        "missing_or_nonfinite": 5399,
+        "zero": 0
+      },
+      "peak_allocated_gib": {
+        "finite": 6000,
+        "maximum": 20.628454208374023,
+        "mean": 20.625454329490662,
+        "minimum": 14.269424438476562,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "seconds": {
+        "finite": 6000,
+        "maximum": 37.268821716308594,
+        "mean": 15.843906590302785,
+        "minimum": 9.175292015075684,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      }
+    },
+    "finite_loss": 6000,
+    "first_step": 1,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": 6000,
+    "loss_first100": 0.015162980895245147,
+    "loss_last100": 0.00698846466773637,
+    "loss_min": 0.0034420812899043085,
+    "nonincreasing_transitions": 0,
+    "records": 6000,
+    "unique_steps": 6000
+  }
+}

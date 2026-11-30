@@ -1,0 +1,13 @@
+{
+  "status": "cancelled",
+  "step": 0,
+  "total_steps": 2,
+  "cancellation": {
+    "status": "cancelled",
+    "affected_runs": [
+      "v1__test01__exp12__run001"
+    ],
+    "requested_at": "2026-11-23T13:36:03.029124",
+    "reason": "User cancelled the pending training queue from the dashboard"
+  }
+}

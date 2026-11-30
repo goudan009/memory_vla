@@ -1,0 +1,7 @@
+{
+  "state": "failed",
+  "step": 2000,
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003/step002000/checkpoint",
+  "pid": 350395,
+  "error": "queued dependency missing: b1k2026__v0__v00__train003__preflight001"
+}

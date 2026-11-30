@@ -1,0 +1,20 @@
+{
+  "checked_at": "2026-11-10T19:32:00+08:00",
+  "step": 1019,
+  "total_steps": 5000,
+  "rank_steps": {"rank-000": 1019, "rank-001": 1019, "rank-002": 1019},
+  "optimizer_restored_from_step": 1000,
+  "resumed_epoch": 2,
+  "resumed_position": 62,
+  "continuous_unique_steps": true,
+  "losses_and_gradients_finite": true,
+  "gradient_norms_positive": true,
+  "memory_disabled": true,
+  "official_weights_size_and_mtime_unchanged": true,
+  "mean_seconds_per_step_after_first_resumed_update": 2.661632365650601,
+  "checkpoint_1000_preserved": true,
+  "asynchronous_validator_pid": 2496572,
+  "controller_pid": 2496370,
+  "torchrun_pid": 2496571,
+  "tests": "33 passed"
+}

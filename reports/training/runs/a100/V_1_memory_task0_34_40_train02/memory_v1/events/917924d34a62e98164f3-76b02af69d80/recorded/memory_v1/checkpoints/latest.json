@@ -1,0 +1,9 @@
+{
+  "step": 20000,
+  "epoch": 0,
+  "position": 20000,
+  "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000",
+  "world_size": 4,
+  "global_windows_per_step": 4,
+  "seed": 42
+}

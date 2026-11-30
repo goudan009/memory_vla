@@ -1,0 +1,51 @@
+{
+  "mode": "single_arm",
+  "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task0",
+  "global_windows_per_step": 3,
+  "global_decisions_per_step": 96,
+  "steps_each": 1000,
+  "validation_interval": 1000,
+  "checkpoint_interval": 1000,
+  "async_validation_gpu": 1,
+  "baseline_validation_gpu": null,
+  "validation_parallel_with_training": true,
+  "commands": {
+    "baseline": {
+      "CUDA_VISIBLE_DEVICES": "1,2,3",
+      "argv": [
+        "/nvme3/projects/memory_vla/envs/n1d6-p0/bin/python",
+        "-u",
+        "-m",
+        "torch.distributed.run",
+        "--standalone",
+        "--nnodes=1",
+        "--nproc-per-node=3",
+        "--module",
+        "v1_groot_memoryvla.experiment.task21_ddp",
+        "--dataset",
+        "/nvme3/data_wyh/datasets/b1k2025_groot_task0_v1_200",
+        "--checkpoint",
+        "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+        "--output",
+        "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task0",
+        "--arm",
+        "baseline",
+        "--steps",
+        "1000",
+        "--global-windows-per-step",
+        "3",
+        "--microbatch",
+        "4",
+        "--seed",
+        "42",
+        "--learning-rate",
+        "1e-05",
+        "--eval-interval",
+        "1000",
+        "--checkpoint-interval",
+        "1000",
+        "--async-validation"
+      ]
+    }
+  }
+}

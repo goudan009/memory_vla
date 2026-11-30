@@ -1,0 +1,804 @@
+{
+  "arm": "memory_v1",
+  "checkpoints": [
+    {
+      "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000",
+      "step": 20000
+    }
+  ],
+  "device": "a100",
+  "event": "917924d34a62e98164f3-76b02af69d80",
+  "initial_weights": {
+    "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
+    "label": "官方 GR00T N1.6-3B · 通用预训练",
+    "mode": "fresh",
+    "optimizer_restored": false,
+    "resume_checkpoint": null,
+    "resume_record": null,
+    "resume_step": 0,
+    "source_file": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/config/ddp.json"
+  },
+  "job": {
+    "arm": "memory_v1",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "checkpoint_interval": 1000,
+    "delete_block_reason": "",
+    "gpus": "0,1,2,3",
+    "initiator": "unknown",
+    "last": {
+      "decisions_per_second_end_to_end": 16.548040123820197,
+      "gradient_norm": 0.07050549983978271,
+      "loss": 0.009378227003253414,
+      "peak_allocated_gib": 35.89311981201172,
+      "seconds": 7.735054969787598,
+      "step": 20000
+    },
+    "max_steps": 20000,
+    "method": "memory",
+    "method_description": "",
+    "model_version": "V_1",
+    "name": "V_1_memory_task0_34_40_train02",
+    "naming_schema": "groot-runs-v2",
+    "notes": "",
+    "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
+      "fine_tuning_mode": "action_full",
+      "frozen_eagle": true,
+      "global_decisions_max": 128,
+      "global_windows_per_step": 4,
+      "learning_rate": 1e-05,
+      "memory_length": 64,
+      "microbatch": 4,
+      "seed": 42,
+      "train_episodes": 600,
+      "training_protocol": "memoryvla_direct_tail_v2",
+      "validation_episodes": 0
+    },
+    "queue": null,
+    "resume": {
+      "available": true,
+      "checkpoint": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/checkpoints/step-020000",
+      "checkpoint_interval": 1000,
+      "checkpoint_interval_editable": false,
+      "default_checkpoint_interval": 1000,
+      "default_steps": 21000,
+      "fixed_budget": false,
+      "gpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "min_steps": 21000,
+      "reason": "",
+      "seed": 42,
+      "source": "/nvme3/projects/memory_vla/deployments/V_1_memory_task0_34_40_train02",
+      "step": 20000,
+      "step_interval": 1000,
+      "training_protocol": "memoryvla_direct_tail_v2",
+      "validation_enabled": false,
+      "validation_gpu": null
+    },
+    "run": "V_1_memory_task0_34_40_train02",
+    "source": "/nvme3/projects/memory_vla/deployments/V_1_memory_task0_34_40_train02",
+    "source_digest": "eb6e96a62f69ede53ad04bcad07b2e17e5a346985464024257a60ff79f9443f5",
+    "source_dir": "/nvme3/projects/memory_vla/deployments/V_1_memory_task0_34_40_train02",
+    "status": "completed",
+    "step": 20000,
+    "stop_after_step": null,
+    "stop_reason": null,
+    "task": null,
+    "task_id": "0_34_40",
+    "train_number": 2,
+    "training_complete": true,
+    "training_id": "V_1_memory_task0_34_40_train02",
+    "training_seed": 42,
+    "validation": {},
+    "validation_enabled": false,
+    "version": "V_1"
+  },
+  "metrics_recorded": true,
+  "parameter_sources": [
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/config/web_launch.json",
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/config/ddp_launch.json",
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/memory_v1/config/ddp.json"
+  ],
+  "parameters": {
+    "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
+    "checkpoint_interval": 1000,
+    "dataset": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task0_34_40_train02/dataset",
+    "disable_early_stopping": true,
+    "fine_tuning_mode": "action_full",
+    "frozen_eagle": true,
+    "global_decisions_max": 128,
+    "global_windows_per_step": 4,
+    "gpus": "0,1,2,3",
+    "image_augmentation": true,
+    "learning_rate": 1e-05,
+    "memory_conditioning": "direct",
+    "memory_length": 64,
+    "microbatch": 4,
+    "original_steps": 20000,
+    "seed": 42,
+    "steps": 20000,
+    "stop_after_step": null,
+    "tasks": [
+      0,
+      34,
+      40
+    ],
+    "train_episodes": 600,
+    "training_protocol": "memoryvla_direct_tail_v2",
+    "validation_enabled": false,
+    "validation_episodes": 0,
+    "validation_gpu": null,
+    "validation_interval": 500
+  },
+  "run": "V_1_memory_task0_34_40_train02",
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {
+      "0": {
+        "mean_loss": 0.011427669862339415,
+        "records": 20000
+      }
+    },
+    "fields": {
+      "decisions_per_second_end_to_end": {
+        "finite": 20000,
+        "maximum": 45.72538684291214,
+        "mean": 32.8760262699097,
+        "minimum": 2.4735809270892033,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norm": {
+        "finite": 20000,
+        "maximum": 4.943726539611816,
+        "mean": 0.13726693877503277,
+        "minimum": 0.03470538929104805,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "loss": {
+        "finite": 20000,
+        "maximum": 0.20418840582715347,
+        "mean": 0.011427669862339415,
+        "minimum": 0.0005339806666597724,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.gate_fusion_blocks.proj.bias": {
+        "finite": 20000,
+        "maximum": 0.0158220324665308,
+        "mean": 0.00028997533317151467,
+        "minimum": 1.6266418242594227e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.gate_fusion_blocks.proj.weight": {
+        "finite": 20000,
+        "maximum": 3.1240360736846924,
+        "mean": 0.057348908402363306,
+        "minimum": 0.0031898091547191143,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.attn_norm.bias": {
+        "finite": 20000,
+        "maximum": 0.006780724041163921,
+        "mean": 8.4740959584542e-05,
+        "minimum": 3.9304009078477975e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.attn_norm.weight": {
+        "finite": 20000,
+        "maximum": 0.004244636278599501,
+        "mean": 7.215868605640026e-05,
+        "minimum": 2.88050114249927e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.ffn.0.bias": {
+        "finite": 20000,
+        "maximum": 0.0023526831064373255,
+        "mean": 2.4930801286765814e-05,
+        "minimum": 9.501684985480097e-07,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.ffn.0.weight": {
+        "finite": 20000,
+        "maximum": 0.10628750175237656,
+        "mean": 0.001128489959084436,
+        "minimum": 4.322515451349318e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.ffn.2.bias": {
+        "finite": 20000,
+        "maximum": 0.006649270188063383,
+        "mean": 8.318866385441197e-05,
+        "minimum": 3.963146809837781e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.ffn.2.weight": {
+        "finite": 20000,
+        "maximum": 0.20103414356708527,
+        "mean": 0.0017635354515117797,
+        "minimum": 5.5943582992767915e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.ffn_norm.bias": {
+        "finite": 20000,
+        "maximum": 0.006799914408475161,
+        "mean": 0.00010812577853316725,
+        "minimum": 6.327506071102107e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.ffn_norm.weight": {
+        "finite": 20000,
+        "maximum": 0.006873978767544031,
+        "mean": 8.247706590328789e-05,
+        "minimum": 3.3682356388453627e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.k_proj.bias": {
+        "finite": 20000,
+        "maximum": 1.447124873266148e-07,
+        "mean": 1.5973864330283462e-11,
+        "minimum": 4.724666770555656e-15,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.k_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.04037010297179222,
+        "mean": 4.092652813810995e-06,
+        "minimum": 7.973837519090199e-13,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.q_proj.bias": {
+        "finite": 20000,
+        "maximum": 0.0001985386770684272,
+        "mean": 2.005513701294308e-08,
+        "minimum": 1.5328323259657974e-15,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.q_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.03865014389157295,
+        "mean": 3.914455720790634e-06,
+        "minimum": 7.790339554003545e-13,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.v_proj.bias": {
+        "finite": 20000,
+        "maximum": 0.0014637454878538847,
+        "mean": 1.6749021160740086e-05,
+        "minimum": 7.174421057243308e-07,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.0.v_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.18915154039859772,
+        "mean": 0.003279230473687494,
+        "minimum": 0.0001404060167260468,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.attn_norm.bias": {
+        "finite": 20000,
+        "maximum": 0.012097775936126709,
+        "mean": 0.00028270288297317165,
+        "minimum": 1.9301083739264868e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.attn_norm.weight": {
+        "finite": 20000,
+        "maximum": 0.012771116569638252,
+        "mean": 0.00023312359070623643,
+        "minimum": 1.245933526661247e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.ffn.0.bias": {
+        "finite": 20000,
+        "maximum": 0.0042643798515200615,
+        "mean": 7.003601138329714e-05,
+        "minimum": 3.703387164932792e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.ffn.0.weight": {
+        "finite": 20000,
+        "maximum": 0.1925458312034607,
+        "mean": 0.0031698145379778,
+        "minimum": 0.00016795638657640666,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.ffn.2.bias": {
+        "finite": 20000,
+        "maximum": 0.012001418508589268,
+        "mean": 0.00027979859276556455,
+        "minimum": 1.9358336430741474e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.ffn.2.weight": {
+        "finite": 20000,
+        "maximum": 0.3663882315158844,
+        "mean": 0.008258918230741983,
+        "minimum": 0.0006971312104724348,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.ffn_norm.bias": {
+        "finite": 20000,
+        "maximum": 0.012178424745798111,
+        "mean": 0.0006523735920902254,
+        "minimum": 6.709349690936506e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.ffn_norm.weight": {
+        "finite": 20000,
+        "maximum": 0.011887486092746258,
+        "mean": 0.00034671544463008106,
+        "minimum": 2.4547707653255202e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.k_proj.bias": {
+        "finite": 20000,
+        "maximum": 1.7218451375811128e-06,
+        "mean": 2.7473711123787713e-08,
+        "minimum": 5.777901490588988e-10,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.k_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.05276590585708618,
+        "mean": 0.0009393740386724176,
+        "minimum": 4.304227786633419e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.q_proj.bias": {
+        "finite": 20000,
+        "maximum": 0.0008923289133235812,
+        "mean": 1.442170685711588e-05,
+        "minimum": 1.1190567761332204e-07,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.q_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.040323808789253235,
+        "mean": 0.0006536432221666246,
+        "minimum": 5.070603947388008e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.v_proj.bias": {
+        "finite": 20000,
+        "maximum": 0.006786849815398455,
+        "mean": 0.00010762377372088849,
+        "minimum": 6.318665782600874e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.retrieval_blocks.1.v_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.8074046969413757,
+        "mean": 0.017781759984919335,
+        "minimum": 0.001067803823389113,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.timestep_encoder.mlp.0.bias": {
+        "finite": 20000,
+        "maximum": 0.0001700812135823071,
+        "mean": 4.494439430950337e-06,
+        "minimum": 6.506228800162717e-08,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.timestep_encoder.mlp.0.weight": {
+        "finite": 20000,
+        "maximum": 0.008485342375934124,
+        "mean": 0.00022254904850625508,
+        "minimum": 3.231192522434867e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.timestep_encoder.mlp.2.bias": {
+        "finite": 20000,
+        "maximum": 1.8398209249426145e-06,
+        "mean": 3.116225627709801e-08,
+        "minimum": 7.112146427346033e-10,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.cognitive.timestep_encoder.mlp.2.weight": {
+        "finite": 20000,
+        "maximum": 0.010689369402825832,
+        "mean": 0.00021304948276701908,
+        "minimum": 2.760327561190934e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.gate_fusion_blocks.proj.bias": {
+        "finite": 20000,
+        "maximum": 0.025154588744044304,
+        "mean": 0.0003488991096770405,
+        "minimum": 4.166809230810031e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.gate_fusion_blocks.proj.weight": {
+        "finite": 20000,
+        "maximum": 0.38266727328300476,
+        "mean": 0.00561025471057219,
+        "minimum": 0.000639137055259198,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.attn_norm.bias": {
+        "finite": 20000,
+        "maximum": 0.057265158742666245,
+        "mean": 0.0006961361196539655,
+        "minimum": 7.482114597223699e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.attn_norm.weight": {
+        "finite": 20000,
+        "maximum": 0.052776969969272614,
+        "mean": 0.0007133095131561277,
+        "minimum": 7.535950135206804e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.ffn.0.bias": {
+        "finite": 20000,
+        "maximum": 0.019152313470840454,
+        "mean": 0.000241824017635372,
+        "minimum": 2.7146405045641586e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.ffn.0.weight": {
+        "finite": 20000,
+        "maximum": 0.2878013551235199,
+        "mean": 0.00391874276316812,
+        "minimum": 0.00041763941408134997,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.ffn.2.bias": {
+        "finite": 20000,
+        "maximum": 0.05565653741359711,
+        "mean": 0.0006811976383443835,
+        "minimum": 7.414146239170805e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.ffn.2.weight": {
+        "finite": 20000,
+        "maximum": 0.5595620274543762,
+        "mean": 0.007400031762861181,
+        "minimum": 0.000730524305254221,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.ffn_norm.bias": {
+        "finite": 20000,
+        "maximum": 0.055978965014219284,
+        "mean": 0.0006869743916955485,
+        "minimum": 7.51255065551959e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.ffn_norm.weight": {
+        "finite": 20000,
+        "maximum": 0.05105983838438988,
+        "mean": 0.0007084477776385029,
+        "minimum": 7.616922084707767e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.k_proj.bias": {
+        "finite": 20000,
+        "maximum": 1.6939592839548823e-08,
+        "mean": 8.935222840185386e-10,
+        "minimum": 7.799869777835866e-11,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.k_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.0018733543111011386,
+        "mean": 0.0001092952943005912,
+        "minimum": 9.955386303772684e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.q_proj.bias": {
+        "finite": 20000,
+        "maximum": 0.0009846469620242715,
+        "mean": 4.0589211954340954e-05,
+        "minimum": 3.178798351655132e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.q_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.0015215887688100338,
+        "mean": 9.73761445186483e-05,
+        "minimum": 8.42698136693798e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.v_proj.bias": {
+        "finite": 20000,
+        "maximum": 0.22003662586212158,
+        "mean": 0.0026449309122384876,
+        "minimum": 0.00034446388599462807,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.0.v_proj.weight": {
+        "finite": 20000,
+        "maximum": 1.4243470430374146,
+        "mean": 0.017966019323526417,
+        "minimum": 0.0021075457334518433,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.attn_norm.bias": {
+        "finite": 20000,
+        "maximum": 0.057673413306474686,
+        "mean": 0.0006988778127863043,
+        "minimum": 7.631552580278367e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.attn_norm.weight": {
+        "finite": 20000,
+        "maximum": 0.051991868764162064,
+        "mean": 0.0007212945455532463,
+        "minimum": 7.759969594189897e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.ffn.0.bias": {
+        "finite": 20000,
+        "maximum": 0.01995607651770115,
+        "mean": 0.0002464578246554083,
+        "minimum": 2.6330555556342006e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.ffn.0.weight": {
+        "finite": 20000,
+        "maximum": 0.3001203238964081,
+        "mean": 0.003988310579296376,
+        "minimum": 0.0004096954071428627,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.ffn.2.bias": {
+        "finite": 20000,
+        "maximum": 0.05638212710618973,
+        "mean": 0.0006870157177312649,
+        "minimum": 7.510711293434724e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.ffn.2.weight": {
+        "finite": 20000,
+        "maximum": 0.6013628840446472,
+        "mean": 0.0077343228515936065,
+        "minimum": 0.0007620763499289751,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.ffn_norm.bias": {
+        "finite": 20000,
+        "maximum": 0.057537030428647995,
+        "mean": 0.0007106344345618709,
+        "minimum": 7.994858606252819e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.ffn_norm.weight": {
+        "finite": 20000,
+        "maximum": 0.052275270223617554,
+        "mean": 0.0007314782851190102,
+        "minimum": 8.658036676933989e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.k_proj.bias": {
+        "finite": 20000,
+        "maximum": 1.8089554743028202e-08,
+        "mean": 9.191057264622272e-10,
+        "minimum": 1.1958641021880823e-10,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.k_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.00297360448166728,
+        "mean": 0.00010596454994411033,
+        "minimum": 1.2397473255987279e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.q_proj.bias": {
+        "finite": 20000,
+        "maximum": 0.00018259815988130867,
+        "mean": 6.001021054288458e-06,
+        "minimum": 7.386371407847037e-07,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.q_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.0028014148119837046,
+        "mean": 0.00010433570512723236,
+        "minimum": 1.3078735719318502e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.v_proj.bias": {
+        "finite": 20000,
+        "maximum": 0.05596769601106644,
+        "mean": 0.0006869102682172524,
+        "minimum": 7.510004797950387e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.retrieval_blocks.1.v_proj.weight": {
+        "finite": 20000,
+        "maximum": 0.3785121440887451,
+        "mean": 0.004632536672605784,
+        "minimum": 0.0004152734181843698,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.timestep_encoder.mlp.0.bias": {
+        "finite": 20000,
+        "maximum": 2.201192546635866e-05,
+        "mean": 1.3544632507073828e-06,
+        "minimum": 8.717448451989185e-08,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.timestep_encoder.mlp.0.weight": {
+        "finite": 20000,
+        "maximum": 0.0003441607113927603,
+        "mean": 2.2553864736744344e-05,
+        "minimum": 1.438612116544391e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.timestep_encoder.mlp.2.bias": {
+        "finite": 20000,
+        "maximum": 9.130774003551778e-08,
+        "mean": 8.203417829683035e-09,
+        "minimum": 1.029341167857467e-09,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual.timestep_encoder.mlp.2.weight": {
+        "finite": 20000,
+        "maximum": 0.0006381117273122072,
+        "mean": 3.335542153466804e-05,
+        "minimum": 2.7473424779600464e-06,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.excite.1.bias": {
+        "finite": 20000,
+        "maximum": 0.006561338435858488,
+        "mean": 0.00010965840793542157,
+        "minimum": 1.1224520676478278e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.excite.1.weight": {
+        "finite": 20000,
+        "maximum": 0.051306113600730896,
+        "mean": 0.0009724885266950878,
+        "minimum": 0.00010251411731587723,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.excite.3.bias": {
+        "finite": 20000,
+        "maximum": 0.013964268378913403,
+        "mean": 0.00024176743672651356,
+        "minimum": 2.9374325094977394e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.excite.3.weight": {
+        "finite": 20000,
+        "maximum": 0.013017683289945126,
+        "mean": 0.00028588695836897387,
+        "minimum": 4.088431887794286e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.expand.weight": {
+        "finite": 20000,
+        "maximum": 1.0846506357192993,
+        "mean": 0.018177179965376853,
+        "minimum": 0.0022349783685058355,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_encoder.reduce.weight": {
+        "finite": 20000,
+        "maximum": 1.8938180208206177,
+        "mean": 0.03273129043220542,
+        "minimum": 0.0040190014988183975,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "memory_gradients.perceptual_projection.weight": {
+        "finite": 20000,
+        "maximum": 1.5176180601119995,
+        "mean": 0.023234780182968824,
+        "minimum": 0.002643940271809697,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "peak_allocated_gib": {
+        "finite": 20000,
+        "maximum": 35.89311981201172,
+        "mean": 35.8900901761055,
+        "minimum": 27.53413963317871,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "seconds": {
+        "finite": 20000,
+        "maximum": 8.038396835327148,
+        "mean": 4.0731074840843675,
+        "minimum": 0.808544397354126,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      }
+    },
+    "finite_loss": 20000,
+    "first_step": 1,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": 20000,
+    "loss_first100": 0.04496031298495806,
+    "loss_last100": 0.00910977131986281,
+    "loss_min": 0.0005339806666597724,
+    "nonincreasing_transitions": 0,
+    "records": 20000,
+    "unique_steps": 20000
+  }
+}

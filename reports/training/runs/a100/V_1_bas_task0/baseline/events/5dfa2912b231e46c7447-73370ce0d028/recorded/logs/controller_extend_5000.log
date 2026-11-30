@@ -1,0 +1,58 @@
+{"world_size": 1, "devices": "1", "warmup_steps": 2, "measured_steps": 6, "global_decisions_per_step": 128, "seconds_per_step_mean": 8.059152523676554, "seconds_per_step_median": 8.054698705673218, "seconds_per_step_stdev": 0.23510828734623712, "decisions_per_second": 15.882563287387308, "peak_allocated_gib": 33.096370697021484, "startup_and_checks_inclusive_wall_seconds": 102.76080492138863, "rank_parameters_bitwise_equal": true}
+{"world_size": 2, "devices": "1,2", "warmup_steps": 2, "measured_steps": 6, "global_decisions_per_step": 128, "seconds_per_step_mean": 4.5641411145528155, "seconds_per_step_median": 4.562698841094971, "seconds_per_step_stdev": 0.17489940587868172, "decisions_per_second": 28.04470694209488, "peak_allocated_gib": 33.13064193725586, "startup_and_checks_inclusive_wall_seconds": 75.67010972462595, "rank_parameters_bitwise_equal": true}
+{"world_size": 4, "devices": "0,1,2,3", "warmup_steps": 2, "measured_steps": 6, "global_decisions_per_step": 128, "seconds_per_step_mean": 2.6127919356028237, "seconds_per_step_median": 2.601370930671692, "seconds_per_step_stdev": 0.03792055705248597, "decisions_per_second": 48.98974091883356, "peak_allocated_gib": 33.12862777709961, "startup_and_checks_inclusive_wall_seconds": 62.75425981171429, "rank_parameters_bitwise_equal": true}
+{
+  "mode": "single_arm",
+  "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/20261110_1745_task0_baseline_ddp_s42",
+  "global_windows_per_step": 3,
+  "global_decisions_per_step": 96,
+  "steps_each": 5000,
+  "validation_interval": 1000,
+  "checkpoint_interval": 1000,
+  "async_validation_gpu": 1,
+  "baseline_validation_gpu": null,
+  "validation_parallel_with_training": true,
+  "commands": {
+    "baseline": {
+      "CUDA_VISIBLE_DEVICES": "1,2,3",
+      "argv": [
+        "/nvme3/projects/memory_vla/envs/n1d6-p0/bin/python",
+        "-u",
+        "-m",
+        "torch.distributed.run",
+        "--standalone",
+        "--nnodes=1",
+        "--nproc-per-node=3",
+        "--module",
+        "v1_groot_memoryvla.experiment.task21_ddp",
+        "--dataset",
+        "/nvme3/data_wyh/datasets/b1k2025_groot_task0_v1_200",
+        "--checkpoint",
+        "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+        "--output",
+        "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/20261110_1745_task0_baseline_ddp_s42",
+        "--arm",
+        "baseline",
+        "--steps",
+        "5000",
+        "--global-windows-per-step",
+        "3",
+        "--microbatch",
+        "4",
+        "--seed",
+        "42",
+        "--learning-rate",
+        "1e-05",
+        "--eval-interval",
+        "1000",
+        "--checkpoint-interval",
+        "1000",
+        "--async-validation",
+        "--resume-step",
+        "1000"
+      ]
+    }
+  }
+}
+baseline: 3000 steps, first 1000 mean=0.0033459747, last 1000 mean=0.0027988473
+/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/20261110_1745_task0_baseline_ddp_s42/plots/training_loss.png

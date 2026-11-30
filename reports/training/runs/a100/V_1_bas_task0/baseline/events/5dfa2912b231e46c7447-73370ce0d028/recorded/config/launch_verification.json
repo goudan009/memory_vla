@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-11-10T18:40:00+08:00",
+  "optimizer_step": 64,
+  "rank_steps": {"rank-000": 64, "rank-001": 64, "rank-002": 64},
+  "all_logged_losses_and_gradients_finite": true,
+  "all_logged_gradient_norms_positive": true,
+  "memory_disabled": true,
+  "official_files_size_and_mtime_unchanged": true,
+  "recent_20_steps_mean_seconds": 3.2776503562927246,
+  "recent_20_steps_mean_decisions_per_second": 29.42373209378059,
+  "recent_20_steps_mean_train_loss": 0.002149133891407473,
+  "parallel_validation_evidence": {
+    "training_step": 54,
+    "validation_checkpoint_step": 0,
+    "completed_validation_episodes": 10,
+    "total_validation_episodes": 20
+  },
+  "existing_gpu0_processes_untouched": [2150722, 2233562],
+  "existing_policy_port": 5556,
+  "tests": "31 passed",
+  "training_complete": false
+}

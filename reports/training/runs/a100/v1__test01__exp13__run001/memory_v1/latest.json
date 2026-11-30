@@ -63,7 +63,7 @@
     }
   ],
   "device": "a100",
-  "event": "204b3706c90523df31cb-958f37778991",
+  "event": "d44ca29f5e00898bb3cd-958f37778991",
   "initial_weights": {
     "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
     "label": "官方 GR00T N1.6-3B · 通用预训练",
@@ -84,6 +84,7 @@
     "delete_block_reason": "",
     "experiment_id": "exp13",
     "gpus": "0,1,2,3",
+    "initiator": "unknown",
     "last": {
       "decisions_per_second_end_to_end": 13.302456417166228,
       "gradient_norm": 0.07139796018600464,
@@ -100,6 +101,23 @@
     "naming_schema": "groot-runs-v2",
     "notes": "User confirmed 2026-11-25. Direct four-A100 start, no queue; resumable full checkpoints every 2000 steps.",
     "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/v1__test01__exp13__run001",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B",
+      "fine_tuning_mode": "full",
+      "frozen_eagle": false,
+      "global_decisions_max": 256,
+      "global_windows_per_step": 16,
+      "gradient_accumulation_steps": 8,
+      "learning_rate": 2e-05,
+      "memory_length": 16,
+      "microbatch": 8,
+      "scheduler": "constant",
+      "seed": 42,
+      "train_episodes": 10000,
+      "training_protocol": "memoryvla_openvla_b1k_group16_raw_v2",
+      "validation_episodes": 0,
+      "warmup_steps": 0
+    },
     "queue": null,
     "resume": {
       "available": true,

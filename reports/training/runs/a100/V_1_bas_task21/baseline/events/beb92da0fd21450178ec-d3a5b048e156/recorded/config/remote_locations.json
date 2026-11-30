@@ -1,0 +1,32 @@
+{
+  "host": "172.28.62.17",
+  "remote_run": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task21",
+  "memory_source": "/nvme3/projects/memory_vla/deployments/20261109_2100_task21_ddp_async_s42",
+  "baseline_controller_source": "/nvme3/projects/memory_vla/deployments/20261109_2100_task21_ddp_async_s42_2plus2_r2",
+  "python": "/nvme3/projects/memory_vla/envs/n1d6-p0/bin/python",
+  "dataset": "/nvme3/data_wyh/datasets/b1k2025_groot_task21_v1_200",
+  "official_checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+  "memory_gpus": [
+    2,
+    3
+  ],
+  "baseline_gpus": [
+    0,
+    1
+  ],
+  "validator_gpus": {
+    "memory_v1": 1,
+    "baseline": 0
+  },
+  "original_service_pids_not_stopped": [
+    4055792,
+    905468
+  ],
+  "former_run": "20261109_1930_task21_a100_s42",
+  "former_run_cleanup": "Permanently deleted all previous training/trial weights, logs, caches and matching trash copies at user request; only the current run and its preflight records remain; fixed split preserved",
+  "original_weights_overwritten": false,
+  "global_windows_per_step_each_arm": 2,
+  "global_decisions_per_step_each_arm": 64,
+  "validation_and_checkpoint_interval": 1000,
+  "max_optimizer_steps_each_arm": 10000
+}

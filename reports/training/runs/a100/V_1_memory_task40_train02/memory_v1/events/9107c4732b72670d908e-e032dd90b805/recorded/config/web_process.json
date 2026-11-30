@@ -1,0 +1,14 @@
+{
+  "run": "V_1_memory_task40_train02",
+  "training_id": "V_1_memory_task40_train02",
+  "version": "V_1",
+  "method": "memory",
+  "train_number": 2,
+  "arm": "memory_v1",
+  "pid": 2710210,
+  "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_memory_task40_train02",
+  "source": "/nvme3/projects/memory_vla/deployments/V_1_memory_task40_train02",
+  "source_digest": "b8867b888aad69f408c45d52b10f198543d92801638b4c160287715d654dbd9f",
+  "command": "/nvme3/projects/memory_vla/envs/n1d6-p0/bin/python -u /nvme3/projects/memory_vla/deployments/V_1_memory_task40_train02/train/web_training_queue.py --config /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/queues/V_1_memory_task40_train02/config.json",
+  "status": "queued"
+}

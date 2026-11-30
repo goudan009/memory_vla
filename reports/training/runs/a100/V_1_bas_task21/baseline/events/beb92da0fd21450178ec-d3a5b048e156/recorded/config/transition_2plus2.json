@@ -1,0 +1,46 @@
+{
+  "previous": {
+    "status": "training",
+    "mode": "ddp_async",
+    "pid": 2678011,
+    "max_steps": 10000,
+    "train": {
+      "memory_v1": {
+        "status": "training",
+        "step": 200,
+        "total_steps": 10000,
+        "world_size": 2,
+        "pid": 2678090,
+        "progress_percent": 2.0
+      },
+      "baseline": {
+        "status": "training",
+        "step": 125,
+        "total_steps": 10000,
+        "world_size": 1,
+        "pid": 2678087,
+        "progress_percent": 1.25
+      }
+    },
+    "validation": {},
+    "processes": {
+      "train_memory_v1": 2678065,
+      "validate_memory_v1": 2678066,
+      "train_baseline": 2678067,
+      "validate_baseline": 2678068
+    },
+    "stop_after_step": null
+  },
+  "new_baseline_gpus": [
+    0,
+    1
+  ],
+  "baseline_restarts_from_official_step": 0,
+  "memory_training_continues": true,
+  "original_service_pids_unchanged": [
+    4055792,
+    905468
+  ],
+  "new_source": "/nvme3/projects/memory_vla/deployments/20261109_2100_task21_ddp_async_s42_2plus2_r2",
+  "pid": 2710181
+}

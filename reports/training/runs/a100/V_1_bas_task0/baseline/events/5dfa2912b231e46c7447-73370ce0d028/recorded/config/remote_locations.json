@@ -1,0 +1,16 @@
+{
+  "host": "172.28.62.17",
+  "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task0",
+  "dataset": "/nvme3/data_wyh/datasets/b1k2025_groot_task0_v1_200",
+  "source": "/nvme3/projects/memory_vla/deployments/20261110_task0_baseline_resume_5000",
+  "initial_source": "/nvme3/projects/memory_vla/deployments/20261110_task0_baseline_ddp",
+  "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+  "python": "/nvme3/projects/memory_vla/envs/n1d6-p0/bin/python",
+  "gpus": [
+    1,
+    2,
+    3
+  ],
+  "local_mirror": "outputs/v1_groot_memoryvla/training/V_1_bas_task0",
+  "mirror_note": "Snapshot only; live progress is on A100. Weights and optimizer are not downloaded."
+}

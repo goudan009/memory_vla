@@ -1,0 +1,17 @@
+{
+  "gpu": 1,
+  "baseline_training_concurrent": true,
+  "evaluators": {
+    "baseline": {
+      "finite_loss": 0.001841653102019336,
+      "allocated_gib_this_process": 18.037478923797607
+    },
+    "memory_v1": {
+      "finite_loss": 0.0018313478794880211,
+      "allocated_gib_this_process": 18.111501693725586
+    }
+  },
+  "free_gib_all_processes": 22.6148681640625,
+  "total_gib": 79.249755859375,
+  "peak_allocated_gib_this_process": 20.450072765350342
+}

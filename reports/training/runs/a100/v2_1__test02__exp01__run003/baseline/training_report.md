@@ -12,8 +12,8 @@
 | status | paused |
 | step | 5000 |
 | 目标步数 | 6000 |
-| 归档事件 | 120c379b1fa8ccea5279-0f7d425b57c9 |
-| 归档时间 | 2026-11-28T03:11:27.089317+00:00 |
+| 归档事件 | e2da579146b438b47b8d-0f7d425b57c9 |
+| 归档时间 | 2026-11-30T04:56:26.011985+00:00 |
 | 训练备注 | User-authorized plan-v005 native_random_v2 Stage1 formal6000 after real four-A100 strict pause/resume gate; then exact step6000 A100 inference and dual4090 dual2 Task40 10 valid episodes; no Stage2 |
 | 源码摘要 | 53a2c0ab6c747c0264988ca0b6c53e12c433cbc7354d6c542bfb95158d818615 |
 | 初始权重/续训 | {"checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B", "label": "V2_1 原始起点", "mode": "fresh", "optimizer_restored": false, "parent": null} |
@@ -196,19 +196,19 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/120c379b1fa8ccea5279-0f7d425b57c9/MANIFEST.json)
-- [工作台原始快照](events/120c379b1fa8ccea5279-0f7d425b57c9/workbench.json)
+- [归档清单](events/e2da579146b438b47b8d-0f7d425b57c9/MANIFEST.json)
+- [工作台原始快照](events/e2da579146b438b47b8d-0f7d425b57c9/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/controller.log](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/logs/controller.log)
-- [recorded/logs/policy_v2_1__test02__exp01__run003_v2_1__test02__exp01__run003__step005000_port5557.log](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/logs/policy_v2_1__test02__exp01__run003_v2_1__test02__exp01__run003__step005000_port5557.log)
-- [recorded/run/native_contract.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/native_contract.json)
-- [recorded/run/native_runtime.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/native_runtime.json)
-- [recorded/run/prepared/normalization_audit.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/prepared/normalization_audit.json)
-- [recorded/run/prepared/train/meta/relative_stats.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/prepared/train/meta/relative_stats.json)
-- [recorded/run/validation-000000.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/validation-000000.json)
-- [recorded/run/validation-001000.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/validation-001000.json)
-- [recorded/run/validation-002000.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/validation-002000.json)
-- [recorded/run/validation-003000.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/validation-003000.json)
-- [recorded/run/validation-004000.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/validation-004000.json)
-- [recorded/run/validation-005000.json](events/120c379b1fa8ccea5279-0f7d425b57c9/recorded/run/validation-005000.json)
+- [recorded/logs/controller.log](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/logs/controller.log)
+- [recorded/logs/policy_v2_1__test02__exp01__run003_v2_1__test02__exp01__run003__step005000_port5557.log](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/logs/policy_v2_1__test02__exp01__run003_v2_1__test02__exp01__run003__step005000_port5557.log)
+- [recorded/run/native_contract.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/native_contract.json)
+- [recorded/run/native_runtime.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/native_runtime.json)
+- [recorded/run/prepared/normalization_audit.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/prepared/normalization_audit.json)
+- [recorded/run/prepared/train/meta/relative_stats.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/prepared/train/meta/relative_stats.json)
+- [recorded/run/validation-000000.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-000000.json)
+- [recorded/run/validation-001000.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-001000.json)
+- [recorded/run/validation-002000.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-002000.json)
+- [recorded/run/validation-003000.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-003000.json)
+- [recorded/run/validation-004000.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-004000.json)
+- [recorded/run/validation-005000.json](events/e2da579146b438b47b8d-0f7d425b57c9/recorded/run/validation-005000.json)

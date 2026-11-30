@@ -1,0 +1,33 @@
+{
+  "pid": 2304870,
+  "command": [
+    "/nvme3/projects/memory_vla/train/run_groot_train.sh",
+    "--source-dir",
+    "/nvme3/projects/memory_vla/deployments/20261110_task0_baseline_ddp",
+    "--dataset",
+    "/nvme3/data_wyh/datasets/b1k2025_groot_task0_v1_200",
+    "--checkpoint",
+    "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+    "--output",
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task0",
+    "--split",
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task0/config/data_split.json",
+    "--gpus",
+    "1,2,3",
+    "--arm",
+    "baseline",
+    "--global-windows-per-step",
+    "3",
+    "--steps",
+    "1000",
+    "--microbatch",
+    "4",
+    "--learning-rate",
+    "1e-5",
+    "--seed",
+    "42",
+    "--async-validation-gpu",
+    "1"
+  ],
+  "controller_log": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task0/logs/controller.log"
+}

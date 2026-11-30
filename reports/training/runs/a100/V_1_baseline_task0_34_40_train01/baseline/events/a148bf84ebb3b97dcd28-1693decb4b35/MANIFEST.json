@@ -1,0 +1,84 @@
+{
+  "arm": "baseline",
+  "captured_at": "2026-11-30T04:56:10.947632+00:00",
+  "device": "a100",
+  "event": "a148bf84ebb3b97dcd28-1693decb4b35",
+  "files": {
+    "recorded/baseline/status.json": {
+      "bytes": 384,
+      "origin": {
+        "bytes": 384,
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/baseline/status.json",
+        "selection": "complete file",
+        "sha256": "14982e8d45535e541d31806204463abac55ff8ac227f907d94520a22f7138147"
+      },
+      "sha256": "14982e8d45535e541d31806204463abac55ff8ac227f907d94520a22f7138147"
+    },
+    "recorded/config/data_split.json": {
+      "bytes": 26850,
+      "origin": {
+        "bytes": 26850,
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/data_split.json",
+        "selection": "complete file",
+        "sha256": "7b41037151b53424390da8b730a139d82f2d180167fc493dade1ac98d991a364"
+      },
+      "sha256": "7b41037151b53424390da8b730a139d82f2d180167fc493dade1ac98d991a364"
+    },
+    "recorded/config/ddp_launch.json": {
+      "bytes": 1343,
+      "origin": {
+        "bytes": 1343,
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/ddp_launch.json",
+        "selection": "complete file",
+        "sha256": "bb04d3bc4f38d83a93add7db62b16266f5490f26d0356e2193d7e8fe0ab08e94"
+      },
+      "sha256": "bb04d3bc4f38d83a93add7db62b16266f5490f26d0356e2193d7e8fe0ab08e94"
+    },
+    "recorded/config/preflight.json": {
+      "bytes": 1446,
+      "origin": {
+        "bytes": 1446,
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/preflight.json",
+        "selection": "complete file",
+        "sha256": "c6aaba24934450bc9135202684e5b5fb3b41ea2d8235f1c9da5e13711ad71e20"
+      },
+      "sha256": "c6aaba24934450bc9135202684e5b5fb3b41ea2d8235f1c9da5e13711ad71e20"
+    },
+    "recorded/config/source_manifest.json": {
+      "bytes": 18387,
+      "origin": {
+        "bytes": 18387,
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/source_manifest.json",
+        "selection": "complete file",
+        "sha256": "59dfff521849ee74399829750403f1f7361433fdce30cae4ee24a8bb6a178880"
+      },
+      "sha256": "59dfff521849ee74399829750403f1f7361433fdce30cae4ee24a8bb6a178880"
+    },
+    "recorded/config/web_launch.json": {
+      "bytes": 916,
+      "origin": {
+        "bytes": 916,
+        "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/web_launch.json",
+        "selection": "complete file",
+        "sha256": "e83dfb9a4f52025c240ab04069909d385082a4e2b9bf3e507af6dd8e1b609456"
+      },
+      "sha256": "e83dfb9a4f52025c240ab04069909d385082a4e2b9bf3e507af6dd8e1b609456"
+    },
+    "workbench.json": {
+      "bytes": 5671,
+      "origin": {
+        "path": "workbench training/jobs and training/detail",
+        "selection": "JSON snapshot"
+      },
+      "sha256": "d61d53caddf93786559474034d7e4be2e048739e5bbedcb72f51d4f728d8954b"
+    }
+  },
+  "metrics": {
+    "bytes": 0,
+    "origin": null,
+    "parts": [],
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "run": "V_1_baseline_task0_34_40_train01",
+  "schema": 1
+}

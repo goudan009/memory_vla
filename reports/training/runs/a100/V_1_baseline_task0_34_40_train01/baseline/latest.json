@@ -1,0 +1,156 @@
+{
+  "arm": "baseline",
+  "checkpoints": [],
+  "device": "a100",
+  "event": "a148bf84ebb3b97dcd28-1693decb4b35",
+  "initial_weights": {
+    "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+    "label": "官方 GR00T N1.6-BEHAVIOR1k · B1K 微调",
+    "mode": "fresh",
+    "optimizer_restored": false,
+    "resume_checkpoint": null,
+    "resume_record": null,
+    "resume_step": 0,
+    "source_file": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/web_launch.json"
+  },
+  "job": {
+    "arm": "baseline",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "checkpoint_interval": 1000,
+    "delete_block_reason": "",
+    "gpus": "0,1",
+    "initiator": "unknown",
+    "last": null,
+    "max_steps": 18000,
+    "method": "baseline",
+    "method_description": "Three-task joint training from unchanged official B1K checkpoint",
+    "model_version": "V_1",
+    "name": "V_1_baseline_task0_34_40_train01",
+    "naming_schema": "groot-runs-v2",
+    "notes": "",
+    "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+      "global_decisions_max": 128,
+      "global_windows_per_step": 4,
+      "learning_rate": 1e-05,
+      "microbatch": 4,
+      "seed": 42,
+      "train_episodes": 540,
+      "validation_episodes": 60
+    },
+    "queue": {
+      "affected_runs": [
+        "V_1_baseline_task0_34_40_train01",
+        "V_1_memory_task0_34_40_train01"
+      ],
+      "cancellable": false,
+      "dependencies": [
+        {
+          "arm": "baseline",
+          "complete": true,
+          "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_task34_bas",
+          "step": 3000,
+          "task": 34
+        },
+        {
+          "arm": "memory_v1",
+          "complete": true,
+          "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_task34_mem",
+          "step": 3000,
+          "task": 34
+        },
+        {
+          "arm": "baseline",
+          "complete": false,
+          "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_task40_bas",
+          "step": 2376,
+          "task": 40
+        },
+        {
+          "arm": "memory_v1",
+          "complete": false,
+          "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_task40_mem",
+          "step": 1909,
+          "task": 40
+        }
+      ],
+      "error": null,
+      "name": "V_1_joint_task0_34_40_train01",
+      "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/queues/V_1_joint_task0_34_40_train01/status.json",
+      "status": "cancelled",
+      "unexpected_pids": [],
+      "waiting_for_runs": []
+    },
+    "resume": {
+      "available": false,
+      "reason": "请先等待训练停止或结束",
+      "step": null
+    },
+    "run": "V_1_baseline_task0_34_40_train01",
+    "source": null,
+    "source_digest": "d1c9b60286daab93050aa22e36d17cec976439669aec00dde2f7f86d3b6e3ea3",
+    "source_dir": "/nvme3/projects/memory_vla/deployments/V_1_baseline_task0_34_40_train01",
+    "status": "cancelled",
+    "step": 0,
+    "stop_after_step": null,
+    "stop_reason": null,
+    "task": null,
+    "task_id": "0_34_40",
+    "train_number": 1,
+    "training_complete": false,
+    "training_id": "V_1_baseline_task0_34_40_train01",
+    "training_seed": 42,
+    "validation": {},
+    "validation_enabled": true,
+    "version": "V_1"
+  },
+  "metrics_recorded": false,
+  "parameter_sources": [
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/web_launch.json",
+    "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train01/config/ddp_launch.json"
+  ],
+  "parameters": {
+    "checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k",
+    "dataset": "/nvme3/data_wyh/datasets/b1k2025_groot_tasks0_34_40_v1_600",
+    "global_decisions_max": 128,
+    "global_windows_per_step": 4,
+    "gpus": "0,1",
+    "learning_rate": 1e-05,
+    "microbatch": 4,
+    "original_steps": 18000,
+    "seed": 42,
+    "steps": 18000,
+    "stop_after_step": null,
+    "tasks": [
+      0,
+      34,
+      40
+    ],
+    "train_episodes": 540,
+    "validation_enabled": null,
+    "validation_episodes": 60,
+    "validation_gpu": 0,
+    "validation_interval": "3000"
+  },
+  "run": "V_1_baseline_task0_34_40_train01",
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {},
+    "fields": {},
+    "finite_loss": 0,
+    "first_step": null,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": null,
+    "loss_first100": null,
+    "loss_last100": null,
+    "loss_min": null,
+    "nonincreasing_transitions": 0,
+    "records": 0,
+    "unique_steps": 0
+  }
+}

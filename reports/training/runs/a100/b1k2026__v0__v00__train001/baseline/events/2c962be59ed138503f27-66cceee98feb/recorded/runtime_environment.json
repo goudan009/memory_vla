@@ -1,0 +1,25 @@
+{
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "executable": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+  "world_size": 2,
+  "torch": "2.7.1+cu128",
+  "cuda": "12.8",
+  "packages": {
+    "transformers": "4.57.3",
+    "accelerate": "1.13.0",
+    "albumentations": "1.4.18",
+    "pyarrow": "23.0.1"
+  },
+  "upstream_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "adapter_source_sha256": {
+    "scripts/train_v12_b1k2026.py": "fc19620dc96fc3f405c6017a47e054e8340947a4ee6dee1ab132d948adcc5f38",
+    "src/v1_2_groot_baseline/b1k2026_resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+    "src/v1_2_groot_baseline/b1k2026_training_data.py": "57eb73703c8ce0ef54ed893e35c7eb86f381477bcaab61028791bf3166968157",
+    "src/v1_2_groot_baseline/contracts.py": "4315eccda15570e71a43d1b345c9940ff25d60984ad5ca2e7c33e7fecd4bed8a",
+    "train/v12_training_config.py": "f149f05443e18dd9f7f767bf95c19c6677d6e7f87082a6835b7439740acdcf92",
+    "train/v12_workbench.py": "edbbcc44d5706aeeec84800c3378b8df5e7548077ae34b19b0bff404af0583f7",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "674ff475e8765d97cc0120efe0b8e5070ca3ac7112c28e93c7c1b135e69ebe36",
+    "benchmarks/b1k2026/artifact_paths.py": "96e2e094ad7f2fa8c7b10d43b58b3b92bbc5d60762e594e8e437f974eab71fdf"
+  }
+}

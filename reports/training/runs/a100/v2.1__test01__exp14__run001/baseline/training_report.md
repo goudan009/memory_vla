@@ -12,8 +12,8 @@
 | status | completed |
 | step | 6000 |
 | 目标步数 | 6000 |
-| 归档事件 | ca1b08b235aff1cf5f75-680092cc16ac |
-| 归档时间 | 2026-11-28T03:11:29.575472+00:00 |
+| 归档事件 | d5fe737945ed3dfdcd46-680092cc16ac |
+| 归档时间 | 2026-11-30T04:56:29.018294+00:00 |
 | 训练备注 | Confirmed V2.1 Stage1: generic GR00T, 180/20, 6000 updates, original expert; deterministic CUDA and strict four-rank replay passed. |
 | 源码摘要 | d6123c2ed1f441fcbdaf7526b8eaf47855ff43ab60a85e02a4d8902778ea9439 |
 | 初始权重/续训 | {"checkpoint": "/nvme3/huggingface/train_model/GR00T/GR00T-N1.6-3B", "label": "V2_1 原始起点", "mode": "fresh", "optimizer_restored": false, "parent": null} |
@@ -174,16 +174,16 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/ca1b08b235aff1cf5f75-680092cc16ac/MANIFEST.json)
-- [工作台原始快照](events/ca1b08b235aff1cf5f75-680092cc16ac/workbench.json)
+- [归档清单](events/d5fe737945ed3dfdcd46-680092cc16ac/MANIFEST.json)
+- [工作台原始快照](events/d5fe737945ed3dfdcd46-680092cc16ac/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/controller.log](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/logs/controller.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log)
-- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log)
-- [recorded/run/validation-000000.json](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/run/validation-000000.json)
-- [recorded/run/validation-003000.json](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/run/validation-003000.json)
-- [recorded/run/validation-006000.json](events/ca1b08b235aff1cf5f75-680092cc16ac/recorded/run/validation-006000.json)
+- [recorded/logs/controller.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/controller.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5558.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5564.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5565.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5566.log)
+- [recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/logs/policy_v2.1__test01__exp14__run001_v2.1__test01__exp14__run001__step006000_port5594.log)
+- [recorded/run/validation-000000.json](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-000000.json)
+- [recorded/run/validation-003000.json](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-003000.json)
+- [recorded/run/validation-006000.json](events/d5fe737945ed3dfdcd46-680092cc16ac/recorded/run/validation-006000.json)

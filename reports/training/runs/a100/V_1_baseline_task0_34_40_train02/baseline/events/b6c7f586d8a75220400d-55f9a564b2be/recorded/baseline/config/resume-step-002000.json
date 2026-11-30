@@ -1,0 +1,10 @@
+{
+  "checkpoint": {
+    "step": 2000,
+    "path": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_baseline_task0_34_40_train02/baseline/checkpoints/step-002000"
+  },
+  "optimizer_restored": true,
+  "rank_memory_and_cursor_restored": true,
+  "total_steps": 20000,
+  "source": "/nvme3/projects/memory_vla/deployments/V_1_baseline_task0_34_40_train02"
+}

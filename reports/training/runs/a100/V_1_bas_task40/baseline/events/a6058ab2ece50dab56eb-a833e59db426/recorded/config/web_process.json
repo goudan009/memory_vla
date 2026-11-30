@@ -1,0 +1,10 @@
+{
+  "run": "V_1_task40_bas",
+  "arm": "baseline",
+  "pid": 2012951,
+  "output": "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task40",
+  "source": "/nvme3/projects/memory_vla/deployments/V_1_task40_bas",
+  "source_digest": "a0444a249a1061c30604df10719fc7beddf055b94b6a55b5d3962c160e5944fd",
+  "command": "bash /nvme3/projects/memory_vla/deployments/V_1_task40_bas/train/run_groot_train.sh --source-dir /nvme3/projects/memory_vla/deployments/V_1_task40_bas --python-path /nvme3/projects/memory_vla/envs/n1d6-p0/bin/python --dataset /nvme3/data_wyh/datasets/b1k2025_groot_task40_v1_200 --checkpoint /nvme3/huggingface/train_model/GR00T/GR00T-N1.6-BEHAVIOR1k --split /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task40/config/data_split.json --arm baseline --steps 3000 --global-windows-per-step 4 --microbatch 4 --seed 42 --learning-rate 1e-05 --output /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/V_1_bas_task40 --gpus 1,2 --async-validation-gpu 0",
+  "status": "submitted"
+}
