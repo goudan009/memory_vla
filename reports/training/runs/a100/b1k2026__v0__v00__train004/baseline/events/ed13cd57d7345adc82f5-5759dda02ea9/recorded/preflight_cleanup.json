@@ -1,0 +1,53 @@
+{
+  "state": "deleted",
+  "run": "b1k2026__v0__v00__train004__preflight001",
+  "engineering_only": true,
+  "targets": [
+    "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/preflight001"
+  ],
+  "expected_output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/preflight001",
+  "expected_cleanup_digest": "96f6f64c5c5a8dbe84c891b07ca7733aa5955ee679bbd739763cd912a779b4b7",
+  "recoverable": false,
+  "formal_training": false,
+  "benchmark": "b1k2026",
+  "reset_scope": null,
+  "formal_training_count": 0,
+  "moves": [
+    {
+      "original": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/preflight001",
+      "permanent": true
+    }
+  ],
+  "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab/outputs/b1k2026_test_archive/b1k2026__v0__v00__train004__preflight001-96f6f64c5c5a/b1k2026__v0__v00__train004__preflight001-evidence.zip",
+  "legacy_identity": {
+    "run_id": "b1k2026__v0__v00__train004__preflight001",
+    "test_id": null,
+    "experiment_id": null,
+    "version": "V_0_0"
+  },
+  "identity_status": null,
+  "acceptance": {
+    "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/preflight_evidence/b1k2026__v0__v00__train004__preflight001.json",
+    "sha256": "02542a33ba66542eaffa61bcb17e41b7e0dab447472d5ec93bb8b0861dcf666c"
+  },
+  "recorded_at": "2026-11-30T11:23:08.858078",
+  "files_sha256": {
+    "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/preflight001": {
+      "loss.jsonl": "3bfa8eac0826ab692d7016953be954db612c4f7a332f4dea19b0dc1fa14466b0",
+      "checkpoint_index.json": "6fd92e7df60feb2c50a7cb72cd53a650ce9602ee910efb769aee92ceb5392269",
+      "worker.json": "a291530c45d8f40e1d8b887f1a7bc9bb1182eac5aa4fe49603074ad97d81f10a",
+      "resume_events.jsonl": "40ea0dfbb24ddc146b66bca887ebd43e22ffca040c9592850c4308c8b1a6d034",
+      "metrics.jsonl": "9dc93b5dedf1294eaa267cf1fd632b13137350fbdbfd58bd03874c658de1bc74",
+      "run.json": "58199cefad8b508ab844bd6780606e61d2e5a6db1b55113623f51d745b2a85e2",
+      "loss_windows_1000.json": "6d203bdbde1fc126f7cc23ed2fe319aa99361c614780fa4e66b414a3e8b5e9d2",
+      "job.json": "4181dc058587df9970d3afd97ef3e920a1791d007784a511f3a15d5ed243eaa4",
+      "trainable_parameters.json": "a0886153b9d6ed3cb5a4d3aa7b35389d29682e510f9ca08de157f65ae72645f3",
+      "resume_attempts.jsonl": "1cef90678244c382b5d154b3f2b90b41d0dcebdfb5f40aa006e4267de7e71233",
+      "training_report.md": "a26c945ef41cd94257440add04dc6d1b70fb9adb4d0d54d9e12992ba559a2c7d",
+      "data_manifest.json": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "parameter_modules.json": "394fd815e054f63484b8f21a91fda3c3644e8722156f283b483dce67248e1001",
+      "status.json": "8de0fa6136ae51edd11e674ef90f43c214f9987455bbbb1126916df84e0c4e43",
+      "runtime_environment.json": "fb4755258ed04896c8022e3f3b3fe6e739e7fb8ac113212be458e691de91c399"
+    }
+  }
+}

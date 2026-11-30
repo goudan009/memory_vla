@@ -3,6 +3,33 @@
   "checkpoints": [
     {
       "language_mode": "task_description",
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint",
+      "sha": "ed69357de184a66d20994123843248c02987e0a07e51423e1682bde09aba95d2",
+      "step": 6000,
+      "tasks": [
+        40
+      ]
+    },
+    {
+      "language_mode": "task_description",
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step004000/checkpoint",
+      "sha": "ed3eb74b2967659890efd5dec10dcb8333468199182292dcf5a54361d66b52cf",
+      "step": 4000,
+      "tasks": [
+        40
+      ]
+    },
+    {
+      "language_mode": "task_description",
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step002000/checkpoint",
+      "sha": "7f7263b6cd1518f281670afc852ac289c6816e5e04c2ef1106504cd8cb6071fd",
+      "step": 2000,
+      "tasks": [
+        40
+      ]
+    },
+    {
+      "language_mode": "task_description",
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
       "sha": "a0a9f919570f57ef093846b240655c2519e9f857366997b1814a39122d5325cc",
       "step": 356,
@@ -12,7 +39,7 @@
     }
   ],
   "device": "a100",
-  "event": "d17a31fba5741d9dcc6e-ae23fb42b6d3",
+  "event": "ed13cd57d7345adc82f5-5759dda02ea9",
   "initial_weights": {
     "initialization": "independent generic base; optimizer/scheduler reset",
     "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
@@ -27,7 +54,7 @@
     "can_delete_files": true,
     "can_stop": false,
     "category": "formal_training",
-    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint",
     "checkpoint_interval": 2000,
     "delete_requires_preview": true,
     "display_version": "V0_0",
@@ -50,7 +77,7 @@
       "global_decisions": 64,
       "learning_rate": 1e-05
     },
-    "pid": 713761,
+    "pid": 822490,
     "queue": {
       "affected_runs": [
         "b1k2026__v0__v00__train004"
@@ -72,17 +99,18 @@
       ]
     },
     "run": "b1k2026__v0__v00__train004",
-    "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab",
-    "source_digest": "16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab",
-    "state": "paused",
-    "status": "paused",
-    "step": 356,
-    "stop_after_step": 356,
+    "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/6650dee7c9ca0511610d960b3ecfb5e59bd2de5825258fdde5844e01322eb177",
+    "source_digest": "6650dee7c9ca0511610d960b3ecfb5e59bd2de5825258fdde5844e01322eb177",
+    "state": "complete",
+    "status": "complete",
+    "step": 6000,
+    "stop_after_step": null,
     "stop_boundary": "checkpoint",
     "stop_step_editable": true,
     "tasks": [
       40
     ],
+    "validation_revision": "3275416a76ccef45d2db6baa7f8ae048ce3461e2220feed4a1344f83a1222568",
     "version": "V_0_0",
     "worker_alive": false
   },
@@ -186,182 +214,182 @@
     "duplicate_steps": 0,
     "epochs": {
       "unrecorded": {
-        "mean_loss": 0.9430068677439589,
-        "records": 356
+        "mean_loss": 0.13075235670448657,
+        "records": 6000
       }
     },
     "fields": {
       "cuda_peak_bytes": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 42350410752,
-        "mean": 42339670873.16854,
+        "mean": 42348033421.312,
         "minimum": 38527738368,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "flow_loss.base": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 1.3603633840878804,
-        "mean": 1.08329697187697,
-        "minimum": 0.8037165204683939,
+        "mean": 0.2373870390672239,
+        "minimum": 0.06558534875512123,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "flow_loss.left_arm": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 1.1217572348458427,
-        "mean": 0.8838439815308458,
-        "minimum": 0.40668157168797087,
+        "mean": 0.10303785310224471,
+        "minimum": 0.014731403440237045,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "flow_loss.left_gripper": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 1.1851823925971985,
-        "mean": 0.9150447500555703,
-        "minimum": 0.5249107182025909,
+        "mean": 0.10176530122376667,
+        "minimum": 0.011171514401212335,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "flow_loss.right_arm": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 1.0992135320390974,
-        "mean": 0.894958927246771,
-        "minimum": 0.45418102400643484,
+        "mean": 0.10913283011432531,
+        "minimum": 0.01673709973692894,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "flow_loss.right_gripper": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 2.2865320444107056,
-        "mean": 1.2847270463708411,
-        "minimum": 0.525080606341362,
+        "mean": 0.19368486063415186,
+        "minimum": 0.02092421567067504,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "flow_loss.torso": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 1.1695227026939392,
-        "mean": 0.9469687182330684,
-        "minimum": 0.5865512490272522,
+        "mean": 0.12862453532176246,
+        "minimum": 0.018466678448021412,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "flow_loss.total": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 1.1422791481018066,
-        "mean": 0.9430068677439589,
-        "minimum": 0.5303487985030465,
+        "mean": 0.13075235670448657,
+        "minimum": 0.02635005764339281,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "global_gradient_norm": {
-        "finite": 356,
-        "maximum": 2.4200503826141357,
-        "mean": 0.7544529380674443,
+        "finite": 6000,
+        "maximum": 4.46502161026001,
+        "mean": 1.4019389303401113,
         "minimum": 0.1568429321050644,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "gradient_norms.action_head.action_decoder.layer1.W": {
-        "finite": 356,
-        "maximum": 0.37274402379989624,
-        "mean": 0.1999291344598103,
+        "finite": 6000,
+        "maximum": 0.4794375002384186,
+        "mean": 0.34136841314906874,
         "minimum": 0.07353948056697845,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "gradient_norms.action_head.action_encoder.W1.W": {
-        "finite": 356,
-        "maximum": 0.11218000948429108,
-        "mean": 0.038479958931991326,
+        "finite": 6000,
+        "maximum": 0.15484775602817535,
+        "mean": 0.05077536654839059,
         "minimum": 0.0016207261942327023,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": {
-        "finite": 356,
-        "maximum": 0.032430510967969894,
-        "mean": 0.013776515838114565,
+        "finite": 6000,
+        "maximum": 0.0399014949798584,
+        "mean": 0.020797039684994766,
         "minimum": 0.0060706911608576775,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "gradient_norms.action_head.position_embedding.weight": {
-        "finite": 356,
-        "maximum": 0.0588257797062397,
-        "mean": 0.01670267188047148,
+        "finite": 6000,
+        "maximum": 0.09110408276319504,
+        "mean": 0.024989700442791217,
         "minimum": 0.0005646896897815168,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "gradient_norms.action_head.state_encoder.layer1.W": {
-        "finite": 356,
-        "maximum": 0.014677166007459164,
-        "mean": 0.003376636679727045,
+        "finite": 6000,
+        "maximum": 0.08119197189807892,
+        "mean": 0.026541115936634014,
         "minimum": 6.267070421017706e-05,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "gradient_norms.action_head.vl_self_attention.transformer_blocks.0.norm1.weight": {
-        "finite": 356,
-        "maximum": 0.006321274675428867,
-        "mean": 0.0014646249415573346,
+        "finite": 6000,
+        "maximum": 0.007171285338699818,
+        "mean": 0.0012456938791656285,
         "minimum": 6.198519258759916e-05,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "gradient_norms.action_head.vlln.weight": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 0.0077270339243113995,
-        "mean": 0.0028030747292923683,
+        "mean": 0.002507425420061433,
         "minimum": 0.0002237510052509606,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "lr": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 1e-05,
-        "mean": 5.800561797752813e-06,
+        "mean": 9.75083333333454e-06,
         "minimum": 3.333333333333334e-08,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "lr_used": {
-        "finite": 356,
+        "finite": 6000,
         "maximum": 1e-05,
-        "mean": 5.772471910112363e-06,
+        "mean": 9.749166666667873e-06,
         "minimum": 0.0,
         "missing_or_nonfinite": 0,
         "zero": 1
       },
       "samples_per_second": {
-        "finite": 356,
-        "maximum": 37.1026117394767,
-        "mean": 32.3495450562183,
-        "minimum": 0.8953578947355866,
+        "finite": 6000,
+        "maximum": 53.37454742748743,
+        "mean": 40.57408951662963,
+        "minimum": 0.7772515747791208,
         "missing_or_nonfinite": 0,
         "zero": 0
       },
       "step_seconds": {
-        "finite": 356,
-        "maximum": 71.3356921672821,
-        "mean": 4.231309267242303,
-        "minimum": 1.7344999313354492,
+        "finite": 6000,
+        "maximum": 82.62936973571777,
+        "mean": 1.8164064817031225,
+        "minimum": 1.1981837749481201,
         "missing_or_nonfinite": 0,
         "zero": 0
       }
     },
-    "finite_loss": 356,
+    "finite_loss": 6000,
     "first_step": 1,
     "incomplete_tail_records": 0,
     "interior_missing_steps": 0,
-    "last_step": 356,
+    "last_step": 6000,
     "loss_first100": 1.070661487786666,
-    "loss_last100": 0.7058931967486505,
-    "loss_min": 0.5303487985030465,
+    "loss_last100": 0.04476635817600333,
+    "loss_min": 0.02635005764339281,
     "nonincreasing_transitions": 0,
-    "records": 356,
-    "unique_steps": 356
+    "records": 6000,
+    "unique_steps": 6000
   }
 }
