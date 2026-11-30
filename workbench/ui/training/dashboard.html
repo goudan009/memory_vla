@@ -791,6 +791,26 @@
  #page-training #train-config #train-review-details{position:static}
 }
 @media(max-width:600px){#page-training #train-monitor #train-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}}
+/* Compact epoch/validation view; runtime details live under training parameters. */
+#page-training #train-epoch-details .train-curve-fold-body{display:grid;gap:12px}
+#page-training #train-epoch-method{margin:0;padding:0;border:0;background:none;box-shadow:none}
+#page-training #train-epoch-method>summary{display:inline-flex;gap:4px;align-items:center;padding:0;color:#738195;font-size:11px;cursor:pointer;list-style:none;border:0;background:none}
+#page-training #train-epoch-method>summary:before{content:'›';font-size:14px}
+#page-training #train-epoch-method[open]>summary:before{transform:rotate(90deg)}
+#page-training #train-epoch-method .train-hint{margin:6px 0;line-height:1.65}
+#page-training #train-fixed-validation{display:grid;gap:8px;min-width:0}
+#page-training .train-validation-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#page-training .train-validation-heading h4{margin:0;font-size:13px;font-weight:600}
+#page-training .train-validation-heading small{font-size:11px;color:#738195}
+#page-training #train-fixed-validation .train-config-fields{padding:0;gap:10px}
+#page-training #train-fixed-validation .train-actions{padding:0;margin:0;gap:8px}
+#page-training #train-fixed-validation-status:empty{display:none}
+#page-training #train-fixed-validation-status,#page-training #train-fixed-validation-jobs p{margin:0;font-size:11px;overflow-wrap:anywhere}
+#page-training #train-epoch-details #train-epoch-table{max-height:none}
+#page-training #train-runtime-details .train-timing,#page-training #train-runtime-details .train-runtime-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin:0;gap:12px;border:0;background:none}
+#page-training #train-runtime-details .train-runtime-grid:not([hidden]){margin-top:12px}
+#page-training #train-runtime-details .train-runtime-grid label{display:block;font-size:11px;color:#738195}
+#page-training #train-runtime-details .train-runtime-grid strong{display:block}
 </style>
 
 <p id="train-device-hint" class="train-hint" hidden></p>
@@ -1025,20 +1045,15 @@
       </div>
     </details>
     <details id="train-epoch-details" class="train-curve-fold" hidden><summary><span>Epoch 与验证记录</span><small id="train-epoch-count"></small></summary><div class="train-curve-fold-body">
-     <p id="train-sampling-progress" class="train-hint" hidden></p>
+     <details id="train-epoch-method" class="train-epoch-method"><summary>统计说明</summary><p id="train-sampling-progress" class="train-hint" hidden></p><p id="train-fixed-validation-method" class="train-hint" hidden>固定验证：20 条预留 Episode，每条均匀取 5 个有效位置；噪声、时间步及 seed 固定。独立读取保存的权重，不改变训练数据流。</p></details>
      <div id="train-fixed-validation" hidden>
-      <p class="train-hint">固定验证集：20 条预留 Episode，每条均匀取 5 个有效位置；噪声、时间步及 seed 固定。独立读取保存的权重，不改变训练数据流。</p>
+      <div class="train-validation-heading"><h4>固定验证</h4><small>20 条 Episode · 100 个样本</small></div>
       <div class="train-config-fields"><label>验证权重<select id="train-fixed-validation-checkpoint"></select></label><label>验证 GPU<input id="train-fixed-validation-gpu" type="number" min="0" max="3" step="1" value="0"></label></div>
       <div class="train-actions"><button id="train-fixed-validation-check" type="button">检查验证配置</button><button id="train-fixed-validation-start" type="button" disabled>启动固定验证</button></div>
       <p id="train-fixed-validation-status" class="train-hint" role="status"></p><div id="train-fixed-validation-jobs"></div>
      </div>
      <div id="train-validation-info" class="train-validation-line" hidden></div><div id="train-epoch-table" class="train-table"></div><svg id="train-val-series" viewBox="0 0 900 220" role="img" aria-label="验证 Loss 曲线" hidden></svg><p id="train-val-series-note" class="train-hint" hidden></p></div></details>
-    <details id="train-runtime-details" class="train-curve-fold" hidden><summary><span>运行统计</span><small id="train-runtime-summary"></small></summary><div class="train-curve-fold-body"><div class="train-timing" aria-label="训练时间统计">
-    <div><label>累计训练耗时</label><strong id="train-elapsed">—</strong><small id="train-elapsed-note">按记录计时</small></div>
-    <div><label>预计剩余</label><strong id="train-eta">—</strong><small id="train-eta-note"></small></div>
-    <div><label>近期平均步耗时</label><strong id="train-step-time">—</strong><small id="train-step-time-note"></small></div>
-   </div>
-   <div id="train-extra-runtime-metrics" class="train-runtime-grid"></div></div></details>
+
    </div>
    <div id="train-pane-controls" role="tabpanel" aria-labelledby="train-tab-controls" hidden>
     <div id="train-cancel-panel" class="details" hidden><h3 id="train-cancel-title">取消本组排队</h3><p id="train-cancel-scope" class="train-info"></p><p class="train-hint">取消等待，保留配置和日志。</p><button id="train-cancel" type="button">取消本组排队</button></div>
@@ -1059,6 +1074,12 @@
     </div>
     <div class="train-param-folds">
      <details class="compact-fold"><summary>优化器、组件冻结与记忆配置</summary><div id="train-advanced-recorded-params" class="train-param-fold-body train-param-groups"></div></details>
+    <details id="train-runtime-details" class="compact-fold" hidden><summary><span>运行统计</span><small id="train-runtime-summary" hidden></small></summary><div class="train-param-fold-body"><div class="train-timing" aria-label="训练时间统计">
+    <div><label>累计训练耗时</label><strong id="train-elapsed">—</strong><small id="train-elapsed-note">按记录计时</small></div>
+    <div hidden><label>预计剩余</label><strong id="train-eta">—</strong><small id="train-eta-note"></small></div>
+    <div><label>近期平均步耗时</label><strong id="train-step-time">—</strong><small id="train-step-time-note"></small></div>
+   </div>
+   <div id="train-extra-runtime-metrics" class="train-runtime-grid"></div></div></details>
      <details class="compact-fold"><summary>作业路径与队列信息</summary><div id="train-detail-info" class="train-param-fold-body"></div></details>
      <details class="compact-fold"><summary>原始配置与记录来源</summary><div class="train-param-fold-body">
       <p id="train-params-source" class="train-hint"></p>
