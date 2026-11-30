@@ -42,7 +42,7 @@
 #page-training .train-param-group h3{font-size:13px;margin:0 0 9px}
 #page-training .train-param-list{margin:0}
 #page-training .train-param-list > div{display:grid;grid-template-columns:minmax(94px,1fr) minmax(0,2fr);gap:8px 12px;padding:6px 0;font-size:12px;line-height:1.6}
-#page-training .train-param-list > div + div{border-top:1px solid var(--wb-hover)}
+#page-training .train-param-list > div + div{border-top:0}
 #page-training .train-param-list dt{color:var(--muted)}
 #page-training .train-param-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;font-variant-numeric:tabular-nums}
 #page-training .train-param-list dd.train-missing{color:var(--muted)}
@@ -429,11 +429,11 @@
 #page-training #train-detail-notes{background:white;border:0;color:#586b84;padding:0 24px 15px;font-size:12px}
 #page-training #train-metrics{display:grid;grid-template-columns:1.45fr repeat(3,minmax(0,1fr));background:white;border:0;padding:0 24px 20px;gap:18px}
 #page-training #train-metrics>.metric{background:white;min-width:0;border:0;padding:0;border-radius:0}
-#page-training #train-metrics>.metric+.metric{border-left:1px solid #e8edf4;padding-left:18px}
+#page-training #train-metrics>.metric+.metric{border-left:0;padding-left:0}
 #page-training #train-metrics>.metric label{font-size:12px;color:var(--train-a2-muted)}
 #page-training #train-metrics>.metric strong{font-size:23px;font-weight:600;letter-spacing:-.7px;color:var(--train-a2-ink);overflow-wrap:anywhere}
 #page-training #train-metrics>.metric small{font-size:11px;color:var(--train-a2-muted)}
-#page-training #train-detail-tabs{padding:12px 24px;gap:5px;border-block:1px solid var(--train-a2-border);background:#fff;display:flex;flex-wrap:wrap}
+#page-training #train-detail-tabs{padding:12px 24px;gap:5px;border-top:0;border-bottom:1px solid var(--train-a2-border);background:#fff;display:flex;flex-wrap:wrap}
 #page-training #train-detail-tabs button{background:white;border:0;border-radius:6px;padding:8px 15px;font-size:13px;color:var(--train-a2-muted);box-shadow:none}
 #page-training #train-detail-tabs button[aria-selected=true]{background:var(--train-a2-soft);color:#345a89;font-weight:600;border:0}
 #page-training #train-pane-curve,#page-training #train-pane-controls,#page-training #train-pane-info,#page-training #train-pane-logs{background:white;padding:20px 24px;min-width:0}
@@ -572,12 +572,12 @@
 
 /* Curve workspace: one primary plot, two aligned secondary plots, compact diagnostic folds. */
 #page-training #train-pane-curve{display:flex;flex-direction:column;gap:14px;padding:20px 24px 24px;min-width:0}
-#page-training #train-pane-curve .train-proto-chart{margin:0;min-width:0;padding:16px 18px 12px;border:1px solid #dce3ed;border-radius:7px;background:#fff;box-shadow:none}
-#page-training #train-pane-curve .train-main-chart{padding:16px 18px 12px}
+#page-training #train-pane-curve .train-proto-chart{margin:0;min-width:0;padding:16px 18px 12px;border:0;border-radius:7px;background:#fff;box-shadow:none}
+#page-training #train-pane-curve .train-main-chart{padding:4px 0 12px}
 #page-training #train-pane-curve .train-curve-toolbar{margin:0;padding:0;min-height:32px;gap:10px;align-items:center;flex-wrap:wrap}
 #page-training #train-pane-curve .train-curve-toolbar h3,#page-training #train-pane-curve .train-mini-head h3{font-size:14px;line-height:1.5;margin:0;font-weight:600;color:#26364a}
-#page-training #train-pane-curve .train-curve-controls{gap:10px;display:flex;align-items:center;flex-wrap:wrap;font-size:12px}
-#page-training #train-pane-curve .train-curve-controls select{min-height:32px;font-size:12px;padding:5px 8px;border:1px solid #dce3ed;border-radius:6px;background:white}
+#page-training #train-pane-curve .train-curve-controls{gap:10px;display:flex;align-items:center;flex-wrap:wrap;font-size:12px;min-width:0;max-width:100%}
+#page-training #train-pane-curve .train-curve-controls select{width:auto;max-width:100%;min-height:32px;font-size:12px;padding:5px 8px;border:1px solid #dce3ed;border-radius:6px;background:white}
 #page-training #train-pane-curve .train-curve-controls label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 #page-training #train-pane-curve .train-curve-legend{display:flex;gap:14px;margin:6px 0 0;padding:0;min-height:18px;font-size:11px;flex-wrap:wrap;color:#738195}
 #page-training #train-pane-curve .train-chart-wrap{margin:8px 0 0;padding:0}
@@ -589,14 +589,14 @@
 #page-training #train-pane-curve .train-mini-head strong,#page-training #train-component-value{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;color:#345a89}
 #page-training #train-pane-curve .train-mini-chart svg{display:block;width:100%;height:auto;max-height:165px}
 #page-training #train-pane-curve .train-mini-chart .train-hint,#page-training #train-diagnostic-hint,#page-training #train-val-series-note{margin:5px 0 0;padding:0;font-size:11px;line-height:1.5;color:#738195}
-#page-training #train-pane-curve .train-curve-fold{margin:0;padding:0;border:1px solid #dce3ed;border-radius:7px;background:#fff;min-width:0;box-shadow:none}
-#page-training #train-pane-curve .train-curve-fold>summary{display:flex;align-items:center;gap:9px;min-height:44px;margin:0;padding:11px 16px;list-style:none;cursor:pointer;color:#26364a;font-size:13px;font-weight:550}
+#page-training #train-pane-curve .train-curve-fold{margin:0;padding:0;border:0;border-top:1px solid #e8edf3;border-radius:0;background:#fff;min-width:0;box-shadow:none}
+#page-training #train-pane-curve .train-curve-fold>summary{display:flex;align-items:center;gap:9px;min-height:44px;margin:0;padding:11px 0;list-style:none;cursor:pointer;color:#26364a;font-size:13px;font-weight:550}
 #page-training #train-pane-curve .train-curve-fold>summary::-webkit-details-marker{display:none}
 #page-training #train-pane-curve .train-curve-fold>summary:before{content:'›';color:#738195;font-size:17px;line-height:1;transition:transform .12s}
 #page-training #train-pane-curve .train-curve-fold[open]>summary:before{transform:rotate(90deg)}
 #page-training #train-pane-curve .train-curve-fold>summary small{margin-left:auto;color:#738195;font-size:11px;font-weight:400;text-align:right}
-#page-training #train-pane-curve .train-curve-fold[open]>summary{border-bottom:1px solid #e8edf3}
-#page-training #train-pane-curve .train-curve-fold-body{margin:0;padding:14px 16px;min-width:0}
+#page-training #train-pane-curve .train-curve-fold[open]>summary{border-bottom:0}
+#page-training #train-pane-curve .train-curve-fold-body{margin:0;padding:4px 0 12px;min-width:0}
 #page-training #train-pane-curve .train-component-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 #page-training #train-pane-curve .train-component-tabs button{min-height:30px;border:1px solid #dce3ed;border-radius:5px;background:#fff;color:#586b83;padding:5px 10px;font-size:12px;box-shadow:none}
 #page-training #train-pane-curve .train-component-tabs button[aria-pressed=true]{background:#eaf0f9;color:#345a89;border-color:#b9cbe3}
@@ -611,16 +611,16 @@
 #page-training #train-pane-curve .train-timing{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0;margin:0;border:0;background:none}
 #page-training #train-pane-curve .train-timing strong,#page-training .train-runtime-grid strong{font-size:17px;line-height:1.5;font-weight:600;color:#26364a}
 #page-training #train-pane-curve .train-timing small{line-height:1.5;color:#738195;font-size:11px}
-#page-training #train-pane-curve .train-runtime-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid #edf0f4}
+#page-training #train-pane-curve .train-runtime-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:12px;border-top:0}
 #page-training #train-pane-curve .train-runtime-grid label{display:block;color:#738195;font-size:11px}
 #page-training #train-pane-curve .train-runtime-grid strong{display:block}
 @media(max-width:760px){#page-training #train-pane-curve{padding:14px;gap:10px}#page-training #train-pane-curve #train-fixed-diagnostics{grid-template-columns:1fr;gap:10px}#page-training #train-pane-curve .train-proto-chart{padding:12px}#page-training #train-pane-curve .train-timing{grid-template-columns:1fr 1fr}#page-training #train-pane-curve .train-curve-fold>summary{padding:10px 12px}#page-training #train-pane-curve .train-curve-fold-body{padding:12px}}
 
 /* Version history: a single expandable level, stable batches, no folder icons. */
-#page-training .train-list-history{margin-top:10px;padding-top:3px;border-top:1px solid #e8edf3}
+#page-training .train-list-history{margin-top:10px;padding-top:3px;border-top:0}
 #page-training .train-list-section{padding:12px 8px 6px}
 #page-training .train-list-history .train-version-group{margin:3px 0 6px;border:1px solid transparent;border-radius:6px;background:white;overflow:hidden}
-#page-training .train-list-history .train-version-group[open]{border-color:#e5eaf1}
+#page-training .train-list-history .train-version-group[open]{border-color:transparent}
 #page-training .train-list-history .train-version-group>summary{min-height:38px;display:flex;align-items:center;gap:7px;padding:8px 10px;font-size:13px;font-weight:650;color:#34465e;list-style:none;border:0;background:white}
 #page-training .train-list-history .train-version-group>summary::-webkit-details-marker{display:none}
 #page-training .train-list-history .train-version-group[open]>summary{background:#f7f9fc}
@@ -636,8 +636,8 @@
 #page-training .train-list-history .train-version-group>summary:focus-visible,#page-training .train-history-more:focus-visible{outline:2px solid #7193bf;outline-offset:-2px}
 /* Logs: quiet light console and compact source navigation. */
 #page-training #train-pane-logs{padding:20px 24px 24px;min-width:0}
-#page-training #train-pane-logs .train-log-panel{border:1px solid #dce3ed;border-radius:7px;background:white;box-shadow:none;overflow:hidden}
-#page-training #train-pane-logs .train-log-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid #e5eaf1}
+#page-training #train-pane-logs .train-log-panel{border:0;border-radius:7px;background:white;box-shadow:none;overflow:hidden}
+#page-training #train-pane-logs .train-log-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 0 12px;border-bottom:0}
 #page-training #train-pane-logs .train-log-sources{display:flex;flex-wrap:nowrap;gap:3px;padding:3px;background:#f3f5f8;border:0;border-radius:6px}
 #page-training #train-pane-logs .train-log-sources button[aria-pressed]{padding:6px 13px;min-height:32px;font-size:12px;line-height:18px;white-space:nowrap;border:1px solid transparent;border-radius:5px;background:transparent;color:#738195;box-shadow:none}
 #page-training #train-pane-logs .train-log-sources button[aria-pressed=true]{background:#fff;border-color:#dce3ed;color:#345a89;font-weight:550;box-shadow:0 1px 2px #26364a08}
@@ -651,7 +651,7 @@
 #page-training #train-pane-logs .train-log-empty{padding:44px 16px;text-align:center;background:#f7f9fc;display:flex;flex-direction:column;gap:7px;align-items:center;justify-content:center;min-height:112px;color:#738195}
 #page-training #train-pane-logs .train-log-empty strong{font-weight:550;font-size:13px;color:#586b83}
 #page-training #train-pane-logs .train-log-empty small{font-size:11px}
-#page-training #train-pane-logs .train-log-footer{padding:9px 14px;min-height:38px;border-top:1px solid #e5eaf1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:white;color:#738195;font-size:11px}
+#page-training #train-pane-logs .train-log-footer{padding:9px 14px;min-height:38px;border-top:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:white;color:#738195;font-size:11px}
 #page-training #train-pane-logs #train-log-status{font-variant-numeric:tabular-nums;margin:0}
 #page-training #train-pane-logs #train-log-feedback{color:#456a99}
 #page-training #train-pane-logs .train-log-refresh-hint{margin-left:auto}
@@ -668,7 +668,7 @@
 #page-training #train-config .train-steps button[aria-current=step] .train-step-number{background:#fff;color:#456a99}
 #page-training #train-config .train-steps button[data-visited=true]:not([aria-current]){background:#f7f9fc;color:#586b83}
 #page-training #train-config .train-steps button[data-visited=true]:not([aria-current]) .train-step-number{color:#456a99;background:#eaf0f9}
-#page-training #train-config .train-form-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,240px);align-items:start;gap:18px;padding:18px 24px 20px;margin:0;min-height:0;border-top:1px solid #e8edf3;background:white}
+#page-training #train-config .train-form-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,240px);align-items:start;gap:18px;padding:18px 24px 20px;margin:0;min-height:0;border-top:0;background:white}
 #page-training #train-config .train-setup-panel{gap:14px;align-content:start;min-width:0;padding:0;margin:0}
 #page-training #train-config .train-step-intro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #page-training #train-config .train-form-section{min-width:0;padding:0;margin:0;border:0;background:white;box-shadow:none}
@@ -704,11 +704,11 @@
 #page-training #train-config .train-recommendation{margin:0 0 12px;padding:11px 12px;border:1px solid #e8edf3;background:#f7f9fc;border-radius:6px;color:#586b83}
 #page-training #train-config #train-recommendation-status{margin:0 0 4px;font-size:12px;color:#456a99;font-weight:550}
 #page-training #train-config #train-recommendation-summary{font-size:11px;line-height:1.6;color:#738195}
-#page-training #train-config .train-phase-fields{padding:0 0 13px;margin:0 0 13px;border-bottom:1px solid #e8edf3}
-#page-training #train-config #train-native-config{margin:14px 0 0;padding:14px 0 0;border-top:1px solid #e8edf3}
+#page-training #train-config .train-phase-fields{padding:0 0 13px;margin:0 0 13px;border-bottom:0}
+#page-training #train-config #train-native-config{margin:14px 0 0;padding:14px 0 0;border-top:0}
 #page-training #train-config #train-native-config>.train-form-heading{margin-bottom:12px}
 #page-training #train-config #train-native-context{margin:0;padding:0;font-size:11px}
-#page-training #train-config .train-lr-preview{border:1px solid #dce3ed;border-radius:6px;padding:10px 12px;background:#fff}
+#page-training #train-config .train-lr-preview{border:0;border-radius:6px;padding:10px 12px;background:#f7f9fc}
 #page-training #train-config .train-lr-preview-head{display:flex;justify-content:space-between;gap:8px;color:#586b83;font-size:12px}
 #page-training #train-config .train-lr-preview-head small{font-size:10px;color:#738195}
 #page-training #train-config #train-native-lr-chart{width:100%;height:auto;max-height:150px;display:block}
@@ -720,13 +720,13 @@
 #page-training #train-config :is(.train-form-extras,#train-native-config)>.compact-fold>.train-config-fields{padding:12px}
 #page-training #train-config #train-n17-parameters>p{margin:10px 12px}
 #page-training #train-config :is(#train-n17-template,#train-plan){margin:0;max-height:280px;padding:12px;background:#f7f9fc;color:#586b83;font:11px/1.6 ui-monospace,monospace;overflow:auto;border:0;border-radius:0}
-#page-training #train-config #train-review-details{position:sticky;top:12px;padding:13px 14px;background:#f7f9fc;border:1px solid #dce3ed;border-radius:7px;min-width:0}
+#page-training #train-config #train-review-details{position:sticky;top:12px;padding:13px 14px;background:#f7f9fc;border:0;border-radius:7px;min-width:0}
 #page-training #train-config .train-review-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 8px}
 #page-training #train-config .train-review-head h3{font-size:13px;margin:0;padding:0}
 #page-training #train-config #train-summary-state{font-size:10px;color:#738195}
 #page-training #train-config #train-summary-state[data-checked=true]{color:#456a99}
 #page-training #train-config #train-review{display:block;margin:0;padding:0}
-#page-training #train-config #train-review>.train-review-group{display:block;margin:0;padding:10px 0;background:none;border-top:1px solid #e5eaf1;border-radius:0}
+#page-training #train-config #train-review>.train-review-group{display:block;margin:0;padding:10px 0;background:none;border-top:0;border-radius:0}
 #page-training #train-config .train-review-group:last-child{padding-bottom:0}
 #page-training #train-config .train-review-group h4{margin:0 0 6px;font-size:11px;color:#738195;font-weight:500}
 #page-training #train-config .train-review-group dl{margin:0;display:grid;gap:6px}
@@ -745,14 +745,46 @@
 #page-training #train-config #train-wizard-message-slot{padding:0 24px}
 #page-training #train-config #train-wizard-message-slot:has(#train-message:empty){display:none}
 #page-training #train-config #train-wizard-message-slot #train-message{margin:0 0 8px;padding:8px 10px;font-size:12px;line-height:1.5}
-#page-training #train-config .launch-actions{position:sticky;bottom:0;z-index:4;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0;padding:12px 24px;border-top:1px solid #dce3ed;background:#fff;border-radius:0 0 7px 7px;box-shadow:none}
+#page-training #train-config .launch-actions{position:static;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0;padding:12px 24px;border-top:1px solid #dce3ed;background:#fff;border-radius:0 0 7px 7px;box-shadow:none}
 #page-training #train-config #train-wizard-check-state{font-size:12px;color:#738195}
 #page-training #train-config .train-step-actions{margin-left:auto;gap:7px}
 #page-training #train-config .train-step-actions button{min-height:36px;font-size:12px}
-#page-training #train-config #train-development-slot:not(:empty){padding:12px 24px;border-top:1px solid #e8edf3}
+#page-training #train-config #train-development-slot:not(:empty){padding:12px 24px;border-top:0}
 #page-training #train-config #train-development-slot #bench-code-checks{margin:0}
 @container(max-width:680px){#page-training #train-config .train-form-body{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}#page-training #train-config #train-review-details{position:static}#page-training #train-config #train-review{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}#page-training #train-config .train-steps{padding:0 16px 14px;grid-template-columns:repeat(2,minmax(0,1fr))}#page-training #train-config .train-new-heading,#page-training #train-config .launch-actions{padding:14px 16px}#page-training #train-config #train-wizard-message-slot{padding:0 16px}}
 @container(max-width:390px){#page-training #train-config .train-config-fields,#page-training #train-config #train-review{grid-template-columns:1fr}#page-training #train-config .train-gpus{grid-template-columns:1fr}}
+/* Local layout safeguards: no extra frame around a plot or a selected list group. */
+#page-training #train-monitor .train-runtime-note{border:0;min-width:0}
+#page-training #train-monitor .train-runtime-note span{min-width:0;flex:1 1 200px}
+#page-training #train-pane-curve .train-mini-chart{background:#f7f9fc;border-radius:7px;padding:12px 14px}
+#page-training #train-pane-curve .train-curve-controls input[type=range]{width:84px;max-width:100%;padding:0;border:0;background:transparent;accent-color:#7999c2}
+#page-training #train-pane-curve .train-curve-toolbar{border:0;box-shadow:none}
+#page-training #train-pane-curve .train-curve-fold>summary small{min-width:0;overflow-wrap:anywhere}
+#page-training #train-pane-logs #train-log{border-radius:6px}
+#page-training #train-config .train-steps button[data-train-setup-step]>span:last-child{min-width:0;white-space:normal}
+#page-training #train-config .train-steps button[data-train-setup-step] strong{display:block;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+#page-training #train-config .train-step-actions{min-width:0;max-width:100%;margin-left:auto;flex-wrap:wrap}
+#page-training #train-config #train-wizard-check-state{min-width:0;flex:1 1 220px;overflow-wrap:anywhere}
+#page-training #train-config #train-wizard-message-slot #train-message{position:static;box-shadow:none}
+#page-training #train-config #train-development-slot:not(:has(#bench-code-checks:not([hidden]))){padding:0}
+@container(max-width:860px){
+ #page-training #train-config .train-form-body{grid-template-columns:minmax(0,1fr);gap:16px}
+ #page-training #train-config #train-review-details{position:static}
+ #page-training #train-config #train-review{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+ #page-training #train-monitor #train-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+ #page-training #train-monitor .detail-heading{flex-wrap:wrap}
+ #page-training #train-monitor #train-header-actions{justify-content:flex-start;margin-left:0;flex-wrap:wrap}
+}
+@container(max-width:540px){
+ #page-training #train-pane-curve #train-fixed-diagnostics{grid-template-columns:minmax(0,1fr)}
+ #page-training #train-pane-curve .train-curve-controls{gap:8px}
+ #page-training #train-pane-curve .train-curve-fold>summary{padding:10px 0}
+ #page-training #train-pane-curve .train-curve-fold-body{padding:4px 0 12px}
+ #page-training #train-pane-curve .train-main-chart{padding:4px 0 12px}
+ #page-training #train-config .train-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #page-training #train-config #train-review{grid-template-columns:minmax(0,1fr)}
+ #page-training #train-config .train-step-actions{width:100%;justify-content:flex-end}
+}
 </style>
 
 <p id="train-device-hint" class="train-hint" hidden></p>
