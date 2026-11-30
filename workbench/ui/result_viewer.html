@@ -772,6 +772,11 @@
     #page-launch #launch-create[data-wizard=true] #inference-panel>summary small,#page-launch #launch-create[data-wizard=true] #inference-panel>summary:before{display:none}
     #page-launch #launch-create[data-wizard=true] #inference-panel>summary::-webkit-details-marker{display:none}
     #page-launch #launch-create[data-wizard=true] #inference-form>.inline-heading{padding:0;margin:0 0 6px}
+    #page-launch #launch-create[data-wizard=true] #inference-host-label{display:none}
+    #page-launch #launch-create[data-wizard=true] #inference-form>.inline-heading{justify-content:flex-end}
+    #page-launch #launch-create[data-wizard=true] #launch-checkpoint-summary{display:none!important}
+    #page-launch #launch-create[data-wizard=true] #launch-policy-summary{margin:0}
+    #page-launch #launch-create[data-wizard=true][data-service-mode=reuse]:has(#model-config:not([hidden])){grid-template-areas:"head head" "model review" "eval review" "foot foot"}
     #page-launch #launch-create[data-wizard=true] #inference-form>.inline-actions,#page-launch #launch-create[data-wizard=true] #inference-form>.launch-preview,#page-launch #launch-create[data-wizard=true] #launch-form>.launch-preview,#page-launch #launch-create[data-wizard=true] #launch-form>.launch-actions,#page-launch #launch-create[data-wizard=true] #launch-ready-state,#page-launch #launch-create[data-wizard=true] #inference-native-parameters,#page-launch #launch-create[data-wizard=true] #inference-task40-setting,#page-launch #launch-create[data-wizard=true] #inference-task40-hint{display:none!important}
     #page-launch #launch-create[data-wizard=true][data-service-mode=new] #launch-policy-connection,#page-launch #launch-create[data-wizard=true][data-native=true] #launch-task-label{display:none!important}
     #page-launch #launch-create[data-wizard=true] #launch-second-service-prepare{display:none!important}
@@ -1205,7 +1210,7 @@
       if(needsInference){if(window.benchmarkWorkbench?.current()!=='b1k2026')$('launch-kind').value='new';updateLaunchForm();openInferencePanel();}
     }else if(page==='results')void refresh();
   }
-  let launchWizardStep=0,launchWizardMode='reuse',pipelineBusy=false,pipelineDraft=null,launchPipelineJobs=[];
+  let launchWizardStep=0,launchWizardMode='reuse',pipelineBusy=false,pipelineDraft=null,launchPipelineJobs=[],pipelineStatusError='';
   function applyLaunchView(){
     const libero=window.benchmarkWorkbench?.current()==='libero';
     if(libero&&launchView==='inference')launchView='new';
@@ -1225,12 +1230,12 @@
   $('launch-new-tab').onclick=()=>{
     launchWizardStep=0;launchWizardMode=managedPolicies().some(j=>j.state==='ready'&&!j.task40_diagnostics)?'reuse':'new';
     $('launch-kind').value='new';$('launch-unified-message').textContent='';pipelineDraft=null;
-    if(launchWizardMode==='new'){clearUnifiedPolicy();$('inference-panel').open=true;void loadInferenceOptions();}
+    if(launchWizardMode==='new'){clearUnifiedPolicy();$('inference-task40').checked=false;$('inference-panel').open=true;void loadInferenceOptions();}
     updateLaunchForm();selectLaunchView('new');
   };
   $('launch-inference-tab').onclick=()=>{selectLaunchView('inference');openInferencePanel();};
   function openInferencePanel() {
-    if(launchView!=='new')selectLaunchView('inference');else{if(!inferenceTargetSecond)launchWizardMode='new';launchWizardStep=2;updateLaunchWizard();}$('inference-panel').open=true;void loadInferenceOptions();
+    if(launchView!=='new')selectLaunchView('inference');else{if(!inferenceTargetSecond)launchWizardMode='new';launchWizardStep=0;updateLaunchWizard();}$('inference-panel').open=true;void loadInferenceOptions();
   }
   function wizardEnabled(){return launchView==='new'&&window.benchmarkWorkbench?.current()!=='libero'&&$('launch-kind').value==='new';}
   function clearUnifiedPolicy(){
@@ -1263,7 +1268,8 @@
   }
   $('launch-service-mode').onchange=event=>{
     launchWizardMode=event.target.value;embeddedPreviewKey=null;$('launch-plan').hidden=true;$('launch-unified-message').textContent='';
-    if(launchWizardMode==='new'){clearUnifiedPolicy();$('inference-panel').open=true;void loadInferenceOptions();}
+    if(launchWizardMode==='new'){clearUnifiedPolicy();$('inference-task40').checked=false;$('inference-panel').open=true;void loadInferenceOptions();}
+    else {launchServiceChoice=null;renderLaunchServices(serviceSnapshot);}
     updatePolicySummary();updateLaunchAvailability();updateLaunchWizard();
   };
   for(const id of ['launch-form','inference-form'])for(const event of ['input','change'])$(id).addEventListener(event,()=>{if(wizardEnabled())updateLaunchWizard();});
@@ -1307,7 +1313,7 @@
       const result=await response.json();
       if(!response.ok||!result.job?.id)throw Error(result.error||'统一提交未确认');
       if(window.benchmarkWorkbench?.current()!==request.benchmark)return;
-      launchPipelineJobs=[result.job,...launchPipelineJobs.filter(j=>j.id!==result.job.id)];launchSelectedKey='pipeline:'+result.job.id;launchDetailTab='overview';
+      launchPipelineJobs=[result.job,...launchPipelineJobs.filter(j=>j.id!==result.job.id)];launchTreeScope=request.benchmark;launchSelectedKey='pipeline:'+result.job.id;launchDetailTab='overview';
       selectLaunchView('overview');renderUnifiedLaunch();void refreshLaunchJobs();
     }catch(error){message.textContent=error.message+'。如提交状态不明确，请先查看运行记录。';}
     finally{pipelineBusy=false;updateLaunchWizard();}
@@ -1683,6 +1689,7 @@
     const uses=job=>evalEndpoint(job)===endpoint||[...(job.request?.policy_endpoints||[]),...(job.parallel_environments||[]).map(e=>e.serve_spec||{})]
       .some(p=>serviceKey(p.host,p.port)===endpoint);
     for(const job of launchJobSnapshot.filter(j=>launchActiveStates.has(j.state)&&uses(j)))linked.set(job.folder||job.device+':'+job.id,job.folder||'作业 '+job.id);
+    for(const job of launchPipelineJobs.filter(j=>j.benchmark===(window.benchmarkWorkbench?.current()||'b1k')&&['queued','starting','loading','initializing'].includes(j.state))){const e=job.request?.evaluation||{};if(serviceKey(e.policy_host,e.policy_port)===endpoint||(e.policy_endpoints||[]).some(p=>serviceKey(p.host,p.port)===endpoint))linked.set('pipeline:'+job.id,'统一启动任务');}
     for(const run of runs.filter(r=>r.status==='running'&&uses(r._raw||r)))linked.set(run._folder,run._folder);
     for(const state of Object.values(serviceSnapshot))for(const process of state?.processes||[]){if(process.kind==='evaluation'&&evalEndpoint(process)===endpoint){const folder=process.run_directory?.split('/evaluation/').pop();if(folder&&linked.has(folder))continue;linked.set(folder||state.hostname+':'+process.pid,folder||'PID '+process.pid);}}
     return [...linked.values()];
@@ -1749,7 +1756,14 @@
       const j={...(r._raw||r),id:r._folder,folder:r._folder,state:r.status,version:r.version,task_id:r.task_id,result_ready:true};jobs.set(launchEvalKey(j),j);
     }
     for(const [key,j] of jobs)rows.push({key,j,kind:'eval',section:launchQueueStates.has(j.state)?'queue':launchActiveStates.has(j.state)?'active':'history'});
-    return rows.map(row=>({...row,path:launchTreePath(row.j,row.kind)}));
+    for(const pipe of launchPipelineJobs.filter(p=>p.benchmark===benchmark)){
+      const actual=pipe.evaluation_id&&jobs.get('eval:'+pipe.evaluation_id);
+      if(pipe.state==='submitted'&&actual){if(launchSelectedKey==='pipeline:'+pipe.id)launchSelectedKey='eval:'+pipe.evaluation_id;continue;}
+      const e=pipe.request?.evaluation||{},i=pipe.request?.inference||{},service=policyAt(e.policy_host,e.policy_port);
+      const j={...pipe,device:pipe.request?.device,version:e.version,task_id:e.task,checkpoint:i.checkpoint||e.checkpoint||service?.checkpoint,policy_identity:{checkpoint:i.checkpoint||e.checkpoint||service?.checkpoint,checkpoint_sha256:e.checkpoint_sha256||service?.checkpoint_sha256,training_identity:service?.serve_spec?.training_identity},policy_host:e.policy_host,policy_port:e.policy_port};
+      rows.push({key:'pipeline:'+pipe.id,j,kind:'pipeline',section:pipe.state==='queued'?'queue':['starting','loading','initializing','submitted'].includes(pipe.state)?'active':'history'});
+    }
+    return rows.map(row=>({...row,path:row.kind==='pipeline'?{...launchTreePath(row.j,'eval'),label:'推理评估 · '+String(row.j.id).slice(-6)}:launchTreePath(row.j,row.kind)}));
   }
   function renderUnifiedLaunch(){
     if(!window.workbenchBenchmarks||!$('launch-tree'))return;
@@ -1767,7 +1781,7 @@
     function rowHTML(r){
       const j=r.j,p=launchRecordProgress(j),active=r.section==='active'&&r.kind==='eval';
       const percent=p.n!=null&&p.total?Math.max(0,Math.min(100,p.n/p.total*100)):null;
-      const subtitle=r.kind==='service'?([linkedEvaluations(j.host,j.port).length+' 个运行评估',j.state==='ready'?'可用于评估':'端口 '+(j.port??'—')].join(' · ')):[j.task_id!=null?'Task '+String(j.task_id).replace(/^Task\s*/i,''):'',launchDeviceLabel(j.device),p.total!=null?(p.n??'—')+' / '+p.total+' 回合':''].filter(Boolean).join(' · ');
+      const subtitle=r.kind==='pipeline'?j.message||'统一启动':r.kind==='service'?([linkedEvaluations(j.host,j.port).length+' 个运行评估',j.state==='ready'?'可用于评估':'端口 '+(j.port??'—')].join(' · ')):[j.task_id!=null?'Task '+String(j.task_id).replace(/^Task\s*/i,''):'',launchDeviceLabel(j.device),p.total!=null?(p.n??'—')+' / '+p.total+' 回合':''].filter(Boolean).join(' · ');
       return '<button type="button" class="launch-record run-card'+(r.key===launchSelectedKey?' selected':'')+'" data-launch-key="'+esc(r.key)+'" aria-pressed="'+(r.key===launchSelectedKey)+'" title="'+esc(r.path.label)+'"><div class="run-card-top"><strong>'+esc(r.path.label)+'</strong>'+statusBadge(j.state)+'</div><div class="subtle">'+esc(subtitle)+'</div>'+(active&&percent!=null?'<div class="progress-track"><span style="width:'+percent+'%"></span></div>':'')+'</button>';
     }
     function groups(items,level,parents){
@@ -1788,10 +1802,19 @@
     target.querySelectorAll('[data-launch-key]').forEach(b=>b.onclick=()=>{launchSelectedKey=b.dataset.launchKey;launchDetailTab='overview';selectLaunchView('overview');renderUnifiedLaunch();});
     if(launchView==='overview')renderUnifiedLaunchDetail();
   }
+  function renderPipelineDetail(host,row,services){
+    const j=row.j,request=j.request||{},e=request.evaluation||{},i=request.inference||{},service=services.find(r=>r.j.host===e.policy_host&&Number(r.j.port)===Number(e.policy_port)&&(!j.service?.pid||r.j.pid===j.service.pid));
+    const state=j.state==='failed'?'未启动评估':j.state==='interrupted'?'待核对':j.state==='submitted'?'评估已提交':j.message||'等待配置检查';
+    const phase=j.state==='submitted'?'已提交':j.state==='failed'||j.state==='interrupted'?'未确认':j.state==='initializing'?'提交中':'等待推理';
+    const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.family+' / '+row.path.version+' / '+row.path.train+' / '+row.path.step)+'</div><h2>推理评估</h2></div>'+statusBadge(j.state)+'</div><div class="launch-detail-body"><section class="launch-chain"><div class="launch-chain-module"><h3>推理服务</h3><div class="launch-chain-line"><div><strong>'+esc(service?launchDeviceLabel(service.j._device)+' · GPU '+service.j.gpu_index:request.inference?launchDeviceLabel(request.inference_device)+' · GPU '+i.gpu_index:'复用已有服务')+'</strong><small>'+esc(e.policy_host+':'+e.policy_port)+'</small></div>'+(service?statusBadge(service.j.state):'')+'</div>'+(service?'<button type="button" data-pipeline-service="'+esc(service.key)+'">服务详情</button>':'')+'</div><div class="launch-chain-arrow">→</div><div class="launch-chain-module"><h3>评估作业</h3><strong>'+esc(phase)+'</strong><p class="subtle">'+esc(launchDeviceLabel(request.device)+' · '+String(e.task??'任务未记录'))+'</p></div></section><p class="launch-message '+(['failed','interrupted'].includes(j.state)?'error':'')+'">'+esc(state)+'</p>'+(j.message&&state!==j.message?'<p class="subtle">'+esc(j.message)+'</p>':'')+'<details data-pipeline-config><summary>本次提交配置</summary><pre class="log">'+esc(JSON.stringify(request,null,2))+'</pre></details></div>';
+    if(host._key!==row.key||host._rendered!==html){const open=host._key===row.key&&host.querySelector('[data-pipeline-config]')?.open;host.innerHTML=html;host._key=row.key;host._rendered=html;if(open)host.querySelector('[data-pipeline-config]').open=true;}
+    const b=host.querySelector('[data-pipeline-service]');if(b)b.onclick=()=>{launchSelectedKey=b.dataset.pipelineService;renderUnifiedLaunch();};
+  }
   function renderUnifiedLaunchDetail(){
     const host=$('launch-unified-detail'),row=launchTreeRows.find(r=>r.key===launchSelectedKey);
     if(!row){host.innerHTML='<p class="empty">'+(launchTreeRows.length?'所选记录暂不可查':'暂无推理评估记录，点击左侧新建。')+'</p>';host._rendered=null;return;}
-    const j=row.j,isService=row.kind==='service',evals=launchTreeRows.filter(r=>r.kind==='eval'),services=launchTreeRows.filter(r=>r.kind==='service');
+    const j=row.j,isService=row.kind==='service',evals=launchTreeRows.filter(r=>r.kind==='eval'||r.kind==='pipeline'),services=launchTreeRows.filter(r=>r.kind==='service');
+    if(row.kind==='pipeline'){renderPipelineDetail(host,row,services);return;}
     const linked=isService?evals.filter(r=>launchServiceMatches(r.j,j)):[row];
     const policies=isService?[row]:services.filter(r=>launchServiceMatches(j,r.j));
     const p=launchRecordProgress(j),native=j.kind==='b1k2026_websocket';
@@ -1855,7 +1878,7 @@
     $('launch-active-count').textContent=String(active.length+external.length);
     $('launch-history-count').textContent=String(launchJobSnapshot.length-active.length);
     const names={local:'4090',a100:'A100',a6000:'RTX 6000 Ada',all:'全部设备'};
-    $('launch-device-status').textContent=[...new Set([...Object.keys(launchDeviceErrors),...Object.keys(allInferenceErrors)])].map(d=>(names[d]||d)+' 部分状态不可查').join(' · ');
+    $('launch-device-status').textContent=[...new Set([...Object.keys(launchDeviceErrors),...Object.keys(allInferenceErrors)])].map(d=>(names[d]||d)+' 部分状态不可查').concat(pipelineStatusError?['统一启动状态不可查']:[]).join(' · ');
     $('all-inference-jobs').innerHTML=visible.map((job,i)=>{
       const linked=linkedEvaluations(job.host,job.port);
       return '<article class="workbench-live-row"><div class="workbench-live-head"><strong>'+esc(job.label||shortModel(job.checkpoint))+'</strong>'+statusBadge(job.state)+'</div><div class="subtle">'+esc(({local:'4090',a100:'A100',a6000:'RTX 6000 Ada'})[job._device])+' · GPU '+esc(job.gpu_index)+' · '+esc(job.host+':'+job.port)+'</div><div class="subtle" title="'+esc(linked.join('\n'))+'">'+(linked.length?'关联评估 '+linked.length+' 个':'未匹配到运行评估')+'</div><div class="workbench-live-foot">'+(job.state==='ready'?'<button type="button" data-use-live="'+i+'">用于评估</button>':'')+'<button type="button" data-status-live="'+i+'">状态与日志</button><button type="button" data-manage-live="'+i+'">管理</button></div></article>';
@@ -2346,7 +2369,7 @@
     const original=resume?runs.find(r=>r._folder===$('launch-resume-run').value)?._raw:null;
     const adapter=window.workbenchBenchmarks.get('b1k2026').launch;
     const count=resume?(original?.environment_count||original?.request?.policy_endpoints?.length||original?.parallel_environments?.length||1):adapter.environmentCount($('launch-mode').value);
-    const dual=native&&count>1&&adapter.serviceCapacity(selectedNativePolicy())<count;
+    const dual=native&&count>1&&!(wizardEnabled()&&launchWizardMode==='new')&&adapter.serviceCapacity(selectedNativePolicy())<count;
     $('launch-second-service-field').hidden=!dual;
     $('launch-second-service').disabled=!dual;
     if(!dual)return;
@@ -2591,6 +2614,10 @@
     try{
       const benchmark=window.benchmarkWorkbench?.current();
       const launchAdapter=window.workbenchBenchmarks?.get(benchmark||'b1k').launch;
+      if(benchmark==='b1k'||benchmark==='b1k2026'){
+        try{const p=await fetch('/api/launch/pipeline?benchmark='+encodeURIComponent(benchmark),{cache:'no-store'}),data=await p.json();if(!p.ok||!Array.isArray(data.jobs))throw Error('统一启动状态不可查');if(benchmark===window.benchmarkWorkbench?.current()){launchPipelineJobs=data.jobs;pipelineStatusError='';}}
+        catch(error){if(benchmark===window.benchmarkWorkbench?.current())pipelineStatusError=error.message;}
+      }
       const response=await fetch(launchAdapter?.api||'/api/launch/jobs',{cache:'no-store'}),data=await response.json();
       if(!response.ok||data.error)throw Error(data.error||'评估记录不可查');
       if(launchAdapter?.normalize){
@@ -3483,6 +3510,7 @@
     pendingInference=null;launchServiceChoice='';$('launch-service').value='';
     $('launch-plan').hidden=true;updatePolicySummary();updateLaunchAvailability();
   };
+  $('inference-panel').querySelector('summary').addEventListener('click',event=>{if(wizardEnabled())event.preventDefault();});
   $('inference-panel').ontoggle=()=>{if($('inference-panel').open) void loadInferenceOptions();};
   $('inference-version').onchange=()=>{renderInferenceWeights(true);};
   $('inference-weight').onchange=()=>{
