@@ -1,0 +1,11 @@
+[Unit]
+Description=Check GitHub main for safe Workbench UI updates
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=memory-vla-workbench-ui-sync.service
+
+[Install]
+WantedBy=timers.target
