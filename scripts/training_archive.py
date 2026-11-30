@@ -481,14 +481,61 @@ def git(root, *args):
         raise RuntimeError(error.output.decode(errors='replace').strip()) from error
 
 
+def sync_remote_for_publish(root):
+    """Merge committed remote work only when no local edits can be affected."""
+    git(root, 'fetch', '--no-tags', 'origin')
+    remote = git(root, 'for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/main')
+    if not remote:  # A new, empty publishing repository.
+        return
+    if git(root, 'rev-list', '--count', 'HEAD..' + remote) == '0':
+        return
+    if git(root, 'status', '--porcelain', '--untracked-files=normal'):
+        raise RuntimeError('Remote main has new commits, but uncommitted local edits prevent automatic merge; '
+                           'commit or temporarily save those edits before pulling. Reports remain committed locally.')
+    try:
+        git(root, '-c', 'merge.autoStash=false', 'merge', '--no-edit', '--ff', remote)
+    except RuntimeError as error:
+        # We started from a clean checkout; abort only our own failed merge.
+        merge_head = Path(git(root, 'rev-parse', '--git-path', 'MERGE_HEAD'))
+        if not merge_head.is_absolute():
+            merge_head = root / merge_head
+        if merge_head.exists():
+            git(root, 'merge', '--abort')
+        raise RuntimeError('Automatic archive merge failed (possible file conflict); '
+                           'both commit histories are preserved. Resolve manually.\n' + str(error)) from error
+
+
 def publish(root):
+    # Share the existing UI updater's lock, without changing its fast-forward policy.
+    lock_path = Path(git(root, 'rev-parse', '--git-path', 'workbench-ui-autosync.lock'))
+    if not lock_path.is_absolute():
+        lock_path = root / lock_path
+    with lock_path.open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        publish_locked(root)
+
+
+def publish_locked(root):
     if git(root, 'branch', '--show-current') != 'main':
         raise ValueError('Automatic archive publishing requires main')
+    for marker in ('MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD', 'REVERT_HEAD'):
+        path = Path(git(root, 'rev-parse', '--git-path', marker))
+        if (path if path.is_absolute() else root / path).exists():
+            raise RuntimeError('Finish the existing Git operation before publishing reports: ' + marker)
     # commit --only preserves unrelated staged and working-tree changes.
     git(root, 'add', '--', str(REPORT))
     if git(root, 'diff', '--cached', '--name-only', '--', str(REPORT)):
         git(root, 'commit', '--only', '-m', 'reports: automatically archive training evidence', '--', str(REPORT))
-    git(root, 'push', 'origin', 'HEAD:main')  # No force, pull, reset or rebase.
+    for attempt in range(2):
+        sync_remote_for_publish(root)
+        try:
+            git(root, 'push', 'origin', 'HEAD:main')  # Never force, reset, stash or rebase.
+            return
+        except RuntimeError:
+            if attempt:
+                raise
+            # A peer may have pushed between fetch and push. Re-fetch once;
+            # the same clean-worktree and conflict checks still apply.
 
 
 def verify(root):

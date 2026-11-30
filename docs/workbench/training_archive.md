@@ -52,11 +52,13 @@ systemctl --user daemon-reload
 systemctl --user enable --now memory-vla-training-archive.timer
 ```
 
-服务执行 `python3 scripts/training_archive.py --once --publish`，更新文档及证据后，仅提交 `reports/training/`，再普通推送至 `origin/main`。其他已暂存或未暂存的修改会保留。它不会自动 pull/rebase、强制推送或解决冲突。`main` 是仓库现有主线，普通 push 也会发布主线上已有的本地提交；不要在此仓库保留尚不准备发布的本地提交。
+服务执行 `python3 scripts/training_archive.py --once --publish`，更新文档及证据后，仅提交 `reports/training/`，再获取远端更新：远端已被本地包含时直接普通推送；否则仅在工作区干净时执行普通合并，保留本地报告和远端代码。推送期间远端再次更新时，最多重新获取、合并并重试一次。与 UI 自动更新共用 Git 操作锁，不改变 UI 更新器仅允许快进的策略。
+
+其他已暂存或未暂存的修改会保留；需要合并时若有本地未提交修改，服务明确报告阻塞，不自动 stash 或提交其他文件。已有 merge/rebase 等操作时不发布。自动合并出现冲突时撤销本次合并，保留双方提交并报告人工处理，不选择 ours/theirs、不强制推送、不 reset 或 rebase。`main` 是仓库现有主线，普通 push 也会发布主线上已有的本地提交；不要在此仓库保留尚不准备发布的本地提交。
 
 `.gitignore` 明确放行该自动报告目录中的 Markdown、JSON、JSONL、CSV、日志和源码文本；原始 `evaluation/V_*/` 运行目录继续忽略媒体等大文件。GitHub阅读入口使用归档副本，而不是被忽略的运行目录。
 
-网络失败或远端分支领先时，产物和本地提交保留，下轮重试 push，不重复提交相同文档。单设备离线不会阻断另一设备采集。状态及错误写在 `outputs/shared/training_archive/state.json`（不进入 Git），可用 journal 查看详细输出：
+网络失败、未提交修改阻止合并或真实文件冲突时，产物和本地提交保留；下轮重新检查远端并重试发布，不重复提交相同文档。单设备离线不会阻断另一设备采集。状态及错误写在 `outputs/shared/training_archive/state.json`（不进入 Git），可用 journal 查看详细输出：
 
 ```sh
 systemctl --user status memory-vla-training-archive.timer
