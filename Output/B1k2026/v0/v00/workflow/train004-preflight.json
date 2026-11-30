@@ -2,7 +2,7 @@
   "device":"a100","benchmark":"b1k2026","version":"V_0_0",
   "run_id":"b1k2026__v0__v00__train004__preflight001","initiator":"agent",
   "notes":"V0_0 / N1.7：Task40固定LR1e-5四卡严格恢复预检，调度预算6000步",
-  "agent_plan":{"version":"v029","node":"constant-preflight"},
+  "agent_plan":{"version":"v030","node":"constant-preflight"},
   "engineering_only":true,"preflight_only":true,
   "pause_after_steps":50,"stop_after_steps":100,"enqueue":true,"auto_resume_preflight":true,
   "depends_on":["b1k2026__v0__v00__train002"],

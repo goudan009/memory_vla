@@ -2,7 +2,7 @@
   "device":"a100","benchmark":"b1k2026","version":"V_0_0",
   "run_id":"b1k2026__v0__v00__train004","initiator":"agent",
   "notes":"V0_0 / N1.7：Task40 LR1e-5固定学习率对照，仅改变Cosine调度",
-  "agent_plan":{"version":"v029","node":"constant-training"},
+  "agent_plan":{"version":"v030","node":"constant-training"},
   "engineering_only":false,"preflight_only":false,"formal_training_number":4,
   "accept_preflight":"b1k2026__v0__v00__train004__preflight001",
   "enqueue":true,"depends_on":["b1k2026__v0__v00__train002"],"cleanup_preflight":true,
