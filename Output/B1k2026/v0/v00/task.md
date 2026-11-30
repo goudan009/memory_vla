@@ -1,6 +1,6 @@
 # B1K2026 / V0 / V00
 
-## Task40 stage local acceptance (2026-11-30, plan v043)
+## Task40 stage local acceptance (2026-11-30, plan v044)
 
 User requests all acceptance in docs/workbench/b1k2026-stages/13-ready-for-local-run.md. After target-device stage audit, use a newly allocated engineering identity for only the last actual Task40 stage, stride1 and original task language, generic V0_0 initialization, unchanged 180/20 split and two-A100 Batch64 recipe (2×micro8×accum4). Execute4 optimizer steps with complete pause2/resume and final held-out validation. Formal6000-step training is preview-only, not authorized to start. Preserve independent v042 work and every existing/frozen job; physical tolerance parameters require measured calibration and user approval. Detailed acceptance plan: docs/workbench/b1k2026-stages/workflow/plan-v004.json.
 
