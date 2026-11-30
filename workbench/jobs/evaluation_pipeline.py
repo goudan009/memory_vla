@@ -47,6 +47,8 @@ class EvaluationPipeline:
     def _update(self, key, **values):
         with self.lock:
             job = self.records[key]
+            if values.get("state") in ACTIVE or values.get("state") == "submitted":
+                values["stage"] = values["state"]
             job.update(values, updated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
             self._save(job)
 
