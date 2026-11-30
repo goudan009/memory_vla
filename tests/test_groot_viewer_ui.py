@@ -32,6 +32,8 @@ function element() {
   const queried = {};
   return {
     _innerHTML: '', textContent: '', value: '', hidden: false, src: '', children: [], options: [],
+    dataset: {}, style: {}, classList: {contains(){return false;},add(){},remove(){},toggle(){}},
+    hasChildNodes() { return this.children.length>0 || Boolean(this._innerHTML || this.textContent); },
     set innerHTML(value) { this._innerHTML = value; this.children = []; },
     get innerHTML() { return this._innerHTML; },
     loads: 0, pauses: 0, scrollHeight: 0,
