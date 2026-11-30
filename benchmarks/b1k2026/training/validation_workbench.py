@@ -1,7 +1,9 @@
 """N1.7 plans/results adapted to the existing shared Benchmark job lifecycle."""
 import json
+import os
 from pathlib import Path
 import shlex
+import subprocess
 
 from benchmarks.b1k2026.training.validation import PROTOCOL, SEED
 
@@ -21,7 +23,7 @@ def shared_manager(training):
 
 def prepare(manager, request):
     from workbench.jobs.benchmarks import local_gpus
-    from benchmarks.b1k2026.data.manifest import digest, verify_manifest
+    from benchmarks.b1k2026.data.manifest import digest
     allowed={'kind','run','checkpoint','gpu','notes','expected_checkpoint_sha256'}
     if set(request)-allowed: raise ValueError('不支持的固定验证参数')
     training=manager.training_adapter
@@ -31,7 +33,13 @@ def prepare(manager, request):
     if checkpoint is None: raise ValueError('请选择该训练已发布的完整 checkpoint')
     if request.get('expected_checkpoint_sha256') not in (None,checkpoint['sha']):
         raise ValueError('checkpoint摘要已变化，请重新检查配置')
-    manifest=verify_manifest(plan['request']['data_manifest'])
+    manifest_path=Path(plan['request']['data_manifest'])
+    manifest=json.loads(manifest_path.read_text())
+    # Like training preview, use the registered native environment for Arrow
+    # dataset checks; the control server intentionally has no model dependencies.
+    subprocess.check_call([str(training.python),'-c',
+        'import sys;from benchmarks.b1k2026.data.manifest import verify_manifest;verify_manifest(sys.argv[1])',
+        str(manifest_path)],env={**os.environ,'PYTHONPATH':os.pathsep.join((str(training.root),str(training.root/'src')))},timeout=120)
     if len(manifest['views']['validation']['episodes']) != 20:
         raise ValueError('固定验证必须使用原20条预留Episode')
     gpu=request.get('gpu',0)
@@ -53,7 +61,10 @@ def prepare(manager, request):
                  spec_file='validation-spec.json',spec=spec)]
     return dict(config=config,title='N1.7 · 固定验证 · step'+str(checkpoint['step']),
         stages=stages,gpu=device,required_free_mb=20000,ready=device['free_mb']>=20000,
-        commands=[shlex.join(argv)],source_files=SOURCES)
+        commands=[shlex.join(argv)],source_files=SOURCES,
+        environment=dict(HF_HUB_CACHE='/nvme3/models/.hf-cache/hub',
+            GROOT_HF_LOCAL_FIRST='1',GROOT_PATCH_MISTRAL='1',
+            **training.device.get('environment',{})))
 
 
 def records(training, run):

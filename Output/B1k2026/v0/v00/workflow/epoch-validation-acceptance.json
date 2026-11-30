@@ -1,0 +1,59 @@
+{
+  "plan": "v032",
+  "status": "complete",
+  "date": "2026-11-30",
+  "device": "a100",
+  "source_snapshot": "91e9f486bf089a99d5b46809c6eae5e45f4d1cbb160467b40a79d7ec3baab679",
+  "validation_source_digest": "51fa7b456ea2caace73109b99ad51f16983c11d5bc44ab2a186d655790772e18",
+  "protocol": "n17-heldout-five-anchors-v1",
+  "seed": 42,
+  "episodes_per_job": 20,
+  "samples_per_job": 100,
+  "shared_hashes": {
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+    "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+    "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4"
+  },
+  "jobs": [
+    {
+      "id": "20261130-130418-9b7842a9",
+      "run": "b1k2026__v0__v00__train002",
+      "step": 6000,
+      "state": "complete",
+      "checkpoint_sha256": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+      "validation_loss": 0.027231370061635972,
+      "normalized_action_mae": 0.06387445689589304,
+      "validation_seconds": 48.242828730493784,
+      "cuda_peak_bytes": 6427708416
+    },
+    {
+      "id": "20261130-130652-72765c9e",
+      "run": "b1k2026__v0__v00__train004",
+      "step": 2000,
+      "state": "complete",
+      "checkpoint_sha256": "7f7263b6cd1518f281670afc852ac289c6816e5e04c2ef1106504cd8cb6071fd",
+      "validation_loss": 0.0538785905552947,
+      "normalized_action_mae": 0.1063149309808606,
+      "validation_seconds": 50.40444867685437,
+      "cuda_peak_bytes": 6427708416
+    }
+  ],
+  "preserved_failures": [
+    {"id":"20261130-125751-c665a140","reason":"Missing local HF cache environment; no samples scored."},
+    {"id":"20261130-125953-79f1a613","reason":"Action labels invoked native RTC branch; fixed by observation-only generation."}
+  ],
+  "epoch_example": {"run":"b1k2026__v0__v00__train002","samples":384000,"frames":583195,"equivalent_epoch":0.6584418590694364,"unique_coverage_claimed":false},
+  "verification": {
+    "python_passed":60,"python_skipped":7,"node_passed":25,
+    "shared_browser":"Three benchmarks, scoped writes, preview invalidation and five widths passed.",
+    "live_browser":"Actual completed validation and six-group error table rendered; 1440/390 layout passed.",
+    "automatic_archive":"train002 report and evidence include real validation; local archive succeeded, Git publishing encountered TLS handshake error."
+  },
+  "preserved_training":{"run":"b1k2026__v0__v00__train004","state":"running","step":2189,"rank0_pid":822490,"scientific_config_changed":false},
+  "limitations":[
+    "Validation starts via saved-checkpoint preview/start; automatic checkpoint-triggered validation is not implemented.",
+    "Other historical checkpoints remain pending validation.",
+    "Unequal training budgets do not establish scheduler effects; offline metrics do not certify closed-loop capability."
+  ]
+}

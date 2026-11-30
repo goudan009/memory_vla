@@ -260,13 +260,17 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 运行身份与提交回执：workflow/train002-step2000-receipt.json。独立推理local options因本机缺少远端train001/job.json返回400；本次权重实际位于A100且其options正常，沿用A100原工作台入口，没有修代码或重启HTTP。首次60秒preview客户端超时未提交进程，后续330秒等待通过完整权重及13GiB优化器状态校验。首次start因新增task/plan未同步被拒，核对远端manifest差异只有task.md和plan-v028.json后通过原/api/training/sync同步；执行代码完全一致，live digest468f81ce847cf00f38769f839c1b76a8da6dd4656e7d9e47a53ad5120caa8e39，训练/排队快照保持原值。随后重新preview/start成功，没有重复服务或评估。
 # Plan v032 — Epoch and fixed-validation parity (2026-11-30)
 
-> 当前动作：共用功能CPU/浏览器验收通过，准备发布并执行已有checkpoint固定验证。
+> 当前动作：Epoch与固定验证功能已上线，两个真实checkpoint验证及页面回显已验收。
 > Agent Session：Codex / root；机器：4090工作台，A100执行；配置：原180/20、固定20×5锚点、seed42，不增加训练步数。
 
 | 阶段 | 状态 | 记录 |
 | --- | --- | --- |
 | Epoch与验证口径核对 | 已完成 | 2025原生验证每条预留Episode均匀取5个有效位置；N1.7的Trainer Epoch为预算比例。改为真实累计采样/训练帧数，明确有放回语义，另展示分片调度epoch。 |
-| 固定验证执行与记录接入 | 代码完成 · 真实待验收 | 复用BenchmarkManager与detached worker、源快照、preview/start/stop、checkpoint摘要、固定样本/noise/time、训练统计量、mask加权FM、完整积分动作误差、分组物理误差及日志；不创建推理端口或复制权重。 |
+| 固定验证执行与记录接入 | 已完成 · 200/200样本 | train002/step6000与train004/step2000各20Episode×5位置完成；样本、噪声/时间、训练统计量和数据摘要完全一致。FM MSE分别0.02723137/0.05387859，归一化动作MAE分别0.06387446/0.10631493。不同训练预算不据此判断scheduler优劣。 |
 | 共用Epoch与验证展示 | 已完成 | Python58passed/7skipped；Node25passed；Firefox三Benchmark切换、预览编辑失效、固定验证提交隔离、5屏宽通过；原队列/续跑浏览器通过。修正旧浏览器测试未操作新共用确认窗口的问题。 |
-| 上线与真实验证验收 | 待开始 | 依此前明确后端上线授权仅重载HTTP控制进程，KillMode=process保留训练/推理/仿真。优先train002已发布checkpoint；预览后核对实际容量、作业与结果。 |
+| 上线与真实验证验收 | 已完成 | 仅重载HTTP并经原sync发布，冻结验证源码91e9f486...；作业20261130-130418-9b7842a9/20261130-130652-72765c9e均complete。live Firefox真实显示Epoch、验证结果及六机构误差，1440/390无横向溢出。最终Python60passed/7skipped、Node25passed。train004原rank0PID822490未变，核对2189/6000仍running。 |
+
+预览修复采用已登记原生Python做Arrow检查；首次worker缺本地HF缓存、第二次标签误入RTC分支，均保留失败记录，补环境和观测/标签隔离后成功。无新训练、无推理端口、无权重副本。每次实际样本计算约48–50秒、CUDA峰值6427708416bytes，含加载约101秒；终态资源已释放。验收回执：workflow/epoch-validation-acceptance.json。
+
+原自动归档已将train002真实验证写入training_report.md及证据；此次GitHub发布遇TLS握手错误，本地归档成功，既有timer后续仍会重试。当前提供checkpoint检查/启动/停止验证及结果展示，不宣称已实现保存点自动触发验证；其他历史checkpoint统一验证与v030闭环义务仍待完成，不将功能验收当作Baseline能力验收。
 

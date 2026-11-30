@@ -53,6 +53,10 @@ At intake train002 complete6000,train003 already trained2000 and saved a full ch
 
 Plan v030 corrects v029's graph encoding: fixed validation and closed-loop comparison are parallel nodes, not adjacent nodes in the linear mainline. Scientific settings and acceptance are unchanged. Workbench submission binds v030.
 
+## Epoch and fixed-validation functionality (2026-11-30, plan v032)
+
+v032工程验收已完成：Epoch展示、固定验证preview/start/stop、真实数值/曲线/分机构误差/日志和归档接入。两个真实作业共200样本完成并核对相同样本/noise/time摘要；凭证见 `workflow/epoch-validation-acceptance.json`。当前验证由保存的checkpoint手动检查/启动，不包含自动保存点触发；其他权重的全部对照验证和闭环仍是后续实验义务。
+
 ## Scheduled recent-checkpoint evaluation (2026-11-30, plan v028)
 
 User explicitly requests checking just the newly trained checkpoints and adding an evaluation only if none is complete or active, with one GPU/two environments or two GPUs/four environments. At inspection train002 is running beyond step3400, with a complete step2000 checkpoint SHA256 `bd2065b998bab50cc31a9da56b8bfd58b120f45ac584eb9dc98439cf01bb6f49` and no matching evaluation. train003/preflight remain queued without saved weights; train001 checkpoints already have completed evaluations and are skipped. Submit one train002/step2000 Task40 closed loop, preserving the established10-episode protocol: instances0/1, seeds0..9, five rounds per environment, temporal ensemble, RTC off, original task description, native success/Q and video24-step sampling. Use local4090 GPU0/two environments with a shared isolated A100 inference service. Preserve training and queued jobs. Acceptance for this scheduled submission is a verified real job and exact output, with results reported only when actually available.

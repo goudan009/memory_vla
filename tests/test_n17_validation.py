@@ -6,6 +6,19 @@ from benchmarks.b1k2026.training.metrics import sampling_epochs
 from benchmarks.b1k2026.training.validation import anchors, sample_seed, ErrorTotals
 
 
+def test_action_generation_excludes_ground_truth_and_rtc_without_mutating_targets():
+    from benchmarks.b1k2026.training.validation import predict_without_labels
+    from unittest.mock import Mock
+    inputs = dict(state=object(),action=object(),action_mask=object(),embodiment_id=object())
+    original = dict(inputs)
+    prediction = object()
+    model = Mock()
+    model.get_action.return_value = {'action_pred':prediction}
+    assert predict_without_labels(model,inputs) is prediction
+    model.get_action.assert_called_once_with({k:inputs[k] for k in ('state','embodiment_id')})
+    assert inputs == original
+
+
 def test_epochs_use_global_consumed_samples_not_trainer_budget_or_prefetch():
     rows = [dict(step=1, samples=64, loss=3, dataset_cursor={'epoch':0,'shard':90}),
             dict(step=2, samples=128, loss=1), dict(step=3, samples=192, loss=2)]
@@ -52,9 +65,12 @@ def test_shared_worker_persists_validation_result_and_is_read_by_training_adapte
     manager=BenchmarkManager(root); manager.runs=tmp_path/'outputs/benchmarks/web'
     run='b1k2026__v0__v00__train002'
     report={'passed':True,'step':2000,'validation_loss':.2,'training_run':run}
-    script='import json,pathlib,sys; pathlib.Path(sys.argv[1]).write_text(json.dumps('+repr(report)+'))'
+    script=('import json,pathlib,sys,os; '
+            'assert os.environ["N17_VALIDATION_CACHE_FIXTURE"] == "registered-cache"; '
+            'pathlib.Path(sys.argv[1]).write_text(json.dumps('+repr(report)+'))')
     plan=dict(config=dict(kind='n17_validation',gpu=0,training_run=run,checkpoint='/checkpoint',step=2000),
         title='fixture',ready=True,required_free_mb=20000,source_files=SOURCES,
+        environment={'N17_VALIDATION_CACHE_FIXTURE':'registered-cache'},
         stages=[dict(name='CPU validation fixture',argv=[sys.executable,'-c',script,'{run}/validation.json'],report='validation.json')])
     manager.prepare=Mock(return_value=plan)
     detail=manager.start({})
@@ -67,3 +83,24 @@ def test_shared_worker_persists_validation_result_and_is_read_by_training_adapte
     assert actual['results'][0]['validation_loss']==.2
     assert actual['results'][0]['job_id']==detail['job']['id']
     assert records(training,'other')['results']==[]
+
+
+def test_validation_preview_uses_registered_native_environment_and_fixed_protocol(tmp_path):
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+    from benchmarks.b1k2026.training.validation_workbench import prepare
+    manifest=tmp_path/'data_manifest.json'
+    manifest.write_text(json.dumps({'views':{'validation':{'episodes':list(range(20))}}}))
+    training=SimpleNamespace(root=tmp_path,python=Path('/native/python'),upstream=Path('/upstream'),device={},
+        _job=Mock(return_value=(tmp_path,dict(run_id='run',request={'data_manifest':str(manifest)}))),
+        _checkpoints=Mock(return_value=[dict(path='/checkpoint',sha='hash',step=2000)]))
+    with patch('subprocess.check_call') as check,patch('workbench.jobs.benchmarks.local_gpus',return_value=[dict(index=0,free_mb=30000)]):
+        result=prepare(SimpleNamespace(training_adapter=training),dict(kind='n17_validation',run='run',checkpoint='/checkpoint',gpu=0))
+    assert check.call_args.args[0][0]=='/native/python'
+    assert result['environment']['HF_HUB_CACHE']=='/nvme3/models/.hf-cache/hub'
+    assert result['ready'] is True
+    assert result['config']['seed']==42 and result['config']['anchors_per_episode']==5
+    with pytest.raises(ValueError,match='摘要'):
+        prepare(SimpleNamespace(training_adapter=training),dict(kind='n17_validation',run='run',checkpoint='/checkpoint',gpu=0,expected_checkpoint_sha256='wrong'))

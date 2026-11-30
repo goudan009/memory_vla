@@ -51,6 +51,8 @@ V0_0 的批准配方支持 LR1e-5 的 `constant_with_warmup`，6000步预算、5
 
 协议 `n17-heldout-five-anchors-v1`：原20条预留Episode各均匀取5个有效位置，固定seed42及按episode/frame派生的噪声/时间步，关闭训练增强和dropout，使用checkpoint中保存的训练统计量。输出mask加权Flow Matching MSE、完整积分后的归一化动作MAE/MSE及原生反归一化预测对原始物理标签的分机构误差；不同物理单位不跨机构求总平均。记录样本、噪声/时间、数据、统计量及checkpoint摘要，供跨权重核对。短轨迹去重后实际样本数可能不足100，始终报告实际数。
 
+验证预览通过已登记的 N1.7 Python 校验 Arrow 数据；实际 worker 继承与训练相同的本地模型缓存环境。动作生成只传观测，不传动作标签或 mask，避免 N1.7 将标签误作 RTC 的上一动作片段；标签仅用于独立误差计算，RTC 保持关闭。
+
 结果保存在共用作业目录及所属训练 `validation/<job_id>.json`，无模型/optimizer副本。保护正在验证的权重，终态报告变化触发原归档timer更新报告与证据；已有运行中的训练worker、科学配置及其数据流保持原值。验证能力不等于闭环能力，成功率/Q另行评估。
 
 - `tests/test_n17_training_queue.py`：隔离状态/配方校验、排队、恢复、失败尾部归档、受保护清理；CPU 子进程实际等待、去重、取消，不启动模型。

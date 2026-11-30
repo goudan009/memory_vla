@@ -380,6 +380,7 @@ class BenchmarkManager:
                 OMP_NUM_THREADS='4',OPENBLAS_NUM_THREADS='2',MKL_NUM_THREADS='4',
                 PYTHONNOUSERSITE='1', NO_ALBUMENTATIONS_UPDATE='1',
                 HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', PYTHONUNBUFFERED='1')
+            env.update(plan.get('environment',{}))
             try:
                 with (directory/'worker.log').open('ab') as log:
                     worker_root=self.root if plan['config']['kind']=='n17_validation' else REPOSITORY

@@ -26,6 +26,13 @@ def sample_seed(seed, episode, frame):
     return int.from_bytes(hashlib.sha256(f'{seed}:{episode}:{frame}'.encode()).digest()[:4], 'big')
 
 
+def predict_without_labels(model, inputs):
+    # N1.7 treats an action in get_action input as an RTC previous chunk.
+    # Keep ground truth exclusively for scoring, never for generation.
+    observations = {k:v for k,v in inputs.items() if k not in ('action','action_mask')}
+    return model.get_action(observations)['action_pred']
+
+
 class ErrorTotals:
     def __init__(self): self.values = {}
     def add(self, group, error, mask):
@@ -122,7 +129,7 @@ def run(plan, output):
                 # Independent fixed initial rollout noise; this is actual
                 # integrated action error, never a velocity error relabelled MAE.
                 torch.manual_seed(seed ^ 0x5A5A5A5A); torch.cuda.manual_seed_all(seed ^ 0x5A5A5A5A)
-                with torch.autocast('cuda',dtype=torch.bfloat16): predicted = model.get_action(inputs)['action_pred']
+                with torch.autocast('cuda',dtype=torch.bfloat16): predicted = predict_without_labels(model,inputs)
                 predicted = predicted.float().cpu().numpy()
                 target = inputs['action'].float().cpu().numpy()
                 if predicted.shape != target.shape: raise ValueError('action horizon or dimension mismatch')
