@@ -13,6 +13,8 @@ from benchmarks.b1k2026.stages.registry import StageRegistry
 from benchmarks.b1k2026.stages.planning import evaluation_plan
 from benchmarks.b1k2026.simulation.stage_certify import PROTOCOL as SCENE_PROTOCOL, validate_settings
 from .stage_artifacts import PROTOCOL
+from benchmarks.b1k2026.simulation.official_stage_store import PROTOCOL as OFFICIAL_SCENE_PROTOCOL, FORMAT
+from benchmarks.b1k2026.simulation.official_stage_certify import CERTIFY
 
 EXECUTION_SOURCES=(
     'benchmarks/b1k2026/evaluation/stage_bundle.py',
@@ -27,6 +29,10 @@ EXECUTION_SOURCES=(
     'benchmarks/b1k2026/evaluation/task40_predicates.py',
     'benchmarks/b1k2026/simulation/stage_scene.py',
     'benchmarks/b1k2026/simulation/stage_states.py',
+    'benchmarks/b1k2026/simulation/official_stage_store.py',
+    'benchmarks/b1k2026/simulation/official_stage_certify.py',
+    'benchmarks/b1k2026/simulation/official_replay.py',
+    'benchmarks/b1k2026/simulation/official_raw.py',
 )
 
 
@@ -55,11 +61,13 @@ def load_bundle(project,registry,job_id,*,expected_sha=None,verify_files=True):
     path=root/'stage_bundle.json'
     bundle=read(path)
     sha=digest(path)
+    official=bundle.get('protocol')==OFFICIAL_SCENE_PROTOCOL
+    mode=CERTIFY if official else 'native_stage_certification'
     if (job.get('id')!=job_id or job['config'].get('kind')!='b1k2026_stage_restore'
-            or job['config'].get('mode')!='native_stage_certification'
+            or job['config'].get('mode')!=mode
             or state.get('status')!='complete' or report.get('passed') is not True
             or report.get('bundle_sha256')!=sha or (expected_sha is not None and sha!=expected_sha)
-            or bundle.get('protocol')!=SCENE_PROTOCOL or bundle.get('registry_sha256')!=registry.sha256
+            or bundle.get('protocol') not in (SCENE_PROTOCOL,OFFICIAL_SCENE_PROTOCOL) or bundle.get('registry_sha256')!=registry.sha256
             or bundle.get('legacy_equivalence_verified') is not False):
         raise ValueError('completed physical stage certification with exact bundle required')
     spec=read(root/'restore-spec.json')
@@ -74,6 +82,17 @@ def load_bundle(project,registry,job_id,*,expected_sha=None,verify_files=True):
                  'benchmarks/b1k2026/evaluation/task40_predicates.py'):
         if digest(project/name)!=spec['source_sha256'].get(name):
             raise ValueError('physical certification source changed: '+name)
+    if official:
+        for name in ('benchmarks/b1k2026/simulation/official_stage_store.py',
+                     'benchmarks/b1k2026/simulation/official_stage_certify.py',
+                     'benchmarks/b1k2026/simulation/official_replay.py',
+                     'benchmarks/b1k2026/simulation/official_raw.py'):
+            if digest(project/name)!=spec['source_sha256'].get(name):
+                raise ValueError('official certification source changed: '+name)
+        if (bundle.get('official_capture_job')!=spec['official_capture']['job_id'] or
+                bundle.get('official_capture_report_sha256')!=spec['official_capture']['report_sha256'] or
+                bundle.get('official_source')!=spec['official_source']):
+            raise ValueError('official certification provenance mismatch')
     validate_settings(bundle['settings'])
     eid=bundle['source_episode_id']
     requests={q['occurrence_id']:q for q in spec['requests']['requests']}
@@ -107,7 +126,12 @@ def load_bundle(project,registry,job_id,*,expected_sha=None,verify_files=True):
                 or not re.fullmatch('[a-f0-9]{64}',snapshot_sha)
                 or row['state_ref']!=entry['state_ref'] or row['state_ref']!='native-state:'+snapshot_sha):
             raise ValueError('uncertified or mismatched native stage occurrence')
-        snapshot=root/'snapshots'/(snapshot_sha+'.pt')
+        if official:
+            candidate=spec['official_capture']['candidates'][oid]
+            if (entry.get('snapshot_format')!=FORMAT or snapshot_sha!=candidate['sha256'] or
+                    any(entry[k]!=candidate[k] for k in ('bindings','pose_inventory','truth'))):
+                raise ValueError('official candidate provenance changed')
+        snapshot=root/'snapshots'/(snapshot_sha+('.scene.json' if official else '.pt'))
         if (not snapshot.is_file() or snapshot.is_symlink() or not snapshot.resolve().is_relative_to(root)
                 or (verify_files and digest(snapshot)!=snapshot_sha)):
             raise ValueError('native stage snapshot missing or changed')
@@ -165,7 +189,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
             if record_video:
                 unit['video_ref']='videos/'+unit['unit_id']+'.mp4'
             units.append(unit)
-    return dict(protocol=PROTOCOL,scene_protocol=SCENE_PROTOCOL,
+    return dict(protocol=PROTOCOL,scene_protocol=bundle.get('protocol',SCENE_PROTOCOL),
                 legacy_equivalence_verified=False,source_episode_id=source_episode_id,
                 registry_sha256=registry.sha256,bundle_job=resolved['job_id'],
                 bundle_sha256=resolved['sha256'],checkpoint_sha256=checkpoint_sha256,
@@ -195,7 +219,7 @@ def main():
     print(json.dumps(dict(pointer=str(path),state='published' if a.write else 'preview',
         source_episode_id=resolved['bundle']['source_episode_id'],
         certified_stage_ids=[r['stage_id'] for r in resolved['certified'].values()],
-        scene_protocol=SCENE_PROTOCOL,legacy_equivalence_verified=False)))
+        scene_protocol=resolved['bundle']['protocol'],legacy_equivalence_verified=False)))
 
 
 if __name__=='__main__':

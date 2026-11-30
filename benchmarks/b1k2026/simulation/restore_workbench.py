@@ -7,6 +7,7 @@ from benchmarks.b1k2026.evaluation.snapshot_requests import requests
 from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin, B1K2026_BEHAVIOR_REVISION
 from benchmarks.b1k2026.data.manifest import digest
 from .official_replay import MODES as OFFICIAL_MODES, CAPTURE, SMOKE
+from .official_stage_certify import MODES as OFFICIAL_CERT_MODES, CERTIFY, CALIBRATE
 
 KIND = 'b1k2026_stage_restore'
 MODES = ('legacy_initial_state', 'native_scene_action_rebuild')
@@ -16,6 +17,8 @@ SOURCES = [
     'benchmarks/b1k2026/simulation/restore_probe.py',
     'benchmarks/b1k2026/simulation/official_raw.py',
     'benchmarks/b1k2026/simulation/official_replay.py',
+    'benchmarks/b1k2026/simulation/official_stage_store.py',
+    'benchmarks/b1k2026/simulation/official_stage_certify.py',
     'benchmarks/b1k2026/simulation/semantic_trace.py',
     'benchmarks/b1k2026/simulation/stage_scene.py',
     'benchmarks/b1k2026/simulation/stage_states.py',
@@ -38,7 +41,7 @@ def prepare(manager, request):
     if request.get('episode') != 8180:
         raise ValueError('this engineering preflight is pinned to held-out episode 8180')
     mode = request.get('mode', 'both')
-    if mode not in ('both', *MODES, CERTIFY_MODE, *OFFICIAL_MODES):
+    if mode not in ('both', *MODES, CERTIFY_MODE, *OFFICIAL_MODES, *OFFICIAL_CERT_MODES):
         raise ValueError('unknown native restore mode')
     limit = request.get('max_actions', 1)
     if type(limit) is not int or not 1 <= limit <= 3322:
@@ -52,11 +55,11 @@ def prepare(manager, request):
     registry_path = manager.root / 'outputs/b1k2026_stage_registry/task040.json'
     raw = requests(json.loads(registry_path.read_text()), [8180])
     row = raw['requests'][0]
-    if mode == CERTIFY_MODE:
+    if mode in (CERTIFY_MODE,*OFFICIAL_CERT_MODES):
         from .stage_certify import validate_settings
         settings = validate_settings(request.get('certification'))
-        if limit != row['source_action_length']:
-            raise ValueError('certification requires full recorded action budget')
+        if mode == CERTIFY_MODE and limit != row['source_action_length']:
+            raise ValueError('legacy reconstruction certification requires full recorded action budget')
     elif 'certification' in request:
         raise ValueError('calibration only belongs to native stage certification')
     if digest(row['raw_path']) != row['raw_sha256']:
@@ -77,9 +80,9 @@ def prepare(manager, request):
                 python=str(native['behavior_python']), gpu=gpu, max_actions=limit,
                 modes=list(MODES) if mode == 'both' else [mode],
                 source_sha256={name: digest(manager.root/name) for name in SOURCES})
-    if mode == CERTIFY_MODE:
+    if mode in (CERTIFY_MODE,*OFFICIAL_CERT_MODES):
         spec['certification'] = settings
-    if mode in OFFICIAL_MODES:
+    if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES):
         from .official_raw import source
         spec['official_source'] = source(manager.root,row)
     if mode == SMOKE:
@@ -106,8 +109,15 @@ def prepare(manager, request):
                 path.is_symlink() or digest(path)!=entry['sha256']):
             raise ValueError('candidate scene identity changed')
         spec['capture']=dict(job_id=job_id,path=str(path),snapshot=entry)
+    elif mode in OFFICIAL_CERT_MODES:
+        import re
+        job_id=request.get('capture_job')
+        if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
+            raise ValueError('exact completed official capture job ID required')
+        from .official_stage_certify import capture_evidence
+        spec['official_capture']=capture_evidence(manager.root,manager._directory(job_id),spec)
     elif 'capture_job' in request:
-        raise ValueError('capture_job only valid for official snapshot smoke')
+        raise ValueError('capture_job only valid for official snapshot testing or certification')
     argv = ['python3', '-m', 'benchmarks.b1k2026.simulation.restore_probe',
             '--spec', '{run}/restore-spec.json', '--output', '{run}/restore.json']
     return dict(config=dict(kind=KIND, benchmark='b1k2026', gpu=gpu,

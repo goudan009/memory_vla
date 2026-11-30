@@ -47,7 +47,11 @@ def run(spec,output):
         registry.sha256,bundle['identity']['behavior_revision'])
     if identity!=bundle['identity']:
         raise ValueError('reconstructed scene, assets or controller changed')
-    store=NativeStateStore(resolved['root']/'snapshots',og.sim,robot,identity)
+    from benchmarks.b1k2026.simulation.official_stage_store import OfficialSceneStore,PROTOCOL as OFFICIAL_SCENE_PROTOCOL
+    if bundle['protocol']==OFFICIAL_SCENE_PROTOCOL:
+        store=OfficialSceneStore(resolved['root']/'snapshots',og.sim,env,robot,identity)
+    else:
+        store=NativeStateStore(resolved['root']/'snapshots',og.sim,robot,identity)
     snapshots={row['state_ref']:bundle['entries'][oid] for oid,row in resolved['certified'].items()}
     predicates=Task40Predicates(env.scene,robot,bundle['goals'])
     cfg=OmegaConf.create(dict(num_envs=1,env_wrapper={},policy_name='websocket',

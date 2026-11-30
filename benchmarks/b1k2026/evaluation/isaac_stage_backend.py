@@ -35,6 +35,8 @@ class IsaacStageBackend:
             # boundary. The complete native physical state is restored after it.
             self.evaluator.env.reset()
             self.store.restore(entry)
+            if hasattr(self.store,'refresh_predicates'):
+                self.predicates=self.store.refresh_predicates(self.predicates)
             state = self.evaluator.instance_eval_states[0]
             for metric in state.metrics:
                 metric.reset()
