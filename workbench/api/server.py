@@ -70,6 +70,7 @@ WORKBENCH_APP_FILES = {
 sys.path.insert(0, str(PROJECT_ROOT / 'train'))
 from workbench.jobs.training import TrainingManager
 from workbench.jobs.benchmarks import BenchmarkManager
+from workbench.jobs.evaluation_pipeline import EvaluationPipeline, ACTIVE as PIPELINE_ACTIVE
 from workbench.jobs.checkpoint_cleanup import checkpoint_subtree
 
 
@@ -349,6 +350,7 @@ class Handler(BaseHTTPRequestHandler):
     inference_devices = None
     benchmark_manager = None
     evaluation_record = None
+    evaluation_pipeline = None
     agent_experiment_root = EVALUATION_ROOT.parent / 'Output'
     storage_service = None
     task40_launch_lock = threading.Lock()
@@ -646,7 +648,7 @@ class Handler(BaseHTTPRequestHandler):
         if manager is None:
             self._json({"error": "启动服务未初始化"}, 503)
             return
-        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete','/validation-start')) else None
+        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete','/validation-start')) or route == '/api/inference/stop' else None
         if start_lock is not None:
             start_lock.acquire()
         try:
@@ -670,7 +672,14 @@ class Handler(BaseHTTPRequestHandler):
                 manager=self._evaluation_for(device,request.get('run') or request.get('resume_from'))
             elif route.startswith('/api/inference/'):
                 device=request.pop('device','a100')
-                manager=self._inference_for(device, request.pop('benchmark', None))
+                inference_benchmark = request.pop('benchmark', None)
+                manager = self._inference_for(device, inference_benchmark)
+                if route == '/api/inference/stop' and self.evaluation_pipeline is not None:
+                    for job in self.evaluation_pipeline.snapshot(inference_benchmark or 'b1k'):
+                        evaluation = job['request']['evaluation']
+                        endpoints = evaluation.get('policy_endpoints') or [{'host': evaluation.get('policy_host'), 'port': evaluation.get('policy_port')}]
+                        if job['state'] in PIPELINE_ACTIVE and any(p.get('host') == manager.bind_host and p.get('port') == request.get('port') for p in endpoints):
+                            raise ValueError('该推理服务正用于统一启动任务，请等待评估提交或失败后操作')
             action = route.rsplit('/', 1)[-1]
             training_benchmark = request.get('benchmark')
             if route.startswith('/api/training/') and action not in ('preview','start'):
@@ -943,6 +952,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
+        if route == '/api/launch/pipeline':
+            try:
+                if self.evaluation_pipeline is None:
+                    self._json({'error': '统一启动服务未初始化'}, 503)
+                    return
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从工作台提交启动请求')
+                if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+                    raise ValueError('请提交 JSON 参数')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 16384:
+                    raise ValueError('统一启动参数长度不正确')
+                request = json.loads(self.rfile.read(length))
+                self._json({'job': self.evaluation_pipeline.submit(request)}, 202)
+            except (ValueError, OSError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route in ('/api/vlm/service/start', '/api/vlm/service/stop'):
             try:
                 origin = self.headers.get('Origin')
@@ -1179,6 +1206,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path).path
+        if route == '/api/launch/pipeline':
+            benchmark = parse_qs(urlparse(self.path).query).get('benchmark', ['b1k'])[0]
+            self._json({'jobs': self.evaluation_pipeline.snapshot(benchmark) if self.evaluation_pipeline else []})
+            return
         if route in ('/api/vlm/service', '/api/vlm/service/logs'):
             try:
                 self._json(vlm_service.service('logs' if route.endswith('/logs') else 'status'))
@@ -1824,6 +1855,16 @@ def main() -> int:
     Handler.launch_manager.policy_resolver=resolve_policy
     for manager in Handler.evaluation_devices.values():
         manager.policy_resolver=resolve_policy
+    def sync_pipeline_native():
+        result = Handler.b1k2026_training.sync({'once': True})
+        if result.get('state') != 'synced' or not result.get('digest') or result.get('error'):
+            raise ValueError(result.get('error') or 'N1.7 源码同步未完成')
+    Handler.evaluation_pipeline = EvaluationPipeline(
+        EVALUATION_ROOT.parent / 'outputs/shared/web_launch/pipeline',
+        RESOURCE_START_LOCK,
+        lambda device, benchmark: Handler._inference_for(Handler, device, benchmark),
+        lambda device: Handler._evaluation_for(Handler, device),
+        sync_pipeline_native)
     try:
         server = ThreadingHTTPServer((args.host, args.port), Handler)
     except OSError as error:

@@ -1,0 +1,159 @@
+"""Server-owned, idempotent inference -> evaluation submission.
+
+A browser disconnect does not interrupt submission. After a workbench restart,
+unfinished submissions are marked interrupted, never replayed automatically.
+"""
+import copy
+import json
+import re
+import threading
+import time
+
+
+ACTIVE = frozenset(("queued", "starting", "loading", "initializing"))
+
+
+class EvaluationPipeline:
+    def __init__(self, directory, resource_lock, inference_for, evaluation_for, sync_native,
+                 *, timeout=1800, interval=3):
+        self.directory = directory
+        self.resource_lock = resource_lock
+        self.inference_for = inference_for
+        self.evaluation_for = evaluation_for
+        self.sync_native = sync_native
+        self.timeout, self.interval = timeout, interval
+        self.lock = threading.RLock()
+        self.records = {}
+        if directory.exists():
+            for path in directory.glob("*.json"):
+                try:
+                    job = json.loads(path.read_text())
+                    if job["id"] != path.stem:
+                        continue
+                    self.records[job["id"]] = job
+                    if job["state"] in ACTIVE:
+                        self._update(job["id"], state="interrupted",
+                                     message="工作台重启，提交状态待核对；不会自动重复启动")
+                except (OSError, ValueError, KeyError):
+                    continue
+
+    def _save(self, job):
+        self.directory.mkdir(parents=True, exist_ok=True)
+        path = self.directory / (job["id"] + ".json")
+        tmp = path.with_suffix(".pending")
+        tmp.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+
+    def _update(self, key, **values):
+        with self.lock:
+            job = self.records[key]
+            job.update(values, updated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+            self._save(job)
+
+    @staticmethod
+    def _validate(request):
+        if not isinstance(request, dict) or set(request) != {"id", "benchmark", "device", "inference_device", "inference", "evaluation"}:
+            raise ValueError("统一启动参数不正确")
+        key = request["id"]
+        if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{12,80}", key):
+            raise ValueError("提交标识不正确")
+        if request["benchmark"] not in ("b1k", "b1k2026"):
+            raise ValueError("当前 Benchmark 不支持统一启动")
+        evaluation, inference = request["evaluation"], request["inference"]
+        if not isinstance(evaluation, dict) or any(evaluation.get(k) for k in ("resume_from", "task40_collect", "task40_forward", "task40_restore")):
+            raise ValueError("统一启动只用于新建正式或调试评估")
+        if request["benchmark"] == "b1k2026":
+            if evaluation.get("benchmark") != "b1k2026" or evaluation.get("use_existing_policy") is not True:
+                raise ValueError("N1.7 评估协议不正确")
+            if request["device"] != "local":
+                raise ValueError("N1.7 评估须使用已验证的本机环境")
+        if inference is not None:
+            if not isinstance(inference, dict) or inference.get("task40_diagnostics"):
+                raise ValueError("请使用普通推理服务")
+            if type(inference.get("port")) is not int or inference["port"] != evaluation.get("policy_port"):
+                raise ValueError("推理与评估端口不一致")
+            if not inference.get("checkpoint"):
+                raise ValueError("请选择模型权重")
+            if request["benchmark"] == "b1k2026":
+                if inference.get("task") != evaluation.get("task"):
+                    raise ValueError("推理与评估任务不一致")
+        if not evaluation.get("policy_host") or type(evaluation.get("policy_port")) is not int:
+            raise ValueError("请选择明确的推理服务")
+        return key
+
+    def submit(self, request):
+        key = self._validate(request)
+        request = copy.deepcopy(request)
+        with self.lock:
+            old = self.records.get(key)
+            if old:
+                if old["request"] != request:
+                    raise ValueError("提交标识已用于其他配置")
+                return copy.deepcopy(old)
+            # Reject a second in-flight copy even if a browser generated another ID.
+            for job in self.records.values():
+                if job["state"] in ACTIVE and all(job["request"].get(k) == v for k, v in request.items() if k != "id"):
+                    return copy.deepcopy(job)
+            job = dict(id=key, kind="evaluation_pipeline", benchmark=request["benchmark"],
+                       state="queued", message="等待配置检查", request=request,
+                       started_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+            self._save(job)
+            self.records[key] = job
+            threading.Thread(target=self._run, args=(key, request), daemon=True).start()
+            return copy.deepcopy(job)
+
+    def snapshot(self, benchmark):
+        with self.lock:
+            return [copy.deepcopy(j) for j in reversed(list(self.records.values())) if j["benchmark"] == benchmark]
+
+    def _run(self, key, request):
+        inference, evaluation = request["inference"], request["evaluation"]
+        benchmark = request["benchmark"]
+        try:
+            self._update(key, state="starting", message="检查配置与资源")
+            manager = self.evaluation_for(request["device"])
+            if inference is not None:
+                policy_manager = self.inference_for(request["inference_device"], benchmark)
+                if evaluation["policy_host"] != policy_manager.bind_host:
+                    raise ValueError("推理主机与评估配置不一致")
+                if benchmark == "b1k2026" and request["inference_device"] == "a100":
+                    self._update(key, message="同步已登记的 N1.7 源码")
+                    self.sync_native()
+                with self.resource_lock:
+                    prepared = policy_manager.prepare(inference)
+                    if benchmark == "b1k2026":
+                        spec = prepared["serve_spec"]
+                        if spec["task_name"] != evaluation["task"] or spec["method"] != evaluation.get("model_role"):
+                            raise ValueError("预检返回的模型或任务身份不匹配")
+                        if spec.get("language", {}).get("mode") != evaluation.get("language_mode"):
+                            raise ValueError("预检返回的指令模式不匹配")
+                        if evaluation.get("checkpoint_sha256") and spec["checkpoint_sha256"] != evaluation["checkpoint_sha256"]:
+                            raise ValueError("权重 SHA256 已变化")
+                    started = policy_manager.start(inference)
+                self._update(key, state="loading", message="加载模型，等待推理就绪",
+                             service=dict(host=started.get("host", policy_manager.bind_host), port=started["port"],
+                                          pid=started["pid"], start_ticks=started.get("start_ticks"),
+                                          checkpoint=started.get("checkpoint")))
+                deadline = time.monotonic() + self.timeout
+                while time.monotonic() < deadline:
+                    rows = policy_manager.snapshot()["jobs"]
+                    match = next((j for j in rows if j.get("pid") == started["pid"]
+                                  and j.get("port") == started["port"]
+                                  and j.get("start_ticks") == started.get("start_ticks")), None)
+                    if match and match.get("state") == "ready":
+                        break
+                    if match and match.get("state") in ("failed", "stopped", "stopping"):
+                        raise ValueError("推理服务未能就绪，请查看对应服务日志")
+                    time.sleep(self.interval)
+                else:
+                    raise ValueError("推理服务等待超时；未启动评估，请检查服务状态")
+            self._update(key, state="initializing", message="检查评估配置并提交")
+            with self.resource_lock:
+                manager.prepare(evaluation)
+                receipt = manager.start(evaluation)
+                # Record the actual receipt before leaving the resource lock.
+                self._update(key, state="submitted", message="评估已提交",
+                             evaluation_id=receipt.get("id") or (receipt.get("job") or {}).get("id"),
+                             receipt=receipt)
+        except Exception as error:
+            self._update(key, state="failed", message=str(error)[:2000] or type(error).__name__)

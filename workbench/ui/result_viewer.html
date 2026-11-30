@@ -757,37 +757,60 @@
     #page-launch .launch-record[data-launch-key^="service:"]:not(.selected){background:#f7f9fc}
     @media(max-width:980px){#page-launch .launch-chain{grid-template-columns:minmax(0,1fr)}#page-launch .launch-chain-arrow{transform:rotate(90deg);height:24px}}
 
-    #page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(210px,240px)!important;align-items:start;gap:12px 18px;max-width:none;margin:0}
-    #page-launch #launch-wizard-header{grid-column:1/-1;padding:16px 20px 12px;background:white;border:1px solid #e1e6ee;border-radius:9px}
-    #page-launch .launch-wizard-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-    #page-launch .launch-wizard-heading h2{font-size:22px;font-weight:650;margin:0}
-    #page-launch .launch-wizard-heading small{font-size:11px;color:#738195}
-    #page-launch #launch-wizard-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-    #page-launch #launch-wizard-steps button{min-width:0;white-space:normal;text-align:center;border:0;background:#f7f9fc;padding:9px 4px;color:#738195;font-size:12px}
-    #page-launch #launch-wizard-steps button[aria-current=step]{background:#eaf0f9;color:#345a89;font-weight:600}
-    #page-launch #launch-create[data-wizard=true]>section{grid-column:1;grid-row:auto}
-    #page-launch #launch-wizard-review{grid-column:2;grid-row:2/span 2;position:sticky;top:12px;border:1px solid #dce3ed;background:#f7f9fc;border-radius:7px;padding:14px;min-width:0}
-    #page-launch #launch-wizard-review h3{font-size:13px;margin:0 0 12px}
-    #page-launch #launch-wizard-review h4{font-size:11px;color:#738195;font-weight:500;margin:0 0 6px}
-    #page-launch #launch-wizard-review section+section{margin-top:14px}
-    #page-launch #launch-wizard-review dl{display:grid;gap:5px;margin:0}
-    #page-launch #launch-wizard-review dl>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;border:0;align-items:baseline;padding:0;margin:0}
-    #page-launch #launch-wizard-review dt{color:#738195;font-size:11px;margin:0}
-    #page-launch #launch-wizard-review dd{font-size:11px;font-weight:550;color:#34465e;text-align:right;margin:0;overflow-wrap:anywhere}
-    #page-launch #launch-wizard-footer{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;background:white;border:1px solid #e1e6ee;border-radius:7px}
-    #page-launch #launch-wizard-footer[hidden],#page-launch #launch-wizard-header[hidden],#page-launch #launch-wizard-review[hidden],#page-launch #launch-service-mode[hidden]{display:none!important}
-    #page-launch #launch-service-mode{display:flex;gap:14px;padding:10px 18px;flex-wrap:wrap;color:#586b83;font-size:12px}
+    /* One form, one submission, with the same configuration overview as training. */
+    #page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(210px,240px)!important;grid-template-areas:"head head" "eval review" "foot foot";gap:12px 18px;align-items:start;max-width:none;margin:0;padding:18px 24px 20px;background:#fff;border:1px solid #e1e6ee;border-radius:9px;box-sizing:border-box}
+    #page-launch #launch-create[data-wizard=true][data-service-mode=new]{grid-template-areas:"head head" "model review" "eval review" "foot foot"}
+    #page-launch #launch-wizard-header{grid-area:head;min-width:0;padding:0 0 4px;border:0;background:none}
+    #page-launch .launch-wizard-heading h2{font-size:23px;line-height:1.3;font-weight:650;margin:0 0 12px}
+    #page-launch #launch-service-mode{display:flex;gap:16px;padding:0;flex-wrap:wrap;color:#586b83;font-size:12px}
     #page-launch #launch-service-mode label{display:flex;align-items:center;gap:5px;cursor:pointer}
-    #page-launch #launch-create[data-wizard=true][data-step="0"] :is(#launch-device-field,#launch-ready-state,#launch-new>.save-fields,#launch-new>.form-block:not(:first-child),#launch-new>details,#launch-form>.launch-preview,#launch-form>.launch-actions){display:none!important}
-    #page-launch #launch-create[data-wizard=true][data-step="0"] #launch-new>.form-block:first-child h3,#page-launch #launch-create[data-wizard=true][data-step="0"] #launch-new .task-fields>:not(#launch-task-label){display:none!important}
-    #page-launch #launch-create[data-wizard=true][data-step="0"][data-service-mode=new] #launch-policy-connection>.launch-fields{display:none!important}
-    #page-launch #launch-create[data-wizard=true][data-step="0"] #inference-form :is(label:has(#inference-gpu),label:has(#inference-port),#inference-native-parameters,details:not(#inference-weight-path),.launch-preview,.inline-actions){display:none!important}
-    #page-launch #launch-create[data-wizard=true][data-step="0"] #launch-policy-connection :is(#launch-second-service-field,#launch-endpoint){display:none!important}
-    #page-launch #launch-create[data-wizard=true][data-step="1"] :is(#launch-policy-connection,#launch-ready-state,#launch-task-label,#launch-form>.launch-preview,#launch-form>.launch-actions){display:none!important}
-    #page-launch #launch-create[data-wizard=true][data-step="2"] :is(#launch-device-field,#launch-new){display:none!important}
-    #page-launch #launch-create[data-wizard=true][data-step="2"] #launch-service-mode{display:none!important}
-    @media(max-width:1050px){#page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(150px,185px)!important;gap:12px}}
-    @media(max-width:760px){#page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-columns:minmax(0,1fr)!important}#page-launch #launch-wizard-review{grid-column:1;grid-row:auto;position:static}}
+    #page-launch #launch-create[data-wizard=true]>section{grid-column:auto;min-width:0;padding:0;border:0!important;border-radius:0;box-shadow:none;background:none}
+    #page-launch #launch-create[data-wizard=true]>#model-config{grid-area:model}
+    #page-launch #launch-create[data-wizard=true]>#eval-config{grid-area:eval}
+    #page-launch #launch-create[data-wizard=true] #inference-panel{margin:0;padding:0;border:0;background:none}
+    #page-launch #launch-create[data-wizard=true] #inference-panel>summary{padding:0 0 8px;font-size:14px;font-weight:650;cursor:default;border:0;list-style:none}
+    #page-launch #launch-create[data-wizard=true] #inference-panel>summary small,#page-launch #launch-create[data-wizard=true] #inference-panel>summary:before{display:none}
+    #page-launch #launch-create[data-wizard=true] #inference-panel>summary::-webkit-details-marker{display:none}
+    #page-launch #launch-create[data-wizard=true] #inference-form>.inline-heading{padding:0;margin:0 0 6px}
+    #page-launch #launch-create[data-wizard=true] #inference-host-label{display:none}
+    #page-launch #launch-create[data-wizard=true] #inference-form>.inline-heading{justify-content:flex-end}
+    #page-launch #launch-create[data-wizard=true] #launch-checkpoint-summary{display:none!important}
+    #page-launch #launch-create[data-wizard=true] #launch-policy-summary{margin:0}
+    #page-launch #launch-create[data-wizard=true][data-service-mode=reuse]:has(#model-config:not([hidden])){grid-template-areas:"head head" "model review" "eval review" "foot foot"}
+    #page-launch #launch-create[data-wizard=true] #inference-form>.inline-actions,#page-launch #launch-create[data-wizard=true] #inference-form>.launch-preview,#page-launch #launch-create[data-wizard=true] #launch-form>.launch-preview,#page-launch #launch-create[data-wizard=true] #launch-form>.launch-actions,#page-launch #launch-create[data-wizard=true] #launch-ready-state,#page-launch #launch-create[data-wizard=true] #inference-native-parameters,#page-launch #launch-create[data-wizard=true] #inference-task40-setting,#page-launch #launch-create[data-wizard=true] #inference-task40-hint{display:none!important}
+    #page-launch #launch-create[data-wizard=true][data-service-mode=new] #launch-policy-connection,#page-launch #launch-create[data-wizard=true][data-native=true] #launch-task-label{display:none!important}
+    #page-launch #launch-create[data-wizard=true] #launch-second-service-prepare{display:none!important}
+    #page-launch #launch-create[data-wizard=true] #launch-policy-connection{margin:0 0 12px;padding:0;border:0;background:none}
+    #page-launch #launch-create[data-wizard=true] #launch-policy-connection h3{margin:0 0 8px;font-size:13px}
+    #page-launch #launch-create[data-wizard=true] #eval-config>.section-head{padding:0 0 8px;border:0;background:none}
+    #page-launch #launch-create[data-wizard=true] #eval-config-title{font-size:14px;font-weight:650}
+    #page-launch #launch-create[data-wizard=true] .launch-fields{padding:6px 0 10px;gap:12px 14px}
+    #page-launch #launch-create[data-wizard=true] .launch-fields label{min-width:0}
+    #page-launch #launch-create[data-wizard=true] :is(.form-block,.save-fields){border:0;margin:0 0 8px;padding:0;background:none}
+    #page-launch #launch-create[data-wizard=true] .form-block h3{margin:8px 0 4px;font-size:13px}
+    #page-launch #launch-create[data-wizard=true] .compact-fold{margin:8px 0;padding:0;border:0;background:none;box-shadow:none}
+    #page-launch #launch-create[data-wizard=true] .compact-fold>summary{padding:6px 0;font-size:12px;border:0}
+    #page-launch #launch-create[data-wizard=true] #launch-form{padding:0}
+    #page-launch #launch-create[data-wizard=true] #launch-device-hint{font-size:11px}
+    #page-launch #launch-wizard-review{grid-area:review;position:sticky;top:12px;padding:14px;background:#f7f9fc;border:1px solid #dce3ed;border-radius:7px;min-width:0;box-shadow:none;align-self:start}
+    #page-launch #launch-wizard-review .launch-review-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 12px;padding:0;border:0;background:none}
+    #page-launch #launch-wizard-review .launch-review-head h3{font-size:13px;margin:0;padding:0;border:0}
+    #page-launch #launch-review-state{font-size:10px;color:#738195}
+    #page-launch #launch-wizard-review-body{display:block;margin:0;padding:0;border:0}
+    #page-launch #launch-wizard-review-body>.launch-review-group{display:block;margin:0;padding:0;border:0!important;border-radius:0;box-shadow:none;background:none}
+    #page-launch #launch-wizard-review-body>.launch-review-group+.launch-review-group{margin-top:14px}
+    #page-launch #launch-wizard-review .launch-review-group h4{margin:0 0 6px;padding:0;border:0;font-size:11px;color:#738195;font-weight:500}
+    #page-launch #launch-wizard-review .launch-review-group dl{margin:0;padding:0;border:0;display:grid;gap:5px}
+    #page-launch #launch-wizard-review .launch-review-group dl>div{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr);gap:8px;align-items:baseline;margin:0;padding:0;border:0!important;background:none;box-shadow:none;min-width:0}
+    #page-launch #launch-wizard-review .launch-review-group dt{font-size:11px;color:#738195;margin:0;padding:0;border:0}
+    #page-launch #launch-wizard-review .launch-review-group dd{font-size:11px;font-weight:550;line-height:1.5;color:#34465e;text-align:right;overflow-wrap:anywhere;margin:0;padding:0;border:0;min-width:0}
+    #page-launch #launch-wizard-footer{grid-area:foot;display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:8px 0 0;border:0;background:none}
+    #page-launch #launch-unified-message{flex:1;font-size:12px;color:#738195;overflow-wrap:anywhere}
+    #page-launch #launch-unified-submit{background:#eaf0f9;color:#345a89;border:1px solid #b9cbe3;border-radius:6px;padding:9px 15px;font-weight:600;white-space:nowrap}
+    #page-launch #launch-unified-submit:active{background:#285fc6;color:#fff}
+    #page-launch #launch-wizard-footer[hidden],#page-launch #launch-wizard-header[hidden],#page-launch #launch-wizard-review[hidden],#page-launch #launch-service-mode[hidden]{display:none!important}
+    @media(max-width:1150px){#page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(164px,190px)!important;padding:16px;gap:12px 14px}}
+    @media(max-width:760px){#page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"head" "eval" "review" "foot"}#page-launch #launch-create[data-wizard=true][data-service-mode=new]{grid-template-areas:"head" "model" "eval" "review" "foot"}#page-launch #launch-wizard-review{position:static}}
 </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
 </head>
@@ -856,7 +879,7 @@
             </div><div id="launch-overview-message" role="status" class="subtle"></div>
           </section>
         <div class="start-config" id="launch-create" hidden>
-          <div id="launch-wizard-header" hidden><div class="launch-wizard-heading"><h2>新建推理评估</h2><small id="launch-wizard-progress"></small></div><nav id="launch-wizard-steps" aria-label="配置步骤"><button type="button" data-launch-step="0">1　模型与任务</button><button type="button" data-launch-step="1">2　评估配置</button><button type="button" data-launch-step="2">3　推理与启动</button></nav></div>
+          <div id="launch-wizard-header" hidden><div class="launch-wizard-heading"><h2>新建推理评估</h2></div><div id="launch-service-mode" hidden><label><input type="radio" name="launch-service-mode" value="reuse" checked> 复用已有服务</label><label><input type="radio" name="launch-service-mode" value="new"> 新建推理服务</label></div></div>
           <section id="model-config" aria-label="启动推理">
             <details id="inference-panel" class="new-policy"><summary><span>推理服务配置</span><small>没有兼容服务时展开</small></summary>
               <form id="inference-form">
@@ -894,9 +917,9 @@
           <section id="eval-config" aria-label="启动评估">
             <div class="section-head"><h2 id="eval-config-title">评估配置</h2><select id="launch-kind" aria-label="运行模式"><option value="new">新建策略评估</option><option value="resume">续跑已有评估</option><optgroup label="历史开发工具（非正式评估）"><option value="restore">Task40 检查点恢复</option><option value="collect">Task40 轨迹采集 · Exp09</option><option value="forward">Task40 冻结前向 · Exp09</option></optgroup></select></div>
             <form id="launch-form">
-              <div id="launch-device-field" class="launch-fields"><label class="wide">评估设备<select id="launch-device"><option value="local">4090 · 本机双卡</option><option value="a6000">RTX 6000 Ada · 单卡 48GB</option><option value="a100" disabled>A100 · 训练 / 推理设备</option></select><small id="launch-device-hint"></small></label></div>
+              
               <div id="launch-policy-connection">
-                <h3>推理服务</h3><div id="launch-service-mode" hidden><label><input type="radio" name="launch-service-mode" value="reuse" checked> 复用已有服务</label><label><input type="radio" name="launch-service-mode" value="new"> 新建推理服务</label></div>
+                <h3>推理服务</h3>
                 <div class="launch-fields"><label class="wide">推理服务<select id="launch-service"><option value="">选择推理服务</option></select><small id="launch-policy-summary">正在检查已有服务…</small></label></div>
                 <div id="launch-second-service-field" hidden>
                   <div class="launch-fields"><label class="wide">第二路服务<select id="launch-second-service"><option value="">选择同权重的独立服务</option></select></label></div>
@@ -905,6 +928,7 @@
                 <div id="launch-checkpoint-note"></div>
                 <details id="launch-endpoint" class="compact-fold"><summary>服务详情与连接</summary><div class="policy-path" id="launch-policy-details"></div><div id="launch-checkpoint-summary" class="mode-note" hidden></div><div class="launch-fields"><label>Policy 主机<input id="launch-host" value="172.28.62.17" required></label><label>Policy 端口<input id="launch-port" type="number" min="1" max="65535" value="5556" required></label></div></details>
               </div>
+              <div id="launch-device-field" class="launch-fields"><label class="wide">评估设备<select id="launch-device"><option value="local">4090 · 本机双卡</option><option value="a6000">RTX 6000 Ada · 单卡 48GB</option><option value="a100" disabled>A100 · 训练 / 推理设备</option></select><small id="launch-device-hint"></small></label></div>
               <p id="launch-ready-state" class="mode-note" role="status" hidden></p>
               <fieldset id="launch-new">
                 <div class="form-block">
@@ -988,8 +1012,8 @@
             </form>
 
           </section>
-          <aside id="launch-wizard-review" hidden aria-label="配置概览"><h3>配置概览</h3><div id="launch-wizard-review-body"></div></aside>
-          <div id="launch-wizard-footer" hidden><button id="launch-wizard-prev" type="button">上一步</button><button id="launch-wizard-next" type="button">下一步 →</button></div>
+          <aside id="launch-wizard-review" hidden aria-label="配置概览"><div class="launch-review-head"><h3>配置概览</h3><span id="launch-review-state"></span></div><div id="launch-wizard-review-body"></div></aside>
+          <div id="launch-wizard-footer" hidden><span id="launch-unified-message" role="status"></span><button id="launch-unified-submit" type="button" class="primary-button">启动推理评估</button></div>
         </div></div></div>
     </div>
     <div class="layout" id="page-results" role="tabpanel" aria-labelledby="page-tab-results">
@@ -1186,7 +1210,7 @@
       if(needsInference){if(window.benchmarkWorkbench?.current()!=='b1k2026')$('launch-kind').value='new';updateLaunchForm();openInferencePanel();}
     }else if(page==='results')void refresh();
   }
-  let launchWizardStep=0,launchWizardMode='reuse';
+  let launchWizardStep=0,launchWizardMode='reuse',pipelineBusy=false,pipelineDraft=null,launchPipelineJobs=[],pipelineStatusError='';
   function applyLaunchView(){
     const libero=window.benchmarkWorkbench?.current()==='libero';
     if(libero&&launchView==='inference')launchView='new';
@@ -1203,52 +1227,98 @@
     if(document.body.classList.contains('workbench-embedded')&&window.parent!==window)window.parent.postMessage({type:'memoryvla-launch-view',view},location.origin);
   }
   $('launch-overview-tab').onclick=()=>{selectLaunchView('overview');void refreshLaunchJobs();void refreshAllInference();};
-  $('launch-new-tab').onclick=()=>{launchWizardStep=0;launchWizardMode='reuse';$('launch-kind').value='new';updateLaunchForm();selectLaunchView('new');$('inference-panel').open=false;};
+  $('launch-new-tab').onclick=()=>{
+    launchWizardStep=0;launchWizardMode=managedPolicies().some(j=>j.state==='ready'&&!j.task40_diagnostics)?'reuse':'new';
+    $('launch-kind').value='new';$('launch-unified-message').textContent='';pipelineDraft=null;
+    if(launchWizardMode==='new'){clearUnifiedPolicy();$('inference-task40').checked=false;$('inference-panel').open=true;void loadInferenceOptions();}
+    updateLaunchForm();selectLaunchView('new');
+  };
   $('launch-inference-tab').onclick=()=>{selectLaunchView('inference');openInferencePanel();};
   function openInferencePanel() {
-    if(launchView!=='new')selectLaunchView('inference');else{if(!inferenceTargetSecond)launchWizardMode='new';launchWizardStep=2;updateLaunchWizard();}$('inference-panel').open=true;void loadInferenceOptions();
+    if(launchView!=='new')selectLaunchView('inference');else{if(!inferenceTargetSecond)launchWizardMode='new';launchWizardStep=0;updateLaunchWizard();}$('inference-panel').open=true;void loadInferenceOptions();
   }
   function wizardEnabled(){return launchView==='new'&&window.benchmarkWorkbench?.current()!=='libero'&&$('launch-kind').value==='new';}
+  function clearUnifiedPolicy(){
+    pendingInference=null;launchServiceChoice='';$('launch-host').value='';$('launch-port').value='';$('launch-service').value='';nativeCheckpointIdentity=null;
+  }
   function updateLaunchWizard(){
     const panel=$('launch-create');if(!panel)return;
-    const enabled=wizardEnabled();
-    panel.dataset.wizard=String(enabled);panel.dataset.step=String(launchWizardStep);panel.dataset.serviceMode=launchWizardMode;
+    const enabled=wizardEnabled(),native=window.benchmarkWorkbench?.current()==='b1k2026';
+    panel.dataset.wizard=String(enabled);panel.dataset.serviceMode=launchWizardMode;panel.dataset.native=String(native);
     for(const id of ['launch-wizard-header','launch-wizard-review','launch-wizard-footer','launch-service-mode'])$(id).hidden=!enabled;
     if(!enabled)return;
-    $('launch-wizard-progress').textContent='第 '+(launchWizardStep+1)+' / 3 步';
-    $('launch-wizard-steps').querySelectorAll('[data-launch-step]').forEach(b=>{if(Number(b.dataset.launchStep)===launchWizardStep)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
-    $('launch-wizard-prev').hidden=launchWizardStep===0;$('launch-wizard-next').hidden=launchWizardStep===2;
     $('launch-service-mode').querySelectorAll('input').forEach(input=>input.checked=input.value===launchWizardMode);
-    $('model-config').hidden=launchWizardStep===1||launchWizardMode!=='new'&&!inferenceTargetSecond;
-    if((launchWizardMode==='new'||inferenceTargetSecond)&&launchWizardStep!==1&&panel._lastWizardStep!==launchWizardStep)$('inference-panel').open=true;
-    panel._lastWizardStep=launchWizardStep;
+    $('model-config').hidden=launchWizardMode!=='new'&&!inferenceTargetSecond;
+    if(launchWizardMode==='new'&&panel._lastServiceMode!=='new')$('inference-panel').open=true;
+    panel._lastServiceMode=launchWizardMode;
     const p=policyAt($('launch-host').value,$('launch-port').value),known=inferenceOptions?.checkpoints?.find(c=>c.path===$('inference-checkpoint').value);
     const val=id=>$(id)?.value,option=id=>$(id)?.selectedOptions?.[0]?.textContent||'—';
-    const weight=launchWizardMode==='new'?(known?.label||shortModel(val('inference-checkpoint'))):(p?.label||shortModel(p?.checkpoint||''));
-    const task=launchWizardMode==='new'&&window.benchmarkWorkbench?.current()==='b1k2026'?option('inference-native-task'):option('launch-task');
-    const budget=window.benchmarkWorkbench?.current()==='b1k2026'?val('launch-total-episodes')+' 回合':val('launch-repetitions')+' 轮';
-    const rows=[['模型与任务',[['权重',weight],['任务',task]]],['评估配置',[['设备',option('launch-device')],['环境',option('launch-mode')],['预算',budget],['Seed',val('launch-seed')]]],['推理服务',[['方式',launchWizardMode==='new'?'新建':'复用'],['设备',launchWizardMode==='new'?option('inference-device'):p?launchDeviceLabel(p._device):'待选择'],['GPU',launchWizardMode==='new'?val('inference-gpu')||'待选择':p?.gpu_index??'待选择'],['状态',p?.state==='ready'?'已就绪':p?.state==='loading'?'加载中':'待确认']]]];
-    const review=$('launch-wizard-review-body'),html=rows.map(([name,facts])=>'<section><h4>'+esc(name)+'</h4><dl>'+facts.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd title="'+esc(v)+'">'+esc(v)+'</dd></div>').join('')+'</dl></section>').join('');
+    const isNew=launchWizardMode==='new';
+    const weight=isNew?(known?.label||($('inference-checkpoint').value?shortModel(val('inference-checkpoint')):'待选择')):(p?.label||(p?.checkpoint?shortModel(p.checkpoint):'待选择'));
+    const task=native?(isNew?option('inference-native-task'):(p?.task_name==='make_microwave_popcorn'?'Task40':p?.task_name==='turning_on_radio'?'Task0':'待选择')):option('launch-task');
+    const budget=native?val('launch-total-episodes')+' 回合':val('launch-repetitions')+' 轮';
+    const mode=val('launch-mode'),env=({single1:1,single2:2,dual1:2,dual2:4})[mode]||1;
+    const inferenceGPU=isNew?(val('inference-gpu')===''?'待选择':launchDeviceLabel(val('inference-device'))+' · GPU '+val('inference-gpu')):(p?launchDeviceLabel(p._device)+' · GPU '+p.gpu_index:'待选择');
+    const rows=[['模型与推理',[['权重',weight],['任务',task],['方式',isNew?'新建服务':'复用服务'],['资源',inferenceGPU]]],['评估配置',[['设备',launchDeviceLabel(val('launch-device'))],['GPU',mode?.startsWith('dual')?'0、1':val('launch-gpu')||'待选择'],['环境',env+' 个'],['预算',budget],['Seed',val('launch-seed')],['录像',$('launch-video').checked?option('launch-video-steps'):'关闭']]]];
+    const review=$('launch-wizard-review-body'),html=rows.map(([name,facts])=>'<section class="launch-review-group"><h4>'+esc(name)+'</h4><dl>'+facts.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd title="'+esc(v)+'">'+esc(v)+'</dd></div>').join('')+'</dl></section>').join('');
     if(review._html!==html){review.innerHTML=html;review._html=html;}
+    $('launch-review-state').textContent=isNew?'自动启动':p?.state==='ready'?'服务就绪':'待选择';
+    $('launch-unified-submit').disabled=pipelineBusy||inferenceBusy||launchBusy||launchDeviceLoading;
+    $('launch-unified-submit').textContent=pipelineBusy?'正在提交…':'启动推理评估';
   }
-  function setLaunchWizardStep(n){
-    if(!wizardEnabled())return;
-    if(n>launchWizardStep&&launchWizardStep===0){
-      if(launchWizardMode==='reuse'&&!$('launch-service').value&&window.benchmarkWorkbench?.current()==='b1k2026'){$('launch-policy-summary').textContent='请先选择推理服务，或选择新建推理服务。';return;}
-      if(launchWizardMode==='new'&&!$('inference-checkpoint').value.trim()){$('inference-message').textContent='请选择模型权重。';return;}
-    }
-    launchWizardStep=Math.max(0,Math.min(2,n));updateLaunchWizard();
-  }
-  $('launch-wizard-prev').onclick=()=>setLaunchWizardStep(launchWizardStep-1);
-  $('launch-wizard-next').onclick=()=>setLaunchWizardStep(launchWizardStep+1);
-  $('launch-wizard-steps').querySelectorAll('[data-launch-step]').forEach(b=>b.onclick=()=>setLaunchWizardStep(Number(b.dataset.launchStep)));
   $('launch-service-mode').onchange=event=>{
-    launchWizardMode=event.target.value;embeddedPreviewKey=null;$('launch-plan').hidden=true;
-    if(launchWizardMode==='new'){pendingInference=null;launchServiceChoice='';$('launch-host').value='';$('launch-port').value='';$('launch-service').value='';nativeCheckpointIdentity=null;$('inference-panel').open=true;void loadInferenceOptions();}
-    updatePolicySummary();updateLaunchAvailability();
-    updateLaunchWizard();
+    launchWizardMode=event.target.value;embeddedPreviewKey=null;$('launch-plan').hidden=true;$('launch-unified-message').textContent='';
+    if(launchWizardMode==='new'){clearUnifiedPolicy();$('inference-task40').checked=false;$('inference-panel').open=true;void loadInferenceOptions();}
+    else {launchServiceChoice=null;renderLaunchServices(serviceSnapshot);}
+    updatePolicySummary();updateLaunchAvailability();updateLaunchWizard();
   };
   for(const id of ['launch-form','inference-form'])for(const event of ['input','change'])$(id).addEventListener(event,()=>{if(wizardEnabled())updateLaunchWizard();});
+  function collectUnifiedRequest(){
+    const benchmark=window.benchmarkWorkbench?.current()||'b1k',native=benchmark==='b1k2026';
+    const isNew=launchWizardMode==='new';
+    if(!launchDeviceReady)throw Error('评估设备尚未就绪');
+    let inference=null,draft=null;
+    if(isNew){
+      inference=collectInferenceRequest();
+      if(inference.task40_diagnostics)throw Error('专项诊断请使用独立推理入口');
+      if(!inferenceOptions?.host)throw Error('推理设备尚未就绪');
+      draft={host:inferenceOptions.host,port:inference.port};
+      if(native){
+        const known=inferenceOptions.checkpoints?.find(c=>c.path===inference.checkpoint);
+        if(!known?.checkpoint_sha256||!known?.model_role)throw Error('请选择已登记、具有 SHA256 的模型权重');
+        const taskId=({turning_on_radio:0,make_microwave_popcorn:40})[inference.task];
+        if(!known.tasks?.includes(taskId))throw Error('所选权重不支持此任务');
+        draft.policy={benchmark,state:'ready',host:draft.host,port:draft.port,checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,method:known.model_role,task_name:inference.task,language:{mode:inference.language_mode},session_isolation:inferenceOptions.session_isolation};
+        draft.identity=known.model_role==='self_trained'?{checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,tasks:known.tasks,language_mode:known.language_mode||inference.language_mode}:null;
+        draft.task=taskId;
+      }
+    }else{
+      const p=policyAt($('launch-host').value,$('launch-port').value);
+      if(!p||p.state!=='ready')throw Error('请选择已就绪的推理服务');
+    }
+    const evaluation=collectLaunchRequest(draft);
+    const payload={benchmark,device:native?'local':$('launch-device').value,inference_device:isNew?$('inference-device').value:null,inference,evaluation};
+    const signature=JSON.stringify(payload);
+    if(pipelineDraft?.signature!==signature)pipelineDraft={signature,id:'pipe_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,13)};
+    return {id:pipelineDraft.id,...payload};
+  }
+  async function submitUnifiedEvaluation(){
+    if(pipelineBusy||!wizardEnabled())return;
+    pipelineBusy=true;updateLaunchWizard();
+    const message=$('launch-unified-message');
+    try{
+      const request=collectUnifiedRequest();
+      message.textContent='正在提交统一启动任务…';
+      const response=await fetch('/api/launch/pipeline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
+      const result=await response.json();
+      if(!response.ok||!result.job?.id)throw Error(result.error||'统一提交未确认');
+      if(window.benchmarkWorkbench?.current()!==request.benchmark)return;
+      launchPipelineJobs=[result.job,...launchPipelineJobs.filter(j=>j.id!==result.job.id)];launchTreeScope=request.benchmark;launchSelectedKey='pipeline:'+result.job.id;launchDetailTab='overview';
+      selectLaunchView('overview');renderUnifiedLaunch();void refreshLaunchJobs();
+    }catch(error){message.textContent=error.message+'。如提交状态不明确，请先查看运行记录。';}
+    finally{pipelineBusy=false;updateLaunchWizard();}
+  }
+  $('launch-unified-submit').onclick=()=>void submitUnifiedEvaluation();
   function shortModel(path) {
     const parts=(path||'未知模型').split('/').filter(p=>p && p!=='checkpoints');
     return parts.at(-1)?.startsWith('step-')?parts.slice(-3).join(' / '):parts.at(-1);
@@ -1441,6 +1511,7 @@
     $('launch-submit').disabled=launchBusy||Boolean(blocked)||unavailable||!checked||(usesDevice&&(launchDeviceLoading||!launchDeviceReady));
     if(native){$('launch-ready-state').textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':nativeError||(window.workbenchBenchmarks.get('b1k2026').launch.serviceCapacity(policy)>1?'已关联共享推理服务，支持最多 4 个环境，动作历史互相独立。':'已关联旧版单环境服务；新启动的共享服务可支持 2／4 环境。');$('launch-ready-state').dataset.state=nativeError?'error':'ready';}
     $('launch-check').disabled=launchBusy||unavailable||(collect&&(launchDeviceLoading||!launchDeviceReady));
+    if(wizardEnabled())updateLaunchWizard();
     if(wizardError){$('launch-ready-state').hidden=false;$('launch-ready-state').textContent=wizardError;$('launch-ready-state').dataset.state='error';}
     $('launch-submit').textContent=wizardError?'等待推理就绪':!checked?'检查配置后启动':blocked?'推理未就绪':
       kind==='restore'?'启动检查点恢复':collect?'启动轨迹采集':forward?'启动冻结前向':kind==='resume'?'开始本次评估':'启动评估';
@@ -1618,6 +1689,7 @@
     const uses=job=>evalEndpoint(job)===endpoint||[...(job.request?.policy_endpoints||[]),...(job.parallel_environments||[]).map(e=>e.serve_spec||{})]
       .some(p=>serviceKey(p.host,p.port)===endpoint);
     for(const job of launchJobSnapshot.filter(j=>launchActiveStates.has(j.state)&&uses(j)))linked.set(job.folder||job.device+':'+job.id,job.folder||'作业 '+job.id);
+    for(const job of launchPipelineJobs.filter(j=>j.benchmark===(window.benchmarkWorkbench?.current()||'b1k')&&['queued','starting','loading','initializing'].includes(j.state))){const e=job.request?.evaluation||{};if(serviceKey(e.policy_host,e.policy_port)===endpoint||(e.policy_endpoints||[]).some(p=>serviceKey(p.host,p.port)===endpoint))linked.set('pipeline:'+job.id,'统一启动任务');}
     for(const run of runs.filter(r=>r.status==='running'&&uses(r._raw||r)))linked.set(run._folder,run._folder);
     for(const state of Object.values(serviceSnapshot))for(const process of state?.processes||[]){if(process.kind==='evaluation'&&evalEndpoint(process)===endpoint){const folder=process.run_directory?.split('/evaluation/').pop();if(folder&&linked.has(folder))continue;linked.set(folder||state.hostname+':'+process.pid,folder||'PID '+process.pid);}}
     return [...linked.values()];
@@ -1684,7 +1756,14 @@
       const j={...(r._raw||r),id:r._folder,folder:r._folder,state:r.status,version:r.version,task_id:r.task_id,result_ready:true};jobs.set(launchEvalKey(j),j);
     }
     for(const [key,j] of jobs)rows.push({key,j,kind:'eval',section:launchQueueStates.has(j.state)?'queue':launchActiveStates.has(j.state)?'active':'history'});
-    return rows.map(row=>({...row,path:launchTreePath(row.j,row.kind)}));
+    for(const pipe of launchPipelineJobs.filter(p=>p.benchmark===benchmark)){
+      const actual=pipe.evaluation_id&&jobs.get('eval:'+pipe.evaluation_id);
+      if(pipe.state==='submitted'&&actual){if(launchSelectedKey==='pipeline:'+pipe.id)launchSelectedKey='eval:'+pipe.evaluation_id;continue;}
+      const e=pipe.request?.evaluation||{},i=pipe.request?.inference||{},service=policyAt(e.policy_host,e.policy_port);
+      const j={...pipe,device:pipe.request?.device,version:e.version,task_id:e.task,checkpoint:i.checkpoint||e.checkpoint||service?.checkpoint,policy_identity:{checkpoint:i.checkpoint||e.checkpoint||service?.checkpoint,checkpoint_sha256:e.checkpoint_sha256||service?.checkpoint_sha256,training_identity:service?.serve_spec?.training_identity},policy_host:e.policy_host,policy_port:e.policy_port};
+      rows.push({key:'pipeline:'+pipe.id,j,kind:'pipeline',section:pipe.state==='queued'?'queue':['starting','loading','initializing','submitted'].includes(pipe.state)?'active':'history'});
+    }
+    return rows.map(row=>({...row,path:row.kind==='pipeline'?{...launchTreePath(row.j,'eval'),label:'推理评估 · '+String(row.j.id).slice(-6)}:launchTreePath(row.j,row.kind)}));
   }
   function renderUnifiedLaunch(){
     if(!window.workbenchBenchmarks||!$('launch-tree'))return;
@@ -1702,7 +1781,7 @@
     function rowHTML(r){
       const j=r.j,p=launchRecordProgress(j),active=r.section==='active'&&r.kind==='eval';
       const percent=p.n!=null&&p.total?Math.max(0,Math.min(100,p.n/p.total*100)):null;
-      const subtitle=r.kind==='service'?([linkedEvaluations(j.host,j.port).length+' 个运行评估',j.state==='ready'?'可用于评估':'端口 '+(j.port??'—')].join(' · ')):[j.task_id!=null?'Task '+String(j.task_id).replace(/^Task\s*/i,''):'',launchDeviceLabel(j.device),p.total!=null?(p.n??'—')+' / '+p.total+' 回合':''].filter(Boolean).join(' · ');
+      const subtitle=r.kind==='pipeline'?j.message||'统一启动':r.kind==='service'?([linkedEvaluations(j.host,j.port).length+' 个运行评估',j.state==='ready'?'可用于评估':'端口 '+(j.port??'—')].join(' · ')):[j.task_id!=null?'Task '+String(j.task_id).replace(/^Task\s*/i,''):'',launchDeviceLabel(j.device),p.total!=null?(p.n??'—')+' / '+p.total+' 回合':''].filter(Boolean).join(' · ');
       return '<button type="button" class="launch-record run-card'+(r.key===launchSelectedKey?' selected':'')+'" data-launch-key="'+esc(r.key)+'" aria-pressed="'+(r.key===launchSelectedKey)+'" title="'+esc(r.path.label)+'"><div class="run-card-top"><strong>'+esc(r.path.label)+'</strong>'+statusBadge(j.state)+'</div><div class="subtle">'+esc(subtitle)+'</div>'+(active&&percent!=null?'<div class="progress-track"><span style="width:'+percent+'%"></span></div>':'')+'</button>';
     }
     function groups(items,level,parents){
@@ -1723,10 +1802,19 @@
     target.querySelectorAll('[data-launch-key]').forEach(b=>b.onclick=()=>{launchSelectedKey=b.dataset.launchKey;launchDetailTab='overview';selectLaunchView('overview');renderUnifiedLaunch();});
     if(launchView==='overview')renderUnifiedLaunchDetail();
   }
+  function renderPipelineDetail(host,row,services){
+    const j=row.j,request=j.request||{},e=request.evaluation||{},i=request.inference||{},service=services.find(r=>r.j.host===e.policy_host&&Number(r.j.port)===Number(e.policy_port)&&(!j.service?.pid||r.j.pid===j.service.pid));
+    const state=j.state==='failed'?'未启动评估':j.state==='interrupted'?'待核对':j.state==='submitted'?'评估已提交':j.message||'等待配置检查';
+    const phase=j.state==='submitted'?'已提交':j.state==='failed'||j.state==='interrupted'?'未确认':j.state==='initializing'?'提交中':'等待推理';
+    const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.family+' / '+row.path.version+' / '+row.path.train+' / '+row.path.step)+'</div><h2>推理评估</h2></div>'+statusBadge(j.state)+'</div><div class="launch-detail-body"><section class="launch-chain"><div class="launch-chain-module"><h3>推理服务</h3><div class="launch-chain-line"><div><strong>'+esc(service?launchDeviceLabel(service.j._device)+' · GPU '+service.j.gpu_index:request.inference?launchDeviceLabel(request.inference_device)+' · GPU '+i.gpu_index:'复用已有服务')+'</strong><small>'+esc(e.policy_host+':'+e.policy_port)+'</small></div>'+(service?statusBadge(service.j.state):'')+'</div>'+(service?'<button type="button" data-pipeline-service="'+esc(service.key)+'">服务详情</button>':'')+'</div><div class="launch-chain-arrow">→</div><div class="launch-chain-module"><h3>评估作业</h3><strong>'+esc(phase)+'</strong><p class="subtle">'+esc(launchDeviceLabel(request.device)+' · '+String(e.task??'任务未记录'))+'</p></div></section><p class="launch-message '+(['failed','interrupted'].includes(j.state)?'error':'')+'">'+esc(state)+'</p>'+(j.message&&state!==j.message?'<p class="subtle">'+esc(j.message)+'</p>':'')+'<details data-pipeline-config><summary>本次提交配置</summary><pre class="log">'+esc(JSON.stringify(request,null,2))+'</pre></details></div>';
+    if(host._key!==row.key||host._rendered!==html){const open=host._key===row.key&&host.querySelector('[data-pipeline-config]')?.open;host.innerHTML=html;host._key=row.key;host._rendered=html;if(open)host.querySelector('[data-pipeline-config]').open=true;}
+    const b=host.querySelector('[data-pipeline-service]');if(b)b.onclick=()=>{launchSelectedKey=b.dataset.pipelineService;renderUnifiedLaunch();};
+  }
   function renderUnifiedLaunchDetail(){
     const host=$('launch-unified-detail'),row=launchTreeRows.find(r=>r.key===launchSelectedKey);
     if(!row){host.innerHTML='<p class="empty">'+(launchTreeRows.length?'所选记录暂不可查':'暂无推理评估记录，点击左侧新建。')+'</p>';host._rendered=null;return;}
-    const j=row.j,isService=row.kind==='service',evals=launchTreeRows.filter(r=>r.kind==='eval'),services=launchTreeRows.filter(r=>r.kind==='service');
+    const j=row.j,isService=row.kind==='service',evals=launchTreeRows.filter(r=>r.kind==='eval'||r.kind==='pipeline'),services=launchTreeRows.filter(r=>r.kind==='service');
+    if(row.kind==='pipeline'){renderPipelineDetail(host,row,services);return;}
     const linked=isService?evals.filter(r=>launchServiceMatches(r.j,j)):[row];
     const policies=isService?[row]:services.filter(r=>launchServiceMatches(j,r.j));
     const p=launchRecordProgress(j),native=j.kind==='b1k2026_websocket';
@@ -1790,7 +1878,7 @@
     $('launch-active-count').textContent=String(active.length+external.length);
     $('launch-history-count').textContent=String(launchJobSnapshot.length-active.length);
     const names={local:'4090',a100:'A100',a6000:'RTX 6000 Ada',all:'全部设备'};
-    $('launch-device-status').textContent=[...new Set([...Object.keys(launchDeviceErrors),...Object.keys(allInferenceErrors)])].map(d=>(names[d]||d)+' 部分状态不可查').join(' · ');
+    $('launch-device-status').textContent=[...new Set([...Object.keys(launchDeviceErrors),...Object.keys(allInferenceErrors)])].map(d=>(names[d]||d)+' 部分状态不可查').concat(pipelineStatusError?['统一启动状态不可查']:[]).join(' · ');
     $('all-inference-jobs').innerHTML=visible.map((job,i)=>{
       const linked=linkedEvaluations(job.host,job.port);
       return '<article class="workbench-live-row"><div class="workbench-live-head"><strong>'+esc(job.label||shortModel(job.checkpoint))+'</strong>'+statusBadge(job.state)+'</div><div class="subtle">'+esc(({local:'4090',a100:'A100',a6000:'RTX 6000 Ada'})[job._device])+' · GPU '+esc(job.gpu_index)+' · '+esc(job.host+':'+job.port)+'</div><div class="subtle" title="'+esc(linked.join('\n'))+'">'+(linked.length?'关联评估 '+linked.length+' 个':'未匹配到运行评估')+'</div><div class="workbench-live-foot">'+(job.state==='ready'?'<button type="button" data-use-live="'+i+'">用于评估</button>':'')+'<button type="button" data-status-live="'+i+'">状态与日志</button><button type="button" data-manage-live="'+i+'">管理</button></div></article>';
@@ -2161,21 +2249,21 @@
     applyLaunchView();
     updateLaunchWizard();
   }
-  function collectLaunchRequest() {
-    const wizardError=newWizardPolicyError();if(wizardError)throw Error(wizardError);
+  function collectLaunchRequest(draft=null) {
+    const wizardError=draft?'':newWizardPolicyError();if(wizardError)throw Error(wizardError);
     if(window.benchmarkWorkbench?.current()==='libero')return window.liberoWorkflow.collectEvaluation();
     if(nativeLaunch()&&$('launch-kind').value==='resume'){
       return window.workbenchBenchmarks.get('b1k2026').launch.resumeRequest(runs.find(r=>r._folder===$('launch-resume-run').value),
         {policy:selectedNativePolicy(),services:managedPolicies(),secondService:$('launch-second-service').value,additional:$('launch-resume-budget').value==='additional'?Number($('launch-resume-count').value):null});
     }
     if(nativeLaunch()){
-      return window.workbenchBenchmarks.get('b1k2026').launch.request({task:Number($('launch-task').value),
+      return window.workbenchBenchmarks.get('b1k2026').launch.request({task:draft?.task??Number($('launch-task').value),
         mode:$('launch-mode').value,gpu_index:$('launch-gpu').value,seed:$('launch-seed').value,
         notes:$('launch-tag').value,record_video:$('launch-video').checked,instance:$('launch-instance').value,
         second_instance:$('launch-instance2').value,third_instance:$('launch-instance3').value,fourth_instance:$('launch-instance4').value,
         second_service:$('launch-second-service').value,attempt:$('launch-attempt').value,
         episodes:$('launch-total-episodes').value,video_steps_per_render:$('launch-video-steps').value},
-        {policy:selectedNativePolicy(),identity:nativeCheckpointIdentity,services:managedPolicies()});
+        {policy:draft?.policy||selectedNativePolicy(),identity:draft?draft.identity:nativeCheckpointIdentity,services:draft?[]:managedPolicies()});
     }
     if($('launch-kind').value==='forward'){
       const policy=selectedCollectionPolicy();
@@ -2241,7 +2329,7 @@
     const request={version:$('launch-version').value.trim(),group:$('launch-group').value.trim(),
       task:Number($('launch-task').value),mode:$('launch-mode').value,
       preset:$('launch-preset').value,seed:$('launch-seed').value.trim(),seed_mode:$('launch-seed-mode').value,
-      policy_host:$('launch-host').value.trim(),policy_port:Number($('launch-port').value),
+      policy_host:draft?.host||$('launch-host').value.trim(),policy_port:draft?.port??Number($('launch-port').value),
       model_name:$('launch-model').value,record_video:$('launch-video').checked,
       video_steps_per_render:Number($('launch-video-steps').value),
       wait_for_gpu:$('launch-wait').checked,diagnostics:$('launch-diagnostics').checked};
@@ -2281,7 +2369,7 @@
     const original=resume?runs.find(r=>r._folder===$('launch-resume-run').value)?._raw:null;
     const adapter=window.workbenchBenchmarks.get('b1k2026').launch;
     const count=resume?(original?.environment_count||original?.request?.policy_endpoints?.length||original?.parallel_environments?.length||1):adapter.environmentCount($('launch-mode').value);
-    const dual=native&&count>1&&adapter.serviceCapacity(selectedNativePolicy())<count;
+    const dual=native&&count>1&&!(wizardEnabled()&&launchWizardMode==='new')&&adapter.serviceCapacity(selectedNativePolicy())<count;
     $('launch-second-service-field').hidden=!dual;
     $('launch-second-service').disabled=!dual;
     if(!dual)return;
@@ -2526,6 +2614,10 @@
     try{
       const benchmark=window.benchmarkWorkbench?.current();
       const launchAdapter=window.workbenchBenchmarks?.get(benchmark||'b1k').launch;
+      if(benchmark==='b1k'||benchmark==='b1k2026'){
+        try{const p=await fetch('/api/launch/pipeline?benchmark='+encodeURIComponent(benchmark),{cache:'no-store'}),data=await p.json();if(!p.ok||!Array.isArray(data.jobs))throw Error('统一启动状态不可查');if(benchmark===window.benchmarkWorkbench?.current()){launchPipelineJobs=data.jobs;pipelineStatusError='';}}
+        catch(error){if(benchmark===window.benchmarkWorkbench?.current())pipelineStatusError=error.message;}
+      }
       const response=await fetch(launchAdapter?.api||'/api/launch/jobs',{cache:'no-store'}),data=await response.json();
       if(!response.ok||data.error)throw Error(data.error||'评估记录不可查');
       if(launchAdapter?.normalize){
@@ -3408,7 +3500,7 @@
   $('collect-experiment').onchange=()=>renderCollectionPolicies();
   $('collect-policy').onchange=()=>updateCollectionPolicyDetail();
   $('launch-check').onclick=()=>void submitLaunch(false);
-  $('launch-form').onsubmit=event=>{event.preventDefault();void submitLaunch(true);};
+  $('launch-form').onsubmit=event=>{event.preventDefault();if(wizardEnabled())void submitUnifiedEvaluation();else void submitLaunch(true);};
   $('launch-form').oninput=()=>{
     embeddedPreviewKey=null;updateLaunchAvailability();$('launch-plan').hidden=true;
     if(!launchBusy){$('launch-message').textContent='';$('launch-message').className='launch-message';}
@@ -3418,6 +3510,7 @@
     pendingInference=null;launchServiceChoice='';$('launch-service').value='';
     $('launch-plan').hidden=true;updatePolicySummary();updateLaunchAvailability();
   };
+  $('inference-panel').querySelector('summary').addEventListener('click',event=>{if(wizardEnabled())event.preventDefault();});
   $('inference-panel').ontoggle=()=>{if($('inference-panel').open) void loadInferenceOptions();};
   $('inference-version').onchange=()=>{renderInferenceWeights(true);};
   $('inference-weight').onchange=()=>{
@@ -3435,7 +3528,7 @@
   };
   $('inference-reload').onclick=()=>void loadInferenceOptions(true);
   $('inference-check').onclick=()=>void submitInference(false);
-  $('inference-form').onsubmit=event=>{event.preventDefault();void submitInference(true);};
+  $('inference-form').onsubmit=event=>{event.preventDefault();if(wizardEnabled())void submitUnifiedEvaluation();else void submitInference(true);};
   $('inference-form').oninput=$('inference-form').onchange=()=>{
     inferenceDraftRevision++;
     $('inference-plan').hidden=true;
@@ -3530,7 +3623,7 @@
           $('inference-checkpoint').value=target.path;renderInferenceWeights();applyInferenceCheckpoint();
           launchWizardMode='new';launchWizardStep=0;updateLaunchWizard();$('inference-panel').open=true;
           $('launch-tag').value='V0.0 / N1.7：训练 checkpoint · '+String(target.run||'').slice(0,80)+' · RTC off';
-          $('launch-plan').hidden=true;$('launch-message').textContent='已载入训练权重。继续配置评估与推理资源，服务就绪后检查并启动评估。';
+          $('launch-plan').hidden=true;$('launch-message').textContent='已载入训练权重。补全配置后点击启动推理评估。';
           updateLaunchAvailability();
           return;
         }
