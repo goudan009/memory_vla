@@ -145,7 +145,9 @@
       const timeline=e.progress_timeline&&j.native_episode_keys?.[e.episode_index-1]?.replace(/json\/[^/]+$/,e.progress_timeline);
       e.progress_timeline_url=artifacts.find(a=>a.path===timeline)?.url;
     }
-    return resultRecord('b1k2026',j,episodes,{evaluation_mode:'native-eval',policy_identity:identity,
+    const diagnostic=j.stage_summary?.protocol==='diagnostic-stage-v1'?j.stage_summary:null;
+    return resultRecord('b1k2026',j,episodes,{evaluation_mode:diagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
+      ...(diagnostic?{_stage_summary:diagnostic,success_rate:null,successful_episodes:null,mean_q_score:null,q_score_episodes:0,mean_task_progress:null,task_progress_episodes:0}:{}),
       mean_cumulative_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.cumulative_goal_progress).filter(finite)),
       mean_final_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.final_goal_progress).filter(finite)),
       _task_progress:{label:'任务进度',description:'任务进度复用 GR00T 2025 原始累计检查项。累计目标达成率与最终目标达成率为原生目标条件统计，不与任务进度混用。'},

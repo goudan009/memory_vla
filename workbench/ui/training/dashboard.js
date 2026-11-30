@@ -1985,6 +1985,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-check').onclick = () => void submit(false);
     el('train-form').oninput = event => {
       invalidatePlan();
+      if(event.target.id==='train-observation-stride')void trainingStages?.preview();
       if(nativeMode()&&['train-native-llm','train-native-top','train-native-vision','train-native-dit','train-native-projector','train-native-vlln'].includes(event.target.id))el('train-fine-tuning').value='custom';
       if(n17Mode()&&event.target.id==='train-n17-lr-choice')el('train-lr').value=el('train-n17-lr-choice').value;
       if(n17Mode()&&event.target.id==='train-native-phase')updateN17Controls({applyReservation:true});
