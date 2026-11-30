@@ -164,15 +164,16 @@ test('native latest Loss uses the most recent recorded loss even between logging
  const timing=adapters.get('b1k2026').training.detail(d).timing;
  assert.equal(timing.elapsed_seconds,35);assert.equal(timing.eta_seconds,36);
 });
-test('N1.7 exposes backend sampled epochs and real held-out validation without fabricating legacy values',()=>{
+test('N1.7 exposes actual traversal epochs and held-out loss without sample-volume relabelling',()=>{
  const normalize=adapters.get('b1k2026').training.detail;
  const epochs=[{epoch:1,first:1,last:10,loss:.2,complete:false}];
  const validation=[{step:2000,validation_loss:.3,action_mae:.1,protocol:'n17-heldout-five-anchors-v1'}];
- const raw={configuration:{},metrics:[],epochs,validation,sampling:{label:'采样等效 Epoch',progress:.2},validation_capabilities:{available:true}};
+ const raw={configuration:{},metrics:[],epochs,validation,epoch_progress:{current:1,completed:0},validation_capabilities:{available:true}};
  const d=normalize(raw);
  assert.deepEqual(d.epochs,epochs);assert.deepEqual(d.validation,validation);
- assert.equal(d.curve_metadata.has_epochs,true);assert.equal(d.curve_metadata.include_partial_epochs,true);
- assert.equal(d.curve_metadata.epochs_label,'采样等效 Epoch');assert.equal(d.validation_scope,'fixed_heldout');
+ assert.equal(d.curve_metadata.has_epochs,true);assert.equal(d.curve_metadata.include_partial_epochs,false);
+ assert.equal(d.curve_metadata.epochs_label,'Epoch 训练统计');assert.equal(d.validation_scope,'fixed_heldout');
+ assert.equal(d.epoch_progress.completed,0);
  assert.deepEqual(normalize({}).epochs,[]);assert.deepEqual(normalize({}).validation,[]);
  assert.deepEqual(adapters.get('libero').training.detail({job:{config:{}},reports:[]}).validation,[]);
 });

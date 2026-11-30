@@ -461,6 +461,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(grad.length)renderDiagnostic('gradient_norm','train-grad-series','train-grad-series-note',false);
     const select=el('train-diagnostic-metric'),available=Object.keys(componentLabels).filter(k=>recordedDiagnostic(k).length);
     el('train-other-diagnostics').hidden=!available.length;el('train-component-count').textContent=available.length+' / 6 部件';
+    el('train-technical-diagnostics').hidden=!lr.length&&!grad.length&&!available.length;
     if(!available.includes(select.value))select.value=available[0]||'base';
     const renderComponents=()=>{
       const key=select.value,points=recordedDiagnostic(key);
@@ -1502,10 +1503,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       job?.status === 'failed' ? '训练异常退出，可查看运行日志排查。' : '可选择已保存的权重，继续进行推理评估。';
     el('train-runtime-controls').textContent = job?.can_cancel ? '管理排队 →' : job?.can_stop ? '权重 / 停止设置 →' :
       job?.status === 'failed' ? '查看运行日志 →' : '查看权重 →';
-    const metrics = [['训练步数', (job?.step ?? '—') + ' / ' + (job?.max_steps ?? '—'), '优化步'],
-      ['最新 Loss', fmt(job?.last?.loss), job?.last?.loss_step!=null?'最近记录于 step '+job.last.loss_step:'训练损失'],
-      ['实际学习率', actualTrainingLR(), '最近已记录值'],
-      ['预计剩余', detail.timing?.eta_seconds===0?'已结束':timeSpan(detail.timing?.eta_seconds), '按实际训练计时估计']];
+    const latestValidation=[...(detail.validation||[])].filter(v=>Number.isFinite(v.validation_loss)).sort((a,b)=>a.step-b.step).at(-1);
+    const epoch=detail.epoch_progress;
+    const epochValue=epoch?.current!=null?'第 '+epoch.current+' 轮':detail.epochs?.length?'第 '+detail.epochs.at(-1).epoch+' 轮':'未记录';
+    const epochHint=epoch?.completed!=null?'已完成 '+epoch.completed+' 个完整 Epoch':'按实际数据遍历统计';
+    const metrics = [['训练步数', (job?.step ?? '—') + ' / ' + (job?.max_steps ?? '—'), '优化器更新次数'],
+      ['Epoch',epochValue,epochHint],
+      ['训练 Loss', fmt(job?.last?.loss), job?.last?.loss_step!=null?'step '+job.last.loss_step+' · 日志记录值':'最近已记录的训练损失'],
+      ['验证 Loss',latestValidation?fmt(latestValidation.validation_loss):'未验证',latestValidation?'checkpoint step '+latestValidation.step:'尚无有效验证结果']];
     const runtimeValues=[['训练吞吐',job?.last?.decisions_per_second_end_to_end,job?.last?.throughput_unit||'决策 / 秒'],['峰值显存',job?.last?.peak_allocated_gib,'GiB']].filter(([,v])=>Number.isFinite(v));
     el('train-extra-runtime-metrics').innerHTML=runtimeValues.map(([label,v,unit])=>'<div><label>'+esc(label)+'</label><strong>'+esc(fmt(v))+' '+esc(unit)+'</strong></div>').join('');
     el('train-extra-runtime-metrics').hidden=!runtimeValues.length;
@@ -1527,26 +1532,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const metadata=detail.curve_metadata||{},epochs=Array.isArray(detail.epochs)?detail.epochs:[],validationRows=Array.isArray(detail.validation)?detail.validation:[];
     const hasEpoch=metadata.has_epochs!==false&&epochs.length>0,hasValidation=validationRows.length>0;
     const mode=el('train-curve-mode'),epochOption=mode.querySelector('option[value="epochs"]'),blockOption=mode.querySelector('option[value="blocks"]');
-    epochOption.disabled=!hasEpoch;epochOption.hidden=!hasEpoch;
+    epochOption.disabled=!epochs.some(e=>e.complete||metadata.include_partial_epochs);epochOption.hidden=epochOption.disabled;
     epochOption.textContent=metadata.epochs_label||'完整 Epoch 平均';
     blockOption.disabled=metadata.blocks_label===metadata.steps_label&&!!metadata.steps_label;blockOption.hidden=blockOption.disabled;
     blockOption.textContent=metadata.blocks_label||'每 50 步平均';
     if(mode.selectedOptions[0]?.disabled)mode.value='steps';
     mode.querySelector('option[value="steps"]').textContent=metadata.steps_label||'逐步 Loss';
     el('train-epoch-details').hidden=!hasEpoch&&!hasValidation&&!detail.validation_capabilities?.available;
-    el('train-epoch-count').textContent=[detail.sampling?.progress!=null?Number(detail.sampling.progress).toFixed(3)+' 等效 Epoch':hasEpoch?epochs.length+' 个 Epoch':'',hasValidation?validationRows.length+' 次验证':''].filter(Boolean).join(' · ');
+    el('train-epoch-count').textContent=[epoch?.completed!=null?'已完成 '+epoch.completed+' 轮':hasEpoch?'已记录 '+epochs.length+' 轮':'Epoch 未记录',hasValidation?validationRows.length+' 次验证':''].filter(Boolean).join(' · ');
     el('train-validation-info').hidden=!hasValidation;
-    el('train-validation-info').textContent=hasValidation?(detail.validation_scope==='internal'?'训练内验证':detail.validation_scope==='fixed_heldout'?'固定预留集 · Flow MSE / 动作 MAE':'独立验证'):'';
-    el('train-sampling-progress').hidden=!detail.sampling;
-    if(el('train-epoch-method'))el('train-epoch-method').hidden=!detail.sampling&&!detail.validation_capabilities?.available;
+    el('train-validation-info').textContent=hasValidation?(detail.validation_scope==='internal'?'独立验证集上的损失，越低越好。':detail.validation_scope==='fixed_heldout'?'固定预留集上的 Flow Matching MSE，越低越好；不是任务成功率。':'独立验证损失，越低越好。'):'';
+    el('train-validation-value').textContent=latestValidation?fmt(latestValidation.validation_loss):'未验证';
+    el('train-validation-summary').textContent=latestValidation?'对应 checkpoint step '+latestValidation.step+'；横轴为保存权重的训练步数，未验证步数不补值。':'尚无有效验证结果。验证在保存的权重上独立执行，不是每一步训练都会产生。';
+    el('train-validation-table').innerHTML=hasValidation?'<table><thead><tr><th>权重训练步数</th><th>验证 Loss</th></tr></thead><tbody>'+validationRows.map(v=>'<tr><td>'+esc(v.step)+'</td><td>'+fmt(v.validation_loss)+'</td></tr>').join('')+'</tbody></table>':'';
+    el('train-sampling-progress').hidden=!epoch;
+    if(el('train-epoch-method'))el('train-epoch-method').hidden=!epoch&&!detail.validation_capabilities?.available;
     if(el('train-fixed-validation-method'))el('train-fixed-validation-method').hidden=!detail.validation_capabilities?.available;
-    el('train-sampling-progress').textContent=detail.sampling?detail.sampling.label+'：'+fmt(detail.sampling.progress)+'；分片调度 Epoch：'+(detail.metrics?.at(-1)?.dataset_cursor?.epoch??'未记录')+'。'+detail.sampling.definition:'';
+    el('train-sampling-progress').textContent=epoch?epoch.definition+(epoch.reason?' '+epoch.reason:'')+(epoch.valid_samples!=null?' 有效训练样本 '+epoch.valid_samples+'，共 '+epoch.shards+' 个分片。':''):'';
     renderFixedValidation();
     const epochTable=el('train-epoch-table'),epochScope=JSON.stringify([dashboardBenchmark,trainingDevice,chosen.run,chosen.arm]);
     const sameEpochScope=epochTable._scope===epochScope;
     const expanded=new Map(sameEpochScope?[...epochTable.querySelectorAll('[data-validation-step]')].map(d=>[d.dataset.validationStep,d.open]):[]);
-    let epochHTML=(hasEpoch?'<h4>'+esc(metadata.epochs_label||'Epoch 统计')+'</h4><table><thead><tr><th>Epoch</th><th>训练步</th><th>平均 Loss</th></tr></thead><tbody>'+epochs.map(e=>'<tr><td>'+esc(e.epoch)+(e.complete?'':'（未完整）')+'</td><td>'+esc(e.first)+'–'+esc(e.last)+'</td><td>'+fmt(e.loss)+'</td></tr>').join('')+'</tbody></table>':'')+
-      (hasValidation?'<h4>验证记录</h4><table><thead><tr><th>Checkpoint</th><th>验证 Loss</th>'+(detail.validation_scope==='internal'?'':'<th>动作 MAE</th>')+'</tr></thead><tbody>'+validationRows.map(v=>'<tr><td>'+esc(v.step)+'</td><td>'+fmt(v.validation_loss)+'</td>'+(detail.validation_scope==='internal'?'':'<td>'+fmt(v.action_mae?.normal??v.action_mae)+'</td>')+'</tr>').join('')+'</tbody></table>':'');
+    let epochHTML=hasEpoch?'<h4>'+esc(metadata.epochs_label||'Epoch 统计')+'</h4><table><thead><tr><th>Epoch</th><th>记录覆盖步数</th><th>训练 Loss 均值</th></tr></thead><tbody>'+epochs.map(e=>'<tr><td>'+esc(e.epoch)+(e.complete?'':'（本轮未完成）')+'</td><td>'+esc(e.first)+'–'+esc(e.last)+'</td><td>'+fmt(e.loss)+'</td></tr>').join('')+'</tbody></table>':'';
     for(const v of validationRows.filter(v=>v.physical_action_error)){
       epochHTML+='<details data-validation-step="'+esc(v.step)+'"><summary>step '+esc(v.step)+' · '+esc(v.samples)+' 样本 / '+esc(v.episodes)+' Episode · 分组误差</summary><table><thead><tr><th>机构</th><th>Flow MSE</th><th>归一化动作 MAE</th><th>实际动作 MAE（各维原单位）</th></tr></thead><tbody>'+Object.entries(v.physical_action_error).map(([k,p])=>'<tr><td>'+esc(k)+'</td><td>'+fmt(v.flow_loss?.[k])+'</td><td>'+fmt(v.normalized_action_error?.[k]?.mae)+'</td><td>'+fmt(p.mae)+'</td></tr>').join('')+'</tbody></table></details>';
     }

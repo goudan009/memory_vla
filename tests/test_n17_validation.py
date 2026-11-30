@@ -2,7 +2,7 @@ import copy
 import numpy as np
 import pytest
 
-from benchmarks.b1k2026.training.metrics import sampling_epochs
+from benchmarks.b1k2026.training.metrics import traversal_epochs
 from benchmarks.b1k2026.training.validation import anchors, sample_seed, ErrorTotals
 
 
@@ -19,18 +19,25 @@ def test_action_generation_excludes_ground_truth_and_rtc_without_mutating_target
     assert inputs == original
 
 
-def test_epochs_use_global_consumed_samples_not_trainer_budget_or_prefetch():
-    rows = [dict(step=1, samples=64, loss=3, dataset_cursor={'epoch':0,'shard':90}),
-            dict(step=2, samples=128, loss=1), dict(step=3, samples=192, loss=2)]
+def test_epochs_use_all_rank_consumed_shard_boundaries_not_sample_quotient():
+    def row(step, shards, loss):
+        return dict(step=step,samples=step*1000,loss=loss,rank_metrics=[
+            dict(rank=r,dataset_cursor=dict(epoch=0,shard=s,offset=0)) for r,s in enumerate(shards)])
+    log = 'Generated 5 shards for dataset /train\nTotal steps: 101, average shard length: 20.2'
+    rows = [row(1,[1,1],3),row(2,[2,1],1),row(3,[3,2],None),row(4,[3,3],999),row(5,[3,3],2)]
     original = copy.deepcopy(rows)
-    result = sampling_epochs(rows, 128)
-    assert result['progress'] == 1.5
+    result = traversal_epochs(rows,log,2,100)
+    assert result['completed'] == 1 and result['current'] == 2
     assert result['epochs'][0]['loss'] == 2
     assert result['epochs'][0]['complete'] is True
     assert result['epochs'][1]['complete'] is False
     assert result['epochs'][1]['loss'] == 2
     assert rows == original
-    assert sampling_epochs(rows, None)['epochs'] == []
+    assert traversal_epochs(rows,'',2,100)['completed'] is None
+    assert traversal_epochs([dict(step=1,samples=999999)],log,2,100)['completed'] is None
+    assert traversal_epochs(rows[:2],log,2,100)['completed'] == 0
+    # Rank 1 entering the next pass does not finish rank 0's last shard.
+    assert traversal_epochs([row(1,[2,2],1)],log,2,100)['completed'] == 0
 
 
 def test_validation_anchors_are_valid_for_whole_modality_window_and_repeatable():

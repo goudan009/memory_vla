@@ -753,16 +753,14 @@ class V12TrainingManager:
             lines = dict(line.split(': ',1) for line in text.splitlines() if ': ' in line)
             report_data = dict(text=text,step=int(lines['Optimizer steps']) if lines.get('Optimizer steps','').isdigit() else None,
                                status=lines.get('State','unrecorded'))
-        from benchmarks.b1k2026.training.metrics import sampling_epochs
+        from benchmarks.b1k2026.training.metrics import traversal_epochs
         from benchmarks.b1k2026.training.validation_workbench import records
-        manifest_path = job / 'data_manifest.json'
-        manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
-        if not manifest and plan['request'].get('data_manifest') and Path(plan['request']['data_manifest']).is_file():
-            manifest = json.loads(Path(plan['request']['data_manifest']).read_text())
-        sampling = sampling_epochs(metrics,manifest.get('views',{}).get('train',{}).get('rows'))
+        train_log = (job / 'train.log').read_text(errors='replace') if (job / 'train.log').is_file() else ''
+        epoch_progress = traversal_epochs(metrics,train_log,len(self._gpus(plan['request'])),
+            plan['request'].get('finetune',{}).get('num_shards_per_epoch'))
         validation = records(self,plan['run_id'])
         return dict(job=state, configuration=plan, metrics=metrics, checkpoints=checkpoints,
-            sampling=sampling,epochs=sampling['epochs'],validation=validation['results'],
+            epoch_progress=epoch_progress,epochs=epoch_progress['epochs'],validation=validation['results'],
             validation_jobs=validation['jobs'],validation_log_tail=validation['log_tail'],
             validation_capabilities=dict(available=True,protocol='n17-heldout-five-anchors-v1',
                 seed=42,episodes=20,anchors_per_episode=5,minimum_free_mib=20000),

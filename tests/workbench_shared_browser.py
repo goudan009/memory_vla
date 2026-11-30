@@ -65,7 +65,7 @@ def main():
             elif route=='/api/training/jobs':data={'jobs':[train] if q.get('benchmark')==['b1k2026'] else []}
             elif route=='/api/training/detail':data={'job':train,'configuration':{'tasks':[40],'optimizer_steps':6000,'request':{}},
                 'metrics':[{'step':6000,'loss':.2}],'checkpoints':checkpoints,
-                'sampling':{'label':'采样等效 Epoch','progress':.65,'definition':'包含重复抽样，不代表唯一覆盖率。'},
+                'epoch_progress':{'current':1,'completed':0,'shards':567,'valid_samples':580495,'definition':'全部训练卡实际消费完训练集每个分片一次才完成一个 Epoch。'},
                 'epochs':[{'epoch':1,'first':1,'last':6000,'loss':.2,'steps':6000,'complete':False}],
                 'validation_capabilities':{'available':True},
                 'validation':[{'step':4000,'validation_loss':.12,'action_mae':.18,'episodes':20,'samples':100,
@@ -173,7 +173,10 @@ def main():
             assert sum(route=='/api/training/detail' for route,_ in reads)==1, 'detail and summary reads must be reused'
             browser.js("""
               $('train-epoch-details').open=true;
-              if(!$('train-epoch-count').textContent.includes('0.65')||!$('train-sampling-progress').textContent.includes('重复抽样'))throw Error('Sampled epoch semantics missing');
+              if(!$('train-epoch-count').textContent.includes('已完成 0 轮')||!$('train-sampling-progress').textContent.includes('每个分片一次'))throw Error('True epoch semantics missing');
+              if($('train-metrics').textContent.includes('等效')||!$('train-metrics').textContent.includes('训练 Loss')||!$('train-metrics').textContent.includes('验证 Loss'))throw Error('Primary metrics unclear');
+              if($('train-technical-diagnostics').open)throw Error('Diagnostics must be folded');
+              if(!$('train-validation-table').textContent.includes('0.12000')||$('train-val-series').closest('details'))throw Error('Validation loss must be primary');
               if(!$('train-epoch-table').textContent.includes('100 样本')||!$('train-epoch-table').textContent.includes('left_arm'))throw Error('Validation metrics missing');
               if($('train-fixed-validation').hidden||$('train-fixed-validation-check').disabled)throw Error('Fixed validation unavailable');
               $('train-fixed-validation-check').click();
@@ -182,7 +185,7 @@ def main():
             browser.js("$('train-fixed-validation-gpu').value='1';$('train-fixed-validation-gpu').dispatchEvent(new Event('input'));if(!$('train-fixed-validation-start').disabled)throw Error('Stale validation preview survived GPU edit');$('train-fixed-validation-check').click();")
             browser.wait("return !$('train-fixed-validation-start').disabled")
             browser.js("$('train-fixed-validation-start').click();")
-            browser.wait("return $('train-fixed-validation-status').textContent.includes('validation-fixture')")
+            browser.wait("return $('train-fixed-validation-status').textContent.includes('验证已提交')")
             validation_writes=[v for p,v in writes if p=='/api/training/validation-start']
             assert len(validation_writes)==1 and validation_writes[0]['benchmark']=='b1k2026'
             assert validation_writes[0]['gpu']==1 and validation_writes[0]['expected_checkpoint_sha256']=='fixture-hash'

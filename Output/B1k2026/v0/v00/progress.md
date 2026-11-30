@@ -274,3 +274,17 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 原自动归档已将train002真实验证写入training_report.md及证据；此次GitHub发布遇TLS握手错误，本地归档成功，既有timer后续仍会重试。当前提供checkpoint检查/启动/停止验证及结果展示，不宣称已实现保存点自动触发验证；其他历史checkpoint统一验证与v030闭环义务仍待完成，不将功能验收当作Baseline能力验收。
 
+# Plan v033 — actual traversal Epoch and clear primary Loss display (2026-11-30)
+
+> 当前动作：真实 Epoch 口径与清晰 Loss 页面已上线，CPU、共享浏览器及线上只读验收通过。
+> Agent Session：Codex / root continuation；机器：4090工作台、A100控制面；计划提交85b6a47。
+> 本次新增训练0、GPU验证0、推理端口0；未修改worker、采样器、科学配置、历史记录或checkpoint。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| epoch-boundaries | 已完成 | 核对原生单数据集调度：全部分片打乱后逐个消费再循环，并非独立有放回随机抽取。使用真实初始化日志与全rank已消费cursor核对完整遍历，预取不计；跨轮日志Loss区间不混入轮均值。v032“采样等效Epoch”展示和相关有放回描述被本节纠正，原始证据保留。历史缺少游标/日志显示未记录，不补造。 |
+| loss-display | 已完成 | 共用页面顶部仅Step、Epoch、训练Loss、验证Loss；训练与验证各自曲线，验证绑定checkpoint步数，未验证不补值；学习率/梯度/分部件Loss及Epoch明细/验证操作默认折叠。无完整轮时不提供完整Epoch均值曲线。 |
+| acceptance | 已上线并验收 | Python60passed/7环境相关skipped；Node25passed；共享Firefox三Benchmark、五屏宽、预检与请求隔离通过，全部写请求拦截。线上Firefox实际显示train004第1轮/已完成0轮、训练Loss0.047600(step6000)、验证Loss0.026741(checkpoint6000)，1440/390无溢出，诊断折叠。 |
+
+真实train004已完成6000步。日志记录567分片、580495个有效动作窗口起点；当前仍在第1个完整数据遍历内，完成0轮，不能把384000个已采样样本除以原始帧数得到的0.658当作完整Epoch。控制代码通过既有/api/training/sync发布，无HTTP或worker重启；最终live digest为0d2fd31957f46ac1ab5fefb104521d68da91b616d566ecdb3ebf17dc30f8f936，121files，2026-11-30T15:02:42。既有固定验证和闭环义务保持原状，本次未扩展实验预算，也不以Loss页面验收宣称Baseline能力合格。
+

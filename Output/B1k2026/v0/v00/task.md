@@ -1,5 +1,9 @@
 # B1K2026 / V0 / V00
 
+## Actual Epoch and clear Loss display (2026-11-30, plan v033)
+
+This supersedes the v032 sample-equivalent Epoch display. Count a complete dataset traversal only after every rank has actually consumed its assigned shards for that pass, using the native shuffled-all-shards schedule and recorded consumed cursors. Never label sample/frame quotients or Trainer budget fractions as Epoch. Missing historical evidence remains unrecorded. Show Step, actual Epoch, training Loss and checkpoint-bound validation Loss as primary metrics, with separate training/validation plots; fold diagnostics, per-group errors and validation management. Preserve scientific configuration, immutable workers, checkpoints and all prior evaluation obligations; no new training or GPU validation is authorized by this UI/statistics task.
+
 ## Epoch and fixed-validation parity (2026-11-30, plan v032)
 
 User requests the Epoch and validation functionality available in the historical2025 Workbench. Implement in the existing shared UI/API and Benchmark worker; keep train004 running from its immutable snapshot. Display truthful with-replacement sample-equivalent Epoch and actual shard schedule Epoch; do not reinterpret Trainer budget fractions as data passes. Fixed held-out validation follows the historical native five evenly spaced valid anchors per each of the20reserved episodes,seed42,unchanged training statistics, per-sample fixed noise and flow times. Record flow loss and normalized/native-inverted physical action errors by group. Preview/start from existing exact checkpoints without optimizing or modifying training data flow. Preserve all v030 evaluation obligations. Publish and accept actual results separately from CPU/browser checks,using the user's existing backend publication authorization.

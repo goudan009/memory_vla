@@ -1083,7 +1083,9 @@
     <div class="train-proto-chart train-main-chart"><div class="train-toolbar train-curve-toolbar"><h3 id="train-chart-title">训练 Loss</h3><div class="train-curve-controls"><select id="train-curve-mode" aria-label="曲线统计方式"><option value="steps">逐步 Loss</option><option value="blocks">每 50 步平均</option><option value="epochs">完整 Epoch 平均</option></select><label>平滑<input id="train-curve-smoothing" aria-label="Loss 曲线平滑强度" type="range" min="0" max="0.99" step="0.01" value="0.9"><output id="train-curve-smoothing-value" for="train-curve-smoothing">0.90</output></label><label><input id="train-curve-raw" type="checkbox" checked>显示原始线</label></div></div>
     <div id="train-curve-legend" class="train-curve-legend"><span id="train-curve-raw-key"><i class="train-curve-key raw"></i><span id="train-curve-source-label">逐步 Loss</span></span><span><i class="train-curve-key"></i><span id="train-curve-trend-label">EMA 平滑趋势</span></span><span>优化步 / Loss</span></div>
     <div class="train-chart-wrap"><svg id="train-chart" viewBox="0 0 900 300" role="img" aria-label="训练 Loss 曲线"></svg></div>
-    <div id="train-curve-readout">悬停查看数值</div></div>
+    <div id="train-curve-readout">悬停查看数值</div><p class="train-hint">训练数据上的优化损失。横轴为训练步数，越低越好；平滑只影响曲线显示，不改变记录值。</p></div>
+    <section class="train-proto-chart" id="train-validation-main"><div class="train-mini-head"><h3>验证 Loss</h3><strong id="train-validation-value">未验证</strong></div><p id="train-validation-summary" class="train-hint"></p><svg id="train-val-series" viewBox="0 0 900 220" role="img" aria-label="验证 Loss 曲线" hidden></svg><p id="train-val-series-note" class="train-hint" hidden></p><p id="train-validation-info" class="train-validation-line" hidden></p><div id="train-validation-table" class="train-table"></div></section>
+    <details id="train-technical-diagnostics" class="train-curve-fold"><summary>训练诊断 <small>学习率、梯度及分部件 Loss</small></summary><div class="train-curve-fold-body">
     <div id="train-fixed-diagnostics" class="train-fixed-diagnostics">
       <div id="train-lr-card" class="train-proto-chart train-mini-chart"><div class="train-mini-head"><h3>学习率</h3><strong id="train-lr-value">—</strong></div><svg id="train-lr-series" viewBox="0 0 440 158" role="img" aria-label="实际学习率"></svg><p id="train-lr-series-note" class="train-hint"></p></div>
       <div id="train-grad-card" class="train-proto-chart train-mini-chart"><div class="train-mini-head"><h3>梯度范数</h3><strong id="train-grad-value">—</strong></div><svg id="train-grad-series" viewBox="0 0 440 158" role="img" aria-label="梯度范数"></svg><p id="train-grad-series-note" class="train-hint"></p></div>
@@ -1097,7 +1099,8 @@
         <svg id="train-diagnostic-chart" viewBox="0 0 900 220" role="img" aria-label="分部件 Loss 曲线"></svg><p id="train-diagnostic-hint" class="train-hint"></p>
       </div>
     </details>
-    <details id="train-epoch-details" class="train-curve-fold" hidden><summary><span>Epoch 与验证记录</span><small id="train-epoch-count"></small></summary><div class="train-curve-fold-body">
+    </div></details>
+    <details id="train-epoch-details" class="train-curve-fold" hidden><summary><span>Epoch 明细与验证管理</span><small id="train-epoch-count"></small></summary><div class="train-curve-fold-body">
      <details id="train-epoch-method" class="train-epoch-method"><summary>统计说明</summary><p id="train-sampling-progress" class="train-hint" hidden></p><p id="train-fixed-validation-method" class="train-hint" hidden>固定验证：20 条预留 Episode，每条均匀取 5 个有效位置；噪声、时间步及 seed 固定。独立读取保存的权重，不改变训练数据流。</p></details>
      <div id="train-fixed-validation" hidden>
       <div class="train-validation-heading"><h4>固定验证</h4><small>20 条 Episode · 100 个样本</small></div>
@@ -1105,7 +1108,7 @@
       <div class="train-actions"><button id="train-fixed-validation-check" type="button">检查验证配置</button><button id="train-fixed-validation-start" type="button" disabled>启动固定验证</button></div>
       <p id="train-fixed-validation-status" class="train-hint" role="status"></p><div id="train-fixed-validation-jobs"></div>
      </div>
-     <div id="train-validation-info" class="train-validation-line" hidden></div><div id="train-epoch-table" class="train-table"></div><svg id="train-val-series" viewBox="0 0 900 220" role="img" aria-label="验证 Loss 曲线" hidden></svg><p id="train-val-series-note" class="train-hint" hidden></p></div></details>
+     <div id="train-epoch-table" class="train-table"></div></div></details>
 
    </div>
    <div id="train-pane-controls" role="tabpanel" aria-labelledby="train-tab-controls" hidden>

@@ -1,37 +1,56 @@
-"""Read-only progress semantics for random, with-replacement N1.7 sampling."""
+"""Whole-dataset traversal epochs from consumed native shard cursors."""
 import math
+import re
 
 
-def sampling_epochs(rows, frames):
-    result = dict(epochs=[], progress=None, frames=frames,
-        label='采样等效 Epoch',
-        definition='累计全 rank 已消费样本数 / 训练集总帧数；包含重复抽样，不代表唯一覆盖率。Loss 仅汇总原生 Trainer 已记录点，不与分组 Flow MSE 混算。')
-    if not isinstance(frames, int) or frames <= 0:
-        return result
-    groups, previous = {}, 0
+def traversal_epochs(rows, log, world_size, schedule_size):
+    result = dict(epochs=[], current=None, completed=None,
+        definition='全部训练卡实际消费完训练集每个分片一次才完成一个 Epoch；不按样本量或训练预算换算。Epoch Loss 为该轮已记录训练 Loss 均值，跨轮更新不混入均值。')
+    sizes = {int(n) for n in re.findall(r'Generated (\d+) shards for dataset ', log)}
+    lengths = {int(n) for n in re.findall(r'Total steps: (\d+), average shard length:', log)}
+    if len(sizes) != 1 or len(lengths) != 1:
+        return dict(result, reason='缺少唯一训练集的实际分片记录，无法核对完整遍历边界')
+    shards = sizes.pop()
+    if type(schedule_size) is not int or shards < world_size or schedule_size < shards:
+        return dict(result, reason='分片调度不能形成可核对的全卡完整遍历')
+    result.update(shards=shards, valid_samples=lengths.pop())
+    def positions(row):
+        ranks = row.get('rank_metrics', [row] if world_size == 1 else [])
+        if len(ranks) != world_size or {r.get('rank') for r in ranks} != set(range(world_size)):
+            return None
+        out = []
+        for rank in ranks:
+            cursor = rank.get('dataset_cursor', {})
+            if not all(type(cursor.get(k)) is int for k in ('epoch','shard','offset')):
+                return None
+            # Single-dataset native schedule shuffles all shard IDs before
+            # cycling. Global position k belongs to rank k % world_size.
+            out.append(cursor['epoch'] * (schedule_size // shards) +
+                (cursor['shard'] * world_size + rank['rank']) // shards)
+        return out
+    groups, previous, last_loss_position = {}, [0] * world_size, [0] * world_size
     for row in rows:
-        samples = row.get('samples')
-        if not isinstance(samples, int) or samples <= previous:
+        current = positions(row)
+        if current is None:
+            previous = None
             continue
-        weight = samples - previous
-        first_sample = previous
-        previous = samples
-        loss = row.get('loss')
-        # Split an optimizer update straddling a reporting boundary by sample
-        # count; all samples share that step's recorded loss estimate.
-        while weight:
-            index = first_sample // frames
-            count = min(weight, (index + 1) * frames - first_sample)
-            entry = groups.setdefault(index, dict(epoch=index+1, first=row['step'], last=row['step'],
-                steps=0, count=0, total=0.0, loss=None, complete=False))
+        completed = min(current)
+        result.update(completed=completed,current=completed+1)
+        if previous is not None and len(set(previous+current)) == 1:
+            index = current[0]
+            entry = groups.setdefault(index, dict(epoch=index+1,first=row['step'],last=row['step'],
+                steps=0,loss=None,complete=False,count=0,total=0.))
             entry.update(last=row['step'],steps=entry['steps']+1)
-            if isinstance(loss, (int,float)) and math.isfinite(loss):
-                entry['count'] += count
-                entry['total'] += loss * count
-                entry['loss'] = entry['total'] / entry['count']
-            first_sample += count
-            weight -= count
-            entry['complete'] = first_sample >= (index+1)*frames
-    result.update(epochs=[{k:v for k,v in entry.items() if k not in ('total','count')}
-                          for entry in groups.values()],progress=previous/frames if previous else None)
+            loss = row.get('loss')
+            if (isinstance(loss,(int,float)) and math.isfinite(loss)
+                    and last_loss_position is not None and len(set(last_loss_position+current)) == 1):
+                entry['count'] += 1
+                entry['total'] += loss
+                entry['loss'] = entry['total']/entry['count']
+        if isinstance(row.get('loss'),(int,float)):
+            last_loss_position = current
+        previous = current
+    for index, entry in groups.items():
+        entry['complete'] = result['completed'] is not None and index < result['completed']
+    result['epochs'] = [{k:v for k,v in entry.items() if k not in ('count','total')} for entry in groups.values()]
     return result
