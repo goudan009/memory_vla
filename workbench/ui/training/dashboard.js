@@ -139,7 +139,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-auto-recommend').checked=next==='b1k';el('train-validation-enabled').checked=next==='b1k';
     el('train-gpus').querySelectorAll('input').forEach(input=>{input.checked=false;input.disabled=false;});
     trainingDevice=jobDevices[0];jobSnapshots.clear();jobs=[];chosen=null;detail=null;options=null;lastOptionsAt=0;
-    versionOpen.clear();taskOpen.clear();returnTrainingTarget=null;trainingSource='all';
+    versionOpen.clear();taskOpen.clear();historyLimit.clear();returnTrainingTarget=null;trainingSource='all';
     el('train-device').innerHTML=jobDevices.map(d=>'<option value="'+d+'">'+esc(deviceName(d))+'</option>').join('');
     el('train-device').value=trainingDevice;
     el('train-device-label').textContent=deviceLabel();
@@ -166,7 +166,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   let logSource = 'training';
   const detailTabs = ['curve','info','controls','logs'];
   const deviceLabel = () => deviceName(trainingDevice);
-  const versionOpen = new Map(), taskOpen = new Map();
+  const versionOpen = new Map(), taskOpen = new Map(), historyLimit = new Map();
+  const HISTORY_PAGE_SIZE=6;
+  let logWrap=true;
   const jobVersion = job => job?.model_version || job?.version || (job?.name || job?.run || '').match(/^(V_\d+(?:_\d+)*)(?:_|$)/)?.[1] || '未标版本';
   const jobTask = job => job?.task ?? job?.task_id ?? (job?.run || '').match(/(?:^|_)task(\d+)(?:_|$)/)?.[1] ?? '未知';
   const jobTasks = job => (Array.isArray(job?.tasks) ? job.tasks : String(jobTask(job)).split('_')).map(String);
@@ -907,29 +909,54 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const target=el('train-jobs'),scroll=target.scrollTop;
     const rows=allTrainingRows(), all=rows.filter(({job})=>trainingSource==='all'||job.initiator===trainingSource), live=all.filter(({job})=>liveStates.has(job.status)&&!queueStates.has(job.status)),
       queued=all.filter(({job})=>queueStates.has(job.status)), history=all.filter(({job})=>!liveStates.has(job.status));
-    el('train-count').textContent=all.length+' / '+rows.length;
+    el('train-count').textContent=trainingSource==='all'?rows.length+' 条':all.length+' / '+rows.length;
     el('train-source-scope').querySelectorAll('[data-train-source]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.trainSource===trainingSource)));
     const index=new Map(all.map((row,i)=>[row,i]));
     const row=(entry,active)=>{
       const {device,job}=entry,selected=view==='detail'&&device===trainingDevice&&chosen?.run===job.run&&chosen?.arm===job.arm;
       const progress=job.max_steps>0?Math.max(0,Math.min(100,Number(job.step||0)/job.max_steps*100)):0;
       const label=(active?display().version(jobVersion(job))+' · ':'')+shortTrainingTitle(job)+' · '+methodLabel(jobMethod(job));
+      const p=job.parameter_summary||{},tags=[p.learning_rate!=null?'LR '+Number(p.learning_rate).toExponential(0):'',p.global_decisions!=null?'Batch '+p.global_decisions:''].filter(Boolean);
+      const note=String(job.notes||'').trim();
+      const summary=tags.length?tags.join(' · '):note;
       return '<button type="button" class="train-job run-card'+(selected?' selected':'')+'" aria-pressed="'+selected+'" data-job="'+index.get(entry)+'" title="'+esc(job.name||job.run)+'">'+
        '<div class="run-card-top"><strong>'+esc(label)+'</strong>'+stateBadge(job.status)+'</div>'+
        '<div class="subtle">'+esc(deviceName(device))+' · '+esc(({user:'用户',agent:'Agent'})[job.initiator]||'来源未记录')+' · '+esc(taskLabel(job))+'</div>'+
+       (!active&&summary?'<div class="train-batch-note" title="'+esc(note||summary)+'">'+esc(summary)+'</div>':'')+
        (active?'<div class="train-job-stats"><span>'+esc(job.step??'—')+' / '+esc(job.max_steps??'—')+' 步</span><span>'+Math.floor(progress)+'%</span></div><div class="progress-track"><span style="width:'+progress+'%"></span></div>':'')+'</button>';
     };
     const heading=(name,n)=>'<div class="train-list-section">'+name+'<small>'+n+'</small></div>';
     const groups=new Map();
     history.forEach(entry=>{const key=jobVersion(entry.job);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(entry);});
+    const sortedGroups=[...groups].sort(([a],[b])=>display().version(b).localeCompare(display().version(a),undefined,{numeric:true}));
+    const chosenVersion=jobVersion(currentJob());
+    const defaultOpen=groups.has(chosenVersion)?chosenVersion:sortedGroups[0]?.[0];
+    const batchNumber=job=>Number(job.formal_training_number??job.train_number);
+    const recentFirst=(a,b)=>{
+      const na=batchNumber(a.job),nb=batchNumber(b.job);
+      if(Number.isFinite(na)&&Number.isFinite(nb)&&na!==nb)return nb-na;
+      const da=Date.parse(a.job.started_at||a.job.created_at||''),db=Date.parse(b.job.started_at||b.job.created_at||'');
+      if(Number.isFinite(da)&&Number.isFinite(db)&&da!==db)return db-da;
+      return String(b.job.run||'').localeCompare(String(a.job.run||''),undefined,{numeric:true});
+    };
     target.innerHTML=heading('正在运行',live.length)+(live.map(r=>row(r,true)).join('')||'<div class="empty">暂无运行训练</div>')+
       (queued.length?heading('排队',queued.length)+queued.map(r=>row(r,true)).join(''):'')+
-      '<div class="train-list-history">'+heading('历史记录',history.length)+([...groups].sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})).map(([version,entries])=>{
-        const open=versionOpen.get(version)??entries.some(({device,job})=>device===trainingDevice&&job.run===chosen?.run&&job.arm===chosen?.arm);
-        return '<details data-train-version="'+esc(version)+'"'+(open?' open':'')+'><summary>'+esc(display().version(version))+'<small>'+entries.length+' 条</small></summary>'+
-          entries.sort((a,b)=>b.job.run.localeCompare(a.job.run,undefined,{numeric:true})).map(r=>row(r,false)).join('')+'</details>';
+      '<div class="train-list-history">'+heading('历史记录',history.length)+(sortedGroups.map(([version,entries])=>{
+        const sorted=entries.sort(recentFirst),selectedIndex=sorted.findIndex(({device,job})=>device===trainingDevice&&job.run===chosen?.run&&job.arm===chosen?.arm);
+        const open=versionOpen.get(version)??(version===defaultOpen);
+        // Never hide the selected older batch when refreshing the list.
+        const limit=Math.max(historyLimit.get(version)||HISTORY_PAGE_SIZE,selectedIndex+1);
+        const shown=Math.min(limit,sorted.length),remaining=sorted.length-shown;
+        const more=remaining?'<button type="button" class="train-history-more" data-train-more="'+esc(version)+'">显示更多（剩余 '+remaining+' 条）</button>':'';
+        const less=shown>Math.max(HISTORY_PAGE_SIZE,selectedIndex+1)?'<button type="button" class="train-history-more" data-train-less="'+esc(version)+'">收起较早批次</button>':'';
+        return '<details class="train-version-group" data-train-version="'+esc(version)+'"'+(open?' open':'')+'><summary><span>'+esc(display().version(version))+'</span><small>'+sorted.length+' 次训练</small></summary><div class="train-version-runs">'+sorted.slice(0,shown).map(r=>row(r,false)).join('')+more+less+'</div></details>';
       }).join('')||'<div class="empty">暂无历史记录</div>')+'</div>';
     target.querySelectorAll('[data-train-version]').forEach(d=>d.ontoggle=()=>{if(d.isConnected)versionOpen.set(d.dataset.trainVersion,d.open);});
+    target.querySelectorAll('[data-train-more]').forEach(b=>b.onclick=()=>{
+      const v=b.dataset.trainMore,entries=groups.get(v)||[],selectedIndex=entries.findIndex(({device,job})=>device===trainingDevice&&job.run===chosen?.run&&job.arm===chosen?.arm);
+      historyLimit.set(v,Math.max(historyLimit.get(v)||HISTORY_PAGE_SIZE,selectedIndex+1)+HISTORY_PAGE_SIZE);versionOpen.set(v,true);renderJobs();
+    });
+    target.querySelectorAll('[data-train-less]').forEach(b=>b.onclick=()=>{historyLimit.delete(b.dataset.trainLess);versionOpen.set(b.dataset.trainLess,true);renderJobs();});
     target.scrollTop=scroll;
     target.querySelectorAll('[data-job]').forEach(button=>button.onclick=async()=>{
       if(busy||jobActionBusy||switchingDevice)return;
@@ -1350,21 +1377,33 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function runLogText() {
     return (logSource === 'validation' ? detail?.validation_log_tail : detail?.log_tail) || '';
   }
+  function updateLogStatus(){
+    const log=el('train-log'),content=runLogText();
+    const following=log.scrollHeight-log.clientHeight-log.scrollTop<=24;
+    const lines=content?content.trimEnd().split(/\r?\n/).length:0;
+    el('train-log-status').textContent=content?lines.toLocaleString()+' 行 · '+(following?'跟随最新':'已暂停跟随'):'无日志记录';
+    el('train-log-latest').disabled=!content;
+  }
   function renderRunLog(jumpToEnd = false) {
-    const validation = logSource === 'validation';
-    const log = el('train-log');
-    const content = runLogText();
-    const scrollTop = log.scrollTop;
-    const follow = jumpToEnd || !log.textContent || log.scrollHeight - log.clientHeight - scrollTop <= 24;
-    let empty = validation ? '暂无验证日志。' : '暂无训练日志。';
-    if (validation && currentJob()?.validation_enabled === false) empty = '本次训练未启用独立验证。';
-    const text = content || empty;
-    if (log.textContent !== text) log.textContent = text;
-    log.scrollTop = follow ? log.scrollHeight : scrollTop;
-    log.setAttribute('aria-label', validation ? '验证日志' : '训练日志');
-    for (const source of ['training','validation'])
-      el('train-log-source-' + source).setAttribute('aria-pressed', String(source === logSource));
-    el('train-log-copy').disabled = el('train-log-latest').disabled = !content;
+    const validation=logSource==='validation',log=el('train-log'),content=runLogText(),scrollTop=log.scrollTop;
+    const follow=jumpToEnd||!log.textContent||log.scrollHeight-log.clientHeight-scrollTop<=24;
+    log.hidden=!content;el('train-log-empty').hidden=!!content;
+    if(content){
+      if(log.textContent!==content)log.textContent=content;
+      log.scrollTop=follow?log.scrollHeight:scrollTop;
+    }else{
+      log.textContent='';
+      const disabled=validation&&currentJob()?.validation_enabled===false;
+      el('train-log-empty-title').textContent=disabled?'本次训练未启用独立验证':validation?'暂无验证日志':'暂无训练日志';
+      el('train-log-empty-hint').textContent=disabled?'可在训练参数中查看验证配置':'有新的日志记录时会自动更新';
+    }
+    log.dataset.wrap=String(logWrap);
+    log.setAttribute('aria-label',validation?'验证日志':'训练日志');
+    for(const source of ['training','validation'])el('train-log-source-'+source).setAttribute('aria-pressed',String(source===logSource));
+    el('train-log-wrap').setAttribute('aria-pressed',String(logWrap));
+    el('train-log-wrap').disabled=!content;
+    el('train-log-copy').disabled=!content;
+    updateLogStatus();
   }
   function selectLogSource(source) {
     logSource = source;
@@ -1711,6 +1750,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     for (const source of ['training','validation'])
       el('train-log-source-' + source).onclick = () => selectLogSource(source);
     el('train-log-latest').onclick = () => renderRunLog(true);
+    el('train-log').onscroll=updateLogStatus;
+    el('train-log-wrap').onclick=()=>{logWrap=!logWrap;renderRunLog(false);};
     el('train-log-copy').onclick = async () => {
       const feedback = el('train-log-feedback');
       try {
