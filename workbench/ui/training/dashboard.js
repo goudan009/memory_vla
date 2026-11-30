@@ -378,24 +378,56 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function renderDiagnostic(key,svgId,noteId,wide){
     const points=recordedDiagnostic(key),svg=el(svgId),note=el(noteId);
-    if(!points.length){svg.innerHTML='';note.textContent='此指标未记录';return;}
-    const maxX=points.reduce((m,p)=>Math.max(m,p[0]),1),maxY=points.reduce((m,p)=>Math.max(m,p[1]),1e-12),W=wide?900:440,H=wide?240:140,left=60,right=W-15,top=15,bottom=H-25;
-    // Preserve observed extrema in each bucket while bounding DOM path size on long runs.
-    const bucket=Math.max(1,Math.ceil(points.length/Math.max(1,W))),plot=[];
-    for(let i=0;i<points.length;i+=bucket){let low=i,high=i;for(let k=i+1;k<Math.min(points.length,i+bucket);k++){if(points[k][1]<points[low][1])low=k;if(points[k][1]>points[high][1])high=k;}for(const k of [...new Set([i,low,high,Math.min(points.length-1,i+bucket-1)])].sort((a,b)=>a-b))plot.push(points[k]);}
-    const x=v=>left+(right-left)*v/maxX,y=v=>bottom-(bottom-top)*v/maxY;
-    svg.innerHTML=[0,.25,.5,.75,1].map(t=>'<path d="M'+left+' '+y(t*maxY)+' H'+right+'" stroke="#e4e9f0" stroke-dasharray="3 3"/>').join('')+
+    if(!points.length){svg.innerHTML='';note.textContent='未记录';return;}
+    const maxX=points.reduce((m,p)=>Math.max(m,p[0]),1),minY=points.reduce((m,p)=>Math.min(m,p[1]),Infinity),maxY=points.reduce((m,p)=>Math.max(m,p[1]),-Infinity),W=wide?900:440,H=wide?220:158,left=62,right=W-18,top=14,bottom=H-25;
+    const spread=maxY-minY,padding=Math.max(spread*.08,Math.abs(maxY)*.04,1e-12);
+    // Preserve the zero baseline for LR and norms; constant curves remain visible away from the border.
+    const low=Math.min(0,minY-padding),high=Math.max(low+1e-12,maxY+padding);
+    const bucket=Math.max(1,Math.ceil(points.length/W)),plot=[];
+    for(let i=0;i<points.length;i+=bucket){let lo=i,hi=i;for(let k=i+1;k<Math.min(points.length,i+bucket);k++){if(points[k][1]<points[lo][1])lo=k;if(points[k][1]>points[hi][1])hi=k;}for(const k of [...new Set([i,lo,hi,Math.min(points.length-1,i+bucket-1)])].sort((a,b)=>a-b))plot.push(points[k]);}
+    const x=v=>left+(right-left)*v/maxX,y=v=>bottom-(bottom-top)*(v-low)/(high-low);
+    const tick=v=>key==='learning_rate'||Math.abs(v)>0&&Math.abs(v)<.001?v.toExponential(1):Number(v.toPrecision(3)).toString();
+    const color=key==='gradient_norm'?'#8a83a9':'#6486b1';
+    svg.innerHTML=[0,.5,1].map(t=>{const v=low+(high-low)*t,yy=y(v);return '<path d="M'+left+' '+yy+' H'+right+'" stroke="#e4e9f0" stroke-dasharray="3 3"/><text x="'+(left-8)+'" y="'+(yy+4)+'" text-anchor="end" fill="#738195" font-size="10">'+esc(tick(v))+'</text>';}).join('')+
       '<path d="M'+left+' '+top+' V'+bottom+' H'+right+'" stroke="#c3cedd" fill="none"/>'+
-      '<path d="'+plot.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(2)+' '+y(p[1]).toFixed(2)).join(' ')+'" stroke="#6486b1" fill="none" stroke-width="1.8"/>'+
-      (points.length===1?'<circle cx="'+x(points[0][0])+'" cy="'+y(points[0][1])+'" r="3" fill="#6486b1"/>':'')+
-      '<text x="54" y="20" text-anchor="end" fill="#738195" font-size="10">'+esc(maxY.toExponential(2))+'</text><text x="54" y="'+bottom+'" text-anchor="end" fill="#738195" font-size="10">0</text><text x="'+right+'" y="'+(H-5)+'" text-anchor="end" fill="#738195" font-size="10">'+esc(maxX)+' 步</text>';
-    note.textContent='最近 step '+points.at(-1)[0]+'：'+(key==='learning_rate'?points.at(-1)[1].toExponential(2):fmt(points.at(-1)[1]))+' · '+points.length+' 个记录点';
+      [0,.5,1].map(t=>'<text x="'+x(maxX*t)+'" y="'+(H-7)+'" text-anchor="'+(t===0?'start':t===1?'end':'middle')+'" fill="#738195" font-size="10">'+Math.round(maxX*t)+'</text>').join('')+
+      '<path d="'+plot.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(2)+' '+y(p[1]).toFixed(2)).join(' ')+'" stroke="'+color+'" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+
+      (points.length===1?'<circle cx="'+x(points[0][0])+'" cy="'+y(points[0][1])+'" r="3" fill="'+color+'"/>':'');
+    note.textContent='Step '+points.at(-1)[0]+' · '+points.length.toLocaleString()+' 个记录点';
+    svg.onpointermove=event=>{
+      const pos=svg.createSVGPoint();pos.x=event.clientX;pos.y=event.clientY;const matrix=svg.getScreenCTM();if(!matrix)return;
+      const step=(pos.matrixTransform(matrix.inverse()).x-left)/(right-left)*maxX;
+      let a=0,b=points.length-1;while(a<b){const m=(a+b)>>1;if(points[m][0]<step)a=m+1;else b=m;}
+      if(a>0&&Math.abs(points[a-1][0]-step)<Math.abs(points[a][0]-step))a--;
+      note.textContent='Step '+points[a][0]+' · '+(key==='learning_rate'?points[a][1].toExponential(2):fmt(points[a][1]));
+    };
+    svg.onpointerleave=()=>{note.textContent='Step '+points.at(-1)[0]+' · '+points.length.toLocaleString()+' 个记录点';};
   }
+  const componentLabels={base:'底盘',torso:'升降 / 躯干',left_arm:'左臂',right_arm:'右臂',left_gripper:'左夹爪',right_gripper:'右夹爪'};
   function drawDiagnosticCurve(){
-    renderDiagnostic('learning_rate','train-lr-series','train-lr-series-note',false);
-    renderDiagnostic('gradient_norm','train-grad-series','train-grad-series-note',false);
-    el('train-diagnostic-curves').hidden=false;
-    renderDiagnostic(el('train-diagnostic-metric').value,'train-diagnostic-chart','train-diagnostic-hint',true);
+    const lr=recordedDiagnostic('learning_rate'),grad=recordedDiagnostic('gradient_norm');
+    el('train-lr-card').hidden=!lr.length;el('train-grad-card').hidden=!grad.length;
+    el('train-fixed-diagnostics').hidden=!lr.length&&!grad.length;
+    el('train-lr-value').textContent=lr.length?lr.at(-1)[1].toExponential(2):'—';
+    el('train-grad-value').textContent=grad.length?fmt(grad.at(-1)[1]):'—';
+    if(lr.length)renderDiagnostic('learning_rate','train-lr-series','train-lr-series-note',false);
+    if(grad.length)renderDiagnostic('gradient_norm','train-grad-series','train-grad-series-note',false);
+    const select=el('train-diagnostic-metric'),available=Object.keys(componentLabels).filter(k=>recordedDiagnostic(k).length);
+    el('train-other-diagnostics').hidden=!available.length;el('train-component-count').textContent=available.length+' / 6 部件';
+    if(!available.includes(select.value))select.value=available[0]||'base';
+    const renderComponents=()=>{
+      const key=select.value,points=recordedDiagnostic(key);
+      el('train-component-tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.component===key)));
+      el('train-component-title').textContent=(componentLabels[key]||'')+' Loss';
+      el('train-component-value').textContent=points.length?fmt(points.at(-1)[1]):'—';
+      renderDiagnostic(key,'train-diagnostic-chart','train-diagnostic-hint',true);
+    };
+    const tabs=el('train-component-tabs'),sig=available.join(',');
+    if(tabs.dataset.signature!==sig){
+      tabs.dataset.signature=sig;tabs.innerHTML=available.map(k=>'<button type="button" data-component="'+k+'">'+componentLabels[k]+'</button>').join('');
+      tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{select.value=b.dataset.component;renderComponents();});
+    }
+    if(available.length)renderComponents();
   }
 
   const recommendedFields = {
@@ -1212,7 +1244,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     chart.innerHTML = svg;
     const cursor = el('train-curve-cursor');
     const readout = index => '优化步 ' + points[index][0] + ' · ' + sourceLabel + ' ' + fmt(points[index][1]) +
-      (weight ? ' · EMA ' + fmt(trend[index][1]) : '') + (mode === 'steps' ? '' : ' · ' + points[index][2] + ' 步统计');
+      (weight ? ' · EMA ' + fmt(trend[index][1]) : '') + (mode !== 'steps' && Number.isFinite(points[index][2]) ? ' · ' + points[index][2] + ' 步统计' : '');
     el('train-curve-readout').textContent = readout(points.length-1) + ' · 平滑仅影响显示';
     chart.onpointermove = event => {
       const position = chart.createSVGPoint(); position.x = event.clientX; position.y = event.clientY;
@@ -1371,10 +1403,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       ['最新 Loss', fmt(job?.last?.loss), job?.last?.loss_step!=null?'最近记录于 step '+job.last.loss_step:'训练损失'],
       ['实际学习率', actualTrainingLR(), '最近已记录值'],
       ['预计剩余', detail.timing?.eta_seconds===0?'已结束':timeSpan(detail.timing?.eta_seconds), '按实际训练计时估计']];
-    el('train-extra-runtime-metrics').textContent='训练吞吐：'+fmt(job?.last?.decisions_per_second_end_to_end)+' '+(job?.last?.throughput_unit||'决策 / 秒')+' · 峰值显存：'+fmt(job?.last?.peak_allocated_gib)+' GiB';
+    const runtimeValues=[['训练吞吐',job?.last?.decisions_per_second_end_to_end,job?.last?.throughput_unit||'决策 / 秒'],['峰值显存',job?.last?.peak_allocated_gib,'GiB']].filter(([,v])=>Number.isFinite(v));
+    el('train-extra-runtime-metrics').innerHTML=runtimeValues.map(([label,v,unit])=>'<div><label>'+esc(label)+'</label><strong>'+esc(fmt(v))+' '+esc(unit)+'</strong></div>').join('');
+    el('train-extra-runtime-metrics').hidden=!runtimeValues.length;
     const pct=job?.max_steps>0?Math.max(0,Math.min(100,Number(job.step||0)/job.max_steps*100)):0;
     el('train-metrics').innerHTML = metrics.map(([label,value,hint],i) => '<div class="metric"><label>' + label + '</label><strong>' + esc(value) + '</strong><small>' + esc(hint) + '</small>'+(i===0?'<div class="progress-track"><span style="width:'+pct+'%"></span></div>':'')+'</div>').join('');
     const timing = detail.timing || {}, lastSeconds = timing.last_step_seconds ?? job?.last?.seconds;
+    el('train-runtime-details').hidden=!runtimeValues.length&&![timing.elapsed_seconds,timing.eta_seconds,timing.recent_mean_step_seconds].some(Number.isFinite);
+    el('train-runtime-summary').textContent=[Number.isFinite(timing.elapsed_seconds)?'已用 '+timeSpan(timing.elapsed_seconds):'',Number.isFinite(timing.recent_mean_step_seconds)?timing.recent_mean_step_seconds.toFixed(2)+' s/步':''].filter(Boolean).join(' · ');
+    el('train-elapsed-note').textContent=timing.scope==='recorded_training_intervals'?'日志区间计时':'优化循环计时';
     el('train-elapsed').textContent = timeSpan(timing.elapsed_seconds);
     el('train-eta').textContent = timing.eta_seconds === 0 ? '训练已结束' : timeSpan(timing.eta_seconds);
     el('train-eta-note').textContent = timing.eta_seconds === 0 ? '训练优化已结束；独立验证状态另计' :
@@ -1385,25 +1422,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-step-time-note').textContent = lastSeconds == null ? '等待计时记录' :
       (timing.scope === 'recorded_training_intervals' ? '最近记录区间平均每步 ' : '最近一步 ') +
       Number(lastSeconds).toFixed(2) + ' s' + (timing.mean_step_seconds == null ? '' : ' · 全程平均 ' + timing.mean_step_seconds.toFixed(2) + ' s');
-    const validation = job?.validation || {};
-    el('train-validation-info').textContent = detail.validation_scope==='unrecorded'?'独立验证指标未记录':job?.validation_enabled===false?'本次未启用验证':
-      (detail.validation_scope === 'internal' ? '训练内验证 · ' + detail.validation.length + ' 次记录' : '独立验证 · ' + stateName(validation.status)) +
-      (validation.checkpoint_step != null ? ' · step ' + validation.checkpoint_step : '') +
-      (validation.completed_episodes != null ? ' · ' + validation.completed_episodes + '/' + validation.total_episodes + ' 集' : '');
-    const metadata = detail.curve_metadata;
-    const epochOption = el('train-curve-mode').querySelector('option[value="epochs"]');
-    epochOption.disabled = metadata?.has_epochs === false;
-    epochOption.textContent = epochOption.disabled ? 'Epoch（本训练未记录）' : '完整 Epoch 平均';
-    if (epochOption.disabled && el('train-curve-mode').value === 'epochs') el('train-curve-mode').value = 'steps';
-    el('train-curve-mode').querySelector('option[value="steps"]').textContent = metadata?.steps_label || '逐步 Loss';
-    el('train-epoch-table').innerHTML = (metadata?.has_epochs === false ?
-      '<p class="train-hint">本训练未记录 Epoch，Loss 按实际日志记录点显示。</p>' :
-      '<table><thead><tr><th>Epoch</th><th>训练步</th><th>平均 Loss</th></tr></thead><tbody>' +
-      detail.epochs.map(e => '<tr><td>' + e.epoch + (e.complete ? '' : '（未完整）') + '</td><td>' + e.first + '–' + e.last + '</td><td>' + fmt(e.loss) + '</td></tr>').join('') +
-      '</tbody></table>') + '<table><thead><tr><th>验证 checkpoint</th><th>验证 Loss</th>' +
-      (detail.validation_scope === 'internal' ? '' : '<th>动作 MAE</th>') + '</tr></thead><tbody>' +
-      detail.validation.map(v => '<tr><td>' + v.step + '</td><td>' + fmt(v.validation_loss) + '</td>' +
-        (detail.validation_scope === 'internal' ? '' : '<td>' + fmt(v.action_mae?.normal ?? v.action_mae) + '</td>') + '</tr>').join('') + '</tbody></table>';
+    const metadata=detail.curve_metadata||{},epochs=Array.isArray(detail.epochs)?detail.epochs:[],validationRows=Array.isArray(detail.validation)?detail.validation:[];
+    const hasEpoch=metadata.has_epochs!==false&&epochs.length>0,hasValidation=validationRows.length>0;
+    const mode=el('train-curve-mode'),epochOption=mode.querySelector('option[value="epochs"]'),blockOption=mode.querySelector('option[value="blocks"]');
+    epochOption.disabled=!hasEpoch;epochOption.hidden=!hasEpoch;
+    blockOption.disabled=metadata.blocks_label===metadata.steps_label&&!!metadata.steps_label;blockOption.hidden=blockOption.disabled;
+    blockOption.textContent=metadata.blocks_label||'每 50 步平均';
+    if(mode.selectedOptions[0]?.disabled)mode.value='steps';
+    mode.querySelector('option[value="steps"]').textContent=metadata.steps_label||'逐步 Loss';
+    el('train-epoch-details').hidden=!hasEpoch&&!hasValidation;
+    el('train-epoch-count').textContent=[hasEpoch?epochs.length+' 个 Epoch':'',hasValidation?validationRows.length+' 次验证':''].filter(Boolean).join(' · ');
+    el('train-validation-info').hidden=!hasValidation;
+    el('train-validation-info').textContent=hasValidation?(detail.validation_scope==='internal'?'训练内验证':'独立验证'):'';
+    el('train-epoch-table').innerHTML=(hasEpoch?'<h4>Epoch 统计</h4><table><thead><tr><th>Epoch</th><th>训练步</th><th>平均 Loss</th></tr></thead><tbody>'+epochs.map(e=>'<tr><td>'+esc(e.epoch)+(e.complete?'':'（未完整）')+'</td><td>'+esc(e.first)+'–'+esc(e.last)+'</td><td>'+fmt(e.loss)+'</td></tr>').join('')+'</tbody></table>':'')+
+      (hasValidation?'<h4>验证记录</h4><table><thead><tr><th>Checkpoint</th><th>验证 Loss</th>'+(detail.validation_scope==='internal'?'':'<th>动作 MAE</th>')+'</tr></thead><tbody>'+validationRows.map(v=>'<tr><td>'+esc(v.step)+'</td><td>'+fmt(v.validation_loss)+'</td>'+(detail.validation_scope==='internal'?'':'<td>'+fmt(v.action_mae?.normal??v.action_mae)+'</td>')+'</tr>').join('')+'</tbody></table>':'');
+    const valPoints=recordedDiagnostic('validation');el('train-val-series').hidden=el('train-val-series-note').hidden=!valPoints.length;
+    if(valPoints.length)renderDiagnostic('validation','train-val-series','train-val-series-note',true);
     const previous = el('train-saved-checkpoint').value;
     el('train-saved-checkpoint').innerHTML = (detail.checkpoints || []).map(p => '<option value="' + esc(p.path) + '">step ' + p.step + esc(checkpointNotes.brief(trainingDevice,p.path)) + '</option>').join('') || '<option value="">暂无已保存权重</option>';
     if ([...el('train-saved-checkpoint').options].some(o => o.value === previous)) el('train-saved-checkpoint').value = previous;
