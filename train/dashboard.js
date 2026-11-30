@@ -117,7 +117,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     scopeGeneration++;
     applyFormValues(formDefaults);restoreDraft=true;
     deleteTarget=null;checkpointDeleteTarget=null;checkpointUndo=null;
-    for(const id of ['train-delete-dialog','train-checkpoint-delete-dialog'])if(el(id).open)el(id).close();
+    for(const id of ['train-delete-dialog','train-checkpoint-delete-dialog','train-checkpoint-detail-dialog'])if(el(id).open)el(id).close();
     el('train-checkpoint-undo').hidden=true;
     invalidatePlan();
   }
@@ -138,7 +138,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-auto-recommend').checked=next==='b1k';el('train-validation-enabled').checked=next==='b1k';
     el('train-gpus').querySelectorAll('input').forEach(input=>{input.checked=false;input.disabled=false;});
     trainingDevice=jobDevices[0];jobSnapshots.clear();jobs=[];chosen=null;detail=null;options=null;lastOptionsAt=0;
-    versionOpen.clear();taskOpen.clear();
+    versionOpen.clear();taskOpen.clear();returnTrainingTarget=null;
     el('train-device').innerHTML=jobDevices.map(d=>'<option value="'+d+'">'+esc(deviceName(d))+'</option>').join('');
     el('train-device').value=trainingDevice;
     el('train-device-label').textContent=deviceLabel();
@@ -157,10 +157,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     }
     selectView('overview');
   }
-  const liveStates=new Set(['training','running','submitted','initializing','starting','validating','resuming','queued','waiting_for_gpus','waiting_for_four_runs','converting','syncing']);
+  const liveStates=new Set(['training','running','submitted','initializing','starting','stopping','validating','resuming','queued','waiting_for_gpus','waiting_for_four_runs','converting','syncing']);
   const queueStates=new Set(['queued','waiting_for_gpus','waiting_for_four_runs']);
   const deviceName=d=>d==='local'?'4090':d==='a100'?'A100':'RTX 6000 Ada';
-  let setupStep = 0, checkedTrainingKey=null;
+  let setupStep = 0, checkedTrainingKey=null,returnTrainingTarget=null;
   const setupLabels = ['实验与模型','数据任务','GPU 与验证','参数与启动'];
   let deleteTarget = null;
   let checkpointDeleteTarget = null, checkpointUndo = null;
@@ -379,11 +379,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function renderDiagnostic(key,svgId,noteId,wide){
     const points=recordedDiagnostic(key),svg=el(svgId),note=el(noteId);
     if(!points.length){svg.innerHTML='';note.textContent='此指标未记录';return;}
-    const maxX=Math.max(1,...points.map(p=>p[0])),maxY=Math.max(1e-12,...points.map(p=>p[1])),W=wide?900:440,H=wide?240:140,left=60,right=W-15,top=15,bottom=H-25;
+    const maxX=points.reduce((m,p)=>Math.max(m,p[0]),1),maxY=points.reduce((m,p)=>Math.max(m,p[1]),1e-12),W=wide?900:440,H=wide?240:140,left=60,right=W-15,top=15,bottom=H-25;
+    // Preserve observed extrema in each bucket while bounding DOM path size on long runs.
+    const bucket=Math.max(1,Math.ceil(points.length/Math.max(1,W))),plot=[];
+    for(let i=0;i<points.length;i+=bucket){let low=i,high=i;for(let k=i+1;k<Math.min(points.length,i+bucket);k++){if(points[k][1]<points[low][1])low=k;if(points[k][1]>points[high][1])high=k;}for(const k of [...new Set([i,low,high,Math.min(points.length-1,i+bucket-1)])].sort((a,b)=>a-b))plot.push(points[k]);}
     const x=v=>left+(right-left)*v/maxX,y=v=>bottom-(bottom-top)*v/maxY;
     svg.innerHTML=[0,.25,.5,.75,1].map(t=>'<path d="M'+left+' '+y(t*maxY)+' H'+right+'" stroke="#e4e9f0" stroke-dasharray="3 3"/>').join('')+
       '<path d="M'+left+' '+top+' V'+bottom+' H'+right+'" stroke="#c3cedd" fill="none"/>'+
-      '<path d="'+points.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(2)+' '+y(p[1]).toFixed(2)).join(' ')+'" stroke="#6486b1" fill="none" stroke-width="1.8"/>'+
+      '<path d="'+plot.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(2)+' '+y(p[1]).toFixed(2)).join(' ')+'" stroke="#6486b1" fill="none" stroke-width="1.8"/>'+
       (points.length===1?'<circle cx="'+x(points[0][0])+'" cy="'+y(points[0][1])+'" r="3" fill="#6486b1"/>':'')+
       '<text x="54" y="20" text-anchor="end" fill="#738195" font-size="10">'+esc(maxY.toExponential(2))+'</text><text x="54" y="'+bottom+'" text-anchor="end" fill="#738195" font-size="10">0</text><text x="'+right+'" y="'+(H-5)+'" text-anchor="end" fill="#738195" font-size="10">'+esc(maxX)+' 步</text>';
     note.textContent='最近 step '+points.at(-1)[0]+'：'+(key==='learning_rate'?points.at(-1)[1].toExponential(2):fmt(points.at(-1)[1]))+' · '+points.length+' 个记录点';
@@ -634,7 +637,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-verification').textContent=verified?'当前配方已通过参数更新、保存及严格恢复检测。临时检测权重不计入正式训练。':'';
       el('train-device-hint').hidden=false;el('train-device-hint').textContent=options.reason||'按真实能力查询';
       const ready=trainingDevice==='a100'&&!!options.request_template;
-      el('train-new').disabled=!ready;el('train-new').title=ready?'N1.7 / Task40 · 已登记GPU配方与工程/正式阶段':'此设备仅查看历史工程记录';
+      el('train-new').disabled=!ready&&trainingDevice==='a100';el('train-new').title=ready?'N1.7 · 已登记 GPU 配方':trainingDevice==='a100'?'当前无可启动的 N1.7 配方':'新训练将使用 A100；本设备只查看历史记录';
       if(!ready){restoreTrainingDraft();return;}
       const p=options.request_template;
       if(!el('train-n17-template')){
@@ -860,7 +863,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-overview-list').innerHTML='<p class="empty">'+(errors.length?'部分设备不可查；请选择可用训练记录。':all.length?'请选择左侧训练记录。':'暂无训练记录，可点击「新建训练」。')+'</p>';
   }
   function shortTrainingTitle(job){
-    return display().directory(job,'train').at(-1)?.label||display().training(job)||job.run;
+    const label=display().training(job);return label!=='训练记录'?label:(display().directory(job,'train').at(-1)?.label||job.run||label);
   }
   function renderJobs() {
     const target=el('train-jobs'),scroll=target.scrollTop;
@@ -1328,13 +1331,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     renderRecordedParameters(job);
     el('train-detail-title').textContent = display().version(jobVersion(job))+' · '+shortTrainingTitle(job);
     el('train-detail-title').title = job?.name || chosen.run;
-    el('train-detail-subtitle').textContent = taskLabel(job) + ' · ' + (job?.method || (chosen.arm === 'baseline' ? 'baseline' : 'memory'));
+    el('train-detail-subtitle').textContent = (is2026()?'GR00T N1.7':'GR00T N1.6')+' '+methodLabel(jobMethod(job))+' · '+taskLabel(job);
     const tasks = jobTasks(job);
     el('train-detail-tasks').hidden = tasks.length < 2;
     el('train-detail-task-list').textContent = tasks.map(task=>'Task '+task).join(' / ');
     el('train-detail-gpu').textContent = deviceLabel()+' · GPU '+(job?.gpus??'—')+' · '+(({user:'用户',agent:'Agent'})[job?.initiator]||'来源未记录');
     el('train-detail-status').innerHTML = stateBadge(job?.status);
-    el('train-runtime-note').hidden = !job;
+    el('train-runtime-note').hidden = !job || (!job.can_cancel&&job.status!=='failed'&&job.stop_after_step==null);
     el('train-runtime-text').textContent = job?.can_cancel ?
       (job.status === 'waiting_for_gpus' ? '等待所选设备 GPU 释放；可在任务控制中取消排队。' : '已加入训练队列，可在任务控制中查看或取消。') :
       job?.can_stop ? '训练中，可设置保存后停止点；已保存权重可直接用于推理评估。' :
@@ -1346,7 +1349,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       ['实际学习率', actualTrainingLR(), '最近已记录值'],
       ['预计剩余', detail.timing?.eta_seconds===0?'已结束':timeSpan(detail.timing?.eta_seconds), '按实际训练计时估计']];
     el('train-extra-runtime-metrics').textContent='训练吞吐：'+fmt(job?.last?.decisions_per_second_end_to_end)+' '+(job?.last?.throughput_unit||'决策 / 秒')+' · 峰值显存：'+fmt(job?.last?.peak_allocated_gib)+' GiB';
-    el('train-metrics').innerHTML = metrics.map(([label,value,hint],i) => '<div class="metric' + (i === 1 ? ' primary' : '') + '"><label>' + label + '</label><strong>' + esc(value) + '</strong><small>' + hint + '</small></div>').join('');
+    const pct=job?.max_steps>0?Math.max(0,Math.min(100,Number(job.step||0)/job.max_steps*100)):0;
+    el('train-metrics').innerHTML = metrics.map(([label,value,hint],i) => '<div class="metric"><label>' + label + '</label><strong>' + esc(value) + '</strong><small>' + esc(hint) + '</small>'+(i===0?'<div class="progress-track"><span style="width:'+pct+'%"></span></div>':'')+'</div>').join('');
     const timing = detail.timing || {}, lastSeconds = timing.last_step_seconds ?? job?.last?.seconds;
     el('train-elapsed').textContent = timeSpan(timing.elapsed_seconds);
     el('train-eta').textContent = timing.eta_seconds === 0 ? '训练已结束' : timeSpan(timing.eta_seconds);
@@ -1409,16 +1413,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function updateCheckpointCapability(){
     const point=detail?.checkpoints?.find(p=>p.path===el('train-saved-checkpoint').value);
-    el('train-use-checkpoint').disabled=!checkpointEvaluable(point);
+    el('train-use-checkpoint').disabled=!!jobSnapshots.get(trainingDevice)?.error||!checkpointEvaluable(point);
   }
   function renderCheckpointTable(){
     const points=[...(detail?.checkpoints||[])].sort((a,b)=>Number(b.step)-Number(a.step));
     const selected=el('train-saved-checkpoint').value;
     el('train-checkpoint-count').textContent=points.length+' 个';
     el('train-checkpoint-table').innerHTML=points.length?'<table><thead><tr><th>Checkpoint</th><th>训练步数</th><th>状态</th><th>操作</th></tr></thead><tbody>'+
-      points.map((p,i)=>'<tr'+(p.path===selected?' class="selected"':'')+'><td>'+esc(String(p.path).split('/').filter(Boolean).pop()||p.path)+'</td><td>'+esc(p.step??'—')+'</td><td>'+(i===0?'最新':'已保存')+'</td><td><div class="train-ck-actions"><button type="button" data-ck-eval="'+i+'"'+(checkpointEvaluable(p)?'':' disabled title="缺少评估所需的完整 checkpoint 身份或任务映射"')+'>启动评估 →</button><button type="button" data-ck-detail="'+i+'">详情</button></div></td></tr>').join('')+'</tbody></table>':'<p class="empty">暂无已保存权重</p>';
+      points.map((p,i)=>'<tr'+(p.path===selected?' class="selected"':'')+'><td>'+esc(p.step!=null?'checkpoint-'+p.step:String(p.path).split('/').filter(Boolean).pop()||p.path)+'</td><td>'+esc(p.step??'—')+'</td><td>'+(i===0?'最新':'已保存')+'</td><td><div class="train-ck-actions"><button type="button" data-ck-eval="'+i+'"'+(checkpointEvaluable(p)?'':' disabled title="缺少评估所需的完整 checkpoint 身份或任务映射"')+'>启动评估 →</button><button type="button" data-ck-detail="'+i+'">详情</button></div></td></tr>').join('')+'</tbody></table>':'<p class="empty">暂无已保存权重</p>';
     const select=i=>{el('train-saved-checkpoint').value=points[i].path;updateCheckpointPath();updateJobActions();};
-    el('train-checkpoint-table').querySelectorAll('[data-ck-detail]').forEach(b=>b.onclick=()=>select(Number(b.dataset.ckDetail)));
+    el('train-checkpoint-table').querySelectorAll('[data-ck-detail]').forEach(b=>b.onclick=()=>{
+      const i=Number(b.dataset.ckDetail),p=points[i];select(i);
+      el('train-checkpoint-detail-meta').textContent=['训练步数：'+(p.step??'未记录'),'权重路径：'+p.path,'SHA256：'+(p.sha||'未记录'),'任务：'+(Array.isArray(p.tasks)?p.tasks.join(', '):'未记录'),'语言模式：'+(p.language_mode||'未记录')].join('\n');
+      el('train-checkpoint-detail-dialog').showModal();
+    });
     el('train-checkpoint-table').querySelectorAll('[data-ck-eval]').forEach(b=>b.onclick=()=>{select(Number(b.dataset.ckEval));el('train-use-checkpoint').click();});
   }
   window.addEventListener('checkpoint-notes-updated',()=>{
@@ -1470,7 +1478,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if (view === 'new' && Date.now() - lastOptionsAt > 30000 && !result?.error) await loadOptions();
       renderJobs();
       if (view === 'detail' && !result?.error) await loadDetail();
-      else if(result?.error&&view==='detail')message(deviceLabel()+' 不可查；当前详情为上次记录。',true);
+      else if(result?.error&&view==='detail'){el('train-header-actions').hidden=true;el('train-use-checkpoint').disabled=true;el('train-checkpoint-table').querySelectorAll('[data-ck-eval]').forEach(b=>b.disabled=true);message(deviceLabel()+' 不可查；当前详情为上次记录。',true);}
     } catch (error) { reportError(error); }
     finally { refreshing = false; }
   }
@@ -1517,8 +1525,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       } catch(error) { reportError(error); }
     };
     el('train-overview-tab').onclick=()=>{selectView('overview');void refresh();};
-    el('train-new').onclick = () => {if(is2026()&&!options?.request_template)return;selectView('new');if(!options)void loadOptions().catch(reportError);};
-    el('train-return-detail').onclick=()=>{if(chosen&&currentJob()){showDetailLoading();selectView('detail');selectDetailTab('curve');void loadDetail().catch(reportError);}else{selectView('overview');void refresh();}};
+    el('train-new').onclick = async () => {
+      if(busy||jobActionBusy||switchingDevice)return;
+      if(view==='detail'&&chosen)returnTrainingTarget={device:trainingDevice,run:chosen.run,arm:chosen.arm};
+      if(is2026()&&trainingDevice!=='a100'){el('train-device').value='a100';await el('train-device').onchange();}
+      if(!options)try{await loadOptions();}catch(error){reportError(error);return;}
+      if(is2026()&&!options?.request_template){message('当前设备未登记可启动的训练配方。',true);return;}
+      selectView('new');showSetupStep(0);
+    };
+    el('train-return-detail').onclick=async()=>{
+      const target=returnTrainingTarget;returnTrainingTarget=null;
+      if(target){try{await window.trainingDashboard.selectRun(target);return;}catch(error){reportError(error);}}
+      if(chosen&&currentJob()){showDetailLoading();selectView('detail');selectDetailTab('curve');void loadDetail().catch(reportError);}else{selectView('overview');void refresh();}
+    };
+    el('train-checkpoint-detail-close').onclick=()=>el('train-checkpoint-detail-dialog').close();
     el('train-records-toggle').onclick = event => {
       const toggle = event.currentTarget;
       const expanded = toggle.getAttribute('aria-expanded') !== 'true';
@@ -1715,6 +1735,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       }
     };
     el('train-use-checkpoint').onclick = async () => {
+      if(jobSnapshots.get(trainingDevice)?.error)return message('当前设备不可查，不能发起评估。',true);
       const path = el('train-saved-checkpoint').value, source = currentJob()?.source;
       if (!path) return;
       if(isLibero()){await window.liberoWorkflow.useCheckpoint(path);return;}

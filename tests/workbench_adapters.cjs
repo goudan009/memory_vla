@@ -234,3 +234,13 @@ test('LIBERO pending evaluations remain visible, debug success never becomes a f
  assert.equal(r._episodes[0]._annotation_key,'task:0:trial:1:initial:3');
  assert.match(r._video_urls['one.mp4'],/^\/api\/benchmarks\/video\?/);
 });
+
+test('N1.7 training diagnostics expose measured optimizer LR, global gradient and masked component loss without fabricated points',()=>{
+ const detail=adapters.get('b1k2026').training.detail({job:{state:'running',step:3},configuration:{optimizer_steps:5},metrics:[{step:1,loss:.2,lr_used:0,lr:.01,global_gradient_norm:2,flow_loss:{base:.3,left_arm:0}},{step:2,loss:.1,lr:.02,gradient_norms:{weight:3}},{step:3,loss:.08,lr_used:.02,lr:.015,global_gradient_norm:0,flow_loss:{base:.1}}]});
+ assert.deepEqual(detail.diagnostic_series.learning_rate,[[1,0],[3,.02]]);
+ assert.deepEqual(detail.diagnostic_series.gradient_norm,[[1,2],[3,0]]);
+ assert.deepEqual(detail.diagnostic_series.base,[[1,.3],[3,.1]]);
+ assert.deepEqual(detail.diagnostic_series.left_arm,[[1,0]]);
+ assert.deepEqual(detail.diagnostic_series.right_arm,[]);
+ assert.deepEqual(detail.validation,[]);
+});
