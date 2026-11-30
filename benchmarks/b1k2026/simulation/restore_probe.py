@@ -43,6 +43,9 @@ def worker(spec, output, native_mode):
         gm.HEADLESS = True
         gm.USE_GPU_DYNAMICS = False  # same pinned native evaluator setting
         gm.ENABLE_TRANSITION_RULES = True
+        if native_mode == 'native_stage_certification':
+            from benchmarks.b1k2026.simulation.stage_certify import run_certification
+            return run_certification(spec, output, write)
         row = spec['requests']['requests'][0]
         with h5py.File(row['raw_path'], 'r') as h5:
             config = json.loads(h5['data'].attrs['config'])
@@ -134,7 +137,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild'))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification'))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -186,7 +189,7 @@ def main():
                    '--spec', str(args.spec), '--output', str(target), '--worker', '--native-mode', mode]
         native = subprocess.Popen(command, env=env, cwd=ROOT)
         try:
-            code = native.wait(timeout=900 + spec['max_actions']//2)
+            code = native.wait(timeout=(7200 if mode=='native_stage_certification' else 900 + spec['max_actions']//2))
         except subprocess.TimeoutExpired:
             native.terminate()
             try:
@@ -199,8 +202,11 @@ def main():
         aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
             outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
         aggregate.setdefault('native_returncodes', {})[mode] = code
+        if mode=='native_stage_certification' and code==0 and child.get('passed') is True:
+            aggregate.update(passed=True,scene_protocol=child['scene_protocol'],
+                bundle_sha256=child['bundle_sha256'],certified_stage_ids=child['certified_stage_ids'])
         write(args.output, aggregate)
-    return 130 if stopping else 1
+    return 130 if stopping else 0 if aggregate['passed'] else 1
 
 
 if __name__ == '__main__':

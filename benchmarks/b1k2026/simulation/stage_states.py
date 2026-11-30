@@ -160,7 +160,8 @@ class NativeStateStore:
 
 
 def certify_replay_state(store, entry, *, actions, start, end, step, goal,
-                         propagation_steps, roundtrip_atol, stability_atol):
+                         propagation_steps, roundtrip_atol, stability_atol,
+                         precondition=None, hold_steps=1):
     """Actual action replay, without any per-frame state restoration/teleportation.
 
     step executes one control action in the caller's existing native env. goal
@@ -177,20 +178,27 @@ def certify_replay_state(store, entry, *, actions, start, end, step, goal,
         raise InvalidStageState('replay actions/interval differ from snapshot source')
     proof = store.probe_restore(entry, propagation_steps=propagation_steps,
         roundtrip_atol=roundtrip_atol, stability_atol=stability_atol)
+    if type(hold_steps) is not int or hold_steps<1:
+        raise ValueError('positive goal stability ticks required')
+    proof['initial_precondition_true'] = True if precondition is None else bool(precondition())
     proof['initial_goal_false'] = not goal()
+    proof['hold_steps'] = hold_steps
     proof['remainder_success'] = False
     proof['replayed_actions'] = 0
-    if proof['roundtrip']['passed'] and proof['stability']['passed'] and proof['initial_goal_false']:
+    if (proof['roundtrip']['passed'] and proof['stability']['passed'] and proof['initial_goal_false']
+            and proof['initial_precondition_true']):
+        stable = 0
         for index in range(start, end):
             terminated = step(actions[index])
             proof['replayed_actions'] += 1
-            if goal():
+            stable = stable + 1 if goal() else 0
+            if stable >= hold_steps:
                 proof['remainder_success'] = True
                 break
             if terminated:
                 break
     valid = (proof['roundtrip']['passed'] and proof['stability']['passed']
-             and proof['initial_goal_false'] and proof['remainder_success'])
+             and proof['initial_precondition_true'] and proof['initial_goal_false'] and proof['remainder_success'])
     return dict(entry, restore_verified=valid, verification=proof)
 
 

@@ -9,10 +9,15 @@ from benchmarks.b1k2026.data.manifest import digest
 
 KIND = 'b1k2026_stage_restore'
 MODES = ('legacy_initial_state', 'native_scene_action_rebuild')
+CERTIFY_MODE = 'native_stage_certification'
 SOURCES = [
     'benchmarks/b1k2026/simulation/restore_workbench.py',
     'benchmarks/b1k2026/simulation/restore_probe.py',
     'benchmarks/b1k2026/simulation/semantic_trace.py',
+    'benchmarks/b1k2026/simulation/stage_scene.py',
+    'benchmarks/b1k2026/simulation/stage_states.py',
+    'benchmarks/b1k2026/simulation/stage_certify.py',
+    'benchmarks/b1k2026/evaluation/stage_runner.py',
     'benchmarks/b1k2026/evaluation/task40_predicates.py',
     'benchmarks/b1k2026/simulation/environment.py',
     'benchmarks/b1k2026/evaluation/snapshot_requests.py',
@@ -25,12 +30,12 @@ SOURCES = [
 
 def prepare(manager, request):
     from workbench.jobs.benchmarks import local_gpus
-    if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode'}:
+    if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification'}:
         raise ValueError('unsupported stage restoration preflight fields')
     if request.get('episode') != 8180:
         raise ValueError('this engineering preflight is pinned to held-out episode 8180')
     mode = request.get('mode', 'both')
-    if mode not in ('both', *MODES):
+    if mode not in ('both', *MODES, CERTIFY_MODE):
         raise ValueError('unknown native restore mode')
     limit = request.get('max_actions', 1)
     if type(limit) is not int or not 1 <= limit <= 3322:
@@ -44,6 +49,13 @@ def prepare(manager, request):
     registry_path = manager.root / 'outputs/b1k2026_stage_registry/task040.json'
     raw = requests(json.loads(registry_path.read_text()), [8180])
     row = raw['requests'][0]
+    if mode == CERTIFY_MODE:
+        from .stage_certify import validate_settings
+        settings = validate_settings(request.get('certification'))
+        if limit != row['source_action_length']:
+            raise ValueError('certification requires full recorded action budget')
+    elif 'certification' in request:
+        raise ValueError('calibration only belongs to native stage certification')
     if digest(row['raw_path']) != row['raw_sha256']:
         raise ValueError('held-out raw HDF5 digest changed')
     native = B1K2026EvaluationMixin._v12_config()
@@ -62,6 +74,8 @@ def prepare(manager, request):
                 python=str(native['behavior_python']), gpu=gpu, max_actions=limit,
                 modes=list(MODES) if mode == 'both' else [mode],
                 source_sha256={name: digest(manager.root/name) for name in SOURCES})
+    if mode == CERTIFY_MODE:
+        spec['certification'] = settings
     argv = ['python3', '-m', 'benchmarks.b1k2026.simulation.restore_probe',
             '--spec', '{run}/restore-spec.json', '--output', '{run}/restore.json']
     return dict(config=dict(kind=KIND, benchmark='b1k2026', gpu=gpu,
