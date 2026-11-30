@@ -362,3 +362,23 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 通过既有/api/training/sync发布，live digest80741475e14882835154427d1af85e9cc5ce94cb216013d051d7c9f5fb01dea7，122files，2026-11-30T15:12:23。浏览器冷加载还包含作业/配置等初始化，4.296秒不等同于2.3–2.4秒单详情接口时延，不承诺跨网络固定耗时。测试临时CPU/browser目录由测试生命周期自行回收，无正式数据或checkpoint删除。
 
+# Plan v047 — 2026-12-01 authorized overnight Task40 diagnosis
+
+> Agent Session：Codex /root；控制端4090，训练及共享推理A100，仿真4090。
+> 当前动作：Train005正式单卡与Train007正式双卡worker均实跑，optimizer step推进；两组6000步闭环实跑。
+> 完成量以 workflow/night-20261201/state.json、trainNNN.json 及 night-20261201-report.md 的最新巡检为准，以下为启动阶段记录。
+> 身份：B1K-2026 / V0.0，run005与run007沿用已有正式训练预约，无test/experiment编号；两项预算各6000步，完整保存2000/4000/6000。
+
+| 计划阶段 | 状态 | 实际证据 |
+| --- | --- | --- |
+| resource-audit | 已完成 | 核对main、Train005至Train020的全部预约/历史预检和真实GPU。A100 GPU3由其他robotwin作业占用，保留；本次GPU1用于Stride8，GPU0/2用于末技能及兼容共享推理。UUID、实时显存和磁盘见巡检resources.json；不停止既有阶段物理认证。 |
+| stride8-training | 正式训练实跑 | Train005/preflight007按原6000步cosine调度完成50→60严格恢复。原单卡正式门禁错误已用最小修复b171e19修正，未改变模型或训练采样；70passed/1skipped。正式run=b1k2026__v0__v00__train005，经原持久队列自动启动，PID2313015；01:20已244步，实际分片0→1及后续切换、有限梯度、七模块非零参数变化均已核实。 |
+| last-skill-training | 正式训练实跑 | 旧preflight001与当前源码指纹不完全匹配，保留并执行必要preflight002；2→4步双rank严格恢复，最终checkpoint SHA35d9e470505c84aec26ef32d9148b196f6078383c3e23e32997c5fb6aed6a623。阶段验证job20261201-011216-41ffbd14完成100样本，FM1.06367291；仅为工程验收。正式同配方2×8×4=64、末技能continuous、原完整语言及动作，正式6000步。首次提交因其他会话official_stage_store.py修改尚未同步明确被拒，确认jobs及绑定回执后通过原sync重新预览并仅重试一次。正式queue PID2344497、torchrun2345498、ranks2345591/2345592，已核实真实step8且继续推进；请求与submitted绑定回执保留。 |
+| fixed-validation | 既有10个checkpoint全部完成 | 新增6个缺失验证并复用已有结果；Train001/002/004各2000/4000/6000及Train003有效2000，每个100样本。全部样本SHA cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e，噪声/时间SHA f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4，统计量SHA88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab。完整物理MAE/MSE与归一化指标已保存。新训练保存点由定时客户端调用原验证preview/start；阶段结果独立。 |
+| full-task-evaluation | 两组实跑；既有有效回合复用 | Train001/6000原job56ac5af61a60有效10回合、成功0，复用不重跑。新增Train002/6000 job9b74a2809c8f、Train004/6000 jobaa3048f2f69f；各实例0/1与相同seed顺序、10回合预算，TE开/RTC关、原动作窗口及1.5倍超时，录像保留。共享服务8062/PID2295941、8064/PID2310512；仿真已连接，尚无完成回合时不报告成功率。新Stride8保存点在固定验证完成且当前闭环释放后按原接口评估；不派发未认证阶段模型闭环。 |
+| night-report | 持续更新 | night-20261201-report.md为统一报告，workflow/night-20261201/trainNNN.json保存逐1000步分组Flow、吞吐/显存/等待、真实Epoch与样本等效Epoch、验证原值和hash。历史缺失值保留null，不把预检算正式训练或把Loss下降算操作成功。 |
+
+沿用 scripts/v21_overnight.py 的一次性WorkBench客户端及systemd巡检模式，新增仅限本次任务的 scripts/b1k2026_night_20261201.py；GPU进程仍全部由工作台创建和管理，不新建训练框架或私人GPU队列。用户级timer memory-vla-b1k2026-night-20261201.timer每120秒触发、Linger=yes，退出Agent不影响训练或后续固定验证。每次查询真实UUID/游标/梯度/参数更新及磁盘；提交前preview，发送前落盘，模糊回执不盲重发；仅关闭本任务身份匹配且无消费者的推理服务。工作台原归档timer继续生成每run报告。31项队列及巡检CPU测试通过，不启动额外GPU性能测试。
+
+仍运行的训练不在清晨截断、不缩短scheduler。所有其他活动任务、冻结源码及正式权重保留；新主线仍为v047，无新方法版本、Git分支或worktree。
+

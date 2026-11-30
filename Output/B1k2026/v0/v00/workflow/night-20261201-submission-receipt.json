@@ -1,0 +1,205 @@
+{
+  "plan": "v047",
+  "benchmark": "b1k2026",
+  "model_version": "V0.0",
+  "date": "2026-12-01",
+  "training_bindings": [
+    {
+      "run_id": "b1k2026__v0__v00__train005",
+      "version": "v047",
+      "node": "stride8-training",
+      "experiment": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00",
+      "notes": "Task40 Stride8采样覆盖对照",
+      "recorded_at": 1796058071.149281,
+      "device": "a100",
+      "status": "submitted",
+      "receipt": {
+        "job_id": "b1k2026__v0__v00__train005",
+        "run_id": "b1k2026__v0__v00__train005",
+        "state": "queued",
+        "pid": 2283877,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005",
+        "notes": "Task40 Stride8采样覆盖对照"
+      }
+    },
+    {
+      "run_id": "b1k2026__v0__v00__train007",
+      "version": "v047",
+      "node": "last-skill-training",
+      "experiment": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00",
+      "notes": "Task40末技能专项操作能力对照",
+      "recorded_at": 1796059202.6766694,
+      "device": "a100",
+      "status": "submitted",
+      "receipt": {
+        "job_id": "b1k2026__v0__v00__train007",
+        "run_id": "b1k2026__v0__v00__train007",
+        "state": "queued",
+        "pid": 2344497,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
+        "notes": "Task40末技能专项操作能力对照"
+      },
+      "reconciled_submissions": [
+        {
+          "run_id": "b1k2026__v0__v00__train007",
+          "version": "v047",
+          "node": "last-skill-training",
+          "experiment": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00",
+          "notes": "Task40末技能专项操作能力对照",
+          "recorded_at": 1796058980.6947877,
+          "device": "a100",
+          "status": "submission_pending"
+        }
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "training_run": "b1k2026__v0__v00__train001",
+      "step": 2000,
+      "checkpoint_sha256": "a99f2ecdb10e433f1aee13dd6262dd7e937d5670659d01be357c12c28f10b542",
+      "job_id": "20261201-005602-dd3c61d3",
+      "workbench_job_id": "20261201-005602-dd3c61d3",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.03226871835148853,
+      "action_mae": 0.06406554687076095
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train001",
+      "step": 4000,
+      "checkpoint_sha256": "700e02da3c28c1dcda4ff99ed62f2c3f4e27cf78874b2d168529556c8eb05580",
+      "job_id": "20261201-005606-db446695",
+      "workbench_job_id": "20261201-005606-db446695",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.019620370404875798,
+      "action_mae": 0.03888197383992915
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train001",
+      "step": 6000,
+      "checkpoint_sha256": "a74cb3304218b5cffaeadb59190c999df901b47ed22db24bf9e335af10b20a7b",
+      "job_id": "20261130-140507-a2a2a9e2",
+      "workbench_job_id": "20261130-140507-a2a2a9e2",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.014349386019875173,
+      "action_mae": 0.03199029575725391
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train002",
+      "step": 2000,
+      "checkpoint_sha256": "bd2065b998bab50cc31a9da56b8bfd58b120f45ac584eb9dc98439cf01bb6f49",
+      "job_id": "20261201-005904-d599f633",
+      "workbench_job_id": "20261201-005904-d599f633",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.05425470905459445,
+      "action_mae": 0.10589271193815955
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train002",
+      "step": 4000,
+      "checkpoint_sha256": "2c40e6f51836f373dbfa38bfdf31bcfed7d19a8ec5ba61a449f52bc4a4032d9c",
+      "job_id": "20261201-005908-6a7a10e6",
+      "workbench_job_id": "20261201-005908-6a7a10e6",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.03291208519235901,
+      "action_mae": 0.07091876918375063
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train002",
+      "step": 6000,
+      "checkpoint_sha256": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+      "job_id": "20261130-130418-9b7842a9",
+      "workbench_job_id": "20261130-130418-9b7842a9",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.027231370061635972,
+      "action_mae": 0.06387445689589304
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train003",
+      "step": 2000,
+      "checkpoint_sha256": "5360ec9d7a4b18fd1e7869386605a2c7cdfb4ec73e4b01a43782f4342f331862",
+      "job_id": "20261201-010116-e785a742",
+      "workbench_job_id": "20261201-010116-e785a742",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.03421118807533513,
+      "action_mae": 0.07815340472693566
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train004",
+      "step": 2000,
+      "checkpoint_sha256": "7f7263b6cd1518f281670afc852ac289c6816e5e04c2ef1106504cd8cb6071fd",
+      "job_id": "20261130-130652-72765c9e",
+      "workbench_job_id": "20261130-130652-72765c9e",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.0538785905552947,
+      "action_mae": 0.1063149309808606
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train004",
+      "step": 4000,
+      "checkpoint_sha256": "ed3eb74b2967659890efd5dec10dcb8333468199182292dcf5a54361d66b52cf",
+      "job_id": "20261201-010113-120ac76d",
+      "workbench_job_id": "20261201-010113-120ac76d",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.03291320463237555,
+      "action_mae": 0.07006654075308055
+    },
+    {
+      "training_run": "b1k2026__v0__v00__train004",
+      "step": 6000,
+      "checkpoint_sha256": "ed69357de184a66d20994123843248c02987e0a07e51423e1682bde09aba95d2",
+      "job_id": "20261130-144711-fc8e4d6d",
+      "workbench_job_id": "20261130-144711-fc8e4d6d",
+      "samples": 100,
+      "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+      "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+      "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+      "validation_loss": 0.02674059750593227,
+      "action_mae": 0.05660954443711845
+    }
+  ],
+  "evaluations": {
+    "reused_train001_step6000": "56ac5af61a60",
+    "new_train002_step6000": "9b74a2809c8f",
+    "new_train004_step6000": "aa3048f2f69f"
+  },
+  "patrol": {
+    "timer": "memory-vla-b1k2026-night-20261201.timer",
+    "interval_seconds": 120,
+    "linger": true,
+    "client": "scripts/b1k2026_night_20261201.py",
+    "state": "Output/B1k2026/v0/v00/workflow/night-20261201/state.json"
+  },
+  "preflights": {
+    "train005": "b1k2026__v0__v00__train005__preflight007",
+    "train007": "b1k2026__v0__v00__train007__preflight002",
+    "stage_final_validation_job": "20261201-011216-41ffbd14"
+  }
+}
