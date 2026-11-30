@@ -1,0 +1,22 @@
+{
+  "plan": "v031",
+  "run_id": "b1k2026__v0__v00__train004",
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
+  "checkpoint_sha256": "a0a9f919570f57ef093846b240655c2519e9f857366997b1814a39122d5325cc",
+  "native_cpu_data_acceptance": {
+    "rank": 0,
+    "samples": 637,
+    "crossed_shard_boundary": true,
+    "exact_images_states_actions_and_cursor": true,
+    "training_rng_unchanged": true,
+    "sample_sha256": "9e5cfe8f14ad153f9ecc3088d1e2c60736584616fa1a1e6465e51bf835d8d6dc",
+    "synchronous_boundary_wait_seconds": 41.10257546789944,
+    "prefetch_boundary_wait_seconds": 0.6309180427342653,
+    "simulated_compute_overlap_seconds": 45,
+    "note": "CPU-only real data/processor test, not a GPU training throughput measurement. First shard startup remains52.98s; next-shard wait overlaps a simulated45s current-shard compute interval."
+  },
+  "local_regression": {"passed": 88, "skipped": 7},
+  "scientific_configuration_changed": false,
+  "formal_training_restart_from_zero": false,
+  "gpu_speed_acceptance": "pending actual resumed cross-shard observations"
+}
