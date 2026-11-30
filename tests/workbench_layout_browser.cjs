@@ -67,6 +67,7 @@ async function routeAll(page){
   if(p==='/api/training/jobs'&&q.get('device')==='local')return json({jobs:[{run:'native-run',arm:'baseline',benchmark:'b1k2026',version:'V_0_0',state:'complete',step:4,gpu_index:0}]});
   if(p==='/api/training/detail'&&q.get('device')==='local')return json({job:{run:'native-run',arm:'baseline',benchmark:'b1k2026',version:'V_0_0',state:'complete',step:4,gpu_index:0},configuration:{tasks:[40],optimizer_steps:4,request:{finetune:{learning_rate:0.0001}}},metrics:[{step:4,loss:0.25}],checkpoint_index:{complete:true,run_id:'native-run',checkpoint:'/native/checkpoint-4',optimizer_step:4},log_tail:'native training log'});
   if(p==='/api/training/jobs')return json({jobs:q.get('device')==='a6000'?[trainJob('a6000','training','v2_1__test02__exp01__run004',2000)]:[trainJob('a100','training','v2_1__test02__exp01__run003',3000),trainJob('a100','waiting_for_gpus','v2_1__test02__exp01__run005',0),trainJob('a100','complete','v2_1__test02__exp01__run002',6000)],sync:{}});
+  if(p==='/api/training/detail'){const run=q.get('run'),device=q.get('device'),step=run.endsWith('004')?2000:run.endsWith('005')?0:run.endsWith('002')?6000:3000;const job=trainJob(device,step===0?'waiting_for_gpus':step===6000?'complete':'training',run,step);return json({job,config:{},epochs:[],validation:[],loss_series:[[1,.1],[step||1,.025]],curve:[[step||1,.025]],checkpoints:[],diagnostic_series:{learning_rate:[[step||1,1e-5]],gradient_norm:[[step||1,.4]]},log_tail:'fixture training log'});}
   if(p==='/api/launch/options')return json({ready:true,tasks:[{id:0,name:'turning_on_radio'},{id:40,name:'make_microwave_popcorn'}],gpus:[gpu(0),gpu(1)],versions:{V_1:['baseline'],V_2_1:['baseline']},model_versions:{V_0_0:{launch_ready:true}}});
   if(p==='/api/inference/options')return json({host:q.get('benchmark')==='b1k2026'?'127.0.0.1':'172.28.62.17',gpus:[gpu(0),gpu(1)],sources:['/deployments/groot'],source_dir:'/deployments/groot',python_path:'/env/bin/python',checkpoints:q.get('benchmark')==='b1k2026'?[{path:'/official/radio',version:'V_0_0',method:'official',tasks:[0],model_role:'official',label:'官方 Radio 权重'}]:[{path:checkpoint,label:'GR00T-N1.6-3B'}]});
   if(p==='/api/inference/jobs')return json({jobs:q.get('benchmark')==='b1k2026'?[{pid:55,start_ticks:456,port:8033,host:'127.0.0.1',gpu_index:0,state:'ready',checkpoint:'/official/radio',checkpoint_sha256:'radio-sha',benchmark:'b1k2026',version:'V_0_0',method:'official',task_name:'turning_on_radio',language:{mode:'task_description'},label:'官方 Radio 权重'}]:[inferenceJob(q.get('device'))]});
@@ -154,7 +155,7 @@ async function bounds(page,name,selector){
    assert.equal(await page.title(),'4090 工作台');
    assert.equal(await page.locator('header .brand h1').innerText(),'4090 工作台');
    assert.ok(await page.locator('#install-workbench').isVisible());
-   await page.locator('#train-overview-counts strong').first().waitFor({state:'visible'});
+   await page.locator('#train-jobs [data-job]').first().waitFor({state:'visible'});
    assert.equal(await page.locator('#workspace-title,.workspace-heading').count(),0,'no duplicate page title/status strip');
    assert.ok(await page.locator('#device-dialog').isHidden(),'device dialog hidden by default');
    const before=await page.locator('#page-training').boundingBox();
@@ -163,22 +164,37 @@ async function bounds(page,name,selector){
    await page.keyboard.press('Escape');
    assert.ok(await page.locator('#device-dialog').isHidden());
    const after=await page.locator('#page-training').boundingBox();assert.equal(before.y,after.y,'device dialog does not move workspace');
-   assert.ok(await page.locator('#train-config').isHidden(),'overview is default');
-   await page.locator('#train-overview-list [data-live-train]').last().waitFor({state:'visible'});
-   assert.equal(await page.locator('#train-overview-list [data-live-train]').count(),3,'both devices plus queue');
-   assert.match(await page.locator('#train-overview-list').innerText(),/RTX 6000 Ada/);
+   assert.ok(await page.locator('#train-config').isHidden(),'detail is default');
+   assert.ok(await page.locator('#train-monitor').isVisible(),'default view is selected training');
+   assert.equal(await page.locator('#train-overview-tab,#train-records-toggle,#train-job-search,#train-job-filter,#train-job-owner,#train-job-category').count(),0,'obsolete controls removed');
+   assert.equal(await page.locator('#train-jobs [data-job]').count(),4,'both devices plus queue and history');
+   assert.match(await page.locator('#train-jobs').innerText(),/RTX 6000 Ada/);
+   assert.equal(await page.locator('#train-jobs [aria-pressed="true"]').count(),1,'one selected run');
+   await page.locator('#train-jobs [data-job]').filter({hasText:'RTX 6000 Ada'}).first().click();
+   await page.locator('#train-monitor-body').waitFor({state:'visible'});
+   assert.match(await page.locator('#train-detail-gpu').innerText(),/RTX 6000 Ada/);
+   await page.locator('#train-tab-logs').click();
+   assert.ok(await page.locator('#train-pane-logs').isVisible());
+   await page.locator('#train-more-actions summary').click();
+   await page.locator('#train-more-checkpoints').click();
+   assert.ok(await page.locator('#train-pane-controls').isVisible());
    if([1440,390].includes(width))await page.screenshot({path:output+'/training-overview-'+width+'.png',fullPage:true});
    await page.locator('#train-new').click();
-   assert.ok(await page.locator('#train-config-device-slot #train-device').isVisible(),'device selector in new configuration');
-   assert.ok(await page.locator('#page-training .run-browser #bench-code-checks').count(),'development checks in sidebar');
+   assert.ok(await page.locator('#train-config-device-slot #train-device').isHidden(),'device belongs to resource step');
+   assert.equal(await page.locator('#page-training .run-browser #bench-code-checks').count(),0,'development checks not in sidebar');
+   assert.equal(await page.locator('#train-development-slot #bench-code-checks').count(),1);
    await page.locator('#train-task-list input').first().waitFor({state:'attached'});
    assert.equal(await page.locator('#page-tab-training').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(239, 244, 255)');
    assert.equal(await page.locator('#page-tab-training').evaluate(e=>getComputedStyle(e).borderRadius),'8px');
    assert.equal(await page.locator('#page-tab-training').evaluate(e=>getComputedStyle(e).boxShadow),'none');
    assert.ok(await page.locator('#train-review-details').isVisible(),'A2 summary visible');
    if(width===1440){const form=await page.locator('#train-setup-0').boundingBox(),summary=await page.locator('#train-review-details').boundingBox();assert.ok(summary.x>=form.x+form.width,'desktop live summary beside form');}
+   await page.locator('#train-test-id').fill('1');
+   await page.locator('#train-experiment-id').fill('1');
+   await page.locator('#train-run-number').fill('1');
    for(let i=0;i<4;i++){
     await page.locator('[data-train-setup-step="'+i+'"]').click();
+    if(i===2){assert.ok(await page.locator('#train-device').isVisible());const gpu=page.locator('#train-gpus input:not(:disabled)').first();if(!await gpu.isChecked())await gpu.check();}
     await bounds(page,'training step '+i,'#train-config');
     if([1440,390].includes(width)&&[0,3].includes(i))await page.screenshot({path:output+'/training-'+i+'-'+width+'.png',fullPage:true});
    }
@@ -288,6 +304,7 @@ async function bounds(page,name,selector){
    await bounds(page,'LIBERO shared training','#train-config');
    await page.locator('#train-steps').fill('400');
    assert.ok(await page.locator('#train-plan-details').isHidden(),'training edits invalidate preview');
+   assert.ok(await page.locator('#train-submit').isDisabled(),'training edits disable submit');
    if([1440,390].includes(width))await page.screenshot({path:output+'/libero-training-'+width+'.png',fullPage:true});
    await page.selectOption('#benchmark-choice','b1k2026');
    await page.evaluate(target=>window.workbenchNavigation.select(target),{type:'train',benchmark:'b1k2026',device:'a100',run:nativeTrain.run,arm:'baseline'});
@@ -297,7 +314,9 @@ async function bounds(page,name,selector){
    assert.equal(await page.locator('#train-detail-title').innerText(),'V0.0 · 训练01','shared training uses compact names');
    await page.locator('#train-tab-controls').click();
    assert.equal(await page.locator('#train-saved-checkpoint').inputValue(),'/native/checkpoint-4');
-   await page.locator('#train-use-checkpoint').click();
+   await page.locator('#train-checkpoint-table [data-ck-eval]').first().click();
+   assert.ok(await page.locator('#train-action-dialog').isVisible());
+   await page.locator('#train-action-confirm').click();
    await page.waitForFunction(()=>document.getElementById('launch-checkpoint-summary').textContent.includes('fixture-sha256'));
    assert.match(await page.locator('#launch-checkpoint-summary').innerText(),/native\/checkpoint-4.*fixture-sha256/);
    await page.locator('#page-tab-training').click();

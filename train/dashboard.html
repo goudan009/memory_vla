@@ -490,7 +490,7 @@
 
 /* Prototype interaction contract: one scrolling list, one scrolling workspace. */
 #page-training .layout{height:calc(100dvh - 64px);max-width:1800px;margin:auto;align-items:stretch;min-height:0}
-#page-training .run-browser{display:flex;flex-direction:column;height:100%;min-height:0}
+#page-training .run-browser{display:flex;flex-direction:column;height:100%;min-height:0;position:static}
 #page-training .train-records-content{display:flex!important;flex:1;flex-direction:column;min-height:0}
 #page-training .train-jobs{flex:1;min-height:0;max-height:none;overflow-y:auto}
 #page-training .train-content{height:100%;overflow-y:auto}
@@ -511,6 +511,8 @@
 #page-training .train-selected-tasks{display:none}
 #page-training #train-config-device-slot .train-device-tools{margin:0 0 15px;max-width:none}
 #page-training #train-wizard-check-state{font-size:12px;color:var(--train-a2-muted);margin-right:auto}
+#page-training #train-development-slot:has(#bench-code-checks:not([hidden])){padding:0 24px 16px}
+#page-training #train-development-slot #bench-code-checks{margin:0;box-shadow:none}
 #page-training #train-header-actions .train-hint{display:none}
 #page-training #train-more-actions>div{position:absolute;right:0;top:100%;z-index:20;box-shadow:0 6px 20px #26364a14}
 #page-training #train-more-actions>div button{text-align:left}
@@ -702,6 +704,7 @@
     </div>
     <div class="launch-actions"><span id="train-wizard-check-state" role="status"></span><div id="train-submit-summary" class="train-submit-summary" aria-live="polite"></div><div class="train-step-actions"><button id="train-previous" type="button" hidden>上一步</button><button id="train-next" class="primary-button" type="button">下一步：数据任务</button><button id="train-check" type="button" hidden>检查配置</button><button id="train-submit" class="primary-button" type="submit" hidden disabled>启动训练</button></div></div>
    </form>
+   <div id="train-development-slot"></div>
   </section>
   <section id="train-monitor" aria-label="训练详情" hidden>
    <div class="detail-heading"><div class="train-head-copy"><div class="train-title-line"><h2 id="train-detail-title">训练详情</h2><span id="train-detail-status"></span></div><div class="train-subline"><span id="train-detail-subtitle"></span><span id="train-detail-gpu"></span></div></div><div id="train-header-actions" class="train-job-actions" aria-label="训练任务操作"><button id="train-stop-next" type="button" hidden>保存后停止</button><button id="train-resume-open" type="button" hidden>续跑训练</button><button id="train-cancel-top" type="button" hidden>取消排队</button><button id="train-formal-from-preflight" type="button" hidden>转正式训练</button><button id="train-download-report" type="button" disabled>下载报告</button><details id="train-more-actions" class="train-more-actions"><summary>更多 ▾</summary><div><button id="train-more-checkpoints" type="button">管理权重</button><button id="train-more-identity" type="button">运行身份</button><button id="train-warm-start" type="button" hidden>继承权重 · 新训练</button><button id="train-copy-config" type="button" hidden>复制配置</button><button id="train-download-evidence" type="button" disabled>下载证据包</button><button id="train-delete" type="button" disabled>删除记录</button></div></details><span id="train-action-hint" class="train-hint"></span></div></div>
