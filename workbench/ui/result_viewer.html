@@ -1192,7 +1192,7 @@
     if(libero&&launchView==='inference')launchView='new';
     $('launch-inference-tab').hidden=libero;
     $('launch-overview').hidden=launchView!=='overview';$('launch-create').hidden=launchView==='overview';
-    $('model-config').hidden=libero||launchView==='overview';$('eval-config').hidden=launchView!=='new';
+    $('model-config').hidden=libero||launchView==='overview'||(launchView==='new'&&($('launch-kind').value==='restore'||$('launch-kind').value==='resume'&&!nativeLaunch()));$('eval-config').hidden=launchView!=='new';
     if(launchView==='overview')renderUnifiedLaunch();
     updateLaunchWizard();
     for(const [id,view] of [['launch-overview-tab','overview'],['launch-inference-tab','inference'],['launch-new-tab','new']])$(id).setAttribute('aria-pressed',String(view===launchView));
@@ -1206,7 +1206,7 @@
   $('launch-new-tab').onclick=()=>{launchWizardStep=0;launchWizardMode='reuse';$('launch-kind').value='new';updateLaunchForm();selectLaunchView('new');$('inference-panel').open=false;};
   $('launch-inference-tab').onclick=()=>{selectLaunchView('inference');openInferencePanel();};
   function openInferencePanel() {
-    if(launchView!=='new')selectLaunchView('inference');else{launchWizardMode='new';launchWizardStep=2;updateLaunchWizard();}$('inference-panel').open=true;void loadInferenceOptions();
+    if(launchView!=='new')selectLaunchView('inference');else{if(!inferenceTargetSecond)launchWizardMode='new';launchWizardStep=2;updateLaunchWizard();}$('inference-panel').open=true;void loadInferenceOptions();
   }
   function wizardEnabled(){return launchView==='new'&&window.benchmarkWorkbench?.current()!=='libero'&&$('launch-kind').value==='new';}
   function updateLaunchWizard(){
@@ -1219,8 +1219,8 @@
     $('launch-wizard-steps').querySelectorAll('[data-launch-step]').forEach(b=>{if(Number(b.dataset.launchStep)===launchWizardStep)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
     $('launch-wizard-prev').hidden=launchWizardStep===0;$('launch-wizard-next').hidden=launchWizardStep===2;
     $('launch-service-mode').querySelectorAll('input').forEach(input=>input.checked=input.value===launchWizardMode);
-    $('model-config').hidden=launchWizardMode!=='new'||launchWizardStep===1;
-    if(launchWizardMode==='new'&&launchWizardStep!==1&&panel._lastWizardStep!==launchWizardStep)$('inference-panel').open=true;
+    $('model-config').hidden=launchWizardStep===1||launchWizardMode!=='new'&&!inferenceTargetSecond;
+    if((launchWizardMode==='new'||inferenceTargetSecond)&&launchWizardStep!==1&&panel._lastWizardStep!==launchWizardStep)$('inference-panel').open=true;
     panel._lastWizardStep=launchWizardStep;
     const p=policyAt($('launch-host').value,$('launch-port').value),known=inferenceOptions?.checkpoints?.find(c=>c.path===$('inference-checkpoint').value);
     const val=id=>$(id)?.value,option=id=>$(id)?.selectedOptions?.[0]?.textContent||'—';
@@ -1244,7 +1244,8 @@
   $('launch-wizard-steps').querySelectorAll('[data-launch-step]').forEach(b=>b.onclick=()=>setLaunchWizardStep(Number(b.dataset.launchStep)));
   $('launch-service-mode').onchange=event=>{
     launchWizardMode=event.target.value;embeddedPreviewKey=null;$('launch-plan').hidden=true;
-    if(launchWizardMode==='new'){$('inference-panel').open=true;void loadInferenceOptions();}
+    if(launchWizardMode==='new'){pendingInference=null;launchServiceChoice='';$('launch-host').value='';$('launch-port').value='';$('launch-service').value='';nativeCheckpointIdentity=null;$('inference-panel').open=true;void loadInferenceOptions();}
+    updatePolicySummary();updateLaunchAvailability();
     updateLaunchWizard();
   };
   for(const id of ['launch-form','inference-form'])for(const event of ['input','change'])$(id).addEventListener(event,()=>{if(wizardEnabled())updateLaunchWizard();});
@@ -1377,7 +1378,8 @@
     const rows=new Map();
     for(const job of [...allInferenceJobs,...inferenceJobs]){
       const key=serviceKey(job.host,job.port);
-      if(!rows.has(key))rows.set(key,job);
+      const old=rows.get(key);
+      if(!old||(!inferenceActiveStates.has(old.state)&&inferenceActiveStates.has(job.state))||(inferenceActiveStates.has(old.state)===inferenceActiveStates.has(job.state)&&String(job.started_at||'')>String(old.started_at||'')))rows.set(key,job);
     }
     return [...rows.values()];
   }
@@ -1407,6 +1409,15 @@
   }
   let embeddedPreviewKey=null;
   const nativeLaunch=()=>window.benchmarkWorkbench?.current()==='b1k2026'&&['new','resume'].includes($('launch-kind').value);
+  function newWizardPolicyError(){
+    if(!wizardEnabled()||launchWizardMode!=='new'||inferenceTargetSecond)return '';
+    const selected=policyAt($('launch-host').value,$('launch-port').value);
+    const checkpoint=$('inference-checkpoint').value.trim();
+    if(!selected||selected.state!=='ready')return '先启动并等待所选推理服务就绪';
+    if(selected.checkpoint!==checkpoint||selected._device!==$('inference-device').value)return '评估服务与所选权重或设备不一致';
+    if(window.benchmarkWorkbench?.current()==='b1k2026'&&(selected.task_name!==$('inference-native-task').value||selected.language?.mode!==$('inference-native-language').value))return '推理任务或指令模式与当前配置不一致';
+    return '';
+  }
   function updateLaunchAvailability() {
     if(window.benchmarkWorkbench?.current()==='libero'){
       let checked=false;try{checked=embeddedPreviewKey===JSON.stringify(collectLaunchRequest());}catch{}
@@ -1423,13 +1434,15 @@
     if(native){try{collectLaunchRequest();}catch(error){nativeError=error.message;}}
     const nativeUnavailable=native&&(!launchDeviceReady||Boolean(nativeError)||
       (policy?.method!=='self_trained'&&!launchOptions?.model_versions?.V_0_0?.launch_ready));
-    const unavailable=((collect||forward)&&!$('collect-policy').value)||(collect&&!$('collect-gpu').value)||nativeUnavailable;
+    const wizardError=newWizardPolicyError();
+    const unavailable=((collect||forward)&&!$('collect-policy').value)||(collect&&!$('collect-gpu').value)||nativeUnavailable||Boolean(wizardError);
     let checked=true;
-    if(native||document.body.classList.contains('workbench-embedded')){try{checked=embeddedPreviewKey===JSON.stringify(collectLaunchRequest());}catch{checked=false;}}
+    if(native||wizardEnabled()||document.body.classList.contains('workbench-embedded')){try{checked=embeddedPreviewKey===JSON.stringify(collectLaunchRequest());}catch{checked=false;}}
     $('launch-submit').disabled=launchBusy||Boolean(blocked)||unavailable||!checked||(usesDevice&&(launchDeviceLoading||!launchDeviceReady));
     if(native){$('launch-ready-state').textContent=launchDeviceLoading?'正在检查设备…':!launchDeviceReady?'设备或仿真环境尚未就绪。':nativeError||(window.workbenchBenchmarks.get('b1k2026').launch.serviceCapacity(policy)>1?'已关联共享推理服务，支持最多 4 个环境，动作历史互相独立。':'已关联旧版单环境服务；新启动的共享服务可支持 2／4 环境。');$('launch-ready-state').dataset.state=nativeError?'error':'ready';}
     $('launch-check').disabled=launchBusy||unavailable||(collect&&(launchDeviceLoading||!launchDeviceReady));
-    $('launch-submit').textContent=!checked?'检查配置后启动':blocked?'推理未就绪':
+    if(wizardError){$('launch-ready-state').hidden=false;$('launch-ready-state').textContent=wizardError;$('launch-ready-state').dataset.state='error';}
+    $('launch-submit').textContent=wizardError?'等待推理就绪':!checked?'检查配置后启动':blocked?'推理未就绪':
       kind==='restore'?'启动检查点恢复':collect?'启动轨迹采集':forward?'启动冻结前向':kind==='resume'?'开始本次评估':'启动评估';
   }
   const inferenceReads=new Map();
@@ -2147,6 +2160,7 @@
     updateLaunchWizard();
   }
   function collectLaunchRequest() {
+    const wizardError=newWizardPolicyError();if(wizardError)throw Error(wizardError);
     if(window.benchmarkWorkbench?.current()==='libero')return window.liberoWorkflow.collectEvaluation();
     if(nativeLaunch()&&$('launch-kind').value==='resume'){
       return window.workbenchBenchmarks.get('b1k2026').launch.resumeRequest(runs.find(r=>r._folder===$('launch-resume-run').value),
@@ -2341,7 +2355,7 @@
         listening_ports:pendingInference.state==='ready'?[pendingInference.port]:[]});
     }
     const select=$('launch-service');
-    if(launchServiceChoice===null){
+    if(launchServiceChoice===null&&!(wizardEnabled()&&launchWizardMode==='new')){
       const ready=launchServices.filter(p=>p.listening_ports?.includes(Number(p.configured_port)));
       const initial=ready.find(p=>String(p.configured_port)===$('launch-port').value && p.host===$('launch-host').value) || (ready.length===1?ready[0]:null);
       if(initial){launchServiceChoice=initial.host+':'+initial.configured_port;$('launch-host').value=initial.host;$('launch-port').value=String(initial.configured_port);applyEvaluationIdentity(initial.host,initial.configured_port);$('launch-endpoint').open=false;}
@@ -2430,7 +2444,7 @@
     try{
       const request=collectLaunchRequest();
       const key=JSON.stringify(request);
-      if(start&&(nativeLaunch()||document.body.classList.contains('workbench-embedded'))&&embeddedPreviewKey!==key)throw Error('配置已变化，请重新检查配置');
+      if(start&&(nativeLaunch()||wizardEnabled()||document.body.classList.contains('workbench-embedded'))&&embeddedPreviewKey!==key)throw Error('配置已变化，请重新检查配置');
       embeddedPreviewKey=null;
       $('launch-message').textContent=start?'正在校验参数并提交启动…':'正在检查现有启动脚本参数…';
       const result=await launchAPI(start?'start':'preview',request);
@@ -3423,6 +3437,7 @@
   $('inference-form').oninput=$('inference-form').onchange=()=>{
     inferenceDraftRevision++;
     $('inference-plan').hidden=true;
+    if(wizardEnabled()&&launchWizardMode==='new'){embeddedPreviewKey=null;$('launch-plan').hidden=true;updateLaunchAvailability();}
     if(!inferenceBusy){$('inference-message').textContent='';$('inference-message').className='launch-message';}
   };
   $('video-player').onloadeddata=()=>{replayReady=true;drawReplayFrames();};
