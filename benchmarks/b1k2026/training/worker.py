@@ -169,7 +169,7 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
 
 def train(job, resume_checkpoint=None):
     from benchmarks.b1k2026.data.manifest import digest, verify_manifest
-    from benchmarks.b1k2026.training.resume import resumable_type
+    from benchmarks.b1k2026.training.resume import resumable_type, preparation_options
     from benchmarks.b1k2026.contracts import (inspect_upstream, inspect_checkpoint, checkpoint_digest,
         inspect_training_checkpoint, TRAINING_STATE_FILES, file_sha256)
 
@@ -220,7 +220,8 @@ def train(job, resume_checkpoint=None):
     stride, phase = validate_sampling(request)
     factory.ShardedSingleStepDataset = partial(ObservationStrideDataset,
         observation_stride=stride, sampling_phase=phase)
-    factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True)
+    factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True,
+        **preparation_options(request))
     if rank == 0:
         write_json(job / 'runtime_environment.json', dict(python=sys.version, executable=sys.executable, world_size=world,
         torch=torch.__version__, cuda=torch.version.cuda,

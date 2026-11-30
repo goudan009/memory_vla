@@ -43,3 +43,15 @@ def test_stride_identity_is_bound_without_rewriting_legacy_requests():
     old_hash = fingerprint(legacy)
     assert fingerprint(legacy) == old_hash and legacy == original
     assert fingerprint(dict(legacy,request=dict(seed=42,observation_stride=8))) != old_hash
+
+
+def test_preparation_settings_preserve_legacy_and_bind_new_recipe_identity():
+    from benchmarks.b1k2026.training.resume import preparation_options
+    legacy = dict(request=dict(seed=42),data_manifest_sha256='data',source_revision='upstream',adapter_source_sha256={})
+    original = copy.deepcopy(legacy)
+    assert preparation_options(legacy['request']) == dict(preparation_workers=1,prefetch_shards=1)
+    assert legacy == original
+    parallel = dict(legacy,request=dict(seed=42,data_preparation_workers=2,data_prefetch_shards=2))
+    assert preparation_options(parallel['request']) == dict(preparation_workers=2,prefetch_shards=2)
+    assert fingerprint(parallel) != fingerprint(legacy)
+    assert preparation_options(dict(data_preparation_workers=2)) == dict(preparation_workers=2,prefetch_shards=2)

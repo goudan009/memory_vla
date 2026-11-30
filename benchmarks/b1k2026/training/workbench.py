@@ -185,7 +185,8 @@ class V12TrainingManager:
                 additional_training=dict(mode='additional',schedulers=['constant','constant_with_warmup','cosine'],
                     explicit_learning_rate=True,strict_budget=False,enqueue=False),
                 hardware=['gpus','microbatch','effective_batch','video_backend','decode_only_used_frames',
-                          'gradient_checkpointing','minimum_free_mib','seed']))
+                          'gradient_checkpointing','minimum_free_mib','seed',
+                          'data_preparation_workers','data_prefetch_shards']))
 
     def accepted_preflight(self):
         from benchmarks.b1k2026.training.acceptance import accepted_preflight, validate_receipt
@@ -231,9 +232,12 @@ class V12TrainingManager:
                    'pause_after_steps','benchmark','gpus','microbatch','effective_batch','video_backend',
                    'decode_only_used_frames','training','preflight_only','accept_preflight','formal_training_number',
                    'stop_after_steps','supersedes_run','enqueue','depends_on',
-                   'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase'}
+                   'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase',
+                   'data_preparation_workers','data_prefetch_shards'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
+        from benchmarks.b1k2026.training.resume import preparation_options
+        preparation_options(request)
         required = {'version','run_id','initiator','notes','engineering_only','base_checkpoint','base_sha256',
                     'data_manifest','finetune','seed','gradient_checkpointing','minimum_free_mib'}
         if not request.get('gpus'):

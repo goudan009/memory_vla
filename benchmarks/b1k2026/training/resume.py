@@ -1,7 +1,7 @@
 """Explicit cursor recovery around the pinned native shard/processor pipeline.
 
 Rank-local consumed cursors support native DDP and exact replay. Optional
-one-shard-ahead CPU preprocessing runs in a spawned process, never in a thread
+bounded CPU preprocessing runs in spawned processes, never in threads
 sharing training RNG. Prefetched samples do not advance the checkpoint cursor.
 """
 from contextlib import contextmanager
@@ -52,7 +52,18 @@ def preprocessing_rng(seed):
             np.random.set_state(numpy_state)
 
 
-def resumable_type(native_type, *, prefetch=False):
+def preparation_options(request):
+    """Hardware-only controls; absent fields preserve historical one-ahead work."""
+    workers = request.get('data_preparation_workers', 1)
+    depth = request.get('data_prefetch_shards', workers)
+    if (type(workers) is not int or type(depth) is not int
+            or not 1 <= workers <= depth <= 4):
+        raise ValueError('data preparation requires 1 <= workers <= prefetch shards <= 4')
+    return dict(preparation_workers=workers, prefetch_shards=depth)
+
+
+def resumable_type(native_type, *, prefetch=False, preparation_workers=1, prefetch_shards=1):
+    preparation_options(dict(data_preparation_workers=preparation_workers, data_prefetch_shards=prefetch_shards))
     import numpy as np
 
     class CursorMixture(native_type):
@@ -63,8 +74,7 @@ def resumable_type(native_type, *, prefetch=False):
             self._cursor_shard = None
             self._cursor_schedule = None
             self._prefetch_pool = None
-            self._prefetch_future = None
-            self._prefetch_position = None
+            self._prefetch_futures = {}
 
         def _shard_seed(self, position):
             dataset_index, shard_index = map(int, self._schedule()[position])
@@ -78,18 +88,24 @@ def resumable_type(native_type, *, prefetch=False):
             if self._prefetch_pool is None:
                 # Do not fork a live CUDA/DDP process or let data transforms
                 # reseed global RNG concurrently with model execution.
-                self._prefetch_pool = ProcessPoolExecutor(max_workers=1,
+                self._prefetch_pool = ProcessPoolExecutor(max_workers=preparation_workers,
                     mp_context=multiprocessing.get_context('spawn'),
                     initializer=_initialize_loader, initargs=(self.datasets,))
-            self._prefetch_future = self._prefetch_pool.submit(_prepare_shard, *self._shard_seed(position))
-            self._prefetch_position = (self.epoch, position)
+            key = (self.epoch, position)
+            if key not in self._prefetch_futures:
+                self._prefetch_futures[key] = self._prefetch_pool.submit(_prepare_shard, *self._shard_seed(position))
+
+        def _fill_prefetch(self, position):
+            # Futures carry explicit positions; completion order never controls
+            # consumption, permutation RNG, or the published cursor.
+            for index in range(position, min(position + prefetch_shards, len(self._schedule()))):
+                self._submit_shard(index)
 
         def _close_prefetch(self):
             if self._prefetch_pool is not None:
                 self._prefetch_pool.shutdown(wait=True, cancel_futures=True)
             self._prefetch_pool = None
-            self._prefetch_future = None
-            self._prefetch_position = None
+            self._prefetch_futures.clear()
 
         def _load_shard(self):
             position = self.cursor['shard']
@@ -97,16 +113,13 @@ def resumable_type(native_type, *, prefetch=False):
                 dataset_index, shard_index, seed = self._shard_seed(position)
                 with preprocessing_rng(seed):
                     return self.datasets[dataset_index].get_shard(shard_index)
-            if self._prefetch_future is None:
-                self._submit_shard(position)
-            if self._prefetch_position != (self.epoch, position):
+            self._fill_prefetch(position)
+            key = (self.epoch, position)
+            if any(epoch != self.epoch or index < position for epoch, index in self._prefetch_futures):
                 raise RuntimeError('prefetch position differs from consumed cursor')
-            payload = self._prefetch_future.result()
-            self._prefetch_future = None
-            self._prefetch_position = None
-            # Start the following shard before deserializing/consuming this one.
-            if position + 1 < len(self._schedule()):
-                self._submit_shard(position + 1)
+            payload = self._prefetch_futures.pop(key).result()
+            # Replenish the bounded window before deserialization/consumption.
+            self._fill_prefetch(position + 1)
             return pickle.loads(payload)
 
         def _schedule(self):

@@ -45,6 +45,17 @@ class CachedShardFixture(ShardFixture):
         return super().get_shard(index)
 
 
+class OutOfOrderShardFixture(ShardFixture):
+    def get_shard(self, index):
+        # Shard 1 must finish before shard 0, proving actual parallel work.
+        if index == 0:
+            deadline = time.monotonic() + 15
+            while not Path(self.marker, '1').exists() and time.monotonic() < deadline:
+                time.sleep(.01)
+            assert Path(self.marker, '1').exists(), 'second preparer did not run concurrently'
+        return super().get_shard(index)
+
+
 class NativeFixture:
     def __init__(self, dataset, rank=0, world_size=1):
         self.datasets = [dataset]
@@ -186,3 +197,38 @@ def test_native_sample_digest_compares_pil_pixels_not_object_addresses():
     changed = original.copy()
     changed.putpixel((0, 0), (1, 2, 3))
     assert sample_digest(changed) != sample_digest(original)
+
+
+@pytest.mark.parametrize('rank', [0, 1])
+def test_parallel_preparation_consumes_in_order_and_restores_exact_cursor(tmp_path, rank):
+    from benchmarks.b1k2026.training.check_prefetch import sample_digest
+    sync = make(False, tensors=True)
+    data = resumable_type(NativeFixture, prefetch=True, preparation_workers=2, prefetch_shards=2)(
+        OutOfOrderShardFixture(marker=str(tmp_path), tensors=True))
+    restored = resumable_type(NativeFixture, prefetch=True, preparation_workers=2, prefetch_shards=2)(
+        ShardFixture(tensors=True))
+    for obj in (sync, data, restored):
+        obj.rank, obj.world_size = rank, 2
+    try:
+        expected = [sample_digest(x) for x in take(sync, 24)]
+        rng = (random.getstate(), np.random.get_state(), torch.get_rng_state().clone())
+        assert [sample_digest(x) for x in take(data, 4)] == expected[:4]
+        assert len(data._prefetch_futures) <= 2
+        state = json.loads(json.dumps(data.state_dict()))
+        children = list(data._prefetch_pool._processes.values())
+        data.close()
+        assert all(not child.is_alive() for child in children)
+        restored.load_state_dict(state)
+        assert [sample_digest(x) for x in take(restored, 20)] == expected[4:]
+        assert restored.state_dict() == sync.state_dict()
+        assert random.getstate() == rng[0]
+        assert np.array_equal(np.random.get_state()[1], rng[1][1])
+        assert torch.equal(torch.get_rng_state(), rng[2])
+    finally:
+        sync.close(); data.close(); restored.close()
+
+
+@pytest.mark.parametrize('workers,depth', [(0, 1), (5, 5), (True, 1), (2, 1), (1, 0)])
+def test_preparation_concurrency_must_be_bounded(workers, depth):
+    with pytest.raises(ValueError, match='preparation'):
+        resumable_type(NativeFixture, prefetch=True, preparation_workers=workers, prefetch_shards=depth)
