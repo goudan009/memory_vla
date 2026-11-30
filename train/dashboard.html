@@ -1,1 +1,776 @@
-../workbench/ui/training/dashboard.html
+<style>
+#page-training .train-sidebar-actions{padding:12px 14px}
+#page-training .train-sidebar-actions button{width:100%;color:var(--green);background:var(--soft);border-color:var(--wb-selected-border)}
+#page-training .train-records-toggle{display:none}
+#page-training .train-jobs{display:grid;gap:8px;padding:0 10px 10px;max-height:max(180px,calc(100vh - 220px));overflow:auto;scrollbar-gutter:stable}
+#page-training .train-job{font-size:12px}
+#page-training .train-job strong{font-size:13px}
+#page-training .train-job .subtle{margin-top:4px}
+#page-training .train-task-group{min-width:0;border:1px solid var(--line);border-radius:var(--wb-radius-panel);background:var(--wb-surface)}
+#page-training .train-task-group > summary{display:flex;align-items:center;gap:6px;padding:9px 10px;cursor:pointer;font-size:12px;font-weight:600;list-style:none}
+#page-training .train-task-group > summary::before{content:'▸';color:var(--muted)}
+#page-training .train-task-group[open] > summary::before{content:'▾'}
+#page-training .train-task-group > summary small{margin-left:auto;color:var(--muted);font-size:10px;font-weight:400;flex-shrink:0}
+#page-training .train-task-label{min-width:0;overflow-wrap:anywhere}
+#page-training #train-detail-subtitle{overflow-wrap:anywhere}
+#page-training #train-detail-tasks{padding:10px 20px;border-bottom:1px solid var(--line);font-size:12px}
+#page-training #train-detail-tasks summary{cursor:pointer;color:var(--muted)}
+#page-training #train-detail-task-list{overflow-wrap:anywhere;line-height:1.8;margin:8px 0 0}
+#page-training .train-task-runs{display:grid;gap:6px;padding:0 6px 6px}
+#page-training .train-job-stats{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+#page-training .train-content{min-width:0}
+#page-training #train-config{overflow:visible}
+#page-training .train-form-body{display:grid;gap:12px;padding:16px;background:var(--wb-subtle)}
+#page-training .train-form-section,#page-training .train-form-extras{min-width:0;border:1px solid var(--line);border-radius:var(--wb-radius-panel);background:var(--wb-surface)}
+#page-training .train-device-tools{display:flex;align-items:center;gap:8px;font-size:12px}
+#page-training .train-device-tools label{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+#page-training .train-device-tools button{white-space:nowrap}
+#page-training .train-config-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:14px 20px}
+#page-training .train-config-fields label{font-size:12px;color:var(--wb-muted);display:grid;gap:5px;min-width:0;align-content:start}
+#page-training #train-validation-gpu,#page-training #train-validation-percent{height:38px}
+#page-training input:not([type=checkbox]),#page-training select,#page-training textarea{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:var(--wb-radius-control);background:var(--wb-subtle);color:var(--ink);font:inherit}
+#page-training textarea{resize:vertical;min-height:70px;line-height:1.6}
+#page-training .train-job-note{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px}
+#page-training #train-detail-notes{margin:0;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--wb-subtle);white-space:pre-wrap;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+#page-training .train-command-fields{align-items:end}
+#page-training .train-command-fields input,#page-training .train-command-fields button{height:38px}
+#page-training .train-command-fields .train-actions{min-height:38px;align-self:end}
+#page-training #train-monitor .detail-tabs{flex-wrap:wrap}
+#page-training .train-inspect{padding:16px 20px 20px;background:var(--wb-subtle)}
+#page-training .train-param-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#page-training .train-param-group{min-width:0;border:1px solid var(--line);border-radius:var(--wb-radius-panel);padding:12px 14px;background:var(--wb-surface)}
+#page-training .train-param-group h3{font-size:13px;margin:0 0 9px}
+#page-training .train-param-list{margin:0}
+#page-training .train-param-list > div{display:grid;grid-template-columns:minmax(94px,1fr) minmax(0,2fr);gap:8px 12px;padding:6px 0;font-size:12px;line-height:1.6}
+#page-training .train-param-list > div + div{border-top:1px solid var(--wb-hover)}
+#page-training .train-param-list dt{color:var(--muted)}
+#page-training .train-param-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+#page-training .train-param-list dd.train-missing{color:var(--muted)}
+#page-training .train-param-list .train-parameter-path{font-family:ui-monospace,monospace;font-size:11px}
+#page-training .train-param-list .train-path-row{grid-template-columns:minmax(0,1fr);gap:2px}
+#page-training .train-param-folds{margin-top:12px;border:1px solid var(--line);border-radius:var(--wb-radius-panel);background:var(--wb-surface)}
+#page-training .train-param-folds > details:first-child{border-top:0}
+#page-training .train-param-folds > details > summary{font-size:12px;font-weight:600;color:var(--ink);padding:12px 14px}
+#page-training .train-param-fold-body{padding:0 14px 14px}
+#page-training #train-params-source{margin:0 0 10px;white-space:pre-wrap}
+#page-training .train-log-panel{border:1px solid var(--line);border-radius:var(--wb-radius-panel);background:var(--wb-surface);overflow:hidden}
+#page-training .train-log-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px}
+#page-training .train-log-toolbar button{padding:5px 9px;font-size:12px}
+#page-training .train-log-sources{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px solid var(--line);border-radius:var(--wb-radius-panel);background:var(--wb-subtle)}
+#page-training .train-log-sources button{border-color:transparent;background:transparent}
+#page-training .train-log-sources button[aria-pressed="true"]{background:var(--wb-surface);border-color:var(--wb-selected-border);color:var(--green)}
+#page-training .train-log-panel .log{min-height:160px;max-height:min(480px,55vh);padding:14px;font-size:12px;line-height:1.6;overflow-anchor:none}
+#page-training .train-log-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:8px 14px}
+#page-training #train-log-feedback{color:var(--green)}
+#page-training .train-wide{grid-column:1/-1}
+#page-training .train-hint{font-size:11px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+#page-training .train-check{display:flex;align-items:center;gap:8px}
+#page-training input[type=checkbox]{accent-color:var(--green)}
+#page-training .train-gpus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#page-training label.train-gpu{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--wb-radius-control);cursor:pointer;background:var(--wb-subtle)}
+#page-training .train-gpu:has(input:checked){background:var(--soft);border-color:var(--wb-selected-border)}
+#page-training .train-gpu strong{font-size:12px;font-weight:600;color:var(--ink)}
+#page-training .train-gpu small{display:block;color:var(--muted);font-size:10px}
+#page-training .train-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px}
+#page-training .train-toolbar h3{margin:0;font-size:13px}
+#page-training .train-toolbar select{width:auto;font-size:12px}
+#page-training .train-chart-wrap{padding:0 14px}
+#page-training .train-curve-toolbar{flex-wrap:wrap}
+#page-training .train-curve-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px}
+#page-training .train-curve-controls label{display:flex;align-items:center;gap:6px;white-space:nowrap;color:var(--muted)}
+#page-training .train-curve-controls input[type=range]{width:96px;padding:0;border:0;accent-color:var(--green);background:transparent}
+#page-training .train-curve-controls output{min-width:28px;font-variant-numeric:tabular-nums;color:var(--ink)}
+#page-training .train-curve-legend{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:0 20px;font-size:11px;color:var(--muted)}
+#page-training .train-curve-key{display:inline-block;width:18px;height:3px;margin-right:5px;vertical-align:middle;background:var(--curve-color,var(--green));border-radius:2px}
+#page-training .train-curve-key.raw{opacity:.25}
+#page-training #train-curve-readout{padding:5px 20px 10px;min-height:30px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+#page-training #train-chart{touch-action:pan-y}
+#page-training svg{display:block;width:100%;height:auto;max-height:310px}
+#page-training .train-validation-line{margin:0;padding:4px 20px 14px;font-size:12px;color:var(--muted)}
+#page-training .train-info{margin:0;font-size:12px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+#page-training .train-path{font:11px/1.7 ui-monospace,monospace;color:var(--muted);overflow-wrap:anywhere}
+#page-training .train-weight-origin{margin-top:12px}
+#page-training .train-weight-origin .train-param-list > div:not(.train-path-row){grid-template-columns:100px minmax(0,1fr)}
+#page-training .train-message{padding:10px 14px;margin:0 0 14px;background:var(--soft);border-radius:var(--wb-radius-panel);color:var(--green);font-size:12px;white-space:pre-line;overflow-wrap:anywhere}
+#page-training .train-message:empty{display:none}
+#page-training .train-error{color:var(--red);background:var(--wb-danger-soft)}
+#page-training .train-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#page-training .train-actions label{flex:1;min-width:180px}
+#page-training .train-sync-actions{padding:0 20px 14px}
+#page-training .train-sync-actions .train-check{font-size:12px}
+#page-training .train-sync-actions button{margin-left:auto;font-size:12px}
+#page-training .train-sync-state{padding:0 20px 14px}
+#page-training .train-table{max-height:300px;overflow:auto}
+#page-training .train-table table{font-size:12px}
+#page-training .train-table th{position:sticky;top:0}
+#page-training .train-control-note{padding:0 20px 14px}
+#page-training .train-record-filters{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:6px;padding:0 12px 12px}
+#page-training .train-record-filters input,#page-training .train-record-filters select{padding:7px 8px;font-size:11px}
+#page-training .train-form-heading{display:flex;align-items:center;gap:8px;margin:0;padding:14px 20px 0;font-size:14px}
+#page-training .train-identity{grid-template-columns:repeat(2,minmax(0,1fr))}
+#page-training .train-run-identity{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#page-training .train-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:16px;border-bottom:1px solid var(--line)}
+#page-training .train-steps button{display:flex;gap:9px;align-items:flex-start;text-align:left;min-width:0;padding:12px 10px;background:var(--wb-subtle);white-space:normal}
+#page-training .train-steps button[aria-current="step"]{background:var(--soft);border-color:var(--green);color:var(--green)}
+#page-training .train-step-number{display:grid;place-items:center;flex-shrink:0;width:24px;height:24px;border-radius:50%;background:var(--wb-border);font-size:12px}
+#page-training [aria-current="step"] .train-step-number{background:var(--green);color:var(--wb-surface)}
+#page-training .train-steps button>span:last-child{min-width:0;overflow-wrap:anywhere}
+#page-training .train-steps strong{display:block;font-size:12px}
+#page-training .train-steps small{display:block;font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5}
+#page-training .train-setup-panel{display:grid;gap:12px;min-width:0}
+#page-training .train-step-intro{margin:0;padding:0 4px;font-size:12px;color:var(--muted);line-height:1.7}
+#page-training .train-review{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:14px 20px}
+#page-training .train-review>div{min-width:0;padding:10px 12px;background:var(--wb-subtle);border-radius:var(--wb-radius-control)}
+#page-training .train-review dt{color:var(--muted);font-size:11px;margin-bottom:5px}
+#page-training .train-review dd{margin:0;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+#page-training .train-preview-result{padding:14px 20px;border:1px solid var(--wb-selected-border);border-radius:var(--wb-radius-panel);background:var(--soft);font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+#page-training #train-form > .launch-actions{position:static;flex-wrap:wrap;box-shadow:none}
+#page-training .train-step-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+#page-training #train-config [hidden]{display:none!important}
+#page-training .train-setup-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}
+#page-training .train-form-extras > details:first-child{border-top:0}
+#page-training .train-form-extras > details > summary{font-size:12px}
+#page-training .train-notes{padding:0 20px 14px}
+#page-training .train-notes label{display:grid;gap:5px;color:var(--muted);font-size:12px}
+#page-training .train-form-extras .compact-fold .train-config-fields{padding-top:4px}
+#page-training #train-form > .launch-actions{border-radius:0 0 13px 13px;box-shadow:0 -4px 16px #2330440a}
+#page-training .train-task-picker{padding:12px 20px 14px}
+#page-training .train-task-tools{display:flex;gap:8px;align-items:center}
+#page-training .train-task-tools input{flex:1;font-size:12px}
+#page-training .train-task-tools label{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:11px;color:var(--muted)}
+#page-training .train-task-list{display:grid;gap:5px;max-height:182px;overflow:auto;margin:9px 0;scrollbar-gutter:stable}
+#page-training .train-task-choice{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:var(--wb-radius-control);cursor:pointer;background:var(--wb-subtle);font-size:12px;min-width:0}
+#page-training .train-task-choice:has(input:checked){border-color:var(--wb-selected-border);background:var(--soft)}
+#page-training .train-task-choice>span{flex:1;min-width:0}
+#page-training .train-task-choice strong{font-size:12px;font-weight:600}
+#page-training .train-task-choice .train-task-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px}
+#page-training .train-data-badge{font-size:10px;color:var(--amber);white-space:nowrap}
+#page-training .train-data-badge.ready{color:var(--green)}
+#page-training .train-task-selection{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:24px;margin-bottom:7px}
+#page-training .train-task-selection button{padding:2px 7px;border-radius:5px;font-size:11px;background:var(--soft);border-color:var(--wb-selected-border);color:var(--green)}
+#page-training .train-selected-tasks{min-width:0;margin:8px 0}
+#page-training .train-selected-tasks>summary{cursor:pointer;font-size:11px;color:var(--green);overflow-wrap:anywhere}
+#page-training .train-task-selection{max-height:140px;overflow:auto;padding:6px 2px;align-content:start}
+#page-training .train-task-selection button{max-width:100%;overflow-wrap:anywhere}
+#page-training #train-plan,#page-training #train-recommendation-notes{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+#page-training .train-task-shortcuts{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+#page-training .train-task-shortcuts button{padding:0;border:0;background:none;color:var(--green);font-size:11px}
+#page-training #train-prepare-data{margin-top:8px;font-size:11px;padding:5px 8px}
+#page-training #train-data-status{display:block;margin-top:5px}
+#page-training .train-check{font-size:12px}
+#page-training .train-config-fields label.train-check{display:flex}
+#page-training .train-config-fields .train-check input{flex-shrink:0}
+#page-training .train-submit-summary{margin-right:auto;min-width:0;flex:1 1 240px;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+#page-training .train-submit-summary strong{color:var(--ink);display:block;font-size:12px}
+#page-training .train-runtime-note{padding:10px 20px;border-bottom:1px solid var(--line);background:var(--wb-subtle);color:var(--wb-muted);font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#page-training .train-runtime-note span{flex:1;min-width:180px;overflow-wrap:anywhere}
+#page-training .train-runtime-note button{padding:5px 9px;font-size:11px}
+#page-training .train-job-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line)}
+#page-training .train-job-actions .train-hint{flex:1;min-width:180px}
+#page-training #train-delete{color:var(--red)}
+#page-training .train-delete-dialog{box-sizing:border-box;width:min(440px,calc(100% - 32px));padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);box-shadow:0 14px 40px #23304430}
+#page-training .train-delete-dialog::backdrop{background:#19283b55}
+#page-training .train-delete-body{padding:16px 20px;display:grid;gap:10px}
+#page-training .train-delete-body p{margin:0;overflow-wrap:anywhere}
+#page-training .train-delete-target{padding:10px 12px;background:var(--wb-subtle);border-radius:var(--wb-radius-control)}
+#page-training .train-delete-target strong{display:block;font-size:13px;overflow-wrap:anywhere}
+#page-training #train-delete-error{color:var(--red)}
+#page-training #train-delete-error:empty{display:none}
+#page-training .train-delete-actions{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--line)}
+#page-training #train-delete-confirm{background:var(--wb-danger);color:var(--wb-surface);border-color:var(--wb-danger)}
+#page-training #train-checkpoint-delete{color:var(--red)}
+#page-training #train-checkpoint-delete-error{color:var(--red)}
+#page-training #train-checkpoint-delete-error:empty{display:none}
+#page-training #train-checkpoint-delete-confirm{background:var(--wb-danger);color:var(--wb-surface);border-color:var(--wb-danger)}
+#page-training .train-checkpoint-note{padding:0 20px 12px}
+#page-training .train-timing{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--wb-subtle)}
+#page-training .train-timing label{display:block;color:var(--muted);font-size:11px}
+#page-training .train-timing strong{display:block;font-size:18px;font-variant-numeric:tabular-nums;font-weight:600}
+#page-training .train-timing small{display:block;font-size:10px;color:var(--muted)}
+#page-training .train-hyperparameters{grid-template-columns:repeat(4,minmax(0,1fr))}
+#page-training #train-checkpoint-note{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+#page-training #train-message{position:sticky;top:8px;z-index:3;box-shadow:0 4px 16px #23304412}
+#page-training .train-recommendation{margin:12px 20px 0;padding:10px 12px;background:var(--soft);border:1px solid var(--wb-selected-border);border-radius:var(--wb-radius-control)}
+#page-training .train-recommendation .train-actions{gap:8px;margin-bottom:4px}
+#page-training .train-recommendation .train-actions label{min-width:0}
+#page-training .train-recommendation button{padding:5px 8px;font-size:11px}
+#page-training #train-recommendation-status{font-size:12px;color:var(--green);margin:0 0 5px}
+#page-training #train-recommendation-summary{font-size:12px;line-height:1.7;margin:0}
+#page-training #train-recommendation-details{margin-top:6px}
+#page-training #train-recommendation-details summary{font-size:11px;color:var(--muted);cursor:pointer}
+#page-training #train-recommendation-notes{font-size:11px;color:var(--muted);line-height:1.8;white-space:pre-line;margin:0}
+#page-training .train-content{container-type:inline-size}
+#page-training .train-config-fields,#page-training .train-toolbar,#page-training .train-job-actions,
+#page-training .train-timing,#page-training .train-runtime-note,#page-training #train-detail-notes{padding-inline:var(--panel-pad)}
+#page-training .train-form-heading{padding-inline:var(--panel-pad)}
+#page-training .train-device-tools,#page-training .train-task-tools,#page-training .train-task-shortcuts{flex-wrap:wrap}
+#page-training .train-device-tools label{flex:1;max-width:100%}
+#page-training .train-device-tools,#page-training .train-gpu>span,#page-training .train-timing>*,
+#page-training .train-job-stats>*,#page-training .train-task-tools>*{min-width:0}
+#page-training .train-gpu input{flex-shrink:0}
+#page-training .train-gpu,#page-training .train-job-stats,#page-training .train-timing,
+#page-training .train-form-heading,#page-training .train-log-toolbar,#page-training .train-log-footer{overflow-wrap:anywhere}
+#page-training .train-actions label,#page-training .train-runtime-note span,#page-training .train-job-actions .train-hint{min-width:min(180px,100%)}
+#page-training .train-task-tools input{flex:1 1 150px}
+#page-training .train-data-badge{white-space:normal;text-align:right}
+@container(max-width:680px){
+ #page-training .train-setup-grid{grid-template-columns:1fr}
+ #page-training .train-identity,#page-training .train-hyperparameters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #page-training .train-identity .train-initial-weights{grid-column:1/-1}
+}
+@container(max-width:560px){
+ #page-training .train-steps{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+ #page-training .train-review{grid-template-columns:minmax(0,1fr);padding:12px}
+ #page-training .train-param-groups{grid-template-columns:1fr}
+ #page-training .train-inspect{padding:12px}
+}
+@container(max-width:380px){
+ #page-training .train-run-identity{grid-template-columns:minmax(0,1fr)}
+ #page-training .train-identity,#page-training .train-hyperparameters,#page-training .train-config-fields{grid-template-columns:minmax(0,1fr)}
+ #page-training .train-timing{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:780px){
+ #page-training .train-jobs{max-height:220px}
+ #page-training .train-records-toggle{display:inline-block;margin-left:auto;font-size:11px;padding:5px 8px}
+ #page-training .run-browser:not(:has(.train-records-toggle[aria-expanded="true"])) .train-records-content{display:none}
+}
+@media(max-width:540px){
+ #page-training .page-intro{flex-wrap:wrap;gap:8px}
+ #page-training .train-device-tools{width:100%;justify-content:space-between}
+ #page-training .train-config-fields{padding:12px}
+ #page-training .train-form-body{padding:10px;gap:10px}
+ #page-training .train-toolbar{padding:12px 14px;flex-wrap:wrap}
+ #page-training .train-toolbar select{max-width:100%}
+ #page-training .train-task-picker,#page-training .train-notes{padding:12px}
+ #page-training .train-form-heading{padding-left:12px}
+ #page-training .train-recommendation{margin-inline:12px}
+ #page-training #train-form > .launch-actions{position:static;box-shadow:none}
+ #page-training .train-submit-summary{flex-basis:100%}
+}
+  #page-training .train-step-intro{font-size:12px;margin:0 0 8px}#page-training .train-form-extras{display:grid;gap:6px}#page-training .train-form-extras details{margin:0}#page-training .train-notes textarea{min-height:44px}#page-training .train-job-actions{gap:6px}#page-training .train-job-actions button{white-space:normal}#page-training .train-recommendation p{margin:5px 0}#page-training .train-timing small{font-size:11px}
+  #page-training .train-more-actions{position:relative;min-width:0}#page-training .train-more-actions>summary{cursor:pointer;border:1px solid var(--line);border-radius:var(--wb-radius-control);padding:7px 11px;background:var(--wb-surface);font-size:13px}#page-training .train-more-actions>div{display:grid;gap:5px;padding:8px;border:1px solid var(--line);border-radius:var(--wb-radius-control);background:var(--wb-surface);min-width:150px}#page-training .train-more-actions button[hidden]{display:none!important}#page-training #train-action-hint{flex-basis:100%;margin:0}#page-training #train-native-components-summary{margin-left:6px;color:var(--wb-muted);font-weight:400}#page-training #train-native-config>details{margin:8px 0}#page-training #train-review-details{margin-bottom:10px}
+
+#page-training .page-intro{margin:0 0 12px}
+#page-training .train-content{container-type:inline-size}
+#page-training .train-form-body{background:var(--wb-surface);padding:18px var(--panel-pad);gap:12px}
+#page-training .train-form-section{border:0;border-radius:0;background:var(--wb-surface)}
+#page-training .train-form-extras{border:1px solid var(--line);border-radius:var(--wb-radius-control);padding:0;gap:0}
+#page-training .train-form-heading{padding:0 0 10px;font-size:14px;font-weight:650}
+#page-training .train-config-fields{padding:0;gap:14px 16px}
+#page-training .train-form-extras .compact-fold .train-config-fields,#page-training #train-native-config>details .train-config-fields{padding:14px}
+#page-training #train-native-config{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+#page-training #train-native-config>details{border:1px solid var(--line);border-radius:var(--wb-radius-control)}
+#page-training #train-native-config>details>summary{padding:10px 12px;line-height:1.5}
+#page-training #train-review-details{border:1px solid var(--line);border-radius:var(--wb-radius-control);margin:0}
+#page-training .train-review{padding:12px;gap:8px}
+#page-training .train-review>div{background:var(--wb-hover)}
+#page-training .train-step-intro{margin:0;padding:0;font-size:12px}
+#page-training .train-setup-panel{gap:14px}
+#page-training .train-steps{padding:12px var(--panel-pad);gap:6px;background:var(--wb-subtle)}
+#page-training .train-steps button{padding:10px 8px;align-items:center;border-radius:var(--wb-radius-control);border-color:transparent;background:transparent}
+#page-training .train-steps button[aria-current=step]{background:var(--wb-surface);border-color:var(--wb-selected-border);box-shadow:0 1px 2px #20334009}
+#page-training .train-step-number{width:24px;height:24px;background:var(--wb-border);color:var(--wb-secondary)}
+#page-training .train-steps small{font-size:11px;line-height:1.4;margin-top:2px}
+#page-training .train-steps strong{font-size:13px}
+#page-training .train-config-fields :is(input:not([type=checkbox]),select){height:38px;padding:7px 10px;border-radius:var(--wb-radius-control);background:var(--wb-surface);font-size:13px}
+#page-training .train-config-fields label{color:var(--muted)}
+#page-training .train-record-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12px 10px;gap:6px}
+#page-training #train-job-search{grid-column:1/-1}
+#page-training #train-job-category{grid-column:1/-1}
+#page-training .train-record-filters :is(select,input){font-size:12px;height:34px;background:var(--wb-surface)}
+#page-training .train-sidebar-actions{padding:12px}
+#page-training .train-sidebar-actions button{height:38px;background:var(--green);color:var(--wb-surface);border-color:var(--green);font-weight:600}
+#page-training .train-jobs{gap:4px;padding:0 8px 8px}
+#page-training .train-task-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:290px;gap:6px}
+#page-training .train-task-choice{padding:9px 10px;background:var(--wb-surface);border-radius:var(--wb-radius-control)}
+#page-training .train-task-choice .train-task-name{font-size:11px}
+#page-training .train-task-picker{padding:0}
+#page-training .train-task-tools{margin-bottom:8px}
+#page-training .train-task-shortcuts{gap:10px}
+#page-training .train-task-shortcuts button{min-height:26px}
+#page-training .train-gpus{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#page-training label.train-gpu{background:var(--wb-surface);padding:12px;border-radius:var(--wb-radius-control);min-height:60px}
+#page-training .train-gpu:has(input:checked){background:var(--soft)}
+#page-training .train-gpu strong{font-size:13px}
+#page-training .train-gpu small{font-size:11px}
+#page-training .train-recommendation{margin:0 0 14px;padding:12px;background:var(--wb-subtle);border-color:var(--wb-border)}
+#page-training .train-notes{padding:14px 0 0}
+#page-training .train-notes textarea{min-height:54px;border-radius:var(--wb-radius-control);background:var(--wb-surface)}
+#page-training .train-form-extras>details>summary{font-size:13px;padding:11px 14px}
+#page-training .train-form-extras>details+details{border-top:1px solid var(--line)}
+#page-training #train-form>.launch-actions{background:var(--wb-subtle);padding:12px var(--panel-pad);border-radius:0 0 var(--radius) var(--radius);box-shadow:none}
+#page-training .train-step-actions button{min-height:36px;font-size:13px}
+#page-training .train-submit-summary strong{font-size:13px}
+#page-training .train-job-actions{align-items:center}
+#page-training .train-more-actions>summary{padding:7px 10px;border-radius:var(--wb-radius-control);min-height:33px}
+#page-training .train-timing{background:var(--wb-subtle)}
+#page-training #train-monitor .train-toolbar{padding-block:14px}
+#page-training #train-pane-curve .train-form-section{padding:12px var(--panel-pad);border-top:1px solid var(--line);margin-top:10px}
+#page-training #train-pane-curve .train-toolbar{padding-inline:0}
+#page-training #train-pane-curve>.train-toolbar{padding-inline:var(--panel-pad)}
+#page-training #train-pane-controls .train-config-fields{padding:14px var(--panel-pad)}
+#page-training #train-resume-panel .train-config-fields{padding:12px 0}
+@container(max-width:620px){#page-training .train-steps{grid-template-columns:repeat(2,minmax(0,1fr))}#page-training .train-task-list{grid-template-columns:1fr}}
+@container(max-width:380px){#page-training .train-steps button{padding:8px 5px;gap:5px}#page-training .train-steps strong{font-size:12px}#page-training .train-steps small{font-size:10px}#page-training .train-gpus{grid-template-columns:1fr}#page-training .train-step-actions{width:100%;justify-content:flex-end}}
+
+/* A2 right-hand live summary: does not duplicate or relocate any form input. */
+#page-training .train-form-body{grid-template-columns:minmax(0,1fr) minmax(200px,26%);align-items:start;gap:20px;padding:18px 20px 24px;min-height:380px}
+#page-training .train-setup-panel{min-width:0;align-content:start}
+#page-training .train-summary-card{position:sticky;top:16px;min-width:0;padding:14px 15px;background:var(--wb-subtle);border:1px solid var(--line);border-radius:var(--wb-radius-control)}
+#page-training .train-summary-card h3{font-size:14px;margin:0;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#page-training #train-review-details{border:1px solid var(--line);margin:0;border-radius:var(--wb-radius-control)}
+#page-training .train-summary-card .train-review{display:grid;grid-template-columns:minmax(0,1fr);padding:8px 0 10px;gap:0}
+#page-training .train-summary-card .train-review>div{display:grid;grid-template-columns:minmax(58px,0.8fr) minmax(0,1.2fr);align-items:baseline;gap:8px;background:none;padding:7px 0;border-radius:0}
+#page-training .train-summary-card dt{font-size:12px;margin:0;color:var(--muted)}
+#page-training .train-summary-card dd{font-size:12px;line-height:1.5;font-weight:600;text-align:right;color:var(--ink);overflow-wrap:anywhere}
+#page-training .train-preview-state{display:inline-block;font-size:11px;font-weight:600;padding:5px 9px;border-radius:5px}
+#page-training .train-preview-state.pending{background:var(--wb-warning-soft);color:var(--wb-warning)}
+#page-training .train-preview-state.checked{display:none;background:var(--soft);color:var(--accent)}
+#page-training #train-form:has(#train-preview-result:not([hidden])) .train-preview-state.pending{display:none}
+#page-training #train-form:has(#train-preview-result:not([hidden])) .train-preview-state.checked{display:inline-block}
+#page-training .train-steps{background:var(--wb-surface);padding:12px 16px;gap:8px}
+#page-training .train-steps button{background:var(--wb-subtle);border-color:transparent;box-shadow:none;min-height:56px}
+#page-training .train-steps button[aria-current=step]{background:var(--wb-selected);color:var(--accent);border-color:transparent;box-shadow:none}
+#page-training .train-steps button[aria-current=step] .train-step-number{background:var(--accent);color:var(--wb-surface)}
+#page-training .train-hyperparameters{grid-template-columns:repeat(2,minmax(0,1fr))}
+#page-training .train-form-extras>details>summary,#page-training #train-native-config>details>summary{background:var(--wb-subtle);border-radius:var(--wb-radius-control)}
+#page-training .train-form-extras>details[open]>summary,#page-training #train-native-config>details[open]>summary{border-radius:var(--wb-radius-control) 6px 0 0}
+#page-training .train-form-extras{border:0;gap:7px}
+#page-training .train-form-extras>details{border:1px solid var(--line)!important;border-radius:var(--wb-radius-control)}
+#page-training .train-record-filters input{background:var(--wb-subtle)}
+#page-training .train-sidebar-actions button{background:var(--accent);border-color:var(--accent)}
+#page-training .train-job{border:1px solid var(--line);border-radius:var(--wb-radius-control);background:var(--wb-surface)}
+#page-training .train-job.selected{border-color:var(--wb-selected-border);box-shadow:none;background:var(--soft)}
+#page-training #train-form>.launch-actions{background:var(--wb-surface);padding:12px 20px;min-height:60px}
+#page-training .train-recommendation{background:var(--wb-subtle);border-color:var(--line)}
+#page-training .train-setup-grid{grid-template-columns:1fr}
+@container(max-width:780px){#page-training .train-form-body{grid-template-columns:minmax(0,1fr);gap:14px;min-height:0;padding:14px var(--panel-pad)}#page-training .train-summary-card{position:static}#page-training .train-summary-card .train-review{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 15px}}
+@container(max-width:460px){#page-training .train-summary-card .train-review{grid-template-columns:minmax(0,1fr)}#page-training .train-hyperparameters{grid-template-columns:minmax(0,1fr)}#page-training .train-steps{padding:10px;gap:6px}}
+
+/* Running jobs are flat and cross-device; history remains a device-scoped tree. */
+#page-training .train-sidebar-actions{display:grid;gap:7px}
+#page-training .train-sidebar-actions #train-overview-tab{background:var(--wb-surface);color:var(--ink);border:1px solid var(--line);text-align:left;display:flex;justify-content:space-between}
+#page-training .train-sidebar-actions #train-overview-tab[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:var(--wb-selected-border)}
+#page-training .train-sidebar-actions #train-new[aria-pressed=false]{background:var(--accent);color:var(--wb-surface)}
+#page-training .train-device-tools{margin:0 12px 10px;padding:0;gap:6px}
+#page-training .train-device-tools select{width:100%;min-width:0}
+#page-training .train-device-tools button{width:34px;padding:6px}
+#page-training .train-job-note{display:none}
+#page-training #train-overview{background:var(--wb-surface);border:1px solid var(--line);border-radius:var(--wb-radius-panel);min-width:0}
+#page-training .train-step-intro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+#page-training .train-form-body{min-height:0}
+#page-training .train-submit-summary{display:none}
+#page-training #train-form>.launch-actions{justify-content:flex-end}
+#page-training #train-device-hint{margin:0 0 8px}
+#page-training #train-message:empty{display:none}
+#page-training .train-record-filters{gap:5px}
+@media(max-width:780px){#page-training .train-sidebar-actions{grid-template-columns:1fr 1fr}}
+
+#page-training .train-sidebar-actions button{height:36px;text-align:left;padding:7px 10px;font-size:13px}
+#page-training .train-sidebar-actions #train-overview-tab{border-color:transparent}
+#page-training .train-sidebar-actions #train-overview-tab[aria-pressed=true]{border-color:transparent}
+#page-training .train-sidebar-actions #train-new[aria-pressed=false]{background:var(--wb-surface);color:var(--accent);border-color:transparent}
+#page-training .train-sidebar-actions #train-new[aria-pressed=true]{background:var(--accent);color:var(--wb-surface)}
+#page-training #train-config-device-slot{min-width:0}
+#page-training #train-config-device-slot .train-device-tools{margin:0;max-width:320px;gap:8px}
+#page-training #train-config-device-slot .train-device-tools label{font-size:13px}
+#page-training #train-config .detail-heading{padding:10px var(--panel-pad);min-height:0}
+#page-training #train-device-hint{display:none}
+#page-training #train-message{position:static;box-shadow:none;border-radius:var(--wb-radius-control);padding:7px 10px;margin-bottom:8px}
+#page-training .train-record-filters{padding-top:2px}
+#page-training .train-job .progress-track{display:none}
+#page-training .train-job .train-job-stats{margin-top:3px}
+#page-training .train-job .subtle{font-size:11px}
+#page-training .train-job{padding:8px}
+#page-training .train-summary-card{padding:12px}
+#page-training .train-summary-card h3{font-size:13px}
+#page-training .train-steps button small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#page-training .train-steps button>span:last-child{min-width:0}
+#page-training #bench-code-checks{margin:8px 10px;border-radius:var(--wb-radius-control);border:1px solid var(--line)}
+#page-training #bench-code-checks>summary{font-size:12px;padding:8px 10px}
+#page-training #bench-code-checks>summary small{display:none}
+#page-training #bench-code-checks .bench-form{padding:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#page-training #bench-code-checks .bench-form>*{grid-column:1/-1;min-width:0}
+#page-training .train-record-filters #train-job-search{height:28px;min-height:0;padding:4px 7px;font-size:12px}
+
+/* Training interaction reference: compact two-column A2, no sidebar filters. */
+#page-training{--train-a2-bg:#f3f5f8;--train-a2-ink:#26364a;--train-a2-muted:#738195;--train-a2-border:#dce3ed;--train-a2-blue:#456a99;--train-a2-soft:#eaf0f9;--train-a2-selected:#b9cbe3}
+#page-training [hidden]{display:none!important}
+#page-training>.layout{grid-template-columns:320px minmax(0,1fr);gap:0;align-items:start;min-width:0}
+#page-training .run-browser{min-width:0;background:#fff;border-radius:0;border:0;border-right:1px solid var(--train-a2-border);box-shadow:none;overflow:hidden}
+#page-training .run-browser>.section-head{padding:20px 18px 0;border:0;background:white;display:flex;align-items:center}
+#page-training .run-browser>.section-head h2{font-size:15px;font-weight:650}
+#page-training .train-sidebar-actions{display:block;padding:14px 18px 12px}
+#page-training .train-sidebar-actions #train-new{height:42px;width:100%;text-align:center;font-weight:600;background:var(--train-a2-soft);color:#345a89;border:1px solid var(--train-a2-selected);border-radius:6px}
+#page-training .train-sidebar-actions #train-new:active{background:var(--train-a2-blue);color:white}
+#page-training .train-jobs{display:block;gap:0;padding:0 12px 18px;max-height:calc(100vh - 205px);overflow:auto}
+#page-training .train-list-section{padding:13px 7px 7px;display:flex;justify-content:space-between;font-size:12px;color:var(--train-a2-muted);font-weight:600}
+#page-training .train-list-section small{font-weight:400}
+#page-training .train-job.run-card{display:block;width:100%;text-align:left;border:1px solid transparent;background:#fff;border-radius:6px;margin:3px 0;padding:10px 11px;color:var(--train-a2-ink);box-shadow:none;white-space:normal}
+#page-training .train-job.run-card:hover{background:#f4f7fb}
+#page-training .train-job.run-card.selected{background:var(--train-a2-soft);border-color:var(--train-a2-selected)}
+#page-training .train-job .run-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#page-training .train-job .run-card-top strong{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-training .train-job .subtle,#page-training .train-job-stats{font-size:11px;color:var(--train-a2-muted)}
+#page-training .train-job .progress-track{height:4px;margin-top:8px;background:#e4e9f0}
+#page-training .train-job .progress-track span{background:#7999c2}
+#page-training .train-list-history{border-top:1px solid #edf0f4;margin-top:12px}
+#page-training .train-list-history details{border:0;border-radius:0;background:white}
+#page-training .train-list-history details summary{cursor:pointer;list-style:none;padding:9px;color:#4e6179;font-weight:600;display:flex;gap:6px;align-items:center}
+#page-training .train-list-history details summary:before{content:'›';color:#8b99ab}
+#page-training .train-list-history details[open] summary:before{transform:rotate(90deg)}
+#page-training .train-list-history details summary small{margin-left:auto;font-weight:400}
+#page-training .train-list-history .train-job{padding-left:20px}
+#page-training #train-sidebar-status{padding:0 18px;margin:4px 0}
+#page-training .train-content{padding:22px 26px 40px;background:var(--train-a2-bg);min-width:0}
+#page-training .train-content>section{background:white;border:1px solid var(--train-a2-border);border-radius:9px;box-shadow:none;min-width:0}
+#page-training .train-content .detail-heading{padding:22px 24px 18px;gap:12px;border:0;align-items:flex-start}
+#page-training #train-detail-title,#page-training .train-new-heading h2{font-size:23px;line-height:1.3;font-weight:650;letter-spacing:-.5px}
+#page-training #train-detail-subtitle,#page-training #train-detail-gpu{font-size:12px;color:var(--train-a2-muted);text-transform:none;letter-spacing:0}
+#page-training #train-header-actions{padding:0;border:0;gap:8px;justify-content:flex-end;margin-left:auto}
+#page-training #train-header-actions .train-hint:empty{display:none}
+#page-training #train-header-actions .train-hint{flex-basis:100%;font-size:11px;text-align:right;min-width:0}
+#page-training #train-detail-notes{background:white;border:0;color:#586b84;padding:0 24px 15px;font-size:12px}
+#page-training #train-metrics{display:grid;grid-template-columns:1.45fr repeat(3,minmax(0,1fr));background:white;border:0;padding:0 24px 20px;gap:18px}
+#page-training #train-metrics>.metric{background:white;min-width:0;border:0;padding:0;border-radius:0}
+#page-training #train-metrics>.metric+.metric{border-left:1px solid #e8edf4;padding-left:18px}
+#page-training #train-metrics>.metric label{font-size:12px;color:var(--train-a2-muted)}
+#page-training #train-metrics>.metric strong{font-size:23px;font-weight:600;letter-spacing:-.7px;color:var(--train-a2-ink);overflow-wrap:anywhere}
+#page-training #train-metrics>.metric small{font-size:11px;color:var(--train-a2-muted)}
+#page-training #train-detail-tabs{padding:12px 24px;gap:5px;border-block:1px solid var(--train-a2-border);background:#fff;display:flex;flex-wrap:wrap}
+#page-training #train-detail-tabs button{background:white;border:0;border-radius:6px;padding:8px 15px;font-size:13px;color:var(--train-a2-muted);box-shadow:none}
+#page-training #train-detail-tabs button[aria-selected=true]{background:var(--train-a2-soft);color:#345a89;font-weight:600;border:0}
+#page-training #train-pane-curve,#page-training #train-pane-controls,#page-training #train-pane-info,#page-training #train-pane-logs{background:white;padding:20px 24px;min-width:0}
+#page-training .train-fixed-diagnostics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+#page-training .train-proto-chart{border:1px solid var(--train-a2-border);border-radius:7px;padding:15px 17px 8px;min-width:0}
+#page-training .train-proto-chart h3{margin:0;font-size:14px}
+#page-training .train-extra-metrics{margin:0 24px 10px}
+#page-training #train-extra-runtime-metrics{padding:8px 16px}
+#page-training #train-checkpoint-table{max-height:none;overflow:auto}
+#page-training #train-checkpoint-table table{width:100%;font-size:12px;table-layout:auto}
+#page-training #train-checkpoint-table td,#page-training #train-checkpoint-table th{padding:12px;border-bottom:1px solid var(--train-a2-border);white-space:normal}
+#page-training #train-checkpoint-table tr.selected{background:var(--train-a2-soft)}
+#page-training .train-ck-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+#page-training .train-ck-actions button:first-child{background:var(--train-a2-soft);color:#345a89;border-color:var(--train-a2-selected)}
+#page-training #train-checkpoint-table td:first-child{overflow-wrap:anywhere}
+#page-training .train-steps{background:white;border:0;padding:0 24px 20px;gap:7px}
+#page-training .train-steps button{min-height:42px;border:1px solid var(--train-a2-border);border-radius:6px;background:white;box-shadow:none;padding:10px 12px}
+#page-training .train-steps button[aria-current=step]{background:var(--train-a2-soft);border-color:var(--train-a2-selected);color:#345a89}
+#page-training .train-steps button .train-step-number{background:transparent;color:var(--train-a2-blue);border-radius:0;width:auto;height:auto}
+#page-training .train-steps button small{display:none}
+#page-training .train-form-body{padding:0 24px 20px;background:white;grid-template-columns:minmax(0,1fr) 245px;gap:24px}
+#page-training .train-step-intro{display:none}
+#page-training .train-form-section{border:0;border-radius:0;background:white}
+#page-training .train-form-heading{padding:0 0 15px}
+#page-training .train-config-fields{padding:0;gap:15px}
+#page-training .train-form-extras{border:0}
+#page-training .train-summary-card{border:1px solid var(--train-a2-border);border-radius:7px;background:#f7f9fc;padding:16px}
+#page-training .launch-actions{background:white;border-top:1px solid var(--train-a2-border)}
+#page-training .launch-actions .primary-button{background:var(--train-a2-soft);border:1px solid var(--train-a2-selected);color:#345a89}
+#page-training .launch-actions .primary-button:active{background:var(--train-a2-blue);color:white}
+#page-training .train-runtime-note{margin:0 24px 12px;border-radius:6px}
+#page-training #train-runtime-text{font-size:11px}
+@media(max-width:1150px){#page-training>.layout{grid-template-columns:280px minmax(0,1fr)}#page-training .train-content{padding:16px}#page-training .train-form-body{grid-template-columns:minmax(0,1fr)}#page-training .train-content .detail-heading{flex-wrap:wrap}#page-training #train-metrics>.metric strong{font-size:20px}}
+@media(max-width:760px){#page-training>.layout{display:block}#page-training .run-browser{border:0;border-bottom:1px solid var(--train-a2-border)}#page-training .train-jobs{max-height:310px}#page-training .train-content{padding:10px}#page-training #train-metrics{grid-template-columns:1fr 1fr;padding:0 14px 15px}#page-training #train-metrics>.metric+.metric{border:0;padding-left:0}#page-training .train-fixed-diagnostics{grid-template-columns:1fr}#page-training #train-pane-curve,#page-training #train-pane-controls,#page-training #train-pane-info,#page-training #train-pane-logs{padding:14px}#page-training .train-steps{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 14px 12px}#page-training .train-form-body{padding:0 14px 14px}}
+
+</style>
+
+<p id="train-device-hint" class="train-hint" hidden></p>
+<div id="train-message" class="train-message" role="status"></div>
+<div class="layout">
+ <section class="run-browser" aria-label="选择训练记录">
+  <div class="section-head"><h2>训练记录</h2><span id="train-count" class="subtle">读取中…</span><button id="train-records-toggle" class="train-records-toggle" type="button" aria-expanded="false" aria-controls="train-records-content">展开记录</button></div>
+  <div class="train-sidebar-actions"><button id="train-overview-tab" hidden type="button" aria-pressed="true">运行总览 <small id="train-active-count" hidden></small></button><button id="train-new" type="button" aria-pressed="false">＋ 新建训练</button></div>
+  <div id="train-records-content" class="train-records-content"><div id="train-history-device-slot" hidden><div class="train-device-tools" id="train-device-tools"><label>设备 <select id="train-device"><option value="a100">A100</option><option value="a6000">RTX 6000 Ada</option></select></label><button id="train-refresh" type="button" aria-label="刷新训练记录">↻</button></div></div>
+  <div class="train-record-filters" hidden><input id="train-job-search" type="search" placeholder="搜索训练…" aria-label="搜索训练记录或备注"><select id="train-job-filter" aria-label="训练状态筛选"><option value="history">历史记录</option><option value="all">全部状态</option><option value="active">运行中</option><option value="queued">排队中</option><option value="complete">已完成</option><option value="failed">异常/停止</option></select><select id="train-job-owner" aria-label="发起人筛选"><option value="all">全部来源</option><option value="user">用户</option><option value="agent">Agent</option><option value="unknown">未记录</option></select><select id="train-job-category" aria-label="训练用途筛选"><option value="research">研究训练</option><option value="engineering">工程预检</option><option value="all">全部用途</option></select></div>
+  <p id="train-sidebar-status" class="train-hint" hidden></p><div id="train-jobs" class="train-jobs"><div class="empty">读取 A100 记录中…</div></div>
+  </div>
+ </section>
+ <div class="train-content">
+  <p id="train-verification" class="inline-notice" role="status" hidden></p>
+  <section id="train-overview" aria-label="训练总览"><div id="train-overview-status" class="inline-notice" role="status"></div><div id="train-overview-counts" class="workbench-counts"></div><div id="train-overview-list" class="workbench-live-list"><p class="empty">读取训练记录…</p></div></section>
+  <section id="train-config" aria-label="训练配置" hidden>
+   <div class="detail-heading train-new-heading"><div><h2>新建训练</h2><div id="train-config-device-slot"></div></div><button id="train-return-detail" type="button">返回训练详情</button><span id="train-device-label" class="chip gpu" hidden>A100</span></div>
+   <form id="train-form" novalidate>
+    <nav class="train-steps" aria-label="新建训练步骤">
+     <button type="button" data-train-setup-step="0" aria-current="step" aria-controls="train-setup-0"><span class="train-step-number">1</span><span><strong>实验与模型</strong><small id="train-step-summary-0">模型 / 权重</small></span></button>
+     <button type="button" data-train-setup-step="1" aria-controls="train-setup-1"><span class="train-step-number">2</span><span><strong>训练数据</strong><small id="train-step-summary-1">任务</small></span></button>
+     <button type="button" data-train-setup-step="2" aria-controls="train-setup-2"><span class="train-step-number">3</span><span><strong>计算资源</strong><small id="train-step-summary-2">资源</small></span></button>
+     <button type="button" data-train-setup-step="3" aria-controls="train-setup-3"><span class="train-step-number">4</span><span><strong>训练参数</strong><small id="train-step-summary-3">参数</small></span></button>
+    </nav>
+    <div class="train-form-body">
+    <div id="train-setup-0" class="train-setup-panel" data-train-setup-panel="0">
+    <p class="train-step-intro" tabindex="-1">实验与模型</p>
+    <div class="train-form-section">
+    <h3 class="train-form-heading">实验与模型</h3>
+    <div class="train-config-fields train-identity">
+     <label>模型方法版本<select id="train-version" required><option value="V_1">V_1</option><option value="V_2">V_2（历史方法）</option></select></label>
+     <label>方法<select id="train-arm"><option value="baseline">Baseline · 无记忆微调</option><option value="memory_v1">Memory · 完整记忆</option></select></label>
+     <label class="train-initial-weights train-wide">初始权重<select id="train-checkpoint-choice" required><option value="" disabled selected>正在读取设备权重列表…</option></select><span id="train-checkpoint-note"></span></label>
+     <label id="train-checkpoint-custom" class="train-wide" hidden>自定义设备权重路径<input id="train-checkpoint" list="train-checkpoints" required><datalist id="train-checkpoints"></datalist></label>
+     <label class="train-wide">微调方式<select id="train-fine-tuning"><option value="action_full">动作头 / 记忆（冻结 Eagle）</option><option value="full">全模型微调</option><option value="lora">LoRA 微调</option><option value="custom">自定义组件冻结</option></select></label>
+     <div class="train-wide train-run-identity">
+      <label>测试编号<input id="train-test-id" type="number" min="1" max="99" required placeholder="如 2"></label>
+      <label>实验编号<input id="train-experiment-id" type="number" min="1" max="99" required placeholder="如 1"></label>
+      <label>训练序号<input id="train-run-number" type="number" min="1" value="1" required></label>
+     </div><div class="train-wide"><div class="train-notes"><label>训练备注（可选）<textarea id="train-notes" rows="2" maxlength="2000" placeholder="记录训练目的或本次调整"></textarea></label></div></div>
+    </div>
+    </div>
+    </div>
+    <div id="train-setup-1" class="train-setup-panel" data-train-setup-panel="1" hidden>
+    <p class="train-step-intro" tabindex="-1">选择任务</p>
+    <div class="train-form-section">
+     <h3 class="train-form-heading">训练数据 <small id="train-task-count" class="train-hint"></small></h3>
+     <div class="train-task-picker">
+      <select id="train-dataset" multiple hidden aria-label="已选训练任务"></select>
+      <div class="train-task-tools"><input id="train-task-search" type="search" placeholder="搜索任务编号或名称" aria-label="搜索训练任务"><label><input id="train-task-ready" type="checkbox">仅已就绪</label></div>
+      <div id="train-task-list" class="train-task-list" role="group" aria-label="训练任务多选列表"></div>
+      <div class="train-task-shortcuts"><button id="train-select-ready" type="button">选择已就绪任务</button><button id="train-clear-tasks" type="button">清空选择</button></div>
+      <details class="train-selected-tasks"><summary id="train-task-selection-summary">已选任务</summary><div id="train-task-selection" class="train-task-selection" aria-label="已选任务"></div></details>
+      <div id="train-split" class="train-hint" aria-live="polite"></div>
+      <button id="train-prepare-data" type="button">准备缺失数据</button>
+      <span id="train-data-status" class="train-hint"></span>
+     </div>
+    </div>
+    </div>
+    <div id="train-setup-2" class="train-setup-panel" data-train-setup-panel="2" hidden>
+    <p class="train-step-intro" tabindex="-1">分配资源</p>
+    <div class="train-form-section">
+    <h3 class="train-form-heading">GPU 与验证</h3>
+    <div class="train-config-fields">
+     <div class="train-wide"><div class="train-hint">训练 GPU · 可多选</div><div id="train-gpus" class="train-gpus"></div></div>
+     <label class="train-wide train-check"><input id="train-enqueue" type="checkbox">等待空闲 GPU</label>
+     <label class="train-wide train-check"><input id="train-validation-enabled" type="checkbox" checked>启用独立 Episode 验证</label>
+     <label id="train-validation-gpu-field">验证 GPU<select id="train-validation-gpu"></select><span class="train-hint">独立验证卡</span></label>
+     <label id="train-validation-percent-field">验证集比例（%）<input id="train-validation-percent" type="number" min="1" max="50" step="1" value="10"></label>
+     <div id="train-batch" class="train-hint train-wide"></div>
+     <label class="train-wide train-check"><input id="train-share" type="checkbox">允许共卡</label>
+    </div>
+    </div>
+    </div>
+    <div id="train-setup-3" class="train-setup-panel" data-train-setup-panel="3" hidden>
+    <p class="train-step-intro" tabindex="-1">训练参数</p>
+
+    <div class="train-form-section">
+    <h3 class="train-form-heading">训练参数</h3>
+    <div class="train-recommendation" aria-label="训练参数推荐">
+     <div class="train-actions"><label class="train-check"><input id="train-auto-recommend" type="checkbox" checked>自动推荐参数</label><button id="train-restore-recommendation" type="button">恢复推荐</button></div>
+     <p id="train-recommendation-status" role="status">等待生成推荐</p>
+     <p id="train-recommendation-summary">请选择训练任务和 GPU。</p>
+     <details id="train-recommendation-details" hidden><summary>查看推荐依据</summary><p id="train-recommendation-notes"></p></details>
+    </div>
+    <div class="train-config-fields train-hyperparameters">
+     <label>训练步数<input id="train-steps" type="number" min="1000" step="1000" placeholder="选择任务和 GPU 后推荐" required></label>
+     <label>学习率<input id="train-lr" type="number" min="0.000000001" max="0.01" step="any" value="0.00001" required></label>
+     <label>全局窗口数 / 优化步<input id="train-windows" type="number" min="1" max="180" value="3" required><span class="train-hint">最多 32 决策/窗口</span></label>
+     <label>Microbatch / GPU<input id="train-microbatch" type="number" min="1" max="32" value="4" required><span class="train-hint">每卡并行决策数</span></label>
+    </div>
+    <div id="train-native-config" class="train-form-section" hidden>
+     <h3 class="train-form-heading">原生训练参数</h3>
+     <div class="train-config-fields">
+      <label>运行阶段<select id="train-native-phase"><option value="preflight">工程预检（4 步）</option><option value="formal">正式训练</option></select></label>
+      <label>预检序号<input id="train-native-attempt" type="number" min="1" max="999" step="1" value="1" required></label>
+      <label>学习率调度<select id="train-native-scheduler"><option value="cosine">Cosine</option><option value="constant">Constant</option><option value="constant_with_warmup">Constant + Warmup</option><option value="linear">Linear</option></select></label>
+      <label>Warmup (%)<input id="train-native-warmup" type="number" min="0" max="50" step="0.1" value="5" required></label>
+      <label>梯度累积 / GPU<input id="train-native-accum" type="number" min="1" max="64" value="8" required></label>
+      <div class="train-wide train-hint" id="train-native-context"></div>
+      <div class="train-wide"><svg id="train-native-lr-chart" viewBox="0 0 360 120" width="100%" height="140" role="img" aria-label="预计学习率曲线"></svg></div>
+     </div>
+     <details class="compact-fold" id="train-native-advanced"><summary>优化器、归一化与保存</summary><div class="train-config-fields">
+      <label>Weight decay<input id="train-native-wd" type="number" min="0" max="1" step="any" value="0.00001" required></label>
+      <label>梯度裁剪<input id="train-native-clip" type="number" min="0.000001" max="100" step="any" value="1" required></label>
+      <label>动作归一化<select id="train-native-normalization"><option value="guarded">Guarded Min-Max</option><option value="minmax">原始 Min-Max</option></select></label>
+      <label>保存间隔（步）<input id="train-native-save" type="number" min="100" step="100" value="1000" required></label>
+      <label>内部验证间隔（步）<input id="train-native-validation" type="number" min="100" step="100" value="1000" required></label>
+     </div></details>
+     <details class="compact-fold" id="train-native-components"><summary>组件训练范围 <small id="train-native-components-summary"></small></summary><div class="train-config-fields">
+      <label class="train-check"><input id="train-native-llm" type="checkbox">整个 LLM</label>
+      <label>LLM 最后 N 层（0=不启用）<input id="train-native-top" type="number" min="0" max="36" value="0" required></label>
+      <label class="train-check"><input id="train-native-vision" type="checkbox">视觉编码器 + 视觉投影</label>
+      <label class="train-check"><input id="train-native-dit" type="checkbox" checked>动作 DiT</label>
+      <label class="train-check"><input id="train-native-projector" type="checkbox" checked>状态 / 动作投影及解码</label>
+      <label class="train-check"><input id="train-native-vlln" type="checkbox" checked>动作 VLLN</label>
+      <div class="train-wide train-hint">固定 Task40 · 180/20 · seed42 · 4 卡。暂不支持 LoRA。</div>
+     </div></details>
+    </div>
+    
+    </div>
+    <div class="train-form-extras">
+     <details id="train-tuning-details" class="compact-fold"><summary>组件冻结与 LoRA 参数</summary><div class="train-config-fields">
+      <label>LLM<select id="train-freeze-llm"><option value="auto">跟随模式</option><option value="true">冻结</option><option value="false">训练</option></select></label>
+      <label>视觉编码器<select id="train-freeze-vision"><option value="auto">跟随模式</option><option value="true">冻结</option><option value="false">训练</option></select></label>
+      <label>视觉投影 mlp1<select id="train-freeze-vision-projector"><option value="auto">跟随模式</option><option value="true">冻结</option><option value="false">训练</option></select></label>
+      <label>动作 DiT<select id="train-freeze-action-dit"><option value="auto">跟随模式</option><option value="true">冻结</option><option value="false">训练</option></select></label>
+      <label>状态 / 动作投影与解码<select id="train-freeze-action-projector"><option value="auto">跟随模式</option><option value="true">冻结</option><option value="false">训练</option></select></label>
+      <label>动作输入 LayerNorm<select id="train-freeze-action-vlln"><option value="auto">跟随模式</option><option value="true">冻结</option><option value="false">训练</option></select></label>
+      <label>记忆模块<select id="train-freeze-memory"><option value="auto">跟随模式</option><option value="true">冻结</option><option value="false">训练</option></select></label>
+      <label>仅训练 LLM 最后 N 层<input id="train-llm-last-n-layers" type="number" min="0" step="1" value="0"><span class="train-hint">0 表示全部所选层；冻结 LLM 时不生效。</span></label>
+      <label class="train-check"><input id="train-gradient-checkpointing" type="checkbox">骨干梯度检查点（减少激活显存，增加重算）</label>
+      <div id="train-lora-fields" class="train-wide train-config-fields" hidden>
+       <label class="train-wide">LoRA 目标组件<input id="train-lora-targets" value="llm,action_dit"><span class="train-hint">逗号分隔：llm、vision、vision_projector、action_dit。适配所选组件的 Linear 层；状态/动作投影、LayerNorm、memory 单独全参数或冻结。</span></label>
+       <label>LoRA rank<input id="train-lora-rank" type="number" min="1" max="256" value="16"></label>
+       <label>LoRA alpha<input id="train-lora-alpha" type="number" min="0.001" step="any" value="32"></label>
+       <label>LoRA dropout<input id="train-lora-dropout" type="number" min="0" max="0.99" step="0.01" value="0"></label>
+      </div>
+      <div class="train-hint train-wide">全模型微调占用更多显存。LoRA 默认适配 LLM / DiT。</div>
+     </div></details>
+    <details id="train-advanced" class="compact-fold"><summary>优化器、随机种子与图像增强</summary>
+     <div class="train-config-fields">
+      <label>随机种子<input id="train-seed" type="number" min="0" step="1" value="42" required></label>
+      <label>Weight decay<input id="train-weight-decay" type="number" min="0" step="any" value="0.01"></label>
+      <label>AdamW epsilon<input id="train-optimizer-eps" type="number" min="1e-16" step="any" value="1e-8"><span class="train-hint">优化器分母稳定项；过大可能抑制微弱梯度的更新。</span></label>
+      <label>梯度裁剪阈值<input id="train-max-grad-norm" type="number" min="0.000001" step="any" value="1"></label>
+      <label class="train-wide train-check"><input id="train-image-augmentation" type="checkbox" checked>启用训练图像增强</label>
+     </div>
+    </details>
+    <details id="train-memory-details" class="compact-fold" hidden><summary>记忆模块参数</summary>
+     <div class="train-config-fields">
+      <label>记忆容量<select id="train-memory-length"><option value="16">16</option><option value="64" selected>64</option><option value="256">256</option></select></label>
+      <label>记忆接入方式<select id="train-memory-conditioning"><option value="residual">Residual Memory · 保留 GR00T 特征（默认）</option><option value="direct">Direct · 替换原条件特征</option></select></label>
+      <label>Residual readout<select id="train-memory-residual-readout"><option value="delta">Delta · 当前融合特征差值</option><option value="value">Value-only · 仅历史注意力 Value</option></select><span class="train-hint">Value-only 仅用于 Residual Memory；Direct 模式固定为 Delta。</span></label>
+      <label class="train-check"><input id="train-memory-cognitive-projection" type="checkbox">认知残差使用矩阵投影</label>
+      <label>认知残差作用范围<select id="train-memory-cognitive-scope"><option value="eos">EOS · 最后文本位置</option><option value="text">Text · 全部有效文本位置</option></select></label>
+      <div class="train-hint train-wide">每窗口最多 32 决策，记忆跨窗口延续并截断历史梯度。全局窗口数须能被训练卡数整除。</div>
+     </div>
+    </details>
+    <details id="train-validation-details" class="compact-fold"><summary>验证频率与早停</summary>
+     <div class="train-config-fields">
+      <label>完整验证间隔（步）<input id="train-validation-interval" type="number" min="1000" step="1000" value="1000" required><span class="train-hint">关闭验证时忽略；权重仍每 1000 步保存。</span></label>
+      <label class="train-check"><input id="train-early-stopping" type="checkbox">验证停滞时自动早停</label>
+      <div class="train-hint train-wide">启用早停可能提前结束训练。</div>
+     </div>
+    </details>
+    <details class="compact-fold"><summary>消融实验标识</summary><div class="train-config-fields">
+      <label>消融方法名（可选）<input id="train-method" placeholder="ablation_no_perception" pattern="ablation_[a-z0-9_]+"></label>
+      <label>消融改动说明<input id="train-method-description" placeholder="对应源码或配置的实际改动"></label>
+      <div class="train-hint train-wide">标识仅用于追踪，不改变模型结构。</div>
+    </div></details>
+   <details class="compact-fold"><summary>代码同步 · 4090 → 当前训练设备</summary>
+    <div class="train-actions train-sync-actions"><label class="train-check"><input type="checkbox" id="train-autosync">自动同步改动</label><button id="train-sync-once" type="button">立即同步</button></div>
+    <p id="train-sync-state" class="train-info train-sync-state"></p>
+    <div class="train-sync-state train-hint">启动时固定源码快照；自动同步仅传代码。</div>
+   </details>
+    </div>
+    <div id="train-preview-result" class="train-preview-result" role="status" hidden></div>
+    <details id="train-plan-details" class="train-form-extras compact-fold" hidden><summary>完整预检记录</summary><pre id="train-plan" class="log" hidden></pre></details>
+    </div>
+    <aside id="train-review-details" class="train-summary-card" aria-label="本次训练摘要"><h3>本次训练摘要</h3><dl id="train-review" class="train-review"></dl><span class="train-preview-state pending">待配置检查</span><span class="train-preview-state checked">配置检查通过</span></aside>
+    </div>
+    <div class="launch-actions"><div id="train-submit-summary" class="train-submit-summary" aria-live="polite"></div><div class="train-step-actions"><button id="train-previous" type="button" hidden>上一步</button><button id="train-next" class="primary-button" type="button">下一步：数据任务</button><button id="train-check" type="button" hidden>检查配置</button><button id="train-submit" class="primary-button" type="submit" hidden>启动训练</button></div></div>
+   </form>
+  </section>
+  <section id="train-monitor" aria-label="训练详情" hidden>
+   <div class="detail-heading"><div><div class="eyebrow" id="train-detail-subtitle"></div><h2 id="train-detail-title">训练详情</h2><div class="subtle" id="train-detail-gpu"></div></div><span id="train-detail-status"></span><div id="train-header-actions" class="train-job-actions" aria-label="训练任务操作"><button id="train-stop-next" type="button" hidden>保存后停止</button><button id="train-resume-open" type="button" hidden>续跑训练</button><button id="train-cancel-top" type="button" hidden>取消排队</button><button id="train-formal-from-preflight" type="button" hidden>转正式训练</button><button id="train-download-report" type="button" disabled>下载报告</button><details id="train-more-actions" class="train-more-actions"><summary>更多操作</summary><div><button id="train-warm-start" type="button" hidden>继承权重 · 新训练</button><button id="train-copy-config" type="button" hidden>复制配置</button><button id="train-download-evidence" type="button" disabled>下载证据包</button><button id="train-delete" type="button" disabled>删除记录</button></div></details><span id="train-action-hint" class="train-hint"></span></div></div>
+   <details id="train-detail-tasks" hidden><summary>查看全部训练任务</summary><p id="train-detail-task-list"></p></details>
+   <p id="train-detail-notes" hidden></p>
+   <div id="train-detail-loading" class="empty" role="status" hidden>正在读取训练详情…</div>
+   <div id="train-monitor-body">
+
+   <form id="train-resume-panel" class="details" hidden>
+    <h3>断点续训</h3><p id="train-resume-summary" class="train-info"></p>
+    <div class="train-config-fields train-command-fields"><label>训练总步数<input id="train-resume-steps" type="number" min="1000" step="1000" required></label><label id="train-resume-checkpoint-field" hidden>检查点保存间隔（步）<input id="train-resume-checkpoint-interval" type="number" min="1000" step="1000" value="1000" required disabled></label><div class="train-actions"><button id="train-resume-submit" type="submit">确认续跑</button><button id="train-resume-close" type="button">收起</button></div></div>
+    <p id="train-resume-budget" class="train-hint"></p>
+    <p id="train-resume-checkpoint-note" class="train-hint" hidden>从本次续跑起，按累计步数的整数倍保存完整检查点；停止点和训练结束时也会保存。更频繁保存会增加磁盘占用和保存耗时。</p>
+    <label class="train-check"><input id="train-resume-share" type="checkbox">允许与原训练卡上的其他服务共卡</label>
+    <label class="train-check" id="train-resume-enqueue-field" hidden><input id="train-resume-enqueue" type="checkbox">加入队列，资源可用后严格续跑</label>
+    <p class="train-hint">沿用原源码、GPU、学习率、Batch、数据划分和种子；恢复优化器、采样位置及记忆状态。结果继续保存在当前记录中。</p>
+    <p id="train-resume-message" class="train-info" role="status"></p>
+   </form>
+   <div id="train-runtime-note" class="train-runtime-note" hidden><span id="train-runtime-text"></span><button id="train-runtime-controls" type="button">查看任务控制 →</button></div>
+   <div id="train-metrics" class="summary"></div>
+   <details class="train-extra-metrics compact-fold"><summary>耗时、吞吐与显存</summary><div class="train-timing" aria-label="训练时间估计">
+    <div><label>累计训练耗时</label><strong id="train-elapsed">—</strong><small>仅优化循环</small></div>
+    <div><label>预计训练剩余</label><strong id="train-eta">—</strong><small id="train-eta-note">最近 50 步估算</small></div>
+    <div><label>平均每优化步</label><strong id="train-step-time">—</strong><small id="train-step-time-note">等待计时记录</small></div>
+   </div>
+   <div id="train-extra-runtime-metrics" class="train-hint"></div></details><nav id="train-detail-tabs" class="detail-tabs" role="tablist" aria-label="训练详情视图">
+    <button id="train-tab-curve" type="button" role="tab" aria-controls="train-pane-curve" aria-selected="true" data-train-tab="curve">训练曲线</button>
+    <button id="train-tab-info" type="button" role="tab" aria-controls="train-pane-info" aria-selected="false" data-train-tab="info" tabindex="-1">训练参数</button>
+    <button id="train-tab-controls" type="button" role="tab" aria-controls="train-pane-controls" aria-selected="false" data-train-tab="controls" tabindex="-1">Checkpoint</button>
+    <button id="train-tab-logs" type="button" role="tab" aria-controls="train-pane-logs" aria-selected="false" data-train-tab="logs" tabindex="-1">运行日志</button>
+   </nav>
+   <div id="train-pane-curve" role="tabpanel" aria-labelledby="train-tab-curve">
+    <div class="train-toolbar train-curve-toolbar"><h3 id="train-chart-title">训练 Loss</h3><div class="train-curve-controls"><select id="train-curve-mode" aria-label="曲线统计方式"><option value="steps">逐步 Loss</option><option value="blocks">每 50 步平均</option><option value="epochs">完整 Epoch 平均</option></select><label>平滑<input id="train-curve-smoothing" aria-label="Loss 曲线平滑强度" type="range" min="0" max="0.99" step="0.01" value="0.9"><output id="train-curve-smoothing-value" for="train-curve-smoothing">0.90</output></label><label><input id="train-curve-raw" type="checkbox" checked>显示原始线</label></div></div>
+    <div id="train-curve-legend" class="train-curve-legend"><span id="train-curve-raw-key"><i class="train-curve-key raw"></i><span id="train-curve-source-label">逐步 Loss</span></span><span><i class="train-curve-key"></i><span id="train-curve-trend-label">EMA 平滑趋势</span></span><span>优化步 / Loss</span></div>
+    <div class="train-chart-wrap"><svg id="train-chart" viewBox="0 0 900 300" role="img" aria-label="训练 Loss 曲线"></svg></div>
+    <div id="train-curve-readout">悬停查看数值</div>
+    <div id="train-fixed-diagnostics" class="train-fixed-diagnostics"><div class="train-proto-chart"><h3>实际学习率</h3><svg id="train-lr-series" viewBox="0 0 440 140" role="img" aria-label="实际学习率"></svg><p id="train-lr-series-note" class="train-hint"></p></div><div class="train-proto-chart"><h3>梯度范数</h3><svg id="train-grad-series" viewBox="0 0 440 140" role="img" aria-label="梯度范数"></svg><p id="train-grad-series-note" class="train-hint"></p></div></div><details id="train-other-diagnostics" class="compact-fold"><summary>分部件 Loss 与验证指标</summary><div id="train-diagnostic-curves" class="train-form-section" hidden>
+     <div class="train-toolbar"><h3>学习率、梯度与分部件损失</h3><select id="train-diagnostic-metric" aria-label="诊断指标"><option value="learning_rate">实际学习率</option><option value="gradient_norm">梯度范数</option><option value="base">底盘 Loss</option><option value="torso">躯干 Loss</option><option value="left_arm">左臂 Loss</option><option value="right_arm">右臂 Loss</option><option value="left_gripper">左夹爪 Loss</option><option value="right_gripper">右夹爪 Loss</option><option value="validation">验证 Loss</option></select></div>
+     <svg id="train-diagnostic-chart" viewBox="0 0 900 240" width="100%" role="img" aria-label="训练诊断曲线"></svg>
+     <p id="train-diagnostic-hint" class="train-hint"></p>
+    </div>
+    </details><p id="train-validation-info" class="train-validation-line"></p>
+    <details class="compact-fold"><summary>Epoch 与验证数值</summary><div id="train-epoch-table" class="train-table"></div><div class="details train-hint">加权均值；验证 Loss 与成功率分开统计。</div></details>
+   </div>
+   <div id="train-pane-controls" role="tabpanel" aria-labelledby="train-tab-controls" hidden>
+    <div id="train-cancel-panel" class="details" hidden><h3 id="train-cancel-title">取消本组排队</h3><p id="train-cancel-scope" class="train-info"></p><p class="train-hint">取消等待，保留配置和日志。</p><button id="train-cancel" type="button">取消本组排队</button></div>
+    <p id="train-cancel-message" class="train-info train-control-note" role="status"></p>
+    <div class="train-config-fields"><div class="train-wide"><h3>已保存权重 <small id="train-checkpoint-count"></small></h3><div id="train-checkpoint-table" class="train-table"></div><select id="train-saved-checkpoint" hidden aria-label="所选权重"></select></div><div id="train-checkpoint-path" class="train-path train-wide"></div><div id="train-saved-checkpoint-note" class="train-wide"></div><div class="train-wide train-actions"><button id="train-use-checkpoint" type="button">用于推理评估 →</button><button id="train-checkpoint-delete" type="button" disabled>删除此 checkpoint</button></div><div class="train-wide"><p id="train-checkpoint-delete-message" class="train-info" role="status"></p><button id="train-checkpoint-undo" type="button" hidden>撤销刚才的回收</button></div></div>
+    <details id="train-stop-panel" class="compact-fold"><summary>指定保存后停止步数</summary><div class="train-config-fields train-command-fields"><label>停止步数<input id="train-stop-step" type="number" min="1" step="1" value="3000"></label><div class="train-actions"><button id="train-stop" type="button">设置停止点</button></div></div><p class="train-hint train-control-note">关闭验证或使用独立异步验证时，可指定未来任意整数步保存后停止，适合短训检查。旧同步验证模式仍需1000的整数倍。已排队验证继续完成。</p><p id="train-stop-message" class="train-info train-control-note" role="status"></p></details>
+   </div>
+   <div id="train-pane-info" class="train-inspect" role="tabpanel" aria-labelledby="train-tab-info" hidden>
+    <div id="train-recorded-params" class="train-param-groups" aria-label="本次训练参数"></div>
+    <div class="train-param-group train-weight-origin">
+     <h3>权重与续训</h3>
+     <dl class="train-param-list">
+      <div><dt>初始权重</dt><dd id="train-initial-weight-label"></dd></div>
+      <div><dt>启动方式</dt><dd id="train-initial-weight-mode"></dd></div>
+      <div class="train-path-row"><dt>初始权重路径</dt><dd id="train-initial-weight-path" class="train-parameter-path"></dd></div>
+      <div id="train-resume-weight-row" class="train-path-row" hidden><dt>续训权重路径</dt><dd id="train-resume-weight-path" class="train-parameter-path"></dd></div>
+     </dl>
+    </div>
+    <div class="train-param-folds">
+     <details class="compact-fold"><summary>优化器、组件冻结与记忆配置</summary><div id="train-advanced-recorded-params" class="train-param-fold-body train-param-groups"></div></details>
+     <details class="compact-fold"><summary>作业路径与队列信息</summary><div id="train-detail-info" class="train-param-fold-body"></div></details>
+     <details class="compact-fold"><summary>原始配置与记录来源</summary><div class="train-param-fold-body">
+      <p id="train-params-source" class="train-hint"></p>
+      <pre id="train-raw-config" class="log" tabindex="0" aria-label="原始训练配置"></pre>
+     </div></details>
+    </div>
+   </div>
+   <div id="train-pane-logs" class="train-inspect" role="tabpanel" aria-labelledby="train-tab-logs" hidden>
+    <div class="train-log-panel">
+     <div class="train-log-toolbar">
+      <div class="train-log-sources" role="group" aria-label="日志来源">
+       <button id="train-log-source-training" type="button" aria-pressed="true">训练日志</button>
+       <button id="train-log-source-validation" type="button" aria-pressed="false">验证日志</button>
+      </div>
+      <div class="train-actions">
+       <button id="train-log-latest" type="button" disabled>跳到最新</button>
+       <button id="train-log-copy" type="button" disabled>复制日志</button>
+      </div>
+     </div>
+     <pre id="train-log" class="log" tabindex="0" aria-label="训练日志"></pre>
+     <div class="train-log-footer"><span class="train-hint">显示日志末尾，随作业约每 10 秒刷新</span><span id="train-log-feedback" class="train-hint" role="status"></span></div>
+    </div>
+   </div>
+   </div>
+  </section>
+ </div>
+</div>
+<dialog id="train-delete-dialog" class="train-delete-dialog" aria-labelledby="train-delete-title" aria-describedby="train-delete-description">
+ <form id="train-delete-form">
+  <div class="section-head"><h2 id="train-delete-title">删除训练记录</h2></div>
+  <div class="train-delete-body">
+   <div class="train-delete-target"><strong id="train-delete-name"></strong><p id="train-delete-device" class="subtle"></p><p id="train-delete-path" class="train-path"></p></div>
+   <label class="train-check"><input id="train-delete-files" type="checkbox">同时永久删除输出目录（权重和日志）</label>
+   <p id="train-delete-description" class="train-hint"></p>
+   <p id="train-delete-error" class="train-info" role="alert"></p>
+  </div>
+  <div class="train-delete-actions"><button id="train-delete-close" type="button" autofocus>取消</button><button id="train-delete-confirm" type="submit">删除记录</button></div>
+ </form>
+</dialog>
+<dialog id="train-checkpoint-delete-dialog" class="train-delete-dialog" aria-labelledby="train-checkpoint-delete-title" aria-describedby="train-checkpoint-delete-description">
+ <form id="train-checkpoint-delete-form">
+  <div class="section-head"><h2 id="train-checkpoint-delete-title">删除单个 checkpoint</h2></div>
+  <div class="train-delete-body">
+   <div class="train-delete-target"><strong id="train-checkpoint-delete-name"></strong><p id="train-checkpoint-delete-device" class="subtle"></p><p id="train-checkpoint-delete-path" class="train-path"></p><p id="train-checkpoint-delete-note" class="train-hint"></p></div>
+   <p id="train-checkpoint-delete-description" class="train-hint">仅删除所选权重文件夹；保留本次训练记录、其他 checkpoint、备注和历史评估结果。</p>
+   <label class="train-check"><input id="train-checkpoint-delete-permanent" type="checkbox">永久删除，释放磁盘空间（无法恢复）</label>
+   <p id="train-checkpoint-delete-mode" class="train-hint">默认移入回收目录，可以撤销；回收目录仍占用磁盘空间。</p>
+   <p id="train-checkpoint-delete-warning" class="train-info"></p>
+   <p id="train-checkpoint-delete-error" class="train-info" role="alert"></p>
+  </div>
+  <div class="train-delete-actions"><button id="train-checkpoint-delete-close" type="button" autofocus>取消</button><button id="train-checkpoint-delete-confirm" type="submit" disabled>移入回收目录</button></div>
+ </form>
+</dialog>
