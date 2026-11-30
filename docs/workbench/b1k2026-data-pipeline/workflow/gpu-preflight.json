@@ -56,12 +56,13 @@
   "observation_stride": 8,
   "sampling_phase": 0,
   "agent_plan": {
-    "version": "v041",
+    "version": "v042",
     "node": "pipeline-verify"
   },
   "enqueue": true,
   "auto_resume_preflight": true,
   "cleanup_preflight": false,
+  "video_decode_threads": 1,
   "data_preparation_workers": 2,
   "data_prefetch_shards": 2
 }

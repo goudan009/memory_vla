@@ -45,6 +45,7 @@ def build_data(request, upstream, *, prefetch=False, **options):
     from benchmarks.b1k2026.training.worker import native_config
     from benchmarks.b1k2026.training.sampling import ObservationStrideDataset, validate_sampling
     from benchmarks.b1k2026.training.resume import resumable_type
+    from benchmarks.b1k2026.training.video import decode_threads
     from gr00t.model.gr00t_n1d7.processing_gr00t_n1d7 import Gr00tN1d7Processor
     from gr00t.data.dataset.sharded_mixture_dataset import ShardedMixtureDataset
     manifest = json.loads(Path(request['data_manifest']).read_text())
@@ -72,7 +73,7 @@ def build_data(request, upstream, *, prefetch=False, **options):
         video_backend=config.data.video_backend, shard_size=config.data.shard_size,
         episode_sampling_rate=config.data.episode_sampling_rate, seed=config.data.seed,
         allow_padding=config.data.allow_padding, decode_only_used_frames=config.data.decode_only_used_frames,
-        observation_stride=stride, sampling_phase=phase)
+        observation_stride=stride, sampling_phase=phase, video_decode_threads=decode_threads(request))
     # Use the native enum required by merge_statistics, without invoking the
     # factory's statistics generation against the read-only training data.
     from gr00t.data.embodiment_tags import EmbodimentTag
@@ -118,6 +119,7 @@ def benchmark(request, upstream, shards, workers):
         assert np.array_equal(np.random.get_state()[1], rng[1][1])
         assert torch.equal(torch.get_rng_state(), rng[2])
         result = dict(kind='pipeline_summary', workers=workers, prefetch_shards=workers,
+            video_decode_threads=request.get('video_decode_threads', 0),
             shards=shards, samples=len(hashes), seconds=elapsed, decisions_per_second=len(hashes)/elapsed,
             boundary_wait_seconds=waits, sample_sha256=hashlib.sha256(''.join(hashes).encode()).hexdigest(),
             cursor_sha256=sample_digest(cursor), training_rng_unchanged=True,

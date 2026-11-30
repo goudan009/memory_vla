@@ -1,0 +1,162 @@
+{
+  "version": "v042",
+  "parent_plan": "v041",
+  "created_at": "2026-11-30",
+  "author": "Codex /root",
+  "goal": "独立优化N1.7数据准备并验收迭代吞吐；Train005正式训练及Train001追加仍暂停",
+  "reason": "CPU测得原生自动视频解码线程过多；增加decoder线程单变量对照，GPU预检使用实测胜出组合，继续独立于Train005。",
+  "mainline": [
+    "pipeline-profile",
+    "pipeline-implement",
+    "pipeline-verify",
+    "pipeline-report"
+  ],
+  "nodes": [
+    {
+      "id": "inventory",
+      "title": "资源与配方核对",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "Verify live Workbench inventory, UUIDs, source/data/base identities and unchanged scientific recipe; preserve GPU0/1 external workloads."
+    },
+    {
+      "id": "performance",
+      "title": "单卡与双卡性能预检",
+      "after": [
+        "inventory"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Workbench preview/start engineering preflights only, at most100 updates each and at most8 adaptive candidates; Batch64, stride8, seed42, unchanged Train001 scientific recipe. Compare microbatch16/32 and checkpointing on/off where safe; start16, include native shard transitions, finite gradients/updates, per-rank memory, utilization, timing, data waits and complete-state save/resume. Single rank micro16/32/64 with accumulation4/2/1; two ranks accumulation2/1. Stop after sufficient evidence; no synthetic memory filling."
+    },
+    {
+      "id": "report",
+      "title": "可复用参数与证据归档",
+      "after": [
+        "performance"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Publish actual timings, sample throughput, per-card VRAM, shard transition evidence, numerical/update/resume outcomes, recommendations for1/2 A100 and measured limitations. Do not equate speed with task success."
+    },
+    {
+      "id": "cleanup",
+      "title": "工程产物受保护清理",
+      "after": [
+        "report"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Archive terminal engineering evidence first, inspect dependencies, use Workbench protected preview/confirm cleanup for exclusive temporary weights; preserve receipt and historical/formal results; no formal or additive dispatch."
+    },
+    {
+      "id": "audit",
+      "title": "评分口径与历史记录核对",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "Compare pinned 2025 checker blob and ever-check aggregation with migrated scorer and native Q/goal metrics; fingerprint existing training metadata and evaluation results before validation; focused regression tests."
+    },
+    {
+      "id": "simulation",
+      "title": "真实仿真评分验收",
+      "after": [
+        "audit"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Use shared Workbench preview/start with exact train001 step6000 checkpoint, Task40 public-test instances0/1, seeds0/1, one round per environment, temporal ensemble and RTC off. Observe real per-check transitions, cumulative/current goal progress and native Q; inspect logs, rollout JSON and video. An unavailable scorer or initial-only score does not pass transition acceptance."
+    },
+    {
+      "id": "acceptance",
+      "title": "回归与证据归档",
+      "after": [
+        "simulation"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Report exact definitions, real job/output/status and transition evidence, regression results and historical before/after hashes. Preserve old missing values; no backfill or overwrites. Release only this validation's inference service after terminal state and no dependents. Clearly separate metric acceptance from model capability."
+    },
+    {
+      "id": "pipeline-profile",
+      "title": "独立数据准备计时",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "真实CPU读取/解码/处理/序列化计时，固定上游与全部processor overrides，现有科学配置保持"
+    },
+    {
+      "id": "pipeline-implement",
+      "title": "有界并行准备改造",
+      "after": [
+        "pipeline-profile"
+      ],
+      "parallel_branches": [],
+      "acceptance": "默认1进程/1片兼容，新增有界2进程/2片；顺序/seed/cursor不变，源码与recipe记录；可配video_decode_threads，默认0保持原生自动值，以真实像素和样本摘要一致为前提"
+    },
+    {
+      "id": "pipeline-verify",
+      "title": "独立流水线工程验收",
+      "after": [
+        "pipeline-implement"
+      ],
+      "parallel_branches": [],
+      "acceptance": "CPU每组6Shard摘要/cursor/RNG和跨片恢复一致。Workbench独立新工程身份最多100步，单A100 micro64/acc1 Batch64，stride8，step50暂停/恢复，跨Shard吞吐和显存；不得使用Train005或启动正式训练；先比较0/1解码线程及1/2准备进程，GPU测试采用CPU实测较快组合"
+    },
+    {
+      "id": "pipeline-report",
+      "title": "流水线性能证据归档",
+      "after": [
+        "pipeline-verify"
+      ],
+      "parallel_branches": [],
+      "acceptance": "记录CPU/GPU真实提升、内存与限制；归档、受保护清理仅本次工程权重；正式训练0步"
+    }
+  ],
+  "locked": {
+    "version": "V_0_0",
+    "training_reservation": "b1k2026__v0__v00__train005",
+    "initialization": "generic GR00T-N1.7",
+    "train_episodes": 180,
+    "validation_episodes": 20,
+    "observation_stride": 8,
+    "sampling_phase": 0,
+    "action_horizon": 16,
+    "effective_batch": 64,
+    "learning_rate": 0.0001,
+    "scheduler": "cosine",
+    "scheduler_horizon": 6000,
+    "seed": 42,
+    "engineering_identity": "Use live options.next_training_identity.preflight_run_id; Train005 excluded"
+  },
+  "budget": {
+    "engineering_steps_per_candidate_max": 100,
+    "engineering_candidates_max": 1,
+    "formal_optimizer_steps": 0,
+    "train001_additional_steps": 0,
+    "cpu_shards_per_comparison": 6,
+    "a100_ranks": [
+      1
+    ],
+    "cpu_comparisons_max": 4
+  },
+  "authorization": {
+    "gpu_performance_preflight": true,
+    "strict_resume_engineering": true,
+    "train005_start": false,
+    "train001_start": false
+  },
+  "prohibitions": [
+    "No formal training or Train001 continuation",
+    "No LR ablations or architecture changes",
+    "No new branches/worktrees",
+    "No interruption of other workloads",
+    "No artificial memory occupation"
+  ],
+  "parallel_plan": "v038",
+  "parallel_branches": [
+    {
+      "plan": "v038",
+      "nodes": [
+        "audit",
+        "simulation",
+        "acceptance"
+      ],
+      "authorization": "unchanged separate session"
+    }
+  ],
+  "independent_engineering_plan": "docs/workbench/b1k2026-data-pipeline/workflow/plan-v002.json"
+}

@@ -18,11 +18,16 @@ class ObservationStrideDataset(ShardedSingleStepDataset):
     Stride1 calls the upstream implementation with exactly its original lengths,
     random draws and arrays. Only the training factory installs this class.
     """
-    def __init__(self, *args, observation_stride=1, sampling_phase=0, **kwargs):
+    def __init__(self, *args, observation_stride=1, sampling_phase=0, video_decode_threads=0, **kwargs):
         self.observation_stride, self.sampling_phase = validate_sampling(dict(
             observation_stride=observation_stride, sampling_phase=sampling_phase))
         self._building_anchors = False
         super().__init__(*args, **kwargs)
+        from benchmarks.b1k2026.training.video import decode_threads, ThreadLimitedVideoReaderPool
+        threads = decode_threads(dict(video_decode_threads=video_decode_threads))
+        if threads:
+            self.episode_loader._video_pool = ThreadLimitedVideoReaderPool(
+                self.episode_loader._video_pool, threads)
 
     def get_effective_episode_length(self, episode_index):
         length = super().get_effective_episode_length(episode_index)

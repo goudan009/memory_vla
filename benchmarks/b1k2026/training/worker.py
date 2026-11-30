@@ -217,9 +217,10 @@ def train(job, resume_checkpoint=None):
     from gr00t.data.dataset import factory
     from functools import partial
     from benchmarks.b1k2026.training.sampling import ObservationStrideDataset, validate_sampling
+    from benchmarks.b1k2026.training.video import decode_threads
     stride, phase = validate_sampling(request)
     factory.ShardedSingleStepDataset = partial(ObservationStrideDataset,
-        observation_stride=stride, sampling_phase=phase)
+        observation_stride=stride, sampling_phase=phase, video_decode_threads=decode_threads(request))
     factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True,
         **preparation_options(request))
     if rank == 0:
