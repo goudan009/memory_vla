@@ -133,6 +133,10 @@
       {key:'normalized_time',label:'归一化时间效率',unit:'人类演示 / 本回合'},
       ...['base','left','right'].map((part,i)=>({key:'normalized_distance_'+part,label:['底座','左手','右手'][i]+'距离效率',unit:'人类演示 / 本回合'}))];
     for(const e of episodes){
+      // Old native task_progress is goal progress, never GR00T Task Progress.
+      e.cumulative_goal_progress=e.task_progress??null;
+      e.final_goal_progress=e.current_task_progress??null;
+      e.task_progress=e.legacy_task_progress??null;
       e.normalized_time=e.time?.normalized_time;
       for(const part of ['base','left','right']){
         e['distance_'+part]=e.agent_distance?.[part];
@@ -142,7 +146,9 @@
       e.progress_timeline_url=artifacts.find(a=>a.path===timeline)?.url;
     }
     return resultRecord('b1k2026',j,episodes,{evaluation_mode:'native-eval',policy_identity:identity,
-      _task_progress:{label:'累计任务进度',description:'本回合曾满足的任务条件比例；条件失效后不回退。与终态 Q 分开统计。'},
+      mean_cumulative_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.cumulative_goal_progress).filter(finite)),
+      mean_final_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.final_goal_progress).filter(finite)),
+      _task_progress:{label:'任务进度',description:'任务进度复用 GR00T 2025 原始累计检查项。累计目标达成率与最终目标达成率为原生目标条件统计，不与任务进度混用。'},
       _metric_fields:metricFields,
       _efficiency:metricFields.map(f=>{const values=episodes.filter(e=>e.valid!==false).map(e=>e[f.key]).filter(finite);return {...f,value:mean(values),count:values.length};}),
       _evaluation_protocol:j.evaluation_protocol||episodes.find(e=>e.evaluation_protocol)?.evaluation_protocol,
@@ -167,7 +173,7 @@
     return response.json();
   }){
     const metrics=await Promise.all((job.native_metrics||[]).map(async(m,i)=>{
-      if(Object.hasOwn(m,'time'))return m;
+      if(Object.hasOwn(m,'time')&&Object.hasOwn(m,'legacy_task_progress'))return m;
       const key=job.native_episode_keys?.[i]||job.native_results?.[i];
       const artifact=(job.artifacts||[]).find(a=>a.path===key);
       if(!artifact)return m;
@@ -179,7 +185,7 @@
         if(!raw){raw=await read(artifact.url);nativeMetricCache.set(url.href,raw);}
         return {...m,time:raw.time,agent_distance:raw.agent_distance,normalized_agent_distance:raw.normalized_agent_distance,
           ...Object.fromEntries(['task_progress','current_task_progress','task_progress_definition','task_conditions',
-            'duration_s','termination_reason','evaluation_protocol','progress_timeline'].map(k=>[k,raw.workbench?.[k]]))};
+            'duration_s','termination_reason','evaluation_protocol','progress_timeline','legacy_task_progress','legacy_task_progress_definition','legacy_task_progress_source','legacy_task_progress_status','legacy_task_progress_error','legacy_task_checks'].map(k=>[k,raw.workbench?.[k]]))};
       }catch{return m;}
     }));
     return {...job,native_metrics:metrics};
