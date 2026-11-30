@@ -591,6 +591,7 @@
     <p id="train-resume-budget" class="train-hint"></p>
     <p id="train-resume-checkpoint-note" class="train-hint" hidden>从本次续跑起，按累计步数的整数倍保存完整检查点；停止点和训练结束时也会保存。更频繁保存会增加磁盘占用和保存耗时。</p>
     <label class="train-check"><input id="train-resume-share" type="checkbox">允许与原训练卡上的其他服务共卡</label>
+    <label class="train-check" id="train-resume-enqueue-field" hidden><input id="train-resume-enqueue" type="checkbox">加入队列，资源可用后严格续跑</label>
     <p class="train-hint">沿用原源码、GPU、学习率、Batch、数据划分和种子；恢复优化器、采样位置及记忆状态。结果继续保存在当前记录中。</p>
     <p id="train-resume-message" class="train-info" role="status"></p>
    </form>

@@ -388,6 +388,7 @@ body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(
   </form>
 </dialog>
 
+<script src="/workbench_adapters.js?ui=17"></script>
 <script>
 const registryParams=new URLSearchParams(location.search);
 const compareOnly = registryParams.get("mode")==="compare";
@@ -489,7 +490,7 @@ function experimentTaskLabel(row){
   return `Task ${row.task}${row.task_name?` · ${row.task_name.replaceAll('_',' ')}`:''}`;
 }
 function experimentDirectories(row){
-  return [experimentTaskLabel(row), row.version, row.arm];
+  return window.workbenchBenchmarks.display.directory(row).slice(0,-1).map(n=>n.label);
 }
 function renderExp(){
   if(!D)return;
@@ -513,14 +514,15 @@ function renderExp(){
   selectedExperiment=selected?.recordKey||null;
   if(selected)selectedTask=experimentTaskLabel(selected);
   if(!experimentsByTask.has(selectedTask))selectedTask=experimentsByTask.keys().next().value;
-  if(selectedTask)openBranches(selected?experimentDirectories(selected):[selectedTask],expandedExperiments);
+  if(selectedTask)openBranches(experimentDirectories(selected||experimentsByTask.get(selectedTask)[0]),expandedExperiments);
   const renderTaskAction=path=>{
-    if(path.length!==1)return '';
-    const [taskLabel]=path;
+    const members=rows.filter(row=>JSON.stringify(experimentDirectories(row))===JSON.stringify(path));
+    if(!members.length)return '';
+    const taskLabel=experimentTaskLabel(members[0]);
     return `<button type="button" class="compare-task" data-compare-task="${esc(taskLabel)}" aria-current="${!selectedExperiment&&taskLabel===selectedTask}">任务对比 · ${experimentsByTask.get(taskLabel).length} 次评估</button>`;
   };
   const renderItem=row=>`<button type="button" class="record-select" data-experiment="${esc(row.recordKey)}" aria-current="${row.recordKey===selectedExperiment}">
-    <span class="record-name">${esc(row.name)}</span><span class="record-context">${esc(statusText(row.status))} · 任务进度 ${metric(row.mean_progress,1,'%')}</span>
+    <span class="record-name">${esc(window.workbenchBenchmarks.display.directory(row).at(-1).label)}</span><span class="record-context">${esc(statusText(row.status))} · 任务进度 ${metric(row.mean_progress,1,'%')}</span>
   </button>`;
   document.getElementById('chains').innerHTML=renderDirectory(rows,experimentDirectories,renderItem,expandedExperiments,renderTaskAction)||'<div class="empty">没有匹配的记录。</div>';
   if(selected)renderExperimentDetail(selected);
@@ -634,9 +636,14 @@ async function load(force){
   scan.disabled=true;
   sub.textContent = force ? "扫描中…" : "读取中…";
   try{
-    const response = await fetch(force?"/api/registry?force=1":"/api/registry", {cache:"no-store"});
-    const data = await response.json();
-    if(!response.ok||data.error)throw new Error(data.error||'读取实验台账失败');
+    let data;
+    if(compareOnly&&registryParams.get('source')==='workbench'&&window.parent!==window){
+      data=window.parent.workbenchComparisonData();
+    }else{
+      const response = await fetch(force?"/api/registry?force=1":"/api/registry", {cache:"no-store"});
+      data = await response.json();
+      if(!response.ok||data.error)throw new Error(data.error||'读取实验台账失败');
+    }
     const annotations=await fetch('/api/registry/annotations',{cache:'no-store'});
     if(!annotations.ok)throw new Error('读取标记和归档状态失败');
     A=await annotations.json();

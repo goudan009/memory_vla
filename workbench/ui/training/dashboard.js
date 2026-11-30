@@ -92,7 +92,46 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   const jobTitle=job=>display().version(jobVersion(job))+' · '+display().training(job);
   const adaptNativeJob=(j,d)=>adapter().job(j,d);
   const adaptNativeDetail=d=>adapter().detail(d);
+  const trainingDrafts=new Map();
+  let formDefaults=null,restoreDraft=false,scopeGeneration=0;
+  const draftKey=()=>dashboardBenchmark+'/'+trainingDevice;
+  function formValues(){
+    return [...el('train-form').querySelectorAll('input[id],select[id],textarea[id]')]
+      .filter(input=>input.id!=='train-device')
+      .map(input=>[input.id,{value:input.value,checked:input.checked,
+        selected:input.multiple?[...input.selectedOptions].map(o=>o.value):null}]);
+  }
+  function applyFormValues(values,editableOnly=false){
+    for(const [id,value] of values||[]){
+      const input=el(id);if(!input||(editableOnly&&input.disabled))continue;
+      if(input.tagName==='SELECT'){
+        if(!value.selected&&![...input.options].some(option=>option.value===value.value))continue;
+        for(const option of input.options)option.selected=value.selected?value.selected.includes(option.value):option.value===value.value;
+      }else{input.value=value.value;if(input.type==='checkbox'||input.type==='radio')input.checked=value.checked;}
+    }
+  }
+  function saveTrainingDraft(){
+    trainingDrafts.set(draftKey(),{values:formValues(),tasks:options?selectedDatasets().map(d=>d.task):null,gpus:options?selectedGPUs():null});
+  }
+  function resetTrainingScope(){
+    scopeGeneration++;
+    applyFormValues(formDefaults);restoreDraft=true;
+    deleteTarget=null;checkpointDeleteTarget=null;checkpointUndo=null;
+    for(const id of ['train-delete-dialog','train-checkpoint-delete-dialog'])if(el(id).open)el(id).close();
+    el('train-checkpoint-undo').hidden=true;
+    invalidatePlan();
+  }
+  function restoreTrainingDraft(){
+    if(!restoreDraft)return;
+    restoreDraft=false;
+    const draft=trainingDrafts.get(draftKey());if(!draft)return;
+    applyFormValues(draft.values,true);
+    if(draft.tasks&&!el('train-dataset').disabled)for(const option of el('train-dataset').options)option.selected=draft.tasks.includes(options.datasets[Number(option.value)].task);
+    if(draft.gpus)el('train-gpus').querySelectorAll('input:not(:disabled)').forEach(input=>input.checked=draft.gpus.includes(Number(input.value)));
+    renderCheckpointChoices();renderTaskChoices();datasetHint();updateBatch();invalidatePlan();
+  }
   function configureBenchmark(next){
+    saveTrainingDraft();resetTrainingScope();
     dashboardBenchmark=next;jobDevices=[...adapter().devices];
     checkedTrainingKey=null;wasNative=false;
     el('train-checkpoint').value='';
@@ -155,16 +194,33 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     }
     if (tab === 'logs') renderRunLog();
   }
+  const trainingDetailReads=new Map();
+  async function readTrainingDetail(url){
+    const previous=trainingDetailReads.get(url);
+    if(previous&&Date.now()-previous.at<9000)return previous.promise;
+    for(const [key,value] of trainingDetailReads)if(Date.now()-value.at>=9000)trainingDetailReads.delete(key);
+    const promise=(async()=>{const response=await fetch(url,{cache:'no-store'}),data=await response.json();
+      if(!response.ok||data.error)throw Error(data.error||'训练详情不可查');return data;})();
+    trainingDetailReads.set(url,{at:Date.now(),promise});
+    try{return await promise;}catch(error){trainingDetailReads.delete(url);throw error;}
+  }
   async function api(path, payload) {
     const device=trainingDevice;
+    const generation=scopeGeneration;
     const scope=dashboardBenchmark, benchmark=is2026()?'b1k2026':null;
-    const response = await fetch(adapter().api(path,device), payload === undefined ? {cache:'no-store'} :
+    const url=adapter().api(path,device);
+    let result;
+    if(payload===undefined&&path.startsWith('detail?'))result=await readTrainingDetail(url);
+    else{
+    if(payload!==undefined)trainingDetailReads.clear();
+    const response = await fetch(url, payload === undefined ? {cache:'no-store'} :
       {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(isLibero()?payload:{...payload,device,...(benchmark?{benchmark}:{})})});
-    const result = await response.json();
-    if(device !== trainingDevice||scope!==dashboardBenchmark){
+    result = await response.json();
+    if (!response.ok) throw Error(result.error || '训练请求失败');
+    }
+    if(device !== trainingDevice||scope!==dashboardBenchmark||generation!==scopeGeneration){
       const error=Error('设备已切换');error.name='DeviceChanged';throw error;
     }
-    if (!response.ok) throw Error(result.error || '训练请求失败');
     return result;
   }
   function message(text, error = false) {
@@ -273,19 +329,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function nativeParameters(runId) {
     if(n17Mode()){
-      if(trainingDevice!=='a100'||selectedGPUs().length!==4)throw Error('N1.7 Task40需要四张A100');
+      if(trainingDevice!=='a100'||![2,4].includes(selectedGPUs().length))throw Error('N1.7 Task40需要两张或四张A100');
       const p=structuredClone(options.request_template),preflight=el('train-native-phase').value==='preflight';
       if(!p?.finetune||!p?.training||!p.data_manifest||!p.base_sha256)throw Error('A100 未返回完整的 N1.7 原生训练模板');
       if(!options.datasets?.some(d=>d.task===40&&d.ready))throw Error('N1.7 Task40 数据清单尚未就绪');
       if(selectedDatasets().length!==1||selectedDatasets()[0].task!==40)throw Error('当前配方固定使用 Task40');
-      if(!preflight&&!options.accepted_preflight?.run_id)throw Error('正式训练需要已验收的四卡预检');
+      const reservation=options.training_reservations?.[0],parent=p.run_id.split('__preflight')[0];
+      const proof=reservation?.preflight_run_id;
+      if(!preflight&&!proof)throw Error('正式训练需要本训练号自己的已提交预检');
+      if(!preflight&&reservation.state!=='complete'&&!el('train-enqueue').checked)throw Error('预检尚未完成，请选择加入队列');
       const suffix='__preflight'+String(Number(el('train-native-attempt').value)).padStart(3,'0');
-      Object.assign(p,{version:'V_0_0',benchmark:'b1k2026',run_id:runId+(preflight?suffix:''),
+      Object.assign(p,{version:'V_0_0',benchmark:'b1k2026',run_id:parent+(preflight?suffix:''),
         initiator:'user',notes:el('train-notes').value.trim(),gpus:selectedGPUs(),microbatch:Number(el('train-microbatch').value),
-        engineering_only:preflight,preflight_only:preflight,base_checkpoint:el('train-checkpoint').value});
+        engineering_only:preflight,preflight_only:preflight,base_checkpoint:el('train-checkpoint').value,
+        enqueue:el('train-enqueue').checked});
       p.effective_batch=p.finetune.global_batch_size*p.finetune.gradient_accumulation_steps;
-      if(preflight){p.stop_after_steps=4;p.pause_after_steps=2;delete p.formal_training_number;delete p.accept_preflight;}
-      else{p.formal_training_number=1;p.accept_preflight=options.accepted_preflight?.run_id;delete p.stop_after_steps;delete p.pause_after_steps;}
+      if(preflight){p.stop_after_steps=100;p.pause_after_steps=50;p.auto_resume_preflight=p.enqueue;delete p.formal_training_number;delete p.accept_preflight;}
+      else{p.formal_training_number=Number(parent.match(/train(\d+)$/)[1]);p.accept_preflight=proof;p.cleanup_preflight=true;delete p.auto_resume_preflight;delete p.stop_after_steps;delete p.pause_after_steps;}
       return p;
     }
     const data=selectedDatasets(), point=nativePoint(), context=nativeContext();
@@ -379,7 +439,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function updateSummary() {
     const data = selectedDatasets(), gpus = selectedGPUs();
     const method = el('train-method').value.trim() || (el('train-arm').value === 'baseline' ? 'Baseline' : 'Memory');
-    const budget=n17Mode()&&el('train-native-phase').value==='preflight'?'工程检测 · 2 步暂停 / 4 步停止':el('train-steps').value?el('train-steps').value+' 步':'待设置训练预算';
+    const budget=n17Mode()&&el('train-native-phase').value==='preflight'?'工程检测 · 50 步暂停 / 100 步停止':el('train-steps').value?el('train-steps').value+' 步':'待设置训练预算';
     el('train-submit-summary').innerHTML = '<strong>' + esc(isLibero()?'LIBERO':el('train-version').value || '未填版本') + ' · ' + esc(method) +
       ' · ' + esc(budget) + '</strong>' +
       esc(data.length ? data.length + ' 个任务 · ' + data.slice(0,3).map(d => 'Task' + d.task).join(' / ') + (data.length>3?' 等':'') : '未选任务') + ' · ' +
@@ -499,7 +559,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-monitor-body').hidden = true;
   }
   function syncStatus(state) {
-    if (!state) return;
+    el('train-sync-once').disabled=el('train-autosync').disabled=!state;
+    el('train-sync-once').title=el('train-autosync').title=state?'':'当前设备未提供源码同步';
+    if (!state) {el('train-autosync').checked=false;el('train-sync-state').textContent='当前设备未提供源码同步';return;}
     el('train-autosync').checked = state.enabled;
     el('train-sync-state').textContent = (state.enabled ? '自动同步已开启' : '自动同步已关闭') + ' · ' + state.state +
       (state.last_synced ? '\n最近同步：' + state.last_synced : '') +
@@ -555,14 +617,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   async function loadOptions() {
     const selected = selectedGPUs(), hadOptions = !!options, previous = new Set(selectedDatasets().map(d=>d.task)), validation = el('train-validation-gpu').value;
     options = adapter().options(await api('options'),{suite:el('train-benchmark-suite')?.value}); lastOptionsAt = Date.now();
+    syncStatus(options.sync);
     if(is2026()){
       const verified=options.accepted_preflight;
       el('train-verification').hidden=!verified;
-      el('train-verification').textContent=verified?'训练脚本与当前配方已通过四卡参数更新、保存及严格恢复检测。临时检测权重不计入正式训练。':'';
+      el('train-verification').textContent=verified?'当前配方已通过参数更新、保存及严格恢复检测。临时检测权重不计入正式训练。':'';
       el('train-device-hint').hidden=false;el('train-device-hint').textContent=options.reason||'按真实能力查询';
       const ready=trainingDevice==='a100'&&!!options.request_template;
-      el('train-new').disabled=!ready;el('train-new').title=ready?'N1.7 / Task40 · 四卡参数与工程/正式阶段':'此设备仅查看历史工程记录';
-      if(!ready)return;
+      el('train-new').disabled=!ready;el('train-new').title=ready?'N1.7 / Task40 · 已登记GPU配方与工程/正式阶段':'此设备仅查看历史工程记录';
+      if(!ready){restoreTrainingDraft();return;}
       const p=options.request_template;
       if(!el('train-n17-template')){
         const section=document.createElement('details');section.className='compact-fold';section.id='train-n17-parameters';
@@ -582,6 +645,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         .map(([version,entry]) => '<option value="' + esc(version) + '">' + esc(display().version(version) + ' · ' + entry.description) + '</option>').join('');
       if ([...el('train-version').options].some(option => option.value === previousVersion)) el('train-version').value = previousVersion;
     }
+    if(restoreDraft){
+      const draft=trainingDrafts.get(draftKey());
+      applyFormValues(draft?.values.filter(([id])=>['train-version','train-arm','train-fine-tuning'].includes(id)),true);
+    }
     el('train-device-label').textContent=deviceLabel();
     updateNativeMode();
     configureCapabilities(hadOptions);
@@ -591,8 +658,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-seed').value=p.seed??'';el('train-seed').disabled=true;
       el('train-native-vlln').checked=false;el('train-native-top').value='0';
       for(const [field,key] of [['llm','tune_llm'],['vision','tune_visual'],['dit','tune_diffusion_model'],['projector','tune_projector']])el('train-native-'+field).checked=p.finetune[key]===true;
-      phase.disabled=!options.accepted_preflight?.run_id;
-      if(!options.accepted_preflight?.run_id&&el('train-native-phase').value==='formal')el('train-native-phase').value='preflight';
+      phase.disabled=!options.training_reservations?.length;
+      if(phase.disabled&&el('train-native-phase').value==='formal')el('train-native-phase').value='preflight';
       {
         el('train-microbatch').value=p.microbatch;el('train-native-save').value=p.finetune.save_steps;
         el('train-native-accum').value=p.finetune.gradient_accumulation_steps;
@@ -600,7 +667,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         el('train-native-scheduler').value=p.training.lr_scheduler_type;
         el('train-native-warmup').value=String(p.finetune.warmup_ratio*100);
         el('train-native-wd').value=p.finetune.weight_decay;el('train-native-clip').value=p.training.max_grad_norm;
-        if(!hadOptions)el('train-native-phase').value=options.accepted_preflight?.run_id?'formal':'preflight';
+        if(!hadOptions)el('train-native-phase').value=options.training_reservations?.length?'formal':'preflight';
       }
       for(const id of ['train-steps','train-lr','train-microbatch','train-native-scheduler','train-native-warmup','train-native-accum','train-native-wd','train-native-clip','train-native-save','train-native-llm','train-native-vision','train-native-dit','train-native-projector'])el(id).disabled=true;
 
@@ -627,7 +694,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(options.single_gpu && !hadOptions && el('train-gpus').querySelector('input')) el('train-gpus').querySelector('input').checked=true;
     el('train-validation-gpu').innerHTML = options.gpus.map(gpu => '<option value="' + gpu.index + '">GPU ' + gpu.index + '</option>').join('');
     if (validation !== '') el('train-validation-gpu').value = validation;
-    renderTaskChoices(); datasetHint(); updateBatch(); syncStatus(options.sync);
+    renderTaskChoices(); datasetHint(); updateBatch(); syncStatus(options.sync);restoreTrainingDraft();
   }
   function configureCapabilities(hadOptions){
     const libero=isLibero();
@@ -644,13 +711,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-benchmark-suite-field').hidden=!libero;el('train-benchmark-parameters').hidden=!libero;
     el('train-benchmark-suite').disabled=el('train-benchmark-group').disabled=el('train-benchmark-save').disabled=el('train-benchmark-seed').disabled=!libero;
     el('train-form').querySelector('.train-run-identity').hidden=libero;
-    for(const id of ['train-test-id','train-experiment-id','train-run-number','train-version'])el(id).disabled=libero;
+    for(const id of ['train-test-id','train-experiment-id','train-run-number','train-version'])el(id).disabled=libero||(n17Mode()&&id!=='train-version');
+    if(n17Mode())el('train-form').querySelector('.train-run-identity').hidden=true;
     for(const id of ['train-tuning-details','train-advanced','train-memory-details','train-validation-details']){
       if(libero)el(id).hidden=true;
       if(libero)el(id).querySelectorAll('input,select').forEach(input=>input.disabled=true);
     }
     for(const id of ['train-windows','train-microbatch','train-enqueue','train-share','train-validation-enabled']){
-      const unsupported=libero||(n17Mode()&&['train-enqueue','train-share'].includes(id));
+      const unsupported=libero||(n17Mode()&&(id==='train-share'||(id==='train-enqueue'&&!options?.queue_capabilities?.enqueue)));
       el(id).closest('label').hidden=unsupported||(id==='train-windows'&&nativeMode())||(id==='train-validation-enabled'&&n17Mode());
       if(unsupported){el(id).disabled=true;if(el(id).type==='checkbox')el(id).checked=false;}
       else if(!nativeMode())el(id).disabled=false;
@@ -678,6 +746,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         learning_rate:Number(el('train-lr').value),seed:Number(el('train-benchmark-seed').value),group_size:Number(el('train-benchmark-group').value),
         save_interval:Number(el('train-benchmark-save').value),notes:el('train-notes').value.trim()};
     }
+    if(n17Mode())return nativeParameters();
     const version = el('train-version').value.trim();
     const test = Number(el('train-test-id').value), experiment = Number(el('train-experiment-id').value);
     const run = Number(el('train-run-number').value);
@@ -745,7 +814,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if (start) {
         const submitted=result.job?adapter().job(result.job,result):result;
         chosen = {run:submitted.run||result.run_id,arm:submitted.arm||'baseline'};
-        message(result.status==='queued'?'已加入训练队列；GPU空闲后启动，源码快照已固定。':'训练已提交，源码快照已固定。');
+        message((result.status||result.state)==='queued'?'已加入训练队列；GPU空闲后启动，源码快照已固定。':'训练已提交，源码快照已固定。');
         showDetailLoading();
         selectView('detail');
         await refresh();
@@ -802,50 +871,34 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const visible = jobs.map((job,i)=>({job,i})).filter(({job}) => (category==='all'||(category==='engineering'?job.category==='engineering_preflight':job.category!=='engineering_preflight'||chosen?.run===job.run))&&(owner==='all'||owner===(job.initiator||'unknown'))&&(filter==='history'?(!liveStates.has(job.status)||(view==='detail'&&chosen?.run===job.run&&chosen?.arm===job.arm)):(!stateGroups[filter] || stateGroups[filter].includes(job.status))) &&
       (!search || [job.name,job.run,jobVersion(job),...jobTasks(job).map(task=>'task'+task),taskLabel(job),jobMethod(job),job.training_id,job.notes,...jobParameterTags(job)].join(' ').toLowerCase().includes(search)));
     el('train-count').textContent = visible.length + ' / ' + jobs.length;
-    const versions = new Map();
-    visible.forEach(({job,i}) => {
-      const version = jobVersion(job);
-      if (!versions.has(version)) versions.set(version, []);
-      versions.get(version).push({job,i});
-    });
-    const groups = [...versions].sort(([a],[b]) => b.localeCompare(a,'zh-CN',{numeric:true}));
-    const currentVersion = view==='detail'&&chosen ? jobVersion(currentJob()) : null;
-    el('train-jobs').innerHTML = groups.length ? groups.map(([version,entries]) => {
-      const open = filtering || (versionOpen.get(version) ?? (version === currentVersion));
-      const tasks = new Map();
-      entries.forEach(entry => {
-        const task = String(jobTask(entry.job));
-        if (!tasks.has(task)) tasks.set(task, []);
-        tasks.get(task).push(entry);
-      });
-      return '<details class="version-group" data-train-version="' + esc(version) + '"' + (open ? ' open' : '') + '>' +
-        '<summary>' + esc(display().version(version)) + '<small>' + entries.length + ' 条</small></summary><div class="version-runs">' +
-        [...tasks].sort(([a],[b])=>a.localeCompare(b,'zh-CN',{numeric:true})).map(([task,records]) => {
-      const key = version + ':' + task;
-      const expanded = filtering || (taskOpen.get(key) ?? (version === currentVersion && task === String(jobTask(currentJob()))));
-      records.sort(({job:a},{job:b}) => methodOrder(jobMethod(a))-methodOrder(jobMethod(b)) ||
-        jobMethod(a).localeCompare(jobMethod(b)) || (b.train_number || 1)-(a.train_number || 1) || b.run.localeCompare(a.run,undefined,{numeric:true}));
-      return '<details class="train-task-group" data-train-task="' + esc(key) + '"' + (expanded ? ' open' : '') + '>' +
-        '<summary><span class="train-task-label">' + esc(taskLabel(records[0].job)) + '</span><small>' + records.length + ' 条</small></summary><div class="train-task-runs">' +
-        records.map(({job,i}) => {
+    const root={children:new Map(),entries:[]};
+    for(const entry of visible){
+      const path=display().directory(entry.job,'train').slice(0,-1);let node=root;
+      path.forEach(part=>{if(!node.children.has(part.label))node.children.set(part.label,{children:new Map(),entries:[],part});node=node.children.get(part.label);});
+      node.entries.push(entry);
+    }
+    const currentPath=view==='detail'&&currentJob()?display().directory(currentJob(),'train').map(n=>n.label):[];
+    function renderBranch(node,path=[]){
+      const folders=[...node.children].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).map(([label,child])=>{
+        const next=[...path,label],key=JSON.stringify(next),open=filtering||(versionOpen.get(key)??next.every((v,i)=>currentPath[i]===v));
+        return '<details class="version-group" data-train-directory="'+esc(key)+'"'+(open?' open':'')+'><summary>'+esc(label)+'</summary><div class="version-runs">'+renderBranch(child,next)+'</div></details>';
+      }).join('');
+      return folders+node.entries.sort((a,b)=>a.job.run.localeCompare(b.job.run,undefined,{numeric:true})).map(({job,i})=>{
       const selected = view === 'detail' && chosen?.run === job.run && chosen?.arm === job.arm;
       const progress = Math.max(0, Math.min(100, Number(job.step || 0) / (job.max_steps || 1) * 100));
       return '<button type="button" class="train-job run-card' + (selected ? ' selected' : '') +
         '" aria-pressed="' + selected + '" data-job="' + i + '" title="' + esc(job.name || job.run) + '">' +
-        '<div class="run-card-top"><strong>' + esc(display().training(job)) + ' · ' + esc(methodLabel(jobMethod(job))) + '</strong></div>' +
+        '<div class="run-card-top"><strong>' + esc(display().directory(job,'train').at(-1).label) + ' · ' + esc(methodLabel(jobMethod(job))) + '</strong></div>' +
         '<div class="subtle">' + stateBadge(job.status) + ' · GPU ' + esc(job.gpus) + ' · '+esc(({user:'用户',agent:'Agent'})[job.initiator]||'未知来源')+'</div>' +
         jobParameterLine(job)+
         (job.notes ? '<div class="train-job-note" title="' + esc(job.notes) + '">' + esc(job.notes) + '</div>' : '') +
         '<div class="progress-track"><span style="width:' + progress + '%"></span></div>' +
         '<div class="train-job-stats"><span>' + esc(job.step) + ' / ' + esc(job.max_steps ?? '?') + ' 步</span><span>Loss ' + fmt(job.last?.loss) + '</span></div></button>';
-        }).join('') + '</div></details>';
-        }).join('') + '</div></details>';
-    }).join('') : '<div class="empty">' + (filtering ? '无匹配记录' : '暂无历史记录') + '</div>';
-    el('train-jobs').querySelectorAll('[data-train-version]').forEach(group => {
-      group.ontoggle = () => { if (group.isConnected && !filtering) versionOpen.set(group.dataset.trainVersion, group.open); };
-    });
-    el('train-jobs').querySelectorAll('[data-train-task]').forEach(group => {
-      group.ontoggle = () => { if (group.isConnected && !filtering) taskOpen.set(group.dataset.trainTask, group.open); };
+      }).join('');
+    }
+    el('train-jobs').innerHTML=visible.length?renderBranch(root):'<div class="empty">'+(filtering?'无匹配记录':'暂无历史记录')+'</div>';
+    el('train-jobs').querySelectorAll('[data-train-directory]').forEach(group => {
+      group.ontoggle = () => { if (group.isConnected && !filtering) versionOpen.set(group.dataset.trainDirectory, group.open); };
     });
     el('train-jobs').scrollTop = scroll;
     el('train-jobs').querySelectorAll('[data-job]').forEach(button => button.onclick = async () => {
@@ -862,7 +915,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function updateJobActions() {
     const job = currentJob();
     const resume = job?.resume;
-    el('train-resume-open').hidden = !['complete','completed','stopped','paused','failed'].includes(job?.status);
+    el('train-resume-open').hidden = !['complete','completed','stopped','paused','failed','cancelled','queued','waiting_for_gpus'].includes(job?.status);
     el('train-resume-open').disabled = jobActionBusy || !resume?.available;
     el('train-resume-open').title = resume?.reason || '恢复最新完整断点，继续当前训练记录';
     el('train-warm-start').hidden=jobVersion(job)!=='V_2_1'||detail?.config?.recipe!=='native_random_v2'||detail?.config?.preflight_only===true;
@@ -871,7 +924,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-formal-from-preflight').hidden=!(detail?.config?.recipe==='native_random_v2'&&detail.config.custom_config&&detail.config.preflight_only&&detail.preflight?.passed&&job?.status==='completed');
     el('train-download-report').disabled=!detail?.analysis_report?.text;
     el('train-download-evidence').disabled=is2026()?!job:!detail?.analysis_report?.text;
-    el('train-download-report').title=detail?.analysis_report?'已归档 step '+detail.analysis_report.step+' · '+detail.analysis_report.status:'尚未生成报告；终态归档服务完成后自动可用';
+    el('train-download-report').title=detail?.analysis_report?'已归档报告'+(detail.analysis_report.step==null?'':' · step '+detail.analysis_report.step)+' · '+detail.analysis_report.status:'尚未生成报告；终态归档服务完成后自动可用';
     const resumeKey = job?.run + '/' + job?.arm + '/' + resume?.step;
     if (el('train-resume-panel').dataset.key !== resumeKey) {
       el('train-resume-panel').dataset.key = resumeKey;
@@ -881,6 +934,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-resume-steps').step = resume?.step_interval || 1000;
       el('train-resume-checkpoint-interval').value = resume?.default_checkpoint_interval || resume?.checkpoint_interval || 1000;
       el('train-resume-share').checked = false;
+      el('train-resume-enqueue').checked = resume?.default_enqueue === true;
       el('train-resume-message').textContent = '';
     }
     if (!resume?.available) el('train-resume-panel').hidden = true;
@@ -888,6 +942,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-resume-checkpoint-note').hidden = !resume?.checkpoint_interval_editable;
     el('train-resume-checkpoint-interval').disabled = jobActionBusy || !resume?.checkpoint_interval_editable;
     el('train-resume-submit').disabled = jobActionBusy || !resume?.available;
+    el('train-resume-steps').readOnly = resume?.budget_editable === false;
+    el('train-resume-share').disabled = resume?.share_editable === false;
+    el('train-resume-share').closest('label').hidden=resume?.share_editable === false;
+    el('train-resume-enqueue-field').hidden=!resume?.enqueue_editable;
+    el('train-resume-enqueue').disabled=jobActionBusy||!resume?.enqueue_editable;
+    el('train-stop-panel').hidden = !job?.can_stop || job?.stop_step_editable === false;
     el('train-resume-summary').textContent = resume?.available ?
       '第 ' + resume.step + ' 步断点 · GPU ' + resume.gpus.join(',') + ' · Seed ' + resume.seed +
       ' · ' + (resume.validation_enabled ? '保留独立验证' : '保留关闭验证') + '\n' + resume.checkpoint : '';
@@ -897,7 +957,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-cancel-top').hidden = !job?.can_cancel;
     el('train-cancel-top').disabled = jobActionBusy;
     el('train-delete').disabled = jobActionBusy || !job?.can_delete;
-    el('train-checkpoint-delete').disabled = dashboardBenchmark!=='b1k' || jobActionBusy || !el('train-saved-checkpoint').value;
+    el('train-checkpoint-delete').disabled = !(job?.can_delete_checkpoint ?? dashboardBenchmark==='b1k') || jobActionBusy || !el('train-saved-checkpoint').value;
     el('train-delete').title = job?.can_delete ? '删除训练记录，可选择是否保留输出目录' : job?.delete_block_reason || '请先结束训练和验证';
     el('train-action-hint').textContent = job?.can_stop ?
       (job.stop_after_step ? '将在第 ' + job.stop_after_step + ' 步保存后停止' : '停止时保留权重和日志') :
@@ -919,17 +979,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     event.preventDefault();
     const job = currentJob();
     if (!job?.resume?.available || jobActionBusy || !el('train-resume-panel').reportValidity()) return;
-    const requested = {...chosen,steps:Number(el('train-resume-steps').value),share_existing:el('train-resume-share').checked};
+    const requested = {...chosen,steps:Number(el('train-resume-steps').value),...(job.resume.recovery_confirmation||{})};
+    if(job.resume.share_editable!==false)requested.share_existing=el('train-resume-share').checked;
+    if(job.resume.enqueue_editable)requested.enqueue=el('train-resume-enqueue').checked;
     if (job.resume.checkpoint_interval_editable)
       requested.checkpoint_interval = Number(el('train-resume-checkpoint-interval').value);
     if (!window.confirm('从第 ' + job.resume.step + ' 步续跑至总计 ' + requested.steps + ' 步？\n' +
-      job.name + '\n每 ' + (requested.checkpoint_interval || job.checkpoint_interval) + ' 步保存完整检查点。\n恢复优化器和采样状态。')) return;
+      job.name + '\n每 ' + (requested.checkpoint_interval || job.checkpoint_interval) + ' 步保存完整检查点。\n'+
+      (job.resume.queue_restart?'重新启动原队列，不新建训练或改变初始化。':'恢复优化器和采样状态。')+
+      (job.resume.unsaved_steps?'\n将归档并舍弃断点后的 '+job.resume.unsaved_steps+' 个未保存更新，不能从这些更新继续。':''))) return;
     jobActionBusy = true; updateJobActions();
     el('train-resume-message').textContent = '正在校验断点和 GPU，完成后启动续跑…';
     try {
       await api('resume',{...requested,preview:true});
       const result = await api('resume',requested);
-      message('续跑已提交：从第 ' + result.resume_step + ' 步恢复，总计 ' + result.steps + ' 步。');
+      message((result.state==='queued'?'续跑已入队：':'续跑已提交：')+'从第 ' + result.resume_step + ' 步恢复，总计 ' + result.steps + ' 步。');
       el('train-resume-panel').hidden = true;
       await refresh();
     } catch (error) {
@@ -941,8 +1005,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const job = currentJob();
     if (!job?.can_stop || jobActionBusy) return;
     const requested = {...chosen};
-    if (nextCheckpoint && !window.confirm('保存权重后停止这次训练？\n' + (job.name || job.run) +
-      '\n将在下一个计划保存点停止，已排队验证继续完成。')) return;
+    const boundary=job.stop_boundary==='optimizer'?'下一次参数更新后保存完整断点并暂停':'下一个计划保存点停止，已排队验证继续完成';
+    if (nextCheckpoint && !window.confirm('保存权重后停止这次训练？\n' + (job.name || job.run) + '\n将于'+boundary+'。')) return;
     jobActionBusy = true; updateJobActions();
     try {
       const result = await api('stop',{...requested,...(nextCheckpoint ? {next_checkpoint:true} : {step:Number(el('train-stop-step').value)})});
@@ -984,7 +1048,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     files.disabled = el('train-delete-confirm').disabled = el('train-delete-close').disabled = true;
     el('train-delete-error').textContent = '';
     try {
-      const result = await api('delete',requested);
+      const preview = currentJob()?.delete_requires_preview ? await api('delete',{...requested,preview:true}) : {};
+      const result = await api('delete',{...requested,...preview,preview:false,confirm:true});
       el('train-delete-dialog').close();
       deleteTarget = null;
       jobs = jobs.filter(job => job.run !== run || job.arm !== arm);
@@ -1328,7 +1393,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-use-checkpoint').disabled = !(detail.checkpoints?.length);
     el('train-use-checkpoint').title = is2026()?'使用 N1.7 原生协议评估此精确 checkpoint':'在该训练设备上加载权重，进入推理评估';
     el('train-stop').disabled = !job?.can_stop;
-    el('train-stop-panel').hidden = !job?.can_stop;
+    el('train-stop-panel').hidden = !job?.can_stop || job?.stop_step_editable === false;
     el('train-cancel-panel').hidden = !job?.can_cancel;
     const cancelLabel = job?.status === 'waiting_for_gpus' ? '取消 GPU 等待及本组排队' : '取消本组排队';
     el('train-cancel-title').textContent = cancelLabel;
@@ -1344,7 +1409,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function updateCheckpointPath() {
     el('train-checkpoint-path').textContent = el('train-saved-checkpoint').value;
     checkpointNotes.bind('train-saved-checkpoint-note',trainingDevice,el('train-saved-checkpoint').value);
-    el('train-checkpoint-delete').disabled = dashboardBenchmark!=='b1k' || jobActionBusy || !el('train-saved-checkpoint').value;
+    el('train-checkpoint-delete').disabled = !(currentJob()?.can_delete_checkpoint ?? dashboardBenchmark==='b1k') || jobActionBusy || !el('train-saved-checkpoint').value;
   }
   window.addEventListener('checkpoint-notes-updated',()=>{
     if (!mounted) return;
@@ -1369,8 +1434,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         const rows=source.jobs(data.jobs),summaries=await Promise.allSettled(rows.map(async raw=>{
           if(!source.summaryDetails?.(raw))return source.job(raw);
           const job=source.job(raw),url=source.api('detail?'+new URLSearchParams({run:job.run,arm:job.arm||'baseline'}),device);
-          const reply=await fetch(url,{cache:'no-store'}),detail=await reply.json();
-          if(!reply.ok||detail.error)throw Error(detail.error||'指标不可查');
+          const detail=await readTrainingDetail(url);
           return source.job(raw,detail);
         }));
         return {...data,jobs:summaries.map((r,i)=>r.status==='fulfilled'?r.value:{...source.job(rows[i]),summary_error:String(r.reason)})};
@@ -1379,7 +1443,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       settled.forEach((r,i)=>jobSnapshots.set(devices[i],r.status==='fulfilled'?r.value:{jobs:[],error:String(r.reason)}));
       renderOverview();
       const result=jobSnapshots.get(trainingDevice);if(result.error){jobs=[];renderJobs();throw Error(deviceLabel()+' 不可查');}
-      jobs=result.jobs.filter(job=>job.status!=='cancelled');syncStatus(result.sync);
+      jobs=result.jobs.filter(job=>is2026()||job.status!=='cancelled');syncStatus(result.sync??options?.sync);
       if (chosen && !currentJob()) {
         chosen = null; detail = null;
         selectView('overview');
@@ -1393,9 +1457,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   async function synchronize(payload) {
     el('train-sync-once').disabled = el('train-autosync').disabled = true;
-    try { syncStatus(await api('sync',payload)); }
+    try { options.sync=await api('sync',payload);syncStatus(options.sync); }
     catch(error) { reportError(error); }
-    finally { el('train-sync-once').disabled = el('train-autosync').disabled = false; }
+    finally { syncStatus(options?.sync); }
   }
   function bind() {
     el('train-form').querySelectorAll('[data-train-setup-step]').forEach(button => {
@@ -1407,6 +1471,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-device').onchange = async () => {
       if(busy || jobActionBusy || switchingDevice){el('train-device').value=trainingDevice;return;}
       switchingDevice=true;el('train-device').disabled=true;
+      saveTrainingDraft();resetTrainingScope();
       trainingDevice=el('train-device').value;
       options=null;jobs=[];chosen=null;detail=null;lastOptionsAt=0;
       el('train-dataset').innerHTML='';el('train-task-list').innerHTML='';el('train-task-selection').innerHTML='';
@@ -1419,7 +1484,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-device-hint').hidden=trainingDevice==='a100';
       el('train-device-hint').textContent='单卡训练 · 独立评估';
       selectView(view==='new'?'new':'overview');invalidatePlan();
-      try{await refresh();const result=jobSnapshots.get(trainingDevice);if(result&&!result.error){jobs=result.jobs.filter(j=>j.status!=='cancelled');renderJobs();}await loadOptions();}catch(error){
+      try{await refresh();const result=jobSnapshots.get(trainingDevice);if(result&&!result.error){jobs=result.jobs.filter(j=>is2026()||j.status!=='cancelled');renderJobs();}await loadOptions();}catch(error){
         if(error.name!=='DeviceChanged') message(deviceLabel()+' 不可查：'+error.message,true);
       }finally{switchingDevice=false;el('train-device').disabled=false;}
     };
@@ -1622,7 +1687,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-cancel').disabled = true;
       try {
         const result = await api('cancel',chosen);
-        message('已取消排队并从列表移除：' + result.affected_runs.join('、') + '。');
+        message('已取消排队：' + result.affected_runs.join('、') + '。');
         await refresh();
       } catch(error) {
         el('train-cancel-message').textContent = error.message;
@@ -1660,7 +1725,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(document.body.classList.contains('workbench-embedded')&&window.parent!==window)window.parent.postMessage(handoff,location.origin);
     };
   }
-  window.trainingDashboard = {selectRun:async target=>{
+  window.trainingDashboard = {refresh:()=>mounted?refresh():undefined,selectRun:async target=>{
     await window.trainingDashboard.open();
     if(!mounted)throw Error('训练面板未就绪');
     if(target.device!==trainingDevice){el('train-device').value=target.device;await el('train-device').onchange();}
@@ -1672,7 +1737,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     try {
       if (!mounted) {
         if (typeof pageHTML !== 'string') throw Error('训练页面版本不匹配，请按 Ctrl+F5 重新加载工作台');
-        el('page-training').innerHTML = pageHTML; mounted = true; bind();
+        el('page-training').innerHTML = pageHTML; mounted = true; bind();formDefaults=formValues();
         window.benchmarkWorkbench?.trainingReady();selectView('overview');
       }
       const next=window.benchmarkWorkbench?.current()||'b1k';

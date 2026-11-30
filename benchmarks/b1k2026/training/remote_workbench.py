@@ -36,6 +36,8 @@ class V12RemoteTrainingManager(TrainingManager):
                           digest=None, error=None)
         if self.record.is_file():
             self.state.update(json.loads(self.record.read_text()))
+        self.thread = threading.Thread(target=self._watch, daemon=True)
+        self.thread.start()
 
     def external_sources(self):
         return {}
@@ -43,7 +45,7 @@ class V12RemoteTrainingManager(TrainingManager):
     def manifest(self):
         paths = list((self.root/'src/v1_2_groot_baseline').rglob('*.py'))
         paths += list((self.root/'benchmarks/b1k2026').rglob('*.py'))
-        paths += [self.root/p for p in ['train/run_identity.py']]
+        paths += [self.root/p for p in ['train/run_identity.py','workbench/jobs/training_queue.py']]
         for task in (self.root/'Output').glob('test_*/experiment_*/task.md'):
             paths.append(task)
             paths.extend((task.parent/'workflow').glob('plan-v*.json'))
@@ -60,6 +62,9 @@ class V12RemoteTrainingManager(TrainingManager):
         settings = dict(self.device['b1k2026'], device_id='a100', label=self.label)
         settings['experiment_root'] = settings['project']
         settings['identity_root'] = self.live
+        settings['control_root'] = self.live
+        settings['queue_root'] = self.device.get('paths',{}).get('training',
+            '/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training')
         code = """
 import json,sys,shutil,hashlib
 from pathlib import Path
@@ -76,7 +81,9 @@ if ACTION in ('resume','stop','cancel','pause','detail','evidence'):
         if len(candidates)>1: raise ValueError('duplicate run identity in B1K-2026 artifact paths')
         if candidates: marker=candidates[0]
     if marker.is_file():root=Path(json.loads(marker.read_text()).get('adapter_root',str(live)))
-if ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not None:
+if (ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not None
+        and (not marker.is_file() or PAYLOAD['expected_adapter_source_sha256'] !=
+             json.loads(marker.read_text()).get('adapter_source_sha256'))):
     manifest=json.loads((live/'web_source_manifest.json').read_text())
     candidate=live.parent/'b1k2026_snapshots'/manifest['digest']
     if not candidate.exists():
@@ -95,7 +102,7 @@ if ACTION=='start':
     for name,sha in manifest['files'].items():
         if hashlib.sha256((root/name).read_bytes()).hexdigest()!=sha:
             raise ValueError('training source snapshot mismatch')
-sys.path[:0]=[str(root),str(root/'train'),str(root/'src')]
+sys.path[:0]=[str(live),str(live/'train'),str(live/'src')]
 exec(REMOTE_MANAGER_IMPORT)
 manager=V12TrainingManager(root,SETTINGS)
 try:
@@ -123,6 +130,9 @@ except Exception as error:
             # Existing acceptance belongs to its exact recipe and parent run;
             # it must not silently turn a fresh request into another train001.
             template['run_id'] = value['next_training_identity']['preflight_run_id']
+            if value.get('training_reservations'):
+                template = value['training_reservations'][0]['request'].copy()
+                template['initiator'] = 'user'
             value['request_template']=template
         return value
 
@@ -139,7 +149,7 @@ except Exception as error:
     def detail(self, request): return self._remote('detail',request)
     def stop(self, request): return self._remote('stop',request)
     pause = stop
-    cancel = stop
+    def cancel(self, request): return self._remote('cancel',request)
     def prepare_dataset(self, request): return self._remote('prepare_dataset',request)
     def delete(self, request): return self._remote('delete',request)
     def delete_checkpoint(self, request): return self._remote('delete_checkpoint',request)

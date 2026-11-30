@@ -166,3 +166,58 @@ v025 follow-up: user explicitly authorizes continuing and deleting temporary pre
 Sampled completedinstance301 video at1fps of the16× recording (ten montage frames spanning the episode): step2000 views move past/away from the microwave counter; step4000 head view faces upward toward the ceiling in most sampled later frames. No successful bag placement/heating is visible in these samples. This is sparse video evidence, not full-frame event annotation or proof of intent; no automatic human-review label was written. Source videos remain in eachstep/eval/task040/eval001/env01/videos/make_microwave_popcorn_301_0.mp4. New native scores do not establish the learning-rate hypothesis and do not accept a usable baseline.
 
 00:07 CST核对：四路均通过启动时远端权重复核。step2000仿真PID4050958/4051025，step4000仿真PID4055194/4055293，均有实际CPU活动并进入原生SimulationApp/场景加载，未发现启动异常；尚无完成回合，不宣称策略动作或任务成功。两组作业在工作台均为running，预算各10。共用runner负责固定预算回合及产物落盘；本轮未安排按评估结果自动派发重训或后台定时巡检。后续须读取真实结果和视频，再决定训练处方；无运行/排队依赖后，仅经工作台释放本次8041–8044四路服务，用户8033保留。
+
+# Plan v026 — shared training queue and strict-resume repair (2026-11-30)
+
+> 当前动作：源码与隔离验收通过，等待安全发布控制面；不重启活动训练。
+> 完成量：206 Python tests passed,7 environment-specific skips;22 adapter tests passed;N1.7 shared-page browser and three-Benchmark/five-width regression passed. Real GPU queue submissions0.
+> Agent Session：Codex / root continuation；机器：4090开发/隔离测试，A100既有四卡训练。
+> 代码版本：计划73b771b；实现仍在当前共享工作区，包含其他会话的未提交管理/界面改动，未整体暂存。
+> 下一步：用户授权仅HTTP控制进程重载，或train002完成后的安全发布窗口；经原sync/API发布并核对原worker，然后做已获批任务的真实队列验收。没有新私人调度器或后台重启任务。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 补齐工作台排队与严格续跑 | 源码/CPU/浏览器通过；线上待发布 | Shared persistent FIFO/device lock,dependency and capacity recheck,canonical identity,waiting cancel/requeue,strict same-run resume including queued resume,and explicit archived rollback of unsaved failed updates. A real CPU supervisor waited on a paused dependency,deduplicated a second process and exited after cancellation;no model spawned. Protected automatic cleanup starts only after the matching formal run has a real update. Test caught and fixed snapshot-only fields accidentally restored into worker status. Archived acceptance now rejects changed training-execution hashes. See docs/workbench/n17-training-lifecycle.md. |
+| 低学习率6000步对照训练 | 继续实跑 · 496/6000 | Read-only live API:train002 running,worker_alive=true,rank0PID3745128 unchanged. LR1e-5,Batch64,fourA100,original6000 budget/source retained. No pause,restart or scientific changes this turn. |
+| 配对保存点闭环 | 继续运行 · 8/20 | Live jobs90aaff8721b3/f7518606c5f6 each have4 completed native metrics,success0/4,Q=[0,0,0,0]. No new evaluations submitted;original budgets and dependent inference services preserved. Missing historical task progress remains unrecorded. |
+| 评估下一轮训练是否必要 | 暂不选择第三档LR | Current1e-5 has no closed-loop result. A3e-5 trial cannot yet distinguish the LR hypothesis from preprocessing/state/action/protocol differences. No evidence justifies changing dropout,freeze scope,scheduler or normalization alongside LR. Prioritize current control completion and matching inference/preprocessing verification. This is a provisional decision,not a usable-baseline claim. |
+| 提交有依据的后续训练队列 | 未执行 | No train003 allocation,preview,start or queue receipt. Running8765 retains its imported remote class/manifest;publishing the shared queue needs a safe control-plane reload. Existing architecture forbids restarting8765 during active snapshot training without user override;did not bypass using an old/private entry. |
+| 选择基线与闭环验收 | 待验收 | No accepted usable baseline yet;training loss and engineering tests are not closed-loop capability evidence. |
+
+Previous preflight cleanup was performed by Agent via protected Workbench deletion. This patch adds Workbench-owned automatic cleanup for matching completed preflights after verified formal launch;paused/failed/resumable or referenced artifacts remain protected,cleanup failures are persisted,formal checkpoints are untouched. No experimental artifacts were deleted this turn. Temporary CPU/browser fixtures are automatically disposed by their test harnesses.
+
+# Plan v027 — backend published and train003 durably queued (2026-11-30)
+
+> 当前动作：用户要求的唯一正式 train003 已入队；无需当前 Agent 会话存活，工作台监督进程自行等待依赖。
+> 完成量：后端发布、真实预检排队及正式训练排队均已核实；新正式训练0/6000，预检0/100，尚未执行GPU验收或验收Baseline能力。
+> Agent Session：Codex / root continuation；控制端4090，队列与后续训练A100。
+> 代码版本：计划提交2046560；当前共享工作区真实哈希同步为0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d（108files）。保留其他会话未提交改动，不将dirty-tree部署伪称为纯提交版本。
+
+| 阶段 | 状态 | 证据 |
+| --- | --- | --- |
+| 上线共用队列与续跑后端 | 已上线 | 仅重载8765 HTTP，KillMode=process，最终HTTP PID4165105。通过原/api/training/sync发布独立live树；options声明enqueue/resume/cancel/auto_resume_preflight/cleanup_preflight/strict_budget。233 Python tests passed,7 environment-specific skips；共用N1.7浏览器验收通过，所有写请求拦截。 |
+| 低学习率6000步对照训练 | 保留实跑 · 1014/6000 | train002 rank0PID3745128未变，worker_alive=true；原冻结快照1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5完全保留，没有暂停或重启训练。 |
+| 配对保存点闭环 | 保留运行 · 12/20 | 原作业90aaff8721b3/f7518606c5f6与PID4050419/4054222未变，各已有6回合原生结果；本轮未新增评估预算或推理服务。HTTP重载后发现活动作业仅在内存、终态发现逻辑不恢复starting记录；以确切runner argv/output和PID启动token恢复可见性，不重启rollout。 |
+| 排队训练03严格恢复预检 | 已排队 · 0/100 | 原工作台preview/start受理b1k2026__v0__v00__train003__preflight001；首次调度因历史terminal queues/name_migration缺config.json失败，GPU worker尚未启动。先复现测试，再过滤不参与调度的终态记录；经同一preview/resume携确切新哈希与reason恢复原身份，保留错误与queue_recovery_events。监督PID3877047存活，waiting_for_runs=[train002]，worker_alive=false。计划50步完整暂停、同run严格恢复至100，scheduler horizon仍6000。 |
+| 排队训练03中间学习率对照 | 已排队 · 0/6000 | 唯一新正式job b1k2026__v0__v00__train003，监督PID3878696存活，队列等待train002和train003__preflight001。四A100 GPUs0/1/2/3，4×4×4=Batch64，独立通用N1.7底座重置，仅峰值LR3e-5；Task40 180/20、冻结范围、seed42、cosine5%warmup、WD1e-5、dropout0.2、完整保存2000均保留。源码与预检同一冻结快照0feb65...；正式配方SHA8cc78ad93d7cfecc3d880fe66ec31ee6422436ee17788b096f03286cebe59a9d。配置workflow/train003-training.json；绑定v027/queued-control已在outputs/workbench_agent_bindings核实。 |
+| 基线闭环后续验收 | 待执行 | 3e-5是有界单变量探索，不是已证明的LR故障诊断；排队成功不等于训练完成或能力合格。不改动其他科学参数，不承诺九点前完成。 |
+
+正式任务显式cleanup_preflight=true，工作台将在其首次真实参数更新后归档小型验收凭证，并经原受保护preview/confirm永久删除已完成且无活跃引用的专属预检张量；不删除正式checkpoint。本次没有新的预检张量产生或被删除。队列每5秒核对依赖、FIFO和容量，不抢占现有作业；预检失败时正式任务不启动，人工暂停不会自动撤销。
+
+完整提交与核对回执：workflow/train003-queue-receipt.json；预检配方：workflow/train003-preflight.json。下次检查以原工作台队列依赖变化为触发；后续人员先读本计划和真实jobs，不重复提交train003、不新建train004。
+
+# Plan v028 — scheduled recent-checkpoint evaluation (2026-11-30)
+
+> 当前动作：已补交唯一缺失的train002/step2000闭环，双环境worker正在初始化。
+> 完成量：评估1条已提交、工作台running；原生完成0/10回合；train001已评估保存点跳过，train003尚无checkpoint。
+> Agent Session：Codex scheduled checkpoint evaluation；控制端4090，推理A100，仿真4090。
+> 代码版本：计划提交f24e2ef；保留共享工作区已有未提交修改，未修改运行中训练快照。
+> 配置：workflow/train002-step2000-policy.json、workflow/train002-step2000-eval.json。
+
+| 阶段 | 状态 | 证据 |
+| --- | --- | --- |
+| 核对最近保存点及已有评估 | 已完成 | 实时jobs：train002 running约3476/6000；唯一已完成权重step2000，SHA256 bd2065b998bab50cc31a9da56b8bfd58b120f45ac584eb9dc98439cf01bb6f49；无匹配评估。train003及其预检均queued/0步。train001的step2000/4000/6000闭环均complete，未重复提交。 |
+| 补跑最近保存点闭环 | 已提交 · 初始化中 · 0/10 | 原工作台同配置preview/start通过。评估job a3cd77aba2bb，runner PID99954/start333444832，两个子进程99955/99956存活；输出train002/step002000/eval/task040/eval001。V0_0/N1.7 Task40，原协议10回合、实例0/1、seed0..9、4090 GPU0双环境；A100 GPU0共享隔离服务8045，PID4192226/ticks1432550682，state=ready，完整checkpoint SHA匹配。备注实际保存。仿真日志已有CFFI初始化，尚无完成原生回合，不宣称任务成功或模型动作已开始。 |
+| 核实作业并记录交接 | 已完成提交核对；闭环结果待产出 | 提交后train002仍running3650/6000，原rank0PID3745128不变；train003及预检仍queued/0步。保留原训练与队列，不创建未来checkpoint watcher或额外训练。新服务只供本次评估，评估终态且无依赖后经工作台释放8045；不停止归属不明服务。下次检查以原runner终态/后续定时巡检为触发，建议05:30本机时间检查进度与异常。 |
+
+运行身份与提交回执：workflow/train002-step2000-receipt.json。独立推理local options因本机缺少远端train001/job.json返回400；本次权重实际位于A100且其options正常，沿用A100原工作台入口，没有修代码或重启HTTP。首次60秒preview客户端超时未提交进程，后续330秒等待通过完整权重及13GiB优化器状态校验。首次start因新增task/plan未同步被拒，核对远端manifest差异只有task.md和plan-v028.json后通过原/api/training/sync同步；执行代码完全一致，live digest468f81ce847cf00f38769f839c1b76a8da6dd4656e7d9e47a53ad5120caa8e39，训练/排队快照保持原值。随后重新preview/start成功，没有重复服务或评估。

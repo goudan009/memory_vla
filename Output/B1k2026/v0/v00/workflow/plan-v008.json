@@ -1,0 +1,21 @@
+{
+  "goal": "Move new B1K2026 V0/V00 training, checkpoint and evaluation artifacts into a benchmark-owned ASCII path without rewriting historical identities or touching old outputs.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "User specified Output/B1k2026/v0/v00/train001/stepxxx/evalXXX. The prior v007 candidate is not running; the paused run002 and archived engineering evidence remain untouched. This is an artifact-layout change only.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "budget": {"formal_optimizer_steps": 0, "effective_batch": 64, "save_steps": 2000, "new_simulation_rollouts": 0},
+  "mainline": ["identity-and-legacy-audit", "path-contract", "training-path-adapter", "evaluation-path-adapter", "local-tests", "sync-deployment", "read-only-workbench-check", "preflight-revalidation"],
+  "nodes": [
+    {"id":"identity-and-legacy-audit","title":"核对运行身份、活动作业与旧路径只读边界","after":[],"parallel_branches":[],"acceptance":"run002 remains paused at step1858; no old path is moved or removed; historical run/test/exp identities remain immutable; pending submission receipt is untouched."},
+    {"id":"path-contract","title":"锁定Benchmark专属ASCII产物路径","after":["identity-and-legacy-audit"],"parallel_branches":[],"acceptance":"New outputs use Output/B1k2026/v0/v00/trainNNN/stepNNNNNN/checkpoint and sibling evalNNN; official evaluations use an independent official/evalNNN namespace. Full run/test/exp identities remain metadata."},
+    {"id":"training-path-adapter","title":"适配训练、checkpoint、恢复与受保护清理路径解析","after":["path-contract"],"parallel_branches":[],"acceptance":"New jobs use the benchmark path; legacy training/b1k2026 records remain discoverable for read/resume/protected cleanup; preflight and formal outputs cannot overwrite each other."},
+    {"id":"evaluation-path-adapter","title":"适配自训练及官方评估输出路径","after":["training-path-adapter"],"parallel_branches":[],"acceptance":"Self-trained eval outputs live beside the exact checkpoint; official evals are ASCII-only and unique; job listing and artifact URLs resolve both new and legacy layouts."},
+    {"id":"local-tests","title":"运行路径映射与历史兼容回归","after":["training-path-adapter","evaluation-path-adapter"],"parallel_branches":[],"acceptance":"Pure local tests verify train/preflight/step/eval numbering, duplicate protection, legacy discovery and path containment; no training or simulation is launched."},
+    {"id":"sync-deployment","title":"通过现有工作台同步Benchmark适配源码","after":["local-tests"],"parallel_branches":[],"acceptance":"8765 /api/training/sync reports state=synced with the current local manifest digest; it only updates deployments/b1k2026_live and does not start or modify jobs."},
+    {"id":"read-only-workbench-check","title":"只读核对同步状态及旧作业","after":["sync-deployment"],"parallel_branches":[],"acceptance":"GET confirms sync state, run002 paused/worker exited at step1858, no active B1K-2026 evaluation; no start, resume, deletion or evaluation submission occurs."},
+    {"id":"preflight-revalidation","title":"路径改造后重新验收Checkpoint严格恢复","after":["read-only-workbench-check"],"parallel_branches":[],"acceptance":"A new bounded Workbench engineering run verifies the new step/checkpoint path, complete state publication and same-run strict resume; this node is not authorized or executed in the current path-layout change."}
+  ]
+}

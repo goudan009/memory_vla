@@ -2,7 +2,7 @@
 
 在 4090 仓库所在主机使用 `http://127.0.0.1:8765`。设备的训练、推理与仿真能力见 [设备说明](../../train/DEVICES.md)。实际在线状态、支持任务、GPU 和路径以当前 API 响应为准。
 
-Agent先完整读取 [robot-vla-experiment-ops](../../.agents/skills/robot-vla-experiment-ops/robot-vla-experiment-ops/SKILL.md)，其规定执行、设备用途和验收；本手册只说明工作台接口。具体配方及授权以当前实验任务为准。2025 推理接口支持 A100 和 RTX 6000 Ada；2026 独立推理支持 A100 和本机 4090（`benchmark=b1k2026&device=a100|local`），推理与仿真分别选择设备和 GPU。训练、推理和评估沿用同一套前端组件；公共评估表单通过 Benchmark 能力声明和请求转换接入原生后端，详见 [前端适配](frontend-adapters.md)。
+Agent先完整读取 [robot-vla-experiment-ops](../../.agents/skills/robot-vla-experiment-ops/robot-vla-experiment-ops/SKILL.md)，其规定执行、设备用途和验收；本手册只说明工作台接口。具体配方及授权以当前实验任务为准。2025 推理接口支持 A100 和 RTX 6000 Ada；2026 独立推理支持 A100 和本机 4090（`benchmark=b1k2026&device=a100|local`），推理与仿真分别选择设备和 GPU。所有 Benchmark 共用前端组件和后端公共服务；差异通过能力声明、字段扩展和原生协议适配接入，不另建页面或工作台后端。同功能交互保持一致，能力差异不等于允许维护多套流程；切换与验收边界详见 [前端适配](frontend-adapters.md)。
 
 新部署时，将 [设备模板](../../configs/workbench_devices.example.json) 和 [外部源码模板](../../configs/workbench_sources.example.json) 分别复制为 `configs/workbench_devices.json` 和 `configs/workbench_sources.json`，填写实际 SSH 地址和绝对路径。这两个本机配置受 Git 忽略规则保护。HTTP 服务可用 `systemctl --user enable --now /实际仓库/scripts/systemd/memory-vla-web-8765.service` 持久启用；其 `KillMode=process` 保留独立作业进程，服务重载后从持久身份记录恢复查询。
 
@@ -23,7 +23,7 @@ Task 40 的采集和检查点恢复还需要实验存储中的仿真检查点、
 
 Agent 新建训练填写 `notes`（简短版本与关键改动），新建2025评估填写 `run_tag`（英文数字及 `._-`，如 `v2_1-n16-baseline-task40`）；通过已有 checkpoint 备注及回合备注接口补充精炼中文说明。续跑保留原备注。备注规则见 Skill「简短作业备注」，不改原身份和输出路径。
 
-训练身份分为方法版本、测试号、实验号和独立训练号。规范 run ID 为 `v2_1__test02__exp01__run001`，checkpoint 再追加累计 optimizer step，如 `__step003000`；对应目录为 `Output/test_02/experiment_01/`。`V_1` / `V_2_1` 是展示名，`v1` / `v2_1` 是 ID 前缀。源码模块名 `v2_1_groot_memoryvla` 和 CLI 的 `--source-version v2_1` 只是代码入口，不是模型版本登记。
+历史2025训练身份分为方法版本、测试号、实验号和独立训练号。规范 run ID 为 `v2_1__test02__exp01__run001`，checkpoint 再追加累计 optimizer step，如 `__step003000`；对应目录为 `Output/test_02/experiment_01/`。`V_1` / `V_2_1` 是展示名，`v1` / `v2_1` 是 ID 前缀。2026使用后文专属的 `b1k2026__v0__v00__trainNNN`，不发送旧测试号、实验号或run序号。源码模块名 `v2_1_groot_memoryvla` 和 CLI 的 `--source-version v2_1` 只是代码入口，不是模型版本登记。
 
 工作台 `options.model_versions` 是唯一可启动版本目录；新训练必须显式传已登记的 `version` 与 `run_id`。preview/start 校验版本登记、版本与 ID 一致、目录唯一；身份缺失或校验失败即停止，不得猜编号或换旧入口绕过。通用训练表单分别填写模型版本、测试编号、实验编号和独立训练次数；V2.1 仍走专用入口。方法小版本（如未来的 `V_2_2` 或 `V_2_1_1`）只有在用户确认其方法含义并登记后才可用，实验编号、seed、重训次数、恢复作业和工程修复都不能自动增加版本。历史已核实的 `V_12_memory_task40_train01/02` 仅显示映射到 V1/Exp12，原作业 ID、配置和目录不改。
 
@@ -74,7 +74,11 @@ A100 的2026训练显式使用 `benchmark=b1k2026`；GET参数与POST请求均�
 
 工作台 Benchmark 下拉框默认选择 **BEHAVIOR-1K 2026**；**BEHAVIOR-1K 2025 · 历史** 单独查看旧记录。可用 `/?benchmark=b1k2026` 或 `/?benchmark=b1k` 直接进入对应视图。2026「结果分析」直接展示原生回合指标和内嵌视频，默认显示有效回合与运行中作业；启动失败记录在「全部作业」中查看。自动刷新保留正在播放的视频及播放位置。2026 四卡训练检测状态以 `/api/training/options?device=a100&benchmark=b1k2026` 的 `accepted_preflight` 为准；受保护清理后凭证标记为 `archived`，不再依赖临时测试权重。2026 页面不展示科研实验文档及工程测试历史，正式训练仍使用独立原生入口，详见 [前端与记录边界](frontend-adapters.md)。
 
-当前本机 8765 的 `/api/launch/options?device=local` 提供 `model_versions.V_0_0`，系列V0、具体版本V0_0；V_1_2 已退役，不再接受新请求。页面沿用共用「启动推理 → 选择就绪服务 → 启动评估」，使用原生 WebSocket、temporal ensemble、RTC off。通过 `/api/inference/options|jobs?benchmark=b1k2026&device=local|a100` 查询，再以同身份 preview/start 启动推理；A100 复用已配置 SSH 与独立 N1.7 环境，启动前通过训练 sync 部署源码。评估传 `use_existing_policy=true`，精确验证所选服务的权重、任务、指令和进程身份；远端服务启动评估时再次通过 SSH 核对 PID、启动时间和真实 checkpoint 摘要。2026 每轮每环境运行一回合，可配置多轮；双环境须传 `instances:[0,1]` 和两个独立同权重 `policy_endpoints:[{host,port},{host,port}]`，种子逐回合递增且不重复。录像可选择2/16/32/64倍采样保存，不改变仿真控制步数。暂停后可补完预算或追加独立回合；追加写到原评估目录的新 `envNN` 子目录并保留旧结果。详情页和运行总览均可暂停、追加及经预览确认删除单条评估；删除不触及 checkpoint。恢复同一回合的仿真中间阶段尚未验收。评估结束保留独立服务，由 Agent 在整批无后续依赖时通过工作台释放。旧版不带此开关的组合启动 API 保持兼容。官方权重仍只允许 `turning_on_radio`；自训练 `make_microwave_popcorn` 仅按实际验收的checkpoint白名单和工程作用域开放。读取 `capabilities`、`checkpoint_whitelist` 和任务的 `model_roles`，不得把radio权重用于Task40。先读 [最新迁移计划](../v1_2/n17-baseline.md) 和当前 workflow，不复用 2025 ZMQ 参数或训练候选。
+当前本机 8765 的 `/api/launch/options?device=local` 提供 `model_versions.V_0_0`，系列V0、具体版本V0_0；V_1_2 已退役，不再接受新请求。页面沿用共用「启动推理 → 选择就绪服务 → 启动评估」，使用原生 WebSocket、temporal ensemble、RTC off。通过 `/api/inference/options|jobs?benchmark=b1k2026&device=local|a100` 查询，再以同身份 preview/start 启动推理；A100 复用已配置 SSH 与独立 N1.7 环境，启动前通过训练 sync 部署源码。评估传 `use_existing_policy=true`，精确验证所选服务的权重、任务、指令和进程身份；远端服务启动评估时再次通过 SSH 核对 PID、启动时间和真实 checkpoint 摘要。
+
+2026 每轮每环境运行一回合，可配置多轮。新版推理服务只加载一份模型，各连接独立保存动作历史和 reset 状态，声明 `session_isolation=connection-v1`、`max_envs_per_service=4`。双／四环境的 `policy_endpoints` 可重复指向该服务同一端口，`instances` 指定不同测试实例，`environment_gpus` 逐环境指定仿真 GPU；例如双卡四环境为 `[0,0,1,1]`。界面直接复用所选共享服务，预览和提交均核对已有评估占用的会话数。没有隔离能力标记的旧进程仍限单环境，历史双独立服务记录继续兼容。各环境独立输出，seed 按环境数交错递增。录像可选择2/16/32/64倍采样保存，不改变仿真控制步数。暂停后可补完预算或追加任意正整数回合；追加写到原评估目录的新 `envNN` 子目录并保留旧结果。详情页和运行总览均可暂停、追加及经预览确认删除单条评估；删除不触及 checkpoint。恢复同一回合的仿真中间阶段尚未验收。评估结束保留独立服务，由 Agent 在整批无后续依赖时通过工作台释放。
+
+旧版不带此开关的组合启动 API 保持兼容。官方权重仍只允许 `turning_on_radio`；自训练 `make_microwave_popcorn` 仅按实际验收的checkpoint白名单和工程作用域开放。读取 `capabilities`、`checkpoint_whitelist` 和任务的 `model_roles`，不得把radio权重用于Task40。先读 [最新迁移计划](../v1_2/n17-baseline.md) 和当前 workflow，不复用 2025 ZMQ 参数或训练候选。
 
 新B1K-2026产物根目录固定为 `Output/B1k2026/v0/v00/`。每个训练目录包含 `trainNNN/run.json` 与 `data_manifest.json`；检查点为 `trainNNN/stepNNNNNN/checkpoint/checkpoint_manifest.json`；评估按真实任务放在 `stepNNNNNN/eval/taskNNN/evalNNN/evaluation.json`。官方权重不是训练run，评估放 `official/step000000/eval/taskNNN/evalNNN/`。新身份为 `b1k2026__v0__v00__train001`，新记录不带`testNN`/`expNN`。历史路径只读兼容，不批量改写。
 

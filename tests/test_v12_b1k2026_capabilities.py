@@ -161,7 +161,8 @@ def test_real_engineering_evidence_enables_only_scoped_capabilities(engineering)
         assert result['capabilities'][name]['tasks'] == ['make_microwave_popcorn']
     assert not result['formal_training_available']
     assert not result['task_performance_accepted']
-    assert not result['capabilities']['multi_environment']['available']
+    assert result['capabilities']['multi_environment']['available']
+    assert result['capabilities']['multi_environment']['max_envs_per_service'] == 4
     assert not result['capabilities']['evaluation_resume']['available']
     assert result['checkpoint_whitelist'][1]['model_role'] == 'self_trained'
 

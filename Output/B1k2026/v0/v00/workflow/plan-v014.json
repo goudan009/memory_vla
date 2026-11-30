@@ -1,0 +1,49 @@
+{
+  "goal": "Finish the active two-A100 B1K-2026 V0_0 Task40 training, verify its checkpoints, then refactor the whole project into clear shared Workbench layers and Benchmark-owned code, using task-scoped training/evaluation artifacts.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "Supersedes plan-v013 after the user reconfirmed that the refactor covers the entire project (not only the B1K-2026 folder), removed the former V2.1 isolation constraint, and specified task-aware artifact nesting under each training run and checkpoint.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "identity": "b1k2026__v0__v00__train001",
+  "training": {
+    "tasks": [40],
+    "train_episodes": 180,
+    "validation_episodes": 20,
+    "gpus": [0, 1],
+    "optimizer_steps": 6000,
+    "effective_batch": 64,
+    "batch_equation": "2 GPUs x microbatch 8 x accumulation 4 = 64",
+    "checkpoint_interval": 2000,
+    "notes": "V0_0 / GR00T N1.7: B1K-2026 Task40 two-A100 baseline; first formal training"
+  },
+  "artifact_layout": {
+    "run_root": "Output/B1k2026/v0/v00/train001",
+    "run_metadata": "run.json",
+    "training_data_manifest": "data_manifest.json",
+    "checkpoint_root": "stepNNNNNN/checkpoint/checkpoint_manifest.json",
+    "evaluation_root": "stepNNNNNN/eval/taskNNN/evalNNN/evaluation.json",
+    "rule": "Only create task-specific evaluation records for tasks actually evaluated; each record binds exact checkpoint ID/hash, dataset/task, protocol, seed, Workbench job ID and outputs."
+  },
+  "mainline": [
+    "finish-active-training",
+    "verify-final-checkpoint",
+    "whole-project-code-ownership-audit",
+    "shared-benchmark-architecture",
+    "project-wide-code-relocation",
+    "artifact-layout-migration",
+    "metadata-and-docs-migration",
+    "full-regression-and-live-workbench-verification"
+  ],
+  "nodes": [
+    {"id":"finish-active-training","title":"完成已启动的双 A100 Task40 正式训练","after":[],"parallel_branches":[],"acceptance":"Workbench job b1k2026__v0__v00__train001 reaches optimizer step6000 with the approved two-GPU recipe; preserve the unrelated GPU3 job and all other records."},
+    {"id":"verify-final-checkpoint","title":"核验完整训练状态、三个 checkpoint、摘要与报告","after":["finish-active-training"],"parallel_branches":[],"acceptance":"Verify complete full-state checkpoints at steps2000/4000/6000, hashes/manifests, final training report, source/config/data identity and canonical paths before any repository code relocation."},
+    {"id":"whole-project-code-ownership-audit","title":"梳理整个仓库的前端、公共后端、共享能力与各 Benchmark 专属实现","after":["verify-final-checkpoint"],"parallel_branches":[],"acceptance":"Produce a file/module ownership map covering all current Benchmarks and shared Workbench consumers; identify duplicated adapters, public interfaces, compatibility constraints and exact move boundaries."},
+    {"id":"shared-benchmark-architecture","title":"确立全项目统一的共享 Workbench 与 Benchmark adapter 契约","after":["whole-project-code-ownership-audit"],"parallel_branches":[],"acceptance":"Shared frontend, API, job/resource orchestration, schemas and artifact viewer stay in shared layers; benchmark-specific data/training/inference/simulation/evaluation implementations belong to their own benchmark packages; no second frontend or duplicated shared implementation."},
+    {"id":"project-wide-code-relocation","title":"按归属边界重构整个项目的代码目录和导入关系","after":["shared-benchmark-architecture"],"parallel_branches":[],"acceptance":"Move/rename code across the project according to the approved ownership map, update imports and registries, retain compatibility entry points only where consumers require them, and keep B1K-2026 as the active migration target without silently dropping other Benchmark adapters."},
+    {"id":"artifact-layout-migration","title":"统一训练 run、数据清单、checkpoint 与按任务评估产物布局","after":["shared-benchmark-architecture"],"parallel_branches":["project-wide-code-relocation"],"acceptance":"New records use trainNNN/run.json, trainNNN/data_manifest.json, stepNNNNNN/checkpoint/checkpoint_manifest.json and stepNNNNNN/eval/taskNNN/evalNNN/evaluation.json; task/checkpoint associations are explicit, numbering is collision-safe, and historical artifacts/jobs/checkpoints are neither lost nor misattributed."},
+    {"id":"metadata-and-docs-migration","title":"更新元数据、工作台契约、实验记录规范、Skill 与项目文档","after":["project-wide-code-relocation","artifact-layout-migration"],"parallel_branches":[],"acceptance":"All producers/readers and the applicable Agent Skill describe and enforce the same tree, task/data/checkpoint identity, naming, code ownership and migration/compatibility rules."},
+    {"id":"full-regression-and-live-workbench-verification","title":"验证全量测试、工作台接口及真实 B1K-2026 产物读写","after":["metadata-and-docs-migration"],"parallel_branches":[],"acceptance":"Full relevant test suites and import checks pass; 8765 can list/read the new task-scoped artifact structure; no duplicate frontend, cross-Benchmark route regression, artifact loss, or impact on existing jobs/resources."}
+  ]
+}

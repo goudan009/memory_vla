@@ -82,7 +82,7 @@ class LaunchManager(B1K2026EvaluationMixin):
         self.script = self.root / "evaluation/scripts/run_groot_eval.sh"
         self.log_root = Path(log_root or "/nvme3/tmp/memory_vla/web_launch")
         self.jobs = []
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.policy_resolver = None
         self.control = EvaluationControl(self.root, self.evaluation)
         self.task40_worker = self.root / 'evaluation/scripts/task40_restore_worker.py'
@@ -667,8 +667,7 @@ class LaunchManager(B1K2026EvaluationMixin):
     def start(self, request):
         prepared = self.prepare(request)
         plan = prepared["plan"]
-        # Legacy plans use instances={gpu: [instance]}; V1.2 also carries a
-        # flat gpus list because it has one isolated service per GPU.
+        # Both native and legacy plans carry the simulator GPU assignments.
         gpus = set(plan.get("instances", {}))
         if not gpus:
             gpus = {str(gpu) for gpu in plan.get("gpus", [plan.get("gpu_index", 0)])}
@@ -676,11 +675,8 @@ class LaunchManager(B1K2026EvaluationMixin):
             if plan.get('use_existing_policy'):
                 endpoint = plan['policy_identity']
                 endpoints = plan.get('policy_identities') or [endpoint]
-                if any(job['process'].poll() is None and any(
-                       previous.get('host') == selected['host'] and previous.get('port') == selected['port']
-                       for previous in (job['plan'].get('policy_identities') or [job['plan'].get('policy_identity') or {}])
-                       for selected in endpoints) for job in self.jobs):
-                    raise ValueError('该原生推理服务已有评估，每个服务仅允许一个环境')
+                from benchmarks.b1k2026.inference.sessions import check_capacity
+                check_capacity(endpoints, [job['plan'] for job in self.jobs if job['process'].poll() is None])
             collect = plan.get('kind') == 'task40_collect'
             experiment = plan.get('kind') in TASK40_EXPERIMENT_KINDS
             active = [job for job in self.jobs if job['process'].poll() is None]
@@ -859,7 +855,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                           video_speedup=plan.get('video_speedup'), resume_history=plan.get('resume_history', []))
             fields = ('official', 'rtc', 'attempt', 'instance', 'rollouts', 'protocol',
                       'language', 'checkpoint_sha256', 'source_revision', 'policy_identity',
-                      'notes', 'initiator', 'display_version', 'method_family')
+                      'notes', 'initiator', 'display_version', 'method_family', 'evaluation_protocol')
             for key in fields:
                 status[key] = plan.get(key) if plan.get(key) is not None else archived.get(key)
             artifact_reference = (output.relative_to(self.root).as_posix()
@@ -881,10 +877,14 @@ class LaunchManager(B1K2026EvaluationMixin):
                 except (OSError, ValueError):
                     continue
                 status['native_episode_keys'].append(path.relative_to(output).as_posix())
-                status['native_metrics'].append({
-                    'instance_id': result.get('instance_id'), 'steps': result.get('steps'),
-                    'success': result.get('success'), 'q_score': result.get('q_score', {}).get('final'),
-                })
+                from benchmarks.b1k2026.evaluation.progress import native_episode_metrics
+                status['native_metrics'].append(native_episode_metrics(result))
+            from groot_live_preview import read_preview
+            environments=read_preview(output)['environments']
+            status['per_gpu']={}
+            for environment in environments:
+                current={k:v for k,v in environment.items() if k!='cameras'}
+                status['per_gpu'].setdefault(str(environment['gpu_index']),{'environments':{}})['environments'][f"env{environment['env_idx']}"]=current
             # Match each episode's video by its full native path, including environment and rollout.
             status['native_episode_videos'] = [str(Path(key).with_suffix('.mp4')).replace('/json/', '/videos/')
                 if '/json/' in key else str(Path(key).with_suffix('.mp4')).replace('json/', 'videos/', 1)
@@ -895,14 +895,18 @@ class LaunchManager(B1K2026EvaluationMixin):
                     record = json.loads(record_path.read_text(encoding='utf-8'))
                 except (OSError, ValueError):
                     record = {}
-                record.update(
+                updates = dict(
                     state=status['state'], metrics=status['native_metrics'],
                     native_episode_keys=status['native_episode_keys'],
                     artifacts=sorted(set(status['native_results'] + status['videos'])),
-                    returncode=status['returncode'], completed_at=time.strftime('%Y-%m-%d %H:%M:%S'))
-                pending = record_path.with_suffix('.pending')
-                pending.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n')
-                pending.replace(record_path)
+                    returncode=status['returncode'])
+                # Polling an unchanged terminal job must not replace its archive:
+                # delete confirmation binds the inode/mtime as well as its contents.
+                if any(record.get(key) != value for key, value in updates.items()):
+                    record.update(updates, completed_at=time.strftime('%Y-%m-%d %H:%M:%S'))
+                    pending = record_path.with_suffix('.pending')
+                    pending.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n')
+                    pending.replace(record_path)
         if plan.get('kind') in TASK40_EXPERIMENT_KINDS:
             if plan.get('kind') == 'task40_collect' and 'phase' not in plan:
                 # Restored workbench records contain a reduced plan.

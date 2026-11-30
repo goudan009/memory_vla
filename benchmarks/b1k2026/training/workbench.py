@@ -5,6 +5,8 @@ formal launch is gated on a matching accepted two-rank preflight. No recipe is
 borrowed from the historical B1K-2025 path.
 """
 import datetime
+import fcntl
+from contextlib import contextmanager
 import hashlib
 import io
 import json
@@ -14,6 +16,7 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import time
 import uuid
 import zipfile
 
@@ -43,7 +46,8 @@ ADAPTER_FILES = ('benchmarks/b1k2026/training/worker.py',
     'benchmarks/b1k2026/capabilities.py', 'benchmarks/b1k2026/contracts.py',
     'benchmarks/b1k2026/training/config.py', 'benchmarks/b1k2026/training/workbench.py',
     'benchmarks/b1k2026/training/remote_workbench.py', 'train/run_identity.py',
-    'benchmarks/b1k2026/identity.py', 'benchmarks/b1k2026/artifact_paths.py')
+    'benchmarks/b1k2026/identity.py', 'benchmarks/b1k2026/artifact_paths.py',
+    'workbench/jobs/training_queue.py')
 PREFLIGHT_EXECUTION_FILES = ('benchmarks/b1k2026/training/worker.py',
     'benchmarks/b1k2026/training/resume.py',
     'benchmarks/b1k2026/data/manifest.py',
@@ -97,7 +101,7 @@ class V12TrainingManager:
         self.experiment_root = self.root
         self.python = Path(os.environ.get('V12_GROOT_PYTHON', '/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python'))
         self.upstream = Path(os.environ.get('V12_GROOT_ROOT', '/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9'))
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.processes = {}
         self.device = device or {}
         if device:
@@ -105,6 +109,18 @@ class V12TrainingManager:
             self.training = Path(device['training'])
             self.experiment_root = Path(device.get('experiment_root', self.root)).resolve()
             self.python, self.upstream = Path(device['python']), Path(device['upstream'])
+        self.queue_root = Path(self.device.get('queue_root', self.training))
+        self.queue_dispatching = False
+
+    @contextmanager
+    def _dispatch_lock(self):
+        if self.queue_dispatching:
+            yield
+            return
+        self.queue_root.mkdir(parents=True, exist_ok=True)
+        with (self.queue_root / '.gpu_queue.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
 
     def _gpus(self, request):
         return request.get('gpus', [request.get('gpu_index')])
@@ -130,13 +146,27 @@ class V12TrainingManager:
                            train_episodes=len(data['views']['train']['episodes']),
                            validation_episodes=len(data['views']['validation']['episodes']))]
         number = allocate_train_number(self.experiment_root / 'Output/B1k2026/v0/v00')
+        reservations = []
+        for row in self.snapshot()['jobs']:
+            if row.get('category') != 'engineering_test' or '__preflight' not in row['run']:
+                continue
+            path, saved = self._job({'run':row['run']})
+            if not (path.parent / 'job.json').is_file():
+                reservations.append(dict(run_id=row['run'].split('__preflight')[0],
+                    preflight_run_id=row['run'],state=row['state'],request=saved['request']))
         return dict(device_id=self.device_id, device_label=self.label, benchmark='b1k2026',
             next_training_identity=dict(run_id=run_id(number), preflight_run_id=preflight_id(number, 1),
                                         formal_training_number=number),
+            training_reservations=sorted(reservations,key=lambda r:r['preflight_run_id'],reverse=True),
             model_versions=versions if preflight else {}, registered_model_versions=versions,
             version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION, method_family=B1K2026_FAMILY,
             formal_training_available=bool(preflight), engineering_training_verified=bool(verified),
             accepted_preflight=preflight,
+            queue_capabilities=dict(enqueue=True, resume=True, cancel=True,
+                auto_resume_preflight=True, cleanup_preflight=True, strict_budget=True),
+            pending_preflights=[dict(run_id=j['run'],state=j['state']) for j in self.snapshot()['jobs']
+                if j.get('category') == 'engineering_test' and j['state'] in
+                ('queued','waiting_for_gpus','running','starting','paused','complete')],
             verified_engineering_run=verified['run_id'] if verified else None,
             reason=('两A100严格恢复已验收；仅开放匹配配方的Task40正式训练' if preflight else
                     'Task40 四步工程训练、严格恢复及自训练闭环已验收；四卡正式训练待验收' if verified else
@@ -192,7 +222,8 @@ class V12TrainingManager:
                    'data_manifest','finetune','gpu_index','seed','gradient_checkpointing','minimum_free_mib',
                    'pause_after_steps','benchmark','gpus','microbatch','effective_batch','video_backend',
                    'decode_only_used_frames','training','preflight_only','accept_preflight','formal_training_number',
-                   'stop_after_steps','supersedes_run'}
+                   'stop_after_steps','supersedes_run','enqueue','depends_on',
+                   'auto_resume_preflight','cleanup_preflight'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         required = {'version','run_id','initiator','notes','engineering_only','base_checkpoint','base_sha256',
@@ -203,6 +234,20 @@ class V12TrainingManager:
             raise ValueError('explicit B1K-2026 training fields required: ' +
                              ','.join(sorted(required - request.keys())))
         preflight = request.get('preflight_only', False)
+        for name in ('enqueue','auto_resume_preflight','cleanup_preflight'):
+            if name in request and type(request[name]) is not bool:
+                raise ValueError(name + ' must be boolean')
+        enqueue = request.get('enqueue', False)
+        if 'depends_on' in request and (not isinstance(request['depends_on'], list)
+                or not enqueue or not all(isinstance(r,str) for r in request['depends_on'])):
+            raise ValueError('depends_on requires an explicit enqueue and run ID list')
+        for dependency in request.get('depends_on', []):
+            validate_run_identity(dependency, B1K2026_VERSION, preflight='__preflight' in dependency)
+            if dependency == request.get('run_id'):
+                raise ValueError('a training cannot depend on itself')
+            self._job({'run':dependency})
+        if request.get('auto_resume_preflight') and (not enqueue or not preflight):
+            raise ValueError('automatic strict recovery is restricted to queued engineering preflights')
         identity = validate_run_identity(request.get('run_id'), request.get('version'), preflight=preflight)
         if identity['model_version'] != B1K2026_VERSION or type(request.get('engineering_only')) is not bool:
             raise ValueError('explicit B1K-2026 V0_0 training category required')
@@ -275,9 +320,11 @@ class V12TrainingManager:
         if request.get('pause_after_steps') is not None and (type(request['pause_after_steps']) is not int
                 or not 0 < request['pause_after_steps'] < budget):
             raise ValueError('pause_after_steps must be inside the engineering budget')
-        if any(set(row.get('gpus',[row.get('gpu_index')])) & set(gpus) and row['state'] in ('running','starting') for row in self.snapshot()['jobs']):
+        if not enqueue and any(set(row.get('gpus',[row.get('gpu_index')])) & set(gpus) and row['state'] in ('running','starting','queued','waiting_for_gpus') for row in self.snapshot()['jobs']):
             raise ValueError('selected GPU already has a live B1K-2026 training job')
-        selected = self._capacity(request)
+        selected = ([g for g in gpu_info() if g['index'] in gpus] if enqueue else self._capacity(request))
+        if len(selected) != len(gpus) or any(g['total_mb'] < request['minimum_free_mib'] for g in selected):
+            raise ValueError('selected GPU inventory cannot satisfy the queued training')
         gpu = selected[0]
         source = inspect_upstream(self.upstream)
         base = Path(request['base_checkpoint']).resolve(strict=True)
@@ -312,11 +359,25 @@ class V12TrainingManager:
             adapter_source_sha256={name:digest(self.root / name) for name in ADAPTER_FILES},
             batch=dict(world_size=len(gpus), microbatch=ft['global_batch_size']//len(gpus), accumulation=ft['gradient_accumulation_steps'],
                        effective=ft['global_batch_size'] * ft['gradient_accumulation_steps']),
-            training_verified=False, formal_training=formal,
+            training_verified=False, formal_training=formal, stop_control='optimizer-step-v1',
             formal_training_number=request.get('formal_training_number') if formal else None)
         if formal:
             from benchmarks.b1k2026.training.acceptance import accepted_preflight
-            accepted_preflight(plan, self.training)
+            try:
+                accepted_preflight(plan, self.training)
+            except (ValueError, FileNotFoundError):
+                # Only a submitted, exact matching preflight may defer acceptance.
+                # Activation still performs the complete checkpoint/resume gate.
+                if not enqueue:
+                    raise
+                _, pending = self._job({'run':request.get('accept_preflight')})
+                from benchmarks.b1k2026.training.config import fingerprint
+                pending_state = next(r for r in self.snapshot()['jobs'] if r['run'] == pending['run_id'])
+                if (pending.get('formal_training') or fingerprint(pending) != fingerprint(plan)
+                        or pending_state['state'] not in ('queued','waiting_for_gpus','starting','running','paused')
+                        or not pending['request'].get('auto_resume_preflight')):
+                    raise ValueError('queued formal training requires a matching submitted automatic preflight')
+                plan['preflight_pending'] = True
             supersedes = request.get('supersedes_run')
             prior_formal = [r for r in self.snapshot()['jobs'] if r.get('category') == 'formal_training']
             if artifact_number == 1:
@@ -325,9 +386,15 @@ class V12TrainingManager:
                 for old in prior_formal:
                     if (old['run'] != supersedes or old['state'] != 'paused' or old.get('worker_alive')):
                         raise ValueError('only the explicitly superseded, exited paused run002 may remain as a formal attempt')
-            elif not any(old['run'] == run_id(artifact_number - 1) and old['state'] == 'complete'
-                         and not old.get('worker_alive') for old in prior_formal):
-                raise ValueError('independent control requires the preceding formal baseline to be complete')
+            else:
+                # An independent control may explicitly reference a completed
+                # baseline; ordinal numbering is not a scientific dependency.
+                references = request.get('depends_on') or [run_id(artifact_number - 1)]
+                if not any(old['run'] in references and
+                           ((old['state'] == 'complete' and not old.get('worker_alive')) or
+                            (enqueue and old['state'] in ('queued','waiting_for_gpus','starting','running')))
+                           for old in prior_formal):
+                    raise ValueError('independent control requires an explicit formal baseline or preceding formal baseline to be complete')
         return plan
 
     def _spawn(self, job, plan, resume_checkpoint=None):
@@ -354,7 +421,7 @@ class V12TrainingManager:
         return dict(job_id=plan['run_id'], run_id=plan['run_id'], pid=process.pid, state='starting', output=str(job), notes=plan['request']['notes'])
 
     def start(self, request):
-        with self.lock:
+        with self.lock, self._dispatch_lock():
             plan = self.prepare(request)
             job = Path(plan['output'])
             job.mkdir(parents=True, exist_ok=True)
@@ -378,7 +445,12 @@ class V12TrainingManager:
                 formal_training=plan['formal_training'],
                 formal_training_number=plan.get('formal_training_number'),
                 notes=request['notes']))
-            return self._spawn(job, plan)
+            if request.get('enqueue'):
+                return self._launch_queue(job, plan, action='start')
+            result = self._spawn(job, plan)
+            if plan.get('formal_training'):
+                self._launch_queue(job, plan, action='watch')
+            return result
 
     def snapshot(self):
         jobs = []
@@ -388,6 +460,8 @@ class V12TrainingManager:
             markers.extend(new_root.glob('train*/job.json'))
             markers.extend(new_root.glob('train*/preflight*/job.json'))
         for marker in sorted(set(markers)):
+            if (marker.parent / '.workbench-hidden.json').is_file():
+                continue
             plan = json.loads(marker.read_text())
             state = json.loads((marker.parent / 'status.json').read_text()) if (marker.parent / 'status.json').exists() else dict(state='failed', error='missing worker state')
             process = self.processes.get(plan['run_id'])
@@ -407,7 +481,16 @@ class V12TrainingManager:
                 output=str(marker.parent), gpu_index=plan['request'].get('gpu_index'), gpus=self._gpus(plan['request']), notes=plan['request']['notes'],
                 worker_alive=live, category='formal_training' if plan.get('formal_training') else 'engineering_test',
                 formal_training_number=plan.get('formal_training_number') if plan.get('formal_training') else None,
-                can_delete=not live and state['state'] in ('complete','failed','paused'), **state))
+                can_stop=live and state['state'] in ('running','starting'),
+                can_cancel=state['state'] in ('queued','waiting_for_gpus'),
+                queue=self._queue_state(plan['run_id']),
+                stop_step_editable=plan.get('stop_control')=='optimizer-step-v1',
+                stop_boundary='checkpoint' if plan.get('stop_control')=='optimizer-step-v1' else 'optimizer',
+                stop_after_step=(json.loads((marker.parent/'pause.request').read_text()).get('stop_after_step')
+                                 if (marker.parent/'pause.request').is_file() else None),
+                can_delete_files=True, can_delete_checkpoint=True,delete_requires_preview=True,
+                checkpoint_interval=plan['request'].get('finetune',{}).get('save_steps'),
+                can_delete=not live and state['state'] in ('complete','failed','paused','cancelled'), **state))
         return dict(jobs=jobs)
 
     def _job(self, request):
@@ -419,68 +502,419 @@ class V12TrainingManager:
             raise ValueError('training identity mismatch')
         return root, plan
 
+    def _queue_state(self, run):
+        path = self.queue_root / 'queues' / run / 'status.json'
+        if not path.is_file():
+            return None
+        state = json.loads(path.read_text())
+        process = path.parent / 'process.json'
+        record = json.loads(process.read_text()) if process.is_file() else {}
+        alive = bool(record.get('process_start')) and process_token(record.get('pid')) == record['process_start']
+        return dict(state, affected_runs=[run], supervisor_alive=alive)
+
+    def _launch_queue(self, job, plan, *, action, resume_request=None):
+        directory = self.queue_root / 'queues' / plan['run_id']
+        directory.mkdir(parents=True, exist_ok=True)
+        old = self._queue_state(plan['run_id']) or {}
+        process_file = directory / 'process.json'
+        if process_file.is_file():
+            process = json.loads(process_file.read_text())
+            if process.get('process_start') and process_token(process.get('pid')) == process['process_start']:
+                raise ValueError('queue supervisor already active; query the existing job')
+        config = dict(backend='b1k2026', source=str(self.root), device=self.device,
+            run=plan['run_id'], action=action, resume_request=resume_request or {},
+            gpus=self._gpus(plan['request']), output=str(job), arm='baseline')
+        atomic(directory / 'config.json', config)
+        atomic(directory / 'status.json', dict(status='training' if action == 'watch' else 'queued', created_at=datetime.datetime.now().isoformat(),
+            previous_state=old, jobs=[dict(run=plan['run_id'],arm='baseline')]))
+        state_path = job / 'status.json'
+        previous = json.loads(state_path.read_text()) if state_path.exists() else dict(step=0)
+        if action != 'watch':
+            atomic(state_path, dict(previous, state='queued'))
+        return self._spawn_queue_supervisor(directory, config, plan)
+
+    def _spawn_queue_supervisor(self, directory, config, plan):
+        # New control-plane code can manage an old frozen worker without
+        # changing its adapter_root or checkpoint scientific fingerprint.
+        control_root = Path(self.device.get('control_root', self.root))
+        argv = [sys.executable, '-u', str(control_root / 'workbench/jobs/training_queue.py'),
+                '--config', str(directory / 'config.json')]
+        with (directory / 'supervisor.log').open('ab') as log:
+            process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                cwd=control_root, start_new_session=True)
+        atomic(directory / 'process.json', dict(pid=process.pid, process_start=process_token(process.pid), argv=argv))
+        return dict(job_id=plan['run_id'], run_id=plan['run_id'], state='queued',
+                    pid=process.pid, output=plan['output'], notes=plan['request']['notes'])
+
+    def queue_tick(self, config):
+        """One native lifecycle tick under the shared device queue lock."""
+        job, plan = self._job({'run':config['run']})
+        directory = self.queue_root / 'queues' / plan['run_id']
+        queue = json.loads((directory / 'status.json').read_text())
+        if queue['status'] == 'cancelled':
+            return True
+        rows = self.snapshot()['jobs']
+        state = next(r for r in rows if r['run'] == plan['run_id'])
+        if state['worker_alive']:
+            atomic(directory / 'status.json', dict(queue, status='training', checked_at=time.time()))
+            self._cleanup_accepted_preflight(job, plan, state)
+            return False
+        if state['state'] == 'paused' and queue.get('status') == 'training':
+            if (plan['request'].get('auto_resume_preflight') is True
+                    and state['step'] == plan['request'].get('pause_after_steps')
+                    and not (job / 'pause.request').exists()):
+                # Calls the same strict optimizer/scheduler/RNG/cursor checks.
+                request = dict(run=plan['run_id'])
+                self.resume(dict(request, preview=True))
+                self.resume(request)
+                return False
+            atomic(directory / 'status.json', dict(queue, status='paused', checked_at=time.time()))
+            return True
+        if state['state'] in ('complete','failed','cancelled'):
+            if state['state'] == 'complete':
+                self._cleanup_accepted_preflight(job, plan, state)
+            atomic(directory / 'status.json', dict(queue,
+                status='completed' if state['state'] == 'complete' else state['state'], checked_at=time.time()))
+            return True
+        if state['state'] not in ('queued','waiting_for_gpus'):
+            raise ValueError('queue lost its worker; inspect the persisted job before recovery')
+        by_run = {r['run']:r for r in rows}
+        dependencies = list(plan['request'].get('depends_on', []))
+        if plan.get('formal_training'):
+            from benchmarks.b1k2026.identity import parse_run_id
+            number = parse_run_id(plan['run_id'])['train_number']
+            if number > 1 and not dependencies:
+                dependencies.append(run_id(number - 1))
+            if plan.get('preflight_pending'):
+                preflight = plan['request']['accept_preflight']
+                if preflight not in by_run:
+                    # Protected cleanup keeps a full acceptance receipt. A
+                    # missing temporary row alone must never bypass the gate.
+                    from benchmarks.b1k2026.training.acceptance import accepted_preflight
+                    accepted_preflight(plan, self.training)
+                else:
+                    dependencies.append(preflight)
+        waiting = []
+        for run in dict.fromkeys(dependencies):
+            row = by_run.get(run)
+            if row is None:
+                raise ValueError('queued dependency missing: ' + run)
+            if row['state'] in ('failed','cancelled'):
+                raise ValueError('queued dependency failed/cancelled: ' + run)
+            if row['state'] != 'complete' or row.get('worker_alive'):
+                waiting.append(run)
+        selected = set(self._gpus(plan['request']))
+        waiting += [r['run'] for r in rows if r['run'] != plan['run_id'] and
+            selected.intersection(r.get('gpus', [])) and r.get('worker_alive')]
+        # The same FIFO records/lock are shared with the historical queue.
+        for marker in (self.queue_root / 'queues').glob('*/status.json'):
+            if marker.parent == directory:
+                continue
+            other = json.loads(marker.read_text())
+            if other.get('status') not in ('training','submitted','queued','waiting_for_gpus','waiting_for_four_runs'):
+                continue
+            settings = json.loads((marker.parent / 'config.json').read_text())
+            if not selected.intersection(settings.get('gpus', [])):
+                continue
+            earlier = (other.get('created_at',''),marker.parent.name) < (queue['created_at'],directory.name)
+            if other.get('status') in ('training','submitted') or (
+                    earlier and other.get('status') in ('queued','waiting_for_gpus','waiting_for_four_runs')):
+                waiting.append(marker.parent.name)
+        # Legacy direct launches also reserve their selected GPUs. Unknown
+        # processes are never killed; free-memory checks cover coexistence.
+        for marker in self.queue_root.glob('*/config/web_launch.json'):
+            legacy = json.loads(marker.read_text())
+            worker_path = marker.parent / 'web_process.json'
+            if not worker_path.is_file():
+                continue
+            worker = json.loads(worker_path.read_text())
+            status_path = marker.parents[1] / 'status.json'
+            legacy_state = json.loads(status_path.read_text()) if status_path.is_file() else {}
+            if (selected.intersection(legacy.get('gpus', [])) and worker.get('pid')
+                    and legacy_state.get('status') not in ('completed','failed','cancelled')
+                    and process_token(worker['pid']) is not None):
+                waiting.append(marker.parents[1].name)
+        try:
+            self._capacity(plan['request'])
+            capacity = True
+        except ValueError:
+            capacity = False
+        if waiting or not capacity:
+            name = 'queued' if waiting else 'waiting_for_gpus'
+            atomic(directory / 'status.json', dict(queue, status=name,
+                waiting_for_runs=sorted(set(waiting)), capacity_available=capacity, checked_at=time.time()))
+            atomic(job / 'status.json', dict(state=name, step=state.get('step',0)))
+            return False
+        if config['action'] == 'resume':
+            # Restore its terminal state only inside the locked dispatch, then
+            # revalidate the exact checkpoint before spawning the frozen worker.
+            attempts = (job / 'resume_attempts.jsonl').read_text().splitlines()
+            previous = json.loads(attempts[-1])['previous_state']
+            atomic(job / 'status.json', {k:v for k,v in previous.items() if k not in ('queue','resume')})
+            self.resume(dict(config['resume_request'], enqueue=False))
+        else:
+            if plan.get('formal_training'):
+                from benchmarks.b1k2026.training.acceptance import accepted_preflight
+                accepted_preflight(plan, self.training)
+            # Validate frozen source and data immediately before actual launch.
+            if any(not (self.root / name).is_file() or digest(self.root / name) != sha
+                   for name,sha in plan['adapter_source_sha256'].items()):
+                raise ValueError('queued frozen source changed')
+            if digest(Path(plan['request']['data_manifest'])) != plan['data_manifest_sha256']:
+                raise ValueError('queued data manifest changed')
+            self._spawn(job, plan)
+        atomic(directory / 'status.json', dict(queue, status='training', checked_at=time.time()))
+        return False
+
+    def _cleanup_accepted_preflight(self, job, plan, state):
+        if (not plan.get('formal_training') or state.get('step',0) < 1
+                or not plan['request'].get('cleanup_preflight', True)):
+            return
+        marker = job / 'preflight_cleanup.json'
+        if marker.is_file() and json.loads(marker.read_text()).get('state') == 'deleted':
+            return
+        run = plan['request'].get('accept_preflight')
+        if not run:
+            return
+        try:
+            self._job({'run':run})
+        except FileNotFoundError:
+            return  # Already archived/cleaned; never broaden the target.
+        try:
+            preflight = next(r for r in self.snapshot()['jobs'] if r['run'] == run)
+            if preflight['state'] != 'complete' or preflight['worker_alive']:
+                raise ValueError('preflight is still active or resumable; retained')
+            request = dict(run=run, permanent=True)
+            preview = self.delete(dict(request, preview=True))
+            receipt = self.delete(dict(request, preview=False, confirm=True,
+                expected_output=preview['expected_output'],expected_cleanup_digest=preview['expected_cleanup_digest']))
+            atomic(marker, receipt)
+        except (ValueError,OSError) as error:
+            atomic(marker, dict(state='cleanup_pending',run=run,error=str(error),checked_at=time.time()))
+
+    def cancel(self, request):
+        with self.lock:
+            job, plan = self._job(request)
+            self.queue_root.mkdir(parents=True, exist_ok=True)
+            with (self.queue_root / '.gpu_queue.lock').open('a') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                state = next(r for r in self.snapshot()['jobs'] if r['run'] == plan['run_id'])
+                if state['worker_alive'] or state['state'] not in ('queued','waiting_for_gpus'):
+                    raise ValueError('only a waiting queue item can be cancelled; live workers must pause')
+                directory = self.queue_root / 'queues' / plan['run_id']
+                queue = json.loads((directory / 'status.json').read_text())
+                atomic(directory / 'status.json', dict(queue, status='cancelled'))
+                atomic(job / 'status.json', dict(state='cancelled',step=state.get('step',0)))
+                return dict(run=plan['run_id'],state='cancelled',affected_runs=[plan['run_id']])
+
     def detail(self, request):
         job, plan = self._job(request)
         state = next(row for row in self.snapshot()['jobs'] if row['run'] == plan['run_id'])
         losses = {row['step']:row for row in map(json.loads, (job / 'loss.jsonl').read_text().splitlines())} if (job / 'loss.jsonl').is_file() else {}
         metrics = [dict(row, loss=losses.get(row['step'],{}).get('loss')) for row in
                    map(json.loads,(job / 'metrics.jsonl').read_text().splitlines())] if (job / 'metrics.jsonl').is_file() else []
-        return dict(job=state, configuration=plan, metrics=metrics,
+        index = json.loads((job / 'checkpoint_index.json').read_text()) if (job / 'checkpoint_index.json').is_file() else None
+        checkpoints = self._checkpoints(job, plan)
+        latest = next((p for p in checkpoints if index and p['path'] == index.get('checkpoint')), None)
+        resume = dict(available=False, reason='只从已退出的暂停作业及其最新完整断点严格恢复')
+        if state['state'] in ('paused','failed','cancelled') and not state['worker_alive'] and latest:
+            unchanged = all((self.root / name).is_file() and digest(self.root / name) == sha
+                            for name, sha in plan.get('adapter_source_sha256', {}).items())
+            steps = [r['step'] for r in metrics]
+            recoverable_tail = state['state'] == 'failed' and steps and max(steps) > latest['step']
+            if unchanged and steps and (max(steps) == latest['step'] or recoverable_tail) and latest['step'] < plan['optimizer_steps']:
+                resume = dict(available=True,step=latest['step'],checkpoint=latest['path'],
+                    gpus=self._gpus(plan['request']),seed=plan['request'].get('seed'),
+                    default_steps=plan['optimizer_steps'],min_steps=plan['optimizer_steps'],step_interval=1,
+                    budget_editable=False,share_editable=False,validation_enabled=False,
+                    enqueue_editable=True,default_enqueue=True,
+                    unsaved_steps=max(steps)-latest['step'],
+                    recovery_confirmation=(dict(expected_checkpoint=latest['path'],
+                        expected_adapter_source_sha256=plan.get('adapter_source_sha256', {}),
+                        **({'discard_unsaved_steps':True} if recoverable_tail else {}),
+                        reason='Recover failed run from its last complete optimizer-boundary checkpoint')
+                        if state['state'] == 'failed' else {}))
+        state['resume'] = resume
+        queue = state.get('queue')
+        if (queue and not queue['supervisor_alive'] and not state['worker_alive']
+                and state['state'] in ('queued','waiting_for_gpus','cancelled')):
+            state['resume'] = dict(available=True,queue_restart=True,step=state.get('step',0),
+                checkpoint=(latest or {}).get('path','尚未开始 · 保留原初始化'),
+                gpus=self._gpus(plan['request']),seed=plan['request'].get('seed'),
+                default_steps=plan['optimizer_steps'],min_steps=plan['optimizer_steps'],step_interval=1,
+                budget_editable=False,share_editable=False,validation_enabled=False,
+                enqueue_editable=True,default_enqueue=True)
+        report = job / 'training_report.md'
+        report_data = None
+        if report.is_file():
+            text = report.read_text()
+            lines = dict(line.split(': ',1) for line in text.splitlines() if ': ' in line)
+            report_data = dict(text=text,step=int(lines['Optimizer steps']) if lines.get('Optimizer steps','').isdigit() else None,
+                               status=lines.get('State','unrecorded'))
+        return dict(job=state, configuration=plan, metrics=metrics, checkpoints=checkpoints,
+            analysis_report=report_data,
             log_tail=(job / 'train.log').read_text(errors='replace')[-16000:] if (job / 'train.log').is_file() else '',
-            checkpoint_index=json.loads((job / 'checkpoint_index.json').read_text()) if (job / 'checkpoint_index.json').is_file() else None)
+            checkpoint_index=index)
+
+    def _checkpoints(self, job, plan):
+        """Enumerate published full saves, not incomplete Trainer output or aliases."""
+        rows = []
+        for marker in job.glob('step*/checkpoint/b1k2026_training.json'):
+            path = marker.parent
+            identity = json.loads(marker.read_text())
+            if (path.is_symlink() or path.parent.is_symlink() or identity.get('complete') is not True
+                    or identity.get('run_id') != plan['run_id']):
+                continue
+            rows.append(dict(path=str(path),step=identity['optimizer_step'],sha=identity.get('checkpoint_sha256'),
+                             tasks=identity.get('tasks'),language_mode=identity.get('language_mode')))
+        return sorted(rows,key=lambda row:row['step'],reverse=True)
 
     def evidence(self, request):
         job, plan = self._job(request)
         stream = io.BytesIO()
         with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
-            for name in ('job.json','status.json','effective_config.yaml','trainable_parameters.json',
+            for name in ('job.json','run.json','data_manifest.json','status.json','effective_config.yaml','trainable_parameters.json',
                          'metrics.jsonl','loss.jsonl','checkpoint_index.json','training_report.md','resume_events.jsonl',
                          'runtime_environment.json','retry_events.jsonl','resume_attempts.jsonl','train.log'):
                 if (job / name).is_file():
                     archive.write(job / name,name)
+            for checkpoint in self._checkpoints(job,plan):
+                for name in ('checkpoint_manifest.json','b1k2026_training.json'):
+                    path=Path(checkpoint['path'])/name
+                    if path.is_file():archive.write(path,path.relative_to(job))
         return plan['run_id']+'-evidence.zip', stream.getvalue()
 
     def stop(self, request):
         with self.lock:
             job, plan = self._job(request)
-            if next(row for row in self.snapshot()['jobs'] if row['run'] == plan['run_id'])['state'] not in ('running','starting'):
+            status=next(row for row in self.snapshot()['jobs'] if row['run'] == plan['run_id'])
+            if not status['worker_alive'] or status['state'] not in ('running','starting'):
                 raise ValueError('only a live job can pause')
-            atomic(job / 'pause.request', dict(requested_at=datetime.datetime.now().isoformat()))
-            return dict(run=plan['run_id'], state='pause_requested', notes=plan['request']['notes'])
+            step=status.get('step',0)
+            scheduled=plan.get('stop_control')=='optimizer-step-v1'
+            if not scheduled and request.get('step') is not None:
+                raise ValueError('此历史冻结 worker 只支持下一优化步保存暂停')
+            target=request.get('step')
+            if scheduled and (request.get('next_checkpoint') is True or target is None):
+                interval=plan['request']['finetune']['save_steps']
+                target=min((step//interval+1)*interval,plan['optimizer_steps'])
+            if not scheduled:
+                target=step+1
+            if type(target) is not int or not step<target<=plan['optimizer_steps']:
+                raise ValueError('停止步数须为未来整数步且不超过原训练预算')
+            atomic(job / 'pause.request', dict(requested_at=datetime.datetime.now().isoformat(),stop_after_step=target))
+            return dict(run=plan['run_id'], state='pause_requested',stop_after_step=target, notes=plan['request']['notes'])
 
     def resume(self, request):
-        with self.lock:
+        with self.lock, self._dispatch_lock():
             job, plan = self._job(request)
             status = next(row for row in self.snapshot()['jobs'] if row['run'] == plan['run_id'])
+            queue = status.get('queue')
+            predispatch_failed = (status['state'] == 'failed' and queue
+                and queue.get('status') == 'failed' and not status.get('step',0)
+                and not any((job / name).exists() for name in
+                            ('worker.json','metrics.jsonl','loss.jsonl','checkpoint_index.json'))
+                and not any(job.glob('step*/checkpoint')))
+            if predispatch_failed:
+                if queue['supervisor_alive'] or status['worker_alive']:
+                    raise ValueError('queue/worker already active; do not submit twice')
+                if 'steps' in request and request['steps'] != plan['optimizer_steps']:
+                    raise ValueError('queue recovery retains the approved total step budget')
+                current = {name:digest(self.root / name) for name in ADAPTER_FILES}
+                if (request.get('expected_adapter_source_sha256') != current
+                        or not isinstance(request.get('reason'),str) or not request['reason'].strip()):
+                    raise ValueError('failed predispatch recovery requires explicit source hashes and reason')
+                directory = self.queue_root / 'queues' / plan['run_id']
+                config = json.loads((directory / 'config.json').read_text())
+                if config['action'] != 'start':
+                    raise ValueError('failed strict resume must retain its complete checkpoint')
+                result = dict(state='preview',run=plan['run_id'],resume_step=0,
+                    steps=plan['optimizer_steps'],enqueue=True,queue_recovery=True,
+                    adapter_source_sha256=current,previous_error=status.get('error'))
+                if request.get('preview') is True:
+                    return result
+                with (job / 'queue_recovery_events.jsonl').open('a') as stream:
+                    stream.write(json.dumps(dict(previous_state=status,reason=request['reason'],
+                        previous_adapter_source_sha256=plan['adapter_source_sha256'],
+                        adapter_source_sha256=current,recorded_at=time.time()))+'\n')
+                plan = dict(plan,adapter_root=str(self.root),adapter_source_sha256=current)
+                atomic(job / 'job.json',plan)
+                return dict(self._launch_queue(job,plan,action='start'),resume_step=0,steps=plan['optimizer_steps'])
+            if status['state'] in ('queued','waiting_for_gpus','cancelled') and queue:
+                if queue['supervisor_alive'] or status['worker_alive']:
+                    raise ValueError('queue/worker already active; do not submit twice')
+                if 'steps' in request and request['steps'] != plan['optimizer_steps']:
+                    raise ValueError('queue recovery retains the approved total step budget')
+                directory = self.queue_root / 'queues' / plan['run_id']
+                config = json.loads((directory / 'config.json').read_text())
+                result = dict(state='preview',run=plan['run_id'],resume_step=status.get('step',0),
+                    steps=plan['optimizer_steps'],enqueue=True,queue_recovery=True)
+                if request.get('preview') is True:
+                    return result
+                if status['state'] == 'cancelled':
+                    atomic(directory/'status.json',dict(queue,status='queued',created_at=datetime.datetime.now().isoformat()))
+                    atomic(job/'status.json',dict(state='queued',step=status.get('step',0)))
+                return dict(self._spawn_queue_supervisor(directory,config,plan),
+                    resume_step=status.get('step',0),steps=plan['optimizer_steps'])
             if request.get('retry_failed') is True:
                 return self._retry_failed(job, plan, status, request)
-            if status['state'] not in ('paused','failed') or status['worker_alive']:
+            if status['state'] not in ('paused','failed','cancelled') or status['worker_alive']:
                 raise ValueError('resume requires an exited worker and complete optimizer-boundary checkpoint')
+            if 'steps' in request and request['steps'] != plan.get('optimizer_steps'):
+                raise ValueError('strict resume retains the approved total step budget')
             checkpoint = Path(json.loads((job / 'checkpoint_index.json').read_text())['checkpoint']).resolve(strict=True)
             identity = inspect_training_checkpoint(checkpoint)
             steps = [json.loads(line)['step'] for line in (job / 'metrics.jsonl').read_text().splitlines()]
-            if not steps or max(steps) != identity['optimizer_step']:
+            unsaved = bool(steps and max(steps) > identity['optimizer_step'])
+            discard = (status['state'] == 'failed' and request.get('discard_unsaved_steps') is True
+                       and request.get('expected_checkpoint') == str(checkpoint))
+            if not steps or max(steps) < identity['optimizer_step'] or (unsaved and not discard):
                 raise ValueError('training updates beyond published checkpoint; retain failed job for review')
             if (identity['recipe_sha256'] != plan['recipe_sha256'] or identity['run_id'] != plan['run_id']
                     or identity['data_manifest_sha256'] != plan['data_manifest_sha256']):
                 raise ValueError('resume configuration changed')
-            current = {name:digest(self.root / name) for name in ADAPTER_FILES}
+            source_names = (tuple(plan['adapter_source_sha256']) if
+                            request.get('expected_adapter_source_sha256',plan['adapter_source_sha256']) ==
+                            plan['adapter_source_sha256'] else ADAPTER_FILES)
+            current = {name:digest(self.root / name) if (self.root / name).is_file() else None
+                       for name in source_names}
             changed = current != plan['adapter_source_sha256']
             if changed or status['state'] == 'failed':
                 if (request.get('expected_adapter_source_sha256') != current
                         or request.get('expected_checkpoint') != str(checkpoint)
                         or not isinstance(request.get('reason'),str) or not request['reason'].strip()):
                     raise ValueError('engineering recovery requires explicit checkpoint, source hashes and reason')
-            self._capacity(plan['request'])
+            if 'enqueue' in request and type(request['enqueue']) is not bool:
+                raise ValueError('enqueue must be boolean')
+            if not request.get('enqueue'):
+                self._capacity(plan['request'])
             if request.get('preview') is True:
                 return dict(state='preview',run=plan['run_id'],checkpoint=str(checkpoint),
                             optimizer_step=identity['optimizer_step'],notes=plan['request']['notes'],
-                            adapter_source_sha256=current,engineering_revision=changed)
+                            adapter_source_sha256=current,engineering_revision=changed,
+                            discarded_unsaved_steps=max(steps)-identity['optimizer_step'],
+                            enqueue=bool(request.get('enqueue')))
             if request.get('preview', False) is not False:
                 raise ValueError('preview must be boolean')
+            if unsaved:
+                archive = job / ('unsaved-recovery-' + datetime.datetime.now().strftime('%Y%m%d%H%M%S%f'))
+                archive.mkdir()
+                for name in ('metrics.jsonl','loss.jsonl'):
+                    path = job / name
+                    if not path.is_file():
+                        continue
+                    lines = path.read_text().splitlines()
+                    shutil.copy2(path, archive / name)
+                    retained = [line for line in lines if json.loads(line).get('step',0) <= identity['optimizer_step']]
+                    temporary = path.with_suffix('.pending')
+                    temporary.write_text('\n'.join(retained)+'\n')
+                    temporary.replace(path)
+                atomic(archive / 'recovery.json',dict(previous_state=status,checkpoint=str(checkpoint),
+                    discarded_unsaved_steps=max(steps)-identity['optimizer_step'],reason=request.get('reason')))
             with (job / 'resume_attempts.jsonl').open('a') as stream:
                 stream.write(json.dumps(dict(recorded_at=datetime.datetime.now().isoformat(),
-                    previous_state=status,checkpoint=str(checkpoint),optimizer_step=identity['optimizer_step'],
+                    previous_state=json.loads((job / 'status.json').read_text()),
+                    checkpoint=str(checkpoint),optimizer_step=identity['optimizer_step'],
                     training_state_sha256=identity['training_state_sha256'],
                     reason=request.get('reason','strict checkpoint resume'),
                     previous_adapter_source_sha256=plan['adapter_source_sha256'],adapter_source_sha256=current))+'\n')
@@ -489,7 +923,10 @@ class V12TrainingManager:
                 atomic(job / 'job.json',plan)
             if (job / 'pause.request').exists():
                 (job / 'pause.request').rename(job / f'pause-event-{datetime.datetime.now().strftime("%Y%m%d%H%M%S%f")}.json')
-            return self._spawn(job, plan, checkpoint)
+            result = (self._launch_queue(job, plan, action='resume', resume_request={
+                k:v for k,v in request.items() if k not in ('preview','enqueue')}) if request.get('enqueue')
+                else self._spawn(job, plan, checkpoint))
+            return dict(result,resume_step=identity['optimizer_step'],steps=plan.get('optimizer_steps'))
 
     def _retry_failed(self, job, plan, status, request):
         """Retry a failed initialization, preserving its run and original error.
@@ -571,10 +1008,28 @@ class V12TrainingManager:
         B1K-2026 reset may additionally remove a terminal formal run, but only
         via permanent preview/confirm with an exact digest and audit receipt.
         """
+        if request.get('delete_files') is True and 'permanent' not in request:
+            # The shared confirmation explicitly authorizes this exact run's
+            # output. Reuse the audited disposal path, not a second deleter.
+            request=dict(request,permanent=True,reset_scope='b1k2026_training_output',user_authorized=True)
         with self.lock:
             job, plan = self._job(request)
             status = next(r for r in self.snapshot()['jobs'] if r['run'] == plan['run_id'])
-            reset_scope = request.get('reset_scope') == 'b1k2026_all_outputs'
+            if 'permanent' not in request and 'reset_scope' not in request:
+                if status['worker_alive'] or status['state'] not in ('complete','failed','paused'):
+                    raise ValueError('wait for the training worker to exit')
+                if request.get('delete_files'):
+                    raise ValueError('正式训练及其嵌套评估保留；请使用单个 checkpoint 的受保护回收入口')
+                token = digest(job / 'job.json')
+                preview = dict(state='preview',run=plan['run_id'],expected_output=str(job),expected_cleanup_digest=token)
+                if request.get('preview') is True:
+                    return preview
+                if request.get('confirm') is not True or request.get('expected_cleanup_digest') != token:
+                    raise ValueError('请先预览并确认删除训练记录')
+                atomic(job / '.workbench-hidden.json',dict(run=plan['run_id'],files_preserved=True,
+                    recorded_at=datetime.datetime.now().isoformat()))
+                return dict(state='deleted',run=plan['run_id'],files_preserved=True)
+            reset_scope = request.get('reset_scope') in ('b1k2026_all_outputs','b1k2026_training_output')
             authorized_reset = reset_scope and request.get('user_authorized') is True
             formal = bool(plan.get('formal_training'))
             if authorized_reset and plan.get('benchmark') != 'b1k2026':
@@ -608,7 +1063,7 @@ class V12TrainingManager:
                 if runner.get('state') not in ('complete','failed','stopped'):
                     raise ValueError('linked engineering evaluation is not terminal')
                 linked.append(marker.parent)
-            targets = [job, *linked]
+            targets = [job, *(p for p in linked if not p.resolve().is_relative_to(job.resolve()))]
             for proc in Path('/proc').iterdir():
                 if not proc.name.isdigit() or int(proc.name) == os.getpid():
                     continue
@@ -636,7 +1091,7 @@ class V12TrainingManager:
                            targets=[str(p) for p in targets], expected_output=str(job),
                            expected_cleanup_digest=token, recoverable=request.get('permanent') is not True,
                            formal_training= formal, benchmark='b1k2026',
-                           reset_scope='b1k2026_all_outputs' if authorized_reset else None,
+                           reset_scope=request.get('reset_scope') if authorized_reset else None,
                            formal_training_count=0 if not formal else plan.get('formal_training_number', 1))
             if request.get('preview') is True:
                 return preview
@@ -676,8 +1131,51 @@ class V12TrainingManager:
             return receipt
 
     def delete_checkpoint(self, request):
-        raise ValueError('use the engineering test cleanup preview to retain a complete audit archive')
-    cancel = stop
+        with self.lock:
+            job, plan = self._job(request)
+            raw = request.get('checkpoint')
+            selected = next((row for row in self._checkpoints(job,plan) if row['path'] == raw),None)
+            if selected is None:
+                raise ValueError('请选择当前训练已完整保存的 checkpoint')
+            path = Path(raw)
+            if any(p.is_symlink() for p in (path,*path.parents)) or path.resolve().parent.parent != job.resolve():
+                raise ValueError('只能回收本训练的单个实体 checkpoint')
+            state = next(r for r in self.snapshot()['jobs'] if r['run'] == plan['run_id'])
+            index = json.loads((job/'checkpoint_index.json').read_text())
+            is_latest = raw == index.get('checkpoint')
+            if is_latest and (state['worker_alive'] or state['state'] not in ('complete','failed','paused')):
+                raise ValueError('当前训练的最新恢复断点不能删除')
+            for cmdline in Path('/proc').glob('[0-9]*/cmdline'):
+                try:
+                    args = cmdline.read_bytes().decode().split('\0')
+                except (OSError,UnicodeError):
+                    continue
+                if any(arg == raw or arg.startswith(raw+'/') for arg in args):
+                    raise ValueError('checkpoint 仍被活跃进程引用')
+            permanent = request.get('permanent',False)
+            if type(permanent) is not bool or type(request.get('preview',False)) is not bool:
+                raise ValueError('删除选项必须为布尔值')
+            stat = path.stat()
+            token = f'{stat.st_dev}:{stat.st_ino}:{stat.st_ctime_ns}'
+            result = dict(run=plan['run_id'],arm='baseline',checkpoint=raw,step=selected['step'],
+                permanent=permanent,expected_checkpoint=token,
+                warning='删除最新断点后不能从该步续训。评估目录与其他权重保留。' if is_latest else '')
+            if request.get('preview') is True:
+                return dict(result,status='preview')
+            if request.get('confirm') is not True or request.get('expected_checkpoint') != token:
+                raise ValueError('请重新预览并确认 checkpoint')
+            if permanent:
+                shutil.rmtree(path)
+                return dict(result,status='deleted')
+            trash = path.parent / '.workbench-trash'
+            if trash.is_symlink():
+                raise ValueError('回收目录不能为软链接')
+            trash.mkdir(exist_ok=True)
+            recycle_token = uuid.uuid4().hex
+            destination = trash / recycle_token
+            atomic(trash/(recycle_token+'.json'),dict(path=raw,deleted_at=time.time()))
+            path.rename(destination)
+            return dict(result,status='trashed',token=recycle_token,trash_path=str(destination))
     pause = stop
 
     def sync(self, request):

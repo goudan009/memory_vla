@@ -64,6 +64,13 @@ def accepted_preflight(plan, training, verify_weights=True):
     # manifest and upstream revision remain exact.
     historical_plan = dict(plan)
     if isinstance(evidence.get('source_sha256'), dict):
+        from benchmarks.b1k2026.training.workbench import PREFLIGHT_EXECUTION_FILES, LEGACY_SOURCE_PATHS
+        recorded, current = evidence['source_sha256'], plan['adapter_source_sha256']
+        for name in PREFLIGHT_EXECUTION_FILES:
+            old = recorded.get(name, recorded.get(LEGACY_SOURCE_PATHS.get(name, '')))
+            new = current.get(name, current.get(LEGACY_SOURCE_PATHS.get(name, '')))
+            if not old or old != new:
+                raise ValueError('archived preflight training execution source changed')
         historical_plan['adapter_source_sha256'] = evidence['source_sha256']
     if (evidence['run_id'] != run
             or evidence['fingerprint'] not in {fingerprint(plan), fingerprint(historical_plan)}):

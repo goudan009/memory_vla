@@ -80,13 +80,18 @@ def test_late_response_from_previous_device_is_identified_for_discard():
     api=source[source.index('  async function api('):source.index('  function message(')]
     script="""
 const assert=require('node:assert/strict');
-let trainingDevice='a100',finish;
+let trainingDevice='a100',dashboardBenchmark='b1k',scopeGeneration=0,finish;
+const adapter=()=>({api:(path,device)=>'/api/training/'+path+'?device='+device});
+const is2026=()=>dashboardBenchmark==='b1k2026',isLibero=()=>dashboardBenchmark==='libero';
 global.fetch=()=>new Promise(resolve=>finish=resolve);
 """+api+"""
 (async()=>{
   const pending=api('options');trainingDevice='a6000';
   finish({ok:true,json:async()=>({host:'a100'})});
   await assert.rejects(pending,error=>error.name==='DeviceChanged');
+  const stale=api('options');scopeGeneration++;
+  finish({ok:true,json:async()=>({host:'a6000'})});
+  await assert.rejects(stale,error=>error.name==='DeviceChanged');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 """
     result=subprocess.run([NODE],input=script,text=True,capture_output=True)

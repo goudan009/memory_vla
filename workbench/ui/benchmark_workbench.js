@@ -86,79 +86,36 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   let sharedLiberoResults=[];
   let nativeRecords=[], nativeJobs=[], nativeSelected=null, nativeRefresh=null, nativeVideo='', nativeEpisode=0, nativeTab='episodes';
   const nativeGroupOpen=new Map();
-  const annotations=new Map(),runAnnotations=new Map();
+  const runAnnotations=new Map();
+  const reviewReads=new Map();
+  async function humanReview(run){
+    const old=reviewReads.get(run);
+    if(old&&Date.now()-old.at<30000)return old.promise;
+    const promise=(async()=>{const response=await fetch('/api/human-review?'+new URLSearchParams({run}),{cache:'no-store'});
+      const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'回合标注读取失败');return data;})();
+    reviewReads.set(run,{at:Date.now(),promise});
+    try{return await promise;}catch(error){reviewReads.delete(run);throw error;}
+  }
   const annotationRunKey=(kind,run)=>JSON.stringify([kind,run]);
+  async function annotationAPI(target){
+    const response=await fetch('/api/workbench/annotations?'+new URLSearchParams(target),{cache:'no-store'});
+    const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'历史标注读取失败');return data;
+  }
   async function hydrateAnnotations(records){
     return Promise.all(records.map(async record=>{
       const key=annotationRunKey(record._benchmark,record._raw.id);
       if(!runAnnotations.has(key))runAnnotations.set(key,annotationAPI({benchmark:record._benchmark,run:record._raw.id}).then(d=>d.annotations||{}).catch(error=>{runAnnotations.delete(key);throw error;}));
-      try{return window.workbenchBenchmarks.annotate(record,await runAnnotations.get(key));}
+      try{
+        window.workbenchBenchmarks.annotate(record,await runAnnotations.get(key));
+        const data=await humanReview(record._folder);
+        for(const e of record._episodes||[]){
+          const value=data.episodes?.[(record._benchmark==='b1k2026'?'native:':'')+e._annotation_key];
+          if(value){e.notes=value.notes?.notes??e.notes??'';e.human_reviewed=Boolean(value.reviewed)&&!value.needs_update;e.human_review_needs_update=Boolean(value.needs_update);}
+        }
+        return record;
+      }
       catch(error){record._annotation_error=error.message;return record;}
     }));
-  }
-  let annotationTarget=null, annotationRequest=0, annotationSaving=false;
-  const annotationPanel=document.createElement('section');
-  annotationPanel.id='workbench-annotation';annotationPanel.className='review-box';annotationPanel.hidden=true;
-  annotationPanel.innerHTML='<div class="review-head"><h2>回合备注与失败标注</h2><span id="wb-annotation-identity" class="review-identity"></span></div><label class="bench-subtle" for="wb-annotation-notes">回合备注</label><textarea id="wb-annotation-notes" rows="3" maxlength="2000"></textarea><div class="bench-form"><label>失败阶段<input id="wb-annotation-stage" maxlength="120" placeholder="例如：接近目标"></label><label>主要根因<select id="wb-annotation-cause"><option value="">未标注</option><option>任务理解</option><option>阶段决策</option><option>导航定位</option><option>抓取与操作</option><option>控制执行</option><option>环境或接口异常</option><option>其他</option></select></label><label class="bench-wide">根因说明<input id="wb-annotation-reason" maxlength="500"></label></div><div class="review-actions"><button type="button" id="wb-annotation-save">保存</button><button type="button" id="wb-annotation-clear">清除</button><span id="wb-annotation-message" class="subtle" role="status"></span></div>';
-  const annotationFields=['notes','stage','cause','reason'];
-  function annotationValue(){return Object.fromEntries(annotationFields.map(k=>[k,el('wb-annotation-'+k).value]));}
-  function writeAnnotation(value){for(const k of annotationFields)el('wb-annotation-'+k).value=value?.[k]||'';}
-  function annotationEnabled(enabled){for(const k of annotationFields)el('wb-annotation-'+k).disabled=!enabled;el('wb-annotation-save').disabled=el('wb-annotation-clear').disabled=!enabled;}
-  function hideAnnotation(){annotationPanel.hidden=true;annotationTarget=null;annotationRequest++;}
-  async function annotationAPI(target,value){
-    const query=new URLSearchParams({benchmark:target.benchmark,run:target.run});
-    const response=await fetch('/api/workbench/annotations'+(value?'':'?'+query),value?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({benchmark:target.benchmark,run:target.run,episode:target.episode,value})}:{cache:'no-store'});
-    const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'标注接口不可用');return data;
-  }
-  function showAnnotation(kind,job,episode,parent){
-    if(!job||!episode){hideAnnotation();return;}
-    const key=JSON.stringify([kind,job.id,episode]), target={key,benchmark:kind,run:job.id,episode};
-    if(annotationPanel.parentElement!==parent)parent.append(annotationPanel);
-    annotationPanel.hidden=false;
-    if(annotationTarget?.key===key)return;
-    annotationTarget=target;const request=++annotationRequest;
-    el('wb-annotation-identity').textContent=episode;
-    writeAnnotation(annotations.get(key));annotationEnabled(false);
-    el('wb-annotation-message').textContent='读取中…';
-    annotationAPI(target).then(data=>{
-      if(request!==annotationRequest||annotationTarget?.key!==key)return;
-      const value=data.annotations?.[episode]||{};annotations.set(key,value);writeAnnotation(value);
-      runAnnotations.set(annotationRunKey(kind,job.id),Promise.resolve(data.annotations||{}));
-      window.workbenchResults?.annotations(kind,job.id,data.annotations||{});
-      annotationEnabled(true);el('wb-annotation-message').textContent=value.updated_at?'已载入标注':'';
-    }).catch(error=>{if(request===annotationRequest)el('wb-annotation-message').textContent='读取失败：'+error.message;});
-  }
-  async function saveAnnotation(clear=false){
-    if(!annotationTarget||annotationSaving)return;
-    const target=annotationTarget,value=clear?Object.fromEntries(annotationFields.map(k=>[k,''])):annotationValue();
-    annotationSaving=true;annotationEnabled(false);
-    try{const result=await annotationAPI(target,value);annotations.set(target.key,result);
-      const previous=await runAnnotations.get(annotationRunKey(target.benchmark,target.run))||{};
-      const values={...previous,[target.episode]:result};
-      runAnnotations.set(annotationRunKey(target.benchmark,target.run),Promise.resolve(values));
-      window.workbenchResults?.annotations(target.benchmark,target.run,values);
-      if(annotationTarget?.key===target.key){writeAnnotation(result);el('wb-annotation-message').textContent=clear?'已清除':'已保存';}
-    }catch(error){if(annotationTarget?.key===target.key)el('wb-annotation-message').textContent='保存失败：'+error.message;}
-    finally{annotationSaving=false;if(annotationTarget?.key===target.key)annotationEnabled(true);}
-  }
-  annotationPanel.querySelector('#wb-annotation-save').onclick=()=>void saveAnnotation();
-  annotationPanel.querySelector('#wb-annotation-clear').onclick=()=>void saveAnnotation(true);
-  function liberoAnnotation(job,row,parent){
-    if(benchmark!=='libero'||page!=='results'||!row)return;
-    showAnnotation('libero',job,'task:'+row.task+':trial:'+row.trial+':initial:'+row.initial_state_index,parent);
-  }
-  const comparison=document.createElement('details');comparison.id='workbench-comparison';comparison.className='foldout';comparison.hidden=true;
-  const comparisonSummary=document.createElement('summary');comparisonSummary.textContent='同任务结果对比';comparison.append(comparisonSummary);
-  const comparisonBody=document.createElement('div');comparison.append(comparisonBody);
-  function showComparison(job){
-    if(!job){comparison.hidden=true;return;}
-    const task=job.task_id, matches=nativeJobs.filter(j=>j.task_id===task&&nativeMetrics(j).length);
-    if(comparison.parentElement!==el('pane-episodes'))el('pane-episodes').append(comparison);
-    comparison.hidden=false;
-    comparisonBody.innerHTML=benchmarkTable(['运行','已判定回合','成功率','平均 Q'],matches.map(j=>{
-      const ms=nativeMetrics(j),known=ms.filter(m=>typeof m.success==='boolean'),qs=ms.filter(m=>typeof m.q_score==='number'&&Number.isFinite(m.q_score));
-      return [nativeTitle(j)+' · '+nativeRTC(j)+(j.attempt!=null?' · 尝试 '+j.attempt:''),known.length,known.length?(100*known.filter(m=>m.success).length/known.length).toFixed(1)+'%':'—',qs.length?(qs.reduce((sum,m)=>sum+m.q_score,0)/qs.length).toFixed(3):'—'];
-    }))+'<p class="subtle">仅显示同任务记录；跨权重结论需核对实例、指令及评估协议一致性。</p>';
   }
   function exportRecord(record,kind){
     const blob=new Blob([JSON.stringify({schema:1,benchmark:kind,exported_at:new Date().toISOString(),record},null,2)],{type:'application/json;charset=utf-8'});
@@ -175,7 +132,6 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const data=await response.json();if(!response.ok)throw Error(data.error || '请求失败');return data;
   }
   function route(nextPage){
-    if(page!==nextPage)hideAnnotation();
     page=nextPage;
 
     if(benchmark==='b1k2026'&&page!=='results')el('video-player').pause();
@@ -246,7 +202,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const previousBenchmark=benchmark;
     benchmark=el('benchmark-choice').value;
     if(initial || previousBenchmark!==benchmark){
-      hideAnnotation();comparison.hidden=true;
+
       el('run-search').value='';el('status-filter').value='';el('evaluation-action-message').textContent='';
       if(previousBenchmark==='b1k2026'||benchmark==='b1k2026'){
         const player=el('video-player');stopPreview();player.pause();player.removeAttribute('src');player.load();
@@ -255,9 +211,12 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     }
     document.body.dataset.benchmark=benchmark;
     if(previousBenchmark!==benchmark){
+      inferenceDraftRevision++;
+      inferenceActivity=null;inferenceStatusTarget=null;el('inference-status-dialog').close();
       launchOptions=null;embeddedPreviewKey=null;nativeCheckpointIdentity=null;
       launchJobSnapshot=[];launchDeviceErrors={};allInferenceJobs=[];allInferenceErrors={};
       inferenceOptions=null;inferenceLoading=false;inferenceJobs=[];pendingInference=null;launchServices=[];launchServiceChoice=null;
+      inferenceTargetSecond=false;el('launch-second-service').value='';el('inference-target-hint').textContent='就绪后自动关联评估';
       for(const id of ['inference-checkpoint','inference-source','inference-python'])el(id).value='';
       selectLaunchView('overview');
       window.workbenchResults?.set([]);renderLaunchOverview();
@@ -308,8 +267,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       return url.origin===location.origin&&url.pathname==='/api/launch/artifact'?url.href:null;
     }catch{return null;}
   }
-  // Native 2026 data adapter: reuse the B1K results shell, without calling
-  // legacy review, preview, comparison or destructive endpoints.
+  // Native records feed the same review, preview and comparison components.
   const nativeOutcome=m=>m?.success===true?'成功':m?.success===false?'失败':'未判定';
   const nativeMetrics=job=>Array.isArray(job?.native_metrics)?job.native_metrics:[];
   const nativeResultJob=()=>window.workbenchResults?.current()?._raw||null;
@@ -321,11 +279,6 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     renderLaunchTemplates();
     nativeSelected=null;
   }
-  function annotateResult(record,episode){
-    const job=record?._raw,key=episode?._annotation_key;
-    if(job&&key)showAnnotation(record._benchmark,job,key,el('pane-media'));else hideAnnotation();
-    if(record?._benchmark==='b1k2026')showComparison(job);else comparison.hidden=true;
-  }
   async function refreshNative(){
     if(nativeRefresh)return nativeRefresh;
     nativeRefresh=(async()=>{
@@ -333,10 +286,14 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store'}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'2026 评估记录不可查');
         nativeJobs=data.jobs.filter(job=>job.kind==='b1k2026_websocket'&&job.version!=='V_1_2').sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
-        nativeRecords=await hydrateAnnotations(nativeJobs.map(window.workbenchBenchmarks.get('b1k2026').results.normalize));
-        if(benchmark!=='b1k2026')return;
+        const adapter=window.workbenchBenchmarks.get('b1k2026').results;
+        nativeJobs=await Promise.all(nativeJobs.map(job=>adapter.enrich(job)));
+        if(benchmark!=='b1k2026'||page!=='results')return;
+        nativeRecords=nativeJobs.map(adapter.normalize);
         renderNativeResults();el('evaluation-action-message').textContent='';
         el('caption').textContent='B1K-2026 · '+nativeJobs.filter(job=>job.native_metrics?.length).length+' 条有效回合';
+        const records=nativeRecords;
+        void hydrateAnnotations(records).then(()=>{if(benchmark==='b1k2026'&&page==='results'&&nativeRecords===records)renderNativeResults();});
       }catch(error){if(benchmark==='b1k2026'&&page==='results')el('evaluation-action-message').textContent='读取失败：'+error.message;}
     })();
     try{await nativeRefresh;}finally{nativeRefresh=null;}
@@ -369,7 +326,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     window.liberoWorkflow?.buttons({busy,anyRunning,options});
   }
   async function refresh(){
-    if(benchmark==='b1k2026')return refreshNative();
+    if(benchmark==='b1k2026')return page==='results'?refreshNative():undefined;
     if(benchmark==='libero'&&page==='launch')return refreshLaunchJobs();
     if(refreshing)return;refreshing=true;
     try{
@@ -402,7 +359,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   function jobStatus(job){return job.kind.startsWith('libero_')?({complete:'已完成',failed:'运行失败'}[job.status]||status[job.status]||job.status):(status[job.status]||job.status);}
   function renderDetail(){
     if(!detail || detail.job.id!==selectedId){
-      hideAnnotation();el('bench-export').disabled=true;
+      el('bench-export').disabled=true;
       el('bench-detail-title').textContent='选择一次运行';el('bench-detail-subtitle').textContent='';el('bench-detail-status').textContent='';
       el('bench-pane-metrics').innerHTML='<div class="bench-empty">从左侧选择记录查看指标、截图与日志。</div>';
       delete el('bench-pane-metrics').dataset.signature;
@@ -420,7 +377,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     if(el('bench-pane-metrics').dataset.signature!==signature){
       el('bench-pane-metrics').innerHTML=benchmarkMetrics(detail.reports);el('bench-pane-metrics').dataset.signature=signature;
       const frames=detail.reports.flatMap(r=>(r.data.tasks||[]).flatMap(t=>Object.entries(t.frames||{}).flatMap(([when,cameras])=>Object.entries(cameras).map(([camera,file])=>({task:t.task,when,camera,file})))));
-      hideAnnotation();
+
       el('bench-pane-cameras').querySelector('video')?.pause();
       el('bench-pane-cameras').innerHTML=frames.length?'<div class="bench-camera-grid">'+frames.map(f=>'<figure><img loading="lazy" alt="Task'+f.task+' '+escape(f.camera)+' '+escape(f.when)+'" src="/api/benchmarks/image?run='+encodeURIComponent(j.id)+'&file='+encodeURIComponent(f.file)+'"><figcaption>Task'+f.task+' · '+(f.when==='start'?'初始':'结束')+' · '+(f.camera==='agentview'?'外部相机':'腕部相机')+'</figcaption></figure>').join('')+'</div>':'<div class="bench-empty">本记录没有相机截图。网页新启动的 LIBERO 检查会保存起止画面。</div>';
       el('bench-raw').textContent=JSON.stringify(detail.reports,null,2);
@@ -477,8 +434,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     el('benchmark-choice').value=target;
     if(target!==benchmark)changeBenchmark(false,false,workbenchPageFromURL());
     else selectPage(workbenchPageFromURL(),false);
-  },route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,annotateResult,liberoAnnotation,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const sidebar=el('page-training').querySelector('.run-browser');if(sidebar)sidebar.append(checks);return route(page);}};
+  },invalidateReview:run=>reviewReads.delete(run),route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const sidebar=el('page-training').querySelector('.run-browser');if(sidebar)sidebar.append(checks);return route(page);}};
   el('benchmark-choice').value=benchmark;
   if(typeof agentBoardPage==='undefined'||!agentBoardPage)changeBenchmark(true);
-  setInterval(()=>{if(!workspace.hidden||benchmark==='libero'||(!checks.hidden&&checks.open))void refresh();},4000);
+  setInterval(()=>{if(!document.hidden&&(!workspace.hidden||(benchmark==='b1k'&&!checks.hidden&&checks.open)))void refresh();},4000);
 })();

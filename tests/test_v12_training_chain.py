@@ -104,7 +104,7 @@ class CursorTest(unittest.TestCase):
         import importlib.util
         import torch
         import accelerate.utils.other as other
-        spec=importlib.util.spec_from_file_location('v12_worker',ROOT/'scripts/train_v12_b1k2026.py')
+        spec=importlib.util.spec_from_file_location('v12_worker',ROOT/'benchmarks/b1k2026/training/worker.py')
         worker=importlib.util.module_from_spec(spec);spec.loader.exec_module(worker)
         original=other.is_deepspeed_available
         model=torch.nn.Linear(2,2)

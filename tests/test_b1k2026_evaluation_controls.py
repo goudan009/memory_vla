@@ -85,6 +85,52 @@ def test_native_delete_requires_matching_preview_and_never_deletes_checkpoint(na
         manager.delete(dict(run='Output/B1k2026/v0/v00/../../..', preview=True))
 
 
+def test_completed_job_refresh_preserves_archive_and_delete_confirmation(native, monkeypatch):
+    import groot_web_launch
+    manager, request = native
+    output = archive(manager, manager.prepare(request)['plan'])
+    record = output / 'evaluation.json'
+    record.write_text(json.dumps(dict(notes='keep original notes')))
+    monkeypatch.setattr(groot_web_launch.time, 'strftime', lambda *_: 'first completion')
+    manager.snapshot()
+    original = record.read_bytes()
+    original_stat = record.stat()
+    target = str(output.relative_to(manager.root))
+    preview = manager.delete(dict(run=target, preview=True))
+
+    monkeypatch.setattr(groot_web_launch.time, 'strftime', lambda *_: 'later list refresh')
+    for _ in range(3):
+        manager.snapshot()
+    assert record.read_bytes() == original
+    assert record.stat().st_ino == original_stat.st_ino
+    assert record.stat().st_mtime_ns == original_stat.st_mtime_ns
+    assert json.loads(original)['notes'] == 'keep original notes'
+    assert manager.delete(dict(run=target, preview=True)) == preview
+    result = manager.delete(dict(run=target, confirm=True,
+        expected_output=preview['expected_output'],
+        expected_cleanup_digest=preview['expected_cleanup_digest']))
+    assert result['state'] == 'deleted' and not output.exists()
+    assert manager._v12_config()['checkpoint'].is_dir()
+
+
+def test_changed_episode_still_updates_archive_and_invalidates_delete_preview(native):
+    manager, request = native
+    output = archive(manager, manager.prepare(request)['plan'])
+    record = output / 'evaluation.json'
+    record.write_text('{}')
+    manager.snapshot()
+    target = str(output.relative_to(manager.root))
+    preview = manager.delete(dict(run=target, preview=True))
+    (output / 'json/radio_3_0.json').write_text(json.dumps(dict(instance_id=3, success=True)))
+    manager.snapshot()
+    assert json.loads(record.read_text())['metrics'][0]['success'] is True
+    with pytest.raises(ValueError, match='变化|预览'):
+        manager.delete(dict(run=target, confirm=True,
+            expected_output=preview['expected_output'],
+            expected_cleanup_digest=preview['expected_cleanup_digest']))
+    assert output.is_dir()
+
+
 def test_native_video_sampling_keeps_policy_steps_and_seeds_distinct():
     from benchmarks.b1k2026.evaluation.evaluator import configure_recording
     frames, seeds = [], []
@@ -102,6 +148,23 @@ def test_native_video_sampling_keeps_policy_steps_and_seeds_distinct():
     assert a['video_fps'] == b['video_fps'] == 20
     assert len(frames) == 10  # five recorded frames each, all 200 control steps still executed
     assert seeds == [42, 44]
+
+
+def test_native_result_api_keeps_progress_efficiency_and_protocol(native):
+    manager, request = native
+    plan = manager.prepare(request)['plan']
+    assert plan['evaluation_protocol']['timeout_multiplier'] == 1.5
+    assert plan['evaluator']['timeout_multiplier'] == 1.5
+    output = archive(manager, plan)
+    folder = output/'json'
+    (folder/'episode.json').write_text(json.dumps(dict(instance_id=301,steps=150,success=False,q_score={'final':0},
+        time={'simulator_time':5},agent_distance={'base':3},
+        workbench={'task_progress':50,'current_task_progress':0,'evaluation_protocol':{'timeout_multiplier':1.5}})))
+    row = manager.snapshot()[0]
+    assert row['native_metrics'][0]['time']['simulator_time'] == 5
+    assert row['native_metrics'][0]['task_progress'] == 50
+    assert row['native_metrics'][0]['current_task_progress'] == 0
+    assert row['evaluation_protocol']['timeout_multiplier'] == 1.5
 
 
 def test_append_start_preserves_job_identity_and_survives_reload(native, monkeypatch):
@@ -202,6 +265,30 @@ def test_terminal_native_records_restore_without_in_memory_snapshot(native, stat
     assert len(rows) == 1
     assert rows[0]['state'] == state
     assert rows[0]['management']['append']
+
+
+def test_running_native_record_restores_from_live_process_without_snapshot(native):
+    import subprocess
+    from view_results import restore_evaluation_jobs
+    manager, request = native
+    output = archive(manager, manager.prepare(request)['plan'])
+    (output/'runner.json').write_text(json.dumps(dict(state='starting')))
+    (manager.log_root/'fixture-job.log').touch()
+    script = manager.root/'evaluation/scripts/run_v12_b1k2026.py'
+    script.parent.mkdir(parents=True,exist_ok=True)
+    script.write_text('import time; time.sleep(30)\n')
+    with subprocess.Popen([sys.executable,'-u',str(script),'--output',str(output)]) as process:
+        try:
+            restored=LaunchManager(manager.root,log_root=manager.log_root)
+            restore_evaluation_jobs(restored,[])
+            rows=restored.snapshot()
+            assert len(rows)==1
+            assert rows[0]['id']=='fixture-job' and rows[0]['state']=='running'
+            assert rows[0]['pid']==process.pid
+            restore_evaluation_jobs(restored,[])
+            assert len(restored.snapshot())==1
+        finally:
+            process.terminate()
 
 
 def test_parallel_pause_signals_each_environment_and_records_paused(tmp_path, monkeypatch):

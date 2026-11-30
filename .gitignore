@@ -59,6 +59,21 @@ references/upstream/
 /Output/test_[0-9][0-9]/experiment_[0-9][0-9]/workflow/*
 !/Output/test_[0-9][0-9]/experiment_[0-9][0-9]/workflow/plan-v[0-9][0-9][0-9].json
 
+# Native Benchmark experiment records: reopen every parent, not training artifacts.
+!/Output/B1k2026/
+/Output/B1k2026/*
+!/Output/B1k2026/v[0-9]*/
+/Output/B1k2026/v[0-9]*/*
+!/Output/B1k2026/v[0-9]*/v[0-9]*/
+/Output/B1k2026/v[0-9]*/v[0-9]*/*
+!/Output/B1k2026/v[0-9]*/v[0-9]*/README.md
+!/Output/B1k2026/v[0-9]*/v[0-9]*/task.md
+!/Output/B1k2026/v[0-9]*/v[0-9]*/progress.md
+!/Output/B1k2026/v[0-9]*/v[0-9]*/report.md
+!/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/
+/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/*
+!/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/*.json
+
 # Reviewed text evidence for online diagnosis; keep weights/videos/runtime data ignored.
 !/Output/test_01/experiment_13/diagnostics/
 /Output/test_01/experiment_13/diagnostics/**

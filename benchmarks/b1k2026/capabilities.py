@@ -146,7 +146,9 @@ def options(repo, evaluation, config, paths_ready):
         'evaluation_append': dict(available=True, description='终态评估追加指定回合，保留原有产物；需同身份就绪策略服务'),
         'evaluation_delete': dict(available=True, description='仅允许单次终态评估，经摘要预览和确认永久删除'),
         'recording_speed': dict(available=True, steps_per_frame=[3, 24, 48, 96], video_fps=20),
-        'multi_environment': dict(available=False, reason='当前只验收单环境、单回合'),
+        'multi_environment': dict(available=True, environments=[1, 2, 4],
+            session_isolation='connection-v1', max_envs_per_service=4,
+            description='同一模型、每连接独立动作历史；旧服务保留单环境限制'),
         'live_camera': dict(available=False, reason='没有实时采集端验收；现有视频为回合录像'),
     }
     engineering = verified_engineering_run(repo, config['upstream'], config['python']) if ready else None

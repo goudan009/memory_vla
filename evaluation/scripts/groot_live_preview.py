@@ -69,6 +69,23 @@ class PreviewPublisher:
         self.last_check = float("-inf")
         self.last_frame = float("-inf")
         self.enabled = False
+        self.last_progress = float('-inf')
+        self._save()
+
+    def requested(self):
+        now=time.monotonic()
+        if now-self.last_check >= INTERVAL_SECONDS:
+            self.enabled=requested(self.run)
+            self.last_check=now
+        return self.enabled and now-self.last_frame >= INTERVAL_SECONDS
+
+    def progress(self, *, action_steps, elapsed_s, task_progress=None, **metrics):
+        now=time.monotonic()
+        if now-self.last_progress < INTERVAL_SECONDS:
+            return
+        self.last_progress=now
+        self.state.update(status='running',action_steps=action_steps,elapsed_s=elapsed_s,task_progress=task_progress)
+        self.state.update(metrics)
         self._save()
 
     def _save(self):
@@ -80,6 +97,9 @@ class PreviewPublisher:
     def reset(self, identity):
         self.state.update({key: identity.get(key) for key in ("instance_id", "seed", "episode_number")})
         self.state.update(status="waiting", action_steps=0, outer_steps=0, captured_at=None, cameras=[])
+        for key in ('task_progress', 'current_task_progress', 'task_conditions', 'termination_reason'):
+            self.state.pop(key, None)
+        self.last_progress = float('-inf')
         self.last_frame = float("-inf")
         self._save()
 

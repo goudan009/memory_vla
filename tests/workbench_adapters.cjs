@@ -4,6 +4,42 @@ const adapters=require('../evaluation/scripts/workbench_adapters.js');
 const nativePolicy={benchmark:'b1k2026',state:'ready',host:'172.28.62.17',port:8033,method:'self_trained',task_name:'make_microwave_popcorn',checkpoint:'/canonical/step006000/checkpoint',checkpoint_sha256:'exact-hash',language:{mode:'task_description'}};
 const nativeIdentity={checkpoint:nativePolicy.checkpoint,checkpoint_sha256:'exact-hash',tasks:[40],language_mode:'task_description'};
 const sharedLaunch={task:40,mode:'single1',gpu_index:0,seed:'42',notes:'V0.0 Task40',record_video:true,instance:0,second_instance:1,attempt:1};
+test('native UI total episodes convert exactly to existing per-environment quotas, never silently round',()=>{
+ const policy={...nativePolicy,serve_spec:{session_isolation:'connection-v1',max_envs_per_service:4}};
+ const request=(mode,episodes)=>adapters.get('b1k2026').launch.request({...sharedLaunch,mode,episodes,third_instance:2,fourth_instance:3},{policy,identity:nativeIdentity});
+ assert.equal(request('single1',5).rollouts,5);
+ assert.equal(request('single2',10).rollouts,5);
+ assert.equal(request('dual2',40).rollouts,10);
+ for(const value of [0,-1,'',1.5])assert.throws(()=>request('single1',value),/回合/);
+ assert.throws(()=>request('single2',5),/2.*倍数/);
+});
+test('native progress and efficiency retain zeros, coverage and missing historical data',()=>{
+ const r=adapters.get('b1k2026').results.normalize({id:'metrics',evaluation_protocol:{timeout_multiplier:1.5},native_metrics:[
+   {success:false,task_progress:50,current_task_progress:0,q_score:0,duration_s:10,time:{simulator_time:5,normalized_time:.8},agent_distance:{base:0,left:2,right:3}},
+   {success:false,q_score:0,time:{simulator_time:6},agent_distance:{base:4}},
+   {valid:false,task_progress:100,duration_s:999}]});
+ assert.equal(r.mean_task_progress,50);assert.equal(r.task_progress_episodes,1);
+ assert.equal(r._episodes[0].current_task_progress,0);assert.equal(r.mean_q_score,0);
+ assert.equal(r._efficiency.find(m=>m.key==='distance_base').value,2);
+ assert.equal(r._efficiency.find(m=>m.key==='duration_s').value,10);
+ assert.equal(r._efficiency.find(m=>m.key==='duration_s').count,1);
+ assert.equal(r._evaluation_protocol.timeout_multiplier,1.5);
+ const empty=adapters.get('b1k2026').results.normalize({id:'old',native_metrics:[{success:false,q_score:0}]});
+ assert.equal(empty.mean_task_progress,null);
+ assert.ok(empty._efficiency.every(m=>m.value===null));
+});
+test('native sealed JSON fills efficiency through an existing dashboard and caches each episode',async()=>{
+ const job={id:'older-dashboard',native_episode_keys:['env01/json/cached.json'],native_metrics:[{success:false,q_score:0}],
+   artifacts:[{path:'env01/json/cached.json',url:'/api/launch/artifact?run=older-dashboard&path=env01/json/cached.json'}]};
+ let reads=0;
+ const read=async()=>{reads++;return {time:{simulator_time:10},agent_distance:{base:2},workbench:{task_progress:50,current_task_progress:0}};};
+ const adapter=adapters.get('b1k2026').results;
+ const enriched=await adapter.enrich(job,read);
+ assert.equal(adapter.normalize(enriched).mean_task_progress,50);
+ assert.equal(enriched.native_metrics[0].agent_distance.base,2);
+ await adapter.enrich(job,read);assert.equal(reads,1);
+ assert.equal(job.native_metrics[0].time,undefined);
+});
 test('2026 adapts the shared evaluation form while preserving service, checkpoint and seed',()=>{
  const request=adapters.get('b1k2026').launch.request(sharedLaunch,{policy:nativePolicy,identity:nativeIdentity,services:[nativePolicy]});
  assert.equal(request.task,'make_microwave_popcorn');assert.equal(request.seed,42);
@@ -44,8 +80,39 @@ test('shared single2 mode requires distinct matching native policy sessions and 
  assert.deepEqual(request(services).instances,[0,1]);
  assert.throws(()=>request(services,{second_instance:0}),/不同/);
  assert.throws(()=>request(services,{seed:'4294967295'}),/种子/);
- assert.throws(()=>request(services,{mode:'dual2'}),/运行方式/);
+ assert.throws(()=>request(services,{mode:'dual2',third_instance:2,fourth_instance:3}),/旧版单环境/);
 });
+test('one session-aware inference service supports two or four environments and resume',()=>{
+ const launch=adapters.get('b1k2026').launch;
+ const policy={...nativePolicy,serve_spec:{session_isolation:'connection-v1',max_envs_per_service:4}};
+ for(const [mode,gpus] of [['single2',[1,1]],['dual1',[0,1]],['dual2',[0,0,1,1]]]){
+   const request=launch.request({...sharedLaunch,mode,gpu_index:1,third_instance:2,fourth_instance:3},
+     {policy,identity:nativeIdentity,services:[policy]});
+   assert.deepEqual(request.environment_gpus,gpus);
+   assert.deepEqual(request.instances,Array.from({length:gpus.length},(_,i)=>i));
+   assert.equal(new Set(request.policy_endpoints.map(e=>e.host+':'+e.port)).size,1);
+   assert.equal(request.policy_endpoints.length,gpus.length);
+ }
+ const record={_capabilities:{resume:true},_raw:{folder:'eval001',environment_count:4,
+   checkpoint_sha256:policy.checkpoint_sha256,task_id:policy.task_name,language:policy.language}};
+ const resumed=launch.resumeRequest(record,{policy,additional:1});
+ assert.equal(resumed.policy_endpoints.length,4);
+ assert.equal(resumed.additional_episodes,1);
+ assert.throws(()=>launch.resumeRequest(record,{policy:nativePolicy,additional:1}),/新版共享/);
+});
+test('dual environment binds the explicitly selected second service for new and continued evaluation',()=>{
+ const launch=adapters.get('b1k2026').launch;
+ const services=[nativePolicy,{...nativePolicy,port:8034},{...nativePolicy,port:8035}];
+ const values={...sharedLaunch,mode:'single2',second_instance:1,second_service:nativePolicy.host+':8035'};
+ const request=launch.request(values,{policy:nativePolicy,identity:nativeIdentity,services});
+ assert.equal(request.policy_endpoints[1].port,8035);
+ assert.throws(()=>launch.request({...values,second_service:''},{policy:nativePolicy,identity:nativeIdentity,services}),/第二个/);
+ assert.throws(()=>launch.request({...values,second_service:nativePolicy.host+':8033'},{policy:nativePolicy,identity:nativeIdentity,services}),/第二个/);
+ const record={_capabilities:{resume:true},_raw:{folder:'eval001',environment_count:2,checkpoint_sha256:nativePolicy.checkpoint_sha256,task_id:nativePolicy.task_name,language:nativePolicy.language}};
+ assert.equal(launch.resumeRequest(record,{policy:nativePolicy,services,secondService:values.second_service,additional:1}).policy_endpoints[1].port,8035);
+ assert.throws(()=>launch.resumeRequest(record,{policy:nativePolicy,services,secondService:'',additional:1}),/第二个/);
+});
+
 test('native shared form rejects mismatched task, checkpoint and unsupported seeds',()=>{
  const request=(values={},context={})=>adapters.get('b1k2026').launch.request({...sharedLaunch,...values},{policy:nativePolicy,identity:nativeIdentity,services:[nativePolicy],...context});
  assert.throws(()=>request({task:0}),/任务/);
@@ -66,7 +133,7 @@ test('compact labels retain canonical identity and evaluation ordering across ta
  {_folder:'first',version:'V_0_0',task_id:0,started_at:'2026-11-28',policy_identity:{checkpoint:'/one'}},
  {_folder:'other',version:'V_0_0',policy_identity:{checkpoint:'/two'}}];
  const labels=adapters.display.evaluations(rows);
- assert.equal(labels.get('second'),'评估02');assert.equal(labels.get('first'),'评估01');assert.equal(labels.get('other'),'评估01');
+ assert.equal(labels.get('second'),'second');assert.equal(labels.get('first'),'first');assert.equal(labels.get('other'),'other');
  assert.equal(rows[0]._folder,'second');assert.equal(rows[0].policy_identity.checkpoint,'/one');
 });
 test('training scopes cannot mix 2025 and 2026 on the same device',()=>{
@@ -96,6 +163,21 @@ test('native latest Loss uses the most recent recorded loss even between logging
  assert.equal(r.last.loss,.25);assert.equal(r.last.loss_step,10);assert.equal(r.last.seconds,5);
  const timing=adapters.get('b1k2026').training.detail(d).timing;
  assert.equal(timing.elapsed_seconds,35);assert.equal(timing.eta_seconds,36);
+});
+test('native training preserves backend controls and every published checkpoint',()=>{
+ const job={benchmark:'b1k2026',run:'native',state:'paused',can_delete:true,can_stop:false,resume:{available:true,step:2000}};
+ const mapped=adapters.get('b1k2026').training.job(job);
+ assert.equal(mapped.can_delete,true);assert.equal(mapped.resume.available,true);
+ const checkpoints=[{path:'/step004000/checkpoint',step:4000},{path:'/step002000/checkpoint',step:2000}];
+ assert.deepEqual(adapters.get('b1k2026').training.detail({job,checkpoints}).checkpoints,checkpoints);
+});
+test('native results map dual environments and seed facts without inventing values',()=>{
+ const record=adapters.get('b1k2026').results.normalize({id:'dual',environment_count:2,gpus:[0],seed:0,rollouts:6,
+   protocol:'b1k2026_websocket',per_gpu:{0:{environments:{env0:{action_steps:23}}}}});
+ assert.equal(record.configuration.n_envs_per_gpu,2);assert.equal(record.configuration.base_seed,0);
+ assert.equal(record.configuration.repetitions,3);assert.equal(record.requested_episodes,6);
+ assert.equal(record.per_gpu[0].environments.env0.action_steps,23);
+ assert.equal(record._capabilities.review,true);
 });
 test('native options preserve real tasks, registered version and source configuration',()=>{
  const source={datasets:[{tasks:[0,40],path:'/data',ready:true}],registered_model_versions:{V_0_0:{backend:'b1k2026'}},request_template:{base_checkpoint:'/base',gpus:[0,1,2,3]}};
@@ -129,10 +211,10 @@ test('native result configuration preserves observed service and simulation meta
  assert.equal(r.configuration.inference_gpu,1);
  assert.equal(r.policy_identity.checkpoint,'/exact/checkpoint');
 });
-test('saved annotations update shared episode notes and completion without treating a clear as reviewed',()=>{
+test('old annotations remain readable without masquerading as a complete shared review',()=>{
  const r=adapters.get('b1k2026').results.normalize({id:'one',native_episode_keys:['episode.json'],native_metrics:[{success:false}]});
  adapters.annotate(r,{'episode.json':{notes:'已接近目标',cause:'控制执行'}});
- assert.equal(r._episodes[0].notes,'已接近目标');assert.equal(r._episodes[0].human_reviewed,true);
+ assert.equal(r._episodes[0].notes,'已接近目标');assert.equal(r._episodes[0].human_reviewed,false);
  assert.equal(r._video_episodes.constructor,Object);
  adapters.annotate(r,{'episode.json':{notes:'',cause:'',updated_at:'now'}});
  assert.equal(r._episodes[0].human_reviewed,false);

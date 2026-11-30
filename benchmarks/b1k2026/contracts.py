@@ -208,9 +208,8 @@ def _native_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
                      "PYTHONNOUSERSITE":"1","PYTHONDONTWRITEBYTECODE":"1",
                      "HF_HUB_OFFLINE":"1","TRANSFORMERS_OFFLINE":"1"},
                 health_path="/healthz",host=host,port=port,gpu_index=gpu_index,
-                # The official server holds one shared temporal buffer. Use
-                # one environment per service until isolation is proven.
-                max_envs_per_service=1,control_mode="temporal_ensemble",rtc=False)
+                session_isolation='connection-v1', max_envs_per_service=4,
+                control_mode="temporal_ensemble",rtc=False)
 
 
 def official_eval_spec(*, python, behavior_root, output, endpoint, instance, rollouts, seed=0):
@@ -249,7 +248,8 @@ def _native_eval_spec(*, python, behavior_root, output, endpoint, instance, roll
                       "--instance-indices",str(instance),"--num-rollouts",str(rollouts),"--num-envs","1",
                       "--host",str(endpoint["host"]),"--port",str(endpoint["port"]),
                       "--output-dir",str(output),"--write-video"],
-                cwd=str(behavior_root),control_mode="temporal_ensemble",rtc=False)
+                cwd=str(behavior_root),control_mode="temporal_ensemble",rtc=False,
+                timeout_multiplier=1.5, timeout_basis='human_demo_mean')
 
 
 TRAINING_STATE_FILES = ('optimizer.pt', 'scheduler.pt', 'rng_state.pth',

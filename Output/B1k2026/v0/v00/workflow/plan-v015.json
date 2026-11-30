@@ -1,0 +1,44 @@
+{
+  "goal": "Run the whole-project architecture audit and begin code migration in parallel with the already-active B1K-2026 V0_0 Task40 training, without altering its frozen source snapshot or any existing job/output.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "Supersedes plan-v014 because the user explicitly changed sequencing: begin the repository-wide refactor now while the active two-A100 training continues. Training/checkpoint verification and migration are independent branches; no Workbench restart or source sync may affect the frozen training worker.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "identity": "b1k2026__v0__v00__train001",
+  "active_training": {
+    "job_id": "b1k2026__v0__v00__train001",
+    "source_snapshot": "deployments/b1k2026_snapshots/100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c",
+    "observed_step": 822,
+    "invariant": "Do not restart Workbench, sync a replacement training source, pause/resume, or modify this immutable snapshot as part of code migration. Monitor status using Workbench GET only."
+  },
+  "artifact_layout": {
+    "run_root": "Output/B1k2026/v0/v00/train001",
+    "run_metadata": "run.json",
+    "training_data_manifest": "data_manifest.json",
+    "checkpoint_root": "stepNNNNNN/checkpoint/checkpoint_manifest.json",
+    "evaluation_root": "stepNNNNNN/eval/taskNNN/evalNNN/evaluation.json",
+    "rule": "Each artifact records task/data identity and exact checkpoint/job association; create evaluation records only for tasks actually evaluated."
+  },
+  "mainline": [
+    "frozen-training-guard",
+    "whole-project-architecture-audit",
+    "shared-workbench-boundary",
+    "benchmark-package-migration",
+    "task-aware-artifact-contract",
+    "independent-code-review",
+    "migration-regression",
+    "active-training-checkpoint-verification"
+  ],
+  "nodes": [
+    {"id":"frozen-training-guard","title":"确认并持续保全活动训练作业与冻结源码快照","after":[],"parallel_branches":[],"acceptance":"Workbench job remains running on its recorded snapshot, GPU0/1 only; no service restart, training sync, pause/resume or output mutation is caused by migration."},
+    {"id":"whole-project-architecture-audit","title":"梳理全仓代码与数据/产物归属，形成可执行迁移映射","after":["frozen-training-guard"],"parallel_branches":[],"acceptance":"Map shared frontend, API/server, job/resource orchestration, schemas, model-method libraries, and every benchmark-specific data/train/inference/evaluation/simulation implementation to destination packages and compatibility requirements."},
+    {"id":"shared-workbench-boundary","title":"建立公共 Workbench 层边界并保持单一前端与接口","after":["whole-project-architecture-audit"],"parallel_branches":[],"acceptance":"Shared UI, HTTP routes, device/resource/job orchestration and generic artifact APIs remain one shared implementation; benchmark differences are routed through adapters/contracts, not duplicated pages or handlers."},
+    {"id":"benchmark-package-migration","title":"开始将 Benchmark 专属实现迁入 benchmarks/<benchmark>/ 分层包","after":["shared-workbench-boundary"],"parallel_branches":[],"acceptance":"B1K-2026 data/training/inference/simulation/evaluation modules are benchmark-owned; other existing Benchmark implementations remain discoverable and functional. Old import/CLI paths remain thin compatibility shims where callers require them; no duplicate implementation."},
+    {"id":"task-aware-artifact-contract","title":"接入 run、数据清单、checkpoint 与按任务评估的产物契约","after":["shared-workbench-boundary"],"parallel_branches":["benchmark-package-migration"],"acceptance":"Producers/readers support trainNNN/run.json, trainNNN/data_manifest.json, stepNNNNNN/checkpoint/checkpoint_manifest.json and stepNNNNNN/eval/taskNNN/evalNNN/evaluation.json with collision-safe task/eval numbering and read-only historical compatibility."},
+    {"id":"independent-code-review","title":"对迁移边界、导入兼容、公共接口与测试改动进行独立审查","after":["benchmark-package-migration","task-aware-artifact-contract"],"parallel_branches":[],"acceptance":"An independent reviewer reports concrete findings; all critical/high findings are resolved or explicitly documented before migration is accepted."},
+    {"id":"migration-regression","title":"运行分层回归并核对工作台可读性及其他 Benchmark 无回归","after":["independent-code-review"],"parallel_branches":[],"acceptance":"Relevant Python/browser/import tests pass; the existing 8765 process is not restarted during active training; no result, checkpoint, dataset or job is moved/deleted; the tree and contracts are documented."},
+    {"id":"active-training-checkpoint-verification","title":"训练自然完成后核验 step6000 与所有正式产物","after":["frozen-training-guard"],"parallel_branches":["whole-project-architecture-audit","shared-workbench-boundary","benchmark-package-migration","task-aware-artifact-contract","independent-code-review","migration-regression"],"acceptance":"The unchanged Workbench job reaches step6000 and full-state checkpoints at 2000/4000/6000 pass identity/hash/report checks; refactor work has not disrupted it."}
+  ]
+}

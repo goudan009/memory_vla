@@ -206,6 +206,18 @@ def _ensure_default_taxonomy(config):
         config['causes'][stage_key] = normalized + custom
 
 
+def task_key(task_id, scope=None):
+    if task_id is None and scope is None:
+        return None
+    if not re.fullmatch(r'\d{1,4}',str(task_id)):
+        raise ValueError('Task 编号无效')
+    if scope is None:
+        return str(task_id)
+    if not isinstance(scope,str) or not re.fullmatch(r'libero:[a-zA-Z0-9_-]{1,64}',scope):
+        raise ValueError('任务套件身份无效')
+    return scope+'/'+str(task_id)
+
+
 def stage_options(task_id):
     task = str(task_id)
     config = _task_config(_load_options(), task)
@@ -230,7 +242,7 @@ def _write_options(data):
 
 
 def update_stage_options(task_id, action, label=None, option_id=None, before_id=None):
-    if type(task_id) not in (int, str) or not re.fullmatch(r'\d{1,4}', str(task_id)):
+    if type(task_id) not in (int, str) or not re.fullmatch(r'(libero:[a-zA-Z0-9_-]{1,64}/)?\d{1,4}', str(task_id)):
         raise ValueError('Task 编号无效')
     task = str(task_id)
     data = _load_options()

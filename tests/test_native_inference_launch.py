@@ -79,15 +79,18 @@ def test_external_evaluation_never_starts_or_terminates_selected_service(setup, 
     monkeypatch.setattr(sys, 'argv', prepared['argv'][2:])
     monkeypatch.setattr(runner, '_prepare_isolated_isaac_apps', lambda *a: None)
     monkeypatch.setattr(runner, '_health', lambda *a: None)
-    monkeypatch.setattr(runner.subprocess, 'Popen', lambda *a, **k: pytest.fail('external service must be reused'))
     monkeypatch.setattr(runner.os, 'killpg', lambda *a: pytest.fail('external service must survive evaluation'))
     output = Path(prepared['plan']['output'])
-    def evaluate(*args, **kwargs):
+    calls = []
+    def evaluate(argv, **kwargs):
+        assert Path(argv[1]).name == 'evaluator.py', 'external policy service must be reused'
+        calls.append(argv)
         (output / 'json').mkdir()
         (output / 'json/radio.json').write_text('{"success":false}')
-        return SimpleNamespace(returncode=0)
-    monkeypatch.setattr(runner.subprocess, 'run', evaluate)
+        return SimpleNamespace(returncode=0, wait=lambda: 0)
+    monkeypatch.setattr(runner.subprocess, 'Popen', evaluate)
     assert runner.main() == 0
+    assert len(calls) == 1
     assert json.loads((output / 'runner.json').read_text())['state'] == 'complete'
 
 
@@ -195,11 +198,56 @@ def test_two_environment_preview_isolates_sessions_outputs_and_seeds(setup):
     assert all(c['eval_spec']['env']['CUDA_VISIBLE_DEVICES'] == '1' for c in children)
     assert all(not Path(c['output']).exists() for c in children)
     assert [Path(c['output']).name for c in children] == ['env01', 'env02']
-    with pytest.raises(ValueError, match='不同策略服务'):
+    shared = launch.prepare(dict(payload, policy_endpoints=[payload['policy_endpoints'][0]] * 2))['plan']
+    assert len(shared['parallel_environments']) == 2
+    assert len({c['serve_spec']['external_process']['pid'] for c in shared['parallel_environments']}) == 1
+    legacy = dict(spec, max_envs_per_service=1)
+    legacy.pop('session_isolation', None)
+    launch.policy_resolver = lambda host, port: dict(legacy, serve_spec=legacy, state='ready',
+        pid=os.getpid(), start_ticks=native.process_ticks(os.getpid()))
+    with pytest.raises(ValueError, match='容量|单环境'):
         launch.prepare(dict(payload, policy_endpoints=[payload['policy_endpoints'][0]] * 2))
     launch.policy_resolver = lambda host, port: dict(resolve(host, port), checkpoint_sha256='wrong')
     with pytest.raises(ValueError, match='已就绪'):
         launch.prepare(payload)
+
+
+def test_one_policy_four_environments_distributes_gpus_and_independent_budgets(setup):
+    launch, request = setup
+    spec = launch._v12_prepare(request, policy_only=True)
+    observed = dict(spec, serve_spec=spec, state='ready', pid=os.getpid(),
+                    start_ticks=native.process_ticks(os.getpid()))
+    launch.policy_resolver = lambda host, port: observed
+    payload = dict(request, use_existing_policy=True, instances=[1, 2, 3, 4], rollouts=3,
+        environment_gpus=[0, 0, 1, 1], policy_endpoints=[dict(host=spec['host'], port=spec['port'])] * 4)
+    plan = launch.prepare(payload)['plan']
+    children = plan['parallel_environments']
+    assert plan['gpus'] == [0, 1] and plan['rollouts'] == 12
+    assert plan['instances'] == {'0': [1, 2], '1': [3, 4]}
+    assert [c['eval_spec']['env']['CUDA_VISIBLE_DEVICES'] for c in children] == ['0', '0', '1', '1']
+    seeds = [c['eval_spec']['seed'] + i * c['eval_spec']['seed_stride'] for c in children for i in range(3)]
+    assert sorted(seeds) == list(range(12))
+    assert len({c['output'] for c in children}) == 4
+    plan.update(job_id='four', seed_cursor=12)
+    output = Path(plan['output'])
+    (output / 'job.json').write_text(json.dumps(plan))
+    resumed = launch.prepare(dict(benchmark='b1k2026', resume_from=str(output.relative_to(launch.root)),
+                                 additional_episodes=5))['plan']
+    assert [c['eval_spec']['num_rollouts'] for c in resumed['parallel_environments']] == [2, 1, 1, 1]
+    assert [c['eval_spec']['seed'] for c in resumed['parallel_environments']] == [12, 13, 14, 15]
+
+
+def test_shared_policy_capacity_counts_other_evaluations(setup, monkeypatch):
+    launch, request = setup
+    spec = launch._v12_prepare(request, policy_only=True)
+    observed = dict(spec, serve_spec=spec, state='ready', pid=os.getpid(),
+                    start_ticks=native.process_ticks(os.getpid()))
+    launch.policy_resolver = lambda host, port: observed
+    monkeypatch.setattr(launch, 'snapshot', lambda: [dict(state='running', policy_identities=[spec] * 3)])
+    launch.prepare(dict(request, use_existing_policy=True))
+    with pytest.raises(ValueError, match='容量'):
+        launch.prepare(dict(request, use_existing_policy=True, instances=[1, 2],
+            policy_endpoints=[dict(host=spec['host'], port=spec['port'])] * 2))
 
 
 def test_parallel_runner_keeps_children_in_managed_group_and_writes_recoverable_summary(tmp_path, monkeypatch):

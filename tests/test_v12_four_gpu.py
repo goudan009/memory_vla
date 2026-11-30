@@ -129,9 +129,18 @@ def test_independent_lower_lr_control_preserves_recipe_and_resume_fingerprint():
     formal['request']['formal_training_number'] = 1
     with pytest.raises(ValueError, match='ordinal'):
         validate_two_gpu(formal['request'])
-    value['finetune']['learning_rate'] = 3e-5
+    value['finetune']['learning_rate'] = 2e-5
     with pytest.raises(ValueError, match='learning rate'):
         validate_two_gpu(value)
+
+
+def test_delegated_train003_intermediate_lr_is_single_variable_batch64_control():
+    value=json.loads((ROOT/'Output/B1k2026/v0/v00/workflow/low-lr-training.json').read_text())
+    value.update(run_id='b1k2026__v0__v00__train003',formal_training_number=3)
+    value['finetune']['learning_rate']=3e-5
+    validate_four_gpu(value)
+    assert value['microbatch']==4 and value['effective_batch']==64
+    assert value['finetune']['max_steps']==6000
 
 
 def test_four_rank_control_keeps_batch64_and_fused_optimizer():
@@ -141,6 +150,23 @@ def test_four_rank_control_keeps_batch64_and_fused_optimizer():
     validate_four_gpu(value)
     value['finetune']['global_batch_size'] = 32
     with pytest.raises(ValueError, match='batch equation'):
+        validate_four_gpu(value)
+
+
+def test_constant_warmup_control_is_exact_lr1e5_recipe_and_fingerprinted():
+    value = json.loads((ROOT/'Output/B1k2026/v0/v00/workflow/low-lr-training.json').read_text())
+    value.update(run_id='b1k2026__v0__v00__train004', formal_training_number=4)
+    original = copy.deepcopy(value)
+    value['training']['lr_scheduler_type'] = 'constant_with_warmup'
+    validate_four_gpu(value)
+    metadata = dict(data_manifest_sha256='data', source_revision='source', adapter_source_sha256={})
+    assert fingerprint(dict(metadata, request=value)) != fingerprint(dict(metadata, request=original))
+    value['finetune']['learning_rate'] = 3e-5
+    with pytest.raises(ValueError, match='scheduler'):
+        validate_four_gpu(value)
+    value['finetune']['learning_rate'] = 1e-5
+    value['training']['lr_scheduler_type'] = 'constant'
+    with pytest.raises(ValueError, match='scheduler'):
         validate_four_gpu(value)
 
 
@@ -178,8 +204,11 @@ def test_archived_preflight_allows_only_non_execution_adapter_changes(tmp_path):
     value['training']['optim'] = 'adamw_torch_fused'
     run = 'b1k2026__v0__v00__train001__preflight001'
     value.update(run_id=run, accept_preflight=run)
-    old_sources = {'scripts/train_v12_b1k2026.py': 'a'*64,
-                   'train/v12_workbench.py': 'b'*64}
+    from benchmarks.b1k2026.training.workbench import PREFLIGHT_EXECUTION_FILES
+    old_sources = {name: 'a'*64 for name in PREFLIGHT_EXECUTION_FILES}
+    old_sources.pop('benchmarks/b1k2026/training/worker.py')
+    old_sources.update({'scripts/train_v12_b1k2026.py': 'a'*64,
+                        'train/v12_workbench.py': 'b'*64})
     archived = dict(run_id=run, request=copy.deepcopy(value),
         data_manifest_sha256='c'*64, source_revision='d'*40,
         adapter_source_sha256=old_sources,

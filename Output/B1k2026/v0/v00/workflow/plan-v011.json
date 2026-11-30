@@ -1,0 +1,30 @@
+{
+  "goal": "Complete the first B1K-2026 V0_0 Task40 baseline training on two A100 GPUs for 6000 optimizer steps before beginning the repository-wide code relocation.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "User explicitly authorized two-GPU Task40 training for 6000 steps first, followed by the previously proposed project architecture refactor. This supersedes plan-v010's zero-training budget and the earlier four-GPU preference. The full code relocation remains deferred until the trained checkpoint is verified.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "identity": "b1k2026__v0__v00__train001",
+  "training": {
+    "tasks": [40],
+    "train_episodes": 180,
+    "validation_episodes": 20,
+    "gpus": [0, 1],
+    "optimizer_steps": 6000,
+    "effective_batch": 64,
+    "batch_equation": "2 GPUs x microbatch 8 x accumulation 4 = 64",
+    "checkpoint_interval": 2000,
+    "notes": "V0_0 / GR00T N1.7: B1K-2026 Task40 two-A100 baseline; first formal training"
+  },
+  "mainline": ["minimal-training-route", "two-gpu-acceptance", "formal-preview", "formal-training", "checkpoint-verification", "repository-refactor"],
+  "nodes": [
+    {"id":"minimal-training-route","title":"只补齐本次训练所需的新身份、两卡验收和产物接线","after":[],"parallel_branches":[],"acceptance":"Workbench preview supports the canonical b1k2026__v0__v00__train001 identity, 2xA100 recipe and Output/B1k2026/v0/v00/train001 paths; no broad code relocation is performed."},
+    {"id":"two-gpu-acceptance","title":"真实两卡工程训练、完整checkpoint与严格暂停恢复验收","after":["minimal-training-route"],"parallel_branches":[],"acceptance":"Workbench evidence confirms two ranks update parameters, complete model/optimizer/scheduler/RNG/data cursor state saves, and a same-run resume advances beyond the pause point; GPUs 0/1 only, leaving A100 GPU3's existing job untouched."},
+    {"id":"formal-preview","title":"预览首个6000步正式Task40训练","after":["two-gpu-acceptance"],"parallel_branches":[],"acceptance":"Exact workbench preview binds V0_0, train001 identity, accepted two-rank recipe, official N1.7 base hash, Task40 manifest, 6000 steps, batch64, checkpoints every2000, notes, and Output path."},
+    {"id":"formal-training","title":"启动并完成两卡6000步正式训练","after":["formal-preview"],"parallel_branches":[],"acceptance":"Workbench job reaches optimizer step6000 with complete full-state checkpoints at 2000, 4000, and 6000; no other jobs or Benchmark outputs are modified."},
+    {"id":"checkpoint-verification","title":"核验最终权重与训练产物","after":["formal-training"],"parallel_branches":[],"acceptance":"Step6000 checkpoint identity, file hashes, training report and canonical path are verified; the baseline is reported as trained without claiming Task40 task success absent a separately authorized evaluation."},
+    {"id":"repository-refactor","title":"按确认的目标目录结构迁移公共工作台与Benchmark专属实现","after":["checkpoint-verification"],"parallel_branches":[],"acceptance":"Shared UI/API stays shared; B1K-2026-only training/data/inference/evaluation/simulation moves into benchmarks/b1k2026 without duplicates; tests and imports pass, and existing weights/results/jobs remain intact."}
+  ]
+}

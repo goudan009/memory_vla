@@ -45,6 +45,13 @@ def resume_target(native_flag, checkpoint):
     return str(checkpoint) if checkpoint is not None else native_flag
 
 
+def pause_requested(job, step):
+    path = job / 'pause.request'
+    if not path.is_file():
+        return False
+    return step >= json.loads(path.read_text()).get('stop_after_step', 0)
+
+
 def native_config(job, plan, manifest, resume_checkpoint=None):
     """Build the pinned upstream configuration without loading model/GPU state."""
     upstream = Path(plan['upstream'])
@@ -219,7 +226,7 @@ def train(job, resume_checkpoint=None):
                 with (job / 'metrics.jsonl').open('a') as stream:
                     stream.write(json.dumps(row) + '\n')
                 write_json(job / 'status.json', dict(state='running', step=state.global_step, pid=os.getpid()))
-            pause = (job / 'pause.request').exists() or (not resume_checkpoint and request.get('pause_after_steps') == state.global_step)
+            pause = pause_requested(job, state.global_step) or (not resume_checkpoint and request.get('pause_after_steps') == state.global_step)
             if any(gather(pause)):
                 paused = True
                 control.should_save = control.should_training_stop = True

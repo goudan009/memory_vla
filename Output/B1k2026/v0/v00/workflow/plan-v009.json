@@ -1,0 +1,18 @@
+{
+  "goal": "Remove prior B1K-2026 test-stage training and evaluation outputs through an exact protected Workbench cleanup flow while keeping the new benchmark-owned artifact layout clean.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "User clarified that earlier B1K-2026 training and evaluation outputs were test-stage artifacts and authorized their cleanup. Read-only inventory conflicts with the current Workbench classification of run002 as a paused formal 6000-step attempt at step1858; the existing B1K-2026 delete API rejects formal runs. Do not bypass protection or rewrite historical identity records.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "budget": {"formal_optimizer_steps": 0, "effective_batch": 0, "save_steps": 0, "new_simulation_rollouts": 0},
+  "mainline": ["inventory", "protected-cleanup-route", "preview-targets", "cleanup-approved-tests", "verify-preserved-records"],
+  "nodes": [
+    {"id":"inventory","title":"只读枚举旧训练、评估和依赖","after":[],"parallel_branches":[],"acceptance":"8765 identifies all existing B1K-2026 jobs and their categories/statuses, exact output paths/checkpoints, linked evaluations, pending receipts and active consumers. Current evidence: only A100 run002 remains as a paused formal record at step1858; no B1K-2026 evaluation jobs are active; local historical weight/video files are absent."},
+    {"id":"protected-cleanup-route","title":"确认现有受保护清理能力","after":["inventory"],"parallel_branches":[],"acceptance":"Use only the supported Workbench cleanup route. Current B1K-2026 manager rejects formal-run deletion and provides no delete-checkpoint implementation; do not use shell/SSH filesystem deletion. Add a protected preview/confirm route only after reconciling the formal classification and dependency checks."},
+    {"id":"preview-targets","title":"预览精确待清理测试产物","after":["protected-cleanup-route"],"parallel_branches":[],"acceptance":"Workbench preview lists every exact disposable test job/checkpoint/evaluation and hashes/receipt effects; no formal, active, pending-bound or unrelated Benchmark record is included."},
+    {"id":"cleanup-approved-tests","title":"经工作台清理授权的测试产物","after":["preview-targets"],"parallel_branches":[],"acceptance":"Only targets in an unchanged confirmed preview are removed through the protected Workbench operation; audit receipts and immutable identity mappings remain. No training/evaluation is started."},
+    {"id":"verify-preserved-records","title":"复核清理边界","after":["cleanup-approved-tests"],"parallel_branches":[],"acceptance":"GET jobs confirms intended test artifacts are removed, run002 handling matches its confirmed classification, run003 submission_pending is unchanged, no other Benchmark or active job was touched, and the new Output/B1k2026 root is ready for future outputs."}
+  ]
+}

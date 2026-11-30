@@ -1,0 +1,37 @@
+{
+  "goal": "Continue the repository-wide code migration in parallel with the unchanged formal B1K-2026 Task40 training; add task-aware artifact production and keep legacy entry points compatible.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "Supersedes plan-v015 after the first B1K-2026 inference/evaluation slice was relocated and the requested run/checkpoint/task-evaluation manifest layout was wired into new local code paths.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "identity": "b1k2026__v0__v00__train001",
+  "active_training": {
+    "job_id": "b1k2026__v0__v00__train001",
+    "source_snapshot": "deployments/b1k2026_snapshots/100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c",
+    "observed_step": 1747,
+    "invariant": "Do not restart Workbench, sync a replacement training source, pause/resume, change the immutable snapshot, or modify active output. Monitor through Workbench GET only."
+  },
+  "artifact_layout": {
+    "run_root": "Output/B1k2026/v0/v00/trainNNN",
+    "run_metadata": "run.json",
+    "training_data_manifest": "data_manifest.json",
+    "checkpoint_root": "stepNNNNNN/checkpoint/checkpoint_manifest.json",
+    "evaluation_root": "stepNNNNNN/eval/taskNNN/evalNNN/evaluation.json",
+    "official_evaluation_root": "official/step000000/eval/taskNNN/evalNNN/evaluation.json",
+    "rule": "New producers write manifests and task-scoped records; historical output stays read-only and no evaluation directory is created for an unevaluated task."
+  },
+  "mainline": ["frozen-training-guard", "b1k2026-inference-evaluation-migration", "task-aware-artifact-contract", "b1k2026-simulation-migration", "other-benchmark-ownership-migration", "shared-workbench-boundary", "independent-code-review", "migration-regression", "active-training-checkpoint-verification"],
+  "nodes": [
+    {"id":"frozen-training-guard","title":"保全活动训练与冻结快照","after":[],"parallel_branches":[],"acceptance":"GET continues to report the original train001 worker on A100 GPU0/1 and recorded snapshot; migration causes no restart, sync, pause or output mutation."},
+    {"id":"b1k2026-inference-evaluation-migration","title":"迁移B1K-2026推理服务与评估runner","after":["frozen-training-guard"],"parallel_branches":[],"acceptance":"Package implementations live under benchmarks/b1k2026/{inference,evaluation}; old CLI/import entry points resolve to the same implementation; no second frontend or copied upstream source."},
+    {"id":"task-aware-artifact-contract","title":"完成新训练、checkpoint与任务评估元数据契约","after":["b1k2026-inference-evaluation-migration"],"parallel_branches":[],"acceptance":"New training start writes run.json and data_manifest.json; checkpoint publication writes checkpoint_manifest.json; evaluation output is task-scoped and writes evaluation.json bound to the exact checkpoint/task/job; legacy paths remain readable."},
+    {"id":"b1k2026-simulation-migration","title":"迁移并归属B1K-2026专属仿真启动适配","after":["task-aware-artifact-contract"],"parallel_branches":[],"acceptance":"Simulator integration entry points are benchmark-owned; Isaac/OmniGibson installations and upstream code remain external resources; no active Workbench restart."},
+    {"id":"other-benchmark-ownership-migration","title":"按归属图迁移其他Benchmark adapter","after":["b1k2026-simulation-migration"],"parallel_branches":[],"acceptance":"Move only benchmark-owned adapters with compatibility shims and focused tests; preserve other Benchmark routes, records and data."},
+    {"id":"shared-workbench-boundary","title":"明确并逐步迁移公共Workbench层","after":["other-benchmark-ownership-migration"],"parallel_branches":[],"acceptance":"One shared UI/API/job/resource implementation remains; move shared primitives only when concrete shared callers and compatibility tests demonstrate the boundary."},
+    {"id":"independent-code-review","title":"独立审查迁移差异","after":["shared-workbench-boundary"],"parallel_branches":[],"acceptance":"Reviewer reports concrete import, packaging, artifact, API or protocol issues; critical/high findings are fixed or documented."},
+    {"id":"migration-regression","title":"完成分层与全仓回归","after":["independent-code-review"],"parallel_branches":[],"acceptance":"Focused tests, import/CLI checks, wheel build, browser/API compatibility, compile and diff checks pass; no live service restart required."},
+    {"id":"active-training-checkpoint-verification","title":"自然完成后验收正式训练产物","after":["frozen-training-guard"],"parallel_branches":["b1k2026-inference-evaluation-migration","task-aware-artifact-contract","b1k2026-simulation-migration","other-benchmark-ownership-migration","shared-workbench-boundary","independent-code-review","migration-regression"],"acceptance":"Original job reaches 6000 and 2000/4000/6000 full-state checkpoint/report evidence is verified without changing its source snapshot or run identity."}
+  ]
+}

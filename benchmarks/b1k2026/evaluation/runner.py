@@ -58,12 +58,14 @@ def _terminate(process):
 def policy_command(serve):
     argv = list(serve['argv'])
     language = serve.get('language', {})
-    if language.get('mode') in ('task_description', 'native_tasks'):
+    isolated = serve.get('session_isolation') == 'connection-v1'
+    if isolated or language.get('mode') in ('task_description', 'native_tasks'):
         script = str(Path(serve['cwd']) / 'scripts/b1k/serve_b1k.py')
         if argv[1:3] != ['-u', script]:
             raise ValueError('unexpected native policy server script')
-        argv = [argv[0], '-u', str(Path(__file__).with_name('server.py')),
-                '--official-script', script, '--text-prompt', language['text_prompt'], *argv[3:]]
+        entry = (Path(__file__).parents[1] / 'inference/server.py') if isolated else Path(__file__).with_name('server.py')
+        prompt = ['--text-prompt', language['text_prompt']] if language.get('mode') in ('task_description', 'native_tasks') else []
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *argv[3:]]
     return argv
 
 

@@ -50,6 +50,9 @@ def v12_artifacts(output, *, artifact_reference=None):
         files[path.relative_to(output).as_posix()] = "native rollout JSON"
     for path in sorted(output.glob('env*/json/*.json')):
         files[path.relative_to(output).as_posix()] = 'native rollout JSON'
+    for pattern in ('progress/*.jsonl', 'env*/progress/*.jsonl'):
+        for path in sorted(output.glob(pattern)):
+            files[path.relative_to(output).as_posix()] = '任务条件变化时间线'
     for path in sorted(output.glob("videos/*")):
         if path.is_file():
             files[path.relative_to(output).as_posix()] = "native rollout video"
@@ -67,6 +70,26 @@ def v12_artifacts(output, *, artifact_reference=None):
 
 
 class B1K2026EvaluationMixin:
+    def checkpoint_evaluations(self, checkpoint, host, run):
+        """Find canonical descendants, including completed outputs after a reload."""
+        result = []
+        root = self.root / 'Output/B1k2026/v0/v00'
+        for marker in sorted(root.glob('train*/step*/eval/task*/eval*/job.json')):
+            folder = marker.parent.relative_to(self.root).as_posix()
+            output, plan = self.native_run(folder)
+            identity = plan.get('policy_identity') or {}
+            path = identity.get('checkpoint')
+            path = path.get('path') if isinstance(path, dict) else path
+            training = identity.get('training_identity') or {}
+            if path != checkpoint or identity.get('host') != host:
+                continue
+            if training.get('run_id') != run:
+                raise ValueError('下级评估的训练身份冲突，请先核对记录')
+            if output.parent.parent.parent.name != Path(checkpoint).parent.name:
+                raise ValueError('下级评估的权重步数与目录冲突')
+            result.append(dict(folder=folder,id=plan.get('job_id'),task_id=plan.get('task_id') or plan.get('task')))
+        return result
+
     def native_run(self, reference):
         """Resolve only a recorded, canonical, task-scoped native evaluation."""
         if not isinstance(reference, str):
@@ -231,7 +254,7 @@ class B1K2026EvaluationMixin:
                    'policy_host', 'policy_port', 'run_tag', 'notes', 'record_video',
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
-        allowed.update({'policy_endpoints', 'instances', 'video_steps_per_render'})
+        allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -367,10 +390,6 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
-            if any(j.get('state') in ('running', 'starting', 'queued', 'stopping') and
-                   j.get('policy_identity', {}).get('host') == host and
-                   j.get('policy_identity', {}).get('port') == port for j in self.snapshot()):
-                raise ValueError('该原生推理服务已有评估，每个服务仅允许一个环境')
         if not continuation and output.exists() and (not output.is_dir() or any(output.iterdir())):
             raise ValueError('B1K-2026 评估输出必须是全新目录：' + str(output))
         output.mkdir(parents=True, exist_ok=True)
@@ -405,6 +424,7 @@ class B1K2026EvaluationMixin:
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
         plan.update(attempt=attempt, seed=seed, evaluation_data=evaluation_data,
+                    evaluation_protocol=dict(timeout_multiplier=1.5, timeout_basis='human_demo_mean'),
                     language=language, use_existing_policy=existing, request=dict(request),
                     record_video=record_video, video_steps_per_render=video_steps,
                     video_fps=20, video_speedup=video_steps * 20 / 30)
@@ -415,26 +435,36 @@ class B1K2026EvaluationMixin:
                 '--output', str(eval_output)]
         endpoints = request.get('policy_endpoints')
         instances = request.get('instances')
+        from benchmarks.b1k2026.inference.sessions import check_capacity
+        active = [j for j in self.snapshot() if j.get('state') in ('running', 'starting', 'queued', 'stopping')]
+        if existing and endpoints is None:
+            check_capacity([spec], active)
+        if endpoints is None and any(k in request for k in ('instances', 'environment_gpus')):
+            raise ValueError('多环境实例和 GPU 必须与推理端点一起指定')
         if endpoints is not None:
-            if (not existing or not isinstance(endpoints, list) or len(endpoints) != 2
-                    or not isinstance(instances, list) or len(instances) != 2
-                    or len(set(instances)) != 2 or any(type(i) is not int or not 0 <= i < 20 for i in instances)):
-                raise ValueError('双环境评估须选择两个独立就绪服务和两个不同公共测试实例')
+            if (not existing or not isinstance(endpoints, list) or len(endpoints) not in (2, 4)
+                    or not isinstance(instances, list) or len(instances) != len(endpoints)
+                    or any(type(i) is not int or not 0 <= i < 20 for i in instances)
+                    or len(set(instances)) != len(instances)):
+                raise ValueError('多环境评估须指定 2 或 4 个服务会话及不同的公共测试实例')
+            count = len(endpoints)
+            environment_gpus = request.get('environment_gpus', [gpu] * count)
+            if (not isinstance(environment_gpus, list) or len(environment_gpus) != count
+                    or any(type(g) is not int or g < 0 for g in environment_gpus)):
+                raise ValueError('每个评估环境必须指定有效仿真 GPU')
             parallel = []
             if endpoints[0] != {'host': host, 'port': port}:
                 raise ValueError('第一路服务必须与当前选择的模型服务一致')
             for slot, (choice, env_instance) in enumerate(zip(endpoints, instances)):
                 if (not isinstance(choice, dict) or set(choice) != {'host', 'port'}
-                        or choice == {'host': host, 'port': port}):
-                    if slot == 0 and choice == {'host': host, 'port': port}:
-                        pass
-                    else:
-                        raise ValueError('双环境必须绑定两个不同策略服务')
+                        or not isinstance(choice['host'], str) or not choice['host'].strip()
+                        or type(choice['port']) is not int or not 1 <= choice['port'] <= 65535):
+                    raise ValueError('评估环境的推理端点无效')
                 observed_policy = observed if choice == {'host': host, 'port': port} else self.policy_resolver(choice['host'], choice['port'])
                 if (not observed_policy or observed_policy.get('state') != 'ready'
                         or any(observed_policy.get(k) != spec.get(k) for k in
                                ('protocol', 'benchmark', 'version', 'method', 'task_name', 'checkpoint_sha256', 'language'))):
-                    raise ValueError('双环境两路服务必须属于同一版本、任务、指令和 checkpoint')
+                    raise ValueError('所有环境必须使用同一版本、任务、指令和 checkpoint')
                 if observed_policy.get('port') == port and choice.get('host') == host:
                     service_spec = dict(spec)
                 else:
@@ -443,12 +473,12 @@ class B1K2026EvaluationMixin:
                     for k in ('pid', 'start_ticks', 'host', 'port')}
                 if observed_policy.get('external_verifier'):
                     service_spec['external_verifier'] = observed_policy['external_verifier']
-                quota = ((continuation['count'] + 1 - slot) // 2) if continuation else rollouts
+                quota = ((continuation['count'] + count - 1 - slot) // count) if continuation else rollouts
                 if quota == 0:
                     continue
                 child_output = output / f'env{env_number + slot:02d}'
                 child_eval = dict(eval_spec, output=str(child_output), instance_indices=[env_instance],
-                                  seed=(effective_seed + slot) % 2**32, seed_stride=2,
+                                  seed=(effective_seed + slot) % 2**32, seed_stride=count,
                                   num_rollouts=quota, policy_identity=observed_policy)
                 child_argv = list(eval_spec['argv'])
                 for flag, value in [('--instance-indices', str(env_instance)),
@@ -458,13 +488,18 @@ class B1K2026EvaluationMixin:
                     child_argv[child_argv.index(flag) + 1] = value
                 child_eval['argv'] = child_argv
                 child_eval['evaluation_data'] = b1k2026_evaluation_data_identity(config, task, task_id, env_instance)
-                child_eval['env'] = {'CUDA_VISIBLE_DEVICES': str(gpu)}
+                child_eval['env'] = {'CUDA_VISIBLE_DEVICES': str(environment_gpus[slot])}
                 parallel.append({'serve_spec': service_spec, 'eval_spec': child_eval,
                                  'output': str(child_output), 'instance': env_instance})
             plan['parallel_environments'] = parallel
             plan['policy_identities'] = [child['serve_spec'] for child in parallel]
-            plan['instances'] = {str(gpu): instances}
-            plan['rollouts'] = continuation['count'] if continuation else rollouts * 2
+            check_capacity(plan['policy_identities'], active)
+            plan['instances'] = {}
+            for child in parallel:
+                env_gpu = child['eval_spec']['env']['CUDA_VISIBLE_DEVICES']
+                plan['instances'].setdefault(env_gpu, []).append(child['instance'])
+            plan['gpus'] = sorted(int(g) for g in plan['instances'])
+            plan['rollouts'] = continuation['count'] if continuation else rollouts * count
             argv = [str(config['behavior_python']), '-u', str(runner),
                     '--parallel-specs', json.dumps(parallel, ensure_ascii=False), '--output', str(output)]
         if continuation:

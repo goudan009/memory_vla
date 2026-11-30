@@ -76,5 +76,6 @@ def validate_training_slot(version_root, value, *, engineering, accept_preflight
     else:
         evidence = parse_run_id(accept_preflight or '')
         if (evidence['train_id'] != identity['train_id'] or not evidence['preflight_id']
-                or not (parent / evidence['preflight_id']).is_dir()):
+                or not ((parent / evidence['preflight_id']).is_dir()
+                        or (root / 'preflight_evidence' / (accept_preflight + '.json')).is_file())):
             raise ValueError('formal training requires a preflight from the same training reservation')

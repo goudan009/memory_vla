@@ -43,6 +43,7 @@ import episode_notes
 from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans
 from workbench.artifacts.checkpoint_notes import CheckpointNotes
 from workbench.artifacts.annotations import AnnotationStore
+from workbench.artifacts import episodes as episode_artifacts
 from workbench_annotations import episode_keys
 
 
@@ -69,6 +70,7 @@ WORKBENCH_APP_FILES = {
 sys.path.insert(0, str(PROJECT_ROOT / 'train'))
 from workbench.jobs.training import TrainingManager
 from workbench.jobs.benchmarks import BenchmarkManager
+from workbench.jobs.checkpoint_cleanup import checkpoint_subtree
 
 
 class DetachedEvaluation:
@@ -111,6 +113,26 @@ def restore_evaluation_jobs(manager, records):
     # Recover terminal native runs from their original metadata when the
     # primary dashboard loads, without rewriting native results or history.
     known = {job['id'] for job in manager.jobs}
+    # SIGTERM can replace the HTTP process before its in-memory snapshot is
+    # saved. Canonical metadata plus the exact runner argv/start token still
+    # identifies detached native workers without restarting any rollout.
+    live_native = {}
+    runners = {str(manager.root / 'evaluation/scripts/run_v12_b1k2026.py'),
+               str(manager.root / 'benchmarks/b1k2026/evaluation/runner.py')}
+    for proc in Path('/proc').iterdir():
+        if not proc.name.isdigit():
+            continue
+        try:
+            argv = (proc/'cmdline').read_bytes().decode().strip('\0').split('\0')
+            if not runners.intersection(argv[1:3]) or '--output' not in argv:
+                continue
+            output = argv[argv.index('--output')+1]
+            token = manager._process_start(int(proc.name))
+            if token is not None:
+                live_native[output] = dict(pid=int(proc.name),process_start=token,
+                                           command=shlex.join(argv))
+        except (OSError,UnicodeError,IndexError):
+            continue
     native_paths = [p for group in ('official','self_trained')
                     for p in (manager.evaluation / 'V_1_2' / group).glob('*/job.json')]
     native_paths.extend(p for group in ('official','self_trained')
@@ -131,15 +153,17 @@ def restore_evaluation_jobs(manager, records):
         runner = json.loads(runner_path.read_text())
         state = runner.get('state')
         terminal = ('complete', 'paused', 'failed') if path.is_relative_to(artifact_root) else ('complete',)
-        if state not in terminal or plan.get('job_id') in known:
+        live = live_native.get(str(path.parent)) if path.is_relative_to(artifact_root) else None
+        if (state not in terminal and not live) or plan.get('job_id') in known:
             continue
         job_id = plan['job_id']
         manager.jobs.append(dict(
-            id=job_id, process=DetachedEvaluation(dict(pid=0, output=str(path.parent),
-                kind='b1k2026_websocket', returncode={'complete':0, 'paused':130, 'failed':1}[state])),
+            id=job_id, process=DetachedEvaluation(dict(pid=live['pid'] if live else 0,
+                process_start=live['process_start'] if live else None, output=str(path.parent),
+                kind='b1k2026_websocket', returncode=None if live else {'complete':0, 'paused':130, 'failed':1}[state])),
             gpus=set(plan['gpus']), log_path=manager.log_root / f'{job_id}.log',
-            command=shlex.join(runner['evaluator_argv']), started_at=plan['started_at'],
-            process_start=None, plan=plan,
+            command=live['command'] if live else shlex.join(runner['evaluator_argv']), started_at=plan['started_at'],
+            process_start=live['process_start'] if live else None, plan=plan,
         ))
         known.add(job_id)
 
@@ -622,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
         if manager is None:
             self._json({"error": "启动服务未初始化"}, 503)
             return
-        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset')) else None
+        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete')) else None
         if start_lock is not None:
             start_lock.acquire()
         try:
@@ -648,6 +672,7 @@ class Handler(BaseHTTPRequestHandler):
                 device=request.pop('device','a100')
                 manager=self._inference_for(device, request.pop('benchmark', None))
             action = route.rsplit('/', 1)[-1]
+            training_benchmark = request.get('benchmark')
             if route.startswith('/api/training/') and action not in ('preview','start'):
                 request.pop('benchmark',None)
             operation = {'preview': 'prepare', 'start': 'start', 'sync': 'sync', 'stop': 'stop', 'dataset': 'prepare_dataset',
@@ -672,6 +697,8 @@ class Handler(BaseHTTPRequestHandler):
                         pending.replace(self.evaluation_record)
             elif route == '/api/training/checkpoint-delete':
                 value = self._delete_training_checkpoint(manager, request)
+            elif route == '/api/training/delete' and request.get('delete_files') is True and training_benchmark == 'b1k2026':
+                value = self._delete_training_checkpoint(manager, request, delete_run=True)
             elif binding and action == 'start':
                 with AGENT_BINDINGS_LOCK:
                     # Recheck the actual backend before creating a submission receipt.
@@ -691,34 +718,57 @@ class Handler(BaseHTTPRequestHandler):
                 start_lock.release()
         self._json(value, 200 if route.endswith("/preview") else 202)
 
-    def _delete_training_checkpoint(self, manager, request):
+    def _delete_training_checkpoint(self, manager, request, delete_run=False):
         """Pin service starts while checking dependencies and removing weights."""
+        if type(request.get('include_evaluations', False)) is not bool:
+            raise ValueError('是否删除下级评估必须是开关')
         host = manager.host.split('@')[-1]
         inference = list((self.inference_devices or {}).values()) or [self.inference_manager]
         if self.native_inference_manager is not None:
             inference.append(self.native_inference_manager)
+        inference.extend((self.native_inference_devices or {}).values())
+        inference = list({id(m):m for m in inference if m is not None}.values())
         matching = [m for m in inference if m is not None and m.bind_host == host]
         checkpoint = request.get('checkpoint', '')
+        output = manager.detail(request)['job'].get('output') if delete_run else None
+        def uses(path):
+            if isinstance(path,dict):
+                path=path.get('path')
+            return bool(path and (Path(path).is_relative_to(output) if output else path == checkpoint))
         with ExitStack() as stack:
             for service in matching:
-                service.snapshot()
-                stack.enter_context(service.lock)
-                for job in service.jobs:
+                snapshot=service.snapshot()
+                if hasattr(service,'lock'):
+                    stack.enter_context(service.lock)
+                rows=getattr(service,'jobs',snapshot.get('jobs',[]) if isinstance(snapshot,dict) else snapshot)
+                for job in rows:
+                    spec=job.get('serve_spec') or {}
                     if (job.get('state') not in {'stopped', 'failed', 'exited', 'complete', 'completed'}
-                            and checkpoint in (job.get('checkpoint'), job.get('checkpoint_resolved'))):
+                            and any(uses(p) for p in (job.get('checkpoint'),job.get('checkpoint_resolved'),spec.get('checkpoint')))):
                         raise ValueError('该 checkpoint 正被推理服务使用，请先停止对应服务（端口 '+str(job.get('port'))+'）')
             evaluations = [self.launch_manager, *(self.evaluation_devices or {}).values()]
             for evaluation in evaluations:
                 if evaluation is None:
                     continue
                 for job in evaluation.snapshot():
-                    identity = job.get('policy_identity') or {}
+                    identities = job.get('policy_identities') or [job.get('policy_identity') or {}]
                     if (job.get('state') not in {'stopped', 'failed', 'exited', 'complete', 'completed', 'cancelled', 'paused', 'interrupted'}
-                            and identity.get('host') == host and identity.get('checkpoint') == checkpoint):
+                            and any(identity.get('host') == host and uses(identity.get('checkpoint')) for identity in identities)):
                         raise ValueError('该 checkpoint 正被评估任务 '+str(job.get('id'))+' 使用，请等待结束')
-            return manager.delete_checkpoint(request)
+            if not delete_run and request.get('include_evaluations') is True:
+                if not str(request.get('run', '')).startswith('b1k2026__'):
+                    raise ValueError('此历史训练尚不支持合并删除，请单独管理评估')
+                return checkpoint_subtree(manager, [self.launch_manager], request, host)
+            return manager.delete(request) if delete_run else manager.delete_checkpoint(request)
 
     def _preview_run(self, name):
+        if name.startswith(('b1k2026/','libero/')):
+            try:
+                manager=self.launch_manager if name.startswith('b1k2026/') else self.benchmark_manager
+                run,_=episode_artifacts.resolve(name,manager.root,self.launch_manager,self.benchmark_manager)
+                return run
+            except (ValueError,KeyError,OSError):
+                return None
         root = self.root.resolve()
         run = (root / name).resolve()
         if not name or not run.is_relative_to(root) or not (run / "results.json").is_file():
@@ -804,17 +854,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json({'error':str(error)}, 400)
 
     def _human_episode_review(self, request):
-        run = self._preview_run(request.get('run', ''))
-        if run is None:
-            raise ValueError('找不到该运行目录')
-        episode_index = request.get('episode_index')
-        identity = human_review.target(run, episode_index=episode_index)
+        run, identity = self._episode_target(request)
         if identity.get('task_id') is None:
             result = json.loads((run / 'results.json').read_text(encoding='utf-8'))
             identity['task_id'] = result.get('task_id', result.get('configuration', {}).get('task_id'))
         if request.get('action') == 'delete':
             return {'deleted': human_review.delete(run, identity)}
-        options = human_review.stage_options(identity.get('task_id'))
+        options = human_review.stage_options(human_review.task_key(identity.get('task_id'),identity.get('task_scope')))
         review = request.get('review', {})
         if not isinstance(review, dict):
             raise ValueError('标注内容格式不正确')
@@ -883,6 +929,17 @@ class Handler(BaseHTTPRequestHandler):
             return WORKBENCH_ANNOTATIONS.save(benchmark, run, keys, request.get('episode'), request.get('value'))
         return {'annotations': WORKBENCH_ANNOTATIONS.read(benchmark, run, keys)}
 
+    def _episode_target(self, request):
+        scope=request.get('run','')
+        if scope.startswith(('b1k2026/','libero/')):
+            manager=self.launch_manager if scope.startswith('b1k2026/') else self.benchmark_manager
+            run, rows = episode_artifacts.resolve(scope,manager.root,self.launch_manager,self.benchmark_manager)
+            return run,episode_artifacts.target(rows,request.get('episode_index'),request.get('episode_key'))
+        run=self._preview_run(scope)
+        if run is None:
+            raise ValueError('找不到评估目录')
+        return run,human_review.target(run,episode_index=request.get('episode_index'))
+
     def do_POST(self):
         route = urlparse(self.path).path
         if route in ('/api/vlm/service/start', '/api/vlm/service/stop'):
@@ -918,11 +975,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < length <= 32768:
                     raise ValueError('回合备注请求长度不正确')
                 request = json.loads(self.rfile.read(length))
-                if not isinstance(request, dict) or set(request) != {'run','episode_index','notes'}:
+                if not isinstance(request, dict) or not {'run','episode_index','notes'} <= set(request) or set(request)-{'run','episode_index','notes','episode_key'}:
                     raise ValueError('请提供评估目录、回合编号和备注')
-                run = self._preview_run(request['run'])
-                if run is None: raise ValueError('找不到评估目录')
-                self._json(episode_notes.save(run, request['episode_index'], request['notes']))
+                run,identity = self._episode_target(request)
+                self._json(episode_notes.save(run, request['episode_index'], request['notes'],identity))
             except (ValueError, OSError, TypeError) as error:
                 self._json({'error':str(error)}, 400)
             return
@@ -946,7 +1002,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('选项参数长度不正确')
                 request = json.loads(self.rfile.read(length))
                 options = human_review.update_annotation_options(
-                    request.get('task_id'), request.get('kind'), request.get('action'),
+                    human_review.task_key(request.get('task_id'),request.get('task_scope')), request.get('kind'), request.get('action'),
                     request.get('stage_id'), request.get('cause_id'), request.get('label'),
                     request.get('option_id'))
                 self._json({'stages': options})
@@ -960,7 +1016,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('阶段参数长度不正确')
                 request = json.loads(self.rfile.read(length))
                 options = human_review.update_stage_options(
-                    request.get('task_id'), request.get('action'),
+                    human_review.task_key(request.get('task_id'),request.get('task_scope')), request.get('action'),
                     request.get('label'), request.get('option_id'), request.get('before_id'))
                 self._json({'stages': options})
             except (ValueError, OSError, TypeError, json.JSONDecodeError) as error:
@@ -1048,7 +1104,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if not isinstance(request.get("enabled"), bool):
                 raise ValueError("enabled must be boolean")
-            if request["enabled"] and json.loads((run / "results.json").read_text()).get("status") != "running":
+            if request["enabled"] and (run/'results.json').is_file() and json.loads((run / "results.json").read_text()).get("status") != "running":
                 raise ValueError("Preview requires a running evaluation")
             subscribe(run, request.get("client"), request["enabled"])
         except (ValueError, TypeError, AttributeError) as error:
@@ -1136,12 +1192,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if urlparse(self.path).path == '/api/episode-notes':
             try:
-                query = parse_qs(urlparse(self.path).query)
-                run = self._preview_run(query.get('run',[''])[0])
-                if run is None: raise ValueError('找不到评估目录')
-                index = int(query.get('episode_index',[''])[0])
-                human_review.target(run, episode_index=index)
-                self._json(episode_notes.read(run,index) or dict(episode_index=index,notes=''))
+                query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+                query['episode_index']=int(query.get('episode_index',''))
+                run,identity = self._episode_target(query)
+                self._json(episode_notes.read(run,query['episode_index'],identity) or dict(episode_index=query['episode_index'],notes=''))
             except (ValueError, OSError, TypeError) as error:
                 self._json({'error':str(error)},400)
             return
@@ -1268,26 +1322,35 @@ class Handler(BaseHTTPRequestHandler):
             query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             try:
                 task_id = int(query.get('task_id', ''))
-                self._json({'task_id': task_id, 'stages': human_review.stage_options(task_id)})
+                self._json({'task_id': task_id, 'stages': human_review.stage_options(human_review.task_key(task_id,query.get('task_scope')))})
             except (ValueError, OSError, TypeError) as error:
                 self._json({'error': str(error)}, 400)
             return
         if route == '/api/human-review':
             query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             try:
-                run = self._preview_run(query.get('run', ''))
-                if run is None:
-                    raise ValueError('找不到该运行目录')
+                if 'episode_index' not in query and query.get('run','').startswith(('b1k2026/','libero/')):
+                    manager=self.launch_manager if query['run'].startswith('b1k2026/') else self.benchmark_manager
+                    run,rows=episode_artifacts.resolve(query['run'],manager.root,self.launch_manager,self.benchmark_manager)
+                    summaries={}
+                    for row in rows:
+                        identity=episode_artifacts.target(rows,row['episode_index'],row['key'])
+                        review=human_review.read(run,identity)
+                        note=episode_notes.read(run,row['episode_index'],identity)
+                        summaries[row['key']]=dict(review=review,notes=note,
+                            reviewed=human_review.is_annotated(review),
+                            needs_update=human_review.needs_update(review,human_review.stage_options(human_review.task_key(row['task_id'],row.get('task_scope')))) if review else False)
+                    self._json({'episodes':summaries});return
                 try:
                     episode_index = int(query.get('episode_index', ''))
                 except ValueError as error:
                     raise ValueError('回合编号无效') from error
-                identity = human_review.target(run, episode_index=episode_index)
+                run,identity = self._episode_target(dict(query,episode_index=episode_index))
                 if identity.get('task_id') is None:
                     result = json.loads((run / 'results.json').read_text(encoding='utf-8'))
                     identity['task_id'] = result.get('task_id', result.get('configuration', {}).get('task_id'))
                 review = human_review.read(run, identity)
-                options = human_review.stage_options(identity.get('task_id'))
+                options = human_review.stage_options(human_review.task_key(identity.get('task_id'),identity.get('task_scope')))
                 if review:
                     stage = next((item for item in options if item['id'] == review.get('reached_stage')), None)
                     cause = next((item for item in (stage or {}).get('causes', [])
@@ -1788,6 +1851,8 @@ def main() -> int:
         Handler.service_monitor.close()
         for manager in Handler.training_devices.values():
             manager.close()
+        if Handler.b1k2026_training is not None:
+            Handler.b1k2026_training.close()
         for manager in Handler.evaluation_devices.values():
             manager.close()
     return 0

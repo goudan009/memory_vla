@@ -9,6 +9,13 @@ from pathlib import Path
 import runpy
 import argparse
 import sys
+import time
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0,str(PROJECT_ROOT / 'evaluation/scripts'))
+from groot_live_preview import PreviewPublisher
+sys.path.insert(0, str(PROJECT_ROOT))
+from benchmarks.b1k2026.evaluation.progress import TaskProgressMetric, TIMEOUT_MULTIPLIER
 
 
 def preload_numba():
@@ -112,18 +119,66 @@ def configure_simulation_app(output):
     isaacsim.SimulationApp = simulation_app
 
 
-def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything):
+def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything, output=None):
     """Sample only video writes; policy observations and simulation steps are untouched."""
     original_run = evaluator_class.run
     original_write = evaluator_class._write_video
+    original_step = getattr(evaluator_class,'_step_fn',None)
+    original_load_metrics = getattr(evaluator_class, 'load_metrics', None)
+
+    def load_metrics(self, env_accessor):
+        metrics = original_load_metrics(self, env_accessor)
+        if output is not None:
+            state = self.instance_eval_states[env_accessor.env_idx]
+            metrics.append(TaskProgressMetric(env_accessor, state, output,
+                lambda: self._workbench_rollout, self.human_stats['length']))
+        return metrics
 
     @wraps(original_run)
     def run(self, instances_to_run, **kwargs):
         rollout = kwargs.get('rollout_id', 0)
         seed_everything((seed + rollout * seed_stride) % 2**32)
         self._workbench_video_steps = {}
+        self._workbench_rollout = rollout
+        self._workbench_publishers = {}
+        self._workbench_action_steps = {}
+        self._workbench_started = time.monotonic()
         kwargs['video_fps'] = 20
-        return original_run(self, instances_to_run, **kwargs)
+        try:
+            return original_run(self, instances_to_run, **kwargs)
+        finally:
+            for publisher in self._workbench_publishers.values():
+                publisher.close()
+
+    def step(self, active_env_indices):
+        result = original_step(self, active_env_indices)
+        if output is None:
+            return result
+        public = output.parent if output.name.startswith('env') and output.name[3:].isdigit() else output
+        slot = int(output.name[3:]) if public != output else 0
+        gpu = int(os.environ.get('CUDA_VISIBLE_DEVICES','0').split(',')[0])
+        for env_idx in active_env_indices:
+            state=self.instance_eval_states[env_idx]
+            publisher=self._workbench_publishers.get(env_idx)
+            if publisher is None:
+                publisher=PreviewPublisher(public,dict(public_output_dir=str(public),gpu_index=gpu,
+                    task_id=int(state.obs['task_id'].item())),slot+env_idx)
+                publisher.reset(dict(instance_id=state.instance_id,
+                    seed=(seed+self._workbench_rollout*seed_stride)%2**32,episode_number=self._workbench_rollout+1))
+                self._workbench_publishers[env_idx]=publisher
+            count=self._workbench_action_steps.get(env_idx,0)+1
+            self._workbench_action_steps[env_idx]=count
+            progress = next((m.snapshot() for m in getattr(state, 'metrics', [])
+                             if isinstance(m, TaskProgressMetric)), {})
+            publisher.progress(action_steps=count,elapsed_s=time.monotonic()-self._workbench_started,
+                               **{k: v for k, v in progress.items() if k not in ('action_steps', 'duration_s')})
+            # Reuse the three existing policy observations; no render or sim step.
+            if publisher.requested():
+                observation={key:state.obs[self.robot_camera_names[name]+'::rgb'].detach().cpu().numpy()
+                             for name,_,key in __import__('groot_live_preview').CAMERAS
+                             if self.robot_camera_names.get(name,'')+'::rgb' in state.obs}
+                publisher.publish(observation,action_steps=count,outer_steps=count)
+        return result
 
     @wraps(original_write)
     def write(self, state):
@@ -135,6 +190,10 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
 
     evaluator_class.run = run
     evaluator_class._write_video = write
+    if original_step is not None:
+        evaluator_class._step_fn = wraps(original_step)(step)
+    if original_load_metrics is not None:
+        evaluator_class.load_metrics = wraps(original_load_metrics)(load_metrics)
 
 
 def main():
@@ -157,10 +216,12 @@ def main():
     print("V1.2 evaluator transport: " + json.dumps(preload_transport()), flush=True)
     output = Path(sys.argv[sys.argv.index("--output-dir") + 1])
     configure_simulation_app(output)
-    from omnigibson.eval.evaluator import BatchedEvaluator
+    from omnigibson.eval import evaluator as native_evaluator
+    native_evaluator.EVAL_TIMEOUT_MULTIPLIER = TIMEOUT_MULTIPLIER
+    BatchedEvaluator = native_evaluator.BatchedEvaluator
     configure_recording(BatchedEvaluator, steps_per_frame=wrapper.b1k2026_video_steps,
                         seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
-                        seed_everything=eval_seed_module.seed_everything)
+                        seed_everything=eval_seed_module.seed_everything,output=output)
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)
 

@@ -1,0 +1,15 @@
+{
+  "plan": "v028",
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "run_id": "b1k2026__v0__v00__train002",
+  "checkpoint_id": "b1k2026__v0__v00__train002__step002000",
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/checkpoint",
+  "checkpoint_sha256": "bd2065b998bab50cc31a9da56b8bfd58b120f45ac584eb9dc98439cf01bb6f49",
+  "service": {"device":"a100","gpu_index":0,"host":"172.28.62.17","port":8045,"pid":4192226,"start_ticks":1432550682,"state":"ready","session_isolation":"connection-v1"},
+  "evaluation": {"id":"a3cd77aba2bb","device":"local","gpus":[0],"environments":2,"pid":99954,"process_start":"333444832","child_pids":[99955,99956],"state":"running","initial_stage":"initializing","started_at":"2026-11-30 05:01:40","requested_episodes":10,"completed_episodes":0,"output":"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/eval/task040/eval001","log":"/nvme3/tmp/memory_vla/web_launch/a3cd77aba2bb.log"},
+  "protocol": {"task":"make_microwave_popcorn","instances":[0,1],"seeds":[0,1,2,3,4,5,6,7,8,9],"rounds_per_environment":5,"control_mode":"temporal_ensemble","rtc":false,"video_steps_per_render":24},
+  "source": {"plan_commit":"f24e2ef","upstream_revision":"ace36d935b376fbf25cd56371e23877b95407c40","live_digest":"468f81ce847cf00f38769f839c1b76a8da6dd4656e7d9e47a53ad5120caa8e39","execution_code_unchanged_from_prior_sync":true},
+  "preserved_jobs": {"train002_state":"running","train002_step":3650,"train002_rank0_pid":3745128,"train003_state":"queued","train003_preflight_state":"queued"},
+  "follow_up": "Read existing job/runner state on the next scheduled inspection; after evaluation is terminal and no dependencies remain, release service8045 via Workbench. No additional scheduler was created."
+}

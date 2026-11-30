@@ -73,7 +73,8 @@ def test_model_and_protocol_gate(tmp_path,monkeypatch):
     python=tmp_path/"python";python.touch()
     monkeypatch.setattr(c,"inspect_upstream",lambda p:{"root":str(p),"revision":c.FORK_REVISION})
     spec=c.official_serve_spec(python=python,upstream=tmp_path,checkpoint=ck,host="127.0.0.1",port=8000,gpu_index=0,verified_radio_sha256=c.checkpoint_digest(ck))
-    assert spec["protocol"]==c.B1K2026 and spec["max_envs_per_service"]==1 and spec["rtc"] is False
+    assert spec["protocol"]==c.B1K2026 and spec["max_envs_per_service"]==4 and spec["rtc"] is False
+    assert spec['session_isolation'] == 'connection-v1'
     assert "temporal_ensemble" in spec["argv"]
     output=tmp_path/"eval";output.mkdir()
     endpoint=dict(spec,state="ready")

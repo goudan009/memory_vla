@@ -46,8 +46,8 @@ def validate_two_gpu(request, *, world_size=2):
                   shard_size=1024, episode_sampling_rate=0.1, num_shards_per_epoch=100000)
     if any(ft.get(k) != v for k, v in locked.items()):
         raise ValueError('two-A100 Task40 recipe differs from the approved native values')
-    if ft.get('learning_rate') not in (1e-4, 1e-5):
-        raise ValueError('two-A100 learning rate must use the baseline or approved lower-LR control')
+    if ft.get('learning_rate') not in (1e-4, 1e-5, 3e-5):
+        raise ValueError('two-A100 learning rate must use the baseline or approved LR bracket controls')
     if request.get('engineering_only'):
         if ft.get('max_steps') != 6000:
             raise ValueError('two-A100 preflight keeps the formal 6000-step scheduler horizon')
@@ -56,6 +56,11 @@ def validate_two_gpu(request, *, world_size=2):
     native = dict(optim='adamw_torch_fused', lr_scheduler_type='cosine', max_grad_norm=1.0,
                   bf16=True, tf32=True, fp16=False, logging_steps=10,
                   save_total_limit=5, save_only_model=False, eval_strategy='no', use_ddp=True)
+    scheduler = training.get('lr_scheduler_type')
+    if scheduler == 'constant_with_warmup' and ft['learning_rate'] == 1e-5:
+        native['lr_scheduler_type'] = scheduler
+    elif scheduler != 'cosine':
+        raise ValueError('scheduler must be cosine or the approved LR1e-5 constant_with_warmup control')
     if training != native:
         raise ValueError('explicit native fused AdamW/precision/DDP/full-state configuration required: '+str(native))
     if (request.get('video_backend') != 'torchcodec' or request.get('decode_only_used_frames') is not True
@@ -84,7 +89,8 @@ def validate_two_gpu(request, *, world_size=2):
 def fingerprint(plan):
     request = dict(plan['request'])
     for name in ('run_id','initiator','notes','engineering_only','preflight_only','accept_preflight',
-                 'formal_training_number','pause_after_steps','stop_after_steps','supersedes_run'):
+                 'formal_training_number','pause_after_steps','stop_after_steps','supersedes_run',
+                 'enqueue','depends_on','auto_resume_preflight','cleanup_preflight'):
         request.pop(name, None)
     value = dict(request=request, data_manifest_sha256=plan['data_manifest_sha256'],
                  source_revision=plan['source_revision'], adapter_source_sha256=plan['adapter_source_sha256'])

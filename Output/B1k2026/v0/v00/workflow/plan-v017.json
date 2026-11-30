@@ -1,0 +1,26 @@
+{
+  "goal": "Complete the shared Workbench code migration while preserving the active B1K-2026 Task40 training and all benchmark protocols.",
+  "created_at": "2026-11-29",
+  "author": "Codex / root session",
+  "reason": "Continue v016 after B1K-2026/LIBERO ownership migration and shared artifact extraction; explicitly migrate the single HTTP entry point and its existing UI assets, then the shared resource and job adapters with standalone remote compatibility checks.",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "identity": "b1k2026__v0__v00__train001",
+  "active_training": {
+    "job_id": "b1k2026__v0__v00__train001",
+    "observed_step": 2373,
+    "source_snapshot": "deployments/b1k2026_snapshots/100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c",
+    "invariant": "Read-only Workbench GET monitoring. No service restart, remote sync, training control, source snapshot or artifact changes."
+  },
+  "mainline": ["frozen-training-guard", "shared-artifacts", "shared-http-ui", "shared-resource-job-ownership", "independent-review", "migration-regression"],
+  "nodes": [
+    {"id":"frozen-training-guard", "title":"保全活动训练与冻结快照", "after":[], "parallel_branches":[], "acceptance":"The original train001 worker remains on GPU0/1; migration does not restart services, replace its snapshot, or modify output."},
+    {"id":"shared-artifacts", "title":"迁移通用产物备注与标注存储", "after":["frozen-training-guard"], "parallel_branches":[], "acceptance":"Single shared implementation under workbench/artifacts; legacy imports work from an unrelated cwd with only the old PYTHONPATH; existing persistence and HTTP tests pass."},
+    {"id":"shared-http-ui", "title":"迁移公共HTTP入口与既有前端资源", "after":["shared-artifacts"], "parallel_branches":[], "acceptance":"Canonical server and existing assets live under workbench; legacy imports/CLI and all public routes continue to work. No new frontend or visual redesign. Snapshot source manifests include all canonical dependencies."},
+    {"id":"shared-resource-job-ownership", "title":"梳理并迁移公共资源和作业适配器", "after":["shared-http-ui"], "parallel_branches":[], "acceptance":"Shared implementations have explicit package ownership, legacy entry points remain compatible, and source-via-SSH execution works without a repository checkout on the remote host. Benchmark-specific protocol semantics remain unchanged."},
+    {"id":"independent-review", "title":"独立审查迁移边界与兼容性", "after":["shared-resource-job-ownership"], "parallel_branches":[], "acceptance":"Review concrete import, UI, API, package and remote-execution regressions; resolve confirmed findings."},
+    {"id":"migration-regression", "title":"完成分层回归与迁移清单", "after":["independent-review"], "parallel_branches":[], "acceptance":"Relevant HTTP/UI, resource, job and Benchmark tests, isolated entry points, wheel contents, compile and diff checks pass; missing historical fixtures and unexecuted GPU acceptance are reported accurately."},
+    {"id":"active-training-checkpoint-verification", "title":"自然完成后验收训练权重", "after":["frozen-training-guard"], "parallel_branches":["shared-artifacts","shared-http-ui","shared-resource-job-ownership","independent-review","migration-regression"], "acceptance":"After the unchanged original job reaches 6000, verify full-state checkpoints at 2000/4000/6000 and report evidence through Workbench. Do not fabricate or move artifacts."}
+  ]
+}

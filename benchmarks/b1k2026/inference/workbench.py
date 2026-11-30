@@ -47,8 +47,14 @@ class NativeInferenceManager:
         artifact_root = self.root / 'Output/B1k2026/v0/v00'
         if artifact_root.is_dir():
             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))
+            checkpoint_indexes.extend(artifact_root.glob('train*/step*/checkpoint/b1k2026_training.json'))
         for path in sorted(set(checkpoint_indexes)):
             item = json.loads(path.read_text())
+            if path.name=='b1k2026_training.json':
+                plan=json.loads((path.parents[2]/'job.json').read_text())
+                if path.parent.is_symlink() or path.parent.parent.is_symlink() or item.get('run_id')!=plan.get('run_id'):
+                    continue
+                item=dict(item,checkpoint=str(path.parent))
             if item.get('complete') is True and Path(item.get('checkpoint', '')).is_dir():
                 entries.append(dict(path=item['checkpoint'], model_role='self_trained',
                     checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],
@@ -63,7 +69,8 @@ class NativeInferenceManager:
             gpus.append(dict(index=int(index), name=name, total_mb=float(total), used_mb=float(used)))
         return dict(benchmark='b1k2026', host=self.bind_host, gpus=gpus,
             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
-            checkpoints=[dict(c, version='V_0_0', method=c['model_role']) for c in entries])
+            session_isolation='connection-v1', max_envs_per_service=4,
+            checkpoints=[dict(c, version='V_0_0', method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
 
     def prepare(self, request):
         allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode'}
