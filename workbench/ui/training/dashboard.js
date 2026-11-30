@@ -1581,7 +1581,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function updateCheckpointPath() {
     el('train-checkpoint-path').textContent = el('train-saved-checkpoint').value;
-    const noteHost=el('train-saved-checkpoint-note'),noteKey=JSON.stringify([trainingDevice,el('train-saved-checkpoint').value]);
+    const noteHost=el('train-saved-checkpoint-note'),noteKey=JSON.stringify([dashboardBenchmark,trainingDevice,el('train-saved-checkpoint').value]);
     if(noteHost._checkpointKey!==noteKey||!noteHost.hasChildNodes()){
       checkpointNotes.bind('train-saved-checkpoint-note',trainingDevice,el('train-saved-checkpoint').value);noteHost._checkpointKey=noteKey;
     }
@@ -1658,7 +1658,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
           chosen={run:entry.job.run,arm:entry.job.arm};showDetailLoading();selectView('detail');selectDetailTab('curve');
         }
       }
-      if (view === 'new' && !busy && !el('train-form').contains(document.activeElement) && Date.now() - lastOptionsAt > 30000 && !result?.error) await loadOptions();
+      if (view === 'new' && !busy && !(el('train-form').contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')) && Date.now() - lastOptionsAt > 30000 && !result?.error) await loadOptions();
       renderJobs();
       if (view === 'detail' && !result?.error) await loadDetail();
       else if(result?.error&&view==='detail'){el('train-header-actions').hidden=true;el('train-use-checkpoint').disabled=true;el('train-checkpoint-table').querySelectorAll('[data-ck-eval]').forEach(b=>b.disabled=true);message(deviceLabel()+' 不可查；当前详情为上次记录。',true);}
