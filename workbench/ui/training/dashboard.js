@@ -105,8 +105,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-fixed-validation').hidden=!supported;
     if(!supported){invalidateValidation();return;}
     const select=el('train-fixed-validation-checkpoint'),previous=select.value;
-    select.innerHTML=(detail.checkpoints||[]).map(p=>'<option value="'+esc(p.path)+'">step '+esc(p.step)+'</option>').join('');
-    if([...select.options].some(o=>o.value===previous))select.value=previous;
+    const optionHTML=(detail.checkpoints||[]).map(p=>'<option value="'+esc(p.path)+'">step '+esc(p.step)+'</option>').join('');
+    if(select._optionHTML!==optionHTML){select.innerHTML=optionHTML;select._optionHTML=optionHTML;if([...select.options].some(o=>o.value===previous))select.value=previous;}
     const signature=validationScope()+JSON.stringify(validationRequest());
     if(validationPreview&&validationPreview.signature!==signature)invalidateValidation();
     el('train-fixed-validation-check').disabled=validationBusy||!select.value;
@@ -964,6 +964,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function renderJobs() {
     const target=el('train-jobs'),scroll=target.scrollTop;
+    // Capture actual DOM state synchronously: details toggle events are asynchronous.
+    if(target.dataset.benchmark===dashboardBenchmark)target.querySelectorAll('[data-train-version]').forEach(d=>versionOpen.set(d.dataset.trainVersion,d.open));
+    target.dataset.benchmark=dashboardBenchmark;
     const rows=allTrainingRows(), all=rows.filter(({job})=>trainingSource==='all'||job.initiator===trainingSource), live=all.filter(({job})=>liveStates.has(job.status)&&!queueStates.has(job.status)),
       queued=all.filter(({job})=>queueStates.has(job.status)), history=all.filter(({job})=>!liveStates.has(job.status));
     el('train-count').textContent=trainingSource==='all'?rows.length+' 条':all.length+' / '+rows.length;
@@ -996,7 +999,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(Number.isFinite(da)&&Number.isFinite(db)&&da!==db)return db-da;
       return String(b.job.run||'').localeCompare(String(a.job.run||''),undefined,{numeric:true});
     };
-    target.innerHTML=heading('正在运行',live.length)+(live.map(r=>row(r,true)).join('')||'<div class="empty">暂无运行训练</div>')+
+    const listHTML=heading('正在运行',live.length)+(live.map(r=>row(r,true)).join('')||'<div class="empty">暂无运行训练</div>')+
       (queued.length?heading('排队',queued.length)+queued.map(r=>row(r,true)).join(''):'')+
       '<div class="train-list-history">'+heading('历史记录',history.length)+(sortedGroups.map(([version,entries])=>{
         const sorted=entries.sort(recentFirst),selectedIndex=sorted.findIndex(({device,job})=>device===trainingDevice&&job.run===chosen?.run&&job.arm===chosen?.arm);
@@ -1008,12 +1011,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         const less=shown>Math.max(HISTORY_PAGE_SIZE,selectedIndex+1)?'<button type="button" class="train-history-more" data-train-less="'+esc(version)+'">收起较早批次</button>':'';
         return '<details class="train-version-group" data-train-version="'+esc(version)+'"'+(open?' open':'')+'><summary><span>'+esc(display().version(version))+'</span><small>'+sorted.length+' 次训练</small></summary><div class="train-version-runs">'+sorted.slice(0,shown).map(r=>row(r,false)).join('')+more+less+'</div></details>';
       }).join('')||'<div class="empty">暂无历史记录</div>')+'</div>';
+    if(target._trainingListHTML!==listHTML||!target.querySelector('.train-list-history')){
+      target.innerHTML=listHTML;target._trainingListHTML=listHTML;
+    }
     target.querySelectorAll('[data-train-version]').forEach(d=>d.ontoggle=()=>{if(d.isConnected)versionOpen.set(d.dataset.trainVersion,d.open);});
     target.querySelectorAll('[data-train-more]').forEach(b=>b.onclick=()=>{
       const v=b.dataset.trainMore,entries=groups.get(v)||[],selectedIndex=entries.findIndex(({device,job})=>device===trainingDevice&&job.run===chosen?.run&&job.arm===chosen?.arm);
-      historyLimit.set(v,Math.max(historyLimit.get(v)||HISTORY_PAGE_SIZE,selectedIndex+1)+HISTORY_PAGE_SIZE);versionOpen.set(v,true);renderJobs();
+      historyLimit.set(v,Math.max(historyLimit.get(v)||HISTORY_PAGE_SIZE,selectedIndex+1)+HISTORY_PAGE_SIZE);b.closest('details').open=true;versionOpen.set(v,true);renderJobs();
     });
-    target.querySelectorAll('[data-train-less]').forEach(b=>b.onclick=()=>{historyLimit.delete(b.dataset.trainLess);versionOpen.set(b.dataset.trainLess,true);renderJobs();});
+    target.querySelectorAll('[data-train-less]').forEach(b=>b.onclick=()=>{historyLimit.delete(b.dataset.trainLess);b.closest('details').open=true;versionOpen.set(b.dataset.trainLess,true);renderJobs();});
     target.scrollTop=scroll;
     target.querySelectorAll('[data-job]').forEach(button=>button.onclick=async()=>{
       if(busy||jobActionBusy||switchingDevice)return;
@@ -1022,6 +1028,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(device!==trainingDevice)return;
       const found=jobs.find(j=>j.run===job.run&&j.arm===job.arm);
       if(!found){message('记录不可查，请刷新。',true);return;}
+      if(view==='detail'&&detail&&chosen?.run===found.run&&chosen?.arm===found.arm)return;
       chosen={run:found.run,arm:found.arm};
       el('train-stop-message').textContent='';el('train-cancel-message').textContent='';
       showDetailLoading();selectView('detail');selectDetailTab('curve');await loadDetail().catch(reportError);
@@ -1082,7 +1089,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       job?.can_cancel ? '当前等待 GPU' :
       resume?.available ? '可从 '+resume.step+' 步断点续训' :
       job?.can_delete ? (resume?.reason || '删除记录仅从列表移除，保留权重与日志。') : job?.delete_block_reason || '当前任务暂不支持停止，请查看日志与配置。';
-    if (job?.can_stop && Number(el('train-stop-step').value) <= job.step) {
+    if (job?.can_stop && document.activeElement!==el('train-stop-step') && Number(el('train-stop-step').value) <= job.step) {
       const interval = job.checkpoint_interval ?? 1000;
       el('train-stop-step').value = Math.min((Math.floor(job.step / interval) + 1) * interval, job.max_steps);
     }
@@ -1535,16 +1542,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(el('train-fixed-validation-method'))el('train-fixed-validation-method').hidden=!detail.validation_capabilities?.available;
     el('train-sampling-progress').textContent=detail.sampling?detail.sampling.label+'：'+fmt(detail.sampling.progress)+'；分片调度 Epoch：'+(detail.metrics?.at(-1)?.dataset_cursor?.epoch??'未记录')+'。'+detail.sampling.definition:'';
     renderFixedValidation();
-    el('train-epoch-table').innerHTML=(hasEpoch?'<h4>'+esc(metadata.epochs_label||'Epoch 统计')+'</h4><table><thead><tr><th>Epoch</th><th>训练步</th><th>平均 Loss</th></tr></thead><tbody>'+epochs.map(e=>'<tr><td>'+esc(e.epoch)+(e.complete?'':'（未完整）')+'</td><td>'+esc(e.first)+'–'+esc(e.last)+'</td><td>'+fmt(e.loss)+'</td></tr>').join('')+'</tbody></table>':'')+
+    const epochTable=el('train-epoch-table'),epochScope=JSON.stringify([dashboardBenchmark,trainingDevice,chosen.run,chosen.arm]);
+    const sameEpochScope=epochTable._scope===epochScope;
+    const expanded=new Map(sameEpochScope?[...epochTable.querySelectorAll('[data-validation-step]')].map(d=>[d.dataset.validationStep,d.open]):[]);
+    let epochHTML=(hasEpoch?'<h4>'+esc(metadata.epochs_label||'Epoch 统计')+'</h4><table><thead><tr><th>Epoch</th><th>训练步</th><th>平均 Loss</th></tr></thead><tbody>'+epochs.map(e=>'<tr><td>'+esc(e.epoch)+(e.complete?'':'（未完整）')+'</td><td>'+esc(e.first)+'–'+esc(e.last)+'</td><td>'+fmt(e.loss)+'</td></tr>').join('')+'</tbody></table>':'')+
       (hasValidation?'<h4>验证记录</h4><table><thead><tr><th>Checkpoint</th><th>验证 Loss</th>'+(detail.validation_scope==='internal'?'':'<th>动作 MAE</th>')+'</tr></thead><tbody>'+validationRows.map(v=>'<tr><td>'+esc(v.step)+'</td><td>'+fmt(v.validation_loss)+'</td>'+(detail.validation_scope==='internal'?'':'<td>'+fmt(v.action_mae?.normal??v.action_mae)+'</td>')+'</tr>').join('')+'</tbody></table>':'');
     for(const v of validationRows.filter(v=>v.physical_action_error)){
-      el('train-epoch-table').innerHTML+='<details><summary>step '+esc(v.step)+' · '+esc(v.samples)+' 样本 / '+esc(v.episodes)+' Episode · 分组误差</summary><table><thead><tr><th>机构</th><th>Flow MSE</th><th>归一化动作 MAE</th><th>实际动作 MAE（各维原单位）</th></tr></thead><tbody>'+Object.entries(v.physical_action_error).map(([k,p])=>'<tr><td>'+esc(k)+'</td><td>'+fmt(v.flow_loss?.[k])+'</td><td>'+fmt(v.normalized_action_error?.[k]?.mae)+'</td><td>'+fmt(p.mae)+'</td></tr>').join('')+'</tbody></table></details>';
+      epochHTML+='<details data-validation-step="'+esc(v.step)+'"><summary>step '+esc(v.step)+' · '+esc(v.samples)+' 样本 / '+esc(v.episodes)+' Episode · 分组误差</summary><table><thead><tr><th>机构</th><th>Flow MSE</th><th>归一化动作 MAE</th><th>实际动作 MAE（各维原单位）</th></tr></thead><tbody>'+Object.entries(v.physical_action_error).map(([k,p])=>'<tr><td>'+esc(k)+'</td><td>'+fmt(v.flow_loss?.[k])+'</td><td>'+fmt(v.normalized_action_error?.[k]?.mae)+'</td><td>'+fmt(p.mae)+'</td></tr>').join('')+'</tbody></table></details>';
+    }
+    if(!sameEpochScope||epochTable._html!==epochHTML){
+      epochTable.innerHTML=epochHTML;
+      epochTable.querySelectorAll('[data-validation-step]').forEach(d=>{d.open=expanded.get(d.dataset.validationStep)===true;});
+      epochTable._scope=epochScope;epochTable._html=epochHTML;
     }
     const valPoints=recordedDiagnostic('validation');el('train-val-series').hidden=el('train-val-series-note').hidden=!valPoints.length;
     if(valPoints.length)renderDiagnostic('validation','train-val-series','train-val-series-note',true);
     const previous = el('train-saved-checkpoint').value;
-    el('train-saved-checkpoint').innerHTML = (detail.checkpoints || []).map(p => '<option value="' + esc(p.path) + '">step ' + p.step + esc(checkpointNotes.brief(trainingDevice,p.path)) + '</option>').join('') || '<option value="">暂无已保存权重</option>';
-    if ([...el('train-saved-checkpoint').options].some(o => o.value === previous)) el('train-saved-checkpoint').value = previous;
+    const savedSelect=el('train-saved-checkpoint');
+    const savedHTML=(detail.checkpoints || []).map(p => '<option value="' + esc(p.path) + '">step ' + p.step + esc(checkpointNotes.brief(trainingDevice,p.path)) + '</option>').join('') || '<option value="">暂无已保存权重</option>';
+    if(savedSelect._optionHTML!==savedHTML){savedSelect.innerHTML=savedHTML;savedSelect._optionHTML=savedHTML;if([...savedSelect.options].some(o => o.value === previous))savedSelect.value=previous;}
     updateCheckpointPath();
     updateCheckpointCapability();
     el('train-use-checkpoint').title = is2026()?'使用 N1.7 原生协议评估此精确 checkpoint':'在该训练设备上加载权重，进入推理评估';
@@ -1565,7 +1581,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function updateCheckpointPath() {
     el('train-checkpoint-path').textContent = el('train-saved-checkpoint').value;
-    checkpointNotes.bind('train-saved-checkpoint-note',trainingDevice,el('train-saved-checkpoint').value);
+    const noteHost=el('train-saved-checkpoint-note'),noteKey=JSON.stringify([trainingDevice,el('train-saved-checkpoint').value]);
+    if(noteHost._checkpointKey!==noteKey||!noteHost.hasChildNodes()){
+      checkpointNotes.bind('train-saved-checkpoint-note',trainingDevice,el('train-saved-checkpoint').value);noteHost._checkpointKey=noteKey;
+    }
     el('train-checkpoint-delete').disabled = !(currentJob()?.can_delete_checkpoint ?? dashboardBenchmark==='b1k') || jobActionBusy || !el('train-saved-checkpoint').value;
     updateCheckpointCapability();renderCheckpointTable();
   }
@@ -1639,7 +1658,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
           chosen={run:entry.job.run,arm:entry.job.arm};showDetailLoading();selectView('detail');selectDetailTab('curve');
         }
       }
-      if (view === 'new' && Date.now() - lastOptionsAt > 30000 && !result?.error) await loadOptions();
+      if (view === 'new' && !busy && !el('train-form').contains(document.activeElement) && Date.now() - lastOptionsAt > 30000 && !result?.error) await loadOptions();
       renderJobs();
       if (view === 'detail' && !result?.error) await loadDetail();
       else if(result?.error&&view==='detail'){el('train-header-actions').hidden=true;el('train-use-checkpoint').disabled=true;el('train-checkpoint-table').querySelectorAll('[data-ck-eval]').forEach(b=>b.disabled=true);message(deviceLabel()+' 不可查；当前详情为上次记录。',true);}
