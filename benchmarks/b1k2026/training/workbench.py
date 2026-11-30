@@ -235,7 +235,7 @@ class V12TrainingManager:
                    'decode_only_used_frames','training','preflight_only','accept_preflight','formal_training_number',
                    'stop_after_steps','supersedes_run','enqueue','depends_on',
                    'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase',
-                   'data_preparation_workers','data_prefetch_shards','video_decode_threads'}
+                   'data_preparation_workers','data_prefetch_shards','video_decode_threads','stage_selection'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         from benchmarks.b1k2026.training.resume import preparation_options
@@ -364,6 +364,9 @@ class V12TrainingManager:
             'import sys;from benchmarks.b1k2026.data.manifest import verify_manifest;verify_manifest(sys.argv[1])',
             str(manifest_path)], env={**os.environ,'PYTHONPATH':os.pathsep.join(
                 (str(self.root), str(self.root / 'src')))}, timeout=120)
+        if 'stage_selection' in request:
+            from benchmarks.b1k2026.training.stage_submission import normalize_training_stage_request
+            request = normalize_training_stage_request(self.root, request, manifest, device=self.device_id)
         recipe_hash = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         plan = dict(version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION,
             method_family=B1K2026_FAMILY, benchmark='b1k2026', run_id=request['run_id'],

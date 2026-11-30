@@ -63,6 +63,27 @@ def test_native_rounds_recording_and_append_preserve_originals(native):
     assert (output / 'json/radio_3_0.json').read_bytes() == original
 
 
+def test_bound_stage_sidecar_is_ready_without_official_results(native):
+    from benchmarks.b1k2026.evaluation.stage_artifacts import write_stage_artifact
+    manager, request = native
+    plan = manager.prepare(request)['plan']
+    unit = dict(unit_id='u1', source_episode_id=8180, state_ref='snapshot', execution='independent',
+                stages=[dict(stage_id='a', occurrence_id='a')])
+    stage_plan = dict(protocol='diagnostic-stage-v1', units=[unit])
+    plan.update(stage_protocol=stage_plan['protocol'], stage_plan=stage_plan)
+    output = archive(manager, plan)
+    (output/'json/radio_3_0.json').unlink()  # This fixture is diagnostic-only.
+    record = dict(unit, valid=True,
+                  stages=[dict(stage_id='a', occurrence_id='a', status='success')])
+    write_stage_artifact(output, stage_plan, [record])
+    row = manager.snapshot()[0]
+    assert row['result_ready'] is True
+    assert row['stage_summary']['recorded_units'] == 1
+    assert row['native_results'] == [] and row['native_metrics'] == []
+    assert row['management']['append'] is False
+    assert any(a['path'] == 'stage_diagnostics.json' for a in row['artifacts'])
+
+
 def test_native_delete_requires_matching_preview_and_never_deletes_checkpoint(native):
     manager, request = native
     output = archive(manager, manager.prepare(request)['plan'])

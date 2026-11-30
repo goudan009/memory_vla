@@ -51,6 +51,8 @@ class ErrorTotals:
 
 
 def run(plan, output):
+    from benchmarks.b1k2026.training.stage_submission import require_native_validation_plan
+    require_native_validation_plan(plan)
     import numpy as np
     from unittest.mock import patch
     from benchmarks.b1k2026.contracts import inspect_training_checkpoint, checkpoint_digest

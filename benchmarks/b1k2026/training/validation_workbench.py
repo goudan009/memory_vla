@@ -9,6 +9,9 @@ from benchmarks.b1k2026.training.validation import PROTOCOL, SEED
 
 SOURCES = ['benchmarks/b1k2026/training/validation.py',
     'benchmarks/b1k2026/training/validation_workbench.py',
+    'benchmarks/b1k2026/training/stage_submission.py',
+    'benchmarks/b1k2026/stages/catalog.py','benchmarks/b1k2026/stages/registry.py',
+    'benchmarks/b1k2026/stages/request.py','benchmarks/b1k2026/stages/planning.py',
     'benchmarks/b1k2026/data/manifest.py','benchmarks/b1k2026/data/audit.py','benchmarks/b1k2026/contracts.py',
     'workbench/jobs/benchmarks.py','workbench/jobs/benchmark_worker.py']
 
@@ -28,6 +31,8 @@ def prepare(manager, request):
     if set(request)-allowed: raise ValueError('不支持的固定验证参数')
     training=manager.training_adapter
     job, plan=training._job({'run':request.get('run')})
+    from benchmarks.b1k2026.training.stage_submission import require_native_validation_plan
+    require_native_validation_plan(plan)
     checkpoints=training._checkpoints(job,plan)
     checkpoint=next((c for c in checkpoints if c['path']==request.get('checkpoint')),None)
     if checkpoint is None: raise ValueError('请选择该训练已发布的完整 checkpoint')

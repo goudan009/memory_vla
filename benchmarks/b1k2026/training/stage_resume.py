@@ -1,0 +1,30 @@
+"""Stage cursor identity around the existing consumed-cursor implementation.
+
+The full-task implementation and historical cursor-v1 files stay unchanged.
+Only a partial-stage worker installs this wrapper, after its own preflight.
+"""
+from .resume import resumable_type
+
+
+def stage_resumable_type(native_type, *, prefetch=False):
+    class StageCursor(resumable_type(native_type, prefetch=prefetch)):
+        def state_dict(self):
+            state = super().state_dict()
+            identities = []
+            for dataset in self.datasets:
+                summary = dataset.sampling_summary()
+                if "stage_selection" not in summary:
+                    raise ValueError("partial-stage cursor requires stage-filtered datasets")
+                identities.append({key: summary[key] for key in (
+                    "stage_selection", "stage_anchor_sha256", "action_delta_indices",
+                    "effective_anchors", "shard_lengths")})
+            state["stage_sampling"] = identities
+            return state
+
+        def load_state_dict(self, state):
+            # Check before altering the consumed cursor or cancelling prefetch.
+            if state.get("stage_sampling") != self.state_dict()["stage_sampling"]:
+                raise ValueError("stage selection/registry/anchor identity changed on resume")
+            super().load_state_dict(state)
+
+    return StageCursor

@@ -862,9 +862,16 @@ class LaunchManager(B1K2026EvaluationMixin):
                                   if output.is_relative_to(self.root / 'Output/B1k2026/v0/v00')
                                   else output.name)
             status['artifacts'] = v12_artifacts(output, artifact_reference=artifact_reference)
+            from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
+            stage_summary = stage_job_summary(output, plan)
+            if stage_summary is not None:
+                status['stage_protocol'] = plan['stage_protocol']
+                status['stage_summary'] = stage_summary
+                status['stage_plan'] = plan['stage_plan']
+                status['management']['append'] = False
             native_json = sorted(output.glob('json/*.json'))
             native_json.extend(sorted(output.glob('env*/json/*.json')))
-            status['result_ready'] = bool(native_json)
+            status['result_ready'] = bool(native_json) or bool(stage_summary and stage_summary['recorded_units'])
             status['native_results'] = [str(path.relative_to(output)) for path in native_json]
             videos = [path for path in output.glob('videos/*') if path.is_file()]
             videos.extend(path for path in output.glob('env*/videos/*') if path.is_file())

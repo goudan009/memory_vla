@@ -24,6 +24,8 @@ def verify(registry_path,manifest_path,upstream,recipe_path):
     from gr00t.data.embodiment_tags import EmbodimentTag
     from benchmarks.b1k2026.training.sampling import ObservationStrideDataset
     from benchmarks.b1k2026.training.stage_sampling import StageFilteredDataset
+    from benchmarks.b1k2026.training.stage_binding import stage_dataset_factory, freeze_stage_binding
+    from gr00t.data.dataset.sharded_single_step_dataset import ShardedSingleStepDataset
     tag=EmbodimentTag.NEW_EMBODIMENT
     mods=config.data.modality_configs["new_embodiment"]
     offsets=[int(x) for x in mods["action"].delta_indices]
@@ -48,6 +50,24 @@ def verify(registry_path,manifest_path,upstream,recipe_path):
             episode_sampling_rate=config.data.episode_sampling_rate,seed=config.data.seed,
             allow_padding=config.data.allow_padding,decode_only_used_frames=config.data.decode_only_used_frames)
         native=ObservationStrideDataset(**kwargs)
+        # Compare order and RNG, not only the sorted coverage. Full selection
+        # must bypass filtering, including every native random draw.
+        full_request=dict(request,stage_selection=dict(stage_ids=list(registry.ids),
+            execution="continuous",language="task",registry_sha256=registry.sha256))
+        full_factory=stage_dataset_factory(full_request,manifest,digest(manifest_path),
+            binding=freeze_stage_binding(full_request,json.loads(Path(registry_path).read_text()),
+                                         manifest,digest(manifest_path)))
+        full=full_factory(**kwargs)
+        original=ShardedSingleStepDataset(**kwargs)
+        def same_shards(left,right):
+            return (np.array_equal(left.shard_lengths,right.shard_lengths)
+                and len(left.sharded_episodes)==len(right.sharded_episodes)
+                and all(len(a)==len(b) and all(eid==other and np.array_equal(x,y)
+                    for (eid,x),(other,y) in zip(a,b))
+                    for a,b in zip(left.sharded_episodes,right.sharded_episodes))
+                and left.rng.bit_generator.state==right.rng.bit_generator.state)
+        if not same_shards(native,original) or not same_shards(full,original):
+            raise ValueError("full-task native order/shard/RNG bypass changed")
         rows=native.sampling_summary()["episodes"]
         by_id={r["source_episode_id"]:r for r in rows}
         if set(by_id)!=set(view["episodes"]):
@@ -76,7 +96,8 @@ def verify(registry_path,manifest_path,upstream,recipe_path):
                     raise ValueError("filtered window count mismatch")
                 cases.append(dict(stage_ids=ids,stride=stride,effective_anchors=summary["effective_anchors"],
                     shard_count=summary["shard_count"],anchor_sha256=summary["stage_anchor_sha256"]))
-        report["splits"][split]=dict(episodes=len(rows),cases=cases)
+        report["splits"][split]=dict(episodes=len(rows),cases=cases,
+            full_task_order_shards_rng_exact=True)
     if set(manifest["views"]["train"]["episodes"])&set(manifest["views"]["validation"]["episodes"]):
         raise ValueError("native split overlap")
     report["source_sha256"]={p:digest(Path(__file__).resolve().parents[3]/p) for p in (

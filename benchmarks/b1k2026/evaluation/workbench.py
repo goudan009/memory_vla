@@ -64,9 +64,29 @@ def v12_artifacts(output, *, artifact_reference=None):
     for name in ("job.json", "runner.json", "import_boundary.json", "server.log", "evaluator.log"):
         if (output / name).is_file():
             files[name] = "B1K-2026 run metadata" if name in ("job.json", "runner.json") else "B1K-2026 process log"
+    # A diagnostic sidecar is authorized only by its owning frozen job plan.
+    # It never enters the official json/*.json result discovery.
+    marker = output / 'job.json'
+    if marker.is_file():
+        try:
+            plan = json.loads(marker.read_text())
+        except (ValueError, OSError):
+            plan = {}
+        if plan.get('stage_protocol') == 'diagnostic-stage-v1':
+            from .stage_artifacts import read_stage_artifact
+            if read_stage_artifact(output, plan['stage_plan']) is not None:
+                files['stage_diagnostics.json'] = 'Stage diagnostics (not official Q)'
     return [{'path': relative, 'label': label,
              'url': '/api/launch/artifact?' + urlencode({'run': artifact_reference or output.name, 'path': relative})}
             for relative, label in files.items()]
+
+
+def stage_job_summary(output, plan):
+    """Read only an explicitly bound diagnostic job's terminal sidecar."""
+    if plan.get('stage_protocol') != 'diagnostic-stage-v1':
+        return None
+    from .stage_artifacts import read_stage_artifact
+    return read_stage_artifact(output, plan['stage_plan'])
 
 
 class B1K2026EvaluationMixin:
@@ -182,6 +202,8 @@ class B1K2026EvaluationMixin:
         if set(request) - allowed:
             raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
         output, old = self.native_run(request['resume_from'])
+        if old.get('stage_protocol') == 'diagnostic-stage-v1':
+            raise ValueError('stage-specific continuation is not verified; refusing full-task fallback')
         if self._native_active(output):
             raise ValueError('评估仍在运行或清理，不能追加')
         completed = 0
@@ -250,6 +272,21 @@ class B1K2026EvaluationMixin:
 
     def _v12_prepare(self, request, *, policy_only=False, continuation=None):
         from benchmarks.b1k2026.artifact_paths import next_task_eval_directory
+        # Resolve before allocating output or contacting a policy. A full
+        # selection remains the old native request; partial execution requires
+        # independent physical acceptance and is deliberately unavailable.
+        if 'stage_selection' in request:
+            from benchmarks.b1k2026.stages.registry import StageRegistry
+            from benchmarks.b1k2026.stages.request import resolve_stage_request
+            task_id = B1K2026_TASK_IDS.get(request.get('task'))
+            if task_id is None:
+                raise ValueError('stage selection requires an explicit supported task')
+            root = Path(os.environ.get('B1K2026_STAGE_REGISTRY_ROOT',
+                str(self.root / 'outputs/b1k2026_stage_registry'))).resolve()
+            registry = StageRegistry.load(root / f'task{task_id:03d}.json')
+            resolve_stage_request(registry, request['stage_selection'], task_id=task_id,
+                                  kind='eval', execution_verified=False)
+            request = {k: v for k, v in request.items() if k != 'stage_selection'}
         allowed = {'version', 'protocol', 'task', 'instance', 'rollouts', 'seed', 'gpu_index',
                    'policy_host', 'policy_port', 'run_tag', 'notes', 'record_video',
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',

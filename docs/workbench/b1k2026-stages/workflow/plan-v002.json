@@ -1,0 +1,18 @@
+{
+  "version": "v002",
+  "goal": "Task40 剩余本地融合工程与真实验收；不启动正式科研实验",
+  "created_at": "2026-11-30",
+  "author": "Codex / server-4090",
+  "reason": "接续78ab5c5及08本地验收任务；保留活动部署、冻结快照和其他会话改动",
+  "budget": {"formal_training_steps": 0, "formal_evaluation_episodes": 0, "gpu_engineering": "仅现有工作台支持且预检通过时执行，不绕过入口"},
+  "mainline": ["inventory", "catalog", "native", "integration", "regression", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "同步与资源核对", "after": [], "parallel": [], "acceptance": "锁内同步main，核对实时services/options/jobs及既有计划证据"},
+    {"id": "catalog", "title": "真实Task40 catalog发布", "after": ["inventory"], "parallel": [], "acceptance": "原manifest及registry摘要一致，经resource分配目录发布，核对工作台读取"},
+    {"id": "native", "title": "真实native阶段数据验收", "after": ["inventory"], "parallel": ["simulation"], "acceptance": "实际split/stride/shard检查及CPU样本/游标/预取恢复；GPU完整状态恢复单独列证据"},
+    {"id": "simulation", "title": "2026状态与八技能物理判据", "after": ["inventory"], "parallel": ["native"], "acceptance": "held-out请求、版本及状态约定核对；受控后端恢复、谓词及真实replay验收，缺资源/入口明确阻塞"},
+    {"id": "integration", "title": "原生产入口融合", "after": ["catalog", "native", "simulation"], "parallel": [], "acceptance": "复用stage_binding/runner/artifacts，preview/start冻结身份且未验收能力继续关闭，不使旧preflight静默失效"},
+    {"id": "regression", "title": "CPU与浏览器回归", "after": ["catalog"], "parallel": ["native", "simulation"], "acceptance": "阶段Python/JS及相关原链路回归、隔离写请求的UI检查；真实执行与mock结果分列"},
+    {"id": "report", "title": "结果与阻塞交付", "after": ["regression"], "parallel": [], "acceptance": "记录实际证据/未执行项，更新progress并锁内提交main；不宣称未通过的生产能力"}
+  ]
+}
