@@ -4,6 +4,10 @@
 > 当前计划：`workflow/plan-v004.json`；最新证据见 [14-local-run-results.md](14-local-run-results.md)，11和09保留历史。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
 
+## 16 官方复用路线（待本地运行）
+
+暂停15自研旧状态迁移。改用官方HDF5PlaybackWrapper及2026开源原生场景快照思路。新增单文件HF元数据/下载配方生成、官方视觉回放、动态候选快照、正常30Hz开门余段smoke与测试，详见 [16-official-reuse.md](16-official-reuse.md)。尚未执行下载、GPU或服务部署；不开放阶段诊断，不影响已通过的训练端。
+
 ## 13 真实本地验收（2026-11-30）
 
 | v004节点 | 状态 | 实际结果 |

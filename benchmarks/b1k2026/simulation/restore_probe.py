@@ -15,6 +15,7 @@ import sys
 import traceback
 
 ROOT = Path(__file__).resolve().parents[3]
+from benchmarks.b1k2026.simulation.official_replay import MODES as OFFICIAL_MODES, SMOKE
 
 
 def write(path, result):
@@ -43,6 +44,11 @@ def worker(spec, output, native_mode):
         gm.HEADLESS = True
         gm.USE_GPU_DYNAMICS = False  # same pinned native evaluator setting
         gm.ENABLE_TRANSITION_RULES = True
+        if native_mode in OFFICIAL_MODES:
+            from benchmarks.b1k2026.simulation.official_replay import run_replay,run_smoke
+            result=run_smoke(spec,output,write) if native_mode==SMOKE else run_replay(spec,output,write,native_mode)
+            report=json.loads(output.read_text())
+            return result
         if native_mode == 'native_stage_certification':
             from benchmarks.b1k2026.simulation.stage_certify import run_certification
             result = run_certification(spec, output, write)
@@ -124,7 +130,11 @@ def worker(spec, output, native_mode):
                 write(output, report)
         report['reason'] = 'physical restore/frame convention/stage remainder certification still required'
     except Exception as exc:
-        report.update(exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
+        # Preserve partial official replay evidence rather than overwriting it
+        # with the empty outer report on a mid-trajectory schema failure.
+        if native_mode in OFFICIAL_MODES and output.is_file():
+            report = json.loads(output.read_text())
+        report.update(passed=False, exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
     finally:
         write(output, report)
         if 'omnigibson' in sys.modules:
@@ -139,7 +149,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification'))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -149,6 +159,9 @@ def main():
     row = spec['requests']['requests'][0]
     if digest(row['raw_path']) != row['raw_sha256']:
         raise ValueError('raw HDF5 changed after preview')
+    if any(mode in OFFICIAL_MODES for mode in spec['modes']):
+        from benchmarks.b1k2026.simulation.official_raw import verify_source
+        verify_source(spec,ROOT)
     if args.worker:
         if args.native_mode not in spec['modes']:
             raise ValueError('native worker mode differs from frozen preflight')
@@ -201,9 +214,16 @@ def main():
                 code = native.wait()
             aggregate.setdefault('timeouts', []).append(mode)
         child = json.loads(target.read_text()) if target.is_file() else {}
-        aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
-            outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
+        if mode in OFFICIAL_MODES:
+            aggregate['attempts'].append(dict(mode=mode,outcome='probe_passed' if code==0 and child.get('passed') is True else 'failed',
+                child_report=target.name,error=child.get('error'),execution_verified=False))
+        else:
+            aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
+                outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
         aggregate.setdefault('native_returncodes', {})[mode] = code
+        if mode in OFFICIAL_MODES and code==0 and child.get('passed') is True:
+            aggregate.update(passed=True,official_probe_mode=mode,execution_verified=False,
+                physical_equivalence_verified=False)
         if mode=='native_stage_certification' and code==0 and child.get('passed') is True:
             aggregate.update(passed=True,scene_protocol=child['scene_protocol'],
                 bundle_sha256=child['bundle_sha256'],certified_stage_ids=child['certified_stage_ids'])
