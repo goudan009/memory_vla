@@ -12,6 +12,7 @@ from benchmarks.b1k2026.stages.request import resolve_stage_request
 STAGE_TRAINING_PROTOCOL = 'n17-stage-preflight-v1'
 STAGE_SOURCE_FILES = (
     'benchmarks/b1k2026/training/acceptance.py',
+    'benchmarks/b1k2026/training/stage_acceptance.py',
     'benchmarks/b1k2026/training/stage_worker.py',
     'benchmarks/b1k2026/training/stage_binding.py',
     'benchmarks/b1k2026/training/stage_sampling.py',
@@ -51,13 +52,18 @@ def require_native_validation_plan(plan):
         raise ValueError('stage-specific validation preflight is not verified; refusing full-task validation fallback')
 
 
-def prepare_stage_preflight(project, request, manifest, manifest_sha256, *, device):
+def prepare_stage_preflight(project, request, manifest, manifest_sha256, *, device, formal=False):
     """Explicit bounded engineering route; never grants production capability.
 
     Full selection is normalized before this function. The target-device CPU
     receipt establishes data availability, not accepted GPU execution.
     """
-    if (request.get('engineering_only') is not True or request.get('preflight_only') is not True
+    if formal:
+        if (request.get('engineering_only') is not False or request.get('preflight_only', False) is not False
+                or not request.get('accept_preflight') or request.get('stop_after_steps') is not None
+                or request.get('pause_after_steps') is not None):
+            raise ValueError('formal stage training requires exact completed preflight and no engineering stop')
+    elif (request.get('engineering_only') is not True or request.get('preflight_only') is not True
             or type(request.get('stop_after_steps')) is not int
             or not 2 < request['stop_after_steps'] <= 100
             or type(request.get('pause_after_steps')) is not int
@@ -94,7 +100,10 @@ def validate_stage_training_plan(plan, manifest):
             or not set(STAGE_SOURCE_FILES) <= set(plan.get('adapter_source_sha256', {}))):
         raise ValueError('frozen stage-specific execution/source plan required')
     request = plan['request']
-    if request.get('engineering_only') is not True or request.get('preflight_only') is not True:
+    if request.get('engineering_only') is False:
+        from .stage_acceptance import verify_stage_acceptance
+        verify_stage_acceptance(plan)
+    elif request.get('engineering_only') is not True or request.get('preflight_only') is not True:
         raise ValueError('stage production execution has not been accepted')
     registry = _validate_binding(request, manifest, plan['data_manifest_sha256'], plan.get('stage_binding'))
     if resolve_stage_request(registry, request['stage_selection'], task_id=registry.task_id,

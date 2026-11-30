@@ -383,7 +383,7 @@ class V12TrainingManager:
                 # explicit bounded pause/resume, and its own frozen source map.
                 from benchmarks.b1k2026.training.stage_submission import prepare_stage_preflight
                 stage_binding = prepare_stage_preflight(self.experiment_root, request, manifest,
-                    digest(manifest_path), device=self.device_id)
+                    digest(manifest_path), device=self.device_id, formal=formal)
         if stage_preflight_requested and stage_binding is None and distributed:
             # Explicit all-stages normalizes to the old native request, whose
             # existing 50-step-pause preflight contract must remain unchanged.
@@ -409,6 +409,10 @@ class V12TrainingManager:
             plan.update(training_protocol=STAGE_TRAINING_PROTOCOL, stage_binding=stage_binding)
             plan['adapter_source_sha256'].update({name:digest(self.root / name) for name in STAGE_SOURCE_FILES})
         if formal:
+            if stage_binding is not None:
+                from benchmarks.b1k2026.training.stage_acceptance import collect_stage_acceptance
+                prior, _ = self._job({'run':request.get('accept_preflight')})
+                plan['stage_acceptance'] = collect_stage_acceptance(plan, prior)
             from benchmarks.b1k2026.training.acceptance import accepted_preflight
             try:
                 accepted_preflight(plan, self.training)
@@ -728,6 +732,9 @@ class V12TrainingManager:
     def _cleanup_accepted_preflight(self, job, plan, state):
         if (not plan.get('formal_training') or state.get('step',0) < 1
                 or not plan['request'].get('cleanup_preflight', True)):
+            return
+        # Stage formal execution is bound to retained actual validation evidence.
+        if plan.get('stage_binding') is not None:
             return
         marker = job / 'preflight_cleanup.json'
         if marker.is_file() and json.loads(marker.read_text()).get('state') == 'deleted':

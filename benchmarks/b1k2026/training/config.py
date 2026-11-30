@@ -133,6 +133,9 @@ def require_preflight(plan, training, verify_weights=True):
     index = json.loads((root / 'checkpoint_index.json').read_text())
     identity = (inspect_training_checkpoint(index['checkpoint']) if verify_weights else
                 json.loads((Path(index['checkpoint'])/'b1k2026_training.json').read_text()))
+    if plan.get('stage_binding') is not None and (identity.get('stage_binding_sha256') != plan['stage_binding']['binding_sha256']
+            or identity.get('training_protocol') != plan.get('training_protocol')):
+        raise ValueError('stage checkpoint binding differs from preflight')
     if identity.get('complete') is not True or identity.get('parameter_update_verified') is not True:
         raise ValueError('preflight checkpoint evidence is incomplete')
     world_size = len(plan['request'].get('gpus', []))
