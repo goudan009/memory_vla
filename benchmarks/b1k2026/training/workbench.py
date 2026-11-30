@@ -198,6 +198,8 @@ class V12TrainingManager:
         for marker in sorted(markers, reverse=True):
             try:
                 plan = json.loads(marker.read_text())
+                if plan.get('stage_binding') is not None:
+                    continue  # Stage engineering is never a full-task receipt.
                 if not preflight_execution_sources_match(plan.get('adapter_source_sha256'), self.root):
                     continue
                 plan['request']['accept_preflight'] = plan['run_id']
@@ -207,6 +209,8 @@ class V12TrainingManager:
         for marker in sorted((self.training / 'preflight_evidence').glob('*.json'), reverse=True):
             try:
                 evidence = json.loads(marker.read_text())
+                if evidence.get('identity', {}).get('training_protocol'):
+                    continue
                 if not preflight_execution_sources_match(evidence.get('source_sha256'), self.root):
                     continue
                 return validate_receipt(evidence)
@@ -218,6 +222,8 @@ class V12TrainingManager:
         for marker in sorted(archived.glob('*.json'), reverse=True):
             try:
                 evidence = json.loads(marker.read_text())
+                if evidence.get('identity', {}).get('training_protocol'):
+                    continue
                 if not preflight_execution_sources_match(evidence.get('source_sha256'), self.root):
                     continue
                 return validate_receipt(evidence)
@@ -270,16 +276,18 @@ class V12TrainingManager:
         formal = request['engineering_only'] is False
         gpus = self._gpus(request)
         distributed = len(gpus) > 1
+        stage_preflight_requested = (isinstance(request.get('stage_selection'), dict)
+                                    and request['engineering_only'] is True and preflight is True)
         if distributed or formal:
             if (not self.device or self.device_id != 'a100' or len(gpus) not in (2,4) or len(set(gpus)) != len(gpus)
                     or any(type(g) is not int or g < 0 for g in gpus)):
                 raise ValueError('N1.7 distributed training requires two or four distinct configured A100 GPUs')
             if len(gpus) == 2:
                 from benchmarks.b1k2026.training.config import validate_two_gpu
-                validate_two_gpu(request)
+                validate_two_gpu(request, stage_preflight=stage_preflight_requested)
             else:
                 from benchmarks.b1k2026.training.config import validate_four_gpu
-                validate_four_gpu(request)
+                validate_four_gpu(request, stage_preflight=stage_preflight_requested)
         if preflight and (formal or not request['run_id'].endswith(tuple(f'__preflight{i:03d}' for i in range(1,1000)))):
             raise ValueError('engineering preflight requires an explicit preflight identity')
         if request.get('benchmark', 'b1k2026') != 'b1k2026':
@@ -364,9 +372,25 @@ class V12TrainingManager:
             'import sys;from benchmarks.b1k2026.data.manifest import verify_manifest;verify_manifest(sys.argv[1])',
             str(manifest_path)], env={**os.environ,'PYTHONPATH':os.pathsep.join(
                 (str(self.root), str(self.root / 'src')))}, timeout=120)
+        stage_binding = None
         if 'stage_selection' in request:
             from benchmarks.b1k2026.training.stage_submission import normalize_training_stage_request
-            request = normalize_training_stage_request(self.root, request, manifest, device=self.device_id)
+            try:
+                request = normalize_training_stage_request(self.experiment_root, request, manifest, device=self.device_id)
+            except ValueError:
+                # This separate engineering route cannot consume an old full
+                # task acceptance. It requires a target-device data receipt,
+                # explicit bounded pause/resume, and its own frozen source map.
+                from benchmarks.b1k2026.training.stage_submission import prepare_stage_preflight
+                stage_binding = prepare_stage_preflight(self.experiment_root, request, manifest,
+                    digest(manifest_path), device=self.device_id)
+        if stage_preflight_requested and stage_binding is None and distributed:
+            # Explicit all-stages normalizes to the old native request, whose
+            # existing 50-step-pause preflight contract must remain unchanged.
+            if len(gpus) == 2:
+                validate_two_gpu(request)
+            else:
+                validate_four_gpu(request)
         recipe_hash = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         plan = dict(version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION,
             method_family=B1K2026_FAMILY, benchmark='b1k2026', run_id=request['run_id'],
@@ -380,6 +404,10 @@ class V12TrainingManager:
                        effective=ft['global_batch_size'] * ft['gradient_accumulation_steps']),
             training_verified=False, formal_training=formal, stop_control='optimizer-step-v1',
             formal_training_number=request.get('formal_training_number') if formal else None)
+        if stage_binding is not None:
+            from benchmarks.b1k2026.training.stage_submission import STAGE_SOURCE_FILES, STAGE_TRAINING_PROTOCOL
+            plan.update(training_protocol=STAGE_TRAINING_PROTOCOL, stage_binding=stage_binding)
+            plan['adapter_source_sha256'].update({name:digest(self.root / name) for name in STAGE_SOURCE_FILES})
         if formal:
             from benchmarks.b1k2026.training.acceptance import accepted_preflight
             try:
@@ -424,7 +452,12 @@ class V12TrainingManager:
                    GROOT_PATCH_MISTRAL='1', WANDB_MODE='disabled')
         if self.device:
             env.update(self.device.get('environment', {}))
-        argv = [str(self.python), '-u', str(self.root / 'benchmarks/b1k2026/training/worker.py'), '--job', str(job)]
+        worker_path = 'benchmarks/b1k2026/training/worker.py'
+        if plan.get('stage_binding') is not None or 'stage_selection' in plan['request']:
+            from benchmarks.b1k2026.training.stage_submission import validate_stage_training_plan
+            validate_stage_training_plan(plan, json.loads(Path(plan['request']['data_manifest']).read_text()))
+            worker_path = 'benchmarks/b1k2026/training/stage_worker.py'
+        argv = [str(self.python), '-u', str(self.root / worker_path), '--job', str(job)]
         if len(self._gpus(plan['request'])) > 1:
             argv = [str(self.python), '-m', 'torch.distributed.run', '--standalone', f"--nproc_per_node={len(self._gpus(plan['request']))}",
                     *argv[2:]]
@@ -802,7 +835,9 @@ class V12TrainingManager:
         return dict(job=state, configuration=plan, metrics=display_metrics, checkpoints=checkpoints,
             epoch_progress=epoch_progress,epochs=epoch_progress['epochs'],validation=validation['results'],
             validation_jobs=validation['jobs'],validation_log_tail=validation['log_tail'],
-            validation_capabilities=dict(available=True,protocol='n17-heldout-five-anchors-v1',
+            validation_capabilities=dict(available=True,protocol=(
+                'n17-stage-heldout-five-anchors-v1' if plan.get('stage_binding') is not None
+                else 'n17-heldout-five-anchors-v1'),
                 seed=42,episodes=20,anchors_per_episode=5,minimum_free_mib=20000),
             analysis_report=report_data,
             sampling=sampling_progress(metrics, sampling),
@@ -840,6 +875,10 @@ class V12TrainingManager:
             identity = json.loads(marker.read_text())
             if (path.is_symlink() or path.parent.is_symlink() or identity.get('complete') is not True
                     or identity.get('run_id') != plan['run_id']):
+                continue
+            if plan.get('stage_binding') is not None and (
+                    identity.get('training_protocol') != plan.get('training_protocol')
+                    or identity.get('stage_binding_sha256') != plan['stage_binding']['binding_sha256']):
                 continue
             rows.append(dict(path=str(path),step=identity['optimizer_step'],sha=identity.get('checkpoint_sha256'),
                              tasks=identity.get('tasks'),language_mode=identity.get('language_mode')))
@@ -890,11 +929,18 @@ class V12TrainingManager:
     def resume(self, request):
         with self.lock, self._dispatch_lock():
             if request.get('mode') == 'additional':
+                _, parent = self._job(request)
+                if parent.get('stage_binding') is not None or 'stage_selection' in parent['request']:
+                    raise ValueError('stage additive training has not been accepted')
                 from benchmarks.b1k2026.training.continuation import prepare, start
                 if request.get('preview') is True:
                     return dict(state='preview', configuration=prepare(self, request))
                 return start(self, request)
             job, plan = self._job(request)
+            if plan.get('stage_binding') is not None or 'stage_selection' in plan['request']:
+                from benchmarks.b1k2026.training.stage_submission import validate_stage_training_plan
+                validate_stage_training_plan(plan,
+                    json.loads(Path(plan['request']['data_manifest']).read_text()))
             if plan.get('continuation') and request.get('enqueue'):
                 raise ValueError('additive phase strict resume requires immediately available GPUs')
             status = next(row for row in self.snapshot()['jobs'] if row['run'] == job_id(plan))
@@ -909,7 +955,7 @@ class V12TrainingManager:
                     raise ValueError('queue/worker already active; do not submit twice')
                 if 'steps' in request and request['steps'] != plan['optimizer_steps']:
                     raise ValueError('queue recovery retains the approved total step budget')
-                current = {name:digest(self.root / name) for name in ADAPTER_FILES}
+                current = {name:digest(self.root / name) for name in plan['adapter_source_sha256']}
                 if (request.get('expected_adapter_source_sha256') != current
                         or not isinstance(request.get('reason'),str) or not request['reason'].strip()):
                     raise ValueError('failed predispatch recovery requires explicit source hashes and reason')
@@ -953,6 +999,10 @@ class V12TrainingManager:
                 raise ValueError('strict resume retains the approved total step budget')
             checkpoint = Path(json.loads((job / 'checkpoint_index.json').read_text())['checkpoint']).resolve(strict=True)
             identity = inspect_training_checkpoint(checkpoint)
+            if plan.get('stage_binding') is not None and (
+                    identity.get('training_protocol') != plan['training_protocol']
+                    or identity.get('stage_binding_sha256') != plan['stage_binding']['binding_sha256']):
+                raise ValueError('resume checkpoint stage binding changed')
             steps = [json.loads(line)['step'] for line in (job / 'metrics.jsonl').read_text().splitlines()]
             unsaved = bool(steps and max(steps) > identity['optimizer_step'])
             discard = (status['state'] == 'failed' and request.get('discard_unsaved_steps') is True
@@ -962,7 +1012,7 @@ class V12TrainingManager:
             if (identity['recipe_sha256'] != plan['recipe_sha256'] or identity['run_id'] != plan['run_id']
                     or identity['data_manifest_sha256'] != plan['data_manifest_sha256']):
                 raise ValueError('resume configuration changed')
-            source_names = (tuple(plan['adapter_source_sha256']) if
+            source_names = (tuple(plan['adapter_source_sha256']) if plan.get('stage_binding') is not None or
                             request.get('expected_adapter_source_sha256',plan['adapter_source_sha256']) ==
                             plan['adapter_source_sha256'] else ADAPTER_FILES)
             current = {name:digest(self.root / name) if (self.root / name).is_file() else None
@@ -1031,7 +1081,8 @@ class V12TrainingManager:
             raise ValueError('run has training state; use its complete checkpoint, not initialization retry')
         if not isinstance(request.get('reason'), str) or not request['reason'].strip():
             raise ValueError('initialization retry requires an engineering reason')
-        current = {name:digest(self.root / name) for name in ADAPTER_FILES}
+        source_names = tuple(plan['adapter_source_sha256']) if plan.get('stage_binding') is not None else ADAPTER_FILES
+        current = {name:digest(self.root / name) for name in source_names}
         if request.get('expected_adapter_source_sha256') != current:
             raise ValueError('retry adapter source differs from the previewed engineering revision')
         gpu = self._capacity(plan['request'])

@@ -1,8 +1,18 @@
 # Task40 阶段工程进展
 
-> 当前动作：08本地融合工程已完成可执行的CPU/native核验及部分接线，状态PARTIAL；实际生产阶段能力尚未验收。
-> 计划：`workflow/plan-v002.json`；完整结果与命令见 [09-local-integration.md](09-local-integration.md)。
+> 当前动作：执行10-final-gates，状态PARTIAL；8765阶段API已安全更新上线，partial执行能力仍待实际认证。
+> 当前计划：`workflow/plan-v003.json`；本轮结果见 [11-final-gates-results.md](11-final-gates-results.md)，08历史结果见 [09-local-integration.md](09-local-integration.md)。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
+
+## 10最终关卡
+
+8765和A100实测可连接（services/options/jobs HTTP200、A100 SSH及manifest读取成功）。此前404来自未加载的阶段后端。原systemd HTTP服务已在独立实例/API/浏览器验收后更新；GPU进程PID/start token保持不变。线上八阶段options与本机sampling preview已200，partial预览按未认证能力拒绝。
+
+4090受控恢复预检已终态：`20261130-200005-0d64cb06`证实旧序列化state在post2反序列化报uuid:0；修复同进程fallback生命周期与一次语法错误后，`20261130-200856-512368c1`原场景加载、1个原动作回放成功，native子进程正常退出。工程认证仍failed：新版状态6517项、原记录4951项，初始等价及frame约定未认证，无模型或正式回合。证据及三次job见11报告。
+
+阶段工程训练worker、binding/checkpoint/resume、held-out验证已接入原管理器并通过CPU/native回归；A100缺registry/audit及已登记传输配方，目标设备审计与真实GPU预检未执行。相关2026回归157通过7跳过；native阶段68项中67通过1跳过；额外旧V2回归32通过2因历史protocol文件缺失失败。新工程入口尚未再次部署HTTP或同步A100；不以本机代码测试宣布生产partial能力完成。
+
+## 08历史融合记录
 
 | v002节点 | 状态 | 证据/剩余项 |
 | --- | --- | --- |
@@ -14,7 +24,7 @@
 | regression CPU与浏览器回归 | 部分完成 | native阶段58项57通过1缺h5py跳过；相关边界43通过，Node27通过，两组Firefox回归通过；较广回归146通过6跳过1旧DOM替身失败 |
 | report 结果与阻塞交付 | 已记录 | 09报告含真实资源、报告摘要、命令及未执行项；代码与报告按显式清单锁内提交main |
 
-没有新科研job ID；本次未部署或重启8765。目录发布不等于线上已加载，CPU数据恢复不等于GPU完整断点恢复，函数测试不等于Isaac物理成功。下一步及具体硬前置见09报告。
+08历史轮次没有新科研job ID，未部署或重启8765；后续10轮次的HTTP更新及工程job见上节。CPU数据恢复不等于GPU完整断点恢复，函数测试不等于Isaac物理成功。08历史硬前置见09报告，当前阻塞以11报告为准。
 
 ## 阶段01历史记录
 

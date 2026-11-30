@@ -130,6 +130,9 @@ class BenchmarkManager:
                     checkpoint=str(self.root/'checkpoints/groot_n1d6_base'))
 
     def prepare(self, request):
+        if isinstance(request,dict) and request.get('kind') == 'b1k2026_stage_restore':
+            from benchmarks.b1k2026.simulation.restore_workbench import prepare
+            return prepare(self,request)
         if isinstance(request,dict) and request.get('kind') == 'n17_validation':
             from benchmarks.b1k2026.training.validation_workbench import prepare
             return prepare(self,request)

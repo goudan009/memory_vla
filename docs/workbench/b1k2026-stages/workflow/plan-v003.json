@@ -1,0 +1,16 @@
+{
+  "version": "v003",
+  "created_at": "2026-11-30",
+  "goal": "执行10-final-gates：目标设备审计、阶段专用执行接线与实际验收",
+  "reason": "接续3a3afdb；8765和A100连接正常，阶段API尚未加载；不重复已完成的本机CPU调查",
+  "budget": {"formal_training_steps": 0, "formal_evaluation_episodes": 0, "engineering_gpu": "仅同一工作台预检、资源核对及明确工程预算后执行"},
+  "mainline": ["connectivity", "simulation", "deployment", "report"],
+  "nodes": [
+    {"id": "connectivity", "after": [], "parallel": [], "acceptance": "锁内同步main；8765 services及A100 options/jobs与SSH只读实测"},
+    {"id": "target_audit", "after": ["connectivity"], "parallel": ["simulation"], "acceptance": "现有资源流程传输原registry/audit；A100原生sampling及device_audit；独立receipt登记至catalog"},
+    {"id": "training", "after": ["target_audit"], "parallel": ["simulation"], "acceptance": "阶段binding/cursor接入原worker/preflight/validation；独立工程身份验证更新保存暂停恢复，不借用旧full-task凭据"},
+    {"id": "simulation", "after": ["connectivity"], "parallel": ["target_audit", "training"], "acceptance": "原工作台受控工程入口核验8180旧状态及原动作重建，按真实结果认证snapshot和物理谓词或记录具体阻塞"},
+    {"id": "deployment", "after": ["connectivity"], "parallel": ["target_audit", "training", "simulation"], "acceptance": "先独立实例API及浏览器验收；仅安全窗口更新8765，不终止活动worker；未认证能力保持关闭"},
+    {"id": "report", "after": ["target_audit", "training", "simulation", "deployment"], "parallel": [], "acceptance": "实际结果、连接证据、job与阻塞写progress和报告，显式文件清单锁内提交main"}
+  ]
+}

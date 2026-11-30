@@ -3,9 +3,19 @@ import copy
 import hashlib
 import json
 from functools import partial
-from .sampling import ObservationStrideDataset, validate_sampling
 from benchmarks.b1k2026.stages.registry import StageRegistry
 from benchmarks.b1k2026.stages.request import resolve_stage_request
+
+
+def validate_sampling(request):
+    # Keep binding/freezing usable in the control server, without importing
+    # GR00T. The native dataset validates these fields again on construction.
+    stride, phase = request.get('observation_stride', 1), request.get('sampling_phase', 0)
+    if type(stride) is not int or stride not in (1, 2, 4, 8):
+        raise ValueError('observation_stride must be 1, 2, 4 or 8')
+    if type(phase) is not int or phase != 0:
+        raise ValueError('sampling_phase must be 0')
+    return stride, phase
 
 
 def _selection(registry, request):
@@ -90,6 +100,7 @@ def stage_dataset_factory(request, manifest, manifest_sha256, *, binding=None,
     and the exact request selection. Embed it in a frozen plan; never reload
     mutable catalog files during training or resume.
     """
+    from .sampling import ObservationStrideDataset
     stride,phase=validate_sampling(request)
     native=partial(ObservationStrideDataset,observation_stride=stride,sampling_phase=phase)
     selection_request=request.get("stage_selection")

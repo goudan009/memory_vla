@@ -32,7 +32,9 @@ def prepare(manager, request):
     training=manager.training_adapter
     job, plan=training._job({'run':request.get('run')})
     from benchmarks.b1k2026.training.stage_submission import require_native_validation_plan
-    require_native_validation_plan(plan)
+    stage_plan = plan if plan.get('stage_binding') is not None else None
+    if stage_plan is None or not plan.get('training_protocol'):
+        require_native_validation_plan(plan)
     checkpoints=training._checkpoints(job,plan)
     checkpoint=next((c for c in checkpoints if c['path']==request.get('checkpoint')),None)
     if checkpoint is None: raise ValueError('请选择该训练已发布的完整 checkpoint')
@@ -40,6 +42,9 @@ def prepare(manager, request):
         raise ValueError('checkpoint摘要已变化，请重新检查配置')
     manifest_path=Path(plan['request']['data_manifest'])
     manifest=json.loads(manifest_path.read_text())
+    if stage_plan is not None:
+        from benchmarks.b1k2026.training.stage_submission import validate_stage_training_plan
+        validate_stage_training_plan(stage_plan, manifest)
     # Like training preview, use the registered native environment for Arrow
     # dataset checks; the control server intentionally has no model dependencies.
     subprocess.check_call([str(training.python),'-c',
@@ -57,16 +62,25 @@ def prepare(manager, request):
         checkpoint_sha256=checkpoint['sha'],data_manifest=plan['request']['data_manifest'],
         data_manifest_sha256=digest(plan['request']['data_manifest']),upstream=str(training.upstream),
         video_backend=plan['request'].get('video_backend','torchcodec'),seed=SEED)
+    source_files = SOURCES
+    if stage_plan is not None:
+        from benchmarks.b1k2026.training.stage_submission import STAGE_SOURCE_FILES
+        from benchmarks.b1k2026.training.stage_validation import PROTOCOL as STAGE_PROTOCOL
+        spec.update(protocol=STAGE_PROTOCOL, stage_training_plan={key:stage_plan[key] for key in
+            ('training_protocol', 'stage_binding', 'adapter_source_sha256', 'request', 'data_manifest_sha256')})
+        source_files = sorted(set(SOURCES) | set(STAGE_SOURCE_FILES))
     config=dict(kind='n17_validation',benchmark='b1k2026',gpu=gpu,notes=notes,
         training_run=plan.get('workbench_job_id',plan['run_id']),checkpoint=checkpoint['path'],checkpoint_sha256=checkpoint['sha'],
         step=checkpoint['step'],protocol=PROTOCOL,seed=SEED,episodes=20,anchors_per_episode=5)
+    if stage_plan is not None:
+        config.update(protocol=spec['protocol'], stage_binding_sha256=stage_plan['stage_binding']['binding_sha256'])
     argv=[str(training.python),'-m','benchmarks.b1k2026.training.validation',
         '--spec','{run}/validation-spec.json','--output','{run}/validation.json']
     stages=[dict(name='N1.7固定验证',argv=argv,report='validation.json',
                  spec_file='validation-spec.json',spec=spec)]
     return dict(config=config,title='N1.7 · 固定验证 · step'+str(checkpoint['step']),
         stages=stages,gpu=device,required_free_mb=20000,ready=device['free_mb']>=20000,
-        commands=[shlex.join(argv)],source_files=SOURCES,
+        commands=[shlex.join(argv)],source_files=source_files,
         environment=dict(HF_HUB_CACHE='/nvme3/models/.hf-cache/hub',
             GROOT_HF_LOCAL_FIRST='1',GROOT_PATCH_MISTRAL='1',
             **training.device.get('environment',{})))

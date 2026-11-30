@@ -2,6 +2,7 @@ import copy
 import unittest
 
 try:
+    from benchmarks.b1k2026.training.sampling import ObservationStrideDataset
     from benchmarks.b1k2026.training.stage_binding import (
         binding_digest, freeze_stage_binding, stage_dataset_factory)
 except ImportError:

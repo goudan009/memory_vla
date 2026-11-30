@@ -6,8 +6,10 @@ Only a partial-stage worker installs this wrapper, after its own preflight.
 from .resume import resumable_type
 
 
-def stage_resumable_type(native_type, *, prefetch=False):
-    class StageCursor(resumable_type(native_type, prefetch=prefetch)):
+def stage_resumable_type(native_type, *, prefetch=False, preparation_workers=1, prefetch_shards=1):
+    class StageCursor(resumable_type(native_type, prefetch=prefetch,
+                                   preparation_workers=preparation_workers,
+                                   prefetch_shards=prefetch_shards)):
         def state_dict(self):
             state = super().state_dict()
             identities = []

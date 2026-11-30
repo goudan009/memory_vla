@@ -56,6 +56,19 @@ def accepted_preflight(plan, training, verify_weights=True):
     if new_runs or (training / run).exists():
         return require_preflight(plan, training, verify_weights=verify_weights)
     evidence = json.loads(target.read_text())
+    if plan.get('stage_binding') is not None:
+        # Stage receipts never use the historical full-task source-map
+        # compatibility path. Every stage worker, cursor and validation source
+        # must be the exact frozen implementation that produced this proof.
+        binding = plan['stage_binding']['binding_sha256']
+        identity = evidence.get('identity', {})
+        if (evidence.get('source_sha256') != plan['adapter_source_sha256']
+                or identity.get('stage_binding_sha256') != binding
+                or identity.get('training_protocol') != plan.get('training_protocol')
+                or evidence.get('run_id') != run
+                or evidence.get('fingerprint') != fingerprint(plan)):
+            raise ValueError('stage preflight binding/execution source differs')
+        return validate_receipt(evidence)
     # Older accepted receipts fingerprinted every adapter file, including
     # Workbench routing/path glue.  Those files can change without changing
     # the actual training execution.  The caller separately verifies the

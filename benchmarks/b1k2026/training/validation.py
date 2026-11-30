@@ -52,7 +52,9 @@ class ErrorTotals:
 
 def run(plan, output):
     from benchmarks.b1k2026.training.stage_submission import require_native_validation_plan
-    require_native_validation_plan(plan)
+    stage_plan = plan.get('stage_training_plan')
+    if stage_plan is None:
+        require_native_validation_plan(plan)
     import numpy as np
     from unittest.mock import patch
     from benchmarks.b1k2026.contracts import inspect_training_checkpoint, checkpoint_digest
@@ -66,6 +68,11 @@ def run(plan, output):
     manifest = verify_manifest(plan['data_manifest'])
     if digest(plan['data_manifest']) != plan['data_manifest_sha256']:
         raise ValueError('validation dataset changed')
+    if stage_plan is not None:
+        from benchmarks.b1k2026.training.stage_validation import verify_validation_binding, PROTOCOL as STAGE_PROTOCOL
+        if plan.get('protocol') != STAGE_PROTOCOL or stage_plan['data_manifest_sha256'] != plan['data_manifest_sha256']:
+            raise ValueError('stage validation protocol/data binding changed')
+        verify_validation_binding(stage_plan, manifest, identity, Path(__file__).resolve().parents[3])
     sys.path.insert(0,plan['upstream'])
     import torch
     from gr00t.policy.gr00t_policy import Gr00tPolicy
@@ -89,8 +96,16 @@ def run(plan, output):
     statistics_sha256 = hashlib.sha256(json.dumps(expected,sort_keys=True).encode()).hexdigest()
     flow = {}; normalized, physical = ErrorTotals(), ErrorTotals()
     samples, randomness = [], hashlib.sha256()
-    total = sum(len(anchors(int(e['length']),[d for m in mods.values() for d in m.delta_indices]))
+    def selected_anchors(eid, length):
+        offsets = [d for m in mods.values() for d in m.delta_indices]
+        if stage_plan is not None:
+            from benchmarks.b1k2026.training.stage_validation import stage_anchors
+            return stage_anchors(stage_plan, eid, length, offsets, list(mods['action'].delta_indices))
+        return anchors(length, offsets)
+    total = sum(len(selected_anchors(int(e['episode_index']), int(e['length'])))
                 for e in loader.episodes_metadata)
+    if not total:
+        raise ValueError('selected stages have no held-out validation anchors')
     started = time.monotonic()
     progress = output.with_suffix('.progress.json')
     def save_progress(**extra):
@@ -102,7 +117,9 @@ def run(plan, output):
             eid = int(meta['episode_index'])
             # Use the actual parquet length, not only possibly stale metadata.
             length = min(int(meta['length']),len(loader._load_parquet_data(eid)))
-            selected = anchors(length,[d for m in mods.values() for d in m.delta_indices])
+            selected = selected_anchors(eid, length)
+            if not selected:
+                continue
             needed = {frame+d for frame in selected for d in mods['video'].delta_indices}
             data = loader.load_episode(ordinal,needed_video_indices=needed)
             for frame in selected:
@@ -151,7 +168,7 @@ def run(plan, output):
                 print(json.dumps(dict(step=len(samples),steps=total,episode=eid,
                     loss=flow['total'][0]/flow['total'][1])),flush=True)
     if not samples or flow['total'][1] <= 0: raise ValueError('empty validation')
-    report = dict(passed=True,benchmark='b1k2026',protocol=PROTOCOL,training_run=plan['training_run'],
+    report = dict(passed=True,benchmark='b1k2026',protocol=plan.get('protocol', PROTOCOL),training_run=plan['training_run'],
         step=identity['optimizer_step'],checkpoint=plan['checkpoint'],checkpoint_sha256=plan['checkpoint_sha256'],
         workbench_job_id=output.parent.name,
         data_manifest_sha256=plan['data_manifest_sha256'],statistics_sha256=statistics_sha256,
@@ -163,6 +180,11 @@ def run(plan, output):
         action_mae=normalized.result()['total']['mae'],elapsed_seconds=time.monotonic()-started,
         cuda_peak_bytes=torch.cuda.max_memory_allocated(),
         definition='Five evenly spaced valid anchors per held-out episode. Mask-weighted flow velocity MSE; integrated normalized action MAE/MSE and native inverse prediction versus raw physical ground truth per joint group. Mixed physical units are never averaged across groups.')
+    if stage_plan is not None:
+        report.update(stage_binding_sha256=stage_plan['stage_binding']['binding_sha256'],
+            stage_selection=stage_plan['stage_binding']['stage_selection'],
+            selected_episodes=len({row['episode'] for row in samples}),
+            definition='Up to five evenly spaced eligible anchors per held-out episode in the frozen selected stages, stride and action window. Missing stages contribute no samples. ' + report['definition'])
     atomic_json(output,report)
     archive=Path(plan['training_output'])/'validation'
     archive.mkdir(exist_ok=True)

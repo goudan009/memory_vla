@@ -5,9 +5,9 @@ from pathlib import Path
 from benchmarks.b1k2026.artifact_paths import artifact_root_from_output
 
 
-def validate_four_gpu(request):
+def validate_four_gpu(request, *, stage_preflight=False):
     if request.get('effective_batch') == 64:
-        return validate_two_gpu(request, world_size=4)
+        return validate_two_gpu(request, world_size=4, stage_preflight=stage_preflight)
     ft, training = request['finetune'], request.get('training', {})
     locked = dict(tune_llm=False, tune_visual=False, tune_projector=True,
                   tune_diffusion_model=True, state_dropout_prob=0.2,
@@ -36,7 +36,7 @@ def validate_four_gpu(request):
         raise ValueError('first formal training must complete the approved 6000-step budget')
 
 
-def validate_two_gpu(request, *, world_size=2):
+def validate_two_gpu(request, *, world_size=2, stage_preflight=False):
     """Batch64 baseline/control; optionally place it on four A100 ranks."""
     ft, training = request['finetune'], request.get('training', {})
     stride = request.get('observation_stride', 1)
@@ -76,7 +76,13 @@ def validate_two_gpu(request, *, world_size=2):
             or ft.get('global_batch_size') * ft.get('gradient_accumulation_steps') != 64):
         raise ValueError(f'batch equation must be {world_size} × microbatch × accumulation = 64')
     if request['engineering_only']:
-        if (not request.get('preflight_only') or not 2 < request.get('stop_after_steps', 0) <= 100
+        if stage_preflight:
+            stop, pause = request.get('stop_after_steps'), request.get('pause_after_steps')
+            if (not request.get('preflight_only') or not isinstance(request.get('stage_selection'), dict)
+                    or type(stop) is not int or not 2 < stop <= 100
+                    or type(pause) is not int or not 0 < pause < stop):
+                raise ValueError('stage engineering needs an explicit <=100-step budget and interior pause')
+        elif (not request.get('preflight_only') or not 2 < request.get('stop_after_steps', 0) <= 100
                 or request.get('pause_after_steps') != 50):
             raise ValueError('two-rank engineering acceptance needs a 50-step pause and <=100-step stop')
     else:
@@ -98,6 +104,9 @@ def fingerprint(plan):
         request.pop(name, None)
     value = dict(request=request, data_manifest_sha256=plan['data_manifest_sha256'],
                  source_revision=plan['source_revision'], adapter_source_sha256=plan['adapter_source_sha256'])
+    if plan.get('stage_binding') is not None:
+        value.update(stage_binding_sha256=plan['stage_binding']['binding_sha256'],
+                     training_protocol=plan.get('training_protocol'))
     return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
 
