@@ -811,6 +811,59 @@
 #page-training #train-runtime-details .train-runtime-grid:not([hidden]){margin-top:12px}
 #page-training #train-runtime-details .train-runtime-grid label{display:block;font-size:11px;color:#738195}
 #page-training #train-runtime-details .train-runtime-grid strong{display:block}
+/* Training layout rhythm: shared panel inset, compact section gaps and stable controls. */
+#page-training{--train-content-inset:24px;--train-section-gap:16px;--train-control-gap:8px}
+#page-training #train-monitor .detail-heading{padding:20px var(--train-content-inset) 14px}
+#page-training #train-monitor #train-detail-notes{padding:0 var(--train-content-inset) 14px;line-height:1.6}
+#page-training #train-monitor #train-detail-tasks{padding:0 var(--train-content-inset) 10px;border:0}
+#page-training #train-monitor #train-metrics{padding:0 var(--train-content-inset) 16px}
+#page-training #train-monitor #train-metrics>.metric{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+#page-training #train-monitor #train-metrics>.metric :is(label,strong,small){margin:0;padding:0}
+#page-training #train-monitor #train-metrics>.metric strong{line-height:1.35;font-variant-numeric:tabular-nums}
+#page-training #train-monitor #train-detail-tabs{padding:8px var(--train-content-inset);gap:6px}
+#page-training #train-monitor #train-pane-curve{padding:16px var(--train-content-inset) 20px;gap:var(--train-section-gap)}
+#page-training #train-pane-curve .train-main-chart{padding:0}
+#page-training #train-pane-curve #train-fixed-diagnostics{gap:12px}
+#page-training #train-pane-curve .train-mini-chart{padding:12px 14px}
+#page-training #train-pane-curve .train-mini-head{margin-bottom:4px}
+#page-training #train-pane-curve .train-curve-fold>summary{min-height:42px;padding:9px 0;gap:8px}
+#page-training #train-pane-curve .train-curve-fold-body{padding:4px 0 8px}
+#page-training #train-pane-curve .train-component-tabs{margin-bottom:10px}
+#page-training #train-epoch-details .train-curve-fold-body{gap:12px}
+#page-training #train-epoch-details #train-validation-info{margin:0}
+#page-training #train-epoch-details #train-epoch-table{min-width:0;max-height:none;overflow-x:auto}
+#page-training #train-epoch-details #train-epoch-table>details{margin-top:8px;padding:0;border:0;background:transparent}
+#page-training #train-epoch-details #train-epoch-table>details>summary{padding:8px 0;font-size:12px;cursor:pointer}
+#page-training #train-fixed-validation .train-config-fields label{gap:5px}
+#page-training #train-fixed-validation .train-config-fields :is(input,select){box-sizing:border-box;min-height:36px}
+#page-training #train-fixed-validation .train-actions{flex-wrap:wrap;gap:var(--train-control-gap)}
+#page-training #train-fixed-validation .train-actions button{min-height:34px}
+#page-training #train-fixed-validation-jobs p+p{margin-top:6px}
+#page-training #train-epoch-method>summary{min-height:28px}
+#page-training #train-epoch-method>summary::-webkit-details-marker{display:none}
+#page-training #train-monitor :is(#train-pane-info,#train-pane-controls,#train-pane-logs){padding:16px var(--train-content-inset) 20px}
+#page-training #train-pane-info .train-param-groups{gap:12px}
+#page-training #train-pane-info .train-weight-origin{margin-top:12px}
+#page-training #train-pane-info .train-param-list>div{padding:5px 0}
+#page-training #train-pane-info .train-param-folds{margin-top:12px}
+#page-training #train-pane-logs .train-log-toolbar{padding:0 0 10px;gap:var(--train-control-gap)}
+#page-training #train-pane-logs .train-log-footer{padding:8px 0 0;min-height:0}
+#page-training #train-config .train-new-heading{padding:20px var(--train-content-inset) 14px}
+#page-training #train-config .train-steps{padding-bottom:12px}
+#page-training #train-config .train-form-body{padding-top:8px;padding-bottom:16px}
+#page-training #train-config .train-wizard-section-head{margin-bottom:12px}
+#page-training #train-config .train-config-fields{gap:12px 14px}
+#page-training #train-config .train-phase-fields{padding-bottom:0;margin-bottom:12px}
+#page-training #train-config #train-native-config{padding-top:0;margin-top:16px}
+#page-training #train-config #train-review>.train-review-group+.train-review-group{margin-top:14px}
+#page-training #train-config .train-review-group dl>div{min-width:0}
+#page-training #train-config .train-review-group dd{min-width:0;overflow-wrap:anywhere}
+#page-training #train-config .launch-actions{padding:12px var(--train-content-inset)}
+#page-training :is(#train-wizard-message-slot,#train-global-message-slot):empty{display:none}
+@container(max-width:680px){
+ #page-training #train-monitor{--train-content-inset:16px;--train-section-gap:12px}
+ #page-training #train-config{--train-content-inset:16px}
+}
 </style>
 
 <p id="train-device-hint" class="train-hint" hidden></p>
