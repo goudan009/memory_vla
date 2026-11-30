@@ -720,17 +720,18 @@
 #page-training #train-config :is(.train-form-extras,#train-native-config)>.compact-fold>.train-config-fields{padding:12px}
 #page-training #train-config #train-n17-parameters>p{margin:10px 12px}
 #page-training #train-config :is(#train-n17-template,#train-plan){margin:0;max-height:280px;padding:12px;background:#f7f9fc;color:#586b83;font:11px/1.6 ui-monospace,monospace;overflow:auto;border:0;border-radius:0}
-#page-training #train-config #train-review-details{position:sticky;top:12px;padding:13px 14px;background:#f7f9fc;border:0;border-radius:7px;min-width:0}
-#page-training #train-config .train-review-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 8px}
-#page-training #train-config .train-review-head h3{font-size:13px;margin:0;padding:0}
+#page-training #train-config #train-review-details{position:sticky;top:12px;padding:14px;background:#f7f9fc;border:1px solid #dce3ed;border-radius:7px;min-width:0}
+#page-training #train-config .train-review-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 12px;border:0}
+#page-training #train-config .train-review-head h3{font-size:13px;margin:0;padding:0;border:0}
 #page-training #train-config #train-summary-state{font-size:10px;color:#738195}
 #page-training #train-config #train-summary-state[data-checked=true]{color:#456a99}
 #page-training #train-config #train-review{display:block;margin:0;padding:0}
-#page-training #train-config #train-review>.train-review-group{display:block;margin:0;padding:10px 0;background:none;border-top:0;border-radius:0}
+#page-training #train-config #train-review>.train-review-group{display:block;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+#page-training #train-config #train-review>.train-review-group+.train-review-group{margin-top:14px}
 #page-training #train-config .train-review-group:last-child{padding-bottom:0}
-#page-training #train-config .train-review-group h4{margin:0 0 6px;font-size:11px;color:#738195;font-weight:500}
-#page-training #train-config .train-review-group dl{margin:0;display:grid;gap:6px}
-#page-training #train-config .train-review-group dl>div{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr);gap:8px;align-items:baseline}
+#page-training #train-config .train-review-group h4{margin:0 0 6px;padding:0;border:0;font-size:11px;color:#738195;font-weight:500}
+#page-training #train-config .train-review-group dl{margin:0;padding:0;border:0;display:grid;gap:5px}
+#page-training #train-config .train-review-group dl>div{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr);gap:8px;align-items:baseline;margin:0;padding:0;border:0;background:none;box-shadow:none}
 #page-training #train-config .train-review-group dt{font-size:11px;color:#738195;margin:0}
 #page-training #train-config .train-review-group dd{font-size:11px;font-weight:550;line-height:1.5;color:#34465e;text-align:right;word-break:break-word;margin:0}
 #page-training #train-config .train-review-group[data-current=true] h4{color:#456a99;font-weight:600}
@@ -751,7 +752,8 @@
 #page-training #train-config .train-step-actions button{min-height:36px;font-size:12px}
 #page-training #train-config #train-development-slot:not(:empty){padding:12px 24px;border-top:0}
 #page-training #train-config #train-development-slot #bench-code-checks{margin:0}
-@container(max-width:680px){#page-training #train-config .train-form-body{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}#page-training #train-config #train-review-details{position:static}#page-training #train-config #train-review{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}#page-training #train-config .train-steps{padding:0 16px 14px;grid-template-columns:repeat(2,minmax(0,1fr))}#page-training #train-config .train-new-heading,#page-training #train-config .launch-actions{padding:14px 16px}#page-training #train-config #train-wizard-message-slot{padding:0 16px}}
+#page-training #train-config #train-review{min-width:0}
+@container(max-width:680px){#page-training #train-config .train-form-body{grid-template-columns:minmax(0,1fr) minmax(164px, 190px);gap:14px;padding:16px}#page-training #train-config #train-review-details{padding:12px}#page-training #train-config .train-steps{padding:0 16px 14px;grid-template-columns:repeat(2,minmax(0,1fr))}#page-training #train-config .train-new-heading,#page-training #train-config .launch-actions{padding:14px 16px}#page-training #train-config #train-wizard-message-slot{padding:0 16px}}
 @container(max-width:390px){#page-training #train-config .train-config-fields,#page-training #train-config #train-review{grid-template-columns:1fr}#page-training #train-config .train-gpus{grid-template-columns:1fr}}
 /* Local layout safeguards: no extra frame around a plot or a selected list group. */
 #page-training #train-monitor .train-runtime-note{border:0;min-width:0}
@@ -768,9 +770,6 @@
 #page-training #train-config #train-wizard-message-slot #train-message{position:static;box-shadow:none}
 #page-training #train-config #train-development-slot:not(:has(#bench-code-checks:not([hidden]))){padding:0}
 @container(max-width:860px){
- #page-training #train-config .train-form-body{grid-template-columns:minmax(0,1fr);gap:16px}
- #page-training #train-config #train-review-details{position:static}
- #page-training #train-config #train-review{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
  #page-training #train-monitor #train-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
  #page-training #train-monitor .detail-heading{flex-wrap:wrap}
  #page-training #train-monitor #train-header-actions{justify-content:flex-start;margin-left:0;flex-wrap:wrap}
@@ -782,8 +781,12 @@
  #page-training #train-pane-curve .train-curve-fold-body{padding:4px 0 12px}
  #page-training #train-pane-curve .train-main-chart{padding:4px 0 12px}
  #page-training #train-config .train-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
- #page-training #train-config #train-review{grid-template-columns:minmax(0,1fr)}
+ #page-training #train-config .train-config-fields{grid-template-columns:minmax(0,1fr)}
  #page-training #train-config .train-step-actions{width:100%;justify-content:flex-end}
+}
+@container(max-width:460px){
+ #page-training #train-config .train-form-body{grid-template-columns:minmax(0,1fr)}
+ #page-training #train-config #train-review-details{position:static}
 }
 </style>
 
