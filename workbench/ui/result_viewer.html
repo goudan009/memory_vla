@@ -10,6 +10,9 @@
   <link rel="apple-touch-icon" href="/workbench-icon-192.png">
   <title>4090 工作台</title>
   <script src="/workbench_install.js" defer></script>
+  <link rel="stylesheet" href="/stage_selector.css?ui=1">
+  <script src="/stage_selector.js?ui=1"></script>
+  <script src="/stage_scope.js?ui=1"></script>
   <style>
     :root { color-scheme:light; --ink:var(--wb-ink); --muted:var(--wb-muted); --line:var(--wb-border); --green:var(--wb-accent); --red:var(--wb-danger); --amber:var(--wb-warning); --paper:var(--wb-background); --white:var(--wb-surface); --soft:var(--wb-selected); --panel-pad:20px; }
     * { box-sizing:border-box }
@@ -975,6 +978,7 @@
                 <h3>运行与回合</h3>
                 <div class="launch-fields task-fields">
                   <label class="wide" id="launch-task-label">任务<select id="launch-task"><option value="21">Task21 · 收集儿童玩具</option></select></label>
+                  <div class="wide" id="launch-stage-selector" hidden></div>
                   <label>运行方式<select id="launch-mode"><option value="single1">单卡 · 1 环境</option><option value="single2">单卡 · 2 环境</option><option value="dual1">双卡 · 各 1 环境</option><option value="dual2">双卡 · 各 2 环境</option></select></label>
                   <label>评估 GPU<select id="launch-gpu"><option value="1">GPU 1</option><option value="0">GPU 0</option></select></label>
                   <label>评估协议<select id="launch-preset"><option value="official-eval">正式评估</option><option value="fast-debug">快速调试（非正式）</option></select></label>
@@ -1281,7 +1285,18 @@
   function clearUnifiedPolicy(){
     pendingInference=null;launchServiceChoice='';$('launch-host').value='';$('launch-port').value='';$('launch-service').value='';nativeCheckpointIdentity=null;
   }
+  var evaluationStages=null;
+  function syncEvaluationStages(){
+    if(!window.workbenchStageScope)return;
+    if(!evaluationStages)evaluationStages=window.workbenchStageScope.create($('launch-stage-selector'),'eval',()=>{pipelineDraft=null;});
+    if(window.benchmarkWorkbench?.current()!=='b1k2026'||$('launch-kind').value!=='new'){evaluationStages.dispose();return;}
+    const taskName=launchWizardMode==='new'&&wizardEnabled()?$('inference-native-task').value:selectedNativePolicy()?.task_name;
+    const task=({turning_on_radio:0,make_microwave_popcorn:40})[taskName];
+    if(task===undefined){evaluationStages.dispose();return;}
+    void evaluationStages.setScope({task,device:'local'});
+  }
   function updateLaunchWizard(){
+    syncEvaluationStages();
     const panel=$('launch-create');if(!panel)return;
     const enabled=wizardEnabled(),native=window.benchmarkWorkbench?.current()==='b1k2026';
     $('launch-eval-device-fixed').hidden=!(enabled&&native);
@@ -2317,6 +2332,7 @@
     $('launch-policy-connection').querySelectorAll('input,select').forEach(input=>input.disabled=libero);
     if($('launch-libero')){$('launch-libero').hidden=!libero;$('launch-libero').disabled=!libero;}
     if(libero){
+      evaluationStages?.dispose();
       for(const name of ['new','resume','restore','collect']){$('launch-'+name).hidden=true;$('launch-'+name).disabled=true;}
       $('model-config').hidden=true;$('launch-device-field').hidden=true;
       $('launch-ready-state').hidden=true;
@@ -2374,6 +2390,8 @@
         {policy:selectedNativePolicy(),services:managedPolicies(),secondService:$('launch-second-service').value,additional:$('launch-resume-budget').value==='additional'?Number($('launch-resume-count').value):null});
     }
     if(nativeLaunch()){
+      const stageSelection=evaluationStages?.request();
+      if(stageSelection)throw Error('阶段闭环执行尚未验收');
       return window.workbenchBenchmarks.get('b1k2026').launch.request({task:draft?.task??Number($('launch-task').value),
         mode:$('launch-mode').value,gpu_index:$('launch-gpu').value,seed:$('launch-seed').value,
         notes:$('launch-tag').value,record_video:$('launch-video').checked,instance:$('launch-instance').value,
