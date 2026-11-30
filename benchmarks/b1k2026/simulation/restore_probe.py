@@ -55,6 +55,7 @@ def worker(spec, output, native_mode):
         # retaining original physics/action frequencies and robot controllers.
         config['scene']['scene_file'] = scene
         config['objects'] = []
+        config['env']['automatic_reset'] = False
         if config['task']['type'] == 'BehaviorTask':
             config['task']['online_object_sampling'] = False
             config['task']['use_presampled_robot_pose'] = False
@@ -76,10 +77,24 @@ def worker(spec, output, native_mode):
                     # The recorded nonserialized scene is the only fallback.
                     # Do not inject the incompatible serialized vector per tick.
                     attempt['initial_state_verified'] = False
+                from benchmarks.b1k2026.simulation.semantic_trace import boundary_frames, physical_observation
+                boundaries = boundary_frames(spec['requests']['requests'], len(actions))
+                attempt['physical_trace'] = []
+                def sample(frame):
+                    try:
+                        attempt['physical_trace'].append(physical_observation(env, frame))
+                    except Exception as exc:
+                        attempt['physical_trace'].append(dict(frame=frame, error=str(exc)))
+                    write(output, report)
+                sample(0)
                 for action in actions:
-                    _, _, terminated, truncated, _ = env.step(action=action)
+                    _, _, terminated, truncated, info = env.step(action=action)
                     attempt['replayed_actions'] += 1
+                    cursor = attempt['replayed_actions']
+                    if cursor in boundaries or bool(terminated[0]) or bool(truncated[0]):
+                        sample(cursor)
                     if bool(terminated[0]) or bool(truncated[0]):
+                        attempt['native_done_info'] = str(info[0].get('done', {}))
                         attempt['native_episode_terminated'] = bool(terminated[0])
                         attempt['native_episode_truncated'] = bool(truncated[0])
                         break
@@ -87,7 +102,11 @@ def worker(spec, output, native_mode):
                 # No invented tolerances, navigation target or implicit schema
                 # migration. Record the first physical successor comparison.
                 actual = og.sim.dump_state(serialized=True).detach().cpu()
-                expected = torch.as_tensor(states[1, :int(sizes[1])])
+                cursor = attempt['replayed_actions']
+                with h5py.File(row['raw_path'], 'r') as h5:
+                    demo = h5['data'][row['raw_group']]
+                    expected = torch.as_tensor(demo['state'][cursor, :int(sizes[cursor])])
+                attempt['recorded_comparison_frame'] = cursor
                 attempt['recorded_successor_size'] = len(expected)
                 attempt['native_state_size'] = len(actual)
                 if len(actions) == 1 and actual.shape == expected.shape:
@@ -167,7 +186,7 @@ def main():
                    '--spec', str(args.spec), '--output', str(target), '--worker', '--native-mode', mode]
         native = subprocess.Popen(command, env=env, cwd=ROOT)
         try:
-            code = native.wait(timeout=900)
+            code = native.wait(timeout=900 + spec['max_actions']//2)
         except subprocess.TimeoutExpired:
             native.terminate()
             try:

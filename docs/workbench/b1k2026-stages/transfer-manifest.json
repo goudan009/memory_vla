@@ -1,0 +1,20 @@
+{
+  "resources": [
+    {
+      "name": "task040-stage-audit",
+      "revision": "4f50b44796641a4d526a19d9aeadc8aa51e2f2c2",
+      "files": [
+        {
+          "path": "task040.registry.json",
+          "bytes": 3564069,
+          "sha256": "09e74caba389c737dcd71752b732303c33116da4e8bf559cd7118a93f5db9f4f"
+        },
+        {
+          "path": "audit.json",
+          "bytes": 1149970,
+          "sha256": "655236bafd3d3237f0f854e4f317484f940eb3ac06729e5ea7c8fcc3ea768fa6"
+        }
+      ]
+    }
+  ]
+}

@@ -12,6 +12,8 @@ MODES = ('legacy_initial_state', 'native_scene_action_rebuild')
 SOURCES = [
     'benchmarks/b1k2026/simulation/restore_workbench.py',
     'benchmarks/b1k2026/simulation/restore_probe.py',
+    'benchmarks/b1k2026/simulation/semantic_trace.py',
+    'benchmarks/b1k2026/evaluation/task40_predicates.py',
     'benchmarks/b1k2026/simulation/environment.py',
     'benchmarks/b1k2026/evaluation/snapshot_requests.py',
     'benchmarks/b1k2026/evaluation/evaluator.py',
