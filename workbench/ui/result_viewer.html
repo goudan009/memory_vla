@@ -1085,7 +1085,7 @@
   const safe = v => String(v ?? "-");
   const taskNames = {21:"收集儿童玩具",22:"将鞋放上鞋架",26:"组装礼品篮"};
   const taskLabel = r => {const name=taskNames[r.task_id]||r.task_name?.replace(/_/g," ");return `Task${r.task_id??"-"}${name?` · ${name}`:""}`;};
-  const statusLabels = {running:"运行中",complete:"已完成",failed:"异常退出",interrupted:"已暂停 / 中断",paused:"已暂停",cancelled:"已暂停（历史停止）",loading:"模型加载中",ready:"端口已就绪",stopping:"关闭中",stopped:"已停止"};
+  const statusLabels = {running:"运行中",complete:"已完成",completed:"已完成",failed:"异常退出",interrupted:"已暂停 / 中断",paused:"已暂停",cancelled:"已暂停（历史停止）",loading:"模型加载中",ready:"就绪",stopping:"停止中",stopped:"已停止",queued:"排队中",waiting_for_gpus:"等待 GPU",starting:"启动中",submitted:"已提交",initializing:"初始化",resuming:"继续运行"};
   const statusBadge = status => `<span class="status ${esc(status||"unknown")}">${esc(statusLabels[status]||status||"未知")}</span>`;
   const completion = r => Math.max(0,Math.min(100,100*(r.completed_episodes??r.recorded_episodes??0)/(r.requested_episodes||1)));
   const duration = r => { if (r.elapsed_wall_s == null) return launchActiveStates.has(r.status)?"运行中":"未记录"; let s=Math.floor(r.elapsed_wall_s),h=Math.floor(s/3600),m=Math.floor((s%3600)/60); return h?`${h}h ${String(m).padStart(2,"0")}m`:`${m}m ${String(s%60).padStart(2,"0")}s`; };
@@ -1180,7 +1180,7 @@
     if(page==='training'){
       void window.trainingDashboard?.open();
     }else if(page==='launch'){
-      void loadLaunchOptions();renderLaunchTemplates();void refreshLaunchJobs();void refreshInferenceJobs();void refreshAllInference();
+      void loadLaunchOptions();renderLaunchTemplates();void loadLegacyLaunchCatalog();void refreshLaunchJobs();void refreshInferenceJobs();void refreshAllInference();
       if($('inference-panel').open)void loadInferenceOptions();
       updateLaunchAvailability();
       if(needsInference){if(window.benchmarkWorkbench?.current()!=='b1k2026')$('launch-kind').value='new';updateLaunchForm();openInferencePanel();}
@@ -1637,6 +1637,7 @@
   function launchServiceMatches(j,service){
     if(!launchEvalEndpoints(j).includes(serviceKey(service.host,service.port)))return false;
     const p=j.policy_identity||j.configuration?.policy_identity||{};
+    if(launchActiveStates.has(j.state)&&!inferenceActiveStates.has(service.state))return false;
     const recorded=j.checkpoint_sha256||p.checkpoint_sha256;
     const path=typeof p.checkpoint==='string'?p.checkpoint:p.checkpoint?.path||(typeof j.checkpoint==='string'?j.checkpoint:j.checkpoint?.path)||null;
     if(p.pid!=null&&service.pid!=null&&Number(p.pid)!==Number(service.pid))return false;
@@ -1649,7 +1650,8 @@
   function launchRecordProgress(j){
     const record=runs.find(r=>r._folder===j.folder||(r._raw?.id!=null&&r._raw.id===j.id));
     const n=j.completed_episodes??j.recorded_episodes??j.progress?.completed??record?.completed_episodes??record?.recorded_episodes??(Array.isArray(j.native_metrics)?j.native_metrics.length:null);
-    const total=j.requested_episodes??j.progress?.total??record?.requested_episodes??j.request?.requested_episodes??j.rollouts;
+    const nativeTotal=j.kind==='b1k2026_websocket'&&Number.isFinite(j.rollouts)?j.rollouts*(j.environment_count||j.parallel_environments?.length||j.request?.policy_endpoints?.length||1):null;
+    const total=j.requested_episodes??j.progress?.total??j.request?.requested_episodes??nativeTotal??record?.requested_episodes??j.rollouts;
     return {n:Number.isFinite(n)?n:null,total:Number.isFinite(total)&&total>0?total:null};
   }
   function launchTreePath(record,kind){
@@ -1665,7 +1667,7 @@
     const path=typeof cp==='string'?cp:cp?.path||'';
     const tail=path.split('/').filter(Boolean).at(-1);
     const stepLabel=step?'Step '+String(Number(step.replace(/^step_/,'')).toString()):tail||'权重未登记';
-    const trainLabel=train?'训练'+String(Number(train.replace(/^train_/,''))).padStart(2,'0'):get('official')?'官方权重':'未关联训练';
+    const trainLabel=train?'训练'+String(Number(train.replace(/^train_/,''))).padStart(2,'0'):get('official')||record.method==='official'||record.policy_identity?.method==='official'?'官方权重':'未关联训练';
     return {family:family?normalize(family):'未登记代码版本',version:version?normalize(version):'未登记训练版本',train:trainLabel,step:stepLabel,label:kind==='service'?'推理 · '+launchDeviceLabel(record._device||record.device)+' GPU '+(record.gpu_index??'—'):get('eval')?.startsWith('eval_')?'评估'+String(Number(get('eval').slice(5))).padStart(2,'0'):record._title||'评估 '+String(record.id||record.folder||'未登记').split('/').pop().slice(0,12)};
   }
   function launchRows(){
@@ -1677,8 +1679,8 @@
     }
     const rows=[...serviceMap].map(([key,j])=>({key,j,kind:'service',section:inferenceActiveStates.has(j.state)?'active':'history'}));
     const jobs=new Map();
-    for(const j of launchJobSnapshot)jobs.set(launchEvalKey(j),j);
-    if(benchmark==='b1k')for(const r of runs.filter(r=>r.status==='running'&&!launchJobSnapshot.some(j=>j.folder===r._folder))){
+    for(const j of launchJobSnapshot){if(benchmark==='b1k2026'&&j.kind!=='b1k2026_websocket'||benchmark==='b1k'&&(j.kind==='b1k2026_websocket'||j._benchmark==='libero')||benchmark==='libero'&&j._benchmark!=='libero')continue;jobs.set(launchEvalKey(j),j);}
+    if(benchmark==='b1k')for(const r of runs.filter(r=>(!r._benchmark||r._benchmark==='b1k')&&!launchJobSnapshot.some(j=>j.folder===r._folder))){
       const j={...(r._raw||r),id:r._folder,folder:r._folder,state:r.status,version:r.version,task_id:r.task_id,result_ready:true};jobs.set(launchEvalKey(j),j);
     }
     for(const [key,j] of jobs)rows.push({key,j,kind:'eval',section:launchQueueStates.has(j.state)?'queue':launchActiveStates.has(j.state)?'active':'history'});
@@ -1963,7 +1965,7 @@
       const response=await fetch('/api/results',{cache:'no-store'}),data=await response.json();
       if(!response.ok)throw Error(data.error||'评估目录不可查');
       if(window.benchmarkWorkbench.current()!=='b1k'||activePage!=='launch')return;
-      runs=data.runs||[];renderLaunchTemplates();
+      runs=data.runs||[];renderLaunchTemplates();renderUnifiedLaunch();
     })().catch(error=>{$('launch-message').textContent=error.message;}).finally(()=>{legacyLaunchCatalog=null;});
     return legacyLaunchCatalog;
   }
