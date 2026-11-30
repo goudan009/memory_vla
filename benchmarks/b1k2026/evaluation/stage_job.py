@@ -43,10 +43,12 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
         # from episode ordinals or files outside its authorized artifact root.
         if unit.get('video_ref'):
             video = root / unit['video_ref']
-            if (video.is_symlink() or not video.resolve().is_relative_to(root)
-                    or not video.is_file() or not video.stat().st_size):
-                raise ValueError('missing or unauthorized actual unit video')
-            record['video_ref'] = unit['video_ref']
+            if video.is_symlink() or not video.resolve().is_relative_to(root):
+                raise ValueError('unauthorized actual unit video')
+            if video.is_file() and video.stat().st_size:
+                record['video_ref'] = unit['video_ref']
+            elif record['valid']:
+                raise ValueError('missing actual unit video')
         records.append(record)
         write_stage_artifact(root, plan, records)
     return read_stage_artifact(root, plan)

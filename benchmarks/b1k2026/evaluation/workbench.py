@@ -275,6 +275,9 @@ class B1K2026EvaluationMixin:
         # Resolve before allocating output or contacting a policy. A full
         # selection remains the old native request; partial execution requires
         # independent physical acceptance and is deliberately unavailable.
+        stage_selection = None
+        stage_registry = None
+        stage_request = request.get('stage_selection')
         if 'stage_selection' in request:
             from benchmarks.b1k2026.stages.registry import StageRegistry
             from benchmarks.b1k2026.stages.request import resolve_stage_request
@@ -284,8 +287,14 @@ class B1K2026EvaluationMixin:
             root = Path(os.environ.get('B1K2026_STAGE_REGISTRY_ROOT',
                 str(self.root / 'outputs/b1k2026_stage_registry'))).resolve()
             registry = StageRegistry.load(root / f'task{task_id:03d}.json')
-            resolve_stage_request(registry, request['stage_selection'], task_id=task_id,
-                                  kind='eval', execution_verified=False)
+            stage_selection = resolve_stage_request(registry, request['stage_selection'], task_id=task_id,
+                                  kind='eval', execution_verified=True)
+            if stage_selection is not None:
+                from .stage_bundle import selected_bundle
+                selected_bundle(self.root,registry,verify_files=False)
+                if policy_only or continuation or task_id != 40 or any(k in request for k in ('policy_endpoints','instances','environment_gpus')):
+                    raise ValueError('native stage diagnostics require a new single-environment Task40 evaluation')
+                stage_registry = registry
             request = {k: v for k, v in request.items() if k != 'stage_selection'}
         allowed = {'version', 'protocol', 'task', 'instance', 'rollouts', 'seed', 'gpu_index',
                    'policy_host', 'policy_port', 'run_tag', 'notes', 'record_video',
@@ -553,6 +562,30 @@ class B1K2026EvaluationMixin:
             plan['resume_history'] = continuation['old'].get('resume_history', []) + [dict(
                 at=time.strftime('%Y-%m-%d %H:%M:%S'), completed=continuation['completed'],
                 additional_episodes=continuation['count'], requested_episodes=plan['rollouts'], seed_cursor=seed_cursor)]
+        if stage_selection is not None:
+            from .stage_bundle import diagnostic_plan
+            # Existing instance selector indexes the held-out demonstration
+            # split in diagnostic mode; it is NOT an official public instance.
+            payload=json.loads((Path(os.environ.get('B1K2026_STAGE_REGISTRY_ROOT',
+                str(self.root/'outputs/b1k2026_stage_registry')))/'task040.json').read_text())
+            heldout=sorted(ep['source_episode_id'] for ep in payload['episodes'] if ep.get('split')=='validation')
+            if instance>=len(heldout):
+                raise ValueError('held-out demonstration index out of range')
+            if not training:
+                raise ValueError('Task40 diagnostics require a matching self-trained policy')
+            diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
+                rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
+                checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'])
+            plan.update(stage_protocol=diagnostic['protocol'],stage_plan=diagnostic,
+                official=False,rollouts=len(diagnostic['units']),video_steps_per_render=1,video_fps=30,video_speedup=1,
+                evaluation_data=dict(protocol=diagnostic['scene_protocol'],
+                    source_episode_id=diagnostic['source_episode_id'],bundle_sha256=diagnostic['bundle_sha256'],
+                    legacy_equivalence_verified=False),
+                evaluation_protocol=dict(protocol=diagnostic['protocol'],budget_basis='2x annotated duration plus transition gap'))
+            plan['request']['stage_selection']=stage_request
+            eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
+            argv=[str(config['behavior_python']),'-u',str(runner),'--serve-spec',json.dumps(spec,ensure_ascii=False),
+                  '--eval-spec',json.dumps(eval_spec,ensure_ascii=False),'--output',str(eval_output)]
         plan['seed_cursor'] = seed_cursor + (continuation['count'] if continuation else plan['rollouts'])
         plan['requested_episodes'] = plan['rollouts']
         return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}

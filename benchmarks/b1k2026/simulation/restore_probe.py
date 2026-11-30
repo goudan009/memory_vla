@@ -45,7 +45,9 @@ def worker(spec, output, native_mode):
         gm.ENABLE_TRANSITION_RULES = True
         if native_mode == 'native_stage_certification':
             from benchmarks.b1k2026.simulation.stage_certify import run_certification
-            return run_certification(spec, output, write)
+            result = run_certification(spec, output, write)
+            report = json.loads(output.read_text())
+            return result
         row = spec['requests']['requests'][0]
         with h5py.File(row['raw_path'], 'r') as h5:
             config = json.loads(h5['data'].attrs['config'])

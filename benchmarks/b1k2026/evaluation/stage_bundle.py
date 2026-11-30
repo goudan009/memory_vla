@@ -1,0 +1,201 @@
+"""Verified native reconstruction bundle and immutable diagnostic plan.
+
+A bundle is produced by a completed Workbench physical certification job,
+not an arbitrary client path or a capability switch. Source frame identity
+stays the original audit registry identity.
+"""
+import argparse
+import json
+from pathlib import Path
+import re
+from benchmarks.b1k2026.data.manifest import digest
+from benchmarks.b1k2026.stages.registry import StageRegistry
+from benchmarks.b1k2026.stages.planning import evaluation_plan
+from benchmarks.b1k2026.simulation.stage_certify import PROTOCOL as SCENE_PROTOCOL, validate_settings
+from .stage_artifacts import PROTOCOL
+
+EXECUTION_SOURCES=(
+    'benchmarks/b1k2026/evaluation/stage_bundle.py',
+    'benchmarks/b1k2026/evaluation/stage_native.py',
+    'benchmarks/b1k2026/evaluation/isaac_stage_backend.py',
+    'benchmarks/b1k2026/evaluation/stage_job.py',
+    'benchmarks/b1k2026/evaluation/stage_runner.py',
+    'benchmarks/b1k2026/evaluation/stage_artifacts.py',
+    'benchmarks/b1k2026/stages/metrics.py',
+    'benchmarks/b1k2026/evaluation/runner.py',
+    'benchmarks/b1k2026/evaluation/evaluator.py',
+    'benchmarks/b1k2026/evaluation/task40_predicates.py',
+    'benchmarks/b1k2026/simulation/stage_scene.py',
+    'benchmarks/b1k2026/simulation/stage_states.py',
+)
+
+
+def read(path):
+    if not path.is_file() or path.is_symlink():
+        raise ValueError('required real certification artifact missing: '+str(path))
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def catalog_root(project):
+    import os
+    return Path(os.environ.get('B1K2026_STAGE_REGISTRY_ROOT',
+        str(Path(project)/'outputs/b1k2026_stage_registry'))).resolve()
+
+
+def load_bundle(project,registry,job_id,*,expected_sha=None,verify_files=True):
+    project=Path(project).resolve()
+    if not isinstance(job_id,str) or not re.fullmatch(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{8}',job_id):
+        raise ValueError('exact native certification job ID required')
+    root=project/'outputs/benchmarks/web'/job_id
+    if root.resolve()!=root or not root.is_dir():
+        raise ValueError('certification output missing or outside native job root')
+    job=read(root/'plan.json')
+    state=read(root/'state.json')
+    report=read(root/'restore.json')
+    path=root/'stage_bundle.json'
+    bundle=read(path)
+    sha=digest(path)
+    if (job.get('id')!=job_id or job['config'].get('kind')!='b1k2026_stage_restore'
+            or job['config'].get('mode')!='native_stage_certification'
+            or state.get('status')!='complete' or report.get('passed') is not True
+            or report.get('bundle_sha256')!=sha or (expected_sha is not None and sha!=expected_sha)
+            or bundle.get('protocol')!=SCENE_PROTOCOL or bundle.get('registry_sha256')!=registry.sha256
+            or bundle.get('legacy_equivalence_verified') is not False):
+        raise ValueError('completed physical stage certification with exact bundle required')
+    spec=read(root/'restore-spec.json')
+    if (spec['registry_sha256']!=registry.sha256 or spec['source_sha256']!=bundle['source_sha256']
+            or job['stages'][0]['spec']!=spec):
+        raise ValueError('certification source identity changed')
+    # Execution-relevant sources only: control-plane UI edits may not change
+    # a physical snapshot. Native scene and proof implementation may not drift.
+    for name in ('benchmarks/b1k2026/simulation/stage_scene.py',
+                 'benchmarks/b1k2026/simulation/stage_states.py',
+                 'benchmarks/b1k2026/simulation/stage_certify.py',
+                 'benchmarks/b1k2026/evaluation/task40_predicates.py'):
+        if digest(project/name)!=spec['source_sha256'].get(name):
+            raise ValueError('physical certification source changed: '+name)
+    validate_settings(bundle['settings'])
+    eid=bundle['source_episode_id']
+    requests={q['occurrence_id']:q for q in spec['requests']['requests']}
+    occurrences={o.occurrence_id:o for o in registry.episodes.get(eid,())}
+    if bundle['raw_request']!=spec['requests']['requests'][0] or spec['requests']['split']!='validation':
+        raise ValueError('snapshot does not belong to audited held-out raw source')
+    if verify_files and digest(bundle['raw_request']['raw_path'])!=bundle['raw_request']['raw_sha256']:
+        raise ValueError('raw scene source changed')
+    certified={}
+    for row in bundle['certified']:
+        oid=row['occurrence_id']
+        if oid in certified or oid not in requests or oid not in occurrences:
+            raise ValueError('unknown or repeated certified occurrence')
+        req=requests[oid]
+        o=occurrences[oid]
+        entry=bundle['entries'][oid]
+        proof=entry.get('verification',{})
+        source=entry['source']
+        goal=bundle['goals'][row['goal_ref']]
+        snapshot_sha=entry['state_sha256']
+        if (row['stage_id']!=o.stage_id or goal['stage_id']!=o.stage_id
+                or source['source_episode_id']!=eid or source['occurrence_id']!=oid
+                or source['start_action_index']!=o.start or source['end_action_index_exclusive']!=o.end
+                or source['raw_sha256']!=req['raw_sha256'] or source['raw_group']!=req['raw_group']
+                or entry['identity']!=bundle['identity']
+                or entry.get('restore_verified') is not True
+                or any(proof.get(k) is not True for k in ('initial_precondition_true','initial_goal_false','remainder_success'))
+                or proof.get('roundtrip',{}).get('passed') is not True
+                or proof.get('stability',{}).get('passed') is not True
+                or proof.get('hold_steps')!=bundle['settings']['hold_steps']
+                or not re.fullmatch('[a-f0-9]{64}',snapshot_sha)
+                or row['state_ref']!=entry['state_ref'] or row['state_ref']!='native-state:'+snapshot_sha):
+            raise ValueError('uncertified or mismatched native stage occurrence')
+        snapshot=root/'snapshots'/(snapshot_sha+'.pt')
+        if (not snapshot.is_file() or snapshot.is_symlink() or not snapshot.resolve().is_relative_to(root)
+                or (verify_files and digest(snapshot)!=snapshot_sha)):
+            raise ValueError('native stage snapshot missing or changed')
+        certified[oid]=row
+    if not certified:
+        raise ValueError('no physically certified native stage')
+    return dict(root=root,job_id=job_id,sha256=sha,bundle=bundle,certified=certified)
+
+
+def selected_bundle(project,registry,*,verify_files=True):
+    pointer=catalog_root(project)/f'task{registry.task_id:03d}.native.json'
+    if not pointer.is_file():
+        raise ValueError('stage execution not verified for this task/device')
+    value=read(pointer)
+    if set(value)!={'job_id','bundle_sha256'}:
+        raise ValueError('invalid physical certification catalog pointer')
+    return load_bundle(project,registry,value['job_id'],expected_sha=value['bundle_sha256'],
+                       verify_files=verify_files)
+
+
+def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
+                    record_video,checkpoint_sha256,task_prompt):
+    if task_prompt!=registry.task_prompt or selection.language!='task':
+        raise ValueError('stage diagnostics require the exact original task prompt')
+    if type(rollouts) is not int or not 1<=rollouts<=20:
+        raise ValueError('diagnostic rollout count must be 1..20')
+    resolved=selected_bundle(project,registry)
+    bundle=resolved['bundle']
+    if source_episode_id!=bundle['source_episode_id']:
+        raise ValueError('selected held-out source episode has no certified native snapshots')
+    planned=evaluation_plan(registry,selection,source_episode_id)
+    if planned['route']!='diagnostic_stage':
+        raise ValueError('full task must retain native route')
+    occurrences={o.occurrence_id:o for o in registry.episodes[source_episode_id]}
+    units=[]
+    for repeat in range(rollouts):
+        for raw in planned['units']:
+            unit=dict(raw,unit_id=f"{raw['unit_id']}-r{repeat+1:03d}-a{attempt:02d}",
+                seed=(seed+repeat)%2**32,attempt=attempt,hold_steps=bundle['settings']['hold_steps'])
+            stages=[]
+            budgets={}
+            previous=None
+            for stage in raw['stages']:
+                oid=stage['occurrence_id']
+                if oid not in resolved['certified']:
+                    raise ValueError('selected stage lacks physical certification: '+stage['stage_id'])
+                row=resolved['certified'][oid]
+                stages.append(dict(stage,goal_ref=row['goal_ref']))
+                o=occurrences[oid]
+                gap=0 if previous is None else max(0,o.start-previous.end)
+                budgets[oid]=max(unit['hold_steps'],2*(o.end-o.start+gap))
+                previous=o
+            unit.update(stages=stages,budgets=budgets,missing=[],
+                state_ref=resolved['certified'][stages[0]['occurrence_id']]['state_ref'])
+            if record_video:
+                unit['video_ref']='videos/'+unit['unit_id']+'.mp4'
+            units.append(unit)
+    return dict(protocol=PROTOCOL,scene_protocol=SCENE_PROTOCOL,
+                legacy_equivalence_verified=False,source_episode_id=source_episode_id,
+                registry_sha256=registry.sha256,bundle_job=resolved['job_id'],
+                bundle_sha256=resolved['sha256'],checkpoint_sha256=checkpoint_sha256,
+                task_prompt=task_prompt,selection=dict(stage_ids=list(selection.stage_ids),
+                    execution=selection.execution,language=selection.language),
+                source_sha256={name:digest(Path(project)/name) for name in EXECUTION_SOURCES},
+                units=units)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--project',type=Path,default=Path(__file__).resolve().parents[3])
+    p.add_argument('--job',required=True)
+    p.add_argument('--write',action='store_true')
+    a=p.parse_args()
+    root=catalog_root(a.project)
+    registry=StageRegistry.load(root/'task040.json')
+    resolved=load_bundle(a.project,registry,a.job)
+    value=dict(job_id=a.job,bundle_sha256=resolved['sha256'])
+    path=root/'task040.native.json'
+    if path.is_symlink() or (path.exists() and read(path)!=value):
+        raise ValueError('catalog already points to different certification; explicit administrator replacement required')
+    if a.write and not path.exists():
+        with path.open('x',encoding='utf-8') as stream:
+            json.dump(value,stream,indent=2)
+    print(json.dumps(dict(pointer=str(path),state='published' if a.write else 'preview',
+        source_episode_id=resolved['bundle']['source_episode_id'],
+        certified_stage_ids=[r['stage_id'] for r in resolved['certified'].values()],
+        scene_protocol=SCENE_PROTOCOL,legacy_equivalence_verified=False)))
+
+
+if __name__=='__main__':
+    main()

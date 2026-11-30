@@ -209,6 +209,14 @@ def main():
         "--b1k2026-video-steps", str(evaluate.get('video_steps_per_render', 1)),
         *evaluator_argv[3:],
     ]
+    diagnostic = evaluate.get('stage_plan')
+    if diagnostic is not None:
+        spec_path=output/'stage-native-spec.json'
+        _write(spec_path,dict(stage_plan=diagnostic,behavior_root=str(behavior_root),
+            host=serve['host'],port=serve['port']))
+        evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
+            '--spec',str(spec_path),'--output',str(output)]
+        eval_env['PYTHONPATH'] += os.pathsep+str(REPO_ROOT)
     server_log = (output / "server.log").open("ab")
     evaluator_log = (output / "evaluator.log").open("ab")
     server = None
@@ -253,8 +261,14 @@ def main():
         evaluator.wait()
         completed = evaluator
         native = sorted((output / "json").glob("*.json"))
-        if completed.returncode == 0 and not native:
-            raise RuntimeError("official evaluator exited without native JSON rollout output")
+        if completed.returncode == 0:
+            if diagnostic is not None:
+                from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
+                summary=read_stage_artifact(output,diagnostic)
+                if not summary or summary['remaining_units']:
+                    raise RuntimeError('diagnostic evaluator exited without all planned terminal units')
+            elif not native:
+                raise RuntimeError("official evaluator exited without native JSON rollout output")
         _write(output / "runner.json", {
             "version": serve.get("version"), "protocol": serve.get("protocol"),
             "task": evaluate.get("task_name"), "checkpoint_sha256": serve.get("checkpoint_sha256"),

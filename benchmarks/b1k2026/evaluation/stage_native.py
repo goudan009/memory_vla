@@ -1,0 +1,107 @@
+"""Native single-scene diagnostic worker; official full-task evaluator unchanged."""
+import argparse
+import json
+from pathlib import Path
+import signal
+
+ROOT=Path(__file__).resolve().parents[3]
+
+
+def run(spec,output):
+    from benchmarks.b1k2026.data.manifest import digest
+    from benchmarks.b1k2026.stages.registry import StageRegistry
+    from .stage_bundle import catalog_root,load_bundle,EXECUTION_SOURCES
+    from .stage_job import execute_stage_plan
+    from .isaac_stage_backend import IsaacStageBackend
+    from .task40_predicates import Task40Predicates
+    from benchmarks.b1k2026.simulation.stage_states import NativeStateStore
+    plan=spec['stage_plan']
+    job=json.loads((output/'job.json').read_text())
+    if (job.get('stage_plan')!=plan or job['policy_identity']['host']!=spec['host']
+            or job['policy_identity']['port']!=spec['port']
+            or job['checkpoint_sha256']!=plan['checkpoint_sha256']):
+        raise ValueError('diagnostic launch identity changed')
+    if set(plan['source_sha256'])!=set(EXECUTION_SOURCES):
+        raise ValueError('incomplete native diagnostic source binding')
+    for name,sha in plan['source_sha256'].items():
+        if digest(ROOT/name)!=sha:
+            raise ValueError('diagnostic source changed: '+name)
+    registry=StageRegistry.load(catalog_root(ROOT)/'task040.json')
+    if registry.sha256!=plan['registry_sha256']:
+        raise ValueError('diagnostic registry changed')
+    resolved=load_bundle(ROOT,registry,plan['bundle_job'],expected_sha=plan['bundle_sha256'])
+    bundle=resolved['bundle']
+    from .evaluator import preload_cffi,preload_numba,preload_transport,configure_simulation_app
+    preload_cffi()
+    preload_numba()
+    preload_transport()
+    configure_simulation_app(output)
+    import omnigibson as og
+    from omegaconf import OmegaConf
+    from omnigibson.eval.evaluator import BatchedEvaluator
+    from omnigibson.eval.utils.eval_utils import seed_everything
+    from omnigibson.eval.utils.obs_utils import create_video_writer
+    from benchmarks.b1k2026.simulation.stage_scene import load_raw_scene
+    seed_everything(bundle['settings']['seed'])
+    env,robot,identity,_,roles=load_raw_scene(bundle['raw_request'],spec['behavior_root'],
+        registry.sha256,bundle['identity']['behavior_revision'])
+    if identity!=bundle['identity']:
+        raise ValueError('reconstructed scene, assets or controller changed')
+    store=NativeStateStore(resolved['root']/'snapshots',og.sim,robot,identity)
+    snapshots={row['state_ref']:bundle['entries'][oid] for oid,row in resolved['certified'].items()}
+    predicates=Task40Predicates(env.scene,robot,bundle['goals'])
+    cfg=OmegaConf.create(dict(num_envs=1,env_wrapper={},policy_name='websocket',
+        task=dict(name='make_microwave_popcorn'),write_video=any(u.get('video_ref') for u in plan['units']),
+        model={'_target_':'omnigibson.eval.policies.WebsocketPolicy','host':spec['host'],
+               'port':spec['port'],'action_chunk_size':0}))
+    class RawEvaluator(BatchedEvaluator):
+        def load_env(self,env_wrapper):
+            self.robot_name=robot.name
+            self.robot_eval_config={'camera_sensor_names':roles}
+            return env
+        def _apply_robot_eval_settings(self):
+            # Preserve the identical raw reconstructed physics used for the
+            # certified state and remainder. Do not change base mass here.
+            return None
+        def load_metrics(self,env_accessor):
+            # StageRunner supplies diagnostics; never aggregate official Q.
+            return []
+    stopped=False
+    def stop(signum,frame):
+        nonlocal stopped
+        stopped=True
+    with RawEvaluator(cfg) as evaluator:
+        signal.signal(signal.SIGINT,stop)
+        signal.signal(signal.SIGTERM,stop)
+        backend=IsaacStageBackend(evaluator,store,snapshots,predicates,
+            task_prompt=plan['task_prompt'],cancelled=lambda:stopped)
+        state=evaluator.instance_eval_states[0]
+        def initialize(unit):
+            seed_everything(unit['seed'])
+            state.instance_id=unit['source_episode_id']
+            state.active=True
+            if unit.get('video_ref'):
+                path=output/unit['video_ref']
+                path.parent.mkdir(exist_ok=True)
+                evaluator._set_video_writer(state,create_video_writer(
+                    fpath=str(path),resolution=(448,672),rate=30))
+        def finalize(unit):
+            evaluator._set_video_writer(state,None)
+        try:
+            summary=execute_stage_plan(output,plan,backend,initialize_unit=initialize,
+                        finalize_unit=finalize,cancelled=lambda:stopped)
+        except KeyboardInterrupt:
+            return 130
+    return 130 if stopped else 0 if summary['remaining_units']==0 else 1
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--spec',required=True,type=Path)
+    p.add_argument('--output',required=True,type=Path)
+    a=p.parse_args()
+    return run(json.loads(a.spec.read_text()),a.output.resolve(strict=True))
+
+
+if __name__=='__main__':
+    raise SystemExit(main())
