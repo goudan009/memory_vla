@@ -1,5 +1,9 @@
 # B1K2026 / V0 / V00
 
+## Train005 stride and continuation framework (2026-11-30, plan v035)
+
+The user's full Train005 task supersedes earlier Epoch presentation restrictions: expose raw frames, effective anchors, consumed decisions, sample-equivalent epochs and actual shard cycles separately. Add observation_stride1(default)/2/4/8 before native shard generation; Train005 uses8 phase0, preserving continuous16-action supervision and fixed held-out validation. Implement completed-run additive training that retains optimizer/RNG/cursor with explicit phase LR/scheduler and independent lineage; prepare Train0016000→15000 only, with no formal continuation launch or default LR choice. After CPU sampling audit, shared Workbench regression, measured two-A100 microbatch tuning at Batch64 and exact50→100 strict-resume acceptance, launch only Train005 from generic N1.7 with Train001's actual scientific recipe except stride8. User authorizes launch directly after preflight; preserve all other jobs, historical results and native archival. Details: train005/task.md and workflow/plan-v035.json.
+
 ## Training-detail latency optimization (2026-11-30, plan v034)
 
 User requests fixing slow training-detail reads. Profile remote execution, payload transport and browser loading before changing the existing Workbench detail path. Keep every recorded display metric and true Epoch semantics, retain full raw evidence through its existing download, and prevent duplicate pending frontend reads. No new training, validation, services or scientific changes; deploy through the existing Workbench sync and verify measured before/after latency.

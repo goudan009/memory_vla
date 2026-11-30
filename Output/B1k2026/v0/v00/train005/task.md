@@ -1,0 +1,7 @@
+# Train005 / V0.0 / N1.7 Task40 Stride8
+
+User-approved task received 2026-11-30. Compare native random shards at observation stride8, fixed phase0, against actual Train001 stride1 under the same6000 optimizer updates and Batch64. Start from the same generic N1.7 base; freeze/train the same modules, use the same180/20 split, normalization, continuous16-action horizon/mask/relative actions, seed42, LR1e-4 cosine, warmup0.05, WD1e-5, fused AdamW, clip1, state dropout0.2, BF16/TF32, full saves every2000. Only observation anchors and equivalent-batch hardware execution may differ.
+
+Execute root workflow plan-v035: sampling and additive-training framework, shared Workbench adaptation, CPU coverage audit, measured two-A100 microbatch optimization and exact strict-resume proof, then launch Train005 without further confirmation. Preserve all other jobs and Train001..004 results. Train001 step6000 +9000 framework is prepared only; its LR/scheduler remain unset until a future user choice. No formal Train001 continuation is authorized.
+
+Acceptance records actual anchor counts/coverage, per-rank schedule, performance including shard transitions, selected hardware recipe and source-bound pause/resume proof, real Workbench job ID/output, metrics, fixed validation and eventual native closed-loop success/Q/videos. Offline loss alone does not establish task success. No reliable phase labels are assumed.
