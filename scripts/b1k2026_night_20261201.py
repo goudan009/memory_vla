@@ -335,7 +335,7 @@ class Patrol:
             rate=record['successes']/len(rows) if rows else None
             lines.append(f'| {j["id"]} | {j.get("output")} | {j["state"]} | {len(rows)} | {record["successes"]}/{rate} | {mean([m.get("task_progress") for m in rows])} | {dict(Counter(m.get("termination_reason") for m in rows))} |')
         write(DIRECTORY / 'closed-loop.json', evaluation)
-        lines += ['', '终止原因timeout不自动推断具体失败技能；视频及progress时间线保留原评估目录。仅完整相同实例/seed配对结果用于横向对照，初始化/工程失败不计有效回合。', '',
+        lines += ['', '终止原因timeout不自动推断具体失败技能；视频及progress时间线保留原评估目录。仅完整相同实例/seed配对结果用于横向对照，初始化/工程失败不计有效回合。现有self-trained入口仍要求engineering_only=true；本次沿用既有完整任务协议，不把这些研究对照宣称为官方Benchmark完整认证。', '',
             '## 运行与阻塞', '', '两分钟一次系统定时客户端只调用已有WorkBench接口；实际训练由原持久队列监管。预检不计正式训练。现有阶段认证和其他作业不停止。', '',
             '未返回的提交保留sending回执，不自动重复；失败不更改科学参数或无限重试。', '',
             '最近巡检错误：'+str(self.state.get('error')), '',

@@ -378,7 +378,9 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 | full-task-evaluation | 两组实跑；既有有效回合复用 | Train001/6000原job56ac5af61a60有效10回合、成功0，复用不重跑。新增Train002/6000 job9b74a2809c8f、Train004/6000 jobaa3048f2f69f；各实例0/1与相同seed顺序、10回合预算，TE开/RTC关、原动作窗口及1.5倍超时，录像保留。共享服务8062/PID2295941、8064/PID2310512；仿真已连接，尚无完成回合时不报告成功率。新Stride8保存点在固定验证完成且当前闭环释放后按原接口评估；不派发未认证阶段模型闭环。 |
 | night-report | 持续更新 | night-20261201-report.md为统一报告，workflow/night-20261201/trainNNN.json保存逐1000步分组Flow、吞吐/显存/等待、真实Epoch与样本等效Epoch、验证原值和hash。历史缺失值保留null，不把预检算正式训练或把Loss下降算操作成功。 |
 
-沿用 scripts/v21_overnight.py 的一次性WorkBench客户端及systemd巡检模式，新增仅限本次任务的 scripts/b1k2026_night_20261201.py；GPU进程仍全部由工作台创建和管理，不新建训练框架或私人GPU队列。用户级timer memory-vla-b1k2026-night-20261201.timer每120秒触发、Linger=yes，退出Agent不影响训练或后续固定验证。每次查询真实UUID/游标/梯度/参数更新及磁盘；提交前preview，发送前落盘，模糊回执不盲重发；仅关闭本任务身份匹配且无消费者的推理服务。工作台原归档timer继续生成每run报告。31项队列及巡检CPU测试通过，不启动额外GPU性能测试。
+沿用 scripts/v21_overnight.py 的一次性WorkBench客户端及systemd巡检模式，新增仅限本次任务的 scripts/b1k2026_night_20261201.py；GPU进程仍全部由工作台创建和管理，不新建训练框架或私人GPU队列。用户级timer memory-vla-b1k2026-night-20261201.timer每120秒触发、Linger=yes，退出Agent不影响训练或后续固定验证。每次查询真实UUID/游标/梯度/参数更新及磁盘；提交前preview，发送前落盘，模糊回执不盲重发；仅关闭本任务身份匹配且无消费者的推理服务。工作台原归档timer继续生成每run报告。队列及巡检CPU测试通过，不启动额外GPU性能测试。
+
+01:26巡检：Train005正式409步，Train007正式71步，全部rank真实参数更新、有限梯度及真实分片切换已核实。启动时报告及原始指标摘要固定快照：workflow/night-20261201-startup-report.md、workflow/night-20261201-startup-evidence.json；后续实时报告仍由timer更新。当前self-trained评估接口要求engineering_only=true，沿用已验收的完整任务原协议开展研究对照，未去掉门禁或声称已获官方Benchmark完整认证。
 
 仍运行的训练不在清晨截断、不缩短scheduler。所有其他活动任务、冻结源码及正式权重保留；新主线仍为v047，无新方法版本、Git分支或worktree。
 

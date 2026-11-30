@@ -68,3 +68,23 @@ def test_summary_keeps_incomplete_window_and_actual_shard_change():
     assert d['windows'][0]['complete'] is False
     assert d['windows'][0]['loss'] is None
     assert d['windows'][0]['flow_loss']['total']==.75
+
+
+def test_patrol_only_finishes_after_valid_rounds_and_service_release(tmp_path,monkeypatch):
+    p=patrol(tmp_path,monkeypatch)
+    p.inference=[]
+    p.details={}
+    for n in (5,7):
+        cps=[{'path':f'/{n}/{s}','sha':f'{n}-{s}','step':s} for s in (2000,4000,6000)]
+        p.details[n]={'job':{'state':'complete'},'checkpoints':cps,'validation':[
+            {'passed':True,'checkpoint':c['path'],'checkpoint_sha256':c['sha']} for c in cps]}
+    p.state['actions']={f'stride8-step{s}-evaluation':{'result':{'id':str(s)}} for s in (2000,4000,6000)}
+    metrics=[{'instance_id':i,'rollout_id':r,'steps':4857,'success':False} for i in (301,302) for r in range(5)]
+    p.launches=[{'id':i,'state':'complete','native_metrics':list(metrics)} for i in
+                ('56ac5af61a60','9b74a2809c8f','aa3048f2f69f','2000','4000','6000')]
+    assert p.all_done()
+    p.launches[1]['native_metrics'].pop()
+    assert not p.all_done()
+    p.launches[1]['native_metrics']=list(metrics)
+    p.inference=[{'port':8062,'state':'ready'}]
+    assert not p.all_done()
