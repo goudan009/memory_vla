@@ -27,6 +27,8 @@ def _validated(plan, records):
             raise ValueError("diagnostic state identity mismatch")
         if record["execution"]!=unit["execution"]:
             raise ValueError("diagnostic execution identity mismatch")
+        if record.get('video_ref') is not None and record['video_ref']!=unit.get('video_ref'):
+            raise ValueError('diagnostic video identity mismatch')
         expected_stages=[(s["stage_id"],s["occurrence_id"]) for s in unit["stages"]]
         actual_stages=[(s["stage_id"],s["occurrence_id"]) for s in record["stages"]]
         if expected_stages!=actual_stages:

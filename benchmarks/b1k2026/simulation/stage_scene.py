@@ -7,6 +7,7 @@ import copy
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 
 
@@ -24,7 +25,8 @@ def load_raw_scene(request, behavior_root, registry_sha256, behavior_revision):
     from omegaconf import OmegaConf
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.evaluation.workbench import B1K2026_BEHAVIOR_REVISION
-    if behavior_revision!=B1K2026_BEHAVIOR_REVISION or digest(request['raw_path'])!=request['raw_sha256']:
+    actual_revision=subprocess.check_output(['git','-C',str(behavior_root),'rev-parse','HEAD'],text=True).strip()
+    if actual_revision!=behavior_revision or behavior_revision!=B1K2026_BEHAVIOR_REVISION or digest(request['raw_path'])!=request['raw_sha256']:
         raise ValueError('raw scene or fixed BEHAVIOR identity changed')
     with h5py.File(request['raw_path'],'r') as h5:
         config=json.loads(h5['data'].attrs['config'])

@@ -1,8 +1,18 @@
 # Task40 阶段工程进展
 
-> 当前动作：执行10-final-gates，状态PARTIAL；8765阶段API已安全更新上线，partial执行能力仍待实际认证。
+> 当前动作：远端代码接线已提交，状态仍为PARTIAL；8765此前已上线阶段API，本轮新增生产路径尚未部署。
 > 当前计划：`workflow/plan-v003.json`；本轮结果见 [11-final-gates-results.md](11-final-gates-results.md)，08历史结果见 [09-local-integration.md](09-local-integration.md)。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
+
+## 13 本地执行前的远端代码接线
+
+- 3949351：阶段正式训练验收门槛与工程checkpoint held-out结果绑定。
+- 13cae03：新版原场景重建、原动作回放、逐阶段快照及物理认证。
+- fb30756：真实认证产物发布、native诊断计划、单环境闭环执行。
+- 4ed18c3及后续：工作台选择提交、续跑剩余冻结单元、阶段结果与视频归档。
+- 本轮只在远端提交源码；JS语法及四个核心选择逻辑断言已检查，新增Python测试、实际GPU/Isaac/浏览器验收未运行。未启动训练、未部署、未修改旧冻结快照或在跑作业。
+- 重建诊断与官方public test/旧版物理等价恢复严格区分。当前只支持Task40、held-out源8180、单环境、原任务语言。实际物理容差、逐阶段认证通过情况以本地测量为准。
+- 本地接力按 [13-ready-for-local-run.md](13-ready-for-local-run.md)；真实GPU/Isaac接口差异仍可能需要修正。正式阶段训练及诊断均不得绕过验收。
 
 ## 10最终关卡
 

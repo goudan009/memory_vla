@@ -249,6 +249,8 @@ class B1K2026EvaluationMixin:
         from .stage_artifacts import read_stage_artifact
         from benchmarks.b1k2026.stages.registry import StageRegistry
         from benchmarks.b1k2026.data.manifest import digest
+        if not isinstance(old.get('stage_plan'),dict) or old['stage_plan'].get('protocol')!='diagnostic-stage-v1':
+            raise ValueError('missing frozen stage plan; refusing full-task fallback')
         if self._native_active(output) or 'additional_episodes' in request or 'policy_endpoints' in request:
             raise ValueError('stage-specific continuation only resumes remaining frozen units after the job stops')
         plan=old['stage_plan']

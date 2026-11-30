@@ -83,6 +83,13 @@ def run(spec,output):
             if unit.get('video_ref'):
                 path=output/unit['video_ref']
                 path.parent.mkdir(exist_ok=True)
+                if path.is_symlink():
+                    raise ValueError('invalid diagnostic video path')
+                if path.exists():
+                    import uuid
+                    interrupted=output/'interrupted'
+                    interrupted.mkdir(exist_ok=True)
+                    path.rename(interrupted/(path.stem+'-'+uuid.uuid4().hex+path.suffix))
                 evaluator._set_video_writer(state,create_video_writer(
                     fpath=str(path),resolution=(448,672),rate=30))
         def finalize(unit):
