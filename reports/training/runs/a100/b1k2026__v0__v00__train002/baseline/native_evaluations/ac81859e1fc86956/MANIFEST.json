@@ -1,0 +1,123 @@
+{
+  "checkpoint_id": "b1k2026__v0__v00__train002__step004000",
+  "checkpoint_sha256": "2c40e6f51836f373dbfa38bfdf31bcfed7d19a8ec5ba61a449f52bc4a4032d9c",
+  "files": {
+    "env01/json/make_microwave_popcorn_301_0.json": {
+      "bytes": 1288,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env01/json/make_microwave_popcorn_301_0.json",
+      "sha256": "544c6c79bb05aeaa8d735971a6140be2b9875a0df117af4c87d5869a9beff77e"
+    },
+    "env01/progress/301_0.jsonl": {
+      "bytes": 1156,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env01/progress/301_0.jsonl",
+      "sha256": "ec3ad556fedc5fc53733ee922686aeb2524c9e467fecb36ce00ab0413d3572e8"
+    },
+    "env02/json/make_microwave_popcorn_302_0.json": {
+      "bytes": 1285,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env02/json/make_microwave_popcorn_302_0.json",
+      "sha256": "2cdf8e396133606420e4c4764c8fd7d071c3a41bf239bf8a82f042dd19d6285a"
+    },
+    "env02/progress/302_0.jsonl": {
+      "bytes": 1159,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env02/progress/302_0.jsonl",
+      "sha256": "17e35832e38c841ed3a648ccf41a7f04eb1aa9180f446f004947d2618d78ce60"
+    },
+    "env04/json/make_microwave_popcorn_301_0.json": {
+      "bytes": 1285,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env04/json/make_microwave_popcorn_301_0.json",
+      "sha256": "3cdc0c50007042f36d4de6f00288966bd2e52bb592ecf0022f13556f85470fca"
+    },
+    "env04/json/make_microwave_popcorn_301_1.json": {
+      "bytes": 1284,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env04/json/make_microwave_popcorn_301_1.json",
+      "sha256": "2c340e5e1eb02c4de03d0617f9db4a0f000f9dc915e054f7a905aa6e68b08208"
+    },
+    "env04/json/make_microwave_popcorn_301_2.json": {
+      "bytes": 1286,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env04/json/make_microwave_popcorn_301_2.json",
+      "sha256": "819aa2ef95967033901dfdd5bbd8c854c848ee067c211068b72f1f16ad57caa7"
+    },
+    "env04/json/make_microwave_popcorn_301_3.json": {
+      "bytes": 1286,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env04/json/make_microwave_popcorn_301_3.json",
+      "sha256": "c6bc9721b2ca18041d6642025495138ea250055bb6df662037400007d4bfe9bc"
+    },
+    "env04/progress/301_0.jsonl": {
+      "bytes": 1158,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env04/progress/301_0.jsonl",
+      "sha256": "5b59c2bf3d42db97eaf4211fbdf73368cc5f4fb8034ae86057bb20364e90249e"
+    },
+    "env04/progress/301_1.jsonl": {
+      "bytes": 1159,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env04/progress/301_1.jsonl",
+      "sha256": "f02ba3761dfe6d880885449c67add78a0c1d3bf3dbda91ef28687c41ab52a3ed"
+    },
+    "env04/progress/301_2.jsonl": {
+      "bytes": 1157,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env04/progress/301_2.jsonl",
+      "sha256": "077ea1c88aa3d0f43805b92a6bf69899c72bbbdf94bbd286de4b57c74125ee47"
+    },
+    "env04/progress/301_3.jsonl": {
+      "bytes": 1156,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env04/progress/301_3.jsonl",
+      "sha256": "143abdf66568ff6496670ae0e61a67a32f089c08dfecc862a7ba00b4c5605272"
+    },
+    "env05/json/make_microwave_popcorn_302_0.json": {
+      "bytes": 1286,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env05/json/make_microwave_popcorn_302_0.json",
+      "sha256": "813b84990bd32b3f06347952d386c2d20c03ddcc6af6388dc8e3223533512121"
+    },
+    "env05/json/make_microwave_popcorn_302_1.json": {
+      "bytes": 1286,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env05/json/make_microwave_popcorn_302_1.json",
+      "sha256": "8df1130607f6111a8925eea5aa720c8d0e9d3b838d48f895c21830d2369d63b9"
+    },
+    "env05/json/make_microwave_popcorn_302_2.json": {
+      "bytes": 1285,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env05/json/make_microwave_popcorn_302_2.json",
+      "sha256": "e8ebe38e5dc9d74991f7f3a0a11d339bed0c6ea184b0eaec312d017d7232c925"
+    },
+    "env05/json/make_microwave_popcorn_302_3.json": {
+      "bytes": 1285,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env05/json/make_microwave_popcorn_302_3.json",
+      "sha256": "566624a84a83f96ed869ca7976eef28e6098fa4691053a3d804fd54273aa8370"
+    },
+    "env05/progress/302_0.jsonl": {
+      "bytes": 1158,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env05/progress/302_0.jsonl",
+      "sha256": "5841a8a96c27c795c98234ee945a7b59fe0d97e6e0970e746a0a0e1cf17d4328"
+    },
+    "env05/progress/302_1.jsonl": {
+      "bytes": 1158,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env05/progress/302_1.jsonl",
+      "sha256": "6dbaaed52c0be748701cea489f9d6e9c2f2503d219d075c0895618246580c693"
+    },
+    "env05/progress/302_2.jsonl": {
+      "bytes": 1159,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env05/progress/302_2.jsonl",
+      "sha256": "084c48fdd46cc30a493feee16947856d8c14e4e88960606a9daa6609a5cf99db"
+    },
+    "env05/progress/302_3.jsonl": {
+      "bytes": 1158,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/env05/progress/302_3.jsonl",
+      "sha256": "05f17d5e949aa8f1685cc37f3234a43f5bbcc53b162af2573e2d35aa840e6f70"
+    },
+    "evaluation.json": {
+      "bytes": 16275,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/evaluation.json",
+      "sha256": "7785227b87d4a8eee0412dbdb79b41e37cb0b08a371a76b31d1ba154957e05ae"
+    },
+    "job.json": {
+      "bytes": 99133,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/job.json",
+      "sha256": "5e798404d0afe58fb3366ba036e3659d41bdcbb307e363f5acaaee4eeb3decc6"
+    },
+    "runner.json": {
+      "bytes": 45514,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001/runner.json",
+      "sha256": "2d5bb347b6165dc0a3317e21863361b5a6933c5f6e52abdd5b2362e8d312ddef"
+    }
+  },
+  "run_id": "b1k2026__v0__v00__train002",
+  "workbench_job_id": "9f7a14a5b521"
+}

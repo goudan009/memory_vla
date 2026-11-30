@@ -1,0 +1,548 @@
+{
+  "schema": "b1k2026-evaluation-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train002",
+  "checkpoint_id": "b1k2026__v0__v00__train002__step004000",
+  "checkpoint_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/checkpoint",
+  "checkpoint_sha256": "2c40e6f51836f373dbfa38bfdf31bcfed7d19a8ec5ba61a449f52bc4a4032d9c",
+  "task_id": 40,
+  "task": "make_microwave_popcorn",
+  "protocol": "b1k2026_websocket",
+  "training_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "evaluation_data": {
+    "benchmark": "b1k2026",
+    "protocol": "public_test",
+    "assets_root": "/nvme3/datasets/b1k2026-assets/data",
+    "task_id": 40,
+    "task": "make_microwave_popcorn",
+    "instance_index": 0,
+    "behavior_source_revision": "a8247a8cc1633fe1ca0cc66aa07243d46c64f155",
+    "asset_versions": {
+      "behavior-1k-assets": "3.9.0",
+      "omnigibson-robot-assets": "3.8.2"
+    },
+    "sha256": "f633d641543d45209b388fb6ae22c010ccf138129084b9c7b84554baa2c49a07"
+  },
+  "instance": 0,
+  "attempt": 1,
+  "seed": 0,
+  "workbench_job_id": "9f7a14a5b521",
+  "state": "complete",
+  "metrics": [
+    {
+      "instance_id": 301,
+      "rollout_id": 0,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 3.8756251042962617,
+        "left": 34.29895580765151,
+        "right": 23.579199579487977
+      },
+      "normalized_agent_distance": {
+        "base": 2.219822549519318,
+        "left": 0.08240192546530821,
+        "right": 0.36848154962640467
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1244.7922112992965,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_0.jsonl"
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 0,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.15051667154475,
+        "left": 31.418814986089274,
+        "right": 31.18967279557546
+      },
+      "normalized_agent_distance": {
+        "base": 4.000526996063781,
+        "left": 0.08995565240927604,
+        "right": 0.27856977073618233
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1244.415533036925,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_0.jsonl"
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 0,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 3.5264565353721196,
+        "left": 41.2134458053697,
+        "right": 27.502948820860183
+      },
+      "normalized_agent_distance": {
+        "base": 2.439616060401031,
+        "left": 0.06857713410684435,
+        "right": 0.315911579394353
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 2070.0321942018345,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_0.jsonl"
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 1,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 4.13145345742376,
+        "left": 44.43620852395543,
+        "right": 41.49921294403612
+      },
+      "normalized_agent_distance": {
+        "base": 2.082366433183705,
+        "left": 0.06360353625751733,
+        "right": 0.2093654164409552
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1436.4112964016385,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_1.jsonl"
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 2,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 4.848847577458855,
+        "left": 42.56879185853177,
+        "right": 32.073724487727304
+      },
+      "normalized_agent_distance": {
+        "base": 1.7742772612598177,
+        "left": 0.06639370949010252,
+        "right": 0.2708915206690314
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 2442.739952140022,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_2.jsonl"
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 3,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 4.185925797569425,
+        "left": 38.91504134635761,
+        "right": 43.807022843539016
+      },
+      "normalized_agent_distance": {
+        "base": 2.055268157165013,
+        "left": 0.0726274443561535,
+        "right": 0.19833577896931756
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 2540.0500596649945,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_3.jsonl"
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 0,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.0909451816588103,
+        "left": 28.95152007305296,
+        "right": 41.36206340762146
+      },
+      "normalized_agent_distance": {
+        "base": 4.114502893459321,
+        "left": 0.09762181719192764,
+        "right": 0.2100596363961629
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 2068.9409391451627,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_0.jsonl"
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 1,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 1.973995818690696,
+        "left": 30.882593686590553,
+        "right": 53.32102786391624
+      },
+      "normalized_agent_distance": {
+        "base": 4.358266577133023,
+        "left": 0.09151757228303009,
+        "right": 0.1629469713557367
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1435.6742340261117,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_1.jsonl"
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 2,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.49639580631532,
+        "left": 37.78714698785916,
+        "right": 46.12557510229817
+      },
+      "normalized_agent_distance": {
+        "base": 3.446248378656877,
+        "left": 0.07479527366562173,
+        "right": 0.18836621507115045
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 2435.8314380380325,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_2.jsonl"
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 3,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.1420711730623196,
+        "left": 34.96445144548488,
+        "right": 42.72889703315741
+      },
+      "normalized_agent_distance": {
+        "base": 4.01629978881645,
+        "left": 0.08083352900321199,
+        "right": 0.20334014222875368
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 2518.619916890748,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_3.jsonl"
+    }
+  ],
+  "artifacts": [
+    "env01/json/make_microwave_popcorn_301_0.json",
+    "env01/videos/make_microwave_popcorn_301_0.mp4",
+    "env02/json/make_microwave_popcorn_302_0.json",
+    "env02/videos/make_microwave_popcorn_302_0.mp4",
+    "env04/json/make_microwave_popcorn_301_0.json",
+    "env04/json/make_microwave_popcorn_301_1.json",
+    "env04/json/make_microwave_popcorn_301_2.json",
+    "env04/json/make_microwave_popcorn_301_3.json",
+    "env04/videos/make_microwave_popcorn_301_0.mp4",
+    "env04/videos/make_microwave_popcorn_301_1.mp4",
+    "env04/videos/make_microwave_popcorn_301_2.mp4",
+    "env04/videos/make_microwave_popcorn_301_3.mp4",
+    "env05/json/make_microwave_popcorn_302_0.json",
+    "env05/json/make_microwave_popcorn_302_1.json",
+    "env05/json/make_microwave_popcorn_302_2.json",
+    "env05/json/make_microwave_popcorn_302_3.json",
+    "env05/videos/make_microwave_popcorn_302_0.mp4",
+    "env05/videos/make_microwave_popcorn_302_1.mp4",
+    "env05/videos/make_microwave_popcorn_302_2.mp4",
+    "env05/videos/make_microwave_popcorn_302_3.mp4"
+  ],
+  "resume_history": [
+    {
+      "at": "2026-11-30 11:11:12",
+      "completed": 2,
+      "additional_episodes": 8,
+      "requested_episodes": 10,
+      "seed_cursor": 2
+    }
+  ],
+  "native_episode_keys": [
+    "env01/json/make_microwave_popcorn_301_0.json",
+    "env02/json/make_microwave_popcorn_302_0.json",
+    "env04/json/make_microwave_popcorn_301_0.json",
+    "env04/json/make_microwave_popcorn_301_1.json",
+    "env04/json/make_microwave_popcorn_301_2.json",
+    "env04/json/make_microwave_popcorn_301_3.json",
+    "env05/json/make_microwave_popcorn_302_0.json",
+    "env05/json/make_microwave_popcorn_302_1.json",
+    "env05/json/make_microwave_popcorn_302_2.json",
+    "env05/json/make_microwave_popcorn_302_3.json"
+  ],
+  "returncode": 0,
+  "completed_at": "2026-11-30 13:39:30"
+}
