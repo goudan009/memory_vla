@@ -1,0 +1,1298 @@
+{
+  "detail": {
+    "checkpoint_index": {
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/identity.py": "e4ab5135088f7f74ba9ac353c30bb9534d2f4a38ff2bb0bb8a02cb10c5598ec9",
+        "benchmarks/b1k2026/training/config.py": "6b3d7ccc7119225503835702c7a8dc6b7f4af4086b097481e6fca02b75b2c9a4",
+        "benchmarks/b1k2026/training/remote_workbench.py": "bea06f91756c254bcc8e81de080a015016a745153f7f6c4606d3b91acddb2b0e",
+        "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+        "benchmarks/b1k2026/training/workbench.py": "4b1150052cd7632db4befc94270012ae681f30200e12a2a2ae741a11c8b5341e",
+        "benchmarks/b1k2026/training/worker.py": "e294e4f57bf2f234590694981dfec56b528dbd6fa57bdc5d24425e3ba0f64d42",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b"
+      },
+      "artifact_path": "Output/B1k2026/v0/v00/train002",
+      "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+      "batch": {
+        "accumulation": 4,
+        "effective": 64,
+        "microbatch": 4,
+        "world_size": 4
+      },
+      "benchmark": "b1k2026",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+      "checkpoint_sha256": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+      "complete": true,
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "display_version": "V0_0",
+      "experiment_id": null,
+      "language_mode": "task_description",
+      "method_family": "V0",
+      "optimizer_step": 6000,
+      "parameter_update_verified": true,
+      "rank_update_verified": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "recipe_sha256": "a262f7c2b61ea2521bde0dd7812622fc1c33db286decb4cf102ec4deeff8b01c",
+      "run_id": "b1k2026__v0__v00__train002",
+      "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+      "task_prompts": {
+        "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+      },
+      "tasks": [
+        40
+      ],
+      "test_id": null,
+      "training_state_sha256": {
+        "dataset_state_rank0.json": "8c4308ea10b857d58ff708a77cd6be22914af094c7513c88ecf7c6b74a628cf6",
+        "dataset_state_rank1.json": "0836f3ec3e0280c195801f5fe995c75ce3600e180425eaa8f34884164e6ec606",
+        "dataset_state_rank2.json": "d9dee9fe2bddd0524387873826e79d50dd508704bb65b5f60731b5bf67dfff18",
+        "dataset_state_rank3.json": "88c8e8c93921775e2b355b4cca271a5a6ad38ba7398221b9f8b9ae942ffec203",
+        "optimizer.pt": "727fa1d236831d6ef3ba8769621ae0fabac9d2c2a606b3ff2ca31ffa38fb9cc6",
+        "rng_state_0.pth": "0f6d74af0ea9b0c0ba2f7fc70c0673bc35ea58b93574eb4548924d53a90c1db5",
+        "rng_state_1.pth": "d7b2c57d36b479a3d08121249dd4279647dbb87f224126d0787bce2cbad47b3a",
+        "rng_state_2.pth": "8e4c72ecbb76f9cad31d16587a453e6eadecaf9d2adcadf0e75eb354568c5eee",
+        "rng_state_3.pth": "f0978487fc063902e4b2ca2aabb45be5ed45222ad532e54f2d1ea573814e6bcd",
+        "scheduler.pt": "f7b6d1577f5b2637249557bf4fe74e62373d83832d268c6f6979e5a15b7e5919",
+        "trainer_state.json": "31db0d772b29f79b16bfb29a80d952a9a38ce6595d8b94694f97d6798f51c81f"
+      },
+      "version": "V_0_0",
+      "world_size": 4
+    },
+    "checkpoints": [
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+        "sha": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+        "step": 6000,
+        "tasks": [
+          40
+        ]
+      },
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/checkpoint",
+        "sha": "2c40e6f51836f373dbfa38bfdf31bcfed7d19a8ec5ba61a449f52bc4a4032d9c",
+        "step": 4000,
+        "tasks": [
+          40
+        ]
+      },
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/checkpoint",
+        "sha": "bd2065b998bab50cc31a9da56b8bfd58b120f45ac584eb9dc98439cf01bb6f49",
+        "step": 2000,
+        "tasks": [
+          40
+        ]
+      }
+    ],
+    "configuration": {
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5",
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/identity.py": "e4ab5135088f7f74ba9ac353c30bb9534d2f4a38ff2bb0bb8a02cb10c5598ec9",
+        "benchmarks/b1k2026/training/config.py": "6b3d7ccc7119225503835702c7a8dc6b7f4af4086b097481e6fca02b75b2c9a4",
+        "benchmarks/b1k2026/training/remote_workbench.py": "bea06f91756c254bcc8e81de080a015016a745153f7f6c4606d3b91acddb2b0e",
+        "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+        "benchmarks/b1k2026/training/workbench.py": "4b1150052cd7632db4befc94270012ae681f30200e12a2a2ae741a11c8b5341e",
+        "benchmarks/b1k2026/training/worker.py": "e294e4f57bf2f234590694981dfec56b528dbd6fa57bdc5d24425e3ba0f64d42",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b"
+      },
+      "artifact_path": "Output/B1k2026/v0/v00/train002",
+      "batch": {
+        "accumulation": 4,
+        "effective": 64,
+        "microbatch": 4,
+        "world_size": 4
+      },
+      "benchmark": "b1k2026",
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "display_version": "V0_0",
+      "experiment_id": null,
+      "formal_training": true,
+      "formal_training_number": 2,
+      "gpu": {
+        "index": 0,
+        "total_mb": 81920,
+        "used_mb": 35,
+        "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70"
+      },
+      "gpus": [
+        {
+          "index": 0,
+          "total_mb": 81920,
+          "used_mb": 35,
+          "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70"
+        },
+        {
+          "index": 1,
+          "total_mb": 81920,
+          "used_mb": 20260,
+          "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936"
+        },
+        {
+          "index": 2,
+          "total_mb": 81920,
+          "used_mb": 13519,
+          "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b"
+        },
+        {
+          "index": 3,
+          "total_mb": 81920,
+          "used_mb": 36,
+          "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82"
+        }
+      ],
+      "method_family": "V0",
+      "optimizer_steps": 6000,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002",
+      "python": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+      "recipe_sha256": "a262f7c2b61ea2521bde0dd7812622fc1c33db286decb4cf102ec4deeff8b01c",
+      "request": {
+        "accept_preflight": "b1k2026__v0__v00__train002__preflight001",
+        "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+        "benchmark": "b1k2026",
+        "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+        "decode_only_used_frames": true,
+        "effective_batch": 64,
+        "engineering_only": false,
+        "finetune": {
+          "dataloader_num_workers": 0,
+          "episode_sampling_rate": 0.1,
+          "global_batch_size": 16,
+          "gradient_accumulation_steps": 4,
+          "learning_rate": 1e-05,
+          "max_steps": 6000,
+          "num_shards_per_epoch": 100000,
+          "save_steps": 2000,
+          "shard_size": 1024,
+          "state_dropout_prob": 0.2,
+          "tune_diffusion_model": true,
+          "tune_llm": false,
+          "tune_projector": true,
+          "tune_visual": false,
+          "warmup_ratio": 0.05,
+          "weight_decay": 1e-05
+        },
+        "formal_training_number": 2,
+        "gpus": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "gradient_checkpointing": true,
+        "initiator": "agent",
+        "microbatch": 4,
+        "minimum_free_mib": 44000,
+        "notes": "V0_0 / N1.7：Task40低学习率1e-5重训对照，四A100 Batch64，6000步",
+        "preflight_only": false,
+        "run_id": "b1k2026__v0__v00__train002",
+        "seed": 42,
+        "training": {
+          "bf16": true,
+          "eval_strategy": "no",
+          "fp16": false,
+          "logging_steps": 10,
+          "lr_scheduler_type": "cosine",
+          "max_grad_norm": 1.0,
+          "optim": "adamw_torch_fused",
+          "save_only_model": false,
+          "save_total_limit": 5,
+          "tf32": true,
+          "use_ddp": true
+        },
+        "version": "V_0_0",
+        "video_backend": "torchcodec"
+      },
+      "run_id": "b1k2026__v0__v00__train002",
+      "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+      "stop_control": "optimizer-step-v1",
+      "tasks": [
+        40
+      ],
+      "test_id": null,
+      "training_verified": false,
+      "upstream": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+      "version": "V_0_0"
+    },
+    "epochs": [
+      {
+        "complete": false,
+        "epoch": 1,
+        "first": 1,
+        "last": 6000,
+        "loss": 0.13018883333333325,
+        "steps": 6000
+      }
+    ],
+    "initial_weights": {
+      "initialization": "independent generic base; optimizer/scheduler reset",
+      "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"
+    },
+    "job": {
+      "arm": "baseline",
+      "benchmark": "b1k2026",
+      "can_cancel": false,
+      "can_delete": true,
+      "can_delete_checkpoint": true,
+      "can_delete_files": true,
+      "can_stop": false,
+      "category": "formal_training",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+      "checkpoint_interval": 2000,
+      "delete_requires_preview": true,
+      "display_version": "V0_0",
+      "formal_training_number": 2,
+      "gpu_index": null,
+      "gpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "id": "b1k2026__v0__v00__train002",
+      "initiator": "agent",
+      "max_steps": 6000,
+      "method_family": "V0",
+      "notes": "V0_0 / N1.7：Task40低学习率1e-5重训对照，四A100 Batch64，6000步",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002",
+      "parameter_summary": {
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "global_decisions": 64,
+        "learning_rate": 1e-05
+      },
+      "pid": 3745128,
+      "queue": null,
+      "resume": {
+        "available": false,
+        "reason": "只从已退出的暂停作业及其最新完整断点严格恢复"
+      },
+      "run": "b1k2026__v0__v00__train002",
+      "state": "complete",
+      "step": 6000,
+      "stop_after_step": null,
+      "stop_boundary": "checkpoint",
+      "stop_step_editable": true,
+      "tasks": [
+        40
+      ],
+      "validation_revision": "c7856b914701acca5f1af10e7bd16d0ce558a47dfd6cb9ca179c3b8b3ff034cb",
+      "version": "V_0_0",
+      "worker_alive": false
+    },
+    "log_tail": "000 [7:05:45<57:19, 17.20s/it]\n 97%|█████████▋| 5801/6000 [7:05:47<41:51, 12.62s/it]\n 97%|█████████▋| 5802/6000 [7:05:48<30:53,  9.36s/it]\n 97%|█████████▋| 5803/6000 [7:05:50<23:16,  7.09s/it]\n 97%|█████████▋| 5804/6000 [7:05:52<18:00,  5.51s/it]\n 97%|█████████▋| 5805/6000 [7:05:54<14:15,  4.39s/it]\n 97%|█████████▋| 5806/6000 [7:05:56<11:44,  3.63s/it]\n 97%|█████████▋| 5807/6000 [7:05:57<09:52,  3.07s/it]\n 97%|█████████▋| 5808/6000 [7:05:59<08:40,  2.71s/it]\n 97%|█████████▋| 5809/6000 [7:06:01<07:43,  2.43s/it]\n 97%|█████████▋| 5810/6000 [7:06:03<07:03,  2.23s/it]\n                                                     \n{'loss': 0.0584, 'grad_norm': 1.5603399276733398, 'learning_rate': 2.7679336182950822e-08}\n\n 97%|█████████▋| 5810/6000 [7:06:03<07:03,  2.23s/it]\n 97%|█████████▋| 5811/6000 [7:06:05<06:35,  2.09s/it]\n 97%|█████████▋| 5812/6000 [7:06:06<06:15,  2.00s/it]\n 97%|█████████▋| 5813/6000 [7:06:08<06:00,  1.93s/it]\n 97%|█████████▋| 5814/6000 [7:06:54<46:36, 15.03s/it]\n 97%|█████████▋| 5815/6000 [7:06:56<34:09, 11.08s/it]\n 97%|█████████▋| 5816/6000 [7:06:57<25:28,  8.31s/it]\n 97%|█████████▋| 5817/6000 [7:06:59<19:25,  6.37s/it]\n 97%|█████████▋| 5818/6000 [7:07:01<15:12,  5.02s/it]\n 97%|█████████▋| 5819/6000 [7:07:03<12:10,  4.04s/it]\n 97%|█████████▋| 5820/6000 [7:07:05<10:08,  3.38s/it]\n                                                     \n{'loss': 0.0539, 'grad_norm': 0.5326005816459656, 'learning_rate': 2.4859190952313262e-08}\n\n 97%|█████████▋| 5820/6000 [7:07:05<10:08,  3.38s/it]\n 97%|█████████▋| 5821/6000 [7:07:07<08:37,  2.89s/it]\n 97%|█████████▋| 5822/6000 [7:07:08<07:38,  2.58s/it]\n 97%|█████████▋| 5823/6000 [7:07:10<07:02,  2.39s/it]\n 97%|█████████▋| 5824/6000 [7:07:12<06:27,  2.20s/it]\n 97%|█████████▋| 5825/6000 [7:07:14<06:03,  2.08s/it]\n 97%|█████████▋| 5826/6000 [7:07:16<05:48,  2.00s/it]\n 97%|█████████▋| 5827/6000 [7:07:17<05:05,  1.76s/it]\n 97%|█████████▋| 5828/6000 [7:07:18<04:39,  1.62s/it]\n 97%|█████████▋| 5829/6000 [7:07:20<04:38,  1.63s/it]\n 97%|█████████▋| 5830/6000 [7:07:22<04:45,  1.68s/it]\n                                                     \n{'loss': 0.0454, 'grad_norm': 0.6021627187728882, 'learning_rate': 2.219017698460002e-08}\n\n 97%|█████████▋| 5830/6000 [7:07:22<04:45,  1.68s/it]\n 97%|█████████▋| 5831/6000 [7:07:23<04:48,  1.71s/it]\n 97%|█████████▋| 5832/6000 [7:07:25<04:58,  1.78s/it]\n 97%|█████████▋| 5833/6000 [7:07:27<05:04,  1.82s/it]\n 97%|█████████▋| 5834/6000 [7:07:29<05:00,  1.81s/it]\n 97%|█████████▋| 5835/6000 [7:08:12<39:04, 14.21s/it]\n 97%|█████████▋| 5836/6000 [7:08:14<28:42, 10.50s/it]\n 97%|█████████▋| 5837/6000 [7:08:16<21:27,  7.90s/it]\n 97%|█████████▋| 5838/6000 [7:08:18<16:22,  6.06s/it]\n 97%|█████████▋| 5839/6000 [7:08:19<12:48,  4.77s/it]\n 97%|█████████▋| 5840/6000 [7:08:21<10:19,  3.87s/it]\n                                                     \n{'loss': 0.042, 'grad_norm': 0.9723321795463562, 'learning_rate': 1.9672375357206453e-08}\n\n 97%|█████████▋| 5840/6000 [7:08:21<10:19,  3.87s/it]\n 97%|█████████▋| 5841/6000 [7:08:23<08:34,  3.24s/it]\n 97%|█████████▋| 5842/6000 [7:08:25<07:21,  2.80s/it]\n 97%|█████████▋| 5843/6000 [7:08:26<06:30,  2.49s/it]\n 97%|█████████▋| 5844/6000 [7:08:28<05:53,  2.27s/it]\n 97%|█████████▋| 5845/6000 [7:08:30<05:31,  2.14s/it]\n 97%|█████████▋| 5846/6000 [7:08:32<05:12,  2.03s/it]\n 97%|█████████▋| 5847/6000 [7:08:34<04:57,  1.95s/it]\n 97%|█████████▋| 5848/6000 [7:08:35<04:47,  1.89s/it]\n 97%|█████████▋| 5849/6000 [7:08:37<04:39,  1.85s/it]\n 98%|█████████▊| 5850/6000 [7:08:39<04:33,  1.82s/it]\n                                                     \n{'loss': 0.0442, 'grad_norm': 0.7287726402282715, 'learning_rate': 1.73058625541056e-08}\n\n 98%|█████████▊| 5850/6000 [7:08:39<04:33,  1.82s/it]\n 98%|█████████▊| 5851/6000 [7:09:22<35:04, 14.13s/it]\n 98%|█████████▊| 5852/6000 [7:09:24<25:45, 10.45s/it]\n 98%|█████████▊| 5853/6000 [7:09:25<19:13,  7.85s/it]\n 98%|█████████▊| 5854/6000 [7:09:27<14:39,  6.02s/it]\n 98%|█████████▊| 5855/6000 [7:09:29<11:27,  4.74s/it]\n 98%|█████████▊| 5856/6000 [7:09:31<09:14,  3.85s/it]\n 98%|█████████▊| 5857/6000 [7:09:33<07:48,  3.28s/it]\n 98%|█████████▊| 5858/6000 [7:09:34<06:44,  2.85s/it]\n 98%|█████████▊| 5859/6000 [7:09:36<05:56,  2.53s/it]\n 98%|█████████▊| 5860/6000 [7:09:38<05:26,  2.33s/it]\n                                                     \n{'loss': 0.0443, 'grad_norm': 1.1441612243652344, 'learning_rate': 1.5090710463527835e-08}\n\n 98%|█████████▊| 5860/6000 [7:09:38<05:26,  2.33s/it]\n 98%|█████████▊| 5861/6000 [7:09:40<05:04,  2.19s/it]\n 98%|█████████▊| 5862/6000 [7:09:42<04:45,  2.07s/it]\n 98%|█████████▊| 5863/6000 [7:09:44<04:31,  1.98s/it]\n 98%|█████████▊| 5864/6000 [7:09:45<04:24,  1.94s/it]\n 98%|█████████▊| 5865/6000 [7:09:47<04:22,  1.95s/it]\n 98%|█████████▊| 5866/6000 [7:09:49<04:17,  1.92s/it]\n 98%|█████████▊| 5867/6000 [7:09:51<04:12,  1.90s/it]\n 98%|█████████▊| 5868/6000 [7:09:53<04:05,  1.86s/it]\n 98%|█████████▊| 5869/6000 [7:09:55<04:03,  1.86s/it]\n 98%|█████████▊| 5870/6000 [7:09:56<03:58,  1.84s/it]\n                                                     \n{'loss': 0.0433, 'grad_norm': 1.2079838514328003, 'learning_rate': 1.3026986375776484e-08}\n\n 98%|█████████▊| 5870/6000 [7:09:56<03:58,  1.84s/it]\n 98%|█████████▊| 5871/6000 [7:09:58<03:54,  1.82s/it]\n 98%|█████████▊| 5872/6000 [7:10:00<03:51,  1.81s/it]\n 98%|█████████▊| 5873/6000 [7:10:43<29:49, 14.09s/it]\n 98%|█████████▊| 5874/6000 [7:10:45<21:58, 10.46s/it]\n 98%|█████████▊| 5875/6000 [7:10:47<16:30,  7.93s/it]\n 98%|█████████▊| 5876/6000 [7:10:49<12:39,  6.12s/it]\n 98%|█████████▊| 5877/6000 [7:10:51<09:57,  4.86s/it]\n 98%|█████████▊| 5878/6000 [7:10:53<08:05,  3.98s/it]\n 98%|█████████▊| 5879/6000 [7:11:38<33:00, 16.37s/it]\n 98%|█████████▊| 5880/6000 [7:11:40<24:01, 12.01s/it]\n                                                     \n{'loss': 0.0465, 'grad_norm': 0.8163254857063293, 'learning_rate': 1.1114752981183919e-08}\n\n 98%|█████████▊| 5880/6000 [7:11:40<24:01, 12.01s/it]\n 98%|█████████▊| 5881/6000 [7:11:42<17:47,  8.97s/it]\n 98%|█████████▊| 5882/6000 [7:11:43<13:26,  6.83s/it]\n 98%|█████████▊| 5883/6000 [7:11:45<10:25,  5.34s/it]\n 98%|█████████▊| 5884/6000 [7:11:47<08:18,  4.30s/it]\n 98%|█████████▊| 5885/6000 [7:11:49<06:50,  3.57s/it]\n 98%|█████████▊| 5886/6000 [7:11:51<05:45,  3.03s/it]\n 98%|█████████▊| 5887/6000 [7:11:53<05:01,  2.67s/it]\n 98%|█████████▊| 5888/6000 [7:11:54<04:32,  2.43s/it]\n 98%|█████████▊| 5889/6000 [7:11:56<04:10,  2.26s/it]\n 98%|█████████▊| 5890/6000 [7:12:47<30:52, 16.84s/it]\n                                                     \n{'loss': 0.0423, 'grad_norm': 1.031976580619812, 'learning_rate': 9.354068368204738e-09}\n\n 98%|█████████▊| 5890/6000 [7:12:47<30:52, 16.84s/it]\n 98%|█████████▊| 5891/6000 [7:12:49<22:26, 12.35s/it]\n 98%|█████████▊| 5892/6000 [7:12:51<16:34,  9.21s/it]\n 98%|█████████▊| 5893/6000 [7:12:53<12:29,  7.00s/it]\n 98%|█████████▊| 5894/6000 [7:12:55<09:38,  5.46s/it]\n 98%|█████████▊| 5895/6000 [7:12:56<07:40,  4.38s/it]\n 98%|█████████▊| 5896/6000 [7:12:58<06:16,  3.62s/it]\n 98%|█████████▊| 5897/6000 [7:13:00<05:18,  3.09s/it]\n 98%|█████████▊| 5898/6000 [7:13:02<04:37,  2.72s/it]\n 98%|█████████▊| 5899/6000 [7:13:04<04:08,  2.46s/it]\n 98%|█████████▊| 5900/6000 [7:13:06<03:48,  2.28s/it]\n                                                     \n{'loss': 0.0459, 'grad_norm': 1.9492381811141968, 'learning_rate': 7.744986021656076e-09}\n\n 98%|█████████▊| 5900/6000 [7:13:06<03:48,  2.28s/it]\n 98%|█████████▊| 5901/6000 [7:13:08<03:33,  2.16s/it]\n 98%|█████████▊| 5902/6000 [7:13:10<03:22,  2.07s/it]\n 98%|█████████▊| 5903/6000 [7:13:11<03:14,  2.01s/it]\n 98%|█████████▊| 5904/6000 [7:13:13<03:08,  1.96s/it]\n 98%|█████████▊| 5905/6000 [7:13:15<03:03,  1.93s/it]\n 98%|█████████▊| 5906/6000 [7:13:17<02:59,  1.91s/it]\n 98%|█████████▊| 5907/6000 [7:14:04<23:51, 15.39s/it]\n 98%|█████████▊| 5908/6000 [7:14:06<17:21, 11.32s/it]\n 98%|█████████▊| 5909/6000 [7:14:07<12:49,  8.46s/it]\n 98%|█████████▊| 5910/6000 [7:14:09<09:43,  6.48s/it]\n                                                     \n{'loss': 0.0463, 'grad_norm': 0.7070109248161316, 'learning_rate': 6.287554821087782e-09}\n\n 98%|█████████▊| 5910/6000 [7:14:09<09:43,  6.48s/it]\n 99%|█████████▊| 5911/6000 [7:14:11<07:33,  5.10s/it]\n 99%|█████████▊| 5912/6000 [7:14:13<06:03,  4.13s/it]\n 99%|█████████▊| 5913/6000 [7:14:15<04:58,  3.43s/it]\n 99%|█████████▊| 5914/6000 [7:14:17<04:14,  2.96s/it]\n 99%|█████████▊| 5915/6000 [7:14:19<03:45,  2.65s/it]\n 99%|█████████▊| 5916/6000 [7:14:20<03:20,  2.38s/it]\n 99%|█████████▊| 5917/6000 [7:14:22<03:04,  2.23s/it]\n 99%|█████████▊| 5918/6000 [7:14:24<02:53,  2.12s/it]\n 99%|█████████▊| 5919/6000 [7:14:26<02:45,  2.04s/it]\n 99%|█████████▊| 5920/6000 [7:14:28<02:38,  1.99s/it]\n                                                     \n{'loss': 0.0474, 'grad_norm': 1.4420480728149414, 'learning_rate': 4.981819039300284e-09}\n\n 99%|█████████▊| 5920/6000 [7:14:28<02:38,  1.99s/it]\n 99%|█████████▊| 5921/6000 [7:14:30<02:34,  1.95s/it]\n 99%|█████████▊| 5922/6000 [7:14:32<02:30,  1.93s/it]\n 99%|█████████▊| 5923/6000 [7:14:33<02:25,  1.89s/it]\n 99%|█████████▊| 5924/6000 [7:14:35<02:23,  1.88s/it]\n 99%|█████████▉| 5925/6000 [7:14:37<02:21,  1.88s/it]\n 99%|█████████▉| 5926/6000 [7:14:39<02:17,  1.85s/it]\n 99%|█████████▉| 5927/6000 [7:14:41<02:13,  1.83s/it]\n 99%|█████████▉| 5928/6000 [7:14:42<02:11,  1.82s/it]\n 99%|█████████▉| 5929/6000 [7:14:44<02:08,  1.81s/it]\n 99%|█████████▉| 5930/6000 [7:15:29<17:09, 14.70s/it]\n                                                     \n{'loss': 0.0452, 'grad_norm': 0.8617138266563416, 'learning_rate': 3.827818341000655e-09}\n\n 99%|█████████▉| 5930/6000 [7:15:29<17:09, 14.70s/it]\n 99%|█████████▉| 5931/6000 [7:15:31<12:26, 10.82s/it]\n 99%|█████████▉| 5932/6000 [7:15:33<09:12,  8.13s/it]\n 99%|█████████▉| 5933/6000 [7:15:34<06:57,  6.23s/it]\n 99%|█████████▉| 5934/6000 [7:15:36<05:23,  4.90s/it]\n 99%|█████████▉| 5935/6000 [7:15:38<04:17,  3.96s/it]\n 99%|█████████▉| 5936/6000 [7:15:40<03:31,  3.31s/it]\n 99%|█████████▉| 5937/6000 [7:15:42<02:59,  2.85s/it]\n 99%|█████████▉| 5938/6000 [7:15:44<02:40,  2.59s/it]\n 99%|█████████▉| 5939/6000 [7:15:45<02:26,  2.40s/it]\n 99%|█████████▉| 5940/6000 [7:15:47<02:12,  2.21s/it]\n                                                     \n{'loss': 0.0501, 'grad_norm': 0.9562872648239136, 'learning_rate': 2.8255877815946963e-09}\n\n 99%|█████████▉| 5940/6000 [7:15:47<02:12,  2.21s/it]\n 99%|█████████▉| 5941/6000 [7:15:49<02:03,  2.09s/it]\n 99%|█████████▉| 5942/6000 [7:15:51<01:55,  1.99s/it]\n 99%|█████████▉| 5943/6000 [7:15:53<01:50,  1.93s/it]\n 99%|█████████▉| 5944/6000 [7:16:47<16:28, 17.65s/it]\n 99%|█████████▉| 5945/6000 [7:16:49<11:49, 12.91s/it]\n 99%|█████████▉| 5946/6000 [7:16:51<08:37,  9.59s/it]\n 99%|█████████▉| 5947/6000 [7:16:52<06:24,  7.26s/it]\n 99%|█████████▉| 5948/6000 [7:16:54<04:53,  5.64s/it]\n 99%|█████████▉| 5949/6000 [7:16:56<03:49,  4.50s/it]\n 99%|█████████▉| 5950/6000 [7:16:58<03:04,  3.68s/it]\n                                                     \n{'loss': 0.0456, 'grad_norm': 1.1142430305480957, 'learning_rate': 1.9751578061244504e-09}\n\n 99%|█████████▉| 5950/6000 [7:16:58<03:04,  3.68s/it]\n 99%|█████████▉| 5951/6000 [7:17:00<02:32,  3.10s/it]\n 99%|█████████▉| 5952/6000 [7:17:01<02:09,  2.70s/it]\n 99%|█████████▉| 5953/6000 [7:17:03<01:54,  2.44s/it]\n 99%|█████████▉| 5954/6000 [7:17:05<01:44,  2.26s/it]\n 99%|█████████▉| 5955/6000 [7:17:07<01:36,  2.14s/it]\n 99%|█████████▉| 5956/6000 [7:17:09<01:28,  2.02s/it]\n 99%|█████████▉| 5957/6000 [7:17:11<01:24,  1.97s/it]\n 99%|█████████▉| 5958/6000 [7:17:12<01:21,  1.93s/it]\n 99%|█████████▉| 5959/6000 [7:17:14<01:19,  1.94s/it]\n 99%|█████████▉| 5960/6000 [7:17:16<01:16,  1.92s/it]\n                                                     \n{'loss': 0.0435, 'grad_norm': 0.879926323890686, 'learning_rate': 1.2765542483417215e-09}\n\n 99%|█████████▉| 5960/6000 [7:17:16<01:16,  1.92s/it]\n 99%|█████████▉| 5961/6000 [7:18:04<10:10, 15.66s/it]\n 99%|█████████▉| 5962/6000 [7:18:06<07:17, 11.52s/it]\n 99%|█████████▉| 5963/6000 [7:18:08<05:18,  8.61s/it]\n 99%|█████████▉| 5964/6000 [7:18:09<03:55,  6.55s/it]\n 99%|█████████▉| 5965/6000 [7:18:11<02:58,  5.11s/it]\n 99%|█████████▉| 5966/6000 [7:18:13<02:19,  4.11s/it]\n 99%|█████████▉| 5967/6000 [7:18:15<01:52,  3.41s/it]\n 99%|█████████▉| 5968/6000 [7:18:16<01:33,  2.92s/it]\n 99%|█████████▉| 5969/6000 [7:19:05<08:30, 16.46s/it]\n100%|█████████▉| 5970/6000 [7:19:06<06:02, 12.08s/it]\n                                                     \n{'loss': 0.0446, 'grad_norm': 0.8349041938781738, 'learning_rate': 7.297983299259237e-10}\n\n100%|█████████▉| 5970/6000 [7:19:06<06:02, 12.08s/it]\n100%|█████████▉| 5971/6000 [7:19:08<04:21,  9.00s/it]\n100%|█████████▉| 5972/6000 [7:19:10<03:11,  6.83s/it]\n100%|█████████▉| 5973/6000 [7:19:12<02:23,  5.33s/it]\n100%|█████████▉| 5974/6000 [7:19:14<01:50,  4.26s/it]\n100%|█████████▉| 5975/6000 [7:19:15<01:28,  3.53s/it]\n100%|█████████▉| 5976/6000 [7:19:17<01:13,  3.05s/it]\n100%|█████████▉| 5977/6000 [7:19:19<01:01,  2.68s/it]\n100%|█████████▉| 5978/6000 [7:19:21<00:52,  2.40s/it]\n100%|█████████▉| 5979/6000 [7:19:23<00:46,  2.23s/it]\n100%|█████████▉| 5980/6000 [7:19:25<00:42,  2.12s/it]\n                                                     \n{'loss': 0.04, 'grad_norm': 0.7301821112632751, 'learning_rate': 3.349066598362649e-10}\n\n100%|█████████▉| 5980/6000 [7:19:25<00:42,  2.12s/it]\n100%|█████████▉| 5981/6000 [7:19:26<00:38,  2.03s/it]\n100%|█████████▉| 5982/6000 [7:19:28<00:35,  1.95s/it]\n100%|█████████▉| 5983/6000 [7:19:30<00:32,  1.89s/it]\n100%|█████████▉| 5984/6000 [7:19:32<00:29,  1.87s/it]\n100%|█████████▉| 5985/6000 [7:19:34<00:27,  1.84s/it]\n100%|█████████▉| 5986/6000 [7:19:35<00:25,  1.82s/it]\n100%|█████████▉| 5987/6000 [7:19:37<00:23,  1.82s/it]\n100%|█████████▉| 5988/6000 [7:19:39<00:21,  1.80s/it]\n100%|█████████▉| 5989/6000 [7:19:41<00:19,  1.81s/it]\n100%|█████████▉| 5990/6000 [7:20:25<02:25, 14.55s/it]\n                                                     \n{'loss': 0.0469, 'grad_norm': 1.1125032901763916, 'learning_rate': 9.189123380826114e-11}\n\n100%|█████████▉| 5990/6000 [7:20:25<02:25, 14.55s/it]\n100%|█████████▉| 5991/6000 [7:20:27<01:36, 10.74s/it]\n100%|█████████▉| 5992/6000 [7:20:29<01:04,  8.07s/it]\n100%|█████████▉| 5993/6000 [7:20:30<00:43,  6.20s/it]\n100%|█████████▉| 5994/6000 [7:20:32<00:29,  4.89s/it]\n100%|█████████▉| 5995/6000 [7:20:34<00:19,  3.97s/it]\n100%|█████████▉| 5996/6000 [7:20:36<00:13,  3.34s/it]\n100%|█████████▉| 5997/6000 [7:20:38<00:08,  2.89s/it]\n100%|█████████▉| 5998/6000 [7:20:40<00:05,  2.58s/it]\n100%|█████████▉| 5999/6000 [7:20:42<00:02,  2.36s/it]\n100%|██████████| 6000/6000 [7:20:43<00:00,  2.21s/it]\n                                                     \n{'loss': 0.0505, 'grad_norm': 1.1226437091827393, 'learning_rate': 7.594339912486704e-13}\n\n100%|██████████| 6000/6000 [7:20:43<00:00,  2.21s/it]Copying experiment config directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/native/experiment_cfg to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/native/checkpoint-6000/experiment_cfg\nCopying processor directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/native/processor to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/native/checkpoint-6000\nCopying wandb_config.json from /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/native/wandb_config.json to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/native/checkpoint-6000/wandb_config.json\n\n                                                     \n{'train_runtime': 26508.7772, 'train_samples_per_second': 14.486, 'train_steps_per_second': 0.226, 'train_loss': 0.13018880565464497}\n\n100%|██████████| 6000/6000 [7:21:48<00:00,  2.21s/it]\n100%|██████████| 6000/6000 [7:21:48<00:00,  4.42s/it]\n[rank0]:[W1130 08:07:42.510683475 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())\n",
+    "sampling": {
+      "definition": "累计全 rank 已消费样本数 / 训练集总帧数；包含重复抽样，不代表唯一覆盖率。Loss 仅汇总原生 Trainer 已记录点，不与分组 Flow MSE 混算。",
+      "epochs": [
+        {
+          "complete": false,
+          "epoch": 1,
+          "first": 1,
+          "last": 6000,
+          "loss": 0.13018883333333325,
+          "steps": 6000
+        }
+      ],
+      "frames": 583195,
+      "label": "采样等效 Epoch",
+      "progress": 0.6584418590694364
+    },
+    "trainer_loss": {
+      "windows": [
+        {
+          "complete": true,
+          "mean_loss": 0.4841700000000001,
+          "range": "1–1000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.08456199999999998,
+          "range": "1001–2000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.06474500000000001,
+          "range": "2001–3000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.05471599999999999,
+          "range": "3001–4000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.047108999999999984,
+          "range": "4001–5000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.04583099999999998,
+          "range": "5001–6000",
+          "records": 100
+        }
+      ]
+    },
+    "training_parameters": {
+      "sources": [
+        "job.json",
+        "effective_config.yaml"
+      ],
+      "values": {
+        "accept_preflight": "b1k2026__v0__v00__train002__preflight001",
+        "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+        "benchmark": "b1k2026",
+        "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+        "dataloader_num_workers": 0,
+        "decode_only_used_frames": true,
+        "effective_batch": 64,
+        "engineering_only": false,
+        "episode_sampling_rate": 0.1,
+        "finetune": {
+          "dataloader_num_workers": 0,
+          "episode_sampling_rate": 0.1,
+          "global_batch_size": 16,
+          "gradient_accumulation_steps": 4,
+          "learning_rate": 1e-05,
+          "max_steps": 6000,
+          "num_shards_per_epoch": 100000,
+          "save_steps": 2000,
+          "shard_size": 1024,
+          "state_dropout_prob": 0.2,
+          "tune_diffusion_model": true,
+          "tune_llm": false,
+          "tune_projector": true,
+          "tune_visual": false,
+          "warmup_ratio": 0.05,
+          "weight_decay": 1e-05
+        },
+        "formal_training_number": 2,
+        "global_batch_size": 16,
+        "gpus": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "gradient_accumulation_steps": 4,
+        "gradient_checkpointing": true,
+        "initiator": "agent",
+        "learning_rate": 1e-05,
+        "max_steps": 6000,
+        "microbatch": 4,
+        "minimum_free_mib": 44000,
+        "notes": "V0_0 / N1.7：Task40低学习率1e-5重训对照，四A100 Batch64，6000步",
+        "num_shards_per_epoch": 100000,
+        "preflight_only": false,
+        "run_id": "b1k2026__v0__v00__train002",
+        "save_steps": 2000,
+        "seed": 42,
+        "shard_size": 1024,
+        "state_dropout_prob": 0.2,
+        "training": {
+          "bf16": true,
+          "eval_strategy": "no",
+          "fp16": false,
+          "logging_steps": 10,
+          "lr_scheduler_type": "cosine",
+          "max_grad_norm": 1.0,
+          "optim": "adamw_torch_fused",
+          "save_only_model": false,
+          "save_total_limit": 5,
+          "tf32": true,
+          "use_ddp": true
+        },
+        "training.bf16": true,
+        "training.eval_strategy": "no",
+        "training.fp16": false,
+        "training.logging_steps": 10,
+        "training.lr_scheduler_type": "cosine",
+        "training.max_grad_norm": 1.0,
+        "training.optim": "adamw_torch_fused",
+        "training.save_only_model": false,
+        "training.save_total_limit": 5,
+        "training.tf32": true,
+        "training.use_ddp": true,
+        "tune_diffusion_model": true,
+        "tune_llm": false,
+        "tune_projector": true,
+        "tune_visual": false,
+        "version": "V_0_0",
+        "video_backend": "torchcodec",
+        "warmup_ratio": 0.05,
+        "weight_decay": 1e-05
+      }
+    },
+    "validation": [
+      {
+        "action_mae": 0.06387445689589304,
+        "benchmark": "b1k2026",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+        "checkpoint_sha256": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+        "cuda_peak_bytes": 6427708416,
+        "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+        "definition": "Five evenly spaced valid anchors per held-out episode. Mask-weighted flow velocity MSE; integrated normalized action MAE/MSE and native inverse prediction versus raw physical ground truth per joint group. Mixed physical units are never averaged across groups.",
+        "elapsed_seconds": 48.242828730493784,
+        "episodes": 20,
+        "flow_loss": {
+          "base": 0.060555875605593126,
+          "left_arm": 0.01382644882691758,
+          "left_gripper": 0.009749341213610024,
+          "right_arm": 0.020776754772024494,
+          "right_gripper": 0.08234620996750891,
+          "torso": 0.02758397755213082,
+          "total": 0.027231370061635972
+        },
+        "job_id": "20261130-130418-9b7842a9",
+        "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+        "normalized_action_error": {
+          "base": {
+            "count": 4800,
+            "mae": 0.10957666989648715,
+            "mse": 0.04489450690893339
+          },
+          "left_arm": {
+            "count": 11200,
+            "mae": 0.042982972749866476,
+            "mse": 0.003039395438855796
+          },
+          "left_gripper": {
+            "count": 1600,
+            "mae": 0.038772880666074344,
+            "mse": 0.002423393408299766
+          },
+          "right_arm": {
+            "count": 11200,
+            "mae": 0.05114782929921473,
+            "mse": 0.005605995319840142
+          },
+          "right_gripper": {
+            "count": 1600,
+            "mae": 0.17154019109904767,
+            "mse": 0.11014018559189767
+          },
+          "torso": {
+            "count": 6400,
+            "mae": 0.06778845320184701,
+            "mse": 0.02036634176527794
+          },
+          "total": {
+            "count": 36800,
+            "mae": 0.06387445689589304,
+            "mse": 0.01692305226517308
+          }
+        },
+        "passed": true,
+        "physical_action_error": {
+          "base": {
+            "count": 4800,
+            "mae": 0.03398042022884529,
+            "mse": 0.004449578830675871
+          },
+          "left_arm": {
+            "count": 11200,
+            "mae": 0.028660249057701467,
+            "mse": 0.001564210527996881
+          },
+          "left_gripper": {
+            "count": 1600,
+            "mae": 0.0,
+            "mse": 0.0
+          },
+          "right_arm": {
+            "count": 11200,
+            "mae": 0.046697138016985704,
+            "mse": 0.0056187482549227685
+          },
+          "right_gripper": {
+            "count": 1600,
+            "mae": 0.06845136392861605,
+            "mse": 0.08280445466267991
+          },
+          "torso": {
+            "count": 6400,
+            "mae": 0.002715028240526231,
+            "mse": 6.59056018394378e-05
+          }
+        },
+        "protocol": "n17-heldout-five-anchors-v1",
+        "sample_plan": [
+          {
+            "episode": 8180,
+            "frame": 0,
+            "seed": 3816761300
+          },
+          {
+            "episode": 8180,
+            "frame": 826,
+            "seed": 2346342812
+          },
+          {
+            "episode": 8180,
+            "frame": 1653,
+            "seed": 993773642
+          },
+          {
+            "episode": 8180,
+            "frame": 2479,
+            "seed": 2859804085
+          },
+          {
+            "episode": 8180,
+            "frame": 3306,
+            "seed": 2610139181
+          },
+          {
+            "episode": 8181,
+            "frame": 0,
+            "seed": 2138120740
+          },
+          {
+            "episode": 8181,
+            "frame": 850,
+            "seed": 1072198344
+          },
+          {
+            "episode": 8181,
+            "frame": 1700,
+            "seed": 2716691225
+          },
+          {
+            "episode": 8181,
+            "frame": 2550,
+            "seed": 2494133461
+          },
+          {
+            "episode": 8181,
+            "frame": 3401,
+            "seed": 1422812921
+          },
+          {
+            "episode": 8182,
+            "frame": 0,
+            "seed": 1416576998
+          },
+          {
+            "episode": 8182,
+            "frame": 919,
+            "seed": 2138642972
+          },
+          {
+            "episode": 8182,
+            "frame": 1839,
+            "seed": 2078147328
+          },
+          {
+            "episode": 8182,
+            "frame": 2758,
+            "seed": 3225556931
+          },
+          {
+            "episode": 8182,
+            "frame": 3678,
+            "seed": 4211206550
+          },
+          {
+            "episode": 8183,
+            "frame": 0,
+            "seed": 1367905011
+          },
+          {
+            "episode": 8183,
+            "frame": 790,
+            "seed": 1554612260
+          },
+          {
+            "episode": 8183,
+            "frame": 1581,
+            "seed": 242043417
+          },
+          {
+            "episode": 8183,
+            "frame": 2371,
+            "seed": 3530328918
+          },
+          {
+            "episode": 8183,
+            "frame": 3162,
+            "seed": 3134560983
+          },
+          {
+            "episode": 8184,
+            "frame": 0,
+            "seed": 1553734876
+          },
+          {
+            "episode": 8184,
+            "frame": 869,
+            "seed": 423005860
+          },
+          {
+            "episode": 8184,
+            "frame": 1739,
+            "seed": 1602222938
+          },
+          {
+            "episode": 8184,
+            "frame": 2609,
+            "seed": 2870523846
+          },
+          {
+            "episode": 8184,
+            "frame": 3479,
+            "seed": 441417534
+          },
+          {
+            "episode": 8185,
+            "frame": 0,
+            "seed": 3339168770
+          },
+          {
+            "episode": 8185,
+            "frame": 905,
+            "seed": 172101780
+          },
+          {
+            "episode": 8185,
+            "frame": 1811,
+            "seed": 396240239
+          },
+          {
+            "episode": 8185,
+            "frame": 2717,
+            "seed": 971061060
+          },
+          {
+            "episode": 8185,
+            "frame": 3623,
+            "seed": 3252038314
+          },
+          {
+            "episode": 8186,
+            "frame": 0,
+            "seed": 1019053338
+          },
+          {
+            "episode": 8186,
+            "frame": 842,
+            "seed": 2586654439
+          },
+          {
+            "episode": 8186,
+            "frame": 1684,
+            "seed": 2470598060
+          },
+          {
+            "episode": 8186,
+            "frame": 2526,
+            "seed": 2513664264
+          },
+          {
+            "episode": 8186,
+            "frame": 3369,
+            "seed": 564924405
+          },
+          {
+            "episode": 8187,
+            "frame": 0,
+            "seed": 247753051
+          },
+          {
+            "episode": 8187,
+            "frame": 879,
+            "seed": 3880271582
+          },
+          {
+            "episode": 8187,
+            "frame": 1758,
+            "seed": 2654614141
+          },
+          {
+            "episode": 8187,
+            "frame": 2637,
+            "seed": 1484207276
+          },
+          {
+            "episode": 8187,
+            "frame": 3517,
+            "seed": 3423472545
+          },
+          {
+            "episode": 8188,
+            "frame": 0,
+            "seed": 1526040640
+          },
+          {
+            "episode": 8188,
+            "frame": 592,
+            "seed": 4226789670
+          },
+          {
+            "episode": 8188,
+            "frame": 1184,
+            "seed": 3982456457
+          },
+          {
+            "episode": 8188,
+            "frame": 1776,
+            "seed": 1415682959
+          },
+          {
+            "episode": 8188,
+            "frame": 2369,
+            "seed": 2065940637
+          },
+          {
+            "episode": 8189,
+            "frame": 0,
+            "seed": 1282187980
+          },
+          {
+            "episode": 8189,
+            "frame": 840,
+            "seed": 2502390910
+          },
+          {
+            "episode": 8189,
+            "frame": 1681,
+            "seed": 4022912678
+          },
+          {
+            "episode": 8189,
+            "frame": 2522,
+            "seed": 2997451601
+          },
+          {
+            "episode": 8189,
+            "frame": 3363,
+            "seed": 1103056158
+          },
+          {
+            "episode": 8190,
+            "frame": 0,
+            "seed": 727774132
+          },
+          {
+            "episode": 8190,
+            "frame": 807,
+            "seed": 2727315692
+          },
+          {
+            "episode": 8190,
+            "frame": 1615,
+            "seed": 781340811
+          },
+          {
+            "episode": 8190,
+            "frame": 2422,
+            "seed": 161973836
+          },
+          {
+            "episode": 8190,
+            "frame": 3230,
+            "seed": 1802147426
+          },
+          {
+            "episode": 8191,
+            "frame": 0,
+            "seed": 2617743406
+          },
+          {
+            "episode": 8191,
+            "frame": 859,
+            "seed": 2499926811
+          },
+          {
+            "episode": 8191,
+            "frame": 1719,
+            "seed": 3197986306
+          },
+          {
+            "episode": 8191,
+            "frame": 2578,
+            "seed": 3916566834
+          },
+          {
+            "episode": 8191,
+            "frame": 3438,
+            "seed": 428295008
+          },
+          {
+            "episode": 8192,
+            "frame": 0,
+            "seed": 2537658753
+          },
+          {
+            "episode": 8192,
+            "frame": 740,
+            "seed": 149633459
+          },
+          {
+            "episode": 8192,
+            "frame": 1481,
+            "seed": 2258395483
+          },
+          {
+            "episode": 8192,
+            "frame": 2222,
+            "seed": 4053014411
+          },
+          {
+            "episode": 8192,
+            "frame": 2963,
+            "seed": 3139962498
+          },
+          {
+            "episode": 8193,
+            "frame": 0,
+            "seed": 2219948983
+          },
+          {
+            "episode": 8193,
+            "frame": 698,
+            "seed": 1571905119
+          },
+          {
+            "episode": 8193,
+            "frame": 1396,
+            "seed": 3403450005
+          },
+          {
+            "episode": 8193,
+            "frame": 2094,
+            "seed": 1705620974
+          },
+          {
+            "episode": 8193,
+            "frame": 2793,
+            "seed": 3482146122
+          },
+          {
+            "episode": 8194,
+            "frame": 0,
+            "seed": 3116915371
+          },
+          {
+            "episode": 8194,
+            "frame": 801,
+            "seed": 176080539
+          },
+          {
+            "episode": 8194,
+            "frame": 1603,
+            "seed": 1640228538
+          },
+          {
+            "episode": 8194,
+            "frame": 2404,
+            "seed": 1678012067
+          },
+          {
+            "episode": 8194,
+            "frame": 3206,
+            "seed": 1387672596
+          },
+          {
+            "episode": 8195,
+            "frame": 0,
+            "seed": 4127957653
+          },
+          {
+            "episode": 8195,
+            "frame": 634,
+            "seed": 1755816262
+          },
+          {
+            "episode": 8195,
+            "frame": 1268,
+            "seed": 4281736105
+          },
+          {
+            "episode": 8195,
+            "frame": 1902,
+            "seed": 768965042
+          },
+          {
+            "episode": 8195,
+            "frame": 2536,
+            "seed": 836177166
+          },
+          {
+            "episode": 8196,
+            "frame": 0,
+            "seed": 1014870124
+          },
+          {
+            "episode": 8196,
+            "frame": 695,
+            "seed": 2014042499
+          },
+          {
+            "episode": 8196,
+            "frame": 1391,
+            "seed": 328915613
+          },
+          {
+            "episode": 8196,
+            "frame": 2086,
+            "seed": 1544839125
+          },
+          {
+            "episode": 8196,
+            "frame": 2782,
+            "seed": 1823546831
+          },
+          {
+            "episode": 8197,
+            "frame": 0,
+            "seed": 404813930
+          },
+          {
+            "episode": 8197,
+            "frame": 763,
+            "seed": 2713276826
+          },
+          {
+            "episode": 8197,
+            "frame": 1526,
+            "seed": 1408835761
+          },
+          {
+            "episode": 8197,
+            "frame": 2289,
+            "seed": 3827284584
+          },
+          {
+            "episode": 8197,
+            "frame": 3052,
+            "seed": 1721070634
+          },
+          {
+            "episode": 8198,
+            "frame": 0,
+            "seed": 2553225915
+          },
+          {
+            "episode": 8198,
+            "frame": 904,
+            "seed": 3816230154
+          },
+          {
+            "episode": 8198,
+            "frame": 1808,
+            "seed": 2154870999
+          },
+          {
+            "episode": 8198,
+            "frame": 2712,
+            "seed": 1796380701
+          },
+          {
+            "episode": 8198,
+            "frame": 3616,
+            "seed": 1746999710
+          },
+          {
+            "episode": 8199,
+            "frame": 0,
+            "seed": 581346970
+          },
+          {
+            "episode": 8199,
+            "frame": 789,
+            "seed": 1243682132
+          },
+          {
+            "episode": 8199,
+            "frame": 1578,
+            "seed": 2759148296
+          },
+          {
+            "episode": 8199,
+            "frame": 2367,
+            "seed": 3052535931
+          },
+          {
+            "episode": 8199,
+            "frame": 3157,
+            "seed": 18085905
+          }
+        ],
+        "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+        "samples": 100,
+        "seed": 42,
+        "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+        "step": 6000,
+        "training_run": "b1k2026__v0__v00__train002",
+        "validation_loss": 0.027231370061635972,
+        "workbench_job_id": "20261130-130418-9b7842a9"
+      }
+    ],
+    "validation_capabilities": {
+      "anchors_per_episode": 5,
+      "available": true,
+      "episodes": 20,
+      "minimum_free_mib": 20000,
+      "protocol": "n17-heldout-five-anchors-v1",
+      "seed": 42
+    },
+    "validation_jobs": [
+      {
+        "cognitive_q_gradient": null,
+        "completed": 1,
+        "config": {
+          "anchors_per_episode": 5,
+          "benchmark": "b1k2026",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+          "checkpoint_sha256": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+          "episodes": 20,
+          "gpu": 0,
+          "kind": "n17_validation",
+          "notes": "N1.7固定验证集：20 Episode × 5位置，seed42",
+          "protocol": "n17-heldout-five-anchors-v1",
+          "seed": 42,
+          "step": 6000,
+          "training_run": "b1k2026__v0__v00__train002"
+        },
+        "created_at": "2026-11-30 13:04:18",
+        "elapsed_seconds": 100.95286776125431,
+        "id": "20261130-130418-9b7842a9",
+        "kind": "n17_validation",
+        "legacy": false,
+        "loss": 0.027231370061635972,
+        "progress": {
+          "completed": 100,
+          "elapsed_seconds": 48.242828730493784,
+          "state": "complete",
+          "total": 100
+        },
+        "stage": "全部检查完成",
+        "status": "complete",
+        "step": null,
+        "steps": null,
+        "title": "N1.7 · 固定验证 · step6000",
+        "total": 1
+      },
+      {
+        "completed": 0,
+        "config": {
+          "anchors_per_episode": 5,
+          "benchmark": "b1k2026",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+          "checkpoint_sha256": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+          "episodes": 20,
+          "gpu": 0,
+          "kind": "n17_validation",
+          "notes": "N1.7固定验证集：20 Episode × 5位置，seed42",
+          "protocol": "n17-heldout-five-anchors-v1",
+          "seed": 42,
+          "step": 6000,
+          "training_run": "b1k2026__v0__v00__train002"
+        },
+        "created_at": "2026-11-30 12:59:53",
+        "elapsed_seconds": 50.351336523890495,
+        "error": "该阶段未通过，查看指标与日志",
+        "id": "20261130-125953-79f1a613",
+        "kind": "n17_validation",
+        "legacy": false,
+        "returncode": 1,
+        "stage": "N1.7固定验证",
+        "status": "failed",
+        "step": null,
+        "steps": null,
+        "title": "N1.7 · 固定验证 · step6000",
+        "total": 1
+      },
+      {
+        "completed": 0,
+        "config": {
+          "anchors_per_episode": 5,
+          "benchmark": "b1k2026",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+          "checkpoint_sha256": "b3e77396078df5e0ce0c568859664c4491af1184d2b3663b9ee39f73372b9395",
+          "episodes": 20,
+          "gpu": 0,
+          "kind": "n17_validation",
+          "notes": "N1.7固定验证集：20 Episode × 5位置，seed42",
+          "protocol": "n17-heldout-five-anchors-v1",
+          "seed": 42,
+          "step": 6000,
+          "training_run": "b1k2026__v0__v00__train002"
+        },
+        "created_at": "2026-11-30 12:57:51",
+        "elapsed_seconds": 39.118424667045474,
+        "error": "该阶段未通过，查看指标与日志",
+        "id": "20261130-125751-c665a140",
+        "kind": "n17_validation",
+        "legacy": false,
+        "returncode": 1,
+        "stage": "N1.7固定验证",
+        "status": "failed",
+        "step": null,
+        "steps": null,
+        "title": "N1.7 · 固定验证 · step6000",
+        "total": 1
+      }
+    ],
+    "validation_log_tail": "/lib/python3.10/site-packages/transformers/utils/hub.py\", line 479, in cached_files\n    hf_hub_download(\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/huggingface_hub/utils/_validators.py\", line 114, in _inner_fn\n    return fn(*args, **kwargs)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/huggingface_hub/file_download.py\", line 1014, in hf_hub_download\n    return _hf_hub_download_to_cache_dir(\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/huggingface_hub/file_download.py\", line 1121, in _hf_hub_download_to_cache_dir\n    _raise_on_head_call_error(head_call_error, force_download, local_files_only)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/huggingface_hub/file_download.py\", line 1653, in _raise_on_head_call_error\n    raise LocalEntryNotFoundError(\nhuggingface_hub.errors.LocalEntryNotFoundError: Cannot find the requested files in the disk cache and outgoing traffic has been disabled. To enable hf.co look-ups and downloads online, set 'local_files_only' to False.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/usr/lib/python3.10/runpy.py\", line 196, in _run_module_as_main\n    return _run_code(code, main_globals, None,\n  File \"/usr/lib/python3.10/runpy.py\", line 86, in _run_code\n    exec(code, run_globals)\n  File \"/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/4dc81f0070bf3e0e3518feddd32260e576652e2531cc37979e93dd5e98e51f4d/benchmarks/b1k2026/training/validation.py\", line 170, in <module>\n    if __name__ == '__main__': main()\n  File \"/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/4dc81f0070bf3e0e3518feddd32260e576652e2531cc37979e93dd5e98e51f4d/benchmarks/b1k2026/training/validation.py\", line 167, in main\n    run(json.loads(args.spec.read_text()),args.output)\n  File \"/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/4dc81f0070bf3e0e3518feddd32260e576652e2531cc37979e93dd5e98e51f4d/benchmarks/b1k2026/training/validation.py\", line 68, in run\n    policy = Gr00tPolicy(tag,plan['checkpoint'],device='cuda:0')\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/policy/gr00t_policy.py\", line 100, in __init__\n    model = AutoModel.from_pretrained(model_dir)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/models/auto/auto_factory.py\", line 604, in from_pretrained\n    return model_class.from_pretrained(\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/modeling_utils.py\", line 277, in _wrapper\n    return func(*args, **kwargs)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/modeling_utils.py\", line 4971, in from_pretrained\n    model = cls(config, *model_args, **model_kwargs)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/gr00t_n1d7/gr00t_n1d7.py\", line 530, in __init__\n    self.backbone = backbone_cls(\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/qwen3_backbone.py\", line 80, in __init__\n    self.model = Qwen3VLForConditionalGeneration.from_pretrained(\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/modeling_utils.py\", line 277, in _wrapper\n    return func(*args, **kwargs)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/modeling_utils.py\", line 4843, in from_pretrained\n    config, model_kwargs = cls.config_class.from_pretrained(\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/configuration_utils.py\", line 622, in from_pretrained\n    config_dict, kwargs = cls.get_config_dict(pretrained_model_name_or_path, **kwargs)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/configuration_utils.py\", line 662, in get_config_dict\n    config_dict, kwargs = cls._get_config_dict(pretrained_model_name_or_path, **kwargs)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/configuration_utils.py\", line 721, in _get_config_dict\n    resolved_config_file = cached_file(\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/utils/hub.py\", line 322, in cached_file\n    file = cached_files(path_or_repo_id=path_or_repo_id, filenames=[filename], **kwargs)\n  File \"/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/utils/hub.py\", line 553, in cached_files\n    raise OSError(\nOSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.\nCheck your internet connection or see how to run the library in offline mode at 'https://huggingface.co/docs/transformers/installation#offline-mode'.\n\n20261130-130418-9b7842a9 · complete\n\nN1.7固定验证\n[groot/hf] local path: /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n[groot/hf] local path: /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\nFlash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLForConditionalGeneration is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained(\"openai/whisper-tiny\", attn_implementation=\"flash_attention_2\", dtype=torch.float16)`\nFlash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained(\"openai/whisper-tiny\", attn_implementation=\"flash_attention_2\", dtype=torch.float16)`\nFlash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLVisionModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained(\"openai/whisper-tiny\", attn_implementation=\"flash_attention_2\", dtype=torch.float16)`\nFlash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLTextModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained(\"openai/whisper-tiny\", attn_implementation=\"flash_attention_2\", dtype=torch.float16)`\n[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:255: FutureWarning: Accessing config attribute `compute_dtype` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'compute_dtype' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.compute_dtype'.\n  embedding_dim=self.inner_dim, compute_dtype=self.compute_dtype\n/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:286: FutureWarning: Accessing config attribute `output_dim` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'output_dim' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.output_dim'.\n  self.proj_out_2 = nn.Linear(self.inner_dim, self.output_dim)\nTotal number of DiT parameters:  1091722240\nTotal number of SelfAttentionTransformer parameters:  201433088\n[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n\nLoading checkpoint shards:   0%|          | 0/3 [00:00<?, ?it/s]\nLoading checkpoint shards: 100%|██████████| 3/3 [00:00<00:00, 31.75it/s]\n[groot/hf] local path: /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n{\"step\": 1, \"steps\": 100, \"episode\": 8180, \"loss\": 0.02102505642434825}\n{\"step\": 2, \"steps\": 100, \"episode\": 8180, \"loss\": 0.019706893226374752}\n{\"step\": 3, \"steps\": 100, \"episode\": 8180, \"loss\": 0.016533609965573185}\n{\"step\": 4, \"steps\": 100, \"episode\": 8180, \"loss\": 0.015334318675424742}\n{\"step\": 5, \"steps\": 100, \"episode\": 8180, \"loss\": 0.015484275377315023}\n{\"step\": 6, \"steps\": 100, \"episode\": 8181, \"loss\": 0.027539224188396896}\n{\"step\": 7, \"steps\": 100, \"episode\": 8181, \"loss\": 0.026234567443036146}\n{\"step\": 8, \"steps\": 100, \"episode\": 8181, \"loss\": 0.024957862156240837}\n{\"step\": 9, \"steps\": 100, \"episode\": 8181, \"loss\": 0.023477450589050992}\n{\"step\": 10, \"steps\": 100, \"episode\": 8181, \"loss\": 0.022139669695626134}\n{\"step\": 11, \"steps\": 100, \"episode\": 8182, \"loss\": 0.021282282801484875}\n{\"step\": 12, \"steps\": 100, \"episode\": 8182, \"loss\": 0.026275102696988895}\n{\"step\": 13, \"steps\": 100, \"episode\": 8182, \"loss\": 0.024944338810483746}\n{\"step\": 14, \"steps\": 100, \"episode\": 8182, \"loss\": 0.024208330312130613}\n{\"step\": 15, \"steps\": 100, \"episode\": 8182, \"loss\": 0.02327879952347797}\n{\"step\": 16, \"steps\": 100, \"episode\": 8183, \"loss\": 0.022510924012116764}\n{\"step\": 17, \"steps\": 100, \"episode\": 8183, \"loss\": 0.022729179362201934}\n{\"step\": 18, \"steps\": 100, \"episode\": 8183, \"loss\": 0.023443287337459803}\n{\"step\": 19, \"steps\": 100, \"episode\": 8183, \"loss\": 0.023128429252986776}\n{\"step\": 20, \"steps\": 100, \"episode\": 8183, \"loss\": 0.022945128640402917}\n{\"step\": 21, \"steps\": 100, \"episode\": 8184, \"loss\": 0.02259415110445911}\n{\"step\": 22, \"steps\": 100, \"episode\": 8184, \"loss\": 0.02326146044985579}\n{\"step\": 23, \"steps\": 100, \"episode\": 8184, \"loss\": 0.022918742466964435}\n{\"step\": 24, \"steps\": 100, \"episode\": 8184, \"loss\": 0.024294223744368206}\n{\"step\": 25, \"steps\": 100, \"episode\": 8184, \"loss\": 0.023686677994935408}\n{\"step\": 26, \"steps\": 100, \"episode\": 8185, \"loss\": 0.023156809617444426}\n{\"step\": 27, \"steps\": 100, \"episode\": 8185, \"loss\": 0.022638428590339932}\n{\"step\": 28, \"steps\": 100, \"episode\": 8185, \"loss\": 0.022469932595210046}\n{\"step\": 29, \"steps\": 100, \"episode\": 8185, \"loss\": 0.022475452772502243}\n{\"step\": 30, \"steps\": 100, \"episode\": 8185, \"loss\": 0.022010460387969364}\n{\"step\": 31, \"steps\": 100, \"episode\": 8186, \"loss\": 0.022739244481290038}\n{\"step\": 32, \"steps\": 100, \"episode\": 8186, \"loss\": 0.022336042911300192}\n{\"step\": 33, \"steps\": 100, \"episode\": 8186, \"loss\": 0.02301137828622725}\n{\"step\": 34, \"steps\": 100, \"episode\": 8186, \"loss\": 0.022645895819529853}\n{\"step\": 35, \"steps\": 100, \"episode\": 8186, \"loss\": 0.022653531287767873}\n{\"step\": 36, \"steps\": 100, \"episode\": 8187, \"loss\": 0.022378588356257636}\n{\"step\": 37, \"steps\": 100, \"episode\": 8187, \"loss\": 0.021971252353995444}\n{\"step\": 38, \"steps\": 100, \"episode\": 8187, \"loss\": 0.0220218673177933}\n{\"step\": 39, \"steps\": 100, \"episode\": 8187, \"loss\": 0.021963295995059487}\n{\"step\": 40, \"steps\": 100, \"episode\": 8187, \"loss\": 0.021661786070984342}\n{\"step\": 41, \"steps\": 100, \"episode\": 8188, \"loss\": 0.02216765614797303}\n{\"step\": 42, \"steps\": 100, \"episode\": 8188, \"loss\": 0.02241213608911072}\n{\"step\": 43, \"steps\": 100, \"episode\": 8188, \"loss\": 0.022570010609887125}\n{\"step\": 44, \"steps\": 100, \"episode\": 8188, \"loss\": 0.02256858058774424}\n{\"step\": 45, \"steps\": 100, \"episode\": 8188, \"loss\": 0.022333027703174645}\n{\"step\": 46, \"steps\": 100, \"episode\": 8189, \"loss\": 0.022137067874009757}\n{\"step\": 47, \"steps\": 100, \"episode\": 8189, \"loss\": 0.02198130183204471}\n{\"step\": 48, \"steps\": 100, \"episode\": 8189, \"loss\": 0.0226296987519532}\n{\"step\": 49, \"steps\": 100, \"episode\": 8189, \"loss\": 0.022676159069933716}\n{\"step\": 50, \"steps\": 100, \"episode\": 8189, \"loss\": 0.022438787999360457}\n{\"step\": 51, \"steps\": 100, \"episode\": 8190, \"loss\": 0.022611334297459856}\n{\"step\": 52, \"steps\": 100, \"episode\": 8190, \"loss\": 0.022453765606003064}\n{\"step\": 53, \"steps\": 100, \"episode\": 8190, \"loss\": 0.02231419409172177}\n{\"step\": 54, \"steps\": 100, \"episode\": 8190, \"loss\": 0.02213476931799245}\n{\"step\": 55, \"steps\": 100, \"episode\": 8190, \"loss\": 0.022029004996944324}\n{\"step\": 56, \"steps\": 100, \"episode\": 8191, \"loss\": 0.021971915935322366}\n{\"step\": 57, \"steps\": 100, \"episode\": 8191, \"loss\": 0.022432387761720532}\n{\"step\": 58, \"steps\": 100, \"episode\": 8191, \"loss\": 0.023170407677161463}\n{\"step\": 59, \"steps\": 100, \"episode\": 8191, \"loss\": 0.02460766552385374}\n{\"step\": 60, \"steps\": 100, \"episode\": 8191, \"loss\": 0.02436221019513365}\n{\"step\": 61, \"steps\": 100, \"episode\": 8192, \"loss\": 0.024251937250197145}\n{\"step\": 62, \"steps\": 100, \"episode\": 8192, \"loss\": 0.02430528542353428}\n{\"step\": 63, \"steps\": 100, \"episode\": 8192, \"loss\": 0.02415417442246089}\n{\"step\": 64, \"steps\": 100, \"episode\": 8192, \"loss\": 0.024332136259940657}\n{\"step\": 65, \"steps\": 100, \"episode\": 8192, \"loss\": 0.024145424306193323}\n{\"step\": 66, \"steps\": 100, \"episode\": 8193, \"loss\": 0.024045304838219494}\n{\"step\": 67, \"steps\": 100, \"episode\": 8193, \"loss\": 0.023825220613801424}\n{\"step\": 68, \"steps\": 100, \"episode\": 8193, \"loss\": 0.023664857306138938}\n{\"step\": 69, \"steps\": 100, \"episode\": 8193, \"loss\": 0.024307671063488658}\n{\"step\": 70, \"steps\": 100, \"episode\": 8193, \"loss\": 0.024187922255593058}\n{\"step\": 71, \"steps\": 100, \"episode\": 8194, \"loss\": 0.02658778315881097}\n{\"step\": 72, \"steps\": 100, \"episode\": 8194, \"loss\": 0.026340942667878193}\n{\"step\": 73, \"steps\": 100, \"episode\": 8194, \"loss\": 0.026223991157186394}\n{\"step\": 74, \"steps\": 100, \"episode\": 8194, \"loss\": 0.025996314757859244}\n{\"step\": 75, \"steps\": 100, \"episode\": 8194, \"loss\": 0.026003419903741366}\n{\"step\": 76, \"steps\": 100, \"episode\": 8195, \"loss\": 0.02608349837482112}\n{\"step\": 77, \"steps\": 100, \"episode\": 8195, \"loss\": 0.025850574010041795}\n{\"step\": 78, \"steps\": 100, \"episode\": 8195, \"loss\": 0.026140248355193015}\n{\"step\": 79, \"steps\": 100, \"episode\": 8195, \"loss\": 0.026063611063579312}\n{\"step\": 80, \"steps\": 100, \"episode\": 8195, \"loss\": 0.0258545716414633}\n{\"step\": 81, \"steps\": 100, \"episode\": 8196, \"loss\": 0.025781692474104678}\n{\"step\": 82, \"steps\": 100, \"episode\": 8196, \"loss\": 0.025604495701645743}\n{\"step\": 83, \"steps\": 100, \"episode\": 8196, \"loss\": 0.02538947227146065}\n{\"step\": 84, \"steps\": 100, \"episode\": 8196, \"loss\": 0.026056735928692926}\n{\"step\": 85, \"steps\": 100, \"episode\": 8196, \"loss\": 0.02586150726546412}\n{\"step\": 86, \"steps\": 100, \"episode\": 8197, \"loss\": 0.025649416924306428}\n{\"step\": 87, \"steps\": 100, \"episode\": 8197, \"loss\": 0.025537928206094917}\n{\"step\": 88, \"steps\": 100, \"episode\": 8197, \"loss\": 0.025355035792520866}\n{\"step\": 89, \"steps\": 100, \"episode\": 8197, \"loss\": 0.025739748425814484}\n{\"step\": 90, \"steps\": 100, \"episode\": 8197, \"loss\": 0.025669120064968073}\n{\"step\": 91, \"steps\": 100, \"episode\": 8198, \"loss\": 0.02552651801550155}\n{\"step\": 92, \"steps\": 100, \"episode\": 8198, \"loss\": 0.02561073727018441}\n{\"step\": 93, \"steps\": 100, \"episode\": 8198, \"loss\": 0.02689894918890521}\n{\"step\": 94, \"steps\": 100, \"episode\": 8198, \"loss\": 0.027044344600376215}\n{\"step\": 95, \"steps\": 100, \"episode\": 8198, \"loss\": 0.027566727054746526}\n{\"step\": 96, \"steps\": 100, \"episode\": 8199, \"loss\": 0.027497042868070413}\n{\"step\": 97, \"steps\": 100, \"episode\": 8199, \"loss\": 0.027505452919572737}\n{\"step\": 98, \"steps\": 100, \"episode\": 8199, \"loss\": 0.027435492727485713}\n{\"step\": 99, \"steps\": 100, \"episode\": 8199, \"loss\": 0.0274071311435}\n{\"step\": 100, \"steps\": 100, \"episode\": 8199, \"loss\": 0.027231370061635972}\n"
+  },
+  "job": {
+    "arm": "baseline",
+    "benchmark": "b1k2026",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_checkpoint": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "category": "formal_training",
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint",
+    "checkpoint_interval": 2000,
+    "delete_requires_preview": true,
+    "display_version": "V0_0",
+    "formal_training_number": 2,
+    "gpu_index": null,
+    "gpus": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "id": "b1k2026__v0__v00__train002",
+    "initiator": "agent",
+    "max_steps": 6000,
+    "method_family": "V0",
+    "notes": "V0_0 / N1.7：Task40低学习率1e-5重训对照，四A100 Batch64，6000步",
+    "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "global_decisions": 64,
+      "learning_rate": 1e-05
+    },
+    "pid": 3745128,
+    "queue": null,
+    "run": "b1k2026__v0__v00__train002",
+    "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5",
+    "source_digest": "1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5",
+    "state": "complete",
+    "status": "complete",
+    "step": 6000,
+    "stop_after_step": null,
+    "stop_boundary": "checkpoint",
+    "stop_step_editable": true,
+    "tasks": [
+      40
+    ],
+    "validation_revision": "c7856b914701acca5f1af10e7bd16d0ce558a47dfd6cb9ca179c3b8b3ff034cb",
+    "version": "V_0_0",
+    "worker_alive": false
+  },
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {
+      "unrecorded": {
+        "mean_loss": null,
+        "records": 6000
+      }
+    },
+    "fields": {
+      "cuda_peak_bytes": {
+        "finite": 6000,
+        "maximum": 42353433600,
+        "mean": 42352795983.78667,
+        "minimum": 38527736320,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.bias": {
+        "finite": 6000,
+        "maximum": 0.005343477241694927,
+        "mean": 0.00221037277955232,
+        "minimum": 0.0004393942072056234,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": {
+        "finite": 6000,
+        "maximum": 0.044674020260572433,
+        "mean": 0.02197154063739193,
+        "minimum": 0.00597925391048193,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_2.bias": {
+        "finite": 6000,
+        "maximum": 0.013148347847163677,
+        "mean": 0.007318909324744406,
+        "minimum": 0.00142458186019212,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_2.weight": {
+        "finite": 6000,
+        "maximum": 0.0770580843091011,
+        "mean": 0.03917941914778203,
+        "minimum": 0.009214673191308975,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "lr": {
+        "finite": 6000,
+        "maximum": 1e-05,
+        "mean": 5.000000000000005e-06,
+        "minimum": 0.0,
+        "missing_or_nonfinite": 0,
+        "zero": 1
+      },
+      "samples_per_second": {
+        "finite": 6000,
+        "maximum": 53.689111084273705,
+        "mean": 36.69067501150567,
+        "minimum": 0.9828652203174456,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "step_seconds": {
+        "finite": 6000,
+        "maximum": 65.00214385986328,
+        "mean": 4.410043288667997,
+        "minimum": 1.1917760372161865,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      }
+    },
+    "finite_loss": 0,
+    "first_step": 1,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": 6000,
+    "loss_first100": null,
+    "loss_last100": null,
+    "loss_min": null,
+    "nonincreasing_transitions": 0,
+    "records": 6000,
+    "unique_steps": 6000
+  }
+}

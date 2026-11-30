@@ -30,7 +30,7 @@
     }
   ],
   "device": "a100",
-  "event": "368411aa722cc1a138b0-f6194e10a046",
+  "event": "571976d993d22816a9f7-67090eb423df",
   "initial_weights": {
     "initialization": "independent generic base; optimizer/scheduler reset",
     "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
@@ -82,7 +82,7 @@
     "tasks": [
       40
     ],
-    "validation_revision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "validation_revision": "c7856b914701acca5f1af10e7bd16d0ce558a47dfd6cb9ca179c3b8b3ff034cb",
     "version": "V_0_0",
     "worker_alive": false
   },
