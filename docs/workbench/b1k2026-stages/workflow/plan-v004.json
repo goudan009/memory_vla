@@ -1,0 +1,18 @@
+{
+  "version": "v004",
+  "created_at": "2026-11-30",
+  "goal": "执行13-ready-for-local-run的真实本地验收，保留独立资源与物理认证门禁",
+  "reason": "接续7260628，新增正式阶段接线与重建诊断必须实测；保留其他会话未提交改动及旧冻结快照",
+  "budget": {"formal_training_steps": 0, "engineering_optimizer_steps": 4, "pause_after_steps": 2, "raw_replay_actions": 3322, "diagnostic_episodes": "仅认证通过且参数获批准后，单阶段/连续/独立各一次"},
+  "mainline": ["inventory", "target_audit", "training", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "同步与资源核对", "after": [], "parallel": [], "acceptance": "锁内fetch核对main；读取实际services/jobs/source；保留共享目录未提交改动"},
+    {"id": "regression", "title": "阶段与共用回归", "after": ["inventory"], "parallel": ["target_audit", "replay"], "acceptance": "Python阶段/native/2026回归、Node及浏览器实际运行，失败定位留证"},
+    {"id": "target_audit", "title": "跨设备审计与catalog", "after": ["inventory"], "parallel": ["replay", "regression"], "acceptance": "固定清单资源传输；A100原生sampling/device_audit；受控回传与两端catalog；新源码独立部署"},
+    {"id": "training", "title": "末技能真实GPU预检", "after": ["target_audit", "regression"], "parallel": ["replay"], "acceptance": "现有API分配身份；4步暂停2严格恢复、最终checkpoint held-out验证；正式同配方仅preview"},
+    {"id": "replay", "title": "8180原动作重建与校准", "after": ["inventory"], "parallel": ["target_audit", "training", "regression"], "acceptance": "原BenchmarkManager预检提交完整3322原动作，检查真实语义轨迹和首偏差；不猜物理容差"},
+    {"id": "certification", "title": "真实快照物理认证", "after": ["replay"], "parallel": ["training"], "acceptance": "仅测量且获批准的校准参数执行恢复/余段认证，通过原stage_bundle发布"},
+    {"id": "diagnostic", "title": "8765诊断与视频验收", "after": ["certification", "regression"], "parallel": [], "acceptance": "安全部署；真实认证阶段单环境三种组合，录像、物理指标、暂停与冻结剩余续跑"},
+    {"id": "report", "title": "实际结果交付", "after": ["training", "diagnostic", "replay", "regression"], "parallel": [], "acceptance": "真实计数/作业/错误与外部前置写报告及progress，明确PARTIAL或COMPLETE，任务文件锁内提交main"}
+  ]
+}
