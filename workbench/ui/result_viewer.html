@@ -759,7 +759,6 @@
 
     /* One form, one submission, with the same configuration overview as training. */
     #page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(210px,240px)!important;grid-template-areas:"head head" "eval review" "foot foot";gap:12px 18px;align-items:start;max-width:none;margin:0;padding:18px 24px 20px;background:#fff;border:1px solid #e1e6ee;border-radius:9px;box-sizing:border-box}
-    #page-launch #launch-create[data-wizard=true][data-service-mode=new]{grid-template-areas:"head head" "model review" "eval review" "foot foot"}
     #page-launch #launch-wizard-header{grid-area:head;min-width:0;padding:0 0 4px;border:0;background:none}
     #page-launch .launch-wizard-heading h2{font-size:23px;line-height:1.3;font-weight:650;margin:0 0 12px}
     #page-launch #launch-service-mode{display:flex;gap:16px;padding:0;flex-wrap:wrap;color:#586b83;font-size:12px}
@@ -776,7 +775,6 @@
     #page-launch #launch-create[data-wizard=true] #inference-form>.inline-heading{justify-content:flex-end}
     #page-launch #launch-create[data-wizard=true] #launch-checkpoint-summary{display:none!important}
     #page-launch #launch-create[data-wizard=true] #launch-policy-summary{margin:0}
-    #page-launch #launch-create[data-wizard=true][data-service-mode=reuse]:has(#model-config:not([hidden])){grid-template-areas:"head head" "model review" "eval review" "foot foot"}
     #page-launch #launch-create[data-wizard=true] #inference-form>.inline-actions,#page-launch #launch-create[data-wizard=true] #inference-form>.launch-preview,#page-launch #launch-create[data-wizard=true] #launch-form>.launch-preview,#page-launch #launch-create[data-wizard=true] #launch-form>.launch-actions,#page-launch #launch-create[data-wizard=true] #launch-ready-state,#page-launch #launch-create[data-wizard=true] #inference-native-parameters,#page-launch #launch-create[data-wizard=true] #inference-task40-setting,#page-launch #launch-create[data-wizard=true] #inference-task40-hint{display:none!important}
     #page-launch #launch-create[data-wizard=true][data-service-mode=new] #launch-policy-connection,#page-launch #launch-create[data-wizard=true][data-native=true] #launch-task-label{display:none!important}
     #page-launch #launch-create[data-wizard=true] #launch-second-service-prepare{display:none!important}
@@ -810,7 +808,7 @@
     #page-launch #launch-unified-submit:active{background:#285fc6;color:#fff}
     #page-launch #launch-wizard-footer[hidden],#page-launch #launch-wizard-header[hidden],#page-launch #launch-wizard-review[hidden],#page-launch #launch-service-mode[hidden]{display:none!important}
     @media(max-width:1150px){#page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(164px,190px)!important;padding:16px;gap:12px 14px}}
-    @media(max-width:760px){#page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"head" "eval" "review" "foot"}#page-launch #launch-create[data-wizard=true][data-service-mode=new]{grid-template-areas:"head" "model" "eval" "review" "foot"}#page-launch #launch-wizard-review{position:static}}
+    @media(max-width:760px){#page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"head" "eval" "review" "foot"}#page-launch #launch-wizard-review{position:static}}
     /* Compact, distinct policy and evaluation sections; never reveal disabled legacy controls. */
     #page-launch #launch-create[data-wizard=true] [hidden]{display:none!important}
     #page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-areas:"head head" "model review" "eval review" "foot foot";gap:14px 18px;align-items:start}
@@ -821,8 +819,10 @@
     #page-launch #launch-create[data-wizard=true] #eval-config-title:before{content:"02";margin-right:8px}
     #page-launch #launch-create[data-wizard=true] #eval-config-title{font-size:15px}
     #page-launch #launch-create[data-wizard=true] #inference-panel>summary,#page-launch #launch-create[data-wizard=true] #launch-policy-connection>h3,#page-launch #launch-create[data-wizard=true] #launch-new>.form-block:first-child>h3,#page-launch #launch-create[data-wizard=true] #inference-checkpoint-note,#page-launch #launch-create[data-wizard=true] #launch-checkpoint-note,#page-launch #launch-create[data-wizard=true] #launch-device-hint{display:none!important}
-    #page-launch #launch-create[data-wizard=true][data-native=true] #launch-device-field{display:none!important}
+    #page-launch #launch-create[data-wizard=true][data-native=true] :is(#launch-device-field,#launch-kind){display:none!important}
     #page-launch #launch-create[data-wizard=true] #inference-form>.inline-heading{position:static;margin:0 0 2px}
+    #page-launch #launch-create[data-wizard=true] #inference-version:disabled,#page-launch #launch-create[data-wizard=true] label:has(#inference-native-language:disabled){opacity:.85}
+    #page-launch #launch-create[data-wizard=true] #inference-form label:has(#inference-native-language:disabled){display:none!important}
     #page-launch #launch-create[data-wizard=true] #inference-form>.inline-heading button{font-size:11px;padding:3px 8px}
     #page-launch #launch-create[data-wizard=true] .launch-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:4px 0 8px}
     #page-launch #launch-create[data-wizard=true] .launch-fields .wide{grid-column:1/-1}
@@ -831,16 +831,20 @@
     #page-launch #launch-create[data-wizard=true] .launch-fields small{font-size:11px;line-height:1.4}
     #page-launch #launch-create[data-wizard=true] #launch-mode-hint{margin:0;padding:0;border:0;background:none;font-size:11px}
     #page-launch #launch-create[data-wizard=true] #launch-wizard-review{padding:14px}
-    #page-launch #launch-start-status{margin-top:18px;padding-top:12px;border-top:1px solid #dce3ed}
+    #page-launch #launch-start-status{margin-top:18px;padding:0;border:0}
     #page-launch .launch-status-heading{display:flex;justify-content:space-between;gap:6px;align-items:baseline;font-size:12px}
     #page-launch #launch-start-phase{font-size:11px;color:#456a99}
     #page-launch #launch-start-message{font-size:11px;margin:6px 0;line-height:1.6;overflow-wrap:anywhere;color:#586b83}
     #page-launch #launch-start-status[data-phase=unavailable] #launch-start-phase,#page-launch #launch-start-status[data-phase=failed] #launch-start-phase,#page-launch #launch-start-status[data-phase=unknown] #launch-start-phase{color:#a34e43}
     #page-launch #launch-api-recheck{font-size:11px;padding:5px 8px}
+    #page-launch .launch-run-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;margin:0 0 14px;color:#738195}
+    #page-launch .launch-run-status strong{color:#456a99;font-weight:600;margin-right:12px}
     #page-launch .launch-status-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 18px}
     #page-launch .launch-status-flow>div{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:#738195}
     #page-launch .launch-status-flow>div span{flex:none;width:22px;height:22px;display:grid;place-items:center;border:1px solid #dce3ed;border-radius:50%;font-size:11px}
     #page-launch .launch-status-flow>div[data-phase=current]{color:#345a89;font-weight:600}
+    #page-launch .launch-status-flow>div[data-phase=failed]{color:#a34e43;font-weight:600}
+    #page-launch .launch-status-flow>div[data-phase=failed] span{color:#a34e43;border-color:#c9a69f}
     #page-launch .launch-status-flow>div[data-phase=current] span,#page-launch .launch-status-flow>div[data-phase=done] span{background:#eaf0f9;color:#345a89;border-color:#b9cbe3}
     @media(max-width:760px){#page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-areas:"head" "model" "eval" "review" "foot"}}
     @media(max-width:500px){#page-launch #launch-create[data-wizard=true] .launch-fields,#page-launch .launch-status-flow{grid-template-columns:repeat(2,minmax(0,1fr))}#page-launch #launch-create[data-wizard=true] .launch-fields{gap:8px}}
@@ -1283,11 +1287,11 @@
     if(enabled&&connection.parentNode!==slot)slot.appendChild(connection);
     if(!enabled&&connection.parentNode===slot)home.after(connection);
     $('inference-panel').hidden=enabled&&launchWizardMode!=='new'&&!inferenceTargetSecond;
-    if(!enabled)return;
+    if(!enabled){panel._lastServiceMode=null;return;}
     $('launch-service-mode').querySelectorAll('input').forEach(input=>input.checked=input.value===launchWizardMode);
     $('model-config').hidden=false;
     connection.hidden=launchWizardMode==='new';
-    if(launchWizardMode==='new'&&panel._lastServiceMode!=='new')$('inference-panel').open=true;
+    if(launchWizardMode==='new'&&!$('inference-panel').open)$('inference-panel').open=true;
     panel._lastServiceMode=launchWizardMode;
     const p=policyAt($('launch-host').value,$('launch-port').value),known=inferenceOptions?.checkpoints?.find(c=>c.path===$('inference-checkpoint').value);
     const val=id=>$(id)?.value,option=id=>$(id)?.selectedOptions?.[0]?.textContent||'—';
@@ -1307,7 +1311,9 @@
     $('launch-unified-submit').textContent=pipelineBusy?'正在提交…':'启动推理评估';
   }
   $('launch-service-mode').onchange=event=>{
+    if(pipelineBusy||unifiedStatus.phase==='unknown'){updateLaunchWizard();return;}
     launchWizardMode=event.target.value;embeddedPreviewKey=null;$('launch-plan').hidden=true;$('launch-unified-message').textContent='';
+    if(unifiedStatus.phase==='failed')unifiedStatus={phase:'idle',message:''};
     if(launchWizardMode==='new'){clearUnifiedPolicy();$('inference-task40').checked=false;$('inference-panel').open=true;void loadInferenceOptions();}
     else {launchServiceChoice=null;renderLaunchServices(serviceSnapshot);}
     updatePolicySummary();updateLaunchAvailability();updateLaunchWizard();
@@ -1350,6 +1356,7 @@
         if(unifiedStatus.phase==='unknown'&&pipelineDraft?.id){
           const job=data.jobs.find(j=>j.id===pipelineDraft.id);
           if(job){unifiedStatus={phase:'accepted',message:'已找到提交记录'};launchSelectedKey='pipeline:'+job.id;selectLaunchView('overview');renderUnifiedLaunch();return true;}
+          unifiedStatus.message='后端暂未找到本次提交编号。请核对服务状态，勿创建重复任务。';
         }
         if(unifiedStatus.phase==='unavailable'||unifiedStatus.phase==='checking')unifiedStatus={phase:'idle',message:''};
         return true;
@@ -1399,7 +1406,8 @@
     pipelineBusy=true;let sent=false;let request=null;
     unifiedStatus={phase:'checking',message:'检查后端启动接口…'};updateLaunchWizard();
     try{
-      if(!await checkPipelineCapability(true))return;
+      const scope=window.benchmarkWorkbench?.current();
+      if(!await checkPipelineCapability(true)||!wizardEnabled()||scope!==window.benchmarkWorkbench?.current())return;
       request=collectUnifiedRequest();
       unifiedStatus={phase:'submitting',message:'正在提交推理与评估配置…'};updateLaunchWizard();
       sent=true;
@@ -1907,8 +1915,8 @@
     const j=row.j,request=j.request||{},e=request.evaluation||{},i=request.inference||{},service=services.find(r=>r.j.host===e.policy_host&&Number(r.j.port)===Number(e.policy_port)&&(!j.service?.pid||r.j.pid===j.service.pid));
     const state=j.state==='failed'?'未启动评估':j.state==='interrupted'?'待核对':j.state==='submitted'?'评估已提交':j.message||'等待配置检查';
     const phase=j.state==='submitted'?'已提交':j.state==='failed'||j.state==='interrupted'?'未确认':j.state==='initializing'?'提交中':'等待推理';
-    const steps=[['检查配置',['starting']],['加载推理',['loading']],['提交评估',['initializing']],['启动完成',['submitted']]],idx=steps.findIndex(x=>x[1].includes(j.state));
-    const stepHTML='<div class="launch-status-flow" aria-label="启动状态">'+steps.map(([label],n)=>'<div data-phase="'+(idx>n?'done':idx===n?'current':'pending')+'"><span>'+String(n+1)+'</span>'+label+'</div>').join('')+'</div>';
+    const steps=[['检查配置',['starting']],['加载推理',['loading']],['提交评估',['initializing']],['启动完成',['submitted']]],failed=['failed','interrupted'].includes(j.state),idx=steps.findIndex(x=>x[1].includes(failed?j.stage||'starting':j.state));
+    const stepHTML='<div class="launch-status-flow" aria-label="启动状态">'+steps.map(([label],n)=>'<div data-phase="'+(idx>n?'done':idx===n?(failed?'failed':'current'):'pending')+'"><span>'+String(n+1)+'</span>'+label+'</div>').join('')+'</div>';
     const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.family+' / '+row.path.version+' / '+row.path.train+' / '+row.path.step)+'</div><h2>推理评估</h2></div>'+statusBadge(j.state)+'</div><div class="launch-detail-body">'+stepHTML+'<section class="launch-chain"><div class="launch-chain-module"><h3>推理服务</h3><div class="launch-chain-line"><div><strong>'+esc(service?launchDeviceLabel(service.j._device)+' · GPU '+service.j.gpu_index:request.inference?launchDeviceLabel(request.inference_device)+' · GPU '+i.gpu_index:'复用已有服务')+'</strong><small>'+esc(e.policy_host+':'+e.policy_port)+'</small></div>'+(service?statusBadge(service.j.state):'')+'</div>'+(service?'<button type="button" data-pipeline-service="'+esc(service.key)+'">服务详情</button>':'')+'</div><div class="launch-chain-arrow">→</div><div class="launch-chain-module"><h3>评估作业</h3><strong>'+esc(phase)+'</strong><p class="subtle">'+esc(launchDeviceLabel(request.device)+' · '+String(e.task??'任务未记录'))+'</p></div></section><p class="launch-message '+(['failed','interrupted'].includes(j.state)?'error':'')+'">'+esc(state)+'</p>'+(j.message&&state!==j.message?'<p class="subtle">'+esc(j.message)+'</p>':'')+'<details data-pipeline-config><summary>本次提交配置</summary><pre class="log">'+esc(JSON.stringify(request,null,2))+'</pre></details></div>';
     if(host._key!==row.key||host._rendered!==html){const open=host._key===row.key&&host.querySelector('[data-pipeline-config]')?.open;host.innerHTML=html;host._key=row.key;host._rendered=html;if(open)host.querySelector('[data-pipeline-config]').open=true;}
     const b=host.querySelector('[data-pipeline-service]');if(b)b.onclick=()=>{launchSelectedKey=b.dataset.pipelineService;renderUnifiedLaunch();};
@@ -1942,7 +1950,9 @@
     const log=(label,txt)=>'<div class="launch-log-block"><h4>'+esc(label)+'</h4><pre class="log" data-launch-log="'+esc(label)+'">'+esc(txt||'暂无日志')+'</pre></div>';
     const logs=policies.map(r=>log('推理日志 · '+launchDeviceLabel(r.j._device||r.j.device)+' :'+r.j.port,r.j.log_tail)).join('')+(!isService?log('评估日志',j.log_tail||j.sim_log_tail):'');
     const diagnostic=['task40_collect','task40_forward','task40_restore'].includes(j.kind);
-    const overview='<section class="launch-chain"><div class="launch-chain-module"><h3>推理服务</h3>'+policyBlock+'</div><div class="launch-chain-arrow" aria-hidden="true">→</div><div class="launch-chain-module"><h3>评估作业</h3>'+evalBlock+'</div></section>'+(diagnostic?'<details data-detail-fold="diagnostic"><summary>专项诊断产物</summary>'+renderTask40Job(j,(key,label,tail)=>log(label,tail))+'</details>':'');
+    const startup=!isService?launchPipelineJobs.find(p=>p.state==='submitted'&&p.evaluation_id===j.id):null;
+    const startupStatus=startup?'<div class="launch-run-status"><span>启动状态</span><strong>已完成</strong><span>评估状态</span>'+statusBadge(j.state)+'</div>':'';
+    const overview=startupStatus+'<section class="launch-chain"><div class="launch-chain-module"><h3>推理服务</h3>'+policyBlock+'</div><div class="launch-chain-arrow" aria-hidden="true">→</div><div class="launch-chain-module"><h3>评估作业</h3>'+evalBlock+'</div></section>'+(diagnostic?'<details data-detail-fold="diagnostic"><summary>专项诊断产物</summary>'+renderTask40Job(j,(key,label,tail)=>log(label,tail))+'</details>':'');
     const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.family+' / '+row.path.version+' / '+row.path.train+' / '+row.path.step)+'</div><h2>'+esc(row.path.version+' · '+row.path.label)+'</h2></div><div class="launch-detail-actions">'+statusBadge(j.state)+actions+'</div></div><nav class="detail-tabs" aria-label="作业详情">'+tabs.map(([id,label])=>'<button type="button" data-launch-detail-tab="'+id+'" aria-selected="'+(launchDetailTab===id)+'">'+label+'</button>').join('')+'</nav><div class="launch-detail-body">'+(launchDetailTab==='config'?config:launchDetailTab==='logs'?logs:overview)+'</div>';
     const same=host._key===row.key&&host._tab===launchDetailTab;
     if(!same||host._rendered!==html){
@@ -2717,10 +2727,7 @@
     try{
       const benchmark=window.benchmarkWorkbench?.current();
       const launchAdapter=window.workbenchBenchmarks?.get(benchmark||'b1k').launch;
-      if(benchmark==='b1k'||benchmark==='b1k2026'){
-        try{const p=await fetch('/api/launch/pipeline?benchmark='+encodeURIComponent(benchmark),{cache:'no-store'}),data=await p.json();if(!p.ok||!Array.isArray(data.jobs))throw Error('统一启动状态不可查');if(benchmark===window.benchmarkWorkbench?.current()){launchPipelineJobs=data.jobs;pipelineStatusError='';}}
-        catch(error){if(benchmark===window.benchmarkWorkbench?.current())pipelineStatusError=error.message;}
-      }
+      if(benchmark==='b1k'||benchmark==='b1k2026')await checkPipelineCapability(true);
       const response=await fetch(launchAdapter?.api||'/api/launch/jobs',{cache:'no-store'}),data=await response.json();
       if(!response.ok||data.error)throw Error(data.error||'评估记录不可查');
       if(launchAdapter?.normalize){
