@@ -1,6 +1,6 @@
 # 19 官方八阶段本地验收实测
 
-状态：RUNNING。2026-12-01，接续18号任务书，main包含4d2663a，执行起点47645ab。计划为workflow/plan-v008.json：用户本轮明确授权依据实测确定认证参数。正式训练0步，不重复16号下载/visual，不使用15号旧状态迁移，不修改旧冻结快照。其他会话未提交改动保留。
+状态：PARTIAL。2026-12-01，接续18号任务书，main包含4d2663a，执行起点47645ab。计划为workflow/plan-v008.json：用户本轮明确授权依据实测确定认证参数。完整八阶段快照、双次恢复测量和原动作认证已完成，4/8通过并发布到8765；GR00T真实闭环仍待提交，连续三阶段受认证集合不足阻塞。正式训练0步，不重复16号下载/visual，不使用15号旧状态迁移，不修改旧冻结快照。其他会话未提交改动保留。
 
 控制端server-4090 / 8765，仿真GPU0 UUID GPU-49fbbb98-a702-2adb-f148-a55b95f77252，49140MiB。启动preview free47462MiB，required16000MiB。外部VR进程1493945、A100其他进程保留。本轮开始时8765仍为旧HTTP源码；按手册使用同一BenchmarkManager.prepare/start，原worker及持久作业目录，可由8765查询。
 
@@ -8,12 +8,12 @@
 
 | 实际检查 | 结果 |
 | --- | --- |
-| 系统Python unittest discover，test_b1k2026_stage*.py | 81项，7跳过，其余通过 |
-| pytest test_b1k2026_stage*.py + snapshot_requests | 75通过，7跳过，6subtests通过 |
-| 原restore worker PYTHONPATH与仿真Python，同一unittest | 81项，6跳过，其余通过 |
+| 系统Python unittest discover，test_b1k2026_stage*.py（初始） | 81项，7跳过，其余通过 |
+| pytest test_b1k2026_stage*.py + snapshot_requests（修复后） | 77通过，7跳过，6subtests通过 |
+| 原restore worker PYTHONPATH与仿真Python，同一unittest（最终） | 83项，6跳过，其余通过 |
 | node tests/test_workbench_stage_selector.cjs | 通过 |
 | node --test tests/workbench_adapters.cjs | 27通过 |
-| pytest test_b1k2026*.py + test_workbench_shared_controls.py + test_task_stage_api.py | 205通过，7跳过，6subtests通过；71.44秒；torch弃用警告1项 |
+| pytest test_b1k2026*.py + test_workbench_shared_controls.py + test_task_stage_api.py（最终） | 207通过，7跳过，6subtests通过；121.82秒；torch弃用警告1项 |
 | python3 tests/b1k2026_stage_browser.py | Firefox八阶段索引、全选原生、未认证partial拒绝、设备/过期响应隔离、五屏宽通过；无真实写请求 |
 | PYTHONPATH=.:evaluation/scripts:train python3 tests/workbench_shared_browser.py | Firefox共用结果、标注、备注、训练控件、三Benchmark、五屏宽通过；写请求均mock |
 
@@ -98,8 +98,79 @@
 
 ### certify：实际作业
 
-作业`20261201-020825-0ea0060c`，GPU0，原manager preview free20827MiB/required16000MiB后同配置start；使用以上冻结参数、完整capture及3322动作预算。八阶段逐一进行前置条件、初始目标未满足、严格恢复、传播及真实原动作保持判定。启动代码HEAD d67490e，物理执行源码内容沿用已回归版本。状态与证据以原作业目录和8765实际查询为准，当前尚未完成认证。
+作业`20261201-020825-0ea0060c`，GPU0，原manager preview free20827MiB/required16000MiB后同配置start；使用以上冻结参数、完整capture及3322动作预算。八阶段逐一进行前置条件、初始目标未满足、严格恢复、传播及真实原动作保持判定。启动代码HEAD d67490e，物理执行源码内容沿用已回归版本。最终complete，3306.6651295633055秒，native_returncodes.official_stage_certification=0。外层passed表示产出可发布子集，不表示8/8通过。
 
-## 后续关卡
+| 候选（0起算） | 技能 | 读回 | 稳定性 | 前置成立 | 初始目标未满足 | 实际原动作数 | 持续目标成功 / 认证 |
+| --- | --- | --- | --- | --- | --- | ---: | --- |
+| skill_0 | 前往微波炉 | 是 | 是 | 是 | 是 | 780 | 否 |
+| skill_1 | 开门 | 是 | 是 | 是 | 是 | 229 | 是 |
+| skill_2 | 前往袋子 | 是 | 是 | 是 | 是 | 168 | 否 |
+| skill_3 | 抓袋 | 是 | 是 | 是 | 是 | 446 | 是 |
+| skill_4 | 携袋前往微波炉 | 是 | 否 | 否 | 是 | 0 | 否 |
+| skill_5 | 放袋 | 是 | 是 | 否 | 是 | 0 | 否 |
+| skill_6 | 关门 | 是 | 是 | 是 | 是 | 186 | 是 |
+| skill_7 | 开机 | 是 | 是 | 是 | 是 | 168 | 是 |
 
-certify运行中，publish、diagnostic尚未执行。未生成认证bundle，未开放未经认证阶段，未重启8765。恢复稳定性和模型真实成功率不以单元测试替代。
+导航两项在完整标注动作区间内未满足冻结的持续目标门槛；本轮没有逐步导航误差轨迹，不能进一步把失败归因为某个确定误差源。skill_4的8.82毫米漂移及held=false均真实拒绝；skill_5因held=false拒绝。skill_3从1377起点执行真实动作后动态建立抓取约束并通过，不代表1840/2190快照携带了该约束。没有修改原数据、补造AG、增加失败阶段容差或发布失败项。
+
+认证产物均位于`outputs/benchmarks/web/20261201-020825-0ea0060c/`，03:13再次逐文件核对：
+
+| 文件 | SHA256 |
+| --- | --- |
+| stage_bundle.json | bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8 |
+| restore.json | b289e8c4c83303bb64aa203bcc010e1d9db24b0875dcde9557a7c8a352c1b60e |
+| restore.official_stage_certification.json | 059d71983f54054c6a9ac95f9253935418e152275b0d3d08b0c8a13971aa9491 |
+| restore-spec.json | e90542fad2a7cd6ae6bfad0512ead24c1594fc279591f50769eb1f2016fc21bb |
+
+## publish：四项认证发布与8765安全部署
+
+原`stage_bundle --job 20261201-020825-0ea0060c`校验complete、物理/执行源码、raw与快照摘要通过，再使用同命令`--write`发布。指针为`outputs/b1k2026_stage_registry/task040.native.json`，source_episode_id=8180，scene_protocol=task040-official-playback-native-v1，legacy_equivalence_verified=false。发布集合严格为：
+
+- `task040_8f4e844fcf43`：开门。
+- `task040_1967bff4ce71`：抓袋。
+- `task040_ffd654eaff30`：关门。
+- `task040_b57d225aa65a`：开机。
+
+先使用原Handler临时端口46239核验发布后真实catalog，随即关闭隔离服务。原HTTP systemd服务KillMode=process，原restore_evaluation_jobs核对真实在跑记录后，于约03:05仅重启`memory-vla-web-8765.service`；MainPID从1060062变为1354482、ActiveState=active。证据`outputs/benchmarks/stage18-safe-deploy-20261201.log`。
+
+部署前后评估`aa3048f2f69f`/PID1298079/start340698030、`9b74a2809c8f`/PID1295452/start340689320及其输出保持不变，状态均running。A100 train005/PID2313015、train007/PID2345591同样保持running。没有重启worker、修改旧快照、暂停其他任务或新增训练。
+
+8765真实GET options返回200、stage_routes.eval=true、以上四项certified_stage_ids，source8180；stage_capabilities.eval=false仍表示未认证旧等价恢复协议，不覆盖已验收的官方快照诊断路由。全八项标签保留可读，部分执行只允许已认证集合。
+
+## diagnostic：真实模型身份与当前资源阻塞
+
+锁定复用中的N1.7自训练V_0_0，Task40 train004/step006000，checkpoint为`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint`，SHA256 `ed69357de184a66d20994123843248c02987e0a07e51423e1682bde09aba95d2`。A100原服务172.28.62.17:8064，PID2310512/start_ticks1439801896，connection-v1独立会话；该服务属于其他运行任务，本轮未创建或停止。真实API状态在ready/loading间变化，不能把既往ready当作永久可用。
+
+语言严格为该checkpoint的task_description：In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag.
+
+开门请求保存在[workflow/stage18-open-door-request.json](workflow/stage18-open-door-request.json)。真实8765 preview通过：diagnostic-stage-v1、8180、一个独立单元、seed42、动作预算858、hold_steps3、录像开启30fps、绑定以上checkpoint SHA与认证bundle SHA。预览拟分配train004/step006000/eval/task040/eval002；预览产生的空目录没有job.json或worker，不算实际job。
+
+同配置start返回HTTP400：`该 GPU 已有工作台评估，请选择另一张 GPU 或等待结束`。核对jobs无本轮eval002记录。GPU0/1分别仍被上述其他会话双环境评估占用；03:09实测已用27660/32305MiB，虽然余量20827/16204MiB，原LaunchManager.start对非旧collect任务执行整卡互斥，不能绕过。
+
+源码核对：wait_for_gpu虽在原生请求允许字段内，当前未实现GPU等待；原EvaluationPipeline也会将该资源拒绝标记failed，没有等待该卡释放的原生队列。因此本轮是**待提交**，不是queued。没有新建私人调度器、改变任务kind或放宽整卡锁。待原卡释放、确切服务重新ready后，须重新走同配置preview/start并核对真实job；若复用服务已由所属任务释放，应通过原推理preview/start恢复确切权重，而非借用8062不同模型。
+
+### 发布后线上门禁实测
+
+03:11日志`outputs/benchmarks/stage18-live-gates-20261201.log`：四个失败阶段逐一POST preview均400，错误明确为selected stage lacks physical certification；选择连续skill_1/2/3同样400。开门单项与开门+关门独立两项预览均200，stage_plan分别1/2单元。上述只有preview，无新start。
+
+该批最后一次全选预览因8064瞬时未ready返回400，检查脚本因此未全绿，原始Traceback保留。随后同配置单独复核，`outputs/benchmarks/stage18-live-full-route-20261201.log`记录全选HTTP200、stage_plan为空、原生human_demo_mean超时协议，仍精确绑定train004 checkpoint SHA；不是回落部分阶段或修改模型身份。
+
+03:17保存同配置再次preview→start的真实日志`outputs/benchmarks/stage18-open-door-submit-20261201.log`：预览200且完整记录858动作单元、原任务prompt、快照引用及bundle/checkpoint SHA；start400为同一GPU互斥错误，随后jobs核对eval002_actual_jobs=[]。当时其他会话aa3048f2f69f使用GPU1、9b74a2809c8f使用GPU0，PID/start均未改变。
+
+03:19真实Firefox页面验收通过，日志`outputs/benchmarks/stage18-live-browser-pass-20261201.log`：等待原页面真实options及8064身份加载后，通过生产evaluationStages选择已认证开门、非连续开门+关门独立执行、显式选择连续关门+开机；四个失败阶段和连续1/2/3均提示缺少物理认证，全选连续返回null以保留原生路线。整个浏览器验收零POST、零GPU提交，没有mock服务或模型结果。该项只验收线上选择交互，不算真实两阶段物理执行。
+
+此前浏览器探针的失败日志也保留：初始就绪条件返回组件对象、经JSON序列化为{}被Python当作未就绪；随后过早选择尚未加载的服务、以及误以为清空后选择相邻阶段会自动从independent改回continuous，分别导致探针断言失败。最终按真实加载状态和显式执行方式核验通过；未为测试修改生产UI。逐步恢复、结果页真实诊断视频及暂停续跑仍须实际模型作业支持。
+
+## 剩余验收
+
+| 关卡 | 实际状态 | 尚缺证据 |
+| --- | --- | --- |
+| 八阶段候选与双重复测量 | 已完成 | 无 |
+| 逐阶段物理认证 | 已完成，4/8通过 | 失败四项保持关闭，不能宣布八项均可执行 |
+| 四项发布、HTTP安全部署、API及线上浏览器选择门禁 | 已完成 | 与真实闭环运行验收分开 |
+| GR00T开门单阶段 | 资源阻塞，未提交 | 真实job、模型动作、物理结果、有效分母、MP4与artifact读取 |
+| 非连续两阶段独立恢复、暂停后仅续跑剩余单元 | 未执行 | 前置真实单阶段完成及资源可用；不能用CPU回归替代 |
+| 连续三阶段无reset及衔接 | 认证阻塞，未执行 | 通过集合中不存在连续三项；关门→开机仅两项，不能冒充三项 |
+| 模型阶段成功率、任务Q-score | 未产生 | 本轮没有模型闭环有效回合；4/8是认证候选比例，不能当模型成功率 |
+
+原生run.log、worker.log、物理报告、完整scene JSON、33张原始边界PNG及认证bundle保留在实际作业目录。没有为尚未启动的真实闭环编造视频、暂停/恢复记录或成功率；16号开门smoke不替代本轮GR00T模型评估。本轮适用范围仅8180单示教单环境诊断，不宣布20场景泛化或官方public-test完成。
