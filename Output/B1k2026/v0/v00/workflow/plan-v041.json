@@ -6,10 +6,10 @@
   "goal": "独立优化N1.7数据准备并验收迭代吞吐；Train005正式训练及Train001追加仍暂停",
   "reason": "用户要求将数据准备单独改造；工程详录位于docs/workbench/b1k2026-data-pipeline，与Train005实验隔离。",
   "mainline": [
-    "pipeline_profile",
-    "pipeline_implement",
-    "pipeline_verify",
-    "pipeline_report"
+    "pipeline-profile",
+    "pipeline-implement",
+    "pipeline-verify",
+    "pipeline-report"
   ],
   "nodes": [
     {
@@ -72,35 +72,35 @@
       "acceptance": "Report exact definitions, real job/output/status and transition evidence, regression results and historical before/after hashes. Preserve old missing values; no backfill or overwrites. Release only this validation's inference service after terminal state and no dependents. Clearly separate metric acceptance from model capability."
     },
     {
-      "id": "pipeline_profile",
+      "id": "pipeline-profile",
       "title": "独立数据准备计时",
       "after": [],
       "parallel_branches": [],
       "acceptance": "真实CPU读取/解码/处理/序列化计时，固定上游与全部processor overrides，现有科学配置保持"
     },
     {
-      "id": "pipeline_implement",
+      "id": "pipeline-implement",
       "title": "有界并行准备改造",
       "after": [
-        "pipeline_profile"
+        "pipeline-profile"
       ],
       "parallel_branches": [],
       "acceptance": "默认1进程/1片兼容，新增有界2进程/2片；顺序/seed/cursor不变，源码与recipe记录"
     },
     {
-      "id": "pipeline_verify",
+      "id": "pipeline-verify",
       "title": "独立流水线工程验收",
       "after": [
-        "pipeline_implement"
+        "pipeline-implement"
       ],
       "parallel_branches": [],
       "acceptance": "CPU每组6Shard摘要/cursor/RNG和跨片恢复一致。Workbench独立新工程身份最多100步，单A100 micro64/acc1 Batch64，stride8，step50暂停/恢复，跨Shard吞吐和显存；不得使用Train005或启动正式训练"
     },
     {
-      "id": "pipeline_report",
+      "id": "pipeline-report",
       "title": "流水线性能证据归档",
       "after": [
-        "pipeline_verify"
+        "pipeline-verify"
       ],
       "parallel_branches": [],
       "acceptance": "记录CPU/GPU真实提升、内存与限制；归档、受保护清理仅本次工程权重；正式训练0步"
