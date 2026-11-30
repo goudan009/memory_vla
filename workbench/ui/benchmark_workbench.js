@@ -410,7 +410,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   el('benchmark-choice').onchange=()=>changeBenchmark();
 
   el('bench-to-launch').onclick=()=>selectPage('launch');el('bench-to-results').onclick=()=>selectPage('results');
-  el('bench-run-new').onclick=()=>{selectPage(benchmark==='b1k'?'training':'launch');if(benchmark==='b1k')checks.open=true;};
+  el('bench-run-new').onclick=async()=>{selectPage(benchmark==='b1k'?'training':'launch');if(benchmark==='b1k'){await window.trainingDashboard?.open();el('train-new')?.click();checks.open=true;}};
   el('bench-switch-libero').onclick=()=>{el('benchmark-choice').value='libero';changeBenchmark();};
   el('bench-policy-results').onclick=()=>{resultMode='policy';selectPage('results');};
   el('bench-code-results').onclick=showCodeResults;el('bench-code-history').onclick=showCodeResults;
@@ -434,7 +434,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     el('benchmark-choice').value=target;
     if(target!==benchmark)changeBenchmark(false,false,workbenchPageFromURL());
     else selectPage(workbenchPageFromURL(),false);
-  },invalidateReview:run=>reviewReads.delete(run),route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const sidebar=el('page-training').querySelector('.run-browser');if(sidebar)sidebar.append(checks);return route(page);}};
+  },invalidateReview:run=>reviewReads.delete(run),route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const slot=el('train-development-slot');if(slot){slot.append(checks);checks.open=false;}return route(page);}};
   el('benchmark-choice').value=benchmark;
   if(typeof agentBoardPage==='undefined'||!agentBoardPage)changeBenchmark(true);
   setInterval(()=>{if(!document.hidden&&(!workspace.hidden||(benchmark==='b1k'&&!checks.hidden&&checks.open)))void refresh();},4000);

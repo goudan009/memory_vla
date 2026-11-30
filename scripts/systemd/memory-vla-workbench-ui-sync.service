@@ -1,0 +1,9 @@
+[Unit]
+Description=Fast-forward 4090 Workbench browser assets when safe
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/nvme3/projects/memory_vla
+ExecStart=/bin/bash /nvme3/projects/memory_vla/scripts/workbench_ui_autosync.sh /nvme3/projects/memory_vla
+TimeoutStartSec=90
