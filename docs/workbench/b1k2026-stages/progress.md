@@ -1,12 +1,24 @@
 # Task40 阶段工程进展
 
-> 当前动作：16号验收完成；18号官方快照认证/诊断接线已提交，待完整八阶段物理认证和GR00T闭环。本工程仍PARTIAL。
-> 当前计划：`workflow/plan-v007.json`；最新实测证据仍为 [17-official-reuse-results.md](17-official-reuse-results.md)，训练验收沿用14报告。
+> 当前动作：18号验收执行中；8180完整八阶段官方候选采集已通过，正在两GPU独立重复恢复测量。本工程仍PARTIAL。
+> 当前计划：`workflow/plan-v008.json`；接续v007，按用户本轮授权据实确定物理参数；训练验收沿用14报告。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
 
-## 18 官方快照认证与诊断（代码接线，未实测）
+## 18 官方快照认证与诊断（执行中）
 
-新增native scene JSON认证、校准及原stage_bundle/IsaacStageBackend接线，见[18-official-stage-acceptance.md](18-official-stage-acceptance.md)。不再重复16号成功验证，不更改训练和旧快照。新增测试及GPU/Isaac待本地运行，未发布新能力、未重启8765。
+2026-12-01：计划v008，episode8180/max_actions3322，正式训练0步。不重复16号下载或visual，不使用15号旧状态迁移。4090两GPU实际各49140MiB；外部VR进程1493945、其他会话的train002/train004模型评估及A100作业保留。8765仍为旧服务，使用手册许可的同一BenchmarkManager preview/start及原worker，8765可查询实际作业。
+
+| v008节点 | 状态 | 实际证据 |
+| --- | --- | --- |
+| tests 新增认证代码回归 | 已完成 | 最终广回归207通过/7跳过/6subtests；仿真环境阶段unittest83项/6跳过；Node selector、adapters27项及两组Firefox通过 |
+| capture 8180全量官方候选采集 | 已完成 | 20261201-001920-c8eb0e81 complete，1675.31秒；8/8候选、11个明确加载边界、33张三相机PNG、6646回调，SHA核对通过 |
+| calibrate 恢复与稳定性测量 | 进行中 | 初始双重复作业004808-fb5dada2/004809-d566cafd均complete，八候选逐值一致；1e-4参考门禁全部未过。修复原生粒子reset及关系刷新后，011103-1846801a/011104-545cee94双GPU测量运行中，4个120Hz物理tick覆盖完整30Hz控制周期 |
+| certify 逐阶段原动作余段认证 | 待开始 | 参数须据实际数值冻结；AG为空、官方raw无AG sentinel，held依赖阶段按真实门禁，不补造约束 |
+| publish 真实bundle发布与安全部署 | 待开始 | 尚无认证集合，未开放能力、未重启8765 |
+| diagnostic 真实GR00T单环境阶段闭环 | 待开始 | 等待认证子集，不能以单测或原16号smoke替代 |
+| report 真实验收交付 | 更新中 | [19实测报告](19-official-stage-results.md)保存实际job、SHA、失败及修复证据 |
+
+原生粒子生命周期与差异实值记录提交b1774ff；传播后全部物理真值严格对齐提交c395f09。不修改旧冻结快照或工作台UI。任务范围与关卡见[18号任务书](18-official-stage-acceptance.md)。
 
 ## 16 官方复用路线（本轮验收完成）
 
