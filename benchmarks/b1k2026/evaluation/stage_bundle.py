@@ -94,6 +94,8 @@ def load_bundle(project,registry,job_id,*,expected_sha=None,verify_files=True):
                 bundle.get('official_source')!=spec['official_source']):
             raise ValueError('official certification provenance mismatch')
     validate_settings(bundle['settings'])
+    if official and bundle['settings']!=spec.get('certification'):
+        raise ValueError('official certification settings changed')
     eid=bundle['source_episode_id']
     requests={q['occurrence_id']:q for q in spec['requests']['requests']}
     occurrences={o.occurrence_id:o for o in registry.episodes.get(eid,())}
@@ -123,6 +125,7 @@ def load_bundle(project,registry,job_id,*,expected_sha=None,verify_files=True):
                 or proof.get('roundtrip',{}).get('passed') is not True
                 or proof.get('stability',{}).get('passed') is not True
                 or proof.get('hold_steps')!=bundle['settings']['hold_steps']
+                or (official and any(proof.get(k)!=bundle['settings'][k] for k in ('propagation_steps','roundtrip_atol','stability_atol')))
                 or not re.fullmatch('[a-f0-9]{64}',snapshot_sha)
                 or row['state_ref']!=entry['state_ref'] or row['state_ref']!='native-state:'+snapshot_sha):
             raise ValueError('uncertified or mismatched native stage occurrence')

@@ -1,8 +1,12 @@
 # Task40 阶段工程进展
 
-> 当前动作：16号任务验收完成。官方visual、capture和独立30Hz开门smoke三项均complete；恢复后227个原始动作真实开门。
-> 当前计划：`workflow/plan-v006.json`；本轮证据见 [17-official-reuse-results.md](17-official-reuse-results.md)，训练验收仍沿用14报告。
+> 当前动作：16号验收完成；18号官方快照认证/诊断接线已提交，待完整八阶段物理认证和GR00T闭环。本工程仍PARTIAL。
+> 当前计划：`workflow/plan-v007.json`；最新实测证据仍为 [17-official-reuse-results.md](17-official-reuse-results.md)，训练验收沿用14报告。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
+
+## 18 官方快照认证与诊断（代码接线，未实测）
+
+新增native scene JSON认证、校准及原stage_bundle/IsaacStageBackend接线，见[18-official-stage-acceptance.md](18-official-stage-acceptance.md)。不再重复16号成功验证，不更改训练和旧快照。新增测试及GPU/Isaac待本地运行，未发布新能力、未重启8765。
 
 ## 16 官方复用路线（本轮验收完成）
 

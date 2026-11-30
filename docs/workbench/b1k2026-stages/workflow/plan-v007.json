@@ -1,0 +1,83 @@
+{
+  "version": "v007",
+  "created_at": "2026-12-01",
+  "goal": "复用官方完整候选认证八阶段并接通原生GR00T阶段诊断",
+  "reason": "16号官方回放和30Hz开门已实际通过，不再开发旧状态迁移；继承14训练端验收",
+  "budget": {
+    "training_steps": 0,
+    "episode": 8180,
+    "max_actions": 3322
+  },
+  "mainline": [
+    "tests",
+    "capture",
+    "calibrate",
+    "certify",
+    "publish",
+    "diagnostic",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "tests",
+      "title": "新增认证代码回归",
+      "after": [],
+      "parallel": [],
+      "acceptance": "实际运行Python和Node回归，记录失败/跳过，不重复16下载与visual"
+    },
+    {
+      "id": "capture",
+      "title": "8180全量官方候选采集",
+      "after": [
+        "tests"
+      ],
+      "parallel": [],
+      "acceptance": "官方capture真实八起点、导航终点、状态及源摘要"
+    },
+    {
+      "id": "calibrate",
+      "title": "恢复与稳定性测量",
+      "after": [
+        "capture"
+      ],
+      "parallel": [],
+      "acceptance": "测量并报告逐阶段恢复漂移及具名状态差异；不签发认证"
+    },
+    {
+      "id": "certify",
+      "title": "逐阶段原动作余段认证",
+      "after": [
+        "calibrate"
+      ],
+      "parallel": [],
+      "acceptance": "用户确认校准参数后，真实初态、恢复、稳定及持续目标全部通过的阶段才认证"
+    },
+    {
+      "id": "publish",
+      "title": "真实bundle发布与安全部署",
+      "after": [
+        "certify"
+      ],
+      "parallel": [],
+      "acceptance": "只发布通过集合、保留其他运行，原全选不变"
+    },
+    {
+      "id": "diagnostic",
+      "title": "真实GR00T单环境阶段闭环",
+      "after": [
+        "publish"
+      ],
+      "parallel": [],
+      "acceptance": "单阶段、连续、独立、录像及冻结续跑按实际认证范围通过工程验收；记录模型实际成功失败"
+    },
+    {
+      "id": "report",
+      "title": "真实验收交付",
+      "after": [
+        "diagnostic"
+      ],
+      "parallel": [],
+      "acceptance": "报告全部实际结果及阻塞，不伪造完成"
+    }
+  ]
+}
