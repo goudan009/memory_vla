@@ -23,7 +23,7 @@ python3 -m unittest discover -s tests -p 'test_b1k2026_stage*.py'
 ```json
 {"kind":"b1k2026_stage_restore","mode":"official_visual_replay","episode":8180,"max_actions":1209,"gpu":0,"notes":"官方回放兼容性验证，非模型评估"}
 ```
-GPU0仅示例，必须以实际空闲GPU替换。这里复用官方默认视觉回放语义：关闭动力学/控制。报告frame0、780、1209等原始记录物理读回与匹配group。该模式无快照、不可认证闭环。如果官方wrapper仍报uuid/schema错误，记录堆栈、完整scene选择、HF SHA和版本，不回退自研向量迁移。先检查官方最新兼容修复是否适用于独立固定环境，不升级活动环境。
+GPU0仅示例，必须以实际空闲GPU替换。这里复用官方默认视觉回放语义：关闭动力学/控制。报告frame0、780、1209等原始记录物理读回与匹配group。边界RGB尽量保存于同一job目录，若采集异常记录rgb_error；图像需与原始LeRobot边界核对。该模式无快照、不可认证闭环。如果官方wrapper仍报uuid/schema错误，记录堆栈、完整scene选择、HF SHA和版本，不回退自研向量迁移。先检查官方最新兼容修复是否适用于独立固定环境，不升级活动环境。
 
 ## 3. 动态候选快照与正常物理恢复
 

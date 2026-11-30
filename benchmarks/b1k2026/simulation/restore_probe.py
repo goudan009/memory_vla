@@ -130,7 +130,11 @@ def worker(spec, output, native_mode):
                 write(output, report)
         report['reason'] = 'physical restore/frame convention/stage remainder certification still required'
     except Exception as exc:
-        report.update(exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
+        # Preserve partial official replay evidence rather than overwriting it
+        # with the empty outer report on a mid-trajectory schema failure.
+        if native_mode in OFFICIAL_MODES and output.is_file():
+            report = json.loads(output.read_text())
+        report.update(passed=False, exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
     finally:
         write(output, report)
         if 'omnigibson' in sys.modules:
@@ -210,8 +214,12 @@ def main():
                 code = native.wait()
             aggregate.setdefault('timeouts', []).append(mode)
         child = json.loads(target.read_text()) if target.is_file() else {}
-        aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
-            outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
+        if mode in OFFICIAL_MODES:
+            aggregate['attempts'].append(dict(mode=mode,outcome='probe_passed' if code==0 and child.get('passed') is True else 'failed',
+                child_report=target.name,error=child.get('error'),execution_verified=False))
+        else:
+            aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
+                outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
         aggregate.setdefault('native_returncodes', {})[mode] = code
         if mode in OFFICIAL_MODES and code==0 and child.get('passed') is True:
             aggregate.update(passed=True,official_probe_mode=mode,execution_verified=False,

@@ -83,6 +83,34 @@ def pose_errors(before,after):
         max_robot_joint_error=error(before["robot_joints"],after["robot_joints"]))
 
 
+def capture_rgb(env,root,frame):
+    """Boundary RGB evidence, never used by the policy or physical success gate."""
+    import numpy as np
+    from PIL import Image
+    import omnigibson as og
+    og.sim.render()
+    observations,_=env.env.get_obs()
+    obs=observations[0]
+    files={}
+    for key,value in obs.items():
+        if not key.endswith("::rgb"):
+            continue
+        data=np.asarray(value.detach().cpu())
+        if data.ndim!=3 or data.shape[-1] not in (3,4) or data.dtype!=np.uint8:
+            raise ValueError("unexpected official RGB shape/dtype: "+key)
+        name="frame%06d-"%frame+key.replace("::","-").replace(":","-")+".png"
+        if Path(name).name!=name:
+            raise ValueError("invalid observation key")
+        path=root/name
+        if path.exists():
+            raise ValueError("boundary RGB already exists")
+        Image.fromarray(data[:,:,:3]).save(path)
+        files[key]=name
+    if not files:
+        raise ValueError("official RGB observation keys missing")
+    return files
+
+
 def run_replay(spec,output,write,mode):
     import omnigibson as og
     from omnigibson.macros import gm
@@ -136,6 +164,11 @@ def run_replay(spec,output,write,mode):
         if phase=="before_action" and frame in boundaries:
             trace=physical_observation(env,frame)
             report["frames"][str(frame)]=trace
+            # These are visual comparisons, not a privileged policy input.
+            try:
+                trace["rgb_files"]=capture_rgb(env,output.parent,frame)
+            except Exception as exc:
+                trace["rgb_error"]=str(exc)
             # Only active-contact playback may produce candidates. This is
             # still a 1000Hz playback environment, NOT native rollout physics.
             if dynamic and frame in starts:
