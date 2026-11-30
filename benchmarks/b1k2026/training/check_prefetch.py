@@ -18,11 +18,14 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'src')]
 def sample_digest(value):
     import numpy as np
     import torch
+    from PIL import Image
     h = hashlib.sha256()
     def visit(item):
         if isinstance(item, torch.Tensor):
             h.update(str((item.dtype, tuple(item.shape))).encode())
             h.update(item.detach().cpu().contiguous().view(torch.uint8).numpy().tobytes())
+        elif isinstance(item, Image.Image):
+            h.update(str((item.mode, item.size)).encode()); h.update(item.tobytes())
         elif isinstance(item, np.ndarray):
             h.update(str((item.dtype, item.shape)).encode()); h.update(item.tobytes())
         elif isinstance(item, dict):

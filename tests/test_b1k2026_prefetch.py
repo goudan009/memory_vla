@@ -154,3 +154,13 @@ def test_spawn_reopens_process_local_video_decoder_cache():
         assert len(take(data, 4)) == 4
     finally:
         data.close()
+
+
+def test_native_sample_digest_compares_pil_pixels_not_object_addresses():
+    from PIL import Image
+    from benchmarks.b1k2026.training.check_prefetch import sample_digest
+    original = Image.fromarray(np.zeros((2, 2, 3), dtype=np.uint8))
+    assert sample_digest(original) == sample_digest(original.copy())
+    changed = original.copy()
+    changed.putpixel((0, 0), (1, 2, 3))
+    assert sample_digest(changed) != sample_digest(original)
