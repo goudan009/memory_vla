@@ -1,0 +1,141 @@
+{
+  "version": "v047",
+  "parent_plan": "v046",
+  "created_at": "2026-12-01",
+  "author": "Codex /root",
+  "goal": "User-authorized overnight GR00T N1.7 Task40 baseline diagnosis, V0.0",
+  "reason": "2026-12-01 task explicitly authorizes matching engineering preflights and automatic formal training, fixed validation and paired full-task closed loops; supersedes previous preview-only authorization without changing prior jobs.",
+  "mainline": [
+    "resource-audit",
+    "stride8-training",
+    "night-report"
+  ],
+  "nodes": [
+    {
+      "id": "resource-audit",
+      "title": "夜间资源与重复实验核对",
+      "after": [],
+      "parallel_branches": [
+        "stride8-training",
+        "last-skill-training",
+        "fixed-validation"
+      ],
+      "acceptance": "Latest main and all Train005..latest requests checked; real UUID/free VRAM/processes and disk checked; retain unrelated jobs/frozen sources."
+    },
+    {
+      "id": "stride8-training",
+      "title": "Task40 Stride8正式训练",
+      "after": [
+        "resource-audit"
+      ],
+      "parallel_branches": [
+        "last-skill-training",
+        "fixed-validation"
+      ],
+      "acceptance": "Train005 reservation if valid; 1 A100 micro64 accum1 Batch64, stride8 phase0, GC on, pipeline2/2/1 workers0; original Train001 scientific recipe, LR1e-4 cosine warmup5%, seed42, 6000 steps, complete saves2000/4000/6000. Exact strict-resume preflight gate; persistent queue launches formal automatically. Real finite optimizer updates and shard switch."
+    },
+    {
+      "id": "last-skill-training",
+      "title": "Task40末技能专项正式训练",
+      "after": [
+        "resource-audit"
+      ],
+      "parallel_branches": [
+        "stride8-training",
+        "fixed-validation"
+      ],
+      "acceptance": "Reuse Train007 formal reservation and exact accepted stage recipe where matching; otherwise only necessary same-recipe preflight including final stage validation. task040_b57d225aa65a continuous original language/actions, stride1, 2 A100 micro8 accum4 Batch64, LR1e-4 cosine warmup5% seed42 6000 steps full saves2000/4000/6000. Keep training beyond morning if unfinished."
+    },
+    {
+      "id": "fixed-validation",
+      "title": "固定验证集对照",
+      "after": [
+        "resource-audit"
+      ],
+      "parallel_branches": [
+        "stride8-training",
+        "last-skill-training"
+      ],
+      "acceptance": "Reuse exact n17-heldout-five-anchors-v1 results; priority Train001/002/004 step6000 then missing2000/4000, Train003 effective2000 and new checkpoints. Same20x5 samples/seed/noise/time/stats protocol; record FM and normalized/physical MAE/MSE and hashes. Stage metrics separately."
+    },
+    {
+      "id": "full-task-evaluation",
+      "title": "完整任务配对闭环",
+      "after": [
+        "fixed-validation"
+      ],
+      "parallel_branches": [
+        "stride8-training",
+        "last-skill-training"
+      ],
+      "acceptance": "Reuse valid rounds; Train001/002/004 step6000 target10 matched instance/seed pairs each with existing native full-task protocol TE on RTC off unchanged chunk/language/timeout, video and failure stage. New checkpoints as capacity permits. Never use uncertified stages."
+    },
+    {
+      "id": "night-report",
+      "title": "夜间运行报告",
+      "after": [
+        "stride8-training",
+        "last-skill-training",
+        "fixed-validation",
+        "full-task-evaluation"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Actual run/job/GPU/steps/checkpoint/validation summary; per1000 loss/group error, real and sample-equivalent epochs, throughput/VRAM/data wait, paired success separate task progress and blockers; running jobs allowed at morning handoff."
+    }
+  ],
+  "budget": {
+    "formal_runs": 2,
+    "optimizer_steps_per_run": 6000,
+    "complete_checkpoint_steps": [
+      2000,
+      4000,
+      6000
+    ],
+    "matching_preflight_max_steps_per_run": 100,
+    "recoverable_error_retry_limit": 1,
+    "closed_loop_target_valid_rounds_per_model": 10
+  },
+  "locked_identity": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "display_version": "V0.0",
+    "test_id": null,
+    "experiment_id": null,
+    "stride8_run": "b1k2026__v0__v00__train005",
+    "stage_run": "b1k2026__v0__v00__train007"
+  },
+  "resource_allocation": {
+    "a100_stride8": {
+      "index": 1,
+      "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936"
+    },
+    "a100_stage": [
+      {
+        "index": 0,
+        "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70"
+      },
+      {
+        "index": 2,
+        "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b"
+      }
+    ],
+    "preserve_a100_3": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82 unrelated PID1369239 about69GB; remaining about12GB potentially supports existing validation protocol minimum20GB -> do not schedule there",
+    "validation": "Before occupying stage GPUs perform fixed validation; use existing queue/capacity if available. Preserve local ongoing official stage engineering and MRS processes."
+  },
+  "authorization": {
+    "formal_training": true,
+    "necessary_matching_preflight": true,
+    "fixed_heldout_validation": true,
+    "full_task_evaluation": true,
+    "extra_performance_tests": false,
+    "additional_lr_search": false,
+    "additional_steps15000": false,
+    "new_architecture": false,
+    "physical_stage_certification": false
+  },
+  "unattended": {
+    "mechanism": "Existing Workbench persistent training queue, auto strict preflight resume, shared BenchmarkManager and archive timer; no private scheduler",
+    "check_interval_minutes": 30,
+    "do_not_claim_future_automation_without_real_binding": true
+  }
+}
