@@ -57,7 +57,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 301,
@@ -87,7 +93,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 301,
@@ -117,7 +129,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 301,
@@ -147,7 +165,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 301,
@@ -177,7 +201,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -207,7 +237,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -237,7 +273,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -267,7 +309,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -297,7 +345,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -327,7 +381,13 @@
       "duration_s": null,
       "termination_reason": null,
       "evaluation_protocol": null,
-      "progress_timeline": null
+      "progress_timeline": null,
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     }
   ],
   "artifacts": [
@@ -366,5 +426,5 @@
     "env02/json/make_microwave_popcorn_302_4.json"
   ],
   "returncode": 0,
-  "completed_at": "2026-11-30 12:51:46"
+  "completed_at": "2026-11-30 16:50:42"
 }

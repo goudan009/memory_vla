@@ -74,7 +74,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/301_0.jsonl"
+      "progress_timeline": "progress/301_0.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 301,
@@ -121,7 +127,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/301_1.jsonl"
+      "progress_timeline": "progress/301_1.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 301,
@@ -168,7 +180,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/301_2.jsonl"
+      "progress_timeline": "progress/301_2.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 301,
@@ -215,7 +233,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/301_3.jsonl"
+      "progress_timeline": "progress/301_3.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 301,
@@ -262,7 +286,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/301_4.jsonl"
+      "progress_timeline": "progress/301_4.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -309,7 +339,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/302_0.jsonl"
+      "progress_timeline": "progress/302_0.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -356,7 +392,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/302_1.jsonl"
+      "progress_timeline": "progress/302_1.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -403,7 +445,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/302_2.jsonl"
+      "progress_timeline": "progress/302_2.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -450,7 +498,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/302_3.jsonl"
+      "progress_timeline": "progress/302_3.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     },
     {
       "instance_id": 302,
@@ -497,7 +551,13 @@
         "max_steps": 4856,
         "human_demo_mean_steps": 3237.775
       },
-      "progress_timeline": "progress/302_4.jsonl"
+      "progress_timeline": "progress/302_4.jsonl",
+      "legacy_task_progress": null,
+      "legacy_task_progress_definition": null,
+      "legacy_task_progress_source": null,
+      "legacy_task_progress_status": null,
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": null
     }
   ],
   "artifacts": [
@@ -536,5 +596,5 @@
     "env02/json/make_microwave_popcorn_302_4.json"
   ],
   "returncode": 0,
-  "completed_at": "2026-11-30 12:58:22"
+  "completed_at": "2026-11-30 16:50:42"
 }
