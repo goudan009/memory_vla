@@ -1,0 +1,16 @@
+{
+  "version": "v001",
+  "created_at": "2026-11-30",
+  "author": "Codex /root",
+  "goal": "独立优化N1.7数据准备，提升稳态迭代吞吐，保持训练输入与恢复语义",
+  "reason": "用户授权将数据流水线从Train005独立出来改造",
+  "mainline": ["profile", "implement", "verify", "report"],
+  "nodes": [
+    {"id": "profile", "title": "真实流水线分项计时", "after": [], "parallel_branches": [], "acceptance": "核对CPU/GPU实时资源与固定源/数据/处理器，CPU计时读取/解码/处理器/序列化及跨Shard等待"},
+    {"id": "implement", "title": "最小瓶颈改造", "after": ["profile"], "parallel_branches": [], "acceptance": "根据计时选择独立进程并发/有界预取或缓存传输优化，默认兼容，纳入recipe及源码身份，不改外部GR00T"},
+    {"id": "verify", "title": "一致性与吞吐验收", "after": ["implement"], "parallel_branches": [], "acceptance": "真实CPU数据跨Shard和恢复摘要/游标/RNG一致，比较准备吞吐与内存；必要GPU最多100步通过独立工作台工程身份，无正式训练"},
+    {"id": "report", "title": "参数与性能证据交付", "after": ["verify"], "parallel_branches": [], "acceptance": "保存真实计时、适用参数与验证边界，锁内提交main；不自动启动Train005或Train001"}
+  ],
+  "budget": {"formal_training_steps": 0, "train001_additional_steps": 0, "cpu_shards_per_comparison": 6, "gpu_engineering_steps_per_candidate_max": 100},
+  "authorization": {"pipeline_engineering": true, "cpu_profiling": true, "formal_train005": false, "train001_continuation": false}
+}
