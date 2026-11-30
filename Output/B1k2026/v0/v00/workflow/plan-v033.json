@@ -1,0 +1,12 @@
+{
+  "version":"v033","parent_plan":"v032","created_at":"2026-11-30",
+  "goal":"Replace sample-volume pseudo epochs with recorded complete shard traversals; make training and validation loss the primary shared UI.",
+  "reason":"User explicitly requests real Epoch and a clear, non-redundant loss display.",
+  "mainline":["epoch-boundaries","loss-display","acceptance"],
+  "nodes":[
+    {"id":"epoch-boundaries","after":[],"parallel_branches":[],"acceptance":"Count completed whole-data shard passes using actual dataset shard count and all-rank consumed cursors; no raw-frame/sample quotient as Epoch. Preserve missing history and incomplete-epoch labels; no worker/config changes."},
+    {"id":"loss-display","after":["epoch-boundaries"],"parallel_branches":[],"acceptance":"Primary step/Epoch/train loss/validation loss, labelled separate curves and checkpoint steps. Diagnostics and validation controls folded; preserve three benchmark scope isolation."},
+    {"id":"acceptance","after":["loss-display"],"parallel_branches":[],"acceptance":"Focused unit/adapter and shared browser checks plus live read-only display check. Deploy control-only through Workbench, preserve existing workers and records."}
+  ],
+  "budget":{"new_training_runs":0,"additional_training_steps":0,"new_gpu_validations":0}
+}
