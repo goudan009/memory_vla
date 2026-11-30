@@ -1,0 +1,369 @@
+{
+  "arm": "baseline",
+  "checkpoints": [
+    {
+      "language_mode": "task_description",
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight001/step000100/checkpoint",
+      "sha": "f2c7cde852a5c33c770ee890851f74b837eb6062ddb3b530d3af3f685725714b",
+      "step": 100,
+      "tasks": [
+        40
+      ]
+    },
+    {
+      "language_mode": "task_description",
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight001/step000050/checkpoint",
+      "sha": "6b593e3ce3504a61ba8d558f5b74db936a583050d8e3e3701ab4b03f2536870d",
+      "step": 50,
+      "tasks": [
+        40
+      ]
+    }
+  ],
+  "device": "a100",
+  "event": "68adf9860baac36b48ab-06645cefa056",
+  "initial_weights": {
+    "initialization": "independent generic base; optimizer/scheduler reset",
+    "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"
+  },
+  "job": {
+    "arm": "baseline",
+    "benchmark": "b1k2026",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_checkpoint": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "category": "engineering_test",
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight001/step000100/checkpoint",
+    "checkpoint_interval": 2000,
+    "delete_requires_preview": true,
+    "display_version": "V0_0",
+    "formal_training_number": null,
+    "gpu_index": null,
+    "gpus": [
+      2
+    ],
+    "id": "b1k2026__v0__v00__train005__preflight001",
+    "initiator": "agent",
+    "max_steps": 6000,
+    "method_family": "V0",
+    "notes": "V0.0 / N1.7：Stride8单A100吞吐预检，Micro16累积4，Batch64",
+    "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight001",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "global_decisions": 64,
+      "learning_rate": 0.0001
+    },
+    "pid": 2726067,
+    "queue": {
+      "affected_runs": [
+        "b1k2026__v0__v00__train005__preflight001"
+      ],
+      "checked_at": 1796029572.006364,
+      "created_at": "2026-11-30T16:47:49.730862",
+      "error": "ModuleNotFoundError(\"No module named 'benchmarks.b1k2026'; 'benchmarks' is not a package\")",
+      "jobs": [
+        {
+          "arm": "baseline",
+          "run": "b1k2026__v0__v00__train005__preflight001"
+        }
+      ],
+      "previous_state": {},
+      "status": "completed",
+      "supervisor_alive": false
+    },
+    "run": "b1k2026__v0__v00__train005__preflight001",
+    "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/a5b88f51cc9baa6b0afb9aa66cebddad7e04efe64fe49bd193ebdd12255eb5c5",
+    "source_digest": "a5b88f51cc9baa6b0afb9aa66cebddad7e04efe64fe49bd193ebdd12255eb5c5",
+    "state": "complete",
+    "status": "complete",
+    "step": 100,
+    "stop_after_step": null,
+    "stop_boundary": "checkpoint",
+    "stop_step_editable": true,
+    "tasks": [
+      40
+    ],
+    "training_run_id": "b1k2026__v0__v00__train005__preflight001",
+    "validation_revision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "version": "V_0_0",
+    "worker_alive": false
+  },
+  "metrics_recorded": true,
+  "parameter_sources": [
+    "job.json",
+    "effective_config.yaml"
+  ],
+  "parameters": {
+    "auto_resume_preflight": true,
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "benchmark": "b1k2026",
+    "cleanup_preflight": false,
+    "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+    "dataloader_num_workers": 0,
+    "decode_only_used_frames": true,
+    "effective_batch": 64,
+    "engineering_only": true,
+    "enqueue": true,
+    "episode_sampling_rate": 0.1,
+    "finetune": {
+      "dataloader_num_workers": 0,
+      "episode_sampling_rate": 0.1,
+      "global_batch_size": 16,
+      "gradient_accumulation_steps": 4,
+      "learning_rate": 0.0001,
+      "max_steps": 6000,
+      "num_shards_per_epoch": 100000,
+      "save_steps": 2000,
+      "shard_size": 1024,
+      "state_dropout_prob": 0.2,
+      "tune_diffusion_model": true,
+      "tune_llm": false,
+      "tune_projector": true,
+      "tune_visual": false,
+      "warmup_ratio": 0.05,
+      "weight_decay": 1e-05
+    },
+    "global_batch_size": 16,
+    "gpus": [
+      2
+    ],
+    "gradient_accumulation_steps": 4,
+    "gradient_checkpointing": true,
+    "initiator": "agent",
+    "learning_rate": 0.0001,
+    "max_steps": 6000,
+    "microbatch": 16,
+    "minimum_free_mib": 70000,
+    "notes": "V0.0 / N1.7：Stride8单A100吞吐预检，Micro16累积4，Batch64",
+    "num_shards_per_epoch": 100000,
+    "observation_stride": 8,
+    "pause_after_steps": 50,
+    "preflight_only": true,
+    "run_id": "b1k2026__v0__v00__train005__preflight001",
+    "sampling_phase": 0,
+    "save_steps": 2000,
+    "seed": 42,
+    "shard_size": 1024,
+    "state_dropout_prob": 0.2,
+    "stop_after_steps": 100,
+    "training": {
+      "bf16": true,
+      "eval_strategy": "no",
+      "fp16": false,
+      "logging_steps": 10,
+      "lr_scheduler_type": "cosine",
+      "max_grad_norm": 1,
+      "optim": "adamw_torch_fused",
+      "save_only_model": false,
+      "save_total_limit": 5,
+      "tf32": true,
+      "use_ddp": true
+    },
+    "training.bf16": true,
+    "training.eval_strategy": "no",
+    "training.fp16": false,
+    "training.logging_steps": 10,
+    "training.lr_scheduler_type": "cosine",
+    "training.max_grad_norm": 1,
+    "training.optim": "adamw_torch_fused",
+    "training.save_only_model": false,
+    "training.save_total_limit": 5,
+    "training.tf32": true,
+    "training.use_ddp": true,
+    "tune_diffusion_model": true,
+    "tune_llm": false,
+    "tune_projector": true,
+    "tune_visual": false,
+    "version": "V_0_0",
+    "video_backend": "torchcodec",
+    "warmup_ratio": 0.05,
+    "weight_decay": 1e-05
+  },
+  "run": "b1k2026__v0__v00__train005__preflight001",
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {
+      "unrecorded": {
+        "mean_loss": 1.0177825720413876,
+        "records": 100
+      }
+    },
+    "fields": {
+      "cuda_peak_bytes": {
+        "finite": 100,
+        "maximum": 39126661120,
+        "mean": 39052755363.84,
+        "minimum": 32071163904,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.base": {
+        "finite": 100,
+        "maximum": 1.2621995608011882,
+        "mean": 1.138212848504384,
+        "minimum": 0.9848239421844482,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.left_arm": {
+        "finite": 100,
+        "maximum": 1.0494984899248396,
+        "mean": 0.9661622197287427,
+        "minimum": 0.690178462437221,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.left_gripper": {
+        "finite": 100,
+        "maximum": 1.1064749956130981,
+        "mean": 0.9724169611930847,
+        "minimum": 0.7404822111129761,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.right_arm": {
+        "finite": 100,
+        "maximum": 1.0535689762660436,
+        "mean": 0.9690903799874444,
+        "minimum": 0.7195162773132324,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.right_gripper": {
+        "finite": 100,
+        "maximum": 2.1680490970611572,
+        "mean": 1.4569158297777176,
+        "minimum": 0.8189291954040527,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.torso": {
+        "finite": 100,
+        "maximum": 1.1019514799118042,
+        "mean": 1.0045649230480194,
+        "minimum": 0.8784694671630859,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.total": {
+        "finite": 100,
+        "maximum": 1.1135154392408289,
+        "mean": 1.0177825720413876,
+        "minimum": 0.7912809123163638,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "global_gradient_norm": {
+        "finite": 100,
+        "maximum": 1.597793698310852,
+        "mean": 0.4328863877058029,
+        "minimum": 0.08903980255126953,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.action_decoder.layer1.W": {
+        "finite": 100,
+        "maximum": 0.3556486666202545,
+        "mean": 0.14513167027384044,
+        "minimum": 0.046559568494558334,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.action_encoder.W1.W": {
+        "finite": 100,
+        "maximum": 0.08614593744277954,
+        "mean": 0.020395811507478358,
+        "minimum": 0.0012475867988541722,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": {
+        "finite": 100,
+        "maximum": 0.021207934245467186,
+        "mean": 0.009206177298910916,
+        "minimum": 0.004128015134483576,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.position_embedding.weight": {
+        "finite": 100,
+        "maximum": 0.043194130063056946,
+        "mean": 0.0089762518266798,
+        "minimum": 0.0003481902531348169,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.state_encoder.layer1.W": {
+        "finite": 100,
+        "maximum": 0.010281638242304325,
+        "mean": 0.0017823118845262797,
+        "minimum": 8.113490912364796e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.vl_self_attention.transformer_blocks.0.norm1.weight": {
+        "finite": 100,
+        "maximum": 0.006266848184168339,
+        "mean": 0.0010160122574598062,
+        "minimum": 7.960504444781691e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.vlln.weight": {
+        "finite": 100,
+        "maximum": 0.012090654112398624,
+        "mean": 0.0020757445933122652,
+        "minimum": 0.00018612162966746837,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "lr": {
+        "finite": 100,
+        "maximum": 3.3333333333333335e-05,
+        "mean": 1.6833333333333334e-05,
+        "minimum": 3.3333333333333335e-07,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "lr_used": {
+        "finite": 100,
+        "maximum": 3.3e-05,
+        "mean": 1.65e-05,
+        "minimum": 0.0,
+        "missing_or_nonfinite": 0,
+        "zero": 1
+      },
+      "samples_per_second": {
+        "finite": 100,
+        "maximum": 35.36890548355122,
+        "mean": 29.935152866978274,
+        "minimum": 0.6463948661720608,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "step_seconds": {
+        "finite": 100,
+        "maximum": 99.0106873512268,
+        "mean": 5.713081030845642,
+        "minimum": 1.8094990253448486,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      }
+    },
+    "finite_loss": 100,
+    "first_step": 1,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": 100,
+    "loss_first100": 1.0177825720413876,
+    "loss_last100": 1.0177825720413876,
+    "loss_min": 0.7912809123163638,
+    "nonincreasing_transitions": 0,
+    "records": 100,
+    "unique_steps": 100
+  }
+}

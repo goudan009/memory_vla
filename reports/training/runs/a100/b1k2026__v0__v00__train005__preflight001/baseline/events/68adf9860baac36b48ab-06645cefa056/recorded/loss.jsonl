@@ -1,0 +1,10 @@
+{"step": 10, "loss": 1.0901, "grad_norm": 0.26605719327926636, "learning_rate": 3e-06}
+{"step": 20, "loss": 1.0777, "grad_norm": 0.15246431529521942, "learning_rate": 6.333333333333334e-06}
+{"step": 30, "loss": 1.0679, "grad_norm": 0.13345125317573547, "learning_rate": 9.666666666666667e-06}
+{"step": 40, "loss": 1.0659, "grad_norm": 0.23806843161582947, "learning_rate": 1.3000000000000001e-05}
+{"step": 50, "loss": 1.0517, "grad_norm": 0.1947518289089203, "learning_rate": 1.6333333333333335e-05}
+{"step": 60, "loss": 1.0361, "grad_norm": 0.19219684600830078, "learning_rate": 1.9666666666666666e-05}
+{"step": 70, "loss": 1.0258, "grad_norm": 0.22224704921245575, "learning_rate": 2.3000000000000003e-05}
+{"step": 80, "loss": 0.9948, "grad_norm": 0.860744059085846, "learning_rate": 2.633333333333333e-05}
+{"step": 90, "loss": 0.9305, "grad_norm": 1.3744585514068604, "learning_rate": 2.9666666666666672e-05}
+{"step": 100, "loss": 0.8373, "grad_norm": 1.2945356369018555, "learning_rate": 3.3e-05}

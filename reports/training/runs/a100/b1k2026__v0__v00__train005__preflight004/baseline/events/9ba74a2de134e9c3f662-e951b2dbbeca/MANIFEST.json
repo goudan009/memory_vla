@@ -1,0 +1,459 @@
+{
+  "arm": "baseline",
+  "captured_at": "2026-11-30T09:44:21.891882+00:00",
+  "device": "a100",
+  "event": "9ba74a2de134e9c3f662-e951b2dbbeca",
+  "files": {
+    "recorded/checkpoint_index.json": {
+      "bytes": 3619,
+      "origin": {
+        "bytes": 3619,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/checkpoint_index.json",
+        "selection": "complete file",
+        "sha256": "98d1d45e80864213de49475b3fc4f8f2aac433bf79b016e3cf9339338ae98a8f"
+      },
+      "sha256": "98d1d45e80864213de49475b3fc4f8f2aac433bf79b016e3cf9339338ae98a8f"
+    },
+    "recorded/data_manifest.json": {
+      "bytes": 167032,
+      "origin": {
+        "bytes": 167032,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/data_manifest.json",
+        "selection": "complete file",
+        "sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786"
+      },
+      "sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786"
+    },
+    "recorded/effective_config.yaml": {
+      "bytes": 18892,
+      "origin": {
+        "bytes": 18892,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/effective_config.yaml",
+        "selection": "complete file",
+        "sha256": "0357c0c5cd24ff26061140f1d053a38a10a2ebe8b5f632bd6375e8e47c4bb773"
+      },
+      "sha256": "0357c0c5cd24ff26061140f1d053a38a10a2ebe8b5f632bd6375e8e47c4bb773"
+    },
+    "recorded/flow_loss_curves.svg": {
+      "bytes": 6975,
+      "origin": {
+        "bytes": 6975,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/flow_loss_curves.svg",
+        "selection": "complete file",
+        "sha256": "b1e14b195d7a9264e7a0abd88631ff20ac35c33a83381f3c125912ead652b10e"
+      },
+      "sha256": "b1e14b195d7a9264e7a0abd88631ff20ac35c33a83381f3c125912ead652b10e"
+    },
+    "recorded/job.json": {
+      "bytes": 5087,
+      "origin": {
+        "bytes": 5087,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/job.json",
+        "selection": "complete file",
+        "sha256": "f55f3d3f71f6ac71a5ea6867cc5ee6d23ef113dd2edfa49c3e9a3526d0ab86e9"
+      },
+      "sha256": "f55f3d3f71f6ac71a5ea6867cc5ee6d23ef113dd2edfa49c3e9a3526d0ab86e9"
+    },
+    "recorded/logs/train.log": {
+      "bytes": 18112,
+      "origin": {
+        "bytes": 18112,
+        "offset": 0,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/train.log",
+        "selection": "last bytes",
+        "sha256": "d24642b11353efa5cadd4b3ebeb3c10f8c9649d6e3f41200dbb7e7a6e146ed09",
+        "source_bytes": 18112
+      },
+      "sha256": "d24642b11353efa5cadd4b3ebeb3c10f8c9649d6e3f41200dbb7e7a6e146ed09"
+    },
+    "recorded/loss.jsonl": {
+      "bytes": 602,
+      "origin": {
+        "bytes": 602,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/loss.jsonl",
+        "selection": "complete file",
+        "sha256": "265aa00a57ce484fb50e7dded5963277aa790d2c62039caef73c0c3d22a780ac"
+      },
+      "sha256": "265aa00a57ce484fb50e7dded5963277aa790d2c62039caef73c0c3d22a780ac"
+    },
+    "recorded/loss_windows_1000.json": {
+      "bytes": 555,
+      "origin": {
+        "bytes": 555,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/loss_windows_1000.json",
+        "selection": "complete file",
+        "sha256": "14529ee5cf64830ec71a3e5ea18caaf61fadaf5384a98c3766ab0b36dce8a7cb"
+      },
+      "sha256": "14529ee5cf64830ec71a3e5ea18caaf61fadaf5384a98c3766ab0b36dce8a7cb"
+    },
+    "recorded/parameter_modules.json": {
+      "bytes": 804,
+      "origin": {
+        "bytes": 804,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/parameter_modules.json",
+        "selection": "complete file",
+        "sha256": "394fd815e054f63484b8f21a91fda3c3644e8722156f283b483dce67248e1001"
+      },
+      "sha256": "394fd815e054f63484b8f21a91fda3c3644e8722156f283b483dce67248e1001"
+    },
+    "recorded/resume_events.jsonl": {
+      "bytes": 5902,
+      "origin": {
+        "bytes": 5902,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/resume_events.jsonl",
+        "selection": "complete file",
+        "sha256": "4e0c271da2cba543d76e3d0f26a84d6e26e1fa796f2dc995cb00c6baa80504dd"
+      },
+      "sha256": "4e0c271da2cba543d76e3d0f26a84d6e26e1fa796f2dc995cb00c6baa80504dd"
+    },
+    "recorded/run.json": {
+      "bytes": 863,
+      "origin": {
+        "bytes": 863,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/run.json",
+        "selection": "complete file",
+        "sha256": "fc4715801b2608276c51c21b954787f9163d5af3c692a5977b3bfbc2b51965c5"
+      },
+      "sha256": "fc4715801b2608276c51c21b954787f9163d5af3c692a5977b3bfbc2b51965c5"
+    },
+    "recorded/runtime_environment.json": {
+      "bytes": 2230,
+      "origin": {
+        "bytes": 2230,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/runtime_environment.json",
+        "selection": "complete file",
+        "sha256": "eba5005bebacaa43c8397eb7e96db2b931a45d69765ccfb0afc92acd42261eda"
+      },
+      "sha256": "eba5005bebacaa43c8397eb7e96db2b931a45d69765ccfb0afc92acd42261eda"
+    },
+    "recorded/sampling_summary.json": {
+      "bytes": 32189,
+      "origin": {
+        "bytes": 32189,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/sampling_summary.json",
+        "selection": "complete file",
+        "sha256": "e46a81e12bc19d909376c48e328a5c892937e812ed3a1ecbfa88066a9bad527b"
+      },
+      "sha256": "e46a81e12bc19d909376c48e328a5c892937e812ed3a1ecbfa88066a9bad527b"
+    },
+    "recorded/status.json": {
+      "bytes": 168,
+      "origin": {
+        "bytes": 168,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/status.json",
+        "selection": "complete file",
+        "sha256": "0b50a6d831e8a5d04ff8a7abd3f4c9c10fd54b20694e6efaf5b273459674f370"
+      },
+      "sha256": "0b50a6d831e8a5d04ff8a7abd3f4c9c10fd54b20694e6efaf5b273459674f370"
+    },
+    "recorded/step000050/checkpoint/b1k2026_training.json": {
+      "bytes": 3507,
+      "origin": {
+        "bytes": 3507,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/step000050/checkpoint/b1k2026_training.json",
+        "selection": "complete file",
+        "sha256": "453fe7790f11ea119ee184f25bbef7872639762b32480bd04551900bd48173e9"
+      },
+      "sha256": "453fe7790f11ea119ee184f25bbef7872639762b32480bd04551900bd48173e9"
+    },
+    "recorded/step000050/checkpoint/checkpoint_manifest.json": {
+      "bytes": 1078,
+      "origin": {
+        "bytes": 1078,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/step000050/checkpoint/checkpoint_manifest.json",
+        "selection": "complete file",
+        "sha256": "35d886211518aef4db2f74932c61181bdac0a13b214ffbbb2ddc23a037437376"
+      },
+      "sha256": "35d886211518aef4db2f74932c61181bdac0a13b214ffbbb2ddc23a037437376"
+    },
+    "recorded/step000050/checkpoint/processor_config.json": {
+      "bytes": 29045,
+      "origin": {
+        "bytes": 29045,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/step000050/checkpoint/processor_config.json",
+        "selection": "complete file",
+        "sha256": "9716f939961fd410ebb41b1995498315784f9da89c6643e7c2beaaa29056b910"
+      },
+      "sha256": "9716f939961fd410ebb41b1995498315784f9da89c6643e7c2beaaa29056b910"
+    },
+    "recorded/step000050/checkpoint/statistics.json": {
+      "bytes": 4369837,
+      "origin": {
+        "bytes": 4369837,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/step000050/checkpoint/statistics.json",
+        "selection": "complete file",
+        "sha256": "57fd54b62217da1ce12fbf8011ff65e2129b0d85638637c8d00f6a9e156c5d59"
+      },
+      "sha256": "57fd54b62217da1ce12fbf8011ff65e2129b0d85638637c8d00f6a9e156c5d59"
+    },
+    "recorded/step000060/checkpoint/b1k2026_training.json": {
+      "bytes": 3507,
+      "origin": {
+        "bytes": 3507,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/step000060/checkpoint/b1k2026_training.json",
+        "selection": "complete file",
+        "sha256": "f26da8ae45696d1512f34b7886795afb50a604c3a93bb445e3d71ec2aac025db"
+      },
+      "sha256": "f26da8ae45696d1512f34b7886795afb50a604c3a93bb445e3d71ec2aac025db"
+    },
+    "recorded/step000060/checkpoint/checkpoint_manifest.json": {
+      "bytes": 1078,
+      "origin": {
+        "bytes": 1078,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/step000060/checkpoint/checkpoint_manifest.json",
+        "selection": "complete file",
+        "sha256": "498d2fdc6a40486a4d1b410769acf6b37da776d681b1532ab64acea5fcbc7d31"
+      },
+      "sha256": "498d2fdc6a40486a4d1b410769acf6b37da776d681b1532ab64acea5fcbc7d31"
+    },
+    "recorded/step000060/checkpoint/processor_config.json": {
+      "bytes": 29045,
+      "origin": {
+        "bytes": 29045,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/step000060/checkpoint/processor_config.json",
+        "selection": "complete file",
+        "sha256": "9716f939961fd410ebb41b1995498315784f9da89c6643e7c2beaaa29056b910"
+      },
+      "sha256": "9716f939961fd410ebb41b1995498315784f9da89c6643e7c2beaaa29056b910"
+    },
+    "recorded/step000060/checkpoint/statistics.json": {
+      "bytes": 4369837,
+      "origin": {
+        "bytes": 4369837,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/step000060/checkpoint/statistics.json",
+        "selection": "complete file",
+        "sha256": "57fd54b62217da1ce12fbf8011ff65e2129b0d85638637c8d00f6a9e156c5d59"
+      },
+      "sha256": "57fd54b62217da1ce12fbf8011ff65e2129b0d85638637c8d00f6a9e156c5d59"
+    },
+    "recorded/trainable_parameters.json": {
+      "bytes": 45114,
+      "origin": {
+        "bytes": 45114,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/trainable_parameters.json",
+        "selection": "complete file",
+        "sha256": "a0886153b9d6ed3cb5a4d3aa7b35389d29682e510f9ca08de157f65ae72645f3"
+      },
+      "sha256": "a0886153b9d6ed3cb5a4d3aa7b35389d29682e510f9ca08de157f65ae72645f3"
+    },
+    "recorded/training_curves.csv": {
+      "bytes": 14760,
+      "origin": {
+        "bytes": 14760,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/training_curves.csv",
+        "selection": "complete file",
+        "sha256": "243a24095a760b084924dca9cd868586e181bbb1fdea5269a1a1675fbc745c4c"
+      },
+      "sha256": "243a24095a760b084924dca9cd868586e181bbb1fdea5269a1a1675fbc745c4c"
+    },
+    "recorded/training_report.md": {
+      "bytes": 962,
+      "origin": {
+        "bytes": 962,
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/training_report.md",
+        "selection": "complete file",
+        "sha256": "3503d018c8b9a0f5d0e88063941d89b1633706736d647204290c10df5ede97ab"
+      },
+      "sha256": "3503d018c8b9a0f5d0e88063941d89b1633706736d647204290c10df5ede97ab"
+    },
+    "source/benchmarks/b1k2026/artifact_paths.py": {
+      "bytes": 6353,
+      "origin": {
+        "bytes": 6353,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/artifact_paths.py",
+        "selection": "complete file",
+        "sha256": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad"
+      },
+      "sha256": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad"
+    },
+    "source/benchmarks/b1k2026/capabilities.py": {
+      "bytes": 10965,
+      "origin": {
+        "bytes": 10965,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/capabilities.py",
+        "selection": "complete file",
+        "sha256": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce"
+      },
+      "sha256": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce"
+    },
+    "source/benchmarks/b1k2026/contracts.py": {
+      "bytes": 18986,
+      "origin": {
+        "bytes": 18986,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/contracts.py",
+        "selection": "complete file",
+        "sha256": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773"
+      },
+      "sha256": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773"
+    },
+    "source/benchmarks/b1k2026/data/audit.py": {
+      "bytes": 12048,
+      "origin": {
+        "bytes": 12048,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/data/audit.py",
+        "selection": "complete file",
+        "sha256": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073"
+      },
+      "sha256": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073"
+    },
+    "source/benchmarks/b1k2026/data/manifest.py": {
+      "bytes": 10151,
+      "origin": {
+        "bytes": 10151,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/data/manifest.py",
+        "selection": "complete file",
+        "sha256": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b"
+      },
+      "sha256": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b"
+    },
+    "source/benchmarks/b1k2026/data/prepare.py": {
+      "bytes": 1345,
+      "origin": {
+        "bytes": 1345,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/data/prepare.py",
+        "selection": "complete file",
+        "sha256": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923"
+      },
+      "sha256": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923"
+    },
+    "source/benchmarks/b1k2026/identity.py": {
+      "bytes": 3458,
+      "origin": {
+        "bytes": 3458,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/identity.py",
+        "selection": "complete file",
+        "sha256": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6"
+      },
+      "sha256": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6"
+    },
+    "source/benchmarks/b1k2026/training/config.py": {
+      "bytes": 9342,
+      "origin": {
+        "bytes": 9342,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/training/config.py",
+        "selection": "complete file",
+        "sha256": "f1176100e945a5c79cdd8397293e64fc107d7bb1251b8bf7c588de3777a9330f"
+      },
+      "sha256": "f1176100e945a5c79cdd8397293e64fc107d7bb1251b8bf7c588de3777a9330f"
+    },
+    "source/benchmarks/b1k2026/training/continuation.py": {
+      "bytes": 7192,
+      "origin": {
+        "bytes": 7192,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/training/continuation.py",
+        "selection": "complete file",
+        "sha256": "fb83270cbe96423d7dc99d4b56fb15a435a2da19e7cacc5a838067f995b45d31"
+      },
+      "sha256": "fb83270cbe96423d7dc99d4b56fb15a435a2da19e7cacc5a838067f995b45d31"
+    },
+    "source/benchmarks/b1k2026/training/remote_workbench.py": {
+      "bytes": 8939,
+      "origin": {
+        "bytes": 8939,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/training/remote_workbench.py",
+        "selection": "complete file",
+        "sha256": "ac09e11e5807193bdcdf740763e1594f94e2c9eddb0d54e4f02ce6f0a7295daf"
+      },
+      "sha256": "ac09e11e5807193bdcdf740763e1594f94e2c9eddb0d54e4f02ce6f0a7295daf"
+    },
+    "source/benchmarks/b1k2026/training/resume.py": {
+      "bytes": 7847,
+      "origin": {
+        "bytes": 7847,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/training/resume.py",
+        "selection": "complete file",
+        "sha256": "e621b0f8742ca5467f38b4ca66d44aad9d3074b40dac1c2e759275bc33c07aa1"
+      },
+      "sha256": "e621b0f8742ca5467f38b4ca66d44aad9d3074b40dac1c2e759275bc33c07aa1"
+    },
+    "source/benchmarks/b1k2026/training/sampling.py": {
+      "bytes": 2914,
+      "origin": {
+        "bytes": 2914,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/training/sampling.py",
+        "selection": "complete file",
+        "sha256": "3ffdd0a19ad76d446b6ac2aa45d3c12a2ed2cc3f3a37eb2c06c72094bcdd7b78"
+      },
+      "sha256": "3ffdd0a19ad76d446b6ac2aa45d3c12a2ed2cc3f3a37eb2c06c72094bcdd7b78"
+    },
+    "source/benchmarks/b1k2026/training/workbench.py": {
+      "bytes": 86623,
+      "origin": {
+        "bytes": 86623,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/training/workbench.py",
+        "selection": "complete file",
+        "sha256": "e3ba1c321af1bb4aeaaf5cda8e7d3fffbba045daa7656052e9974e73c9c4e4cc"
+      },
+      "sha256": "e3ba1c321af1bb4aeaaf5cda8e7d3fffbba045daa7656052e9974e73c9c4e4cc"
+    },
+    "source/benchmarks/b1k2026/training/worker.py": {
+      "bytes": 31991,
+      "origin": {
+        "bytes": 31991,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/benchmarks/b1k2026/training/worker.py",
+        "selection": "complete file",
+        "sha256": "1cb4efd1141e11d2f991316cf59f6cb7b5cdaee581430b21320278ef2d1f1768"
+      },
+      "sha256": "1cb4efd1141e11d2f991316cf59f6cb7b5cdaee581430b21320278ef2d1f1768"
+    },
+    "source/train/run_identity.py": {
+      "bytes": 11120,
+      "origin": {
+        "bytes": 11120,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/train/run_identity.py",
+        "selection": "complete file",
+        "sha256": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b"
+      },
+      "sha256": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b"
+    },
+    "source/web_source_manifest.json": {
+      "bytes": 15735,
+      "origin": {
+        "bytes": 15735,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/web_source_manifest.json",
+        "selection": "complete file",
+        "sha256": "2333ea239cbf13a646b1fbb7afc0bdde05bbdc61bd4c8c956407bb0c2b88665c"
+      },
+      "sha256": "2333ea239cbf13a646b1fbb7afc0bdde05bbdc61bd4c8c956407bb0c2b88665c"
+    },
+    "source/workbench/jobs/training_queue.py": {
+      "bytes": 6678,
+      "origin": {
+        "bytes": 6678,
+        "path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/workbench/jobs/training_queue.py",
+        "selection": "complete file",
+        "sha256": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "sha256": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+    },
+    "workbench.json": {
+      "bytes": 79373,
+      "origin": {
+        "path": "workbench training/jobs and training/detail",
+        "selection": "JSON snapshot"
+      },
+      "sha256": "5c0efb5b19293108675dc95556c1fe96bf717dd6780a86e32cbea49750b7ec7c"
+    }
+  },
+  "metrics": {
+    "bytes": 389788,
+    "origin": {
+      "bytes": 389788,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight004/metrics.jsonl",
+      "selection": "complete file",
+      "sha256": "0fbf0352a001daff6da82d3471a4d21bc3638935f790b66b093c0c9a1e0e45fd"
+    },
+    "parts": [
+      {
+        "bytes": 389788,
+        "first_line": 1,
+        "lines": 60,
+        "path": "raw_metrics/0fbf0352a001daff6da82d3471a4d21bc3638935f790b66b093c0c9a1e0e45fd.jsonl",
+        "sha256": "0fbf0352a001daff6da82d3471a4d21bc3638935f790b66b093c0c9a1e0e45fd"
+      }
+    ],
+    "sha256": "0fbf0352a001daff6da82d3471a4d21bc3638935f790b66b093c0c9a1e0e45fd"
+  },
+  "run": "b1k2026__v0__v00__train005__preflight004",
+  "schema": 1
+}

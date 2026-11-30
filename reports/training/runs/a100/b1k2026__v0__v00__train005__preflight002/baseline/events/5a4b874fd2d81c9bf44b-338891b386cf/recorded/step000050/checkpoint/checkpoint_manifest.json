@@ -1,0 +1,22 @@
+{
+  "schema": "b1k2026-checkpoint-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train005__preflight002",
+  "checkpoint_id": "b1k2026__v0__v00__train005__preflight002__step000050",
+  "optimizer_step": 50,
+  "tasks": [
+    40
+  ],
+  "checkpoint_sha256": "1f1384a3259171583c42bf0b0baf3eaf729d3f2d83201657c70303f3fad7b79b",
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "full_training_state": true,
+  "training_state_sha256": {
+    "optimizer.pt": "c1765636b86fc2aed9b785ba946a522f8dd4667d6a7e37f59a2a2932c29cda76",
+    "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+    "rng_state.pth": "a3dbc47ff0d27f0a93b2e06fb21eddd4cffc627994a44e12232825c5537ca3bd",
+    "trainer_state.json": "6b64f023691fc3bb8db81bf508f4c23d21143d212dfa18e2bfe500a19f4d530c",
+    "dataset_state.json": "d2dad82de626e33a34692b64b61dd4a7817a92829a1482481d2403944cacd246"
+  },
+  "workbench_job_id": "b1k2026__v0__v00__train005__preflight002"
+}

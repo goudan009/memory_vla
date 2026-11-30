@@ -1,0 +1,20 @@
+{
+  "schema": "b1k2026-run-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train005__preflight002",
+  "version": "V_0_0",
+  "method_family": "V0",
+  "tasks": [
+    40
+  ],
+  "workbench_job_id": "b1k2026__v0__v00__train005__preflight002",
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight002",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "config_sha256": "76435f32ef1d4923ba7f3b84319656b0381d52e6478ad1ad066f3ad4a58b524d",
+  "data_manifest": "data_manifest.json",
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "data_manifest_source": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+  "formal_training": false,
+  "formal_training_number": null,
+  "notes": "V0.0 / N1.7：Stride8单A100吞吐预检，Micro32累积2，Batch64"
+}
