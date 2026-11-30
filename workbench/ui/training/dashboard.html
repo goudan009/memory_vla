@@ -972,6 +972,7 @@
     <div class="train-config-fields train-hyperparameters">
      <label>训练步数<input id="train-steps" type="number" min="1000" step="1000" placeholder="选择任务和 GPU 后推荐" required></label>
      <label>学习率<input id="train-lr" type="number" min="0.000000001" max="0.01" step="any" value="0.00001" required></label>
+     <label id="train-n17-lr-field" hidden>学习率（已登记对照）<select id="train-n17-lr-choice"><option value="0.0001">1e-4 · 基础配方</option><option value="0.00003">3e-5 · 中间对照</option><option value="0.00001">1e-5 · 低学习率对照</option></select><span class="train-hint">仅开放后端已支持的训练配方。</span></label>
      <label>全局窗口数 / 优化步<input id="train-windows" type="number" min="1" max="180" value="3" required><span class="train-hint">最多 32 决策/窗口</span></label>
      <label>Microbatch / GPU<input id="train-microbatch" type="number" min="1" max="32" value="4" required><span class="train-hint">每卡并行决策数</span></label>
      
