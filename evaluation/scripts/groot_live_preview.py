@@ -97,7 +97,9 @@ class PreviewPublisher:
     def reset(self, identity):
         self.state.update({key: identity.get(key) for key in ("instance_id", "seed", "episode_number")})
         self.state.update(status="waiting", action_steps=0, outer_steps=0, captured_at=None, cameras=[])
-        for key in ('task_progress', 'current_task_progress', 'task_conditions', 'termination_reason'):
+        for key in ('task_progress', 'current_task_progress', 'task_conditions', 'termination_reason',
+                    'legacy_task_progress', 'legacy_task_progress_definition', 'legacy_task_progress_source',
+                    'legacy_task_progress_status', 'legacy_task_progress_error', 'legacy_task_checks'):
             self.state.pop(key, None)
         self.last_progress = float('-inf')
         self.last_frame = float("-inf")
