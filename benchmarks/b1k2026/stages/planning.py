@@ -75,8 +75,12 @@ def evaluation_plan(registry, selection, source_episode_id=None):
         pos = [registry.ids.index(s) for s in selection.stage_ids]
         if pos != list(range(pos[0], pos[-1] + 1)):
             raise ValueError("nonconsecutive selection requires independent execution")
-        if any(a.end != b.start for a, b in zip(chosen, chosen[1:])):
-            raise ValueError("episode contains gaps or unselected intervening skills")
+        for a,b in zip(chosen,chosen[1:]):
+            if a.end == b.start:
+                continue
+            if (selection.language != "task" or
+                    (a.end,b.start) not in registry.transition_gaps[source_episode_id]):
+                raise ValueError("episode contains unaudited gap or unselected intervening skill")
         if tuple(dict.fromkeys(o.stage_id for o in chosen)) != selection.stage_ids:
             raise ValueError("episode stage order differs from selected semantic order")
         if any(registry.ids.index(a.stage_id) > registry.ids.index(b.stage_id)
@@ -101,6 +105,7 @@ def evaluation_plan(registry, selection, source_episode_id=None):
                       "source_episode_id": source_episode_id,
                       "start_frame": initial.start, "end_frame_exclusive": group[-1].end,
                       "state_ref": initial.state_ref, "missing": missing,
+                      "transition_gaps": [[a.end,b.start] for a,b in zip(group,group[1:]) if a.end<b.start],
                       "stages": [{"stage_id": o.stage_id, "occurrence_id": o.occurrence_id,
                                   "goal_ref": o.goal_ref,
                                   "prompt": registry.task_prompt if selection.language == "task"
