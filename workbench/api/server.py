@@ -633,16 +633,26 @@ class Handler(BaseHTTPRequestHandler):
         return dict(run_id=run, version=plan['version'], node=node['id'], experiment=str(directory),
                     notes=request['notes'], recorded_at=time.time())
 
-    def _record_agent_binding(self, binding, device, value=None):
+    def _record_agent_binding(self, binding, device, value=None, *, verified_absent=False):
         folder = EVALUATION_ROOT.parent/'outputs/workbench_agent_bindings'
         folder.mkdir(parents=True,exist_ok=True)
         path = folder/(binding['run_id']+'.json')
         # Preserve a previously recorded successful submission on retry.
-        if value is None and path.is_file():
-            raise ValueError('该 Agent run 已有提交记录，请查询训练作业后核对，不要重复提交')
+        previous = json.loads(path.read_text()) if path.is_file() else None
+        if value is None and previous is not None:
+            if not (verified_absent and previous.get('status') == 'submission_pending'
+                    and all(previous.get(k) == binding.get(k) for k in ('run_id','version','node','notes'))
+                    and previous.get('device') == device):
+                raise ValueError('该 Agent run 已有提交记录，请查询训练作业后核对，不要重复提交')
         payload = {**binding,'device':device,'status':'submitted' if value is not None else 'submission_pending'}
         if value is not None:
             payload['receipt']=value
+        if previous:
+            history = previous.get('reconciled_submissions', [])
+            if value is None:
+                history = [*history, {k:v for k,v in previous.items() if k != 'reconciled_submissions'}]
+            if history:
+                payload['reconciled_submissions'] = history
         tmp=path.with_suffix('.pending')
         tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2))
         tmp.replace(path)
@@ -719,7 +729,14 @@ class Handler(BaseHTTPRequestHandler):
                 with AGENT_BINDINGS_LOCK:
                     # Recheck the actual backend before creating a submission receipt.
                     manager.prepare(request)
-                    self._record_agent_binding(binding,device)
+                    # A failed dispatch can leave a pending receipt. Reconcile
+                    # only after both uniqueness preflight and authoritative
+                    # backend inventory prove this exact run was not created.
+                    inventory = manager.snapshot()
+                    rows = inventory.get('jobs', []) if isinstance(inventory, dict) else inventory
+                    absent = isinstance(rows, list) and not any(
+                        row.get('run', row.get('id')) == binding['run_id'] for row in rows)
+                    self._record_agent_binding(binding,device,verified_absent=absent)
                     value = manager.start(request)
                     self._record_agent_binding(binding,device,value)
             else:
