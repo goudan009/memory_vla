@@ -12,8 +12,8 @@
 | status | complete |
 | step | 6000 |
 | 目标步数 | 6000 |
-| 归档事件 | ed13cd57d7345adc82f5-5759dda02ea9 |
-| 归档时间 | 2026-11-30T06:47:51.619017+00:00 |
+| 归档事件 | a37f195847466e8b7cd1-d73ce4842209 |
+| 归档时间 | 2026-11-30T06:52:56.062992+00:00 |
 | 训练备注 | V0_0 / N1.7：Task40 LR1e-5固定学习率对照，仅改变Cosine调度 |
 | 源码摘要 | 6650dee7c9ca0511610d960b3ecfb5e59bd2de5825258fdde5844e01322eb177 |
 | 初始权重/续训 | {"initialization": "independent generic base; optimizer/scheduler reset", "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026", "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"} |
@@ -194,8 +194,8 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/ed13cd57d7345adc82f5-5759dda02ea9/MANIFEST.json)
-- [工作台原始快照](events/ed13cd57d7345adc82f5-5759dda02ea9/workbench.json)
+- [归档清单](events/a37f195847466e8b7cd1-d73ce4842209/MANIFEST.json)
+- [工作台原始快照](events/a37f195847466e8b7cd1-d73ce4842209/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/train.log](events/ed13cd57d7345adc82f5-5759dda02ea9/recorded/logs/train.log)
+- [recorded/logs/train.log](events/a37f195847466e8b7cd1-d73ce4842209/recorded/logs/train.log)
