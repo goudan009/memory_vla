@@ -23,6 +23,14 @@ B1K-2026 使用共用 `/api/training`、训练四步表单及 `workbench/jobs/tr
 
 故障发生在完整保存点之后时，界面必须明确说明将舍弃的未保存更新数。用户确认确切 checkpoint、源码和原因后，先归档旧指标，再回到最后完整保存点；不能把没有保存的更新伪称为可恢复。没有完整断点的初始化故障仍走既有显式工程重试，不冒充严格恢复。
 
+## Observation Stride 与追加训练
+
+新训练请求可选 `observation_stride:1|2|4|8`（默认1）及 `sampling_phase:0`。只减少训练观测锚点，仍由原生机制打乱/拆分/分片，action delta保持0..15；固定验证协议不受影响。非默认采样身份纳入cursor校验，stride1历史状态兼容。训练输出新增 `sampling_summary.json`，详情分别展示原始帧、有效锚点、已消费决策、采样等效Epoch与实际Shard遍历；未记录的历史数值保留空值。
+
+完成的正式训练通过原 `/api/training/resume` 显式传 `mode:"additional"`，区别于严格恢复。先 `preview:true`，核对后同请求去掉preview：`run`为父训练，`expected_checkpoint`为完成时确切断点，`additional_steps`为正整数，`learning_rate`、`scheduler`、`warmup_ratio`都需明确填写。调度器支持constant/constant_with_warmup/cosine，constant要求warmup0。保留模型、Adam、RNG及采样进度，仅在父断点边界启动新的阶段调度；阶段中断后的严格恢复加载阶段自身状态。
+
+追加结果保存在父训练 `continuations/append001/`，工作台ID追加 `__append001`，训练run ID和累计step不变。父配方/结果不覆盖，父checkpoint与状态摘要纳入谱系校验和依赖保护。本次实现一个父训练的一次追加阶段；已有阶段从其记录严格恢复，不重复创建。追加阶段暂不支持排队，要求父配方GPU可立即使用。Train001仅预留6000+9000→15000，LR/scheduler未决定；当前用户要求所有GPU预检和训练暂停，不得因接口就绪自动启动。
+
 ## 自动预检和清理
 
 排队预检显式传 `preflight_only:true`、`auto_resume_preflight:true`、`pause_after_steps:50`、`stop_after_steps:100`，而 scheduler 保留正式 6000 步预算。监督进程使用相同严格恢复入口完成 50→100；人工暂停请求不会被自动撤销。

@@ -66,21 +66,25 @@ class V12RemoteTrainingManager(TrainingManager):
         settings['control_root'] = self.live
         settings['queue_root'] = self.device.get('paths',{}).get('training',
             '/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training')
-        code = """
+        code = r"""
 import json,sys,shutil,hashlib
 from pathlib import Path
 live=Path(LIVE)
 root=live
-if ACTION in ('resume','stop','cancel','pause','detail','evidence'):
+if ACTION in ('resume','stop','cancel','pause','detail','evidence','delete','delete_checkpoint','validation_stop'):
     run=PAYLOAD.get('run',PAYLOAD.get('run_id',''))
     if '/' in run or '..' in run: raise ValueError('invalid run')
+    import re
+    append_match=re.fullmatch(r'(b1k2026__v0__v00__train\d{3,})__append(\d{3})',run)
+    base_run=append_match[1] if append_match else run
     marker=Path(SETTINGS['training'])/run/'job.json'
     if not marker.is_file():
         artifact_root=Path(SETTINGS['experiment_root'])/'Output/B1k2026/v0/v00'
         candidates=list(artifact_root.glob('train*/job.json'))+list(artifact_root.glob('train*/preflight*/job.json'))
-        candidates=[p for p in candidates if json.loads(p.read_text()).get('run_id')==run]
+        candidates=[p for p in candidates if json.loads(p.read_text()).get('run_id')==base_run]
         if len(candidates)>1: raise ValueError('duplicate run identity in B1K-2026 artifact paths')
         if candidates: marker=candidates[0]
+    if append_match: marker=marker.parent/'continuations'/('append'+append_match[2])/'job.json'
     if marker.is_file():root=Path(json.loads(marker.read_text()).get('adapter_root',str(live)))
 if (ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not None
         and (not marker.is_file() or PAYLOAD['expected_adapter_source_sha256'] !=
@@ -94,7 +98,7 @@ if (ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not No
         if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=sha:
             raise ValueError('resume source snapshot mismatch')
     root=candidate
-if ACTION in ('start','validation_start'):
+if ACTION in ('start','validation_start') or (ACTION=='resume' and PAYLOAD.get('mode')=='additional'):
     manifest=json.loads((live/'web_source_manifest.json').read_text())
     root=live.parent/'b1k2026_snapshots'/manifest['digest']
     if not root.exists():

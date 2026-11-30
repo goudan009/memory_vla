@@ -33,7 +33,7 @@ def main():
     template = json.loads((ROOT/'configs/b1k2026_task40_two_gpu.example.json').read_text())
     for key in ('device', 'agent_plan'): template.pop(key)
     run = 'b1k2026__v0__v00__train003'
-    template.update(run_id=run+'__preflight001', gpus=[0,1,2,3], microbatch=4)
+    template.update(run_id=run+'__preflight001', gpus=[2,3], microbatch=8)
     train = dict(run='b1k2026__v0__v00__train002', benchmark='b1k2026', arm='baseline',
         version='V_0_0', state='paused', step=2000, max_steps=6000, gpus=[0,1,2,3],
         category='formal_training', checkpoint_interval=2000,
@@ -75,6 +75,7 @@ def main():
                 train.update(state='cancelled', can_cancel=False)
                 train['resume']['queue_restart'] = True
             self._json(dict(run_id=value.get('run_id'), batch={'effective':64}, state='queued',
+                configuration={'optimizer_steps':15000}, job_id=train['run']+'__append001',
                 resume_step=2000, steps=6000, affected_runs=[train['run']]))
     http = server.ThreadingHTTPServer(('127.0.0.1',0), Handler)
     thread = threading.Thread(target=http.serve_forever, daemon=True); thread.start()
@@ -95,6 +96,10 @@ def main():
                 if(!$('train-share').disabled)throw Error('Unsupported GPU sharing leaked');
                 $('train-enqueue').checked=true;$('train-enqueue').dispatchEvent(new Event('change',{bubbles:true}));
                 $('train-notes').value='N1.7 queue fixture';
+                if($('train-observation-stride').value!=='1')throw Error('Stride default changed');
+                $('train-observation-stride').value='8';
+                $('train-microbatch').value='16';$('train-native-accum').value='2';
+                for(const id of ['train-observation-stride','train-microbatch','train-native-accum'])$(id).dispatchEvent(new Event('input',{bubbles:true}));
                 for(let i=0;i<3;i++)$('train-next').click();
                 $('train-check').click();
             """)
@@ -103,12 +108,16 @@ def main():
             assert writes[-1][0]=='/api/training/preview'
             assert first['run_id']==run+'__preflight001' and first['enqueue'] and first['auto_resume_preflight']
             assert first['pause_after_steps']==50 and first['stop_after_steps']==100
-            assert first['finetune']['max_steps']==6000 and first['gpus']==[0,1,2,3]
+            assert first['finetune']['max_steps']==6000 and first['gpus']==[2,3]
+            assert first['observation_stride']==8 and first['sampling_phase']==0
+            assert first['microbatch']==16 and first['finetune']['gradient_accumulation_steps']==2
+            assert first['finetune']['global_batch_size']==32
             assert not {'test_id','experiment_id','share_existing'} & first.keys()
             options['training_reservations']=[dict(run_id=run,preflight_run_id=run+'__preflight001',state='queued',request=template)]
             browser.js("$('train-refresh').click();")
             browser.wait("return !$('train-native-phase').querySelector('option[value=formal]').disabled")
             browser.js("""
+                if($('train-observation-stride').value!=='8'||$('train-microbatch').value!=='16'||$('train-native-accum').value!=='2')throw Error('Editable recipe reset on refresh');
                 $('train-native-phase').value='formal';$('train-native-phase').dispatchEvent(new Event('input',{bubbles:true}));$('train-native-phase').dispatchEvent(new Event('change',{bubbles:true}));
                 if(!$('train-plan').hidden)throw Error('Stale preflight survived edit');
                 $('train-check').click();
@@ -139,6 +148,26 @@ def main():
             browser.js("$('train-action-confirm').click();")
             browser.wait("return $('train-message').textContent.includes('已取消排队')")
             assert writes[-1][0]=='/api/training/cancel'
+            train.update(state='complete',step=6000,additional_training=dict(available=True,
+                checkpoint='/fixture/step006000/checkpoint',parent_step=6000,default_additional_steps=9000))
+            browser.js("$('train-refresh').click();")
+            browser.wait("return !$('train-additional-open').hidden")
+            browser.js("""
+                $('train-additional-open').click();
+                if($('train-additional-steps').value!=='9000'||$('train-additional-lr').value||$('train-additional-scheduler').value||$('train-additional-warmup').value)throw Error('Continuation research choices guessed');
+                $('train-additional-lr').value='0.00001';$('train-additional-scheduler').value='constant';$('train-additional-warmup').value='0';
+                $('train-additional-panel').requestSubmit();
+            """)
+            browser.wait("return $('train-action-dialog').open")
+            additional=[v for p,v in writes if p=='/api/training/resume' and v.get('mode')=='additional']
+            assert len(additional)==1 and additional[0]['preview']
+            assert additional[0]['additional_steps']==9000 and additional[0]['learning_rate']==1e-5
+            assert additional[0]['expected_checkpoint']=='/fixture/step006000/checkpoint'
+            browser.js("$('train-action-confirm').click();")
+            browser.wait("return $('train-additional-panel').hidden")
+            additional=[v for p,v in writes if p=='/api/training/resume' and v.get('mode')=='additional']
+            assert len(additional)==2 and 'preview' not in additional[1]
+            print('PASS: stride/hardware survive refresh; explicit additive preview and independent submit (mocked)',flush=True)
             browser.js("window.fixtureDetailReady=false;window.trainingDashboard.selectRun({device:'a100',run:'"+train['run']+"',arm:'baseline'}).then(()=>window.fixtureDetailReady=true).catch(e=>window.fixtureDetailError=String(e));")
             browser.wait("if(window.fixtureDetailError)throw Error(window.fixtureDetailError);return window.fixtureDetailReady===true")
             browser.js("if($('train-resume-open').disabled)throw Error('Cancelled queue cannot be recovered');")

@@ -77,8 +77,12 @@
       training_parameters:{values:{steps:c.optimizer_steps,learning_rate:f.learning_rate,warmup_ratio:f.warmup_ratio,weight_decay:f.weight_decay,
         accumulation:f.gradient_accumulation_steps,microbatch:c.batch?.microbatch,global_decisions:c.batch?.effective,seed:q.seed,gpus:q.gpus||[q.gpu_index],
         tasks:c.tasks,checkpoint_interval:f.save_steps,dataset:q.data_manifest,gradient_checkpointing:q.gradient_checkpointing,
+        observation_stride:q.observation_stride??1,sampling_phase:q.sampling_phase??0,
+        raw_frames:d.sampling?.raw_frames,stride1_anchors:d.sampling?.stride1_anchors,effective_anchors:d.sampling?.effective_anchors,
+        consumed_decisions:d.sampling?.consumed_decisions,sampling_equivalent_epoch:d.sampling?.sampling_equivalent_epoch,
+        scheduler:q.training?.lr_scheduler_type,
         native_tuning:{tune_llm:f.tune_llm,tune_visual:f.tune_visual,tune_projector:f.tune_projector,tune_diffusion_model:f.tune_diffusion_model}},
-        sources:['job.json','metrics.jsonl','checkpoint_index.json']},initial_weights:{checkpoint:q.base_checkpoint,label:'GR00T N1.7',mode:null}};
+        sources:['job.json','metrics.jsonl','checkpoint_index.json']},initial_weights:{checkpoint:c.continuation?.parent_checkpoint??q.base_checkpoint,label:'GR00T N1.7',mode:c.continuation?'追加训练：保留优化器与采样进度':null}};
   }
   function liberoJob(j,d){
     const c=j.config||{},report=d?.reports?.find(r=>r.data?.type==='libero_train')?.data,points=liberoPoints(d);

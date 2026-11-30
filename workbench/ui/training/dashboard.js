@@ -345,6 +345,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(n17Mode())for(const name of ['normalization','validation','top','vlln'])el('train-native-'+name).disabled=true;
     for(const id of ['train-steps','train-lr','train-microbatch','train-native-scheduler','train-native-warmup','train-native-accum','train-native-wd','train-native-clip','train-native-save','train-native-llm','train-native-vision','train-native-dit','train-native-projector'])
       el(id).disabled=n17Mode()||(id.startsWith('train-native-')&&!active);
+    el('train-observation-stride-field').hidden=!n17Mode();
+    el('train-observation-stride').disabled=!n17Mode();
+    if(n17Mode())for(const id of ['train-microbatch','train-native-accum'])el(id).disabled=false;
     if(!active)el('train-native-phase').querySelector('option[value="formal"]').disabled=false;
     if(!n17Mode())el('train-gpus').querySelectorAll('input').forEach(input=>{input.disabled=false;});
   }
@@ -392,7 +395,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         initiator:'user',notes:el('train-notes').value.trim(),gpus:selectedGPUs(),microbatch:Number(el('train-microbatch').value),
         engineering_only:preflight,preflight_only:preflight,base_checkpoint:el('train-checkpoint').value,
         enqueue:el('train-enqueue').checked});
+      p.observation_stride=Number(el('train-observation-stride').value);p.sampling_phase=0;
+      p.finetune.global_batch_size=p.gpus.length*p.microbatch;
+      p.finetune.gradient_accumulation_steps=Number(el('train-native-accum').value);
       p.effective_batch=p.finetune.global_batch_size*p.finetune.gradient_accumulation_steps;
+      if(p.effective_batch!==64)throw Error('有效Batch必须为64，请核对GPU、Microbatch和梯度累积');
       if(preflight){p.stop_after_steps=100;p.pause_after_steps=50;p.auto_resume_preflight=p.enqueue;delete p.formal_training_number;delete p.accept_preflight;}
       else{p.formal_training_number=Number(parent.match(/train(\d+)$/)[1]);p.accept_preflight=proof;p.cleanup_preflight=true;delete p.auto_resume_preflight;delete p.stop_after_steps;delete p.pause_after_steps;}
       return p;
@@ -774,8 +781,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       phase.disabled=!options.training_reservations?.length;
       if(phase.disabled&&el('train-native-phase').value==='formal')el('train-native-phase').value='preflight';
       {
-        el('train-microbatch').value=p.microbatch;el('train-native-save').value=p.finetune.save_steps;
-        el('train-native-accum').value=p.finetune.gradient_accumulation_steps;
+        if(!hadOptions){
+          el('train-microbatch').value=p.microbatch;
+          el('train-native-accum').value=p.finetune.gradient_accumulation_steps;
+          el('train-observation-stride').value=p.observation_stride??1;
+        }
+        el('train-native-save').value=p.finetune.save_steps;
         el('train-steps').value=p.finetune.max_steps;el('train-lr').value=p.finetune.learning_rate;
         el('train-native-scheduler').value=p.training.lr_scheduler_type;
         el('train-native-warmup').value=String(p.finetune.warmup_ratio*100);
@@ -783,6 +794,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         if(!hadOptions)el('train-native-phase').value=options.training_reservations?.length?'formal':'preflight';
       }
       for(const id of ['train-steps','train-lr','train-microbatch','train-native-scheduler','train-native-warmup','train-native-accum','train-native-wd','train-native-clip','train-native-save','train-native-llm','train-native-vision','train-native-dit','train-native-projector'])el(id).disabled=true;
+      for(const id of ['train-microbatch','train-native-accum'])el(id).disabled=false;
 
     }
     if(el('train-n17-parameters'))el('train-n17-parameters').hidden=!n17Mode();
@@ -1041,6 +1053,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function updateJobActions() {
     const job = currentJob();
     const resume = job?.resume;
+    if(!el('train-additional-open')){
+      const button=document.createElement('button');button.id='train-additional-open';button.type='button';button.textContent='追加训练';
+      el('train-resume-open').after(button);
+      button.onclick=()=>{el('train-additional-panel').hidden=false;el('train-additional-steps').value=currentJob()?.additional_training?.default_additional_steps??'';el('train-additional-lr').value='';el('train-additional-scheduler').value='';el('train-additional-warmup').value='';};
+    }
+    el('train-additional-open').hidden=!is2026()||!job?.additional_training?.available;
+    el('train-additional-open').disabled=jobActionBusy;
+    const additionalScope=JSON.stringify([dashboardBenchmark,trainingDevice,chosen?.run,chosen?.arm]);
+    if(el('train-additional-panel').dataset.scope!==additionalScope){
+      el('train-additional-panel').hidden=true;el('train-additional-panel').dataset.scope=additionalScope;
+      el('train-additional-message').textContent='';
+    }
+    if(!job?.additional_training?.available)el('train-additional-panel').hidden=true;
     el('train-resume-open').hidden = !['complete','completed','stopped','paused','failed','cancelled','queued','waiting_for_gpus'].includes(job?.status);
     el('train-resume-open').disabled = jobActionBusy || !resume?.available;
     el('train-resume-open').title = resume?.reason || '恢复最新完整断点，继续当前训练记录';
@@ -1385,6 +1410,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       ['数据与验证', [
         ['训练任务',p.tasks?.map(task => 'Task ' + task).join(' / ')],
         ['训练 Episode',p.train_episodes],['验证 Episode',p.validation_episodes],['独立验证',flag(p.validation_enabled)],
+        ['Observation Stride',p.observation_stride],['采样起始相位',p.sampling_phase],
+        ['原始训练帧数',p.raw_frames],['Stride1有效观测',p.stride1_anchors],['有效观测锚点',p.effective_anchors],
+        ['累计决策样本',p.consumed_decisions],['采样等效Epoch',p.sampling_equivalent_epoch],
         ...(p.validation_enabled ? [['验证 GPU',p.validation_gpu],['验证间隔',steps(p.validation_interval)]] : []),
         ['保存间隔',steps(p.checkpoint_interval)],['数据集路径',p.dataset,true]]]
     ]);
@@ -1547,10 +1575,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-validation-value').textContent=latestValidation?fmt(latestValidation.validation_loss):'未验证';
     el('train-validation-summary').textContent=latestValidation?'对应 checkpoint step '+latestValidation.step+'；横轴为保存权重的训练步数，未验证步数不补值。':'尚无有效验证结果。验证在保存的权重上独立执行，不是每一步训练都会产生。';
     el('train-validation-table').innerHTML=hasValidation?'<table><thead><tr><th>权重训练步数</th><th>验证 Loss</th></tr></thead><tbody>'+validationRows.map(v=>'<tr><td>'+esc(v.step)+'</td><td>'+fmt(v.validation_loss)+'</td></tr>').join('')+'</tbody></table>':'';
-    el('train-sampling-progress').hidden=!epoch;
+    el('train-sampling-progress').hidden=!epoch&&!detail.sampling?.effective_anchors;
     if(el('train-epoch-method'))el('train-epoch-method').hidden=!epoch&&!detail.validation_capabilities?.available;
     if(el('train-fixed-validation-method'))el('train-fixed-validation-method').hidden=!detail.validation_capabilities?.available;
-    el('train-sampling-progress').textContent=epoch?epoch.definition+(epoch.reason?' '+epoch.reason:'')+(epoch.valid_samples!=null?' 有效训练样本 '+epoch.valid_samples+'，共 '+epoch.shards+' 个分片。':''):'';
+    el('train-sampling-progress').textContent=(epoch?epoch.definition+(epoch.reason?' '+epoch.reason:'')+(epoch.valid_samples!=null?' 有效训练样本 '+epoch.valid_samples+'，共 '+epoch.shards+' 个分片。':''):'')+
+      (detail.sampling?.effective_anchors!=null?' Observation Stride '+(detail.config?.request?.observation_stride??1)+'；有效观测锚点 '+detail.sampling.effective_anchors+'；累计决策样本 '+(detail.sampling.consumed_decisions??'未记录')+'；采样等效Epoch '+(detail.sampling.sampling_equivalent_epoch==null?'未记录':detail.sampling.sampling_equivalent_epoch.toFixed(3))+'。':'');
     renderFixedValidation();
     const epochTable=el('train-epoch-table'),epochScope=JSON.stringify([dashboardBenchmark,trainingDevice,chosen.run,chosen.arm]);
     const sameEpochScope=epochTable._scope===epochScope;
@@ -1899,6 +1928,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-resume-close').onclick = () => { el('train-resume-panel').hidden = true; };
     el('train-resume-steps').oninput = updateResumeBudget;
     el('train-resume-panel').onsubmit = event => void resumeTraining(event);
+    el('train-additional-close').onclick=()=>{el('train-additional-panel').hidden=true;};
+    el('train-additional-panel').onsubmit=async event=>{
+      event.preventDefault();const job=currentJob();
+      if(jobActionBusy||!job?.additional_training?.available||!event.target.reportValidity())return;
+      const request={...chosen,mode:'additional',expected_checkpoint:job.additional_training.checkpoint,
+        additional_steps:Number(el('train-additional-steps').value),learning_rate:Number(el('train-additional-lr').value),
+        scheduler:el('train-additional-scheduler').value,warmup_ratio:Number(el('train-additional-warmup').value)};
+      jobActionBusy=true;updateJobActions();
+      try{
+        const preview=await api('resume',{...request,preview:true});
+        if(!await confirmTrainingAction('追加训练','从 '+job.additional_training.parent_step+' 步追加 '+request.additional_steps+' 步，累计 '+preview.configuration.optimizer_steps+' 步；保留优化器及采样进度，新阶段 '+request.scheduler+' / LR '+request.learning_rate+'。','启动追加阶段'))return;
+        const result=await api('resume',request);message('追加阶段已提交：'+result.job_id);el('train-additional-panel').hidden=true;await refresh();
+      }catch(error){el('train-additional-message').textContent=error.message;}
+      finally{jobActionBusy=false;updateJobActions();}
+    };
     el('train-delete').onclick = openDeleteDialog;
     el('train-delete-files').onchange = updateDeleteDescription;
     el('train-delete-form').onsubmit = event => void deleteTrainingRecord(event);

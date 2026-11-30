@@ -3,6 +3,19 @@ import math
 import re
 
 
+def sampling_progress(rows, summary):
+    """Sample-equivalent epochs are independent of completed shard traversals."""
+    anchors = (summary or {}).get('effective_anchors')
+    datasets = (summary or {}).get('datasets')
+    raw_frames = sum(d['raw_frames'] for d in datasets) if datasets else None
+    stride1_anchors = sum(d['stride1_anchors'] for d in datasets) if datasets else None
+    samples = rows[-1].get('samples') if rows else None
+    return dict(effective_anchors=anchors, raw_frames=raw_frames, stride1_anchors=stride1_anchors, consumed_decisions=samples,
+        sampling_equivalent_epoch=(samples/anchors if anchors and samples is not None else None),
+        datasets=datasets,
+        definition='Consumed training decisions / actual selected observation anchors; distinct from full shard traversals.')
+
+
 def traversal_epochs(rows, log, world_size, schedule_size):
     result = dict(epochs=[], current=None, completed=None,
         definition='全部训练卡实际消费完训练集每个分片一次才完成一个 Epoch；不按样本量或训练预算换算。Epoch Loss 为该轮已记录训练 Loss 均值，跨轮更新不混入均值。')

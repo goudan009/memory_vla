@@ -960,6 +960,7 @@
      <label>学习率<input id="train-lr" type="number" min="0.000000001" max="0.01" step="any" value="0.00001" required></label>
      <label>全局窗口数 / 优化步<input id="train-windows" type="number" min="1" max="180" value="3" required><span class="train-hint">最多 32 决策/窗口</span></label>
      <label>Microbatch / GPU<input id="train-microbatch" type="number" min="1" max="32" value="4" required><span class="train-hint">每卡并行决策数</span></label>
+     <label id="train-observation-stride-field" hidden>Observation Stride<select id="train-observation-stride"><option value="1">1 · 全帧（默认）</option><option value="2">2</option><option value="4">4</option><option value="8">8</option></select><span class="train-hint">训练观测锚点，phase 0；动作仍为连续16帧</span></label>
     </div>
     <div id="train-native-config" class="train-form-section" hidden>
      <h3 class="train-form-heading">优化策略</h3>
@@ -1060,6 +1061,16 @@
    <p id="train-detail-notes" hidden></p>
    <div id="train-detail-loading" class="empty" role="status" hidden>正在读取训练详情…</div>
    <div id="train-monitor-body">
+
+   <form id="train-additional-panel" class="details" hidden>
+    <h3>追加训练</h3><p class="train-hint">保留模型、Optimizer、RNG和采样进度，在独立阶段目录保存结果。原训练记录和预算保留。新阶段学习率与调度器需明确选择。</p>
+    <div class="train-config-fields">
+     <label>新增优化步<input id="train-additional-steps" type="number" min="1" step="1" required></label>
+     <label>新阶段学习率<input id="train-additional-lr" type="number" min="0.000000001" step="any" required></label>
+     <label>新阶段调度器<select id="train-additional-scheduler" required><option value="">请选择</option><option value="constant">Constant</option><option value="constant_with_warmup">Constant + Warmup</option><option value="cosine">Cosine</option></select></label>
+     <label>新阶段Warmup比例<input id="train-additional-warmup" type="number" min="0" max="0.99" step="any" required></label>
+    </div><div class="train-actions"><button type="submit">预检并追加训练</button><button id="train-additional-close" type="button">收起</button></div><p id="train-additional-message" role="status"></p>
+   </form>
 
    <form id="train-resume-panel" class="details" hidden>
     <h3>断点续训</h3><p id="train-resume-summary" class="train-info"></p>

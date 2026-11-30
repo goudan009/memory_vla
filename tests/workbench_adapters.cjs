@@ -184,6 +184,20 @@ test('native training preserves backend controls and every published checkpoint'
  const checkpoints=[{path:'/step004000/checkpoint',step:4000},{path:'/step002000/checkpoint',step:2000}];
  assert.deepEqual(adapters.get('b1k2026').training.detail({job,checkpoints}).checkpoints,checkpoints);
 });
+test('N1.7 sampling facts and additive parent are preserved without filling missing counts',()=>{
+ const normalize=adapters.get('b1k2026').training.detail;
+ const sampling={raw_frames:583195,stride1_anchors:580495,effective_anchors:72645,
+   consumed_decisions:384000,sampling_equivalent_epoch:384000/72645};
+ const detail=normalize({sampling,configuration:{request:{observation_stride:8,sampling_phase:0},
+   continuation:{parent_checkpoint:'/parent/step006000/checkpoint'}}});
+ assert.deepEqual(detail.sampling,sampling);
+ assert.equal(detail.config.request.observation_stride,8);
+ assert.equal(detail.initial_weights.checkpoint,'/parent/step006000/checkpoint');
+ const missing=normalize({configuration:{request:{}}});
+ assert.equal(missing.training_parameters.values.observation_stride,1);
+ assert.equal(missing.training_parameters.values.sampling_phase,0);
+ assert.equal(missing.training_parameters.values.effective_anchors,undefined);
+});
 test('native results map dual environments and seed facts without inventing values',()=>{
  const record=adapters.get('b1k2026').results.normalize({id:'dual',environment_count:2,gpus:[0],seed:0,rollouts:6,
    protocol:'b1k2026_websocket',per_gpu:{0:{environments:{env0:{action_steps:23}}}}});

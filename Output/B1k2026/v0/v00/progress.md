@@ -1,6 +1,26 @@
 # Progress
 
-## Latest — plan v031 / deterministic prefetch repair (2026-11-30)
+## Latest — plan v036 / Stride and additive-training framework (2026-11-30)
+
+> 当前动作：实现与CPU/浏览器验收完成，按最新用户要求暂停；GPU预检和训练等待新授权。
+> Agent Session：Codex /root；机器：4090工作台、A100 CPU审计；授权计划提交658a40b。
+> 新训练0、排队0、GPU预检0；Train005正式0/6000；Train001未追加。旧实验记录保留。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 代码与身份核对 | 已完成 | V_0_0/train005、Train001实际配方及固定上游ace36d9；无新分支。 |
+| Observation Stride框架 | 已完成 | stride1/2/4/8、phase0；原生随机分片及连续action16保留；stride1原生数组一致。 |
+| 追加训练框架 | CPU验收完成 | strict与additional独立，保留模型/Adam/RNG/cursor，显式阶段LR/scheduler，独立目录/工作台ID/父谱系。Train001预留9000步，LR/scheduler未定。 |
+| 工作台适配与回归 | 已上线并验收 | 105项定向Python、26项Node及隔离Firefox通过；线上只读核对默认stride1、硬件编辑、追加9000/空LR及1440/390布局。额外旧清理测试3失败在原代码同样复现，见验收记录。 |
+| CPU采样覆盖审计 | 已完成 | 180条583195原始帧；stride1有效580495/567shards；stride8有效72645/71shards，首轮覆盖100%，同轮跨卡重复0；384000decisions=5.285980等效Epoch；无可靠阶段标签。 |
+| 两A100吞吐预检 | 暂停；未执行 | 8×4、16×2、32×1均Batch64，未实测显存/吞吐，未选硬件赢家。 |
+| 严格恢复验收 | 暂停；未执行 | CPU游标和Adam状态/调度器回归通过；GR00T DDP验收待授权。 |
+| Train005正式启动 | 暂停；未执行 | 无job ID、无队列、不自动派发。 |
+| 日志验证与自动归档 | 框架完成 | 接现有归档timer；无Train005训练/验证/闭环结果。 |
+
+详细记录：[train005/framework-acceptance.md](train005/framework-acceptance.md)；审计：[train005/cpu-sampling-audit.json](train005/cpu-sampling-audit.json)。本节覆盖v035自动启动授权；下文旧阶段仅作为历史证据。
+
+## Historical — plan v031 / deterministic prefetch repair (2026-11-30)
 
 > 当前动作：性能修复已验收，训练04从step356严格续跑，最近实测step438/6000且运行正常；四rank均已跨分片，原训练科学参数和预算不变。
 > Agent Session：Codex / root；控制4090、训练及数据验收A100。

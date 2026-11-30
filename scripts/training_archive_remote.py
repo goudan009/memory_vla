@@ -38,7 +38,8 @@ def collect(request):
         names = ['job.json','run.json','data_manifest.json','status.json','effective_config.yaml',
                  'trainable_parameters.json','parameter_modules.json','loss.jsonl','checkpoint_index.json',
                  'training_report.md','resume_events.jsonl','runtime_environment.json','preflight_cleanup.json',
-                 'loss_windows_1000.json','training_curves.csv','flow_loss_curves.svg']
+                 'loss_windows_1000.json','training_curves.csv','flow_loss_curves.svg',
+                 'sampling_summary.json','continuation.json']
         add(root/'metrics.jsonl', 'metrics.jsonl')
         for name in names:
             add(root/name, 'recorded/'+name)

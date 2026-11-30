@@ -39,6 +39,10 @@ def validate_four_gpu(request):
 def validate_two_gpu(request, *, world_size=2):
     """Batch64 baseline/control; optionally place it on four A100 ranks."""
     ft, training = request['finetune'], request.get('training', {})
+    stride = request.get('observation_stride', 1)
+    phase = request.get('sampling_phase', 0)
+    if type(stride) is not int or stride not in (1, 2, 4, 8) or type(phase) is not int or phase != 0:
+        raise ValueError('observation_stride must be 1/2/4/8 with sampling_phase=0')
     locked = dict(tune_llm=False, tune_visual=False, tune_projector=True,
                   tune_diffusion_model=True, state_dropout_prob=0.2,
                   weight_decay=1e-5, warmup_ratio=0.05,
@@ -64,7 +68,7 @@ def validate_two_gpu(request, *, world_size=2):
     if training != native:
         raise ValueError('explicit native fused AdamW/precision/DDP/full-state configuration required: '+str(native))
     if (request.get('video_backend') != 'torchcodec' or request.get('decode_only_used_frames') is not True
-            or request.get('seed') != 42 or request.get('gradient_checkpointing') is not True):
+            or request.get('seed') != 42 or type(request.get('gradient_checkpointing')) is not bool):
         raise ValueError('torchcodec, used-frame decoding, seed42 and gradient checkpointing required')
     micro = request.get('microbatch')
     if (type(micro) is not int or micro < 1 or ft.get('global_batch_size') != world_size * micro

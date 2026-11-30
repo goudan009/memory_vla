@@ -1,0 +1,33 @@
+{
+  "schema": "b1k2026-continuation-reservation-v1",
+  "status": "CONFIGURATION_ONLY",
+  "dispatch_request": false,
+  "run_id": "b1k2026__v0__v00__train001",
+  "parent_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint",
+  "parent_recipe_sha256": "43bf92eba83bffb7e4398f8bc987e38cd4c07bd6f343afb81a0886f2fb3eb203",
+  "parent_step": 6000,
+  "additional_steps": 9000,
+  "total_optimizer_steps": 15000,
+  "observation_stride": 1,
+  "sampling_phase": 0,
+  "effective_batch": 64,
+  "learning_rate": null,
+  "scheduler": null,
+  "warmup_ratio": null,
+  "allowed_schedulers": [
+    "constant",
+    "constant_with_warmup",
+    "cosine"
+  ],
+  "retain": [
+    "model",
+    "optimizer",
+    "rng",
+    "dataset_cursor",
+    "normalization",
+    "data_manifest",
+    "model_architecture",
+    "freeze_policy"
+  ],
+  "formal_start_authorized": false
+}

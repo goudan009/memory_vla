@@ -32,6 +32,7 @@ from benchmarks.b1k2026.data.manifest import digest
 from benchmarks.b1k2026.capabilities import verified_engineering_run
 from benchmarks.b1k2026.artifact_paths import run_directory, find_run_directory
 from benchmarks.b1k2026.identity import allocate_train_number, run_id, preflight_id, validate_training_slot
+from benchmarks.b1k2026.training.continuation import job_id, split_job_id
 
 FINETUNE_REQUIRED = {'tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusion_model',
     'state_dropout_prob', 'global_batch_size', 'gradient_accumulation_steps', 'dataloader_num_workers',
@@ -40,6 +41,8 @@ FINETUNE_REQUIRED = {'tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusio
 NATIVE_TRAINING_FIELDS = {'optim','lr_scheduler_type','max_grad_norm','bf16','tf32','fp16','use_ddp',
                         'logging_steps','save_total_limit','save_only_model','eval_strategy'}
 ADAPTER_FILES = ('benchmarks/b1k2026/training/worker.py',
+    'benchmarks/b1k2026/training/sampling.py',
+    'benchmarks/b1k2026/training/continuation.py',
     'benchmarks/b1k2026/training/resume.py',
     'benchmarks/b1k2026/data/manifest.py',
     'benchmarks/b1k2026/data/audit.py', 'benchmarks/b1k2026/data/prepare.py',
@@ -49,6 +52,8 @@ ADAPTER_FILES = ('benchmarks/b1k2026/training/worker.py',
     'benchmarks/b1k2026/identity.py', 'benchmarks/b1k2026/artifact_paths.py',
     'workbench/jobs/training_queue.py')
 PREFLIGHT_EXECUTION_FILES = ('benchmarks/b1k2026/training/worker.py',
+    'benchmarks/b1k2026/training/sampling.py',
+    'benchmarks/b1k2026/training/continuation.py',
     'benchmarks/b1k2026/training/resume.py',
     'benchmarks/b1k2026/data/manifest.py',
     'benchmarks/b1k2026/data/audit.py',
@@ -176,6 +181,9 @@ class V12TrainingManager:
             four_gpu_implementation=bool(self.device), formal_training_count=sum(
                 1 for j in self.snapshot()['jobs'] if j.get('category') == 'formal_training' and j['state'] == 'complete'),
             native_parameter_contract=dict(finetune=sorted(FINETUNE_REQUIRED), training=sorted(NATIVE_TRAINING_FIELDS),
+                sampling=dict(observation_stride=[1,2,4,8],default=1,sampling_phase=0,training_only=True),
+                additional_training=dict(mode='additional',schedulers=['constant','constant_with_warmup','cosine'],
+                    explicit_learning_rate=True,strict_budget=False,enqueue=False),
                 hardware=['gpus','microbatch','effective_batch','video_backend','decode_only_used_frames',
                           'gradient_checkpointing','minimum_free_mib','seed']))
 
@@ -223,7 +231,7 @@ class V12TrainingManager:
                    'pause_after_steps','benchmark','gpus','microbatch','effective_batch','video_backend',
                    'decode_only_used_frames','training','preflight_only','accept_preflight','formal_training_number',
                    'stop_after_steps','supersedes_run','enqueue','depends_on',
-                   'auto_resume_preflight','cleanup_preflight'}
+                   'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         required = {'version','run_id','initiator','notes','engineering_only','base_checkpoint','base_sha256',
@@ -416,9 +424,9 @@ class V12TrainingManager:
         with (job / 'train.log').open('ab') as log:
             process = subprocess.Popen(argv, cwd=self.root, env=env, stdin=subprocess.DEVNULL,
                 stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-        self.processes[plan['run_id']] = process
+        self.processes[job_id(plan)] = process
         atomic(job / 'worker.json', dict(pid=process.pid, process_start=process_token(process.pid)))
-        return dict(job_id=plan['run_id'], run_id=plan['run_id'], pid=process.pid, state='starting', output=str(job), notes=plan['request']['notes'])
+        return dict(job_id=job_id(plan), run_id=plan['run_id'], pid=process.pid, state='starting', output=str(job), notes=plan['request']['notes'])
 
     def start(self, request):
         with self.lock, self._dispatch_lock():
@@ -459,18 +467,19 @@ class V12TrainingManager:
         if new_root.is_dir():
             markers.extend(new_root.glob('train*/job.json'))
             markers.extend(new_root.glob('train*/preflight*/job.json'))
+            markers.extend(new_root.glob('train*/continuations/append*/job.json'))
         for marker in sorted(set(markers)):
             if (marker.parent / '.workbench-hidden.json').is_file():
                 continue
             plan = json.loads(marker.read_text())
             state = json.loads((marker.parent / 'status.json').read_text()) if (marker.parent / 'status.json').exists() else dict(state='failed', error='missing worker state')
-            process = self.processes.get(plan['run_id'])
+            process = self.processes.get(job_id(plan))
             worker = json.loads((marker.parent / 'worker.json').read_text()) if (marker.parent / 'worker.json').exists() else state
             live = (process.poll() is None if process is not None else
                     bool(worker.get('process_start')) and process_token(worker.get('pid')) == worker['process_start'])
             if not live and state['state'] in ('starting','running'):
                 state = dict(state, state='failed', error='worker exited before final state')
-            jobs.append(dict(id=plan['run_id'], run=plan['run_id'], benchmark='b1k2026',
+            jobs.append(dict(id=job_id(plan), run=job_id(plan), training_run_id=plan['run_id'], benchmark='b1k2026',
                 version=plan.get('version'), display_version=plan.get('display_version'),
                 method_family=plan.get('method_family'), arm='baseline',
                 tasks=plan.get('tasks'),max_steps=plan.get('optimizer_steps'),
@@ -481,11 +490,12 @@ class V12TrainingManager:
                 output=str(marker.parent), gpu_index=plan['request'].get('gpu_index'), gpus=self._gpus(plan['request']), notes=plan['request']['notes'],
                 validation_revision=hashlib.sha256(json.dumps(sorted((p.name,p.stat().st_mtime_ns)
                     for p in (marker.parent/'validation').glob('*.json'))).encode()).hexdigest(),
-                worker_alive=live, category='formal_training' if plan.get('formal_training') else 'engineering_test',
+                worker_alive=live, category=('additive_training' if plan.get('continuation') else
+                    'formal_training' if plan.get('formal_training') else 'engineering_test'),
                 formal_training_number=plan.get('formal_training_number') if plan.get('formal_training') else None,
                 can_stop=live and state['state'] in ('running','starting'),
                 can_cancel=state['state'] in ('queued','waiting_for_gpus'),
-                queue=self._queue_state(plan['run_id']),
+                queue=None if plan.get('continuation') else self._queue_state(plan['run_id']),
                 stop_step_editable=plan.get('stop_control')=='optimizer-step-v1',
                 stop_boundary='checkpoint' if plan.get('stop_control')=='optimizer-step-v1' else 'optimizer',
                 stop_after_step=(json.loads((marker.parent/'pause.request').read_text()).get('stop_after_step')
@@ -497,10 +507,13 @@ class V12TrainingManager:
 
     def _job(self, request):
         run = request.get('run', request.get('run_id'))
-        validate_run_identity(run, B1K2026_VERSION, preflight='__preflight' in str(run))
-        root = find_run_directory(self.experiment_root, self.training, run)
+        base_run, phase = split_job_id(run)
+        validate_run_identity(base_run, B1K2026_VERSION, preflight='__preflight' in str(base_run))
+        root = find_run_directory(self.experiment_root, self.training, base_run)
+        if phase:
+            root = root/'continuations'/phase
         plan = json.loads((root / 'job.json').read_text())
-        if plan['run_id'] != run:
+        if job_id(plan) != run:
             raise ValueError('training identity mismatch')
         return root, plan
 
@@ -711,7 +724,7 @@ class V12TrainingManager:
 
     def detail(self, request):
         job, plan = self._job(request)
-        state = next(row for row in self.snapshot()['jobs'] if row['run'] == plan['run_id'])
+        state = next(row for row in self.snapshot()['jobs'] if row['run'] == job_id(plan))
         losses = {row['step']:row for row in map(json.loads, (job / 'loss.jsonl').read_text().splitlines())} if (job / 'loss.jsonl').is_file() else {}
         metrics = [dict(row, loss=losses.get(row['step'],{}).get('loss')) for row in
                    map(json.loads,(job / 'metrics.jsonl').read_text().splitlines())] if (job / 'metrics.jsonl').is_file() else []
@@ -729,7 +742,7 @@ class V12TrainingManager:
                     gpus=self._gpus(plan['request']),seed=plan['request'].get('seed'),
                     default_steps=plan['optimizer_steps'],min_steps=plan['optimizer_steps'],step_interval=1,
                     budget_editable=False,share_editable=False,validation_enabled=False,
-                    enqueue_editable=True,default_enqueue=True,
+                    enqueue_editable=not bool(plan.get('continuation')),default_enqueue=not bool(plan.get('continuation')),
                     unsaved_steps=max(steps)-latest['step'],
                     recovery_confirmation=(dict(expected_checkpoint=latest['path'],
                         expected_adapter_source_sha256=plan.get('adapter_source_sha256', {}),
@@ -737,6 +750,13 @@ class V12TrainingManager:
                         reason='Recover failed run from its last complete optimizer-boundary checkpoint')
                         if state['state'] == 'failed' else {}))
         state['resume'] = resume
+        state['additional_training'] = dict(available=(state['state']=='complete' and not state.get('worker_alive',False)
+            and bool(plan.get('formal_training')) and latest is not None
+            and not any((job/'continuations').glob('append*/job.json'))),
+            checkpoint=(latest or {}).get('path'), parent_step=(latest or {}).get('step'),
+            default_additional_steps=9000 if plan['run_id'].endswith('train001') else None,
+            learning_rate=None, scheduler=None,
+            reason='追加阶段保留模型、Optimizer、RNG及采样游标；必须显式选择新阶段学习率与调度器')
         queue = state.get('queue')
         if (queue and not queue['supervisor_alive'] and not state['worker_alive']
                 and state['state'] in ('queued','waiting_for_gpus','cancelled')):
@@ -753,12 +773,14 @@ class V12TrainingManager:
             lines = dict(line.split(': ',1) for line in text.splitlines() if ': ' in line)
             report_data = dict(text=text,step=int(lines['Optimizer steps']) if lines.get('Optimizer steps','').isdigit() else None,
                                status=lines.get('State','unrecorded'))
-        from benchmarks.b1k2026.training.metrics import traversal_epochs
+        from benchmarks.b1k2026.training.metrics import traversal_epochs, sampling_progress
         from benchmarks.b1k2026.training.validation_workbench import records
         train_log = (job / 'train.log').read_text(errors='replace') if (job / 'train.log').is_file() else ''
         epoch_progress = traversal_epochs(metrics,train_log,len(self._gpus(plan['request'])),
             plan['request'].get('finetune',{}).get('num_shards_per_epoch'))
-        validation = records(self,plan['run_id'])
+        validation = records(self,job_id(plan))
+        sampling = (json.loads((job/'sampling_summary.json').read_text())
+                    if (job/'sampling_summary.json').is_file() else None)
         # Curves need scalar measurements and compact group losses, not the
         # repeated parameter names/per-rank debugging evidence (~88 MB/6000
         # steps). Compute Epoch above from full cursors; keep the raw JSONL
@@ -772,6 +794,7 @@ class V12TrainingManager:
             validation_capabilities=dict(available=True,protocol='n17-heldout-five-anchors-v1',
                 seed=42,episodes=20,anchors_per_episode=5,minimum_free_mib=20000),
             analysis_report=report_data,
+            sampling=sampling_progress(metrics, sampling),
             log_tail=train_log[-16000:],
             checkpoint_index=index)
 
@@ -794,7 +817,7 @@ class V12TrainingManager:
         from benchmarks.b1k2026.training.validation_workbench import shared_manager, records
         job,plan=self._job(request)
         manager=shared_manager(self)
-        if request.get('job_id') not in {r['id'] for r in records(self,plan['run_id'])['jobs']}:
+        if request.get('job_id') not in {r['id'] for r in records(self,job_id(plan))['jobs']}:
             raise ValueError('验证作业不属于当前训练')
         return manager.stop({'run':request['job_id']})
 
@@ -818,23 +841,24 @@ class V12TrainingManager:
             for name in ('job.json','run.json','data_manifest.json','status.json','effective_config.yaml','trainable_parameters.json',
                          'metrics.jsonl','loss.jsonl','checkpoint_index.json','training_report.md','resume_events.jsonl',
                          'runtime_environment.json','retry_events.jsonl','resume_attempts.jsonl','train.log',
+                         'sampling_summary.json','continuation.json',
                          'parameter_modules.json','loss_windows_1000.json','training_curves.csv','flow_loss_curves.svg'):
                 if (job / name).is_file():
                     archive.write(job / name,name)
             from benchmarks.b1k2026.training.validation_workbench import records
-            archive.writestr('validation.json',json.dumps(records(self,plan['run_id']),ensure_ascii=False))
+            archive.writestr('validation.json',json.dumps(records(self,job_id(plan)),ensure_ascii=False))
             for checkpoint in self._checkpoints(job,plan):
                 for name in ('checkpoint_manifest.json','b1k2026_training.json'):
                     path=Path(checkpoint['path'])/name
                     if path.is_file():archive.write(path,path.relative_to(job))
             for path in (job/'validation').glob('*.json'):
                 archive.write(path,path.relative_to(job))
-        return plan['run_id']+'-evidence.zip', stream.getvalue()
+        return job_id(plan)+'-evidence.zip', stream.getvalue()
 
     def stop(self, request):
         with self.lock:
             job, plan = self._job(request)
-            status=next(row for row in self.snapshot()['jobs'] if row['run'] == plan['run_id'])
+            status=next(row for row in self.snapshot()['jobs'] if row['run'] == job_id(plan))
             if not status['worker_alive'] or status['state'] not in ('running','starting'):
                 raise ValueError('only a live job can pause')
             step=status.get('step',0)
@@ -850,12 +874,19 @@ class V12TrainingManager:
             if type(target) is not int or not step<target<=plan['optimizer_steps']:
                 raise ValueError('停止步数须为未来整数步且不超过原训练预算')
             atomic(job / 'pause.request', dict(requested_at=datetime.datetime.now().isoformat(),stop_after_step=target))
-            return dict(run=plan['run_id'], state='pause_requested',stop_after_step=target, notes=plan['request']['notes'])
+            return dict(run=job_id(plan), state='pause_requested',stop_after_step=target, notes=plan['request']['notes'])
 
     def resume(self, request):
         with self.lock, self._dispatch_lock():
+            if request.get('mode') == 'additional':
+                from benchmarks.b1k2026.training.continuation import prepare, start
+                if request.get('preview') is True:
+                    return dict(state='preview', configuration=prepare(self, request))
+                return start(self, request)
             job, plan = self._job(request)
-            status = next(row for row in self.snapshot()['jobs'] if row['run'] == plan['run_id'])
+            if plan.get('continuation') and request.get('enqueue'):
+                raise ValueError('additive phase strict resume requires immediately available GPUs')
+            status = next(row for row in self.snapshot()['jobs'] if row['run'] == job_id(plan))
             queue = status.get('queue')
             predispatch_failed = (status['state'] == 'failed' and queue
                 and queue.get('status') == 'failed' and not status.get('step',0)
@@ -936,7 +967,7 @@ class V12TrainingManager:
             if not request.get('enqueue'):
                 self._capacity(plan['request'])
             if request.get('preview') is True:
-                return dict(state='preview',run=plan['run_id'],checkpoint=str(checkpoint),
+                return dict(state='preview',run=job_id(plan),checkpoint=str(checkpoint),
                             optimizer_step=identity['optimizer_step'],notes=plan['request']['notes'],
                             adapter_source_sha256=current,engineering_revision=changed,
                             discarded_unsaved_steps=max(steps)-identity['optimizer_step'],
@@ -1008,7 +1039,8 @@ class V12TrainingManager:
                 recipe_sha256=plan['recipe_sha256'], recorded_at=datetime.datetime.now().isoformat())) + '\n')
         plan = dict(plan, adapter_source_sha256=current)
         atomic(job / 'job.json', plan)
-        return dict(self._spawn(job, plan), attempt=attempt)
+        parent = Path(plan['continuation']['parent_checkpoint']) if plan.get('continuation') else None
+        return dict(self._spawn(job, plan, parent), attempt=attempt)
 
     def prepare_dataset(self, request):
         with self.lock:
@@ -1062,26 +1094,28 @@ class V12TrainingManager:
         with self.lock:
             job, plan = self._job(request)
             from benchmarks.b1k2026.training.validation_workbench import records
-            if any(r['status'] in ('starting','running','stopping') for r in records(self,plan['run_id'])['jobs']):
+            if any(r['status'] in ('starting','running','stopping') for r in records(self,job_id(plan))['jobs']):
                 raise ValueError('固定验证仍在使用该训练记录和权重，请先等待或停止验证')
-            status = next(r for r in self.snapshot()['jobs'] if r['run'] == plan['run_id'])
+            status = next(r for r in self.snapshot()['jobs'] if r['run'] == job_id(plan))
             if 'permanent' not in request and 'reset_scope' not in request:
                 if status['worker_alive'] or status['state'] not in ('complete','failed','paused'):
                     raise ValueError('wait for the training worker to exit')
                 if request.get('delete_files'):
                     raise ValueError('正式训练及其嵌套评估保留；请使用单个 checkpoint 的受保护回收入口')
                 token = digest(job / 'job.json')
-                preview = dict(state='preview',run=plan['run_id'],expected_output=str(job),expected_cleanup_digest=token)
+                preview = dict(state='preview',run=job_id(plan),expected_output=str(job),expected_cleanup_digest=token)
                 if request.get('preview') is True:
                     return preview
                 if request.get('confirm') is not True or request.get('expected_cleanup_digest') != token:
                     raise ValueError('请先预览并确认删除训练记录')
                 atomic(job / '.workbench-hidden.json',dict(run=plan['run_id'],files_preserved=True,
                     recorded_at=datetime.datetime.now().isoformat()))
-                return dict(state='deleted',run=plan['run_id'],files_preserved=True)
+                return dict(state='deleted',run=job_id(plan),files_preserved=True)
+            if any((job/'continuations').glob('append*/job.json')):
+                raise ValueError('parent output is retained by an additive training phase')
             reset_scope = request.get('reset_scope') in ('b1k2026_all_outputs','b1k2026_training_output')
             authorized_reset = reset_scope and request.get('user_authorized') is True
-            formal = bool(plan.get('formal_training'))
+            formal = bool(plan.get('formal_training') or plan.get('continuation'))
             if authorized_reset and plan.get('benchmark') != 'b1k2026':
                 raise ValueError('authorized output reset is restricted to B1K-2026 jobs')
             if formal and (not authorized_reset or request.get('permanent') is not True):
@@ -1104,10 +1138,13 @@ class V12TrainingManager:
                 linked_markers.extend(new_root.glob('train*/step*/eval/task*/eval*/job.json'))
                 linked_markers.extend(new_root.glob('train*/preflight*/step*/eval*/job.json'))
                 linked_markers.extend(new_root.glob('train*/preflight*/step*/eval/task*/eval*/job.json'))
+                linked_markers.extend(new_root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
             for marker in linked_markers:
                 evaluation = json.loads(marker.read_text())
                 training = (evaluation.get('policy_identity') or {}).get('training_identity') or {}
                 if training.get('run_id') != plan['run_id']:
+                    continue
+                if plan.get('continuation') and not marker.resolve().is_relative_to(job.resolve()):
                     continue
                 runner = json.loads((marker.parent / 'runner.json').read_text())
                 if runner.get('state') not in ('complete','failed','stopped'):
@@ -1137,7 +1174,7 @@ class V12TrainingManager:
                 files[str(p)] = {f.name: digest(f) for f in p.iterdir()
                                 if f.is_file() and not f.is_symlink() and f.suffix in ('.json','.jsonl','.md')}
             token = hashlib.sha256(json.dumps(dict(files=files, permanent=request.get('permanent') is True),sort_keys=True).encode()).hexdigest()
-            preview = dict(state='preview', run=plan['run_id'], engineering_only=not formal,
+            preview = dict(state='preview', run=job_id(plan), engineering_only=not formal,
                            targets=[str(p) for p in targets], expected_output=str(job),
                            expected_cleanup_digest=token, recoverable=request.get('permanent') is not True,
                            formal_training= formal, benchmark='b1k2026',
@@ -1153,7 +1190,7 @@ class V12TrainingManager:
             archive_root = 'b1k2026_output_archive' if authorized_reset else 'b1k2026_test_archive'
             archive = self.root / 'outputs' / archive_root / (plan['run_id'] + '-' + token[:12])
             archive.mkdir(parents=True, exist_ok=True)
-            name, evidence = self.evidence(dict(run=plan['run_id']))
+            name, evidence = self.evidence(dict(run=job_id(plan)))
             (archive / name).write_bytes(evidence)
             acceptance = None
             if request.get('permanent') is True and '__preflight' in plan['run_id'] and status['state'] == 'complete':
@@ -1187,14 +1224,18 @@ class V12TrainingManager:
             selected = next((row for row in self._checkpoints(job,plan) if row['path'] == raw),None)
             if selected is None:
                 raise ValueError('请选择当前训练已完整保存的 checkpoint')
+            for marker in (job/'continuations').glob('append*/job.json'):
+                child = json.loads(marker.read_text())
+                if child.get('continuation',{}).get('parent_checkpoint') == raw:
+                    raise ValueError('checkpoint is retained by an additive training phase')
             from benchmarks.b1k2026.training.validation_workbench import records
             if any(r['config']['checkpoint']==raw and r['status'] in ('starting','running','stopping')
-                   for r in records(self,plan['run_id'])['jobs']):
+                   for r in records(self,job_id(plan))['jobs']):
                 raise ValueError('checkpoint仍被固定验证作业使用')
             path = Path(raw)
             if any(p.is_symlink() for p in (path,*path.parents)) or path.resolve().parent.parent != job.resolve():
                 raise ValueError('只能回收本训练的单个实体 checkpoint')
-            state = next(r for r in self.snapshot()['jobs'] if r['run'] == plan['run_id'])
+            state = next(r for r in self.snapshot()['jobs'] if r['run'] == job_id(plan))
             index = json.loads((job/'checkpoint_index.json').read_text())
             is_latest = raw == index.get('checkpoint')
             if is_latest and (state['worker_alive'] or state['state'] not in ('complete','failed','paused')):
@@ -1211,7 +1252,7 @@ class V12TrainingManager:
                 raise ValueError('删除选项必须为布尔值')
             stat = path.stat()
             token = f'{stat.st_dev}:{stat.st_ino}:{stat.st_ctime_ns}'
-            result = dict(run=plan['run_id'],arm='baseline',checkpoint=raw,step=selected['step'],
+            result = dict(run=job_id(plan),arm='baseline',checkpoint=raw,step=selected['step'],
                 permanent=permanent,expected_checkpoint=token,
                 warning='删除最新断点后不能从该步续训。评估目录与其他权重保留。' if is_latest else '')
             if request.get('preview') is True:

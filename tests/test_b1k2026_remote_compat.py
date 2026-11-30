@@ -5,13 +5,23 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'train'), str(ROOT)]
-from benchmarks.b1k2026.training.remote_workbench import REMOTE_MANAGER_IMPORT
+from benchmarks.b1k2026.training.remote_workbench import REMOTE_MANAGER_IMPORT, V12RemoteTrainingManager
 
 
 class RemoteSnapshotCompatibilityTest(unittest.TestCase):
+    def test_complete_remote_payload_compiles_before_ssh_dispatch(self):
+        manager = V12RemoteTrainingManager.__new__(V12RemoteTrainingManager)
+        manager.device = {'b1k2026': {'project': '/project', 'training': '/training'}}
+        manager.live, manager.label = '/live', 'A100'
+        manager._ssh = Mock(return_value='{}')
+        for action in ('snapshot', 'detail', 'resume', 'delete_checkpoint'):
+            manager._remote(action, {'run': 'b1k2026__v0__v00__train001__append001'})
+            compile(manager._ssh.call_args.args[1], '<remote-body>', 'exec')
+
     def test_pre_migration_snapshot_uses_legacy_entrypoint(self):
         with tempfile.TemporaryDirectory() as directory:
             train = Path(directory) / 'train'

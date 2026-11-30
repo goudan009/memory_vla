@@ -116,13 +116,21 @@ def resumable_type(native_type, *, prefetch=False):
             return self._cursor_schedule
 
         def state_dict(self):
-            return dict(schema='b1k2026-cursor-v1', seed=self.seed, rank=self.rank, world_size=self.world_size,
-                        cursor=copy.deepcopy(self.cursor), rng=copy.deepcopy(self.cursor_rng.bit_generator.state))
+            state = dict(schema='b1k2026-cursor-v1', seed=self.seed, rank=self.rank, world_size=self.world_size,
+                         cursor=copy.deepcopy(self.cursor), rng=copy.deepcopy(self.cursor_rng.bit_generator.state))
+            sampling = [dict(observation_stride=getattr(d, 'observation_stride', 1),
+                             sampling_phase=getattr(d, 'sampling_phase', 0)) for d in self.datasets]
+            if any(s['observation_stride'] != 1 for s in sampling):
+                state['sampling'] = sampling
+            return state
 
         def load_state_dict(self, state):
             if (state['schema'], state['seed'], state['rank'], state['world_size']) != (
                     'b1k2026-cursor-v1', self.seed, self.rank, self.world_size):
                 raise ValueError('sampler identity changed on resume')
+            current = self.state_dict().get('sampling')
+            if state.get('sampling') != current:
+                raise ValueError('observation anchor identity changed on resume')
             self._close_prefetch()
             self.cursor = copy.deepcopy(state['cursor'])
             self.epoch = self.cursor['epoch']

@@ -24,7 +24,7 @@ def scan_training(common, args, root, device, state, archived, errors):
     try:
         rows = common.api(args.workbench, 'training/jobs', device='a100', benchmark='b1k2026')['jobs']
         for raw in rows:
-            if raw.get('category') != 'formal_training':
+            if raw.get('category') not in ('formal_training', 'additive_training'):
                 continue
             job = dict(raw, status=raw['state'])
             key = 'a100/'+common.safe(job['run'])+'/'+common.safe(job['arm'])
@@ -40,9 +40,13 @@ def scan_training(common, args, root, device, state, archived, errors):
                     job['source_digest'] = Path(plan['adapter_root']).name
                     values = {**request, **request['finetune'],
                               **{'training.'+k: v for k, v in request.get('training', {}).items()}}
+                    phase = plan.get('continuation')
+                    initial = (dict(path=phase['parent_checkpoint'], sha256=phase['parent_checkpoint_sha256'],
+                        initialization='additive phase; optimizer/RNG/cursor retained; explicit new scheduler',
+                        lineage=phase) if phase else dict(path=request['base_checkpoint'], sha256=request['base_sha256'],
+                        initialization='independent generic base; optimizer/scheduler reset'))
                     detail = dict(detail, training_parameters=dict(values=values, sources=['job.json','effective_config.yaml']),
-                        initial_weights=dict(path=request['base_checkpoint'], sha256=request['base_sha256'],
-                                             initialization='independent generic base; optimizer/scheduler reset'))
+                        initial_weights=initial)
                     common.archive(root, 'a100', device, job, detail)
                     archived.append(key)
                 except Exception as error:
@@ -56,7 +60,10 @@ def scan_training(common, args, root, device, state, archived, errors):
 def archive_evaluations(common, root, jobs):
     """Archive native terminal records and raw per-episode JSON, not videos."""
     by_output = {j.get('output'): j for j in jobs}
-    for marker in (root/'Output/B1k2026/v0/v00').glob('train*/step*/eval/task*/eval*/evaluation.json'):
+    artifacts = root/'Output/B1k2026/v0/v00'
+    markers = list(artifacts.glob('train*/step*/eval/task*/eval*/evaluation.json'))
+    markers += list(artifacts.glob('train*/continuations/append*/step*/eval/task*/eval*/evaluation.json'))
+    for marker in markers:
         metadata = common.load(marker)
         job = by_output.get(str(marker.parent), {})
         if (job.get('state') and job['state'] not in common.EVALUATION_TERMINAL

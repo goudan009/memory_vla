@@ -188,9 +188,16 @@ def train(job, resume_checkpoint=None):
         raise ValueError('training data manifest changed')
     if resume_checkpoint:
         identity = inspect_training_checkpoint(resume_checkpoint)
-        if (identity['recipe_sha256'] != plan['recipe_sha256'] or identity['run_id'] != request['run_id']
+        phase = plan.get('continuation')
+        starting_phase = bool(phase and str(resume_checkpoint.resolve()) == phase['parent_checkpoint'])
+        expected_recipe = phase['parent_recipe_sha256'] if starting_phase else plan['recipe_sha256']
+        if (identity['recipe_sha256'] != expected_recipe or identity['run_id'] != request['run_id']
                 or identity['data_manifest_sha256'] != plan['data_manifest_sha256']):
             raise ValueError('resume training lineage changed')
+        if starting_phase and (identity['optimizer_step'] != phase['parent_step']
+                or identity['checkpoint_sha256'] != phase['parent_checkpoint_sha256']
+                or identity['training_state_sha256'] != phase['training_state_sha256']):
+            raise ValueError('additive phase parent state changed')
     config, ft = native_config(job, plan, manifest, resume_checkpoint)
     import torch
     import torch.distributed as dist
@@ -208,6 +215,11 @@ def train(job, resume_checkpoint=None):
     from transformers import TrainerCallback
     from gr00t.experiment import experiment
     from gr00t.data.dataset import factory
+    from functools import partial
+    from benchmarks.b1k2026.training.sampling import ObservationStrideDataset, validate_sampling
+    stride, phase = validate_sampling(request)
+    factory.ShardedSingleStepDataset = partial(ObservationStrideDataset,
+        observation_stride=stride, sampling_phase=phase)
     factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True)
     if rank == 0:
         write_json(job / 'runtime_environment.json', dict(python=sys.version, executable=sys.executable, world_size=world,
@@ -230,6 +242,11 @@ def train(job, resume_checkpoint=None):
 
     class Observer(TrainerCallback):
         def on_train_begin(self, args, state, control, model=None, optimizer=None, **kwargs):
+            sampling = [d.sampling_summary() for d in holder['trainer'].train_dataset.datasets]
+            holder['effective_anchors'] = sum(d['effective_anchors'] for d in sampling)
+            if rank == 0:
+                write_json(job / 'sampling_summary.json', dict(datasets=sampling,
+                    effective_anchors=holder['effective_anchors']))
             expected = {name: p for name, p in model.named_parameters() if p.requires_grad}
             actual = {id(p) for group in optimizer.param_groups for p in group['params']}
             if not expected or any(id(p) not in actual for p in expected.values()):
@@ -293,6 +310,10 @@ def train(job, resume_checkpoint=None):
                 batches=loader_clock['batches']-previous['batches'],
                 samples_per_second=(samples-previous['samples'])/(now-previous['time']),
                 cuda_peak_bytes=torch.cuda.max_memory_allocated())
+            row.update(cuda_allocated_bytes=torch.cuda.memory_allocated(),
+                       cuda_reserved_bytes=torch.cuda.memory_reserved(),
+                       cuda_peak_reserved_bytes=torch.cuda.max_memory_reserved(),
+                       observation_stride=stride, effective_anchors=holder['effective_anchors'])
             # Include all microbatches, including DDP-local masks, without
             # additional model calls or random draws.
             packed = torch.stack(flow_batches).sum(0).cpu().tolist() if flow_batches else None
@@ -314,6 +335,11 @@ def train(job, resume_checkpoint=None):
                        compute_seconds=max(r['compute_seconds'] for r in ranks),
                        batches=sum(r['batches'] for r in ranks),
                        cuda_peak_bytes=max(r['cuda_peak_bytes'] for r in ranks))
+            row['sampling_equivalent_epoch'] = row['samples'] / holder['effective_anchors']
+            if row.get('global_gradient_norm') is not None:
+                row['gradient_clipped'] = row['global_gradient_norm'] > args.max_grad_norm
+                recorded = [r['gradient_clipped'] for r in metrics if 'gradient_clipped' in r]
+                row['gradient_clipping_ratio'] = (sum(recorded) + row['gradient_clipped']) / (len(recorded) + 1)
             if all(r.get('flow_statistics') is not None for r in ranks):
                 row['flow_loss'] = {}
                 for i, group in enumerate(['total', *ACTION_GROUPS]):
@@ -357,6 +383,24 @@ def train(job, resume_checkpoint=None):
                 return norm
             self.accelerator.clip_grad_norm_ = measured_clip
             self.add_callback(Observer())
+
+        def create_scheduler(self, num_training_steps, optimizer=None):
+            if plan.get('continuation'):
+                from benchmarks.b1k2026.training.continuation import phase_scheduler
+                if self.lr_scheduler is None:
+                    self.lr_scheduler = phase_scheduler(optimizer or self.optimizer, plan['continuation'])
+                    self._created_lr_scheduler = True
+                return self.lr_scheduler
+            return super().create_scheduler(num_training_steps, optimizer)
+
+        def _load_optimizer_and_scheduler(self, checkpoint):
+            super()._load_optimizer_and_scheduler(checkpoint)
+            phase = plan.get('continuation')
+            if phase and str(Path(checkpoint).resolve()) == phase['parent_checkpoint']:
+                from benchmarks.b1k2026.training.continuation import phase_scheduler
+                # Parent moments/step counters remain loaded. Its exhausted
+                # scheduler is replaced only at the explicit phase boundary.
+                self.lr_scheduler = phase_scheduler(self.optimizer, phase)
 
         def train(self, resume_from_checkpoint=None, **kwargs):
             return super().train(resume_from_checkpoint=resume_target(resume_from_checkpoint,resume_checkpoint), **kwargs)
@@ -437,6 +481,8 @@ def train(job, resume_checkpoint=None):
                 checkpoint_sha256=checkpoint_digest(checkpoint), complete=True,
                 world_size=world, batch=plan['batch'], rank_update_verified=[r for r,v in enumerate(updates) if v],
                 parameter_update_verified=all(updates))
+            if plan.get('continuation'):
+                identity['continuation'] = plan['continuation']
             write_json(checkpoint / 'b1k2026_training.json', identity)
             step_directory = job / f'step{state.global_step:06d}'
             step_directory.mkdir(exist_ok=True)
@@ -456,7 +502,7 @@ def train(job, resume_checkpoint=None):
                 data_manifest_sha256=plan['data_manifest_sha256'],
                 source_revision=plan['source_revision'], full_training_state=True,
                 training_state_sha256=identity['training_state_sha256'],
-                workbench_job_id=request['run_id']))
+                workbench_job_id=plan.get('workbench_job_id',request['run_id'])))
             write_json(job / 'checkpoint_index.json', dict(checkpoint=str(canonical), **identity))
             archive_training_metrics(job, metrics)
 
@@ -480,7 +526,8 @@ def train(job, resume_checkpoint=None):
     write_json(job / 'status.json', dict(state='paused' if paused else 'complete',
         step=index['optimizer_step'], checkpoint=index['checkpoint'], pid=os.getpid()))
     archive_training_metrics(job, metrics)
-    category = 'engineering test' if request['engineering_only'] else f"formal training #{request['formal_training_number']}"
+    category = ('additive training phase' if plan.get('continuation') else
+        'engineering test' if request['engineering_only'] else f"formal training #{request['formal_training_number']}")
     (job / 'training_report.md').write_text(
         f"# B1K-2026 {category}\n\nRun: {request['run_id']}\n\n"
         f"Optimizer steps: {index['optimizer_step']}\n\nState: {'paused' if paused else 'complete'}\n\n"

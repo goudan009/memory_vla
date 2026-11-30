@@ -53,7 +53,7 @@ def prepare(manager, request):
         data_manifest_sha256=digest(plan['request']['data_manifest']),upstream=str(training.upstream),
         video_backend=plan['request'].get('video_backend','torchcodec'),seed=SEED)
     config=dict(kind='n17_validation',benchmark='b1k2026',gpu=gpu,notes=notes,
-        training_run=plan['run_id'],checkpoint=checkpoint['path'],checkpoint_sha256=checkpoint['sha'],
+        training_run=plan.get('workbench_job_id',plan['run_id']),checkpoint=checkpoint['path'],checkpoint_sha256=checkpoint['sha'],
         step=checkpoint['step'],protocol=PROTOCOL,seed=SEED,episodes=20,anchors_per_episode=5)
     argv=[str(training.python),'-m','benchmarks.b1k2026.training.validation',
         '--spec','{run}/validation-spec.json','--output','{run}/validation.json']

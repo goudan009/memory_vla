@@ -109,6 +109,28 @@ def test_prefetch_does_not_advance_any_training_rng():
         data.close()
 
 
+@pytest.mark.parametrize('stride', [2, 4, 8])
+def test_stride_cursor_restores_prefetch_and_rejects_anchor_identity_changes(stride):
+    before, after, full, wrong = make(True), make(True), make(False), make(False)
+    for data in (before, after, full):
+        data.datasets[0].observation_stride = stride
+        data.datasets[0].sampling_phase = 0
+    try:
+        expected = take(full, 15)
+        assert take(before, 4) == expected[:4]
+        state = json.loads(json.dumps(before.state_dict()))
+        assert state['sampling'] == [dict(observation_stride=stride, sampling_phase=0)]
+        after.load_state_dict(state)
+        assert take(after, 11) == expected[4:]
+        assert after.state_dict() == full.state_dict()
+        with pytest.raises(ValueError, match='anchor identity'):
+            wrong.load_state_dict(state)
+        with pytest.raises(ValueError, match='anchor identity'):
+            after.load_state_dict(wrong.state_dict())
+    finally:
+        before.close(); after.close(); full.close(); wrong.close()
+
+
 def test_worker_error_surfaces_and_close_reaps_child():
     data = make(True, fail=1)
     stream = iter(data)

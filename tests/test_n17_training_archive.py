@@ -100,6 +100,33 @@ class NativeArchiveTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Native evaluation checksum'):
                 archive.verify(root)
 
+    def test_additive_evaluation_is_included_in_native_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            run='b1k2026__v0__v00__train001'
+            marker=root/'Output/B1k2026/v0/v00/train001/continuations/append001/step015000/eval/task040/eval001/evaluation.json'
+            archive.write(marker,archive.encoded(dict(run_id=run,checkpoint_id=run+'__step015000',
+                checkpoint_sha256='phase-hash',state='complete',workbench_job_id='phase-eval',metrics=[])))
+            archive_evaluations(SimpleNamespace(**vars(archive)),root,[])
+            archived=list((root/archive.REPORT).glob('runs/a100/*/baseline/native_evaluations/*/evaluation.json'))
+            self.assertEqual(len(archived),1)
+            self.assertEqual(json.loads(archived[0].read_text())['checkpoint_sha256'],'phase-hash')
+
+    def test_append_archive_records_parent_state_instead_of_generic_initialization(self):
+        job = dict(run='b1k2026__v0__v00__train001__append001',arm='baseline',
+                   category='additive_training',benchmark='b1k2026',state='complete',step=15000)
+        phase = dict(parent_checkpoint='/parent/step006000/checkpoint',parent_checkpoint_sha256='parent-hash')
+        detail = dict(configuration=dict(adapter_root='/frozen/new',continuation=phase,request=dict(
+            base_checkpoint='/generic',base_sha256='generic-hash',finetune={'learning_rate':3e-5})))
+        common = SimpleNamespace(**vars(archive))
+        common.api = Mock(side_effect=lambda base,action,**kw:{'jobs':[job]} if action.endswith('jobs') else detail)
+        common.archive = Mock()
+        scan_training(common,SimpleNamespace(workbench='unused'),Path('/unused'),{}, {'jobs':{}},[],{})
+        exported = common.archive.call_args.args[-1]
+        self.assertEqual(exported['initial_weights']['path'],phase['parent_checkpoint'])
+        self.assertEqual(exported['initial_weights']['sha256'],'parent-hash')
+        self.assertIn('retained',exported['initial_weights']['initialization'])
+
 
 if __name__ == '__main__':
     unittest.main()
