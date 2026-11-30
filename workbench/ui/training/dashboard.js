@@ -333,7 +333,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-validation-gpu').disabled=true;
       el('train-validation-percent').disabled=true;
       el('train-recommendation-status').textContent=n17Mode()?(options?.accepted_preflight?'原生训练 · 已验收固定配方':'原生训练 · 固定配方待验收'):'原生训练 · 手动配置';
-      el('train-recommendation-summary').textContent=n17Mode()?'任务、初始权重与训练参数由后端配方锁定；可填写运行身份、备注并选择工程检测或正式训练。':'保留当前输入；默认值来自已核对的原生配方。';
+      el('train-recommendation-summary').textContent=n17Mode()?'科学配方由后端登记；工程预检可选择采样间隔与硬件，正式训练须继承匹配的预检。':'保留当前输入；默认值来自已核对的原生配方。';
       el('train-recommendation-details').hidden=true;
     } else if(wasNative) {
       el('train-auto-recommend').checked=true;
@@ -347,9 +347,63 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el(id).disabled=n17Mode()||(id.startsWith('train-native-')&&!active);
     el('train-observation-stride-field').hidden=!n17Mode();
     el('train-observation-stride').disabled=!n17Mode();
-    if(n17Mode())for(const id of ['train-microbatch','train-native-accum'])el(id).disabled=false;
+    if(n17Mode())updateN17Controls();
+    else el('train-batch-assist').hidden=true;
     if(!active)el('train-native-phase').querySelector('option[value="formal"]').disabled=false;
     if(!n17Mode())el('train-gpus').querySelectorAll('input').forEach(input=>{input.disabled=false;});
+  }
+  function n17FormalLocked(){return n17Mode()&&el('train-native-phase').value==='formal'&&!!options?.training_reservations?.length;}
+  function updateN17Controls({applyReservation=false,adjustAccum=false}={}){
+    const active=n17Mode(),locked=n17FormalLocked();
+    el('train-observation-stride-field').hidden=!active;
+    el('train-batch-assist').hidden=!active;
+    if(!active)return;
+    const reservation=options?.training_reservations?.[0]?.request;
+    if(locked&&applyReservation&&reservation){
+      const fields={'train-microbatch':reservation.microbatch,'train-native-accum':reservation.finetune.gradient_accumulation_steps,
+        'train-observation-stride':reservation.observation_stride??1};
+      for(const [id,v] of Object.entries(fields))el(id).value=v;
+      el('train-n17-gradient-checkpointing').checked=reservation.gradient_checkpointing===true;
+      el('train-gpus').querySelectorAll('input').forEach(node=>node.checked=(reservation.gpus||[]).includes(Number(node.value)));
+    }
+    for(const id of ['train-observation-stride','train-microbatch','train-native-accum','train-n17-gradient-checkpointing'])
+      el(id).disabled=locked;
+    el('train-gpus').querySelectorAll('input').forEach(node=>node.disabled=locked);
+    const count=selectedGPUs().length,micro=Number(el('train-microbatch').value);
+    if(adjustAccum&&!locked&&[2,4].includes(count)&&micro>0&&Number.isInteger(64/(count*micro)))
+      el('train-native-accum').value=64/(count*micro);
+    const accum=Number(el('train-native-accum').value),batch=count*micro*accum;
+    const valid=[2,4].includes(count)&&Number.isInteger(micro)&&micro>0&&Number.isInteger(accum)&&accum>0&&batch===64;
+    const check=el('train-batch-check');
+    check.dataset.invalid=String(!valid);
+    check.textContent=locked?'正式训练继承本批次预检的 GPU、采样和 Batch，不可改动。':
+      ![2,4].includes(count)?'请选择两张或四张 A100。':valid?'有效 Batch：'+count+' 卡 × '+micro+' 样本 × '+accum+' 次累积 = 64。显存与吞吐仍需实测。':'有效 Batch 必须为 64；请调整每卡样本数或累积次数。';
+    const presets=el('train-batch-presets');
+    const candidates=[8,16,32].filter(m=>[2,4].includes(count)&&Number.isInteger(64/(count*m)));
+    presets.innerHTML=locked?'':candidates.map(m=>'<button type="button" data-micro="'+m+'" aria-pressed="'+(micro===m&&accum===64/(count*m))+'">每卡 '+m+' · 累积 '+64/(count*m)+'</button>').join('');
+    presets.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+      el('train-microbatch').value=b.dataset.micro;el('train-native-accum').value=64/(count*Number(b.dataset.micro));
+      invalidatePlan();updateBatch();
+    });
+    const stride=Number(el('train-observation-stride').value);
+    el('train-sampling-strip').innerHTML=Array.from({length:24},(_,i)=>'<span data-selected="'+(i%stride===0)+'"></span>').join('');
+    const selected=selectedDatasets();
+    // Reference: Output/B1k2026/v0/v00/train005/cpu-sampling-audit.json.
+    // These counts are not asserted to be fresh measurements of the selected manifest.
+    const reference=selected.length===1&&selected[0].task===40&&selected[0].train_episodes===180?
+      ({1:580495,2:290289,4:145191,8:72645})[stride]:null;
+    el('train-anchor-preview').textContent=reference?reference.toLocaleString():'—';
+    el('train-epoch-preview').textContent=reference&&valid?(Number(el('train-steps').value)*batch/reference).toFixed(3):'—';
+    el('train-sampling-source').textContent=reference?'参考：Task40 原 180 条示范 CPU 审计；实际锚点及 Epoch 以本次训练记录为准。':'当前数据暂无对应审计，启动后记录实际锚点。';
+  }
+  function updateAdditionalBudget(){
+    const parent=currentJob()?.additional_training?.parent_step;
+    const steps=Number(el('train-additional-steps').value);
+    el('train-additional-budget-preview').textContent=parent!=null&&Number.isInteger(steps)&&steps>0?
+      '已完成 '+parent.toLocaleString()+' 步 + 新增 '+steps.toLocaleString()+' 步 = 累计 '+(parent+steps).toLocaleString()+' 步':'填写新增训练步数';
+    const constant=el('train-additional-scheduler').value==='constant';
+    if(constant)el('train-additional-warmup').value='0';
+    el('train-additional-warmup').readOnly=constant;
   }
   function updateNativePreview() {
     if(!nativeMode())return;
@@ -363,6 +417,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-native-warmup').disabled=n17Mode()||sched==='constant';
     if(el('train-native-llm').checked)el('train-native-top').value='0';
     el('train-native-top').disabled=el('train-native-llm').checked;
+    if(n17Mode())updateN17Controls();
     const count=selectedGPUs().length,batch=count*Number(el('train-microbatch').value)*Number(el('train-native-accum').value);
     const steps=Number(el('train-steps').value),lr=Number(el('train-lr').value),w=Math.max(0,Math.min(.5,Number(el('train-native-warmup').value)/100||0));
     const baseStep=p?.native_context?.parent_step;
@@ -396,6 +451,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         engineering_only:preflight,preflight_only:preflight,base_checkpoint:el('train-checkpoint').value,
         enqueue:el('train-enqueue').checked});
       p.observation_stride=Number(el('train-observation-stride').value);p.sampling_phase=0;
+      p.gradient_checkpointing=el('train-n17-gradient-checkpointing').checked;
       p.finetune.global_batch_size=p.gpus.length*p.microbatch;
       p.finetune.gradient_accumulation_steps=Number(el('train-native-accum').value);
       p.effective_batch=p.finetune.global_batch_size*p.finetune.gradient_accumulation_steps;
@@ -553,20 +609,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(n17Mode())el('train-step-summary-0').textContent=options?.request_template?.run_id?.split('__preflight')[0]?.match(/train(\d+)$/)?.[1]?'训练'+options.request_template.run_id.split('__preflight')[0].match(/train(\d+)$/)[1]:'由配方分配';
     el('train-step-summary-1').textContent = data.length ? '已选 ' + data.length + ' 个 · ' + data.filter(d=>d.ready).length + ' 个就绪' : '待选择任务';
     el('train-step-summary-2').textContent = gpus.length ? '训练 GPU ' + gpus.join('、') + ' · ' + (n17Mode()?n17Validation():el('train-validation-enabled').checked?'启用验证':'关闭验证') : '待选择训练 GPU';
-    el('train-step-summary-3').textContent = budget + ' · ' + (el('train-enqueue').checked ? '排队启动' : '立即启动');
+    el('train-step-summary-3').textContent = budget + (n17Mode()?' · Stride '+el('train-observation-stride').value:'') + ' · ' + (el('train-enqueue').checked ? '排队启动' : '立即启动');
     const batch = nativeMode() ? gpus.length * Number(el('train-microbatch').value) * Number(el('train-native-accum').value) : Number(el('train-windows').value) * 32;
     const point=options?.checkpoints?.find(p=>p.path===el('train-checkpoint').value),weight=point?.label||el('train-checkpoint').value.split('/').filter(Boolean).at(-1)||'待选择';
     const taskText=data.length?data.length<=3?data.map(d=>'Task '+d.task).join(' / '):data.length+' 个任务':'待选择';
     const groups=[
       ['模型',[['版本',display().version(el('train-version').value)],['方法',method],['训练批次',el('train-step-summary-0').textContent],['初始权重',weight,el('train-checkpoint').value]]],
-      ['数据',[['任务',taskText],['就绪',data.length?data.filter(d=>d.ready).length+' / '+data.length:'—']]],
+      ['数据',[['任务',taskText],['就绪',data.length?data.filter(d=>d.ready).length+' / '+data.length:'—'],...(n17Mode()?[['读取顺序','随机分片'],['观测间隔','Stride '+el('train-observation-stride').value],['动作监督','连续 16 帧']]:[])]],
       ['资源',[['设备',deviceLabel()],['GPU',gpus.length?gpus.join('、'):'待选择'],['验证',n17Mode()?n17Validation():el('train-validation-enabled').checked?'启用':'关闭']]],
-      ['参数',[['预算',budget],['学习率',el('train-lr').value||'待配置'],[isLibero()?'每组帧数':nativeMode()?'有效 Batch':'决策 / 步上限',isLibero()?(el('train-benchmark-group')?.value||'待配置'):gpus.length&&batch>0?String(batch):'待配置'],['启动',el('train-enqueue').checked?'排队':'立即']]]
+      ['参数',[['预算',budget],['学习率',el('train-lr').value||'待配置'],[isLibero()?'每组帧数':nativeMode()?'有效 Batch':'决策 / 步上限',isLibero()?(el('train-benchmark-group')?.value||'待配置'):gpus.length&&batch>0?String(batch):'待配置'],...(n17Mode()?[['每卡样本 / 累积',el('train-microbatch').value+' / '+el('train-native-accum').value],['梯度检查点',el('train-n17-gradient-checkpointing').checked?'开启':'关闭']]:[]),['启动',el('train-enqueue').checked?'排队':'立即']]]
     ];
     el('train-review').innerHTML=groups.map(([title,rows],i)=>'<section class="train-review-group" data-review-step="'+i+'" data-current="'+(i===setupStep)+'"><h4>'+esc(title)+'</h4><dl>'+rows.map(([label,value,full])=>'<div><dt>'+esc(label)+'</dt><dd'+(full?' title="'+esc(full)+'"':'')+'>'+esc(value)+'</dd></div>').join('')+'</dl></section>').join('');
     el('train-data-context').textContent=deviceLabel()+' · '+(n17Mode()?'配方已指定任务':'选择需要用于训练的任务');
-    el('train-resource-context').textContent=deviceLabel()+' · '+(n17Mode()?'GPU 由当前配方指定':'选择训练 GPU');
-    el('train-parameter-context').textContent=n17Mode()?'已登记配方，锁定项仅供查看。':'设置训练预算与优化策略。';
+    el('train-resource-context').textContent=deviceLabel()+' · '+(n17Mode()?(n17FormalLocked()?'继承已提交预检的 GPU':'选择两张或四张 A100'):'选择训练 GPU');
+    el('train-parameter-context').textContent=n17Mode()?(n17FormalLocked()?'正式训练继承预检配方。':'可选采样间隔与硬件批量；其余为已登记配方。'):'设置训练预算与优化策略。';
     el('train-task-shortcuts-slot').hidden=n17Mode();
     el('train-native-attempt').closest('label').hidden=el('train-native-phase').value!=='preflight';
     el('train-setup-3').querySelector('.train-recommendation .train-actions').hidden=n17Mode()||isLibero();
@@ -621,6 +677,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         message(selectedDatasets().length ? '所选任务还有缺失数据，请先准备完成。' : '请至少选择一个训练任务。', true);
         el(selectedDatasets().length ? 'train-prepare-data' : 'train-task-list').focus();
         return false;
+      }
+      if(index===2&&n17Mode()&&![2,4].includes(selectedGPUs().length)){
+        showSetupStep(2);message('N1.7 需要两张或四张 A100。',true);return false;
       }
       if (index === 2 && !selectedGPUs().length) {
         showSetupStep(2); message('请至少选择一张训练 GPU。', true);
@@ -749,7 +808,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       const p=options.request_template;
       if(!el('train-n17-template')){
         const section=document.createElement('details');section.className='compact-fold';section.id='train-n17-parameters';
-        section.innerHTML='<summary>N1.7 固定原生配方</summary><p class="train-hint">优化器、数据采样、精度与完整状态参数由后端固定配方锁定；启动前会在预检结果中逐项展示。</p><pre id="train-n17-template" class="log" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
+        section.innerHTML='<summary>N1.7 固定原生配方</summary><p class="train-hint">以下为后端基础模板，不是本次编辑后的最终参数。检查配置后显示实际提交配方。</p><pre id="train-n17-template" class="log" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>';
         el('train-native-config').append(section);
       }
       el('train-n17-template').textContent=JSON.stringify(p,null,2);
@@ -785,6 +844,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
           el('train-microbatch').value=p.microbatch;
           el('train-native-accum').value=p.finetune.gradient_accumulation_steps;
           el('train-observation-stride').value=p.observation_stride??1;
+          el('train-n17-gradient-checkpointing').checked=p.gradient_checkpointing===true;
         }
         el('train-native-save').value=p.finetune.save_steps;
         el('train-steps').value=p.finetune.max_steps;el('train-lr').value=p.finetune.learning_rate;
@@ -815,7 +875,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     }
     for (const gpu of options.gpus) el('train-gpus').querySelector('[data-gpu-reading="'+gpu.index+'"]').textContent =
       (gpu.used_mb/1024).toFixed(1) + ' / ' + (gpu.total_mb/1024).toFixed(0) + ' GiB' + (gpu.utilization==null?'':' · '+gpu.utilization+'%');
-    if(n17Mode())el('train-gpus').querySelectorAll('input').forEach(input=>{input.checked=(options.request_template.gpus||[]).includes(Number(input.value));input.disabled=true;});
+    if(n17Mode()){
+      if(!hadOptions)el('train-gpus').querySelectorAll('input').forEach(input=>input.checked=(options.request_template.gpus||[]).includes(Number(input.value)));
+      updateN17Controls({applyReservation:true});
+    }
     if(options.single_gpu && !hadOptions && el('train-gpus').querySelector('input')) el('train-gpus').querySelector('input').checked=true;
     el('train-validation-gpu').innerHTML = options.gpus.map(gpu => '<option value="' + gpu.index + '">GPU ' + gpu.index + '</option>').join('');
     if (validation !== '') el('train-validation-gpu').value = validation;
@@ -1056,7 +1119,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(!el('train-additional-open')){
       const button=document.createElement('button');button.id='train-additional-open';button.type='button';button.textContent='追加训练';
       el('train-resume-open').after(button);
-      button.onclick=()=>{el('train-additional-panel').hidden=false;el('train-additional-steps').value=currentJob()?.additional_training?.default_additional_steps??'';el('train-additional-lr').value='';el('train-additional-scheduler').value='';el('train-additional-warmup').value='';};
+      button.onclick=()=>{el('train-additional-panel').hidden=false;el('train-additional-steps').value=currentJob()?.additional_training?.default_additional_steps??'';el('train-additional-lr').value='';el('train-additional-scheduler').value='';el('train-additional-warmup').value='';updateAdditionalBudget();};
     }
     el('train-additional-open').hidden=!is2026()||!job?.additional_training?.available;
     el('train-additional-open').disabled=jobActionBusy;
@@ -1410,7 +1473,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       ['数据与验证', [
         ['训练任务',p.tasks?.map(task => 'Task ' + task).join(' / ')],
         ['训练 Episode',p.train_episodes],['验证 Episode',p.validation_episodes],['独立验证',flag(p.validation_enabled)],
-        ['Observation Stride',p.observation_stride],['采样起始相位',p.sampling_phase],
+        ['样本读取顺序',p.observation_stride!=null?'原生随机分片':null],['观测间隔（Stride）',p.observation_stride],['采样起始相位',p.sampling_phase],
         ['原始训练帧数',p.raw_frames],['Stride1有效观测',p.stride1_anchors],['有效观测锚点',p.effective_anchors],
         ['累计决策样本',p.consumed_decisions],['采样等效Epoch',p.sampling_equivalent_epoch],
         ...(p.validation_enabled ? [['验证 GPU',p.validation_gpu],['验证间隔',steps(p.validation_interval)]] : []),
@@ -1893,6 +1956,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-form').oninput = event => {
       invalidatePlan();
       if(nativeMode()&&['train-native-llm','train-native-top','train-native-vision','train-native-dit','train-native-projector','train-native-vlln'].includes(event.target.id))el('train-fine-tuning').value='custom';
+      if(n17Mode()&&event.target.id==='train-native-phase')updateN17Controls({applyReservation:true});
+      if(n17Mode()&&event.target.id==='train-microbatch')updateN17Controls({adjustAccum:true});
       if (Object.values(recommendedFields).includes(event.target.id)) {
         el('train-auto-recommend').checked = false;
         updateRecommendation();
@@ -1906,7 +1971,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-dataset').onchange = datasetHint;
     el('train-validation-enabled').onchange=datasetHint;
     el('train-validation-percent').oninput=datasetHint;
-    el('train-gpus').onchange = updateRecommendation;
+    el('train-gpus').onchange = ()=>{invalidatePlan();if(n17Mode())updateN17Controls({adjustAccum:true});updateRecommendation();};
     el('train-curve-mode').onchange = drawCurve;
     el('train-curve-smoothing').oninput = drawCurve;
     el('train-curve-raw').onchange = drawCurve;
@@ -1929,6 +1994,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-resume-steps').oninput = updateResumeBudget;
     el('train-resume-panel').onsubmit = event => void resumeTraining(event);
     el('train-additional-close').onclick=()=>{el('train-additional-panel').hidden=true;};
+    el('train-additional-steps').oninput=updateAdditionalBudget;
+    el('train-additional-scheduler').onchange=updateAdditionalBudget;
     el('train-additional-panel').onsubmit=async event=>{
       event.preventDefault();const job=currentJob();
       if(jobActionBusy||!job?.additional_training?.available||!event.target.reportValidity())return;
