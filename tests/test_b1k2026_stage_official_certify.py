@@ -21,11 +21,13 @@ class OfficialCertificationTests(unittest.TestCase):
                 self.counter=0
         system=System()
         robot=SimpleNamespace(name='robot')
-        scene=SimpleNamespace(active_systems={'popcorn':system})
+        scene=SimpleNamespace(active_systems={'popcorn':system},objects=[SimpleNamespace(
+            clear_states_cache=lambda:calls.append('clear_states_cache'))])
         env=SimpleNamespace(scene=scene,task=object(),robots=[[robot]])
         data=dict(state=dict(registry=dict(object_registry={'robot':dict(
             controller_groups={},ag_obj_constraint_params={})},system_registry={})))
-        truth={'grasp_unknown':False}
+        truth=dict(open=False,inside=False,on_bar=True,toggled_on=False,
+                   held=False,grasp_unknown=False)
         pose={'objects':{'robot':{'position':[0.,0.,0.],'quaternion':[0.,0.,0.,1.]}},
               'robot_joints':[0.]}
         class Sim:
@@ -43,13 +45,24 @@ class OfficialCertificationTests(unittest.TestCase):
             path.write_text(json.dumps(data))
             store=OfficialSceneStore(tmp,Sim(),env,robot,{})
             entry=dict(bindings={},pose_inventory=pose,truth=truth)
+            stale=dict(truth,on_bar=False)
             with patch.object(store,'snapshot_path',return_value=path), \
-                 patch.object(store,'observe',return_value=truth), \
+                 patch.object(store,'observe',side_effect=[stale,truth]), \
                  patch('benchmarks.b1k2026.simulation.official_stage_store.restore_bindings'), \
                  patch('benchmarks.b1k2026.simulation.official_stage_store.pose_inventory',return_value=pose):
                 result=store.probe_restore(entry,propagation_steps=1,roundtrip_atol=0,stability_atol=0)
             self.assertTrue(result['roundtrip']['passed'])
-            self.assertEqual(calls,['native_system_reset','native_scene_restore','physics'])
+            self.assertTrue(result['stability']['passed'])
+            self.assertEqual(result['roundtrip']['truth'],stale)
+            self.assertEqual(result['stability']['truth'],truth)
+            self.assertEqual(calls,['native_system_reset','native_scene_restore','physics',
+                                    'clear_states_cache'])
+            with patch.object(store,'snapshot_path',return_value=path), \
+                 patch.object(store,'observe',side_effect=[truth,stale]), \
+                 patch('benchmarks.b1k2026.simulation.official_stage_store.restore_bindings'), \
+                 patch('benchmarks.b1k2026.simulation.official_stage_store.pose_inventory',return_value=pose):
+                invalid=store.probe_restore(entry,propagation_steps=1,roundtrip_atol=0,stability_atol=0)
+            self.assertFalse(invalid['stability']['passed'])
 
     def test_state_differences_retain_measured_values(self):
         from benchmarks.b1k2026.simulation.stage_states import compare_state

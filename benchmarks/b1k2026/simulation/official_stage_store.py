@@ -82,16 +82,26 @@ class OfficialSceneStore:
             raise InvalidStageState('native roundtrip save unavailable')
         fields=compare_state(expected,state_fields(json.loads(saved[0]),self.robot.name),
             atol=roundtrip_atol)
+        # Native Simulator.load_state documents that derived spatial relations
+        # need a physics step. Preserve their immediate readout as evidence,
+        # but verify all six truths against the capture after propagation.
+        immediate_keys=('open','toggled_on','held','grasp_unknown')
         roundtrip=dict(passed=within_pose(errors,roundtrip_atol) and fields['passed']
-            and truth==entry['truth'] and not truth['grasp_unknown'],
-            pose_errors=errors,state_fields=fields,truth=truth,expected_truth=entry['truth'])
+            and all(truth[k]==entry['truth'][k] for k in immediate_keys)
+            and not truth['grasp_unknown'],pose_errors=errors,state_fields=fields,
+            truth=truth,expected_truth=entry['truth'],deferred_truth_fields=['inside','on_bar'])
         # Physics-only ticks, no zero-action command and no reset after restore.
         for _ in range(propagation_steps):
             self.sim.step_physics()
+        # A bare physics tick refreshes native tensorized relation mirrors;
+        # discard per-object memoized values read before that refresh.
+        for obj in self.env.scene.objects:
+            obj.clear_states_cache()
         stable_truth=self.observe(entry)
         drift=pose_errors(current,pose_inventory(self.env.scene,self.robot))
-        stability=dict(passed=within_pose(drift,stability_atol) and stable_truth==truth
-            and not stable_truth['grasp_unknown'],pose_errors=drift,truth=stable_truth)
+        stability=dict(passed=within_pose(drift,stability_atol) and stable_truth==entry['truth']
+            and not stable_truth['grasp_unknown'],pose_errors=drift,truth=stable_truth,
+            expected_truth=entry['truth'])
         return dict(roundtrip=roundtrip,stability=stability,propagation_steps=propagation_steps,
             roundtrip_atol=roundtrip_atol,stability_atol=stability_atol)
 
