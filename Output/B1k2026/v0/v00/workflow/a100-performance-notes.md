@@ -1,26 +1,36 @@
-# A100 engineering performance evidence
+# A100 单卡与双卡可复用训练参数
 
-Authorization: user requested short single/dual training measurements; formal Train005 and Train001 additive phase remain paused. Plans v037/v039/v040, V_0_0, generic GR00T-N1.7, upstream ace36d935b376fbf25cd56371e23877b95407c40. Task40 train180/validation20, stride8 phase0, native71 shards/72645 anchors, shard1024, episode sampling0.1, Batch64, LR1e-4/cosine6000/warmup0.05, seed42, fused AdamW, BF16/TF32. No validation/closed-loop capability claim from these tests.
+本轮完成六项真实短训，共480个Optimizer Steps：前三项各100步，后三项各60步。每项第50步完整保存、释放GPU、严格恢复并真实继续更新。没有启动Train005正式6000步或Train001追加9000步。计划v037/v039/v040，工作台8765，方法V_0_0 / GR00T-N1.7，固定上游ace36d935b376fbf25cd56371e23877b95407c40。
 
-Comparison uses identical optimizer steps3–50, including shard waits. Initial steps1/2 and strict-reload steps51/52 are excluded from steady-state measurements. All-step startup/reload/save costs are separate. Every candidate pauses at50, restores full state and actually updates afterwards. The first three candidates have100-update caps; subsequent candidates60. Scheduler horizon stays6000. Native data ordering differs with rank partitioning, so single/dual timing windows cover the same number of decisions but different shard assignments.
+建议单卡使用Microbatch64、累积1；双卡使用每卡Microbatch32、累积1。有效Batch均64，Gradient Checkpointing保持开启。双卡16×累积2也是同等吞吐的可复用选项；本轮32×1只有更少累积、较低计算耗时，整体吞吐差0.04%，不能宣称显著更快。
 
-| Candidate | Ranks × micro × accum | Checkpointing | Peak allocated GiB | Mean seconds/step3–50 | decisions/s3–50 | Status |
-| --- | --- | --- | ---: | ---: | ---: | --- |
-| preflight001 | 1×16×4 | on | 36.440 | 3.9704 | 16.119 | Complete100; strict50→100; archived/cleaned |
-| preflight002 | 1×32×2 | on | 40.525 | 3.9707 | 16.118 | Complete100; strict50→100; archived/cleaned |
-| preflight003 | 1×64×1 | on | 42.766 | 3.5170 | 18.197 | Final save100; strict50→100 updates observed |
-| preflight004 | 1×64×1 | off | pending | pending | pending | Queued |
-| preflight005 | 2×16×2 | on | pending | pending | pending | Waiting for dedicated GPUs |
-| preflight006 | 2×32×1 | on | pending | pending | pending | Waiting for dedicated GPUs |
+| 工程身份后缀 | 卡数 | 每卡Microbatch | 累积 | 重算 | 每卡峰值allocated GiB | 秒/Optimizer Step | decisions/s |
+| --- | ---: | ---: | ---: | --- | --- | ---: | ---: |
+| preflight001 | 1 | 16 | 4 | 开 | 36.440 | 3.9895 | 16.042 |
+| preflight002 | 1 | 32 | 2 | 开 | 40.525 | 3.9913 | 16.035 |
+| preflight003 | 1 | 64 | 1 | 开 | 42.766 | 3.5006 | 18.283 |
+| preflight004 | 1 | 64 | 1 | 关 | 42.766 | 3.8593 | 16.584 |
+| preflight005 | 2 | 16 | 2 | 开 | 42.477 / 42.477 | 1.9827 | 32.279 |
+| preflight006 | 2 | 32 | 1 | 开 | 40.543 / 40.544 | 1.9820 | 32.290 |
 
-At micro16, compute-only mean1.614s/step versus data wait2.357s/step; first-cycle boundaries16/32/48 produce32–36s stalls. At micro32 compute falls to1.424s, but data wait2.547s eliminates the aggregate gain. Maximum memory use alone is not the objective. Do not claim a throughput winner from these two virtually identical aggregate rates.
+统一计时窗口为Optimizer Steps3–34，共32次更新、2048决策样本；包含单卡两个或双卡一个Shard周期的真实等待，排除首次初始化、暂停保存及恢复重载。单卡Shard切换在16/32/48等步，双卡在32步，两卡消费不同分片；不是仅测最初几个计算步。单卡64×1较16×4实测快14.0%，双卡32×1较单卡64×1快76.6%。只有一次候选测量，数据准备时间存在抖动，不是统计显著性结论或全局最优证明。
 
-Pinned upstream DiT declares checkpointing support/flags but its active forward loop calls blocks directly; grep finds no checkpoint wrapper in that implementation. Frozen backbone further limits expected recomputation benefit. The on/off candidate is required before making a practical claim; do not patch upstream architecture to force this optimization.
+[结构化结果](a100-performance-results.json)同时保留3–50步窗口、全部稳态步、各Rank显存、数据等待、分片变化、模块更新与恢复hash；[汇总脚本](summarize-a100-performance.py)可由原始归档重算。单卡64×1完整稳态96步为17.682decisions/s，与首32步窗口的18.283区别来自后续分片等待。双卡各60步仅覆盖一次完整分片切换，不能把末尾较少等待的短窗口当成长期吞吐。
 
-Hardware isolation: GPU0/1 external jobs PIDs1249265/1221060 untouched. GPU2 is training target. GPU3 was initially idle but an independent Workbench Task Progress validation service later occupied it; dual candidates require79000MiB free per GPU and wait for that service's owning session to release it. Cancelled only the waiting preflight005 temporarily to avoid FIFO head blocking the remaining single-card test; same identity can be requeued through Workbench resume after single-card candidates. Never stop that inference service from this task.
+显存由PyTorch逐Rank峰值allocated统计；reserved与设备总占用另列在结构化结果。单卡64×1峰值reserved45.295GiB，设备采样峰值45.847GiB；双卡32×1峰值reserved44.174/44.656GiB，设备采样约45.315/45.796GiB。更新边界allocated中位数约23.81GiB，不等于前向峰值。有效Batch64下，单卡64和双卡32已经是最大合法Microbatch；本轮没有达到80%–90%显存目标，也没有填充显存或改变Batch、冻结策略来凑占用。
 
-Raw100-row baseline metrics, resume events, source/config/manifests and generated report are in reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline. Archive verifier passed3907 payload files/55 evaluations at this point. Protected cleanup permanently removed only preflight001 temporary weights after archiving; acceptance SHA256b3626158f4d8e9497c1308d70b0381c9e327863a2406e5012845f6076f8bae2a; cleanup token d431566135ae4040742429d466484915f2e5547e159a4a7b9174d2d614e09cb5. Remote evidence ZIP remains under frozen snapshot a5b88f51cc9baa6b0afb9aa66cebddad7e04efe64fe49bd193ebdd12255eb5c5/outputs/b1k2026_test_archive/.
+10秒间隔GPU采样保存在[a100-gpu-samples.jsonl](a100-gpu-samples.jsonl)。训练步区间内单卡64×1约34%平均利用率，双卡32×1约56%/47%，计算时常见80%–100%、分片等待可为0%。双卡只有9个同步时刻样本，单卡16/32未留连续采样，不能补成0或把稀疏采样均值当精确GPU时间占比。保存、重载和其他GPU上的进程不计入本训练利用率。
 
-Engineering fixes discovered by actual tests: deployment manifest now includes package markers required by queue entrypoint (initial failure occurred before updates); pending Agent submissions can be reconciled only after exact binding equality and authoritative backend absence checks, preserving failed receipt history; explicit archive refresh can select an engineering run while ordinary archival continues filtering formal/additive records. Focused regressions passed31 submission/queue/deployment tests and21 archive tests.
+当前瓶颈是数据准备：单卡64×1窗口平均计算1.332秒、数据等待2.169秒；双卡32×1显示的Rank最大计算1.129秒、Rank最大等待0.958秒。DDP这两项分别取各Rank最大值，不能相加还原rank0步耗时。单卡分片边界约28–40秒，双卡约25–26秒。已有独立CPU进程提前准备下一Shard，仍不能完全隐藏解码/预处理；本轮没有改变Shard1024、episode采样率0.1、采样次序、原生分片机制或loader并发来掩盖问题。
 
-Recommendations remain pending later candidates. No test loss is evidence of closed-loop success; short-run stability does not establish6000-step stability or fixed-validation memory peaks.
+关闭重算没有节省显存，3–50步计算耗时1.3356秒，对照开启1.3447秒，差异不足1%；整体吞吐受数据等待波动更大。固定上游的活动DiT forward直接调用blocks，未见重算包装调用，主干被冻结，不能假设该开关一定带来重计算。前50步总Loss最大绝对差0.00027524、全局梯度Norm最大绝对差0.00613196，均有限且模块确有更新；不是逐位相同验收。保持原开关，不修改外部GR00T实现，也未额外启动双卡关闭重算的候选。
+
+所有候选保持通用N1.7初始权重、Task40原180/20划分、Stride8 phase0、72645有效锚点/71Shard、连续16动作、原归一化/Mask/相对动作、状态Dropout0.2及冻结策略。固定LR1e-4、cosine总周期6000、warmup0.05、WD1e-5、fusedAdamW、clip1、BF16/TF32、seed42。短测用stop_after_steps限额，不把Scheduler改成60或100步。torchcodec仅解码所用帧，dataloader_num_workers=0，独立进程预取沿用现实现。上述配置由[硬件参数模板](a100-reusable-hardware.json)与每项完整perf-*.json共同保存；模板只供合并配置，不会自行派发训练。
+
+所有480行原始指标中的Loss和全局/关键模块梯度有限，七个被监控可训练模块在每个Rank均出现非零参数更新。恢复证据含model完整Checkpoint、optimizer、scheduler、每Rank RNG、数据游标和hash；单卡第50步3200样本，双卡每Rank1600样本，继续到100/60步。六项训练执行关键源码hash一致，部署快照不同仅反映同期工程包装/计划/归档修复。每项实际run/job、worker PID、源码与配方在reports/training/runs/a100/b1k2026__v0__v00__train005__preflightNNN/baseline/保存。
+
+工程测试暴露并修复三处问题：部署manifest遗漏包标记导致队列导入失败（0更新，保留原错误后同job恢复）；同步拒绝留下pending提交回执时，仅在同绑定且后端证实不存在后允许重试；显式归档refresh支持选择工程run，默认正式归档筛选保持原样。相关提交/队列/部署/归档组合回归39项通过；本轮最终归档校验4122份payload、55份历史评估通过。自动报告不是人工补造的Loss。
+
+六项终态证据归档后，经工作台逐项preview/confirm永久清理专属临时权重；大权重不可恢复，原始指标/配置/源码/恢复事件、证据ZIP和接受凭证保留，见[清理回执](a100-performance-cleanup.json)。GPU0/1其他项目全程未动，GPU3独立评估由原会话完成并释放后才运行双卡测试。没有改写Train001–004权重或原始成绩。
+
+验收边界：验证了本配方的短训吞吐、一次或多次分片边界、梯度更新和完整严格恢复；未执行6000步长稳态、固定20示范验证峰值、正式Step2000/4000/6000保存或闭环效果比较。没有将短测Loss视作任务能力结论。正式Train005仍待用户授权，Train001追加训练LR/scheduler仍未决定。

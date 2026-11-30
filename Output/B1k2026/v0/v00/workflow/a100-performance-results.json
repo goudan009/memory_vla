@@ -1,0 +1,816 @@
+{
+  "comparison": "steps3..34 span32 updates: two single-rank or one dual-rank 1024-anchor shard periods; include waits. Steps3..50 also retained for within-world-size comparison. Exclude startup1/2 and reload51/52.",
+  "candidates": [
+    {
+      "run": "b1k2026__v0__v00__train005__preflight001",
+      "final_step": 100,
+      "world_size": 1,
+      "microbatch": 16,
+      "accumulation": 4,
+      "effective_batch": 64,
+      "gradient_checkpointing": true,
+      "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/a5b88f51cc9baa6b0afb9aa66cebddad7e04efe64fe49bd193ebdd12255eb5c5",
+      "ranks": [
+        {
+          "rank": 0,
+          "peak_allocated_GiB": 36.43954277038574,
+          "peak_reserved_GiB": 36.83203125,
+          "stable_allocated_GiB": 23.814616680145264,
+          "shard_transitions": [
+            16,
+            32,
+            48,
+            64,
+            80,
+            96
+          ],
+          "final_samples": 6400,
+          "module_gradients_finite": true,
+          "modules_with_nonzero_update": [
+            "action_head.action_decoder",
+            "action_head.action_encoder",
+            "action_head.model",
+            "action_head.position_embedding",
+            "action_head.state_encoder",
+            "action_head.vl_self_attention",
+            "action_head.vlln"
+          ]
+        }
+      ],
+      "gpu_sampling": [],
+      "diagnostic_timing_definition": "Step seconds are rank0 wall intervals. Compute and data wait are independently maximized across ranks, so their displayed means need not sum to step seconds.",
+      "cycle_aligned_3_to_34": {
+        "steps": 32,
+        "mean_step_seconds": 3.9894736260175705,
+        "median_step_seconds": 1.9580472707748413,
+        "decisions_per_second": 16.042216592840845,
+        "mean_compute_seconds": 1.5983826860319823,
+        "mean_data_wait_seconds": 2.391090939985588,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 35.631290435791016
+          },
+          {
+            "step": 32,
+            "seconds": 33.84090280532837
+          }
+        ]
+      },
+      "matched_3_to_50": {
+        "steps": 48,
+        "mean_step_seconds": 3.9703726867834725,
+        "median_step_seconds": 1.9730110168457031,
+        "decisions_per_second": 16.119393580618365,
+        "mean_compute_seconds": 1.6138577015371993,
+        "mean_data_wait_seconds": 2.3565149852462732,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 35.631290435791016
+          },
+          {
+            "step": 32,
+            "seconds": 33.84090280532837
+          },
+          {
+            "step": 48,
+            "seconds": 32.78718137741089
+          }
+        ]
+      },
+      "steady_excluding_startup": {
+        "steps": 96,
+        "mean_step_seconds": 4.00624758998553,
+        "median_step_seconds": 1.9966462850570679,
+        "decisions_per_second": 15.975048611569003,
+        "mean_compute_seconds": 1.622301766416058,
+        "mean_data_wait_seconds": 2.3839458235694715,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 35.631290435791016
+          },
+          {
+            "step": 32,
+            "seconds": 33.84090280532837
+          },
+          {
+            "step": 48,
+            "seconds": 32.78718137741089
+          },
+          {
+            "step": 64,
+            "seconds": 37.98710894584656
+          },
+          {
+            "step": 80,
+            "seconds": 33.83792519569397
+          },
+          {
+            "step": 96,
+            "seconds": 32.481165409088135
+          }
+        ]
+      },
+      "finite_loss_and_global_gradient": true,
+      "clipped_steps": 16,
+      "resume": [
+        {
+          "rank": 0,
+          "step": 50,
+          "optimizer_max_step": 50,
+          "cursor_samples": 3200,
+          "state_hashes": {
+            "optimizer.pt": "df8a9ca8923d7c74a61a0e2db516941be4374f054dac0afc6286fc6cfe3296b7",
+            "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+            "rng_state.pth": "2c341cd7afec80f5caa21b8406dd1bb80525431b5c82b9d9767494d330a7cf2a",
+            "trainer_state.json": "b2c2c872b02f0853d61294f05d9352e5978730bfc1cda144358637311dbd3e5e",
+            "dataset_state.json": "d2dad82de626e33a34692b64b61dd4a7817a92829a1482481d2403944cacd246"
+          }
+        }
+      ]
+    },
+    {
+      "run": "b1k2026__v0__v00__train005__preflight002",
+      "final_step": 100,
+      "world_size": 1,
+      "microbatch": 32,
+      "accumulation": 2,
+      "effective_batch": 64,
+      "gradient_checkpointing": true,
+      "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/fefaf90b1d2e6d971e74dedee301b9a1687c7b0dce57424896cbc60f03a1de01",
+      "ranks": [
+        {
+          "rank": 0,
+          "peak_allocated_GiB": 40.525386810302734,
+          "peak_reserved_GiB": 41.421875,
+          "stable_allocated_GiB": 23.820475101470947,
+          "shard_transitions": [
+            16,
+            32,
+            48,
+            64,
+            80,
+            96
+          ],
+          "final_samples": 6400,
+          "module_gradients_finite": true,
+          "modules_with_nonzero_update": [
+            "action_head.action_decoder",
+            "action_head.action_encoder",
+            "action_head.model",
+            "action_head.position_embedding",
+            "action_head.state_encoder",
+            "action_head.vl_self_attention",
+            "action_head.vlln"
+          ]
+        }
+      ],
+      "gpu_sampling": [],
+      "diagnostic_timing_definition": "Step seconds are rank0 wall intervals. Compute and data wait are independently maximized across ranks, so their displayed means need not sum to step seconds.",
+      "cycle_aligned_3_to_34": {
+        "steps": 32,
+        "mean_step_seconds": 3.991301938891411,
+        "median_step_seconds": 1.7962348461151123,
+        "decisions_per_second": 16.034868065575637,
+        "mean_compute_seconds": 1.4186117247445509,
+        "mean_data_wait_seconds": 2.57269021414686,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 39.20875382423401
+          },
+          {
+            "step": 32,
+            "seconds": 34.940171241760254
+          }
+        ]
+      },
+      "matched_3_to_50": {
+        "steps": 48,
+        "mean_step_seconds": 3.970718244711558,
+        "median_step_seconds": 1.8077151775360107,
+        "decisions_per_second": 16.117990765332962,
+        "mean_compute_seconds": 1.423888676916249,
+        "mean_data_wait_seconds": 2.546829567795309,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 39.20875382423401
+          },
+          {
+            "step": 32,
+            "seconds": 34.940171241760254
+          },
+          {
+            "step": 48,
+            "seconds": 35.51196002960205
+          }
+        ]
+      },
+      "steady_excluding_startup": {
+        "steps": 96,
+        "mean_step_seconds": 3.85286695510149,
+        "median_step_seconds": 1.8115373849868774,
+        "decisions_per_second": 16.61100701005497,
+        "mean_compute_seconds": 1.4268484333103213,
+        "mean_data_wait_seconds": 2.426018521791169,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 39.20875382423401
+          },
+          {
+            "step": 32,
+            "seconds": 34.940171241760254
+          },
+          {
+            "step": 48,
+            "seconds": 35.51196002960205
+          },
+          {
+            "step": 64,
+            "seconds": 36.00500226020813
+          },
+          {
+            "step": 80,
+            "seconds": 32.00374889373779
+          },
+          {
+            "step": 96,
+            "seconds": 29.839219570159912
+          }
+        ]
+      },
+      "finite_loss_and_global_gradient": true,
+      "clipped_steps": 12,
+      "resume": [
+        {
+          "rank": 0,
+          "step": 50,
+          "optimizer_max_step": 50,
+          "cursor_samples": 3200,
+          "state_hashes": {
+            "optimizer.pt": "c1765636b86fc2aed9b785ba946a522f8dd4667d6a7e37f59a2a2932c29cda76",
+            "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+            "rng_state.pth": "a3dbc47ff0d27f0a93b2e06fb21eddd4cffc627994a44e12232825c5537ca3bd",
+            "trainer_state.json": "6b64f023691fc3bb8db81bf508f4c23d21143d212dfa18e2bfe500a19f4d530c",
+            "dataset_state.json": "d2dad82de626e33a34692b64b61dd4a7817a92829a1482481d2403944cacd246"
+          }
+        }
+      ]
+    },
+    {
+      "run": "b1k2026__v0__v00__train005__preflight003",
+      "final_step": 100,
+      "world_size": 1,
+      "microbatch": 64,
+      "accumulation": 1,
+      "effective_batch": 64,
+      "gradient_checkpointing": true,
+      "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+      "ranks": [
+        {
+          "rank": 0,
+          "peak_allocated_GiB": 42.766324520111084,
+          "peak_reserved_GiB": 45.294921875,
+          "stable_allocated_GiB": 23.810678482055664,
+          "shard_transitions": [
+            16,
+            32,
+            48,
+            64,
+            80,
+            96
+          ],
+          "final_samples": 6400,
+          "module_gradients_finite": true,
+          "modules_with_nonzero_update": [
+            "action_head.action_decoder",
+            "action_head.action_encoder",
+            "action_head.model",
+            "action_head.position_embedding",
+            "action_head.state_encoder",
+            "action_head.vl_self_attention",
+            "action_head.vlln"
+          ]
+        }
+      ],
+      "gpu_sampling": [
+        {
+          "gpu": 2,
+          "samples": 33,
+          "mean_utilization_percent": 34,
+          "zero_utilization_fraction": 0.5757575757575758,
+          "observed_peak_device_memory_GiB": 45.8466796875
+        }
+      ],
+      "diagnostic_timing_definition": "Step seconds are rank0 wall intervals. Compute and data wait are independently maximized across ranks, so their displayed means need not sum to step seconds.",
+      "cycle_aligned_3_to_34": {
+        "steps": 32,
+        "mean_step_seconds": 3.5005547180771828,
+        "median_step_seconds": 1.7228202819824219,
+        "decisions_per_second": 18.282816626033064,
+        "mean_compute_seconds": 1.3316341094323434,
+        "mean_data_wait_seconds": 2.1689206086448394,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 32.382373094558716
+          },
+          {
+            "step": 32,
+            "seconds": 28.248820781707764
+          }
+        ]
+      },
+      "matched_3_to_50": {
+        "steps": 48,
+        "mean_step_seconds": 3.517026126384735,
+        "median_step_seconds": 1.7494550943374634,
+        "decisions_per_second": 18.197192087904014,
+        "mean_compute_seconds": 1.3447244158790757,
+        "mean_data_wait_seconds": 2.1723017105056592,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 32.382373094558716
+          },
+          {
+            "step": 32,
+            "seconds": 28.248820781707764
+          },
+          {
+            "step": 48,
+            "seconds": 29.515300512313843
+          }
+        ]
+      },
+      "steady_excluding_startup": {
+        "steps": 96,
+        "mean_step_seconds": 3.619487295548121,
+        "median_step_seconds": 1.7224863767623901,
+        "decisions_per_second": 17.682062340353674,
+        "mean_compute_seconds": 1.3403944965490762,
+        "mean_data_wait_seconds": 2.279092798999045,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 32.382373094558716
+          },
+          {
+            "step": 32,
+            "seconds": 28.248820781707764
+          },
+          {
+            "step": 48,
+            "seconds": 29.515300512313843
+          },
+          {
+            "step": 64,
+            "seconds": 35.125680685043335
+          },
+          {
+            "step": 80,
+            "seconds": 30.002695083618164
+          },
+          {
+            "step": 96,
+            "seconds": 36.8235981464386
+          }
+        ]
+      },
+      "finite_loss_and_global_gradient": true,
+      "clipped_steps": 9,
+      "resume": [
+        {
+          "rank": 0,
+          "step": 50,
+          "optimizer_max_step": 50,
+          "cursor_samples": 3200,
+          "state_hashes": {
+            "optimizer.pt": "4edb0b93676aedb80dd0750d90122706119730f07ff5a14264bf5c277fbd2bef",
+            "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+            "rng_state.pth": "ccb023eb5e8603a1edb10c917dfbdc97bd2a5d2ce7d1a40b85239aed31a02d8e",
+            "trainer_state.json": "601c0b518ee78d16f58b7326ee4c0c1575103c31bff7114adbc92bda1551c935",
+            "dataset_state.json": "d2dad82de626e33a34692b64b61dd4a7817a92829a1482481d2403944cacd246"
+          }
+        }
+      ]
+    },
+    {
+      "run": "b1k2026__v0__v00__train005__preflight004",
+      "final_step": 60,
+      "world_size": 1,
+      "microbatch": 64,
+      "accumulation": 1,
+      "effective_batch": 64,
+      "gradient_checkpointing": false,
+      "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+      "ranks": [
+        {
+          "rank": 0,
+          "peak_allocated_GiB": 42.766324520111084,
+          "peak_reserved_GiB": 45.294921875,
+          "stable_allocated_GiB": 23.810678482055664,
+          "shard_transitions": [
+            16,
+            32,
+            48
+          ],
+          "final_samples": 3840,
+          "module_gradients_finite": true,
+          "modules_with_nonzero_update": [
+            "action_head.action_decoder",
+            "action_head.action_encoder",
+            "action_head.model",
+            "action_head.position_embedding",
+            "action_head.state_encoder",
+            "action_head.vl_self_attention",
+            "action_head.vlln"
+          ]
+        }
+      ],
+      "gpu_sampling": [
+        {
+          "gpu": 2,
+          "samples": 20,
+          "mean_utilization_percent": 26.6,
+          "zero_utilization_fraction": 0.6,
+          "observed_peak_device_memory_GiB": 45.8466796875
+        }
+      ],
+      "diagnostic_timing_definition": "Step seconds are rank0 wall intervals. Compute and data wait are independently maximized across ranks, so their displayed means need not sum to step seconds.",
+      "cycle_aligned_3_to_34": {
+        "steps": 32,
+        "mean_step_seconds": 3.8592503666877747,
+        "median_step_seconds": 1.7250678539276123,
+        "decisions_per_second": 16.583531494207875,
+        "mean_compute_seconds": 1.3356174692162313,
+        "mean_data_wait_seconds": 2.5236328974715434,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 35.72143483161926
+          },
+          {
+            "step": 32,
+            "seconds": 36.25250506401062
+          }
+        ]
+      },
+      "matched_3_to_50": {
+        "steps": 48,
+        "mean_step_seconds": 3.94742318491141,
+        "median_step_seconds": 1.7238661050796509,
+        "decisions_per_second": 16.213108400597367,
+        "mean_compute_seconds": 1.3355897946748883,
+        "mean_data_wait_seconds": 2.6118333902365216,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 35.72143483161926
+          },
+          {
+            "step": 32,
+            "seconds": 36.25250506401062
+          },
+          {
+            "step": 48,
+            "seconds": 40.25419783592224
+          }
+        ]
+      },
+      "steady_excluding_startup": {
+        "steps": 56,
+        "mean_step_seconds": 3.627760635954993,
+        "median_step_seconds": 1.7225829362869263,
+        "decisions_per_second": 17.641737265047606,
+        "mean_compute_seconds": 1.3356382081817304,
+        "mean_data_wait_seconds": 2.2921224277732626,
+        "steps_over_10_seconds": [
+          {
+            "step": 16,
+            "seconds": 35.72143483161926
+          },
+          {
+            "step": 32,
+            "seconds": 36.25250506401062
+          },
+          {
+            "step": 48,
+            "seconds": 40.25419783592224
+          }
+        ]
+      },
+      "finite_loss_and_global_gradient": true,
+      "clipped_steps": 0,
+      "resume": [
+        {
+          "rank": 0,
+          "step": 50,
+          "optimizer_max_step": 50,
+          "cursor_samples": 3200,
+          "state_hashes": {
+            "optimizer.pt": "f12c74340e3fcf0ff2d310a8d4ba155171e89bab315d0bc30c81d713677d1122",
+            "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+            "rng_state.pth": "ccb023eb5e8603a1edb10c917dfbdc97bd2a5d2ce7d1a40b85239aed31a02d8e",
+            "trainer_state.json": "4c064756e85ee6b80a47c722b68c79397fb574651bd24ea6b4f2b4277e93fe2e",
+            "dataset_state.json": "d2dad82de626e33a34692b64b61dd4a7817a92829a1482481d2403944cacd246"
+          }
+        }
+      ]
+    },
+    {
+      "run": "b1k2026__v0__v00__train005__preflight005",
+      "final_step": 60,
+      "world_size": 2,
+      "microbatch": 16,
+      "accumulation": 2,
+      "effective_batch": 64,
+      "gradient_checkpointing": true,
+      "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+      "ranks": [
+        {
+          "rank": 0,
+          "peak_allocated_GiB": 42.47660493850708,
+          "peak_reserved_GiB": 42.7578125,
+          "stable_allocated_GiB": 29.845035076141357,
+          "shard_transitions": [
+            32
+          ],
+          "final_samples": 1920,
+          "module_gradients_finite": true,
+          "modules_with_nonzero_update": [
+            "action_head.action_decoder",
+            "action_head.action_encoder",
+            "action_head.model",
+            "action_head.position_embedding",
+            "action_head.state_encoder",
+            "action_head.vl_self_attention",
+            "action_head.vlln"
+          ]
+        },
+        {
+          "rank": 1,
+          "peak_allocated_GiB": 42.476696491241455,
+          "peak_reserved_GiB": 42.76171875,
+          "stable_allocated_GiB": 29.84270429611206,
+          "shard_transitions": [
+            32
+          ],
+          "final_samples": 1920,
+          "module_gradients_finite": true,
+          "modules_with_nonzero_update": [
+            "action_head.action_decoder",
+            "action_head.action_encoder",
+            "action_head.model",
+            "action_head.position_embedding",
+            "action_head.state_encoder",
+            "action_head.vl_self_attention",
+            "action_head.vlln"
+          ]
+        }
+      ],
+      "gpu_sampling": [
+        {
+          "gpu": 2,
+          "samples": 9,
+          "mean_utilization_percent": 53.44444444444444,
+          "zero_utilization_fraction": 0.2222222222222222,
+          "observed_peak_device_memory_GiB": 43.8994140625
+        },
+        {
+          "gpu": 3,
+          "samples": 9,
+          "mean_utilization_percent": 56.666666666666664,
+          "zero_utilization_fraction": 0.2222222222222222,
+          "observed_peak_device_memory_GiB": 43.9033203125
+        }
+      ],
+      "diagnostic_timing_definition": "Step seconds are rank0 wall intervals. Compute and data wait are independently maximized across ranks, so their displayed means need not sum to step seconds.",
+      "cycle_aligned_3_to_34": {
+        "steps": 32,
+        "mean_step_seconds": 1.9827182218432426,
+        "median_step_seconds": 1.2383860349655151,
+        "decisions_per_second": 32.27891855480206,
+        "mean_compute_seconds": 1.1775392975541763,
+        "mean_data_wait_seconds": 0.9294218492577784,
+        "steps_over_10_seconds": [
+          {
+            "step": 32,
+            "seconds": 25.086395740509033
+          }
+        ]
+      },
+      "matched_3_to_50": {
+        "steps": 48,
+        "mean_step_seconds": 1.7312670002381008,
+        "median_step_seconds": 1.2372099161148071,
+        "decisions_per_second": 36.967146021496454,
+        "mean_compute_seconds": 1.145589011022821,
+        "mean_data_wait_seconds": 0.6748947099161645,
+        "steps_over_10_seconds": [
+          {
+            "step": 32,
+            "seconds": 25.086395740509033
+          }
+        ]
+      },
+      "steady_excluding_startup": {
+        "steps": 56,
+        "mean_step_seconds": 1.6603401431015559,
+        "median_step_seconds": 1.2357598543167114,
+        "decisions_per_second": 38.5463185154618,
+        "mean_compute_seconds": 1.1336360340937972,
+        "mean_data_wait_seconds": 0.605106978344598,
+        "steps_over_10_seconds": [
+          {
+            "step": 32,
+            "seconds": 25.086395740509033
+          }
+        ]
+      },
+      "finite_loss_and_global_gradient": true,
+      "clipped_steps": 0,
+      "resume": [
+        {
+          "rank": 0,
+          "step": 50,
+          "optimizer_max_step": 50,
+          "cursor_samples": 1600,
+          "state_hashes": {
+            "optimizer.pt": "595a8e9146b17a652a2e2595e6e6702e27a5918c6013c369a90563332387f381",
+            "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+            "trainer_state.json": "5d0d95c4bc3df56f8a8151034f144c4790e7591b90f0f4f0aa5c210587e73ac8",
+            "rng_state_0.pth": "48cce021f9aad4334c71008135366cd87eedfb393739f21728a9e7a6df5ed251",
+            "dataset_state_rank0.json": "2534016524dcfdb0fb002b11ca17fd7350c40aaa07e1a8a19d27ab8ac195a5a7",
+            "rng_state_1.pth": "d01fa2eea964f2900fad179338566977f01cac79a741d00d41085280f6fbfe58",
+            "dataset_state_rank1.json": "fc548f85f5dcb3aa9c28f2239f0bd21eca6353e6c384775195ad7e1b2185b9ff"
+          }
+        },
+        {
+          "rank": 1,
+          "step": 50,
+          "optimizer_max_step": 50,
+          "cursor_samples": 1600,
+          "state_hashes": {
+            "optimizer.pt": "595a8e9146b17a652a2e2595e6e6702e27a5918c6013c369a90563332387f381",
+            "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+            "trainer_state.json": "5d0d95c4bc3df56f8a8151034f144c4790e7591b90f0f4f0aa5c210587e73ac8",
+            "rng_state_0.pth": "48cce021f9aad4334c71008135366cd87eedfb393739f21728a9e7a6df5ed251",
+            "dataset_state_rank0.json": "2534016524dcfdb0fb002b11ca17fd7350c40aaa07e1a8a19d27ab8ac195a5a7",
+            "rng_state_1.pth": "d01fa2eea964f2900fad179338566977f01cac79a741d00d41085280f6fbfe58",
+            "dataset_state_rank1.json": "fc548f85f5dcb3aa9c28f2239f0bd21eca6353e6c384775195ad7e1b2185b9ff"
+          }
+        }
+      ]
+    },
+    {
+      "run": "b1k2026__v0__v00__train005__preflight006",
+      "final_step": 60,
+      "world_size": 2,
+      "microbatch": 32,
+      "accumulation": 1,
+      "effective_batch": 64,
+      "gradient_checkpointing": true,
+      "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+      "ranks": [
+        {
+          "rank": 0,
+          "peak_allocated_GiB": 40.5428900718689,
+          "peak_reserved_GiB": 44.173828125,
+          "stable_allocated_GiB": 29.844321250915527,
+          "shard_transitions": [
+            32
+          ],
+          "final_samples": 1920,
+          "module_gradients_finite": true,
+          "modules_with_nonzero_update": [
+            "action_head.action_decoder",
+            "action_head.action_encoder",
+            "action_head.model",
+            "action_head.position_embedding",
+            "action_head.state_encoder",
+            "action_head.vl_self_attention",
+            "action_head.vlln"
+          ]
+        },
+        {
+          "rank": 1,
+          "peak_allocated_GiB": 40.54374837875366,
+          "peak_reserved_GiB": 44.65625,
+          "stable_allocated_GiB": 29.842841148376465,
+          "shard_transitions": [
+            32
+          ],
+          "final_samples": 1920,
+          "module_gradients_finite": true,
+          "modules_with_nonzero_update": [
+            "action_head.action_decoder",
+            "action_head.action_encoder",
+            "action_head.model",
+            "action_head.position_embedding",
+            "action_head.state_encoder",
+            "action_head.vl_self_attention",
+            "action_head.vlln"
+          ]
+        }
+      ],
+      "gpu_sampling": [
+        {
+          "gpu": 2,
+          "samples": 9,
+          "mean_utilization_percent": 56.44444444444444,
+          "zero_utilization_fraction": 0.3333333333333333,
+          "observed_peak_device_memory_GiB": 45.3154296875
+        },
+        {
+          "gpu": 3,
+          "samples": 9,
+          "mean_utilization_percent": 47.44444444444444,
+          "zero_utilization_fraction": 0.4444444444444444,
+          "observed_peak_device_memory_GiB": 45.7958984375
+        }
+      ],
+      "diagnostic_timing_definition": "Step seconds are rank0 wall intervals. Compute and data wait are independently maximized across ranks, so their displayed means need not sum to step seconds.",
+      "cycle_aligned_3_to_34": {
+        "steps": 32,
+        "mean_step_seconds": 1.9820174649357796,
+        "median_step_seconds": 1.201534390449524,
+        "decisions_per_second": 32.29033100476423,
+        "mean_compute_seconds": 1.1291650756611489,
+        "mean_data_wait_seconds": 0.95762344438117,
+        "steps_over_10_seconds": [
+          {
+            "step": 32,
+            "seconds": 25.89314603805542
+          }
+        ]
+      },
+      "matched_3_to_50": {
+        "steps": 48,
+        "mean_step_seconds": 1.7303000887235005,
+        "median_step_seconds": 1.2164186239242554,
+        "decisions_per_second": 36.98780368624665,
+        "mean_compute_seconds": 1.1052293636991333,
+        "mean_data_wait_seconds": 0.7026608961168677,
+        "steps_over_10_seconds": [
+          {
+            "step": 32,
+            "seconds": 25.89314603805542
+          }
+        ]
+      },
+      "steady_excluding_startup": {
+        "steps": 56,
+        "mean_step_seconds": 1.6545158539499556,
+        "median_step_seconds": 1.2108242511749268,
+        "decisions_per_second": 38.682010720663556,
+        "mean_compute_seconds": 1.0916544836613216,
+        "mean_data_wait_seconds": 0.6308980379253626,
+        "steps_over_10_seconds": [
+          {
+            "step": 32,
+            "seconds": 25.89314603805542
+          }
+        ]
+      },
+      "finite_loss_and_global_gradient": true,
+      "clipped_steps": 0,
+      "resume": [
+        {
+          "rank": 0,
+          "step": 50,
+          "optimizer_max_step": 50,
+          "cursor_samples": 1600,
+          "state_hashes": {
+            "optimizer.pt": "304e71255c9f3f9f9235488d8a105b12dd1da5cf0fbbdc5e206569324d9baee2",
+            "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+            "trainer_state.json": "5ca1bfb73b19c9801d44ef1c1658cd85e8d5e22b6c3747ea0e2dba3219caed6e",
+            "rng_state_0.pth": "39ce372fc60bcdbc5a00ab34b67b40943cb2a142ee89545ddb6b1a6374bb19f3",
+            "dataset_state_rank0.json": "2534016524dcfdb0fb002b11ca17fd7350c40aaa07e1a8a19d27ab8ac195a5a7",
+            "rng_state_1.pth": "4cfac92906950b10de8bbe4eae2d1cd661a7243bf2fa9f1f52acb42eb5ac7195",
+            "dataset_state_rank1.json": "fc548f85f5dcb3aa9c28f2239f0bd21eca6353e6c384775195ad7e1b2185b9ff"
+          }
+        },
+        {
+          "rank": 1,
+          "step": 50,
+          "optimizer_max_step": 50,
+          "cursor_samples": 1600,
+          "state_hashes": {
+            "optimizer.pt": "304e71255c9f3f9f9235488d8a105b12dd1da5cf0fbbdc5e206569324d9baee2",
+            "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+            "trainer_state.json": "5ca1bfb73b19c9801d44ef1c1658cd85e8d5e22b6c3747ea0e2dba3219caed6e",
+            "rng_state_0.pth": "39ce372fc60bcdbc5a00ab34b67b40943cb2a142ee89545ddb6b1a6374bb19f3",
+            "dataset_state_rank0.json": "2534016524dcfdb0fb002b11ca17fd7350c40aaa07e1a8a19d27ab8ac195a5a7",
+            "rng_state_1.pth": "4cfac92906950b10de8bbe4eae2d1cd661a7243bf2fa9f1f52acb42eb5ac7195",
+            "dataset_state_rank1.json": "fc548f85f5dcb3aa9c28f2239f0bd21eca6353e6c384775195ad7e1b2185b9ff"
+          }
+        }
+      ]
+    }
+  ]
+}

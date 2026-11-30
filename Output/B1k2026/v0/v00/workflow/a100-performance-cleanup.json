@@ -20,6 +20,29 @@
       "cleanup_digest": "4ad99603a5cae8e57a59b48eb561944556a739ba822ba76411407b6a831b4349",
       "acceptance_sha256": "e3b41a171713b67cd6a455d4b4eb3bd503d40aade9c03a35e2f497bc6c63045f",
       "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/outputs/b1k2026_test_archive/b1k2026__v0__v00__train005__preflight003-4ad99603a5ca/b1k2026__v0__v00__train005__preflight003-evidence.zip"
+    },
+    {
+      "run": "b1k2026__v0__v00__train005__preflight004",
+      "state": "deleted",
+      "recorded_at": "2026-11-30T17:46:05.811084",
+      "cleanup_digest": "97c4ea9b798fa5aef6b413690be42cd4605ca57558ffb7e53dc2821b26d66424",
+      "acceptance_sha256": "0052376e211dc7a1cd5ad68c9d71b1f21060d55d30821682c551711743deeab5",
+      "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/outputs/b1k2026_test_archive/b1k2026__v0__v00__train005__preflight004-97c4ea9b798f/b1k2026__v0__v00__train005__preflight004-evidence.zip"
+    },
+    {
+      "run": "b1k2026__v0__v00__train005__preflight005",
+      "state": "deleted",
+      "recorded_at": "2026-11-30T17:55:23.171585",
+      "cleanup_digest": "f73b2f058ee93ffd2e5c882921547e7fe81f41df00d2701bcd5bc55724268f86",
+      "acceptance_sha256": "971fb087212295c57e296b4e597013572f4a349e07ecf9273196f90134b0d3e7"
+    },
+    {
+      "run": "b1k2026__v0__v00__train005__preflight006",
+      "state": "deleted",
+      "recorded_at": "2026-11-30T18:04:32.038890",
+      "cleanup_digest": "dba0c11bbd06ecf8bf5af55a68248cfa7cbcdb3a59ae887af789df107aefa7e9",
+      "acceptance_sha256": "323a71d8adc7514b6270fab973d04be4987a18b77ff1dc56f8ce6185b03fb3a8",
+      "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1/outputs/b1k2026_test_archive/b1k2026__v0__v00__train005__preflight006-dba0c11bbd06/b1k2026__v0__v00__train005__preflight006-evidence.zip"
     }
   ]
 }

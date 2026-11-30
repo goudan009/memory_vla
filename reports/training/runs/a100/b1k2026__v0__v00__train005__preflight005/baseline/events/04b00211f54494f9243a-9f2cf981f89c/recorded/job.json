@@ -1,0 +1,130 @@
+{
+  "version": "V_0_0",
+  "display_version": "V0_0",
+  "method_family": "V0",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train005__preflight005",
+  "test_id": null,
+  "experiment_id": null,
+  "artifact_path": "Output/B1k2026/v0/v00/train005/preflight005",
+  "request": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "run_id": "b1k2026__v0__v00__train005__preflight005",
+    "initiator": "agent",
+    "notes": "V0.0 / N1.7：Stride8双A100吞吐预检，Micro16累积2，Batch64",
+    "engineering_only": true,
+    "preflight_only": true,
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+    "gpus": [
+      2,
+      3
+    ],
+    "microbatch": 16,
+    "effective_batch": 64,
+    "video_backend": "torchcodec",
+    "decode_only_used_frames": true,
+    "seed": 42,
+    "gradient_checkpointing": true,
+    "minimum_free_mib": 79000,
+    "pause_after_steps": 50,
+    "stop_after_steps": 60,
+    "finetune": {
+      "tune_llm": false,
+      "tune_visual": false,
+      "tune_projector": true,
+      "tune_diffusion_model": true,
+      "state_dropout_prob": 0.2,
+      "global_batch_size": 32,
+      "gradient_accumulation_steps": 2,
+      "dataloader_num_workers": 0,
+      "learning_rate": 0.0001,
+      "weight_decay": 1e-05,
+      "warmup_ratio": 0.05,
+      "max_steps": 6000,
+      "save_steps": 2000,
+      "shard_size": 1024,
+      "episode_sampling_rate": 0.1,
+      "num_shards_per_epoch": 100000
+    },
+    "training": {
+      "optim": "adamw_torch_fused",
+      "lr_scheduler_type": "cosine",
+      "max_grad_norm": 1,
+      "bf16": true,
+      "tf32": true,
+      "fp16": false,
+      "logging_steps": 10,
+      "save_total_limit": 5,
+      "save_only_model": false,
+      "eval_strategy": "no",
+      "use_ddp": true
+    },
+    "observation_stride": 8,
+    "sampling_phase": 0,
+    "enqueue": true,
+    "auto_resume_preflight": true,
+    "cleanup_preflight": false
+  },
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005",
+  "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+  "python": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+  "upstream": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "gpu": {
+    "index": 2,
+    "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b",
+    "total_mb": 81920,
+    "used_mb": 42981
+  },
+  "gpus": [
+    {
+      "index": 2,
+      "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b",
+      "total_mb": 81920,
+      "used_mb": 42981
+    },
+    {
+      "index": 3,
+      "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82",
+      "total_mb": 81920,
+      "used_mb": 6777
+    }
+  ],
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "recipe_sha256": "6a7a6bb5761e124cf8ed0e711bd3e656426480f5732a9224b0b7b95ed4d0851c",
+  "tasks": [
+    40
+  ],
+  "optimizer_steps": 6000,
+  "adapter_source_sha256": {
+    "benchmarks/b1k2026/training/worker.py": "1cb4efd1141e11d2f991316cf59f6cb7b5cdaee581430b21320278ef2d1f1768",
+    "benchmarks/b1k2026/training/sampling.py": "3ffdd0a19ad76d446b6ac2aa45d3c12a2ed2cc3f3a37eb2c06c72094bcdd7b78",
+    "benchmarks/b1k2026/training/continuation.py": "fb83270cbe96423d7dc99d4b56fb15a435a2da19e7cacc5a838067f995b45d31",
+    "benchmarks/b1k2026/training/resume.py": "e621b0f8742ca5467f38b4ca66d44aad9d3074b40dac1c2e759275bc33c07aa1",
+    "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+    "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+    "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+    "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+    "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+    "benchmarks/b1k2026/training/config.py": "f1176100e945a5c79cdd8397293e64fc107d7bb1251b8bf7c588de3777a9330f",
+    "benchmarks/b1k2026/training/workbench.py": "e3ba1c321af1bb4aeaaf5cda8e7d3fffbba045daa7656052e9974e73c9c4e4cc",
+    "benchmarks/b1k2026/training/remote_workbench.py": "ac09e11e5807193bdcdf740763e1594f94e2c9eddb0d54e4f02ce6f0a7295daf",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+    "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+    "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+  },
+  "batch": {
+    "world_size": 2,
+    "microbatch": 16,
+    "accumulation": 2,
+    "effective": 64
+  },
+  "training_verified": false,
+  "formal_training": false,
+  "stop_control": "optimizer-step-v1",
+  "formal_training_number": null
+}

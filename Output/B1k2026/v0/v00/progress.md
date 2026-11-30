@@ -2,7 +2,9 @@
 
 ## Plan v040 — 单卡与双卡性能预检（2026-11-30）
 
-继承v037授权，保留并行v038指标验收。正式Train005/Train001追加均不启动。单卡16×4完成100步、50步完整严格恢复并真实继续，峰值36.4395GiB；3–50步含分片等待3.9704秒/步、16.1194decisions/s，计算1.6139秒/步，数据等待2.3565秒/步。原始metrics已进reports/training，校验通过；临时权重经工作台精确preview/confirm永久删除，保留证据ZIP及接受凭证b3626158。单卡32×2正在完成100步；相同3–50窗口3.9707秒/步、16.1180decisions/s，峰值40.5254GiB，尚不能宣称提速。单卡64×1已通过预览并排队；双卡16×2工程预检已排队，要求每卡至少79000MiB可用以免与GPU3独立推理混跑。候选只改变microbatch/accum及可选重算开关，最多8项、单项<=100步，不以显存线性估算决定赢家。
+完成六项真实工程短训共480更新（100/100/100/60/60/60步），全部第50步完整暂停/严格恢复并继续更新。正式Train0056000步及Train001追加9000步均未启动。统一3–34步窗口包含完整Shard周期：单卡16×4、32×2、64×1分别16.042/16.035/18.283decisions/s，峰值36.440/40.525/42.766GiB；单卡64关闭重算16.584decisions/s、显存相同，无明确收益。双卡16×2与32×1分别32.279/32.290decisions/s，峰值每卡42.477/40.544GiB，整体差<0.1%。建议单卡64×1、双卡32×1，保留Gradient Checkpointing；有效Batch64、研究配置不变。数据准备仍为瓶颈，不填充显存、不据短测Loss宣称任务能力。
+
+单卡与双卡性能预检、可复用参数与证据归档、工程产物受保护清理均已完成。六项原始metrics/配方/源码/各Rank恢复hash进入reports/training，最终校验4122份payload与55份历史评估通过；480步全局/模块梯度有限、七个监控模块各Rank有非零更新。专属临时权重经工作台逐项preview/confirm永久清理，证据ZIP/接受凭证保留，详见workflow/a100-performance-cleanup.json。完整比较workflow/a100-performance-notes.md，复用参数workflow/a100-reusable-hardware.json，结构化指标workflow/a100-performance-results.json。GPU0/1其他项目未动，GPU3由原会话释放后才运行双卡。
 
 修复真实工程阻碍：部署manifest补包标记（29项回归通过）；提交前同步拒绝留下pending回执时，仅在同绑定且后端唯一性/作业清单证明不存在后允许重试，保留旧尝试（31项通过）。原生归档支持显式refresh选择工程run，21项归档回归通过；默认不纳入正式实验。GPU0/1其他项目未动，GPU3推理/仿真为另会话任务，保留。
 
@@ -18,7 +20,9 @@
 | 回归与证据归档 | 已完成 · 历史指纹一致，服务已释放 | 终态查询后65份历史训练metadata/评估记录指纹仍为6d3e69b0a9288463a3ccee9785409d867dba551a7897903c805937318b518eb4；基线取于首次查询/schema刷新问题发现之后，原生成绩未回填。详见task-progress-acceptance.md。确认无依赖后工作台停止8033/PID2944681，复查stopped及GPU进程表不含该PID；其他作业保留。不据2回合宣称baseline能力。 |
 
 
-## Latest — plan v037 / Single and dual A100 performance (2026-11-30)
+## Historical — plan v037 / Single and dual A100 performance (2026-11-30)
+
+> 本节为启动时记录；最终结果见顶部plan v040。
 
 > 当前动作：用户授权短程硬件预检，正式Train005及Train001续训仍暂停。Agent Session Codex /root，控制4090工作台、计算A100空闲GPU2/3；GPU0/1其他项目保留。
 

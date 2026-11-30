@@ -1,0 +1,146 @@
+<string>:36: UserWarning: global_batch_size=32 is pre-accumulation; accumulated_batch_size=64 (× gradient_accumulation_steps=2).
+Loaded modality config: /nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/examples/b1k/r1pro.py
+<string>:36: UserWarning: global_batch_size=32 is pre-accumulation; accumulated_batch_size=64 (× gradient_accumulation_steps=2).
+Loaded modality config: /nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/examples/b1k/r1pro.py
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/experiment/experiment.py:107: UserWarning: image_crop_size and image_target_size will be deprecated in the future. Please use shortest_image_edge and crop_fraction instead.
+  warnings.warn(
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/experiment/experiment.py:107: UserWarning: image_crop_size and image_target_size will be deprecated in the future. Please use shortest_image_edge and crop_fraction instead.
+  warnings.warn(
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLForConditionalGeneration is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLForConditionalGeneration is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLVisionModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLVisionModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLTextModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLTextModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:255: FutureWarning: Accessing config attribute `compute_dtype` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'compute_dtype' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.compute_dtype'.
+  embedding_dim=self.inner_dim, compute_dtype=self.compute_dtype
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:286: FutureWarning: Accessing config attribute `output_dim` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'output_dim' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.output_dim'.
+  self.proj_out_2 = nn.Linear(self.inner_dim, self.output_dim)
+Total number of DiT parameters:  1091722240
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:255: FutureWarning: Accessing config attribute `compute_dtype` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'compute_dtype' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.compute_dtype'.
+  embedding_dim=self.inner_dim, compute_dtype=self.compute_dtype
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:286: FutureWarning: Accessing config attribute `output_dim` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'output_dim' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.output_dim'.
+  self.proj_out_2 = nn.Linear(self.inner_dim, self.output_dim)
+Total number of DiT parameters:  1091722240
+Total number of SelfAttentionTransformer parameters:  201433088
+Total number of SelfAttentionTransformer parameters:  201433088
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s][groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s]Loading checkpoint shards:  50%|█████     | 1/2 [00:01<00:01,  1.44s/it]Loading checkpoint shards:  50%|█████     | 1/2 [00:01<00:01,  1.53s/it]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.06it/s]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.02s/it]
+Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.02it/s]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.06s/it]
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Initializing datasets:   0%|          | 0/1 [00:00<?, ?it/s]Generating stats for /nvme3/datasets/b1k2026-v0_0-task40-a100/train
+Initializing datasets:   0%|          | 0/1 [00:00<?, ?it/s]Generated 71 shards for dataset /nvme3/datasets/b1k2026-v0_0-task40-a100/train
+Total steps: 72645, average shard length: 1023.169014084507, shard length std: 11.066999434930832
+Generated 71 shards for dataset /nvme3/datasets/b1k2026-v0_0-task40-a100/train
+Total steps: 72645, average shard length: 1023.169014084507, shard length std: 11.066999434930832
+Initializing datasets: 100%|██████████| 1/1 [00:00<00:00, 33.41it/s]
+Initializing datasets: 100%|██████████| 1/1 [00:00<00:00, 33.18it/s]
+  0%|          | 0/6000 [00:00<?, ?it/s]/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+Could not estimate the number of tokens of the input, floating-point operations will not be computed
+Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+Could not estimate the number of tokens of the input, floating-point operations will not be computed
+  0%|          | 1/6000 [01:15<125:30:06, 75.31s/it]  0%|          | 2/6000 [01:16<52:53:05, 31.74s/it]   0%|          | 3/6000 [01:17<29:39:09, 17.80s/it]  0%|          | 4/6000 [01:18<18:44:19, 11.25s/it]  0%|          | 5/6000 [01:20<12:44:02,  7.65s/it]  0%|          | 6/6000 [01:21<9:05:49,  5.46s/it]   0%|          | 7/6000 [01:22<6:46:56,  4.07s/it]  0%|          | 8/6000 [01:23<5:16:01,  3.16s/it]  0%|          | 9/6000 [01:25<4:15:16,  2.56s/it]  0%|          | 10/6000 [01:26<3:33:50,  2.14s/it]                                                   {'loss': 1.0836, 'grad_norm': 0.20804773271083832, 'learning_rate': 3e-06}
+  0%|          | 10/6000 [01:26<3:33:50,  2.14s/it]  0%|          | 11/6000 [01:27<3:05:38,  1.86s/it]  0%|          | 12/6000 [01:28<2:46:28,  1.67s/it]  0%|          | 13/6000 [01:30<2:33:47,  1.54s/it]  0%|          | 14/6000 [01:31<2:24:40,  1.45s/it]  0%|          | 15/6000 [01:32<2:18:50,  1.39s/it]  0%|          | 16/6000 [01:33<2:15:17,  1.36s/it]  0%|          | 17/6000 [01:35<2:12:01,  1.32s/it]  0%|          | 18/6000 [01:36<2:09:13,  1.30s/it]  0%|          | 19/6000 [01:37<2:07:21,  1.28s/it]  0%|          | 20/6000 [01:38<2:04:46,  1.25s/it]                                                   {'loss': 1.0913, 'grad_norm': 0.19067516922950745, 'learning_rate': 6.333333333333334e-06}
+  0%|          | 20/6000 [01:38<2:04:46,  1.25s/it]  0%|          | 21/6000 [01:39<2:03:44,  1.24s/it]  0%|          | 22/6000 [01:41<2:01:26,  1.22s/it]  0%|          | 23/6000 [01:42<2:02:59,  1.23s/it]  0%|          | 24/6000 [01:43<2:02:57,  1.23s/it]  0%|          | 25/6000 [01:44<2:03:02,  1.24s/it]  0%|          | 26/6000 [01:46<2:03:06,  1.24s/it]  0%|          | 27/6000 [01:47<2:04:18,  1.25s/it]  0%|          | 28/6000 [01:48<2:05:25,  1.26s/it]  0%|          | 29/6000 [01:49<2:05:04,  1.26s/it]  0%|          | 30/6000 [01:51<2:05:11,  1.26s/it]                                                   {'loss': 1.0704, 'grad_norm': 0.13699723780155182, 'learning_rate': 9.666666666666667e-06}
+  0%|          | 30/6000 [01:51<2:05:11,  1.26s/it]  1%|          | 31/6000 [01:52<2:04:46,  1.25s/it]  1%|          | 32/6000 [02:17<13:55:56,  8.40s/it]  1%|          | 33/6000 [02:18<10:22:52,  6.26s/it]  1%|          | 34/6000 [02:20<7:53:35,  4.76s/it]   1%|          | 35/6000 [02:21<6:07:17,  3.69s/it]  1%|          | 36/6000 [02:22<4:52:19,  2.94s/it]  1%|          | 37/6000 [02:23<4:00:17,  2.42s/it]  1%|          | 38/6000 [02:24<3:24:25,  2.06s/it]  1%|          | 39/6000 [02:26<3:00:25,  1.82s/it]  1%|          | 40/6000 [02:27<2:43:16,  1.64s/it]                                                   {'loss': 1.0573, 'grad_norm': 0.16778405010700226, 'learning_rate': 1.3000000000000001e-05}
+  1%|          | 40/6000 [02:27<2:43:16,  1.64s/it]  1%|          | 41/6000 [02:28<2:31:38,  1.53s/it]  1%|          | 42/6000 [02:29<2:23:26,  1.44s/it]  1%|          | 43/6000 [02:31<2:17:14,  1.38s/it]  1%|          | 44/6000 [02:32<2:13:18,  1.34s/it]  1%|          | 45/6000 [02:33<2:10:49,  1.32s/it]  1%|          | 46/6000 [02:34<2:08:27,  1.29s/it]  1%|          | 47/6000 [02:35<2:05:40,  1.27s/it]  1%|          | 48/6000 [02:37<2:03:51,  1.25s/it]  1%|          | 49/6000 [02:38<2:03:11,  1.24s/it]  1%|          | 50/6000 [02:39<2:02:52,  1.24s/it]                                                   {'loss': 1.0466, 'grad_norm': 0.23993109166622162, 'learning_rate': 1.6333333333333335e-05}
+  1%|          | 50/6000 [02:39<2:02:52,  1.24s/it]Copying experiment config directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/experiment_cfg to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/checkpoint-50/experiment_cfg
+Copying processor directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/processor to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/checkpoint-50
+Copying wandb_config.json from /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/wandb_config.json to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/checkpoint-50/wandb_config.json
+                                                   {'train_runtime': 213.6464, 'train_samples_per_second': 1797.362, 'train_steps_per_second': 28.084, 'train_loss': 1.0698375701904297}
+  1%|          | 50/6000 [03:33<2:02:52,  1.24s/it]  1%|          | 50/6000 [03:33<7:03:39,  4.27s/it]
+[rank0]:[W1130 17:48:49.573417622 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+<string>:36: UserWarning: global_batch_size=32 is pre-accumulation; accumulated_batch_size=64 (× gradient_accumulation_steps=2).
+Loaded modality config: /nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/examples/b1k/r1pro.py
+<string>:36: UserWarning: global_batch_size=32 is pre-accumulation; accumulated_batch_size=64 (× gradient_accumulation_steps=2).
+Loaded modality config: /nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/examples/b1k/r1pro.py
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/experiment/experiment.py:107: UserWarning: image_crop_size and image_target_size will be deprecated in the future. Please use shortest_image_edge and crop_fraction instead.
+  warnings.warn(
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/experiment/experiment.py:107: UserWarning: image_crop_size and image_target_size will be deprecated in the future. Please use shortest_image_edge and crop_fraction instead.
+  warnings.warn(
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLForConditionalGeneration is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLForConditionalGeneration is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLVisionModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLVisionModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLTextModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLTextModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:255: FutureWarning: Accessing config attribute `compute_dtype` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'compute_dtype' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.compute_dtype'.
+  embedding_dim=self.inner_dim, compute_dtype=self.compute_dtype
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:286: FutureWarning: Accessing config attribute `output_dim` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'output_dim' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.output_dim'.
+  self.proj_out_2 = nn.Linear(self.inner_dim, self.output_dim)
+Total number of DiT parameters:  1091722240
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:255: FutureWarning: Accessing config attribute `compute_dtype` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'compute_dtype' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.compute_dtype'.
+  embedding_dim=self.inner_dim, compute_dtype=self.compute_dtype
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:286: FutureWarning: Accessing config attribute `output_dim` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'output_dim' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.output_dim'.
+  self.proj_out_2 = nn.Linear(self.inner_dim, self.output_dim)
+Total number of DiT parameters:  1091722240
+Total number of SelfAttentionTransformer parameters:  201433088
+Total number of SelfAttentionTransformer parameters:  201433088
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s][groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s]Loading checkpoint shards:  50%|█████     | 1/2 [00:01<00:01,  1.50s/it]Loading checkpoint shards:  50%|█████     | 1/2 [00:01<00:01,  1.56s/it]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.03it/s]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.05s/it]
+Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.00s/it]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.09s/it]
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Initializing datasets:   0%|          | 0/1 [00:00<?, ?it/s]Initializing datasets:   0%|          | 0/1 [00:00<?, ?it/s]Generating stats for /nvme3/datasets/b1k2026-v0_0-task40-a100/train
+Generated 71 shards for dataset /nvme3/datasets/b1k2026-v0_0-task40-a100/train
+Total steps: 72645, average shard length: 1023.169014084507, shard length std: 11.066999434930832
+Generated 71 shards for dataset /nvme3/datasets/b1k2026-v0_0-task40-a100/train
+Total steps: 72645, average shard length: 1023.169014084507, shard length std: 11.066999434930832
+Initializing datasets: 100%|██████████| 1/1 [00:00<00:00, 29.61it/s]
+Initializing datasets: 100%|██████████| 1/1 [00:00<00:00, 28.65it/s]
+There were missing keys in the checkpoint model loaded: ['backbone.model.lm_head.weight'].
+There were missing keys in the checkpoint model loaded: ['backbone.model.lm_head.weight'].
+  0%|          | 0/6000 [00:00<?, ?it/s]/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+Casting fp32 inputs back to torch.bfloat16 for flash-attn compatibility.
+Could not estimate the number of tokens of the input, floating-point operations will not be computed
+Could not estimate the number of tokens of the input, floating-point operations will not be computed
+  1%|          | 51/6000 [01:14<2:24:32,  1.46s/it]  1%|          | 52/6000 [01:15<2:23:53,  1.45s/it]  1%|          | 53/6000 [01:16<2:23:12,  1.44s/it]  1%|          | 54/6000 [01:18<2:22:05,  1.43s/it]  1%|          | 55/6000 [01:19<2:20:45,  1.42s/it]  1%|          | 56/6000 [01:20<2:19:00,  1.40s/it]  1%|          | 57/6000 [01:21<2:17:08,  1.38s/it]  1%|          | 58/6000 [01:23<2:14:59,  1.36s/it]  1%|          | 59/6000 [01:24<2:12:37,  1.34s/it]  1%|          | 60/6000 [01:25<2:10:36,  1.32s/it]                                                   {'loss': 1.0382, 'grad_norm': 0.2210564762353897, 'learning_rate': 1.9666666666666666e-05}
+  1%|          | 60/6000 [01:25<2:10:36,  1.32s/it]Copying experiment config directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/experiment_cfg to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/checkpoint-60/experiment_cfg
+Copying processor directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/processor to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/checkpoint-60
+Copying wandb_config.json from /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/wandb_config.json to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/preflight005/native/checkpoint-60/wandb_config.json
+                                                   {'train_runtime': 147.2096, 'train_samples_per_second': 2608.526, 'train_steps_per_second': 40.758, 'train_loss': 0.17304075558980306}
+  1%|          | 60/6000 [02:27<2:10:36,  1.32s/it]  1%|          | 60/6000 [02:27<4:02:53,  2.45s/it]
+[rank0]:[W1130 17:53:36.120464769 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

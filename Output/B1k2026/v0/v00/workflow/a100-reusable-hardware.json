@@ -1,0 +1,31 @@
+{
+  "purpose": "Measured hardware overlays for existing Workbench training recipes; no run identity, budget or automatic dispatch",
+  "scope": "GR00T-N1.7 upstream ace36d9, Task40 Stride8, frozen LLM/visual, tune projector and diffusion, effective Batch64, A100-SXM4-80GB",
+  "common": {
+    "effective_batch": 64,
+    "gradient_checkpointing": true,
+    "video_backend": "torchcodec",
+    "decode_only_used_frames": true,
+    "finetune": {"dataloader_num_workers": 0},
+    "training": {"optim": "adamw_torch_fused", "bf16": true, "tf32": true, "fp16": false}
+  },
+  "single_A100": {
+    "world_size": 1,
+    "microbatch": 64,
+    "finetune": {"global_batch_size": 64, "gradient_accumulation_steps": 1},
+    "measured_decisions_per_second": 18.282816626033064,
+    "evidence": "b1k2026__v0__v00__train005__preflight003"
+  },
+  "two_A100": {
+    "world_size": 2,
+    "microbatch": 32,
+    "finetune": {"global_batch_size": 64, "gradient_accumulation_steps": 1},
+    "training": {"use_ddp": true},
+    "measured_decisions_per_second": 32.29033100476423,
+    "evidence": "b1k2026__v0__v00__train005__preflight006",
+    "alternative": {"microbatch": 16, "global_batch_size": 32, "gradient_accumulation_steps": 2, "measured_decisions_per_second": 32.27891855480206}
+  },
+  "usage": "Deep-merge the selected overlay into the complete locked recipe, select available GPU UUIDs via Workbench, retain scientific settings, then preview. Formal start requires user authorization. New runs require fresh identity and current real plan; do not resubmit historical perf request IDs.",
+  "timing": "Optimizer steps3..34,32 updates/2048 decisions, including complete shard periods; startup, save and reload excluded",
+  "limitations": "Short engineering tests only. No 80-90% VRAM occupancy at Batch64; no full-run, validation-peak or closed-loop acceptance. Dual16 and dual32 throughput differ less than0.1%."
+}

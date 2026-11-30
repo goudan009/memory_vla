@@ -9,7 +9,6 @@ trace_path = Path(__file__).with_name('a100-gpu-samples.jsonl')
 trace = [json.loads(s) for s in trace_path.read_text().splitlines()] if trace_path.exists() else []
 results = []
 for directory in sorted((ROOT / 'reports/training/runs/a100').glob('b1k2026__v0__v00__train005__preflight*/baseline')):
-    latest = json.loads((directory / 'latest.json').read_text())
     # Metrics are content-addressed chunks; these short tests contain one chunk.
     files = list((directory / 'raw_metrics').glob('*.jsonl'))
     by_step = {}
@@ -59,6 +58,7 @@ for directory in sorted((ROOT / 'reports/training/runs/a100').glob('b1k2026__v0_
         accumulation=request['finetune']['gradient_accumulation_steps'], effective_batch=64,
         gradient_checkpointing=request['gradient_checkpointing'],
         source=job['adapter_root'], ranks=rank_results, gpu_sampling=gpu_summary,
+        diagnostic_timing_definition='Step seconds are rank0 wall intervals. Compute and data wait are independently maximized across ranks, so their displayed means need not sum to step seconds.',
         cycle_aligned_3_to_34=window([r for r in rows if 3 <= r['step'] <= 34]),
         matched_3_to_50=window([r for r in rows if 3 <= r['step'] <= 50]),
         steady_excluding_startup=window([r for r in rows if r['step'] not in (1,2,51,52)]),
