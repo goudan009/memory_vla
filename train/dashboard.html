@@ -487,24 +487,56 @@
 #page-training #train-action-hint{max-width:300px}
 #page-training .train-step-intro{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;display:block}
 @media(max-width:780px){#page-training .run-browser .train-records-content{display:block!important}#page-training .train-records-toggle{display:none!important}}
+
+/* Prototype interaction contract: one scrolling list, one scrolling workspace. */
+#page-training .layout{height:calc(100dvh - 64px);max-width:1800px;margin:auto;align-items:stretch;min-height:0}
+#page-training .run-browser{display:flex;flex-direction:column;height:100%;min-height:0;position:static}
+#page-training .train-records-content{display:flex!important;flex:1;flex-direction:column;min-height:0}
+#page-training .train-jobs{flex:1;min-height:0;max-height:none;overflow-y:auto}
+#page-training .train-content{height:100%;overflow-y:auto}
+#page-training #train-overview{padding:30px;text-align:center;color:var(--train-a2-muted)}
+#page-training .train-wizard-subtitle{font-size:12px;color:var(--train-a2-muted);margin-top:7px}
+#page-training .train-task-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#page-training .train-task-head .train-form-heading{padding:0}
+#page-training .train-task-head .train-task-shortcuts{padding:0;margin:0}
+#page-training .train-task-list{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;max-height:none}
+#page-training .train-task-choice{position:relative;display:block;min-height:44px;padding:8px;text-align:center;border:1px solid var(--train-a2-border);border-radius:6px;background:white;cursor:pointer}
+#page-training .train-task-choice:has(input:checked){background:var(--train-a2-soft);border-color:var(--train-a2-selected);color:#345a89}
+#page-training .train-task-choice input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+#page-training .train-task-choice:has(input:focus-visible){outline:2px solid #7193bf;outline-offset:2px}
+#page-training .train-task-choice:has(input:disabled){cursor:default}
+#page-training .train-task-choice input:disabled{cursor:default}
+#page-training .train-task-choice .train-task-name{display:none}
+#page-training .train-task-choice .train-data-badge{display:block;font-size:10px;margin:2px 0 0}
+#page-training .train-selected-tasks{display:none}
+#page-training #train-config-device-slot .train-device-tools{margin:0 0 15px;max-width:none}
+#page-training #train-wizard-check-state{font-size:12px;color:var(--train-a2-muted);margin-right:auto}
+#page-training #train-development-slot:has(#bench-code-checks:not([hidden])){padding:0 24px 16px}
+#page-training #train-development-slot #bench-code-checks{margin:0;box-shadow:none}
+#page-training #train-header-actions .train-hint{display:none}
+#page-training #train-more-actions>div{position:absolute;right:0;top:100%;z-index:20;box-shadow:0 6px 20px #26364a14}
+#page-training #train-more-actions>div button{text-align:left}
+#page-training #train-action-dialog #train-action-confirm{background:var(--train-a2-soft);color:#345a89;border-color:var(--train-a2-selected)}
+#page-training .train-identity .train-run-identity{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){#page-training .layout{height:auto}#page-training .run-browser,#page-training .train-content{height:auto;overflow:visible}#page-training .train-jobs{max-height:310px}#page-training .train-task-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
 <p id="train-device-hint" class="train-hint" hidden></p>
 <div id="train-message" class="train-message" role="status"></div>
 <div class="layout">
  <section class="run-browser" aria-label="选择训练记录">
-  <div class="section-head"><h2>训练记录</h2><span id="train-count" class="subtle">读取中…</span><button id="train-records-toggle" class="train-records-toggle" type="button" aria-expanded="false" aria-controls="train-records-content">展开记录</button></div>
-  <div class="train-sidebar-actions"><button id="train-overview-tab" hidden type="button" aria-pressed="true">运行总览 <small id="train-active-count" hidden></small></button><button id="train-new" type="button" aria-pressed="false">＋ 新建训练</button></div>
+  <div class="section-head"><h2>训练记录</h2><span id="train-count" class="subtle">读取中…</span></div>
+  <div class="train-sidebar-actions"><button id="train-new" type="button" aria-pressed="false">＋ 新建训练</button></div>
   <div id="train-records-content" class="train-records-content"><div id="train-history-device-slot" hidden><div class="train-device-tools" id="train-device-tools"><label>设备 <select id="train-device"><option value="a100">A100</option><option value="a6000">RTX 6000 Ada</option></select></label><button id="train-refresh" type="button" aria-label="刷新训练记录">↻</button></div></div>
-  <div class="train-record-filters" hidden><input id="train-job-search" type="search" placeholder="搜索训练…" aria-label="搜索训练记录或备注"><select id="train-job-filter" aria-label="训练状态筛选"><option value="history">历史记录</option><option value="all">全部状态</option><option value="active">运行中</option><option value="queued">排队中</option><option value="complete">已完成</option><option value="failed">异常/停止</option></select><select id="train-job-owner" aria-label="发起人筛选"><option value="all">全部来源</option><option value="user">用户</option><option value="agent">Agent</option><option value="unknown">未记录</option></select><select id="train-job-category" aria-label="训练用途筛选"><option value="research">研究训练</option><option value="engineering">工程预检</option><option value="all">全部用途</option></select></div>
+  
   <p id="train-sidebar-status" class="train-hint" hidden></p><div id="train-jobs" class="train-jobs"><div class="empty">读取 A100 记录中…</div></div>
   </div>
  </section>
  <div class="train-content">
   <p id="train-verification" class="inline-notice" role="status" hidden></p>
-  <section id="train-overview" aria-label="训练总览"><div id="train-overview-status" class="inline-notice" role="status"></div><div id="train-overview-counts" class="workbench-counts"></div><div id="train-overview-list" class="workbench-live-list"><p class="empty">读取训练记录…</p></div></section>
+  <section id="train-overview" aria-label="训练记录空状态"><div id="train-overview-list" class="empty">读取训练记录…</div></section>
   <section id="train-config" aria-label="训练配置" hidden>
-   <div class="detail-heading train-new-heading"><div><h2>新建训练</h2><div id="train-config-device-slot"></div></div><button id="train-return-detail" type="button">返回训练详情</button><span id="train-device-label" class="chip gpu" hidden>A100</span></div>
+   <div class="detail-heading train-new-heading"><div><h2>新建训练</h2><div class="train-wizard-subtitle" id="train-wizard-subtitle"></div></div><button id="train-return-detail" type="button">返回训练详情</button><span id="train-device-label" class="chip gpu" hidden>A100</span></div>
    <form id="train-form" novalidate>
     <nav class="train-steps" aria-label="新建训练步骤">
      <button type="button" data-train-setup-step="0" aria-current="step" aria-controls="train-setup-0"><span class="train-step-number">1</span><span><strong>实验与模型</strong><small id="train-step-summary-0">模型 / 权重</small></span></button>
@@ -518,9 +550,9 @@
     <div class="train-form-section">
     <h3 class="train-form-heading">实验与模型</h3>
     <div class="train-config-fields train-identity">
-     <label>模型方法版本<select id="train-version" required><option value="V_1">V_1</option><option value="V_2">V_2（历史方法）</option></select></label>
-     <label>方法<select id="train-arm"><option value="baseline">Baseline · 无记忆微调</option><option value="memory_v1">Memory · 完整记忆</option></select></label>
-     <label class="train-initial-weights train-wide">初始权重<select id="train-checkpoint-choice" required><option value="" disabled selected>正在读取设备权重列表…</option></select><span id="train-checkpoint-note"></span></label>
+     <label>模型版本<select id="train-version" required><option value="V_1">V_1</option><option value="V_2">V_2（历史方法）</option></select></label>
+     <label>训练方法<select id="train-arm"><option value="baseline">Baseline · 无记忆微调</option><option value="memory_v1">Memory · 完整记忆</option></select></label>
+     <label>基础模型<input id="train-base-model-label" disabled value="GR00T N1.6"></label><label class="train-initial-weights">初始权重<select id="train-checkpoint-choice" required><option value="" disabled selected>正在读取设备权重列表…</option></select><span id="train-checkpoint-note"></span></label>
      <label id="train-checkpoint-custom" class="train-wide" hidden>自定义设备权重路径<input id="train-checkpoint" list="train-checkpoints" required><datalist id="train-checkpoints"></datalist></label>
      <label class="train-wide">微调方式<select id="train-fine-tuning"><option value="action_full">动作头 / 记忆（冻结 Eagle）</option><option value="full">全模型微调</option><option value="lora">LoRA 微调</option><option value="custom">自定义组件冻结</option></select></label>
      <div class="train-wide train-run-identity">
@@ -534,12 +566,12 @@
     <div id="train-setup-1" class="train-setup-panel" data-train-setup-panel="1" hidden>
     <p class="train-step-intro" tabindex="-1">选择任务</p>
     <div class="train-form-section">
-     <h3 class="train-form-heading">训练数据 <small id="train-task-count" class="train-hint"></small></h3>
+     <div class="train-task-head"><h3 class="train-form-heading">选择训练任务 <small id="train-task-count" class="train-hint"></small></h3><div class="train-task-shortcuts" id="train-task-shortcuts-slot"><button id="train-select-ready" type="button">全选已就绪</button><button id="train-clear-tasks" type="button">清空</button></div></div>
      <div class="train-task-picker">
       <select id="train-dataset" multiple hidden aria-label="已选训练任务"></select>
-      <div class="train-task-tools"><input id="train-task-search" type="search" placeholder="搜索任务编号或名称" aria-label="搜索训练任务"><label><input id="train-task-ready" type="checkbox">仅已就绪</label></div>
-      <div id="train-task-list" class="train-task-list" role="group" aria-label="训练任务多选列表"></div>
-      <div class="train-task-shortcuts"><button id="train-select-ready" type="button">选择已就绪任务</button><button id="train-clear-tasks" type="button">清空选择</button></div>
+      
+      <div id="train-task-list" class="train-task-list" tabindex="-1" role="group" aria-label="训练任务多选列表"></div>
+      
       <details class="train-selected-tasks"><summary id="train-task-selection-summary">已选任务</summary><div id="train-task-selection" class="train-task-selection" aria-label="已选任务"></div></details>
       <div id="train-split" class="train-hint" aria-live="polite"></div>
       <button id="train-prepare-data" type="button">准备缺失数据</button>
@@ -550,7 +582,7 @@
     <div id="train-setup-2" class="train-setup-panel" data-train-setup-panel="2" hidden>
     <p class="train-step-intro" tabindex="-1">分配资源</p>
     <div class="train-form-section">
-    <h3 class="train-form-heading">GPU 与验证</h3>
+    <h3 class="train-form-heading">计算资源</h3><div id="train-config-device-slot"></div><p class="train-hint" id="train-resource-capability"></p>
     <div class="train-config-fields">
      <div class="train-wide"><div class="train-hint">训练 GPU · 可多选</div><div id="train-gpus" class="train-gpus"></div></div>
      <label class="train-wide train-check"><input id="train-enqueue" type="checkbox">等待空闲 GPU</label>
@@ -668,13 +700,14 @@
     <div id="train-preview-result" class="train-preview-result" role="status" hidden></div>
     <details id="train-plan-details" class="train-form-extras compact-fold" hidden><summary>完整预检记录</summary><pre id="train-plan" class="log" hidden></pre></details>
     </div>
-    <aside id="train-review-details" class="train-summary-card" aria-label="本次训练摘要"><h3>本次训练摘要</h3><dl id="train-review" class="train-review"></dl><span class="train-preview-state pending">待配置检查</span><span class="train-preview-state checked">配置检查通过</span></aside>
+    <aside id="train-review-details" class="train-summary-card" aria-label="本次训练摘要"><h3>本次配置</h3><dl id="train-review" class="train-review"></dl><span class="train-preview-state pending">待配置检查</span><span class="train-preview-state checked">配置检查通过</span></aside>
     </div>
-    <div class="launch-actions"><div id="train-submit-summary" class="train-submit-summary" aria-live="polite"></div><div class="train-step-actions"><button id="train-previous" type="button" hidden>上一步</button><button id="train-next" class="primary-button" type="button">下一步：数据任务</button><button id="train-check" type="button" hidden>检查配置</button><button id="train-submit" class="primary-button" type="submit" hidden>启动训练</button></div></div>
+    <div class="launch-actions"><span id="train-wizard-check-state" role="status"></span><div id="train-submit-summary" class="train-submit-summary" aria-live="polite"></div><div class="train-step-actions"><button id="train-previous" type="button" hidden>上一步</button><button id="train-next" class="primary-button" type="button">下一步：数据任务</button><button id="train-check" type="button" hidden>检查配置</button><button id="train-submit" class="primary-button" type="submit" hidden disabled>启动训练</button></div></div>
    </form>
+   <div id="train-development-slot"></div>
   </section>
   <section id="train-monitor" aria-label="训练详情" hidden>
-   <div class="detail-heading"><div class="train-head-copy"><div class="train-title-line"><h2 id="train-detail-title">训练详情</h2><span id="train-detail-status"></span></div><div class="train-subline"><span id="train-detail-subtitle"></span><span id="train-detail-gpu"></span></div></div><div id="train-header-actions" class="train-job-actions" aria-label="训练任务操作"><button id="train-stop-next" type="button" hidden>保存后停止</button><button id="train-resume-open" type="button" hidden>续跑训练</button><button id="train-cancel-top" type="button" hidden>取消排队</button><button id="train-formal-from-preflight" type="button" hidden>转正式训练</button><button id="train-download-report" type="button" disabled>下载报告</button><details id="train-more-actions" class="train-more-actions"><summary>更多操作</summary><div><button id="train-warm-start" type="button" hidden>继承权重 · 新训练</button><button id="train-copy-config" type="button" hidden>复制配置</button><button id="train-download-evidence" type="button" disabled>下载证据包</button><button id="train-delete" type="button" disabled>删除记录</button></div></details><span id="train-action-hint" class="train-hint"></span></div></div>
+   <div class="detail-heading"><div class="train-head-copy"><div class="train-title-line"><h2 id="train-detail-title">训练详情</h2><span id="train-detail-status"></span></div><div class="train-subline"><span id="train-detail-subtitle"></span><span id="train-detail-gpu"></span></div></div><div id="train-header-actions" class="train-job-actions" aria-label="训练任务操作"><button id="train-stop-next" type="button" hidden>保存后停止</button><button id="train-resume-open" type="button" hidden>续跑训练</button><button id="train-cancel-top" type="button" hidden>取消排队</button><button id="train-formal-from-preflight" type="button" hidden>转正式训练</button><button id="train-download-report" type="button" disabled>下载报告</button><details id="train-more-actions" class="train-more-actions"><summary>更多 ▾</summary><div><button id="train-more-checkpoints" type="button">管理权重</button><button id="train-more-identity" type="button">运行身份</button><button id="train-warm-start" type="button" hidden>继承权重 · 新训练</button><button id="train-copy-config" type="button" hidden>复制配置</button><button id="train-download-evidence" type="button" disabled>下载证据包</button><button id="train-delete" type="button" disabled>删除记录</button></div></details><span id="train-action-hint" class="train-hint"></span></div></div>
    <details id="train-detail-tasks" hidden><summary>查看全部训练任务</summary><p id="train-detail-task-list"></p></details>
    <p id="train-detail-notes" hidden></p>
    <div id="train-detail-loading" class="empty" role="status" hidden>正在读取训练详情…</div>
@@ -719,7 +752,7 @@
    <div id="train-pane-controls" role="tabpanel" aria-labelledby="train-tab-controls" hidden>
     <div id="train-cancel-panel" class="details" hidden><h3 id="train-cancel-title">取消本组排队</h3><p id="train-cancel-scope" class="train-info"></p><p class="train-hint">取消等待，保留配置和日志。</p><button id="train-cancel" type="button">取消本组排队</button></div>
     <p id="train-cancel-message" class="train-info train-control-note" role="status"></p>
-    <div class="train-config-fields"><div class="train-wide"><h3>已保存权重 <small id="train-checkpoint-count"></small></h3><div id="train-checkpoint-table" class="train-table"></div><select id="train-saved-checkpoint" hidden aria-label="所选权重"></select></div><div id="train-checkpoint-path" class="train-path train-wide"></div><div id="train-saved-checkpoint-note" class="train-wide"></div><div class="train-wide train-actions"><button id="train-use-checkpoint" type="button">用于推理评估 →</button><button id="train-checkpoint-delete" type="button" disabled>删除此 checkpoint</button></div><div class="train-wide"><p id="train-checkpoint-delete-message" class="train-info" role="status"></p><button id="train-checkpoint-undo" type="button" hidden>撤销刚才的回收</button></div></div>
+    <div class="train-config-fields"><div class="train-wide"><h3>已保存权重 <small id="train-checkpoint-count"></small></h3><div id="train-checkpoint-table" class="train-table"></div><select id="train-saved-checkpoint" hidden aria-label="所选权重"></select></div><div id="train-checkpoint-path" class="train-path train-wide"></div><div id="train-saved-checkpoint-note" class="train-wide"></div><div class="train-wide train-actions"><button id="train-use-checkpoint" type="button" hidden>用于推理评估 →</button><button id="train-checkpoint-delete" type="button" disabled>删除此 checkpoint</button></div><div class="train-wide"><p id="train-checkpoint-delete-message" class="train-info" role="status"></p><button id="train-checkpoint-undo" type="button" hidden>撤销刚才的回收</button></div></div>
     <details id="train-stop-panel" class="compact-fold"><summary>指定保存后停止步数</summary><div class="train-config-fields train-command-fields"><label>停止步数<input id="train-stop-step" type="number" min="1" step="1" value="3000"></label><div class="train-actions"><button id="train-stop" type="button">设置停止点</button></div></div><p class="train-hint train-control-note">关闭验证或使用独立异步验证时，可指定未来任意整数步保存后停止，适合短训检查。旧同步验证模式仍需1000的整数倍。已排队验证继续完成。</p><p id="train-stop-message" class="train-info train-control-note" role="status"></p></details>
    </div>
    <div id="train-pane-info" class="train-inspect" role="tabpanel" aria-labelledby="train-tab-info" hidden>
@@ -762,7 +795,7 @@
   </section>
  </div>
 </div>
-<dialog id="train-checkpoint-detail-dialog" class="train-delete-dialog" aria-labelledby="train-checkpoint-detail-title"><div class="section-head"><h2 id="train-checkpoint-detail-title">Checkpoint 详情</h2></div><div class="train-delete-body"><pre id="train-checkpoint-detail-meta" class="train-info"></pre></div><div class="train-delete-actions"><button id="train-checkpoint-detail-close" type="button">关闭</button></div></dialog><dialog id="train-delete-dialog" class="train-delete-dialog" aria-labelledby="train-delete-title" aria-describedby="train-delete-description">
+<dialog id="train-action-dialog" class="train-delete-dialog" aria-labelledby="train-action-title"><div class="section-head"><h2 id="train-action-title"></h2></div><div class="train-delete-body"><p class="train-info" id="train-action-text"></p></div><div class="train-delete-actions"><button id="train-action-cancel" type="button">取消</button><button id="train-action-confirm" type="button">确认</button></div></dialog><dialog id="train-checkpoint-detail-dialog" class="train-delete-dialog" aria-labelledby="train-checkpoint-detail-title"><div class="section-head"><h2 id="train-checkpoint-detail-title">Checkpoint 详情</h2></div><div class="train-delete-body"><pre id="train-checkpoint-detail-meta" class="train-info"></pre></div><div class="train-delete-actions"><button id="train-checkpoint-detail-close" type="button">关闭</button></div></dialog><dialog id="train-delete-dialog" class="train-delete-dialog" aria-labelledby="train-delete-title" aria-describedby="train-delete-description">
  <form id="train-delete-form">
   <div class="section-head"><h2 id="train-delete-title">删除训练记录</h2></div>
   <div class="train-delete-body">
