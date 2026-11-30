@@ -1,0 +1,14 @@
+{
+  "goal": "Task40 阶段01：真实原子标注、跨示教语义对齐、帧索引与资源兼容性审计",
+  "created_at": "2026-11-30",
+  "author": "Codex / server-4090",
+  "reason": "用户授权工程数据调查；不创建训练身份、不启动GPU作业",
+  "mainline": ["inventory", "alignment", "verification", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "资源与固定版本核对", "after": [], "parallel": [], "acceptance": "工作台只读查询三台设备、现有180/20划分及数据revision"},
+    {"id": "alignment", "title": "真实标注与语义对齐", "after": ["inventory"], "parallel": ["compatibility"], "acceptance": "保留原始字段及摘要；语义位置不按ordinal猜测；间隙与未匹配显式统计"},
+    {"id": "compatibility", "title": "HDF5与Behavior-Skill调查", "after": ["inventory"], "parallel": ["alignment"], "acceptance": "核对原始动作对应、状态版本、固定源码与许可证；不复制第三方代码或启动仿真"},
+    {"id": "verification", "title": "帧与边界核验", "after": ["alignment"], "parallel": [], "acceptance": "全部Task40 parquet帧/时间戳/视频范围检查；边界抽查；指定CPU测试通过"},
+    {"id": "report", "title": "审计交付", "after": ["verification", "compatibility"], "parallel": [], "acceptance": "提交源码、测试与01-data-audit.md；真实registry及证据留在忽略的工作台资源目录"}
+  ]
+}
