@@ -15,6 +15,7 @@ import b1k_metrics
 MANIFEST_FIELDS = [
     "episode_index", "evaluation_mode", "task", "env_idx", "instance_id", "seed", "success", "b1k_success", "q_score", "task_progress",
     "valid", "episode_length", "duration_s", "terminated", "truncated", "video_file",
+    "task_progress_definition", "cumulative_goal_progress", "final_goal_progress",
 ]
 
 ACTIVE_WRITER = None
@@ -102,6 +103,7 @@ class EpisodeWriter:
         b1k_success=None,
         failure_reason=None,
         video_source=None,
+        goal_metrics=None,
     ):
         record = {
             "evaluation_mode": self.metadata.get("preset", "official-eval"),
@@ -116,6 +118,8 @@ class EpisodeWriter:
             "b1k_success": b1k_metrics.terminal_success(dict(native_termination=native_termination, b1k_success=b1k_success)),
             "q_score": q_score,
             "task_progress": task_progress,
+            "task_progress_definition": "groot_2025_ever_checks_v1",
+            **(goal_metrics or {}),
             "valid": bool(valid),
             "episode_length": sim_steps,
             "sim_steps": sim_steps,
@@ -205,6 +209,10 @@ class EpisodeWriter:
             "manifest": "manifest.csv",
             "episodes": "episodes.jsonl",
         }
+        for key in ("cumulative_goal_progress", "final_goal_progress"):
+            values = [record[key] for record in valid_records if record.get(key) is not None]
+            summary["mean_" + key] = sum(values) / len(values) if values else None
+            summary[key + "_episodes"] = len(values)
         failure = next((record["failure_reason"] for record in self.records if record.get("failure_reason")), None)
         if failure is not None:
             summary["failure_reason"] = failure
@@ -426,6 +434,22 @@ def record_episode_env(factory, outdir, env_idx):
                     self.native_env = current
                     break
                 current = state.get("env")
+            self.goal_current = None
+            self.goal_ever = set()
+            self.goal_labels = []
+            if self.native_env is not None:
+                self.goal_labels = list(getattr(self.native_env.task, "activity_natural_language_goal_conditions", None) or [])
+                # Observe each actual control step, including steps inside a chunk.
+                # This does not add physics steps or modify the native return value.
+                native = self.native_env
+                if getattr(native, "_workbench_goal_owner", None) is not self:
+                    original = native.step
+                    def observe_step(*args, **kwargs):
+                        result = original(*args, **kwargs)
+                        self.observe_goal(result[4])
+                        return result
+                    native.step = observe_step
+                    native._workbench_goal_owner = self
             self.runtime_identity = {
                 "instance_id": self.instance_id, "env_idx": writer.record_env_idx,
                 "seed": self.episode_seed, "episode_number": self.episode_count,
@@ -449,6 +473,30 @@ def record_episode_env(factory, outdir, env_idx):
             self.preview.reset(self.runtime_identity)
             self.preview.publish(result[0], action_steps=0, outer_steps=0)
             return result
+
+        def observe_goal(self, info):
+            status = (info or {}).get("done", {}).get("goal_status")
+            if not self.goal_labels or status is None:
+                return
+            try:
+                current = {int(i) for i in status["satisfied"]}
+                if any(i < 0 or i >= len(self.goal_labels) for i in current):
+                    return
+            except (KeyError, TypeError, ValueError):
+                return
+            self.goal_current = current
+            self.goal_ever.update(current)
+
+        def goal_snapshot(self):
+            if self.goal_current is None or not self.goal_labels:
+                return {"cumulative_goal_progress": None, "final_goal_progress": None}
+            total = len(self.goal_labels)
+            return dict(cumulative_goal_progress=100 * len(self.goal_ever) / total,
+                        final_goal_progress=100 * len(self.goal_current) / total,
+                        goal_progress_definition="ever_satisfied_task_conditions_v1",
+                        task_conditions=[dict(id=i, label=str(label), satisfied=i in self.goal_current,
+                                              ever_satisfied=i in self.goal_ever)
+                                         for i, label in enumerate(self.goal_labels)])
 
         def step(self, action):
             if quota is not None and getattr(self, "valid_completed", 0) >= quota:
@@ -515,6 +563,7 @@ def record_episode_env(factory, outdir, env_idx):
                     "elapsed_s": time.perf_counter() - self.episode_started_at,
                     "success": self.success,
                     "task_progress": float(progress_values[-1]) if progress_values.size else None,
+                    **self.goal_snapshot(),
                     "terminated": bool(terminated), "truncated": bool(truncated),
                 })
             if terminated or truncated:
@@ -569,6 +618,7 @@ def record_episode_env(factory, outdir, env_idx):
                         self.native_env.task._info.get("done") if self.native_env is not None else None
                     ),
                     video_source=self.seal_episode_video(),
+                    goal_metrics=self.goal_snapshot(),
                 )
                 if quota is not None and bool(np.all(info.get("valid", True))):
                     self.valid_completed = getattr(self, "valid_completed", 0) + 1
