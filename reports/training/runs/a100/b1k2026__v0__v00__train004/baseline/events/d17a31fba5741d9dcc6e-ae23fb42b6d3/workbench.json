@@ -1,0 +1,675 @@
+{
+  "detail": {
+    "checkpoint_index": {
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+        "benchmarks/b1k2026/training/config.py": "11a1eca20b42d7ba4af8db31425c60b3ce4b3eef8f1acd0b75bb2613f37a9791",
+        "benchmarks/b1k2026/training/remote_workbench.py": "c194045d757a9bfaf82641ffb4e3d03fef7edebd760fee77856fbeaf3bf383bb",
+        "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+        "benchmarks/b1k2026/training/workbench.py": "71c688cceabdb303a9e933b9adafdd6ef5188e105fe5c406b85fe38a52a9e54f",
+        "benchmarks/b1k2026/training/worker.py": "36a0ef170792f30192c121a88bd5cff5b93a720529b373ecc355dce10ccf13fa",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+        "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "artifact_path": "Output/B1k2026/v0/v00/train004",
+      "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+      "batch": {
+        "accumulation": 4,
+        "effective": 64,
+        "microbatch": 4,
+        "world_size": 4
+      },
+      "benchmark": "b1k2026",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
+      "checkpoint_sha256": "a0a9f919570f57ef093846b240655c2519e9f857366997b1814a39122d5325cc",
+      "complete": true,
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "display_version": "V0_0",
+      "experiment_id": null,
+      "language_mode": "task_description",
+      "method_family": "V0",
+      "optimizer_step": 356,
+      "parameter_update_verified": true,
+      "rank_update_verified": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "recipe_sha256": "0536ebe012967159ea1fc5fe3621434407963cd23565323fdc601598b094d551",
+      "run_id": "b1k2026__v0__v00__train004",
+      "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+      "task_prompts": {
+        "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+      },
+      "tasks": [
+        40
+      ],
+      "test_id": null,
+      "training_state_sha256": {
+        "dataset_state_rank0.json": "5563c4b3a4f76edda0837caf0732134a0e17023cb4f9fe497304d70e40b32ad7",
+        "dataset_state_rank1.json": "0dd24a942b7560feba1b4a9d7b891a0f33d85c8a69ad5255cc1f9285cfa6737f",
+        "dataset_state_rank2.json": "3ce4c7fe1c424799bed18be60de86b80c307ead715342756eef39db2e988f5d9",
+        "dataset_state_rank3.json": "2a023168d2f6e8a76e55416321a672f6b1af57008ea20507bb112080b1b83d97",
+        "optimizer.pt": "8181a830c8ab0370bcf0a94f39acec433f1ace900340d6ce855960d76e9bc042",
+        "rng_state_0.pth": "5a86039fe21224b862cd04de5385b9c1cbe5ad5f5adfaead7ea4bf988d2dd942",
+        "rng_state_1.pth": "a42acf517dbb6b86c84715f5d605866313c04afcbbb6b1785aa70b8da315dea2",
+        "rng_state_2.pth": "ff37545401ea6753fbb3a1b02a9482b13b367890917a3164c8f086a7107f5316",
+        "rng_state_3.pth": "930500199cd422adae3e56b29258c119711727e78621c1fc202e5025a98f6323",
+        "scheduler.pt": "d59a136e7151e2531161420196c4a9d79c5aca5a9efbe4945f239dcee57aa673",
+        "trainer_state.json": "408e03025e65b1536b6e9a50efc73cabdd15e87b51b32be4ca913cc94616d928"
+      },
+      "version": "V_0_0",
+      "world_size": 4
+    },
+    "checkpoints": [
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
+        "sha": "a0a9f919570f57ef093846b240655c2519e9f857366997b1814a39122d5325cc",
+        "step": 356,
+        "tasks": [
+          40
+        ]
+      }
+    ],
+    "configuration": {
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab",
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+        "benchmarks/b1k2026/training/config.py": "11a1eca20b42d7ba4af8db31425c60b3ce4b3eef8f1acd0b75bb2613f37a9791",
+        "benchmarks/b1k2026/training/remote_workbench.py": "c194045d757a9bfaf82641ffb4e3d03fef7edebd760fee77856fbeaf3bf383bb",
+        "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+        "benchmarks/b1k2026/training/workbench.py": "71c688cceabdb303a9e933b9adafdd6ef5188e105fe5c406b85fe38a52a9e54f",
+        "benchmarks/b1k2026/training/worker.py": "36a0ef170792f30192c121a88bd5cff5b93a720529b373ecc355dce10ccf13fa",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+        "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "artifact_path": "Output/B1k2026/v0/v00/train004",
+      "batch": {
+        "accumulation": 4,
+        "effective": 64,
+        "microbatch": 4,
+        "world_size": 4
+      },
+      "benchmark": "b1k2026",
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "display_version": "V0_0",
+      "experiment_id": null,
+      "formal_training": true,
+      "formal_training_number": 4,
+      "gpu": {
+        "index": 0,
+        "total_mb": 81920,
+        "used_mb": 31161,
+        "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70"
+      },
+      "gpus": [
+        {
+          "index": 0,
+          "total_mb": 81920,
+          "used_mb": 31161,
+          "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70"
+        },
+        {
+          "index": 1,
+          "total_mb": 81920,
+          "used_mb": 31025,
+          "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936"
+        },
+        {
+          "index": 2,
+          "total_mb": 81920,
+          "used_mb": 37903,
+          "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b"
+        },
+        {
+          "index": 3,
+          "total_mb": 81920,
+          "used_mb": 37903,
+          "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82"
+        }
+      ],
+      "method_family": "V0",
+      "optimizer_steps": 6000,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004",
+      "preflight_pending": true,
+      "python": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+      "recipe_sha256": "0536ebe012967159ea1fc5fe3621434407963cd23565323fdc601598b094d551",
+      "request": {
+        "accept_preflight": "b1k2026__v0__v00__train004__preflight001",
+        "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+        "benchmark": "b1k2026",
+        "cleanup_preflight": true,
+        "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+        "decode_only_used_frames": true,
+        "depends_on": [
+          "b1k2026__v0__v00__train002"
+        ],
+        "effective_batch": 64,
+        "engineering_only": false,
+        "enqueue": true,
+        "finetune": {
+          "dataloader_num_workers": 0,
+          "episode_sampling_rate": 0.1,
+          "global_batch_size": 16,
+          "gradient_accumulation_steps": 4,
+          "learning_rate": 1e-05,
+          "max_steps": 6000,
+          "num_shards_per_epoch": 100000,
+          "save_steps": 2000,
+          "shard_size": 1024,
+          "state_dropout_prob": 0.2,
+          "tune_diffusion_model": true,
+          "tune_llm": false,
+          "tune_projector": true,
+          "tune_visual": false,
+          "warmup_ratio": 0.05,
+          "weight_decay": 1e-05
+        },
+        "formal_training_number": 4,
+        "gpus": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "gradient_checkpointing": true,
+        "initiator": "agent",
+        "microbatch": 4,
+        "minimum_free_mib": 44000,
+        "notes": "V0_0 / N1.7：Task40 LR1e-5固定学习率对照，仅改变Cosine调度",
+        "preflight_only": false,
+        "run_id": "b1k2026__v0__v00__train004",
+        "seed": 42,
+        "training": {
+          "bf16": true,
+          "eval_strategy": "no",
+          "fp16": false,
+          "logging_steps": 10,
+          "lr_scheduler_type": "constant_with_warmup",
+          "max_grad_norm": 1.0,
+          "optim": "adamw_torch_fused",
+          "save_only_model": false,
+          "save_total_limit": 5,
+          "tf32": true,
+          "use_ddp": true
+        },
+        "version": "V_0_0",
+        "video_backend": "torchcodec"
+      },
+      "run_id": "b1k2026__v0__v00__train004",
+      "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+      "stop_control": "optimizer-step-v1",
+      "tasks": [
+        40
+      ],
+      "test_id": null,
+      "training_verified": false,
+      "upstream": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+      "version": "V_0_0"
+    },
+    "initial_weights": {
+      "initialization": "independent generic base; optimizer/scheduler reset",
+      "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"
+    },
+    "job": {
+      "arm": "baseline",
+      "benchmark": "b1k2026",
+      "can_cancel": false,
+      "can_delete": true,
+      "can_delete_checkpoint": true,
+      "can_delete_files": true,
+      "can_stop": false,
+      "category": "formal_training",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
+      "checkpoint_interval": 2000,
+      "delete_requires_preview": true,
+      "display_version": "V0_0",
+      "formal_training_number": 4,
+      "gpu_index": null,
+      "gpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "id": "b1k2026__v0__v00__train004",
+      "initiator": "agent",
+      "max_steps": 6000,
+      "method_family": "V0",
+      "notes": "V0_0 / N1.7：Task40 LR1e-5固定学习率对照，仅改变Cosine调度",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004",
+      "parameter_summary": {
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "global_decisions": 64,
+        "learning_rate": 1e-05
+      },
+      "pid": 713761,
+      "queue": {
+        "affected_runs": [
+          "b1k2026__v0__v00__train004"
+        ],
+        "capacity_available": true,
+        "checked_at": 1796010461.486215,
+        "created_at": "2026-11-30T11:08:45.881979",
+        "jobs": [
+          {
+            "arm": "baseline",
+            "run": "b1k2026__v0__v00__train004"
+          }
+        ],
+        "previous_state": {},
+        "status": "paused",
+        "supervisor_alive": false,
+        "waiting_for_runs": [
+          "b1k2026__v0__v00__train004__preflight001"
+        ]
+      },
+      "resume": {
+        "available": true,
+        "budget_editable": false,
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
+        "default_enqueue": true,
+        "default_steps": 6000,
+        "enqueue_editable": true,
+        "gpus": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "min_steps": 6000,
+        "recovery_confirmation": {},
+        "seed": 42,
+        "share_editable": false,
+        "step": 356,
+        "step_interval": 1,
+        "unsaved_steps": 0,
+        "validation_enabled": false
+      },
+      "run": "b1k2026__v0__v00__train004",
+      "state": "paused",
+      "step": 356,
+      "stop_after_step": 356,
+      "stop_boundary": "checkpoint",
+      "stop_step_editable": true,
+      "tasks": [
+        40
+      ],
+      "version": "V_0_0",
+      "worker_alive": false
+    },
+    "log_tail": " [10:40<3:16:12,  2.01s/it]\n  3%|▎         | 151/6000 [10:42<3:13:22,  1.98s/it]\n  3%|▎         | 152/6000 [10:44<3:10:45,  1.96s/it]\n  3%|▎         | 153/6000 [10:46<3:09:29,  1.94s/it]\n  3%|▎         | 154/6000 [10:48<3:07:05,  1.92s/it]\n  3%|▎         | 155/6000 [10:50<3:06:44,  1.92s/it]\n  3%|▎         | 156/6000 [10:52<3:06:51,  1.92s/it]\n  3%|▎         | 157/6000 [10:53<3:06:13,  1.91s/it]\n  3%|▎         | 158/6000 [10:55<3:04:28,  1.89s/it]\n  3%|▎         | 159/6000 [10:57<3:02:33,  1.88s/it]\n  3%|▎         | 160/6000 [10:59<3:02:32,  1.88s/it]\n                                                    \n{'loss': 1.0315, 'grad_norm': 0.2891051769256592, 'learning_rate': 5.300000000000001e-06}\n\n  3%|▎         | 160/6000 [10:59<3:02:32,  1.88s/it]\n  3%|▎         | 161/6000 [11:01<3:02:10,  1.87s/it]\n  3%|▎         | 162/6000 [11:03<3:02:02,  1.87s/it]\n  3%|▎         | 163/6000 [11:05<3:05:04,  1.90s/it]\n  3%|▎         | 164/6000 [11:07<3:07:33,  1.93s/it]\n  3%|▎         | 165/6000 [11:09<3:08:15,  1.94s/it]\n  3%|▎         | 166/6000 [11:11<3:07:10,  1.93s/it]\n  3%|▎         | 167/6000 [11:12<3:06:38,  1.92s/it]\n  3%|▎         | 168/6000 [11:14<3:05:55,  1.91s/it]\n  3%|▎         | 169/6000 [11:16<3:04:48,  1.90s/it]\n  3%|▎         | 170/6000 [11:18<3:04:01,  1.89s/it]\n                                                    \n{'loss': 1.0369, 'grad_norm': 0.3337135314941406, 'learning_rate': 5.633333333333334e-06}\n\n  3%|▎         | 170/6000 [11:18<3:04:01,  1.89s/it]\n  3%|▎         | 171/6000 [11:20<3:03:20,  1.89s/it]\n  3%|▎         | 172/6000 [11:22<3:02:58,  1.88s/it]\n  3%|▎         | 173/6000 [11:24<3:04:17,  1.90s/it]\n  3%|▎         | 174/6000 [11:26<3:05:09,  1.91s/it]\n  3%|▎         | 175/6000 [11:28<3:04:04,  1.90s/it]\n  3%|▎         | 176/6000 [11:29<3:01:23,  1.87s/it]\n  3%|▎         | 177/6000 [11:31<3:04:39,  1.90s/it]\n  3%|▎         | 178/6000 [11:33<3:05:33,  1.91s/it]\n  3%|▎         | 179/6000 [11:35<3:05:59,  1.92s/it]\n  3%|▎         | 180/6000 [11:37<3:04:22,  1.90s/it]\n                                                    \n{'loss': 1.0304, 'grad_norm': 0.36888179183006287, 'learning_rate': 5.966666666666667e-06}\n\n  3%|▎         | 180/6000 [11:37<3:04:22,  1.90s/it]\n  3%|▎         | 181/6000 [11:39<3:01:54,  1.88s/it]\n  3%|▎         | 182/6000 [11:41<3:01:57,  1.88s/it]\n  3%|▎         | 183/6000 [11:43<2:59:13,  1.85s/it]\n  3%|▎         | 184/6000 [11:44<2:56:40,  1.82s/it]\n  3%|▎         | 185/6000 [11:46<2:57:20,  1.83s/it]\n  3%|▎         | 186/6000 [11:48<2:59:02,  1.85s/it]\n  3%|▎         | 187/6000 [11:50<2:59:44,  1.86s/it]\n  3%|▎         | 188/6000 [11:52<2:59:37,  1.85s/it]\n  3%|▎         | 189/6000 [11:54<3:00:20,  1.86s/it]\n  3%|▎         | 190/6000 [11:56<3:01:19,  1.87s/it]\n                                                    \n{'loss': 1.025, 'grad_norm': 0.24664896726608276, 'learning_rate': 6.300000000000001e-06}\n\n  3%|▎         | 190/6000 [11:56<3:01:19,  1.87s/it]\n  3%|▎         | 191/6000 [11:57<3:02:34,  1.89s/it]\n  3%|▎         | 192/6000 [11:59<3:01:34,  1.88s/it]\n  3%|▎         | 193/6000 [12:01<2:58:20,  1.84s/it]\n  3%|▎         | 194/6000 [12:40<20:43:22, 12.85s/it]\n  3%|▎         | 195/6000 [12:41<15:24:12,  9.55s/it]\n  3%|▎         | 196/6000 [12:43<11:41:25,  7.25s/it]\n  3%|▎         | 197/6000 [12:45<9:05:43,  5.64s/it] \n  3%|▎         | 198/6000 [12:47<7:17:40,  4.53s/it]\n  3%|▎         | 199/6000 [12:49<5:59:47,  3.72s/it]\n  3%|▎         | 200/6000 [12:51<5:05:23,  3.16s/it]\n                                                    \n{'loss': 1.0251, 'grad_norm': 0.32178324460983276, 'learning_rate': 6.633333333333334e-06}\n\n  3%|▎         | 200/6000 [12:51<5:05:23,  3.16s/it]\n  3%|▎         | 201/6000 [13:36<25:26:00, 15.79s/it]\n  3%|▎         | 202/6000 [13:38<18:48:02, 11.67s/it]\n  3%|▎         | 203/6000 [13:40<14:06:41,  8.76s/it]\n  3%|▎         | 204/6000 [13:42<10:45:54,  6.69s/it]\n  3%|▎         | 205/6000 [13:44<8:26:32,  5.24s/it] \n  3%|▎         | 206/6000 [14:33<29:34:35, 18.38s/it]\n  3%|▎         | 207/6000 [14:35<21:35:00, 13.41s/it]\n  3%|▎         | 208/6000 [14:37<16:01:46,  9.96s/it]\n  3%|▎         | 209/6000 [14:39<12:07:43,  7.54s/it]\n  4%|▎         | 210/6000 [14:40<9:22:45,  5.83s/it] \n                                                    \n{'loss': 1.0267, 'grad_norm': 0.3559015095233917, 'learning_rate': 6.966666666666667e-06}\n\n  4%|▎         | 210/6000 [14:41<9:22:45,  5.83s/it]\n  4%|▎         | 211/6000 [14:42<7:26:49,  4.63s/it]\n  4%|▎         | 212/6000 [14:44<6:04:20,  3.78s/it]\n  4%|▎         | 213/6000 [14:46<5:08:33,  3.20s/it]\n  4%|▎         | 214/6000 [14:48<4:26:47,  2.77s/it]\n  4%|▎         | 215/6000 [14:49<3:59:58,  2.49s/it]\n  4%|▎         | 216/6000 [14:51<3:40:33,  2.29s/it]\n  4%|▎         | 217/6000 [14:53<3:28:46,  2.17s/it]\n  4%|▎         | 218/6000 [14:55<3:18:16,  2.06s/it]\n  4%|▎         | 219/6000 [14:57<3:13:22,  2.01s/it]\n  4%|▎         | 220/6000 [14:59<3:08:40,  1.96s/it]\n                                                    \n{'loss': 1.0118, 'grad_norm': 0.8581915497779846, 'learning_rate': 7.3e-06}\n\n  4%|▎         | 220/6000 [14:59<3:08:40,  1.96s/it]\n  4%|▎         | 221/6000 [15:00<3:03:48,  1.91s/it]\n  4%|▎         | 222/6000 [15:02<3:01:33,  1.89s/it]\n  4%|▎         | 223/6000 [15:04<2:59:57,  1.87s/it]\n  4%|▎         | 224/6000 [15:06<2:58:50,  1.86s/it]\n  4%|▍         | 225/6000 [15:08<2:58:29,  1.85s/it]\n  4%|▍         | 226/6000 [15:10<2:59:21,  1.86s/it]\n  4%|▍         | 227/6000 [15:12<2:59:17,  1.86s/it]\n  4%|▍         | 228/6000 [15:13<2:58:37,  1.86s/it]\n  4%|▍         | 229/6000 [15:15<2:58:43,  1.86s/it]\n  4%|▍         | 230/6000 [15:17<2:56:27,  1.83s/it]\n                                                    \n{'loss': 0.9863, 'grad_norm': 0.7827958464622498, 'learning_rate': 7.633333333333334e-06}\n\n  4%|▍         | 230/6000 [15:17<2:56:27,  1.83s/it]\n  4%|▍         | 231/6000 [15:19<2:56:49,  1.84s/it]\n  4%|▍         | 232/6000 [15:21<2:55:36,  1.83s/it]\n  4%|▍         | 233/6000 [15:23<2:56:08,  1.83s/it]\n  4%|▍         | 234/6000 [15:24<2:57:40,  1.85s/it]\n  4%|▍         | 235/6000 [15:26<2:58:43,  1.86s/it]\n  4%|▍         | 236/6000 [15:28<2:57:13,  1.84s/it]\n  4%|▍         | 237/6000 [15:30<2:56:26,  1.84s/it]\n  4%|▍         | 238/6000 [15:32<2:57:40,  1.85s/it]\n  4%|▍         | 239/6000 [15:34<2:58:06,  1.86s/it]\n  4%|▍         | 240/6000 [15:36<2:58:32,  1.86s/it]\n                                                    \n{'loss': 0.9645, 'grad_norm': 1.1766221523284912, 'learning_rate': 7.966666666666668e-06}\n\n  4%|▍         | 240/6000 [15:36<2:58:32,  1.86s/it]\n  4%|▍         | 241/6000 [15:37<2:56:57,  1.84s/it]\n  4%|▍         | 242/6000 [15:39<2:56:03,  1.83s/it]\n  4%|▍         | 243/6000 [15:41<2:57:23,  1.85s/it]\n  4%|▍         | 244/6000 [15:43<2:58:40,  1.86s/it]\n  4%|▍         | 245/6000 [15:45<3:00:29,  1.88s/it]\n  4%|▍         | 246/6000 [15:47<3:02:22,  1.90s/it]\n  4%|▍         | 247/6000 [15:49<3:01:23,  1.89s/it]\n  4%|▍         | 248/6000 [15:51<3:00:46,  1.89s/it]\n  4%|▍         | 249/6000 [15:52<3:00:45,  1.89s/it]\n  4%|▍         | 250/6000 [16:33<21:20:52, 13.37s/it]\n                                                     \n{'loss': 0.9255, 'grad_norm': 1.5183674097061157, 'learning_rate': 8.3e-06}\n\n  4%|▍         | 250/6000 [16:33<21:20:52, 13.37s/it]\n  4%|▍         | 251/6000 [16:35<15:53:36,  9.95s/it]\n  4%|▍         | 252/6000 [16:36<12:01:37,  7.53s/it]\n  4%|▍         | 253/6000 [16:38<9:19:31,  5.84s/it] \n  4%|▍         | 254/6000 [16:40<7:27:03,  4.67s/it]\n  4%|▍         | 255/6000 [16:42<6:07:22,  3.84s/it]\n  4%|▍         | 256/6000 [16:44<5:12:09,  3.26s/it]\n  4%|▍         | 257/6000 [17:27<23:56:28, 15.01s/it]\n  4%|▍         | 258/6000 [17:28<17:38:05, 11.06s/it]\n  4%|▍         | 259/6000 [17:30<13:14:42,  8.31s/it]\n  4%|▍         | 260/6000 [17:32<10:10:51,  6.39s/it]\n                                                     \n{'loss': 0.8743, 'grad_norm': 1.3742032051086426, 'learning_rate': 8.633333333333334e-06}\n\n  4%|▍         | 260/6000 [17:32<10:10:51,  6.39s/it]\n  4%|▍         | 261/6000 [17:34<8:01:26,  5.03s/it] \n  4%|▍         | 262/6000 [17:36<6:31:12,  4.09s/it]\n  4%|▍         | 263/6000 [17:38<5:27:05,  3.42s/it]\n  4%|▍         | 264/6000 [17:40<4:44:10,  2.97s/it]\n  4%|▍         | 265/6000 [17:42<4:14:21,  2.66s/it]\n  4%|▍         | 266/6000 [17:44<3:53:00,  2.44s/it]\n  4%|▍         | 267/6000 [17:45<3:37:26,  2.28s/it]\n  4%|▍         | 268/6000 [17:47<3:29:00,  2.19s/it]\n  4%|▍         | 269/6000 [17:49<3:22:36,  2.12s/it]\n  4%|▍         | 270/6000 [18:28<20:47:04, 13.06s/it]\n                                                     \n{'loss': 0.8501, 'grad_norm': 1.4206923246383667, 'learning_rate': 8.966666666666667e-06}\n\n  4%|▍         | 270/6000 [18:28<20:47:04, 13.06s/it]\n  5%|▍         | 271/6000 [18:30<15:29:42,  9.74s/it]\n  5%|▍         | 272/6000 [18:32<11:44:20,  7.38s/it]\n  5%|▍         | 273/6000 [18:34<9:03:50,  5.70s/it] \n  5%|▍         | 274/6000 [18:35<7:13:20,  4.54s/it]\n  5%|▍         | 275/6000 [18:37<5:54:09,  3.71s/it]\n  5%|▍         | 276/6000 [18:39<5:01:11,  3.16s/it]\n  5%|▍         | 277/6000 [18:41<4:24:07,  2.77s/it]\n  5%|▍         | 278/6000 [18:43<3:59:45,  2.51s/it]\n  5%|▍         | 279/6000 [19:21<20:51:43, 13.13s/it]\n  5%|▍         | 280/6000 [19:23<15:28:19,  9.74s/it]\n                                                     \n{'loss': 0.8226, 'grad_norm': 1.3513392210006714, 'learning_rate': 9.3e-06}\n\n  5%|▍         | 280/6000 [19:23<15:28:19,  9.74s/it]\n  5%|▍         | 281/6000 [19:25<11:43:37,  7.38s/it]\n  5%|▍         | 282/6000 [19:26<9:06:59,  5.74s/it] \n  5%|▍         | 283/6000 [19:28<7:18:10,  4.60s/it]\n  5%|▍         | 284/6000 [19:30<6:00:43,  3.79s/it]\n  5%|▍         | 285/6000 [19:32<5:07:22,  3.23s/it]\n  5%|▍         | 286/6000 [19:34<4:27:50,  2.81s/it]\n  5%|▍         | 287/6000 [19:36<3:59:34,  2.52s/it]\n  5%|▍         | 288/6000 [19:38<3:40:39,  2.32s/it]\n  5%|▍         | 289/6000 [19:40<3:29:54,  2.21s/it]\n  5%|▍         | 290/6000 [19:42<3:22:18,  2.13s/it]\n                                                    \n{'loss': 0.7666, 'grad_norm': 1.5391696691513062, 'learning_rate': 9.633333333333335e-06}\n\n  5%|▍         | 290/6000 [19:42<3:22:18,  2.13s/it]\n  5%|▍         | 291/6000 [19:43<3:15:30,  2.05s/it]\n  5%|▍         | 292/6000 [19:45<3:11:23,  2.01s/it]\n  5%|▍         | 293/6000 [19:47<3:07:49,  1.97s/it]\n  5%|▍         | 294/6000 [19:49<3:05:45,  1.95s/it]\n  5%|▍         | 295/6000 [19:51<3:04:55,  1.94s/it]\n  5%|▍         | 296/6000 [19:53<3:03:32,  1.93s/it]\n  5%|▍         | 297/6000 [19:55<3:00:51,  1.90s/it]\n  5%|▍         | 298/6000 [19:57<3:00:15,  1.90s/it]\n  5%|▍         | 299/6000 [19:59<2:59:47,  1.89s/it]\n  5%|▌         | 300/6000 [20:01<3:00:35,  1.90s/it]\n                                                    \n{'loss': 0.7422, 'grad_norm': 1.789083480834961, 'learning_rate': 9.966666666666667e-06}\n\n  5%|▌         | 300/6000 [20:01<3:00:35,  1.90s/it]\n  5%|▌         | 301/6000 [20:03<3:03:34,  1.93s/it]\n  5%|▌         | 302/6000 [20:04<3:00:58,  1.91s/it]\n  5%|▌         | 303/6000 [20:06<3:00:31,  1.90s/it]\n  5%|▌         | 304/6000 [20:08<3:00:42,  1.90s/it]\n  5%|▌         | 305/6000 [20:10<3:02:35,  1.92s/it]\n  5%|▌         | 306/6000 [20:12<3:01:46,  1.92s/it]\n  5%|▌         | 307/6000 [20:14<2:58:49,  1.88s/it]\n  5%|▌         | 308/6000 [21:04<25:41:58, 16.25s/it]\n  5%|▌         | 309/6000 [21:06<18:52:20, 11.94s/it]\n  5%|▌         | 310/6000 [21:07<14:06:58,  8.93s/it]\n                                                     \n{'loss': 0.7057, 'grad_norm': 1.4818538427352905, 'learning_rate': 1e-05}\n\n  5%|▌         | 310/6000 [21:08<14:06:58,  8.93s/it]\n  5%|▌         | 311/6000 [21:09<10:46:24,  6.82s/it]\n  5%|▌         | 312/6000 [21:11<8:27:15,  5.35s/it] \n  5%|▌         | 313/6000 [21:13<6:48:55,  4.31s/it]\n  5%|▌         | 314/6000 [21:15<5:39:11,  3.58s/it]\n  5%|▌         | 315/6000 [21:17<4:52:12,  3.08s/it]\n  5%|▌         | 316/6000 [21:19<4:19:20,  2.74s/it]\n  5%|▌         | 317/6000 [21:21<3:54:10,  2.47s/it]\n  5%|▌         | 318/6000 [21:23<3:38:58,  2.31s/it]\n  5%|▌         | 319/6000 [21:24<3:25:36,  2.17s/it]\n  5%|▌         | 320/6000 [21:26<3:17:14,  2.08s/it]\n                                                    \n{'loss': 0.657, 'grad_norm': 1.970802664756775, 'learning_rate': 1e-05}\n\n  5%|▌         | 320/6000 [21:27<3:17:14,  2.08s/it]\n  5%|▌         | 321/6000 [21:28<3:11:06,  2.02s/it]\n  5%|▌         | 322/6000 [22:13<23:16:44, 14.76s/it]\n  5%|▌         | 323/6000 [22:15<17:12:08, 10.91s/it]\n  5%|▌         | 324/6000 [22:17<12:58:03,  8.22s/it]\n  5%|▌         | 325/6000 [23:06<32:22:04, 20.53s/it]\n  5%|▌         | 326/6000 [23:08<23:33:43, 14.95s/it]\n  5%|▌         | 327/6000 [23:10<17:22:03, 11.02s/it]\n  5%|▌         | 328/6000 [23:11<13:02:01,  8.27s/it]\n  5%|▌         | 329/6000 [23:13<9:59:59,  6.35s/it] \n  6%|▌         | 330/6000 [23:15<7:51:20,  4.99s/it]\n                                                    \n{'loss': 0.6396, 'grad_norm': 1.7684299945831299, 'learning_rate': 1e-05}\n\n  6%|▌         | 330/6000 [23:15<7:51:20,  4.99s/it]\n  6%|▌         | 331/6000 [23:17<6:21:54,  4.04s/it]\n  6%|▌         | 332/6000 [23:19<5:18:54,  3.38s/it]\n  6%|▌         | 333/6000 [23:21<4:38:33,  2.95s/it]\n  6%|▌         | 334/6000 [23:23<4:10:59,  2.66s/it]\n  6%|▌         | 335/6000 [24:06<23:24:42, 14.88s/it]\n  6%|▌         | 336/6000 [24:08<17:16:04, 10.98s/it]\n  6%|▌         | 337/6000 [24:10<13:00:52,  8.27s/it]\n  6%|▌         | 338/6000 [24:12<10:00:31,  6.36s/it]\n  6%|▌         | 339/6000 [24:14<7:53:33,  5.02s/it] \n  6%|▌         | 340/6000 [24:16<6:25:49,  4.09s/it]\n                                                    \n{'loss': 0.6049, 'grad_norm': 2.4200503826141357, 'learning_rate': 1e-05}\n\n  6%|▌         | 340/6000 [24:16<6:25:49,  4.09s/it]\n  6%|▌         | 341/6000 [24:18<5:23:51,  3.43s/it]\n  6%|▌         | 342/6000 [24:19<4:37:59,  2.95s/it]\n  6%|▌         | 343/6000 [24:21<4:10:49,  2.66s/it]\n  6%|▌         | 344/6000 [24:23<3:50:20,  2.44s/it]\n  6%|▌         | 345/6000 [24:25<3:35:48,  2.29s/it]\n  6%|▌         | 346/6000 [24:27<3:26:44,  2.19s/it]\n  6%|▌         | 347/6000 [24:29<3:17:55,  2.10s/it]\n  6%|▌         | 348/6000 [24:31<3:11:17,  2.03s/it]\n  6%|▌         | 349/6000 [24:33<3:06:55,  1.98s/it]\n  6%|▌         | 350/6000 [24:35<3:01:32,  1.93s/it]\n                                                    \n{'loss': 0.5915, 'grad_norm': 1.9520690441131592, 'learning_rate': 1e-05}\n\n  6%|▌         | 350/6000 [24:35<3:01:32,  1.93s/it]\n  6%|▌         | 351/6000 [24:37<3:02:18,  1.94s/it]\n  6%|▌         | 352/6000 [24:39<3:02:27,  1.94s/it]\n  6%|▌         | 353/6000 [24:40<3:00:47,  1.92s/it]\n  6%|▌         | 354/6000 [24:42<2:59:32,  1.91s/it]\n  6%|▌         | 355/6000 [24:44<2:59:59,  1.91s/it]\n  6%|▌         | 356/6000 [24:46<2:59:02,  1.90s/it]Copying experiment config directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/native/experiment_cfg to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/native/checkpoint-356/experiment_cfg\nCopying processor directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/native/processor to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/native/checkpoint-356\nCopying wandb_config.json from /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/native/wandb_config.json to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/native/checkpoint-356/wandb_config.json\n\n                                                    \n{'train_runtime': 1542.1934, 'train_samples_per_second': 248.996, 'train_steps_per_second': 3.891, 'train_loss': 0.943153489171789}\n\n  6%|▌         | 356/6000 [25:41<2:59:02,  1.90s/it]\n  6%|▌         | 356/6000 [25:41<6:47:19,  4.33s/it]\n[rank0]:[W1130 11:47:35.180575984 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())\n",
+    "trainer_loss": {
+      "windows": [
+        {
+          "complete": false,
+          "mean_loss": 0.9496228571428572,
+          "range": "1–1000",
+          "records": 35
+        }
+      ]
+    },
+    "training_parameters": {
+      "sources": [
+        "job.json",
+        "effective_config.yaml"
+      ],
+      "values": {
+        "accept_preflight": "b1k2026__v0__v00__train004__preflight001",
+        "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+        "benchmark": "b1k2026",
+        "cleanup_preflight": true,
+        "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+        "dataloader_num_workers": 0,
+        "decode_only_used_frames": true,
+        "depends_on": [
+          "b1k2026__v0__v00__train002"
+        ],
+        "effective_batch": 64,
+        "engineering_only": false,
+        "enqueue": true,
+        "episode_sampling_rate": 0.1,
+        "finetune": {
+          "dataloader_num_workers": 0,
+          "episode_sampling_rate": 0.1,
+          "global_batch_size": 16,
+          "gradient_accumulation_steps": 4,
+          "learning_rate": 1e-05,
+          "max_steps": 6000,
+          "num_shards_per_epoch": 100000,
+          "save_steps": 2000,
+          "shard_size": 1024,
+          "state_dropout_prob": 0.2,
+          "tune_diffusion_model": true,
+          "tune_llm": false,
+          "tune_projector": true,
+          "tune_visual": false,
+          "warmup_ratio": 0.05,
+          "weight_decay": 1e-05
+        },
+        "formal_training_number": 4,
+        "global_batch_size": 16,
+        "gpus": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "gradient_accumulation_steps": 4,
+        "gradient_checkpointing": true,
+        "initiator": "agent",
+        "learning_rate": 1e-05,
+        "max_steps": 6000,
+        "microbatch": 4,
+        "minimum_free_mib": 44000,
+        "notes": "V0_0 / N1.7：Task40 LR1e-5固定学习率对照，仅改变Cosine调度",
+        "num_shards_per_epoch": 100000,
+        "preflight_only": false,
+        "run_id": "b1k2026__v0__v00__train004",
+        "save_steps": 2000,
+        "seed": 42,
+        "shard_size": 1024,
+        "state_dropout_prob": 0.2,
+        "training": {
+          "bf16": true,
+          "eval_strategy": "no",
+          "fp16": false,
+          "logging_steps": 10,
+          "lr_scheduler_type": "constant_with_warmup",
+          "max_grad_norm": 1.0,
+          "optim": "adamw_torch_fused",
+          "save_only_model": false,
+          "save_total_limit": 5,
+          "tf32": true,
+          "use_ddp": true
+        },
+        "training.bf16": true,
+        "training.eval_strategy": "no",
+        "training.fp16": false,
+        "training.logging_steps": 10,
+        "training.lr_scheduler_type": "constant_with_warmup",
+        "training.max_grad_norm": 1.0,
+        "training.optim": "adamw_torch_fused",
+        "training.save_only_model": false,
+        "training.save_total_limit": 5,
+        "training.tf32": true,
+        "training.use_ddp": true,
+        "tune_diffusion_model": true,
+        "tune_llm": false,
+        "tune_projector": true,
+        "tune_visual": false,
+        "version": "V_0_0",
+        "video_backend": "torchcodec",
+        "warmup_ratio": 0.05,
+        "weight_decay": 1e-05
+      }
+    }
+  },
+  "job": {
+    "arm": "baseline",
+    "benchmark": "b1k2026",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_checkpoint": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "category": "formal_training",
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
+    "checkpoint_interval": 2000,
+    "delete_requires_preview": true,
+    "display_version": "V0_0",
+    "formal_training_number": 4,
+    "gpu_index": null,
+    "gpus": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "id": "b1k2026__v0__v00__train004",
+    "initiator": "agent",
+    "max_steps": 6000,
+    "method_family": "V0",
+    "notes": "V0_0 / N1.7：Task40 LR1e-5固定学习率对照，仅改变Cosine调度",
+    "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "global_decisions": 64,
+      "learning_rate": 1e-05
+    },
+    "pid": 713761,
+    "queue": {
+      "affected_runs": [
+        "b1k2026__v0__v00__train004"
+      ],
+      "capacity_available": true,
+      "checked_at": 1796010461.486215,
+      "created_at": "2026-11-30T11:08:45.881979",
+      "jobs": [
+        {
+          "arm": "baseline",
+          "run": "b1k2026__v0__v00__train004"
+        }
+      ],
+      "previous_state": {},
+      "status": "paused",
+      "supervisor_alive": false,
+      "waiting_for_runs": [
+        "b1k2026__v0__v00__train004__preflight001"
+      ]
+    },
+    "run": "b1k2026__v0__v00__train004",
+    "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab",
+    "source_digest": "16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab",
+    "state": "paused",
+    "status": "paused",
+    "step": 356,
+    "stop_after_step": 356,
+    "stop_boundary": "checkpoint",
+    "stop_step_editable": true,
+    "tasks": [
+      40
+    ],
+    "version": "V_0_0",
+    "worker_alive": false
+  },
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {
+      "unrecorded": {
+        "mean_loss": 0.9430068677439589,
+        "records": 356
+      }
+    },
+    "fields": {
+      "cuda_peak_bytes": {
+        "finite": 356,
+        "maximum": 42350410752,
+        "mean": 42339670873.16854,
+        "minimum": 38527738368,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.base": {
+        "finite": 356,
+        "maximum": 1.3603633840878804,
+        "mean": 1.08329697187697,
+        "minimum": 0.8037165204683939,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.left_arm": {
+        "finite": 356,
+        "maximum": 1.1217572348458427,
+        "mean": 0.8838439815308458,
+        "minimum": 0.40668157168797087,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.left_gripper": {
+        "finite": 356,
+        "maximum": 1.1851823925971985,
+        "mean": 0.9150447500555703,
+        "minimum": 0.5249107182025909,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.right_arm": {
+        "finite": 356,
+        "maximum": 1.0992135320390974,
+        "mean": 0.894958927246771,
+        "minimum": 0.45418102400643484,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.right_gripper": {
+        "finite": 356,
+        "maximum": 2.2865320444107056,
+        "mean": 1.2847270463708411,
+        "minimum": 0.525080606341362,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.torso": {
+        "finite": 356,
+        "maximum": 1.1695227026939392,
+        "mean": 0.9469687182330684,
+        "minimum": 0.5865512490272522,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.total": {
+        "finite": 356,
+        "maximum": 1.1422791481018066,
+        "mean": 0.9430068677439589,
+        "minimum": 0.5303487985030465,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "global_gradient_norm": {
+        "finite": 356,
+        "maximum": 2.4200503826141357,
+        "mean": 0.7544529380674443,
+        "minimum": 0.1568429321050644,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.action_decoder.layer1.W": {
+        "finite": 356,
+        "maximum": 0.37274402379989624,
+        "mean": 0.1999291344598103,
+        "minimum": 0.07353948056697845,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.action_encoder.W1.W": {
+        "finite": 356,
+        "maximum": 0.11218000948429108,
+        "mean": 0.038479958931991326,
+        "minimum": 0.0016207261942327023,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": {
+        "finite": 356,
+        "maximum": 0.032430510967969894,
+        "mean": 0.013776515838114565,
+        "minimum": 0.0060706911608576775,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.position_embedding.weight": {
+        "finite": 356,
+        "maximum": 0.0588257797062397,
+        "mean": 0.01670267188047148,
+        "minimum": 0.0005646896897815168,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.state_encoder.layer1.W": {
+        "finite": 356,
+        "maximum": 0.014677166007459164,
+        "mean": 0.003376636679727045,
+        "minimum": 6.267070421017706e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.vl_self_attention.transformer_blocks.0.norm1.weight": {
+        "finite": 356,
+        "maximum": 0.006321274675428867,
+        "mean": 0.0014646249415573346,
+        "minimum": 6.198519258759916e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.vlln.weight": {
+        "finite": 356,
+        "maximum": 0.0077270339243113995,
+        "mean": 0.0028030747292923683,
+        "minimum": 0.0002237510052509606,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "lr": {
+        "finite": 356,
+        "maximum": 1e-05,
+        "mean": 5.800561797752813e-06,
+        "minimum": 3.333333333333334e-08,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "lr_used": {
+        "finite": 356,
+        "maximum": 1e-05,
+        "mean": 5.772471910112363e-06,
+        "minimum": 0.0,
+        "missing_or_nonfinite": 0,
+        "zero": 1
+      },
+      "samples_per_second": {
+        "finite": 356,
+        "maximum": 37.1026117394767,
+        "mean": 32.3495450562183,
+        "minimum": 0.8953578947355866,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "step_seconds": {
+        "finite": 356,
+        "maximum": 71.3356921672821,
+        "mean": 4.231309267242303,
+        "minimum": 1.7344999313354492,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      }
+    },
+    "finite_loss": 356,
+    "first_step": 1,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": 356,
+    "loss_first100": 1.070661487786666,
+    "loss_last100": 0.7058931967486505,
+    "loss_min": 0.5303487985030465,
+    "nonincreasing_transitions": 0,
+    "records": 356,
+    "unique_steps": 356
+  }
+}
