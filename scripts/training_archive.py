@@ -511,8 +511,11 @@ def publish(root):
     if not lock_path.is_absolute():
         lock_path = root / lock_path
     with lock_path.open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        publish_locked(root)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return dict(status='deferred', reason='another Git sync is active')
+        return publish_locked(root)
 
 
 def publish_locked(root):
@@ -522,6 +525,12 @@ def publish_locked(root):
         path = Path(git(root, 'rev-parse', '--git-path', marker))
         if (path if path.is_absolute() else root / path).exists():
             raise RuntimeError('Finish the existing Git operation before publishing reports: ' + marker)
+    # Do not insert report commits into an active development session. Keep the
+    # generated files on disk and retry on the next scan, before touching index,
+    # local history, or remote refs.
+    if git(root, 'status', '--porcelain', '--untracked-files=normal', '--', '.',
+           ':(top,exclude)reports/training'):
+        return dict(status='deferred', reason='uncommitted development changes')
     # commit --only preserves unrelated staged and working-tree changes.
     git(root, 'add', '--', str(REPORT))
     if git(root, 'diff', '--cached', '--name-only', '--', str(REPORT)):
@@ -530,7 +539,7 @@ def publish_locked(root):
         sync_remote_for_publish(root)
         try:
             git(root, 'push', 'origin', 'HEAD:main')  # Never force, reset, stash or rebase.
-            return
+            return dict(status='published')
         except RuntimeError:
             if attempt:
                 raise
@@ -589,6 +598,7 @@ def scan(args):
         state = load(state_path, dict(jobs={}, initialized=False))
         devices = load(root/'configs/workbench_devices.json', {})
         errors, archived, scanned_devices = {}, [], []
+        publication = dict(status='disabled' if not args.publish else 'pending')
         for device_id in args.devices:
             try:
                 jobs = api(args.workbench, 'training/jobs', device=device_id)['jobs']
@@ -632,17 +642,19 @@ def scan(args):
             archive_evaluations(SimpleNamespace(**globals()), root, eval_jobs)
             render(root)
             if args.publish:
-                publish(root)
+                publication = publish(root)
         except Exception as error:
             errors['report_or_publish'] = repr(error)
+            if args.publish:
+                publication = dict(status='failed', reason=str(error))
         now = datetime.now(timezone.utc)
         state.update(initialized=True, checked_at=now.isoformat(), errors=errors,
                      status='degraded' if errors else 'ok', scanned_devices=scanned_devices,
                      next_check_at=(now+timedelta(seconds=300)).isoformat(),
                      next_check_reason='systemd 300s: training terminal events, finished evaluations, Git publishing retry',
-                     archived_last_scan=archived, publish_enabled=args.publish)
+                     archived_last_scan=archived, publish_enabled=args.publish, publish=publication)
         write(state_path, encoded(state))
-        print(json.dumps(dict(archived=archived, errors=errors), ensure_ascii=False))
+        print(json.dumps(dict(archived=archived, errors=errors, publish=publication), ensure_ascii=False))
         # An unavailable secondary device is recorded as degraded; it must not
         # mark a successful archive/push for the reachable device as failed.
         critical = any(key not in args.devices for key in errors)

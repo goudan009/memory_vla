@@ -1,5 +1,6 @@
 """Real isolated Git histories; no network, workbench, or GPU operations."""
 from pathlib import Path
+import fcntl
 import subprocess
 
 import pytest
@@ -66,12 +67,43 @@ def test_remote_merge_preserves_dirty_index_and_worktree(histories):
     command(local, 'add', 'ui.txt')
     (local / 'ui.txt').write_text('unstaged edit\n')
     archive.write(local / archive.REPORT / 'README.md', b'new report\n')
-    with pytest.raises(RuntimeError, match='uncommitted'):
-        archive.publish(local)
+    local_head = command(local, 'rev-parse', 'HEAD')
+    assert archive.publish(local)['status'] == 'deferred'
     assert command(local, 'show', ':ui.txt') == 'staged edit'
     assert (local / 'ui.txt').read_text() == 'unstaged edit\n'
-    assert command(local, 'show', 'HEAD:reports/training/README.md') == 'new report'
+    assert command(local, 'rev-parse', 'HEAD') == local_head
+    assert command(local, 'show', 'HEAD:reports/training/README.md') == 'initial report'
+    assert (local / archive.REPORT / 'README.md').read_bytes() == b'new report\n'
     assert command(origin, 'rev-parse', 'main') == remote_head
+
+
+def test_untracked_development_file_defers_without_git_writes_then_retries(histories):
+    local, peer, origin = histories
+    initial_head = command(local, 'rev-parse', 'HEAD')
+    (local / 'new code.py').write_text('work in progress\n')
+    archive.write(local / archive.REPORT / 'README.md', b'pending report\n')
+    assert archive.publish(local)['status'] == 'deferred'
+    assert command(local, 'rev-parse', 'HEAD') == initial_head
+    assert command(local, 'diff', '--cached') == ''
+    assert command(origin, 'rev-parse', 'main') == initial_head
+    command(local, 'add', 'new code.py')
+    command(local, 'commit', '-m', 'finish development')
+    remote_update(peer)
+    assert archive.publish(local)['status'] == 'published'
+    assert command(local, 'rev-parse', 'HEAD') == command(origin, 'rev-parse', 'main')
+    assert command(local, 'status', '--porcelain') == ''
+
+
+def test_busy_sync_lock_defers_without_changing_head_or_index(histories):
+    local, _, _ = histories
+    initial_head = command(local, 'rev-parse', 'HEAD')
+    archive.write(local / archive.REPORT / 'README.md', b'pending report\n')
+    with (local / '.git/workbench-ui-autosync.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        result = archive.publish(local)
+    assert result == {'status': 'deferred', 'reason': 'another Git sync is active'}
+    assert command(local, 'rev-parse', 'HEAD') == initial_head
+    assert command(local, 'diff', '--cached') == ''
 
 
 def test_conflicting_merge_keeps_commits_and_restores_clean_checkout(histories):

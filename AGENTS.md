@@ -6,6 +6,12 @@
 
 默认直接在 `main` 上修改和提交。未经用户明确要求，不得新建本地或远端分支，也不得通过新建 worktree 自动创建分支。实验计划中的“并行分支”仅指流程依赖，不代表 Git 分支；只有用户明确指定时才使用其他 Git 分支。
 
+## Git 并发与同步
+
+本目录由多个 Agent、客户端及自动归档服务共用。Agent 执行 `add/commit/fetch/pull/merge/push/stash` 前，必须通过 `flock` 独占 `$(git rev-parse --absolute-git-dir)/workbench-ui-autosync.lock`，整组操作在同一锁作用域内串行完成；锁忙时等待或延后，不删除锁文件或 `.git/index.lock` 绕过。该锁是协作约定，普通 Git 客户端不会自动遵守，同步时应避免在其他客户端同时操作。
+
+同步前检查工作区及已有 merge/rebase 状态。尚在修改的代码保留原状；需要临时保存时先确保其他会话暂停写入，再恢复并核对暂存与未暂存内容。正常流程为完成并检查改动、提交、获取远端、普通合并、推送；不强制推送，不用 reset 丢弃改动。自动归档发现 `reports/training/` 以外有未提交改动时仅保存报告、延后 Git 发布，待开发改动提交后由后续扫描重试。
+
 ## 工作台资源和启动规则
 
 涉及本仓库训练、推理、闭环评估、GPU调度、checkpoint、实验巡检或验收时，**必须先读取并执行** [.agents/skills/robot-vla-experiment-ops/robot-vla-experiment-ops/SKILL.md](.agents/skills/robot-vla-experiment-ops/robot-vla-experiment-ops/SKILL.md)，再按其中的操作路由读取细则。新实验与接续实验都遵循此要求。

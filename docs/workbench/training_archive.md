@@ -52,9 +52,11 @@ systemctl --user daemon-reload
 systemctl --user enable --now memory-vla-training-archive.timer
 ```
 
-服务执行 `python3 scripts/training_archive.py --once --publish`，更新文档及证据后，仅提交 `reports/training/`，再获取远端更新：远端已被本地包含时直接普通推送；否则仅在工作区干净时执行普通合并，保留本地报告和远端代码。推送期间远端再次更新时，最多重新获取、合并并重试一次。与 UI 自动更新共用 Git 操作锁，不改变 UI 更新器仅允许快进的策略。
+服务执行 `python3 scripts/training_archive.py --once --publish`。更新文档及证据后，先检查 `reports/training/` 以外是否有已暂存、未暂存或未跟踪改动；有则仅保留报告文件，本轮不暂存、不提交、不获取或推送。开发改动提交后，下轮扫描自动继续发布。与 UI 自动更新共用 Git 操作锁；锁被占用也延后发布。延后是正常等待，日志与状态记录 `publish.status=deferred` 及原因，不计为服务失败。
 
-其他已暂存或未暂存的修改会保留；需要合并时若有本地未提交修改，服务明确报告阻塞，不自动 stash 或提交其他文件。已有 merge/rebase 等操作时不发布。自动合并出现冲突时撤销本次合并，保留双方提交并报告人工处理，不选择 ours/theirs、不强制推送、不 reset 或 rebase。`main` 是仓库现有主线，普通 push 也会发布主线上已有的本地提交；不要在此仓库保留尚不准备发布的本地提交。
+允许发布时仅提交 `reports/training/`，再获取远端更新：远端已被本地包含时直接普通推送；否则仅在工作区干净时执行普通合并，保留本地报告和远端代码。推送期间远端再次更新时，最多重新获取、合并并重试一次。不改变 UI 更新器仅允许快进的策略。Agent 的 Git 操作须沿用同一把锁，见 [仓库协作规则](../../AGENTS.md)；普通 Git 客户端不受这把协作锁约束。
+
+其他已暂存或未暂存的修改会保留，不自动 stash 或提交其他文件。若不遵守协作锁的会话在检查后新增修改，合并前的检查仍会阻止覆盖。已有 merge/rebase 等操作时不发布。自动合并出现冲突时撤销本次合并，保留双方提交并报告人工处理，不选择 ours/theirs、不强制推送、不 reset 或 rebase。`main` 是仓库现有主线，普通 push 也会发布主线上已有的本地提交；不要在此仓库保留尚不准备发布的本地提交。
 
 `.gitignore` 明确放行该自动报告目录中的 Markdown、JSON、JSONL、CSV、日志和源码文本；原始 `evaluation/V_*/` 运行目录继续忽略媒体等大文件。GitHub阅读入口使用归档副本，而不是被忽略的运行目录。
 

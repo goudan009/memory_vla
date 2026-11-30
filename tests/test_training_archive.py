@@ -142,13 +142,25 @@ class ArchiveTests(unittest.TestCase):
                 if kw.get('device') == 'a6000':
                     raise RuntimeError('SSH unavailable')
                 return {'jobs':[]}
-            with patch.object(archive,'api',side_effect=api), patch.object(archive,'publish') as publish:
+            with patch.object(archive,'api',side_effect=api), patch.object(archive,'publish',return_value={'status':'published'}) as publish:
                 self.assertEqual(archive.scan(args),0)
                 publish.assert_called_once_with(root)
             state = archive.load(root/archive.STATE)
             self.assertEqual(state['scanned_devices'], ['a100'])
             self.assertEqual(state['status'], 'degraded')
             self.assertIn('SSH unavailable', state['errors']['a6000'])
+
+    def test_deferred_publish_is_recorded_without_failing_scan(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            args = type('Args', (), dict(root=root, devices=['a100'], backfill=[], publish=True, workbench='unused'))()
+            deferred = {'status': 'deferred', 'reason': 'uncommitted development changes'}
+            with patch.object(archive, 'api', return_value={'jobs': []}), patch.object(archive, 'publish', return_value=deferred):
+                self.assertEqual(archive.scan(args), 0)
+            state = archive.load(root / archive.STATE)
+            self.assertEqual(state['publish'], deferred)
+            self.assertEqual(state['status'], 'ok')
+            self.assertEqual(state['errors'], {})
 
     def test_interrupted_evaluation_without_training_archive_is_reported(self):
         with tempfile.TemporaryDirectory() as temp:
