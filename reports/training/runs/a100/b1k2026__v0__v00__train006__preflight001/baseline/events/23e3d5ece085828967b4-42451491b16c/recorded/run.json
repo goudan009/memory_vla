@@ -1,0 +1,20 @@
+{
+  "schema": "b1k2026-run-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train006__preflight001",
+  "version": "V_0_0",
+  "method_family": "V0",
+  "tasks": [
+    40
+  ],
+  "workbench_job_id": "b1k2026__v0__v00__train006__preflight001",
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "config_sha256": "92f87bccbac137ead3eaabf15337726b611d4efe84ffac96690b0ed91f43289f",
+  "data_manifest": "data_manifest.json",
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "data_manifest_source": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+  "formal_training": false,
+  "formal_training_number": null,
+  "notes": "V0.0 / N1.7：独立数据流水线预检，双CPU准备进程，单A100 Batch64"
+}

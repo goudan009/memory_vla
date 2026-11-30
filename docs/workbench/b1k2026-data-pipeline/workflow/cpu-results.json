@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-30",
+  "host": "172.28.62.17",
+  "upstream_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "protocol": "CPU-only native processor with all pinned setup overrides; 6 consumed shards (6115 decisions), seed42, stride8 phase0, ordered per-position augmentation seed. Includes spawn and first shard; excludes shutdown of speculative work. No model loaded, no optimizer update. Native data files read-only.",
+  "shards": [59, 9, null, null, null, null],
+  "shard_samples": [1012, 1022, 1012, 1012, 1022, 1035],
+  "shard_sha256": [
+    "322ed2fb7a2d91bdcd2a53647aae7b3a28585b78cd1e51ac373287ff9e13c272",
+    "cc26cc759f40e8ddd20e44e93d68f2d1ff81740fe1ecebdffcd27e97e1656cc8",
+    "27ea8e1afec6b35bbeeb17c719d86d99292d451d03ba812d53c47029ba1bd9f6",
+    "752f0658151641bf7aeb522d3ae397e3aef314ec17c295c1e10cf256bb7a16a8",
+    "0b0fb87a2ba66bca23d415b6021d3bbe73584a0dcc3afe107d2b301a41ac8a56",
+    "8a6b3788e0cadece60ba9075d76ddf4fe12218ef3569b9cfe6971933d621bd20"
+  ],
+  "sample_sha256": "4a49f4e1ef2d668f84c2d8100001bb84ce017c2607e65904d5aceb4f43e3d919",
+  "cursor_sha256": "d15a3b452f22c153cc6ac8d0e6cec66e5b5fb36ce3ea654ead86e0d50dccdd90",
+  "all_sample_hashes_and_cursors_equal": true,
+  "cross_shard_resume": [{"workers":2,"video_decode_threads":0,"samples":32,"exact":true}, {"workers":2,"video_decode_threads":1,"samples":32,"exact":true}],
+  "results": [
+    {"preparation_workers": 1, "prefetch_shards": 1, "video_decode_threads": 0,
+     "seconds": 379.4235664047301, "decisions_per_second": 16.11655295411236,
+     "boundary_wait_seconds": [69.96725552529097, 57.02915549464524, 60.5648215059191, 59.82479360885918, 61.119352078065276, 62.49724105000496],
+     "elapsed_seconds": [71.28416089341044,129.71227588504553,191.69758849404752,253.02477442473173,315.48773675970733,379.4234401807189],
+     "parent_peak_rss_KiB": 3756856, "training_rng_unchanged": true},
+    {"preparation_workers": 2, "prefetch_shards": 2, "video_decode_threads": 0,
+     "seconds": 207.67456174641848, "decisions_per_second": 29.445108484045992,
+     "boundary_wait_seconds": [72.28649126924574,4.690000860020518,56.2509306371212,4.026223910972476,57.177146162837744,4.693529607728124],
+     "elapsed_seconds": [73.59049474820495,79.66571827977896,137.2278432827443,142.5726926997304,201.6095681115985,207.67443354055285],
+     "parent_peak_rss_KiB": 3786980, "training_rng_unchanged": true},
+    {"preparation_workers": 2, "prefetch_shards": 2, "video_decode_threads": 1,
+     "seconds": 113.08042076043785, "decisions_per_second": 54.07655860208282,
+     "boundary_wait_seconds": [41.19360105320811,7.2018368020653725,21.642631327733397,5.7641484420746565,22.54295896552503,5.915087973698974],
+     "elapsed_seconds": [43.032056838274,51.726212875917554,74.68383378908038,81.76257797889411,105.82457656785846,113.08028539083898],
+     "parent_peak_rss_KiB": 3742644, "training_rng_unchanged": true}
+  ],
+  "memory_snapshot": {"kind": "point-in-time RSS, not peak aggregate", "capped_parent_KiB": 2428404, "capped_children_KiB": [2477832,2487620], "capped_child_threads": [16,16], "native_auto_child_threads": [1328,1568]},
+  "decoder_probe": {
+    "video": "/nvme3/datasets/b1k2026-v0_0-task40-a100/train/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-001.mp4",
+    "frames": 256, "indices": "0:2048:8", "pixel_sha256": "a65d80430bb0d00459afb9c06919c83306ebd62fae1d0475a20effb102cb3c50",
+    "results": [
+      {"threads":0,"open_seconds":0.32546528801321983,"decode_seconds":1.7251039929687977},
+      {"threads":1,"open_seconds":0.457736324518919,"decode_seconds":0.9044668450951576},
+      {"threads":2,"open_seconds":0.45328195951879025,"decode_seconds":0.9031171686947346},
+      {"threads":4,"open_seconds":0.3274547718465328,"decode_seconds":1.1087746359407902}
+    ],
+    "all_pixels_equal": true
+  },
+  "limitations": "CPU supply benchmark, not GPU throughput; child peak RSS not instrumented, aggregate memory is sampled. 6 consumed shards plus bounded speculative lookahead are prepared; shutdown draining excluded. Single-decoder thread probe is not whole-shard speed. Historical request supplied CPU configuration only, creating no Train005 artifact."
+}

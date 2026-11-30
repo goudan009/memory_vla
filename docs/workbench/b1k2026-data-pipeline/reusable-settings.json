@@ -1,0 +1,12 @@
+{
+  "benchmark": "b1k2026",
+  "effective_batch": 64,
+  "data_preparation_workers": 2,
+  "data_prefetch_shards": 2,
+  "video_decode_threads": 1,
+  "dataloader_num_workers": 0,
+  "gradient_checkpointing": true,
+  "single_a100": {"world_size": 1, "microbatch": 64, "gradient_accumulation_steps": 1},
+  "dual_a100": {"world_size": 2, "microbatch": 32, "gradient_accumulation_steps": 1, "new_pipeline_gpu_throughput_retest_required": true},
+  "scope": "Hardware settings only; obtain a fresh canonical engineering identity from Workbench options and preview before start. Not a formal Train005 recipe or authorization. Preparation workers/prefetch apply per rank. Native-compatible omitted defaults are 1 worker/1 shard/0 auto threads."
+}

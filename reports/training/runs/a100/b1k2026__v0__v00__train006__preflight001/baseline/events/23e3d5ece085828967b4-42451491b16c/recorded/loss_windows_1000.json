@@ -1,0 +1,20 @@
+{
+  "definition": "Arithmetic mean of per-optimizer-step global masked velocity MSE; partial windows labelled.",
+  "windows": [
+    {
+      "first_step": 1,
+      "last_step": 80,
+      "recorded_steps": 80,
+      "complete": false,
+      "mean_flow_loss": {
+        "total": 1.0522224592125933,
+        "base": 1.1517163604497909,
+        "torso": 1.0308193780481816,
+        "left_arm": 1.0026597329548426,
+        "left_gripper": 0.9994783692061902,
+        "right_arm": 1.0050835072994235,
+        "right_gripper": 1.5690089106559753
+      }
+    }
+  ]
+}

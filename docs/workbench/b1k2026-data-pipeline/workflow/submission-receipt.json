@@ -1,0 +1,30 @@
+{
+  "run_id": "b1k2026__v0__v00__train006__preflight001",
+  "version": "v042",
+  "node": "pipeline-verify",
+  "experiment": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00",
+  "notes": "V0.0 / N1.7：独立数据流水线预检，双CPU准备进程，单A100 Batch64",
+  "recorded_at": 1796038925.0312207,
+  "device": "a100",
+  "status": "submitted",
+  "receipt": {
+    "job_id": "b1k2026__v0__v00__train006__preflight001",
+    "run_id": "b1k2026__v0__v00__train006__preflight001",
+    "state": "queued",
+    "pid": 3023688,
+    "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001",
+    "notes": "V0.0 / N1.7：独立数据流水线预检，双CPU准备进程，单A100 Batch64"
+  },
+  "reconciled_submissions": [
+    {
+      "run_id": "b1k2026__v0__v00__train006__preflight001",
+      "version": "v042",
+      "node": "pipeline-verify",
+      "experiment": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00",
+      "notes": "V0.0 / N1.7：独立数据流水线预检，双CPU准备进程，单A100 Batch64",
+      "recorded_at": 1796038853.5992234,
+      "device": "a100",
+      "status": "submission_pending"
+    }
+  ]
+}

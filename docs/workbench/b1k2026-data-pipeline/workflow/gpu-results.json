@@ -1,0 +1,232 @@
+{
+  "run": "b1k2026__v0__v00__train006__preflight001",
+  "terminal": {
+  "status": {
+    "state": "complete",
+    "step": 80,
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001/step000080/checkpoint",
+    "pid": 3272027
+  },
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001/step000080/checkpoint",
+  "optimizer_step": 80,
+  "complete": true,
+  "checkpoint_sha256": "b0a385cde88a7348b9c3089536b6af002d21b9af879e2a694bd2e0a4d8ab4f6b",
+  "training_state_sha256": {
+    "optimizer.pt": "c159ee3fc116f73d8799c6c4bb5b098d02c1c1cda9f3dabb9255e5794e61bd45",
+    "scheduler.pt": "be5266e56e05273c9b060178b360bd3696b296bdd083cc24cd710c10cf6e4576",
+    "rng_state.pth": "36afca9d204a2f3105890d9847b190260dff7eaf50c0b3470ceaf027e55b02ae",
+    "trainer_state.json": "25bbc870cd1de0b5ce329af373bdfc09d42b80c8bb59cb93bcabea2e90893ec4",
+    "dataset_state.json": "7aafbe01b14e79556d7c55a38e1615eb010f0c24ce84ffdb57413ae2cf3a45b3"
+  },
+  "parameter_update_verified": true,
+  "rank_update_verified": [
+    0
+  ]
+},
+  "host": "172.28.62.17",
+  "gpu_index": 2,
+  "gpu_uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b",
+  "world_size": 1,
+  "microbatch": 64,
+  "accumulation": 1,
+  "effective_batch": 64,
+  "gradient_checkpointing": true,
+  "data_preparation_workers": 2,
+  "data_prefetch_shards": 2,
+  "video_decode_threads": 1,
+  "source_snapshot_sha256": "ebd0cde0a4affb7afd49395d1c7ae40baba0e01520c67f689d038be7c78651ee",
+  "recipe_sha256": "92f87bccbac137ead3eaabf15337726b611d4efe84ffac96690b0ed91f43289f",
+  "final_metric_step": 80,
+  "final_metric_cursor": {
+    "epoch": 0,
+    "shard": 5,
+    "offset": 40,
+    "samples": 5120
+  },
+  "steps_contiguous": true,
+  "finite_loss_and_global_gradient": true,
+  "all_sampled_modules_updated_after_step1": true,
+  "peak_allocated_GiB": 42.766324520111084,
+  "peak_reserved_GiB": 44.732421875,
+  "windows": [
+    {
+      "first": 3,
+      "last": 34,
+      "count": 32,
+      "mean_step_seconds": 1.7202775403857231,
+      "decisions_per_second": 37.20329917557944,
+      "mean_compute_seconds": 1.3440578113659285,
+      "mean_data_wait_seconds": 0.3762197290197946
+    },
+    {
+      "first": 3,
+      "last": 50,
+      "count": 48,
+      "mean_step_seconds": 1.7210327982902527,
+      "decisions_per_second": 37.18697288255071,
+      "mean_compute_seconds": 1.3336879290873185,
+      "mean_data_wait_seconds": 0.3873448692029342
+    },
+    {
+      "first": 53,
+      "last": 80,
+      "count": 28,
+      "mean_step_seconds": 1.7883152621132987,
+      "decisions_per_second": 35.78787328827554,
+      "mean_compute_seconds": 1.33460809616372,
+      "mean_data_wait_seconds": 0.4537071659495788
+    }
+  ],
+  "resume_events": [
+    {
+      "step": 50,
+      "rank": 0,
+      "optimizer_entries": 537,
+      "optimizer_max_step": 50,
+      "scheduler": {
+        "base_lrs": [
+          0.0001,
+          0.0001
+        ],
+        "last_epoch": 50,
+        "_step_count": 51,
+        "_get_lr_called_within_step": false,
+        "_last_lr": [
+          0.000016666666666666667,
+          0.000016666666666666667
+        ],
+        "lr_lambdas": [
+          {},
+          {}
+        ]
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 3,
+        "offset": 154,
+        "samples": 3200
+      },
+      "training_state_sha256": {
+        "optimizer.pt": "c8b2b6fa47c4fb55a0e624a6fcade861b6e56be8d8c9669f683bff077beb621f",
+        "scheduler.pt": "6f13e7259dd041b94127ab8e7725b1d8c25e01492af0680a1a4340ca5365a823",
+        "rng_state.pth": "ccb023eb5e8603a1edb10c917dfbdc97bd2a5d2ce7d1a40b85239aed31a02d8e",
+        "trainer_state.json": "0e87ea4958bef7950750e2d0d29ec514cda42da57df99f513051a2bab8c03400",
+        "dataset_state.json": "d2dad82de626e33a34692b64b61dd4a7817a92829a1482481d2403944cacd246"
+      }
+    }
+  ],
+  "shard_transitions": [
+    {
+      "step": 16,
+      "step_seconds": 2.875941276550293,
+      "data_wait_seconds": 1.558299956843257,
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 1,
+        "offset": 12,
+        "samples": 1024
+      }
+    },
+    {
+      "step": 32,
+      "step_seconds": 2.7805979251861572,
+      "data_wait_seconds": 1.4290396329015493,
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 2,
+        "offset": 14,
+        "samples": 2048
+      }
+    },
+    {
+      "step": 48,
+      "step_seconds": 3.0431900024414062,
+      "data_wait_seconds": 1.6753097102046013,
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 3,
+        "offset": 26,
+        "samples": 3072
+      }
+    },
+    {
+      "step": 64,
+      "step_seconds": 2.6458938121795654,
+      "data_wait_seconds": 1.3372701480984688,
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 4,
+        "offset": 38,
+        "samples": 4096
+      }
+    },
+    {
+      "step": 80,
+      "step_seconds": 3.2767930030822754,
+      "data_wait_seconds": 1.536430874839425,
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 5,
+        "offset": 40,
+        "samples": 5120
+      }
+    }
+  ],
+  "measurement_limits": [
+    "GPU compute utilization not sampled during active compute; save-stage observations excluded.",
+    "New pipeline real GPU validation is single-rank only.",
+    "Step timing includes shard waits, excludes checkpoint writes, startup1/2 and resume reload51/52 in stated windows.",
+    "Historical comparator measured earlier on same host; not a concurrent paired experiment.",
+    "No formal training, fixed validation or closed-loop task evaluation."
+  ],
+  "historical_comparator": {
+    "run": "b1k2026__v0__v00__train005__preflight003",
+    "window": {
+      "steps": 32,
+      "mean_step_seconds": 3.5005547180771828,
+      "median_step_seconds": 1.7228202819824219,
+      "decisions_per_second": 18.282816626033064,
+      "mean_compute_seconds": 1.3316341094323434,
+      "mean_data_wait_seconds": 2.1689206086448394,
+      "steps_over_10_seconds": [
+        {
+          "step": 16,
+          "seconds": 32.382373094558716
+        },
+        {
+          "step": 32,
+          "seconds": 28.248820781707764
+        }
+      ]
+    },
+    "ranks": [
+      {
+        "rank": 0,
+        "peak_allocated_GiB": 42.766324520111084,
+        "peak_reserved_GiB": 45.294921875,
+        "stable_allocated_GiB": 23.810678482055664,
+        "shard_transitions": [
+          16,
+          32,
+          48,
+          64,
+          80,
+          96
+        ],
+        "final_samples": 6400,
+        "module_gradients_finite": true,
+        "modules_with_nonzero_update": [
+          "action_head.action_decoder",
+          "action_head.action_encoder",
+          "action_head.model",
+          "action_head.position_embedding",
+          "action_head.state_encoder",
+          "action_head.vl_self_attention",
+          "action_head.vlln"
+        ]
+      }
+    ]
+  },
+  "matched_speedup": 2.0348778821423683,
+  "matched_wait_reduction": 0.8265405716003317
+}
