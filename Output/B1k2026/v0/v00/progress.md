@@ -1,5 +1,16 @@
 # Progress
 
+## Latest — plan v038 / Task Progress migration acceptance (2026-11-30)
+
+> 当前动作：两个真实仿真回合已正常封存；评分累计链路工程验收完成，本次推理服务已释放。Agent Session Codex /root，4090工作台及GPU0双环境，A100 GPU3单共享推理服务；保留独立性能预检与其他项目。
+> 配置：workflow/task-progress-policy.json、workflow/task-progress-evaluation.json；计划提交8581dba；V_0_0/train001 step6000，SHA a74cb3304218b5cffaeadb59190c999df901b47ed22db24bf9e335af10b20a7b。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 评分口径与历史记录核对 | 已完成 | 2025原始checker与迁移副本blob相同8851047071b98866e51a0d061dcb7f91b280a308；8项ever-check、goal条件与native Q分开。35项Python通过、2项依赖跳过，27项Node通过，隔离Firefox三Benchmark往返/5宽度通过。修复历史null字段导致只读查询重写归档、展示指标definition串用。 |
+| 真实仿真评分验收 | 已完成 · 2/2正常封存 | 工作台job35dd9da32a61 complete/returncode0，train001/step006000/eval/task040/eval002；Task40 instances0/1、seed0/1、TE开启、RTC关闭、timeout1.5x，各4857步超时。301得37.5%，302得25%，Q均0、完整成功0/2。301第426步接近台面得25%，457步离开仍25%，2273步首次接近微波炉升至37.5%；302第218步接近微波炉得25%。全部29条事件通过8项逐项OR/分数/单调核对，终态/API一致，无incompatible；两份203帧录像可解码并抽查起始/中段/末段。开门/抓起/放入/启动/加热True分支未覆盖。 |
+| 回归与证据归档 | 已完成 · 历史指纹一致，服务已释放 | 终态查询后65份历史训练metadata/评估记录指纹仍为6d3e69b0a9288463a3ccee9785409d867dba551a7897903c805937318b518eb4；基线取于首次查询/schema刷新问题发现之后，原生成绩未回填。详见task-progress-acceptance.md。确认无依赖后工作台停止8033/PID2944681，复查stopped及GPU进程表不含该PID；其他作业保留。不据2回合宣称baseline能力。 |
+
 ## Latest — plan v036 / Stride and additive-training framework (2026-11-30)
 
 > 当前动作：实现与CPU/浏览器验收完成，按最新用户要求暂停；GPU预检和训练等待新授权。
