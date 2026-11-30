@@ -81,9 +81,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   const stateName = state => stateLabels[state] || state || '等待记录';
   const stateBadge = state => '<span class="status ' + (state === 'failed' ? 'failed' :
     ['complete','completed'].includes(state) ? 'complete' :
-    ['paused','cancelled','stopped','queued','waiting_for_four_runs','waiting_for_gpus','not_prepared'].includes(state) ? 'paused' : 'running') + '">' + esc(stateName(state)) + '</span>';
+    ['queued','waiting_for_four_runs','waiting_for_gpus'].includes(state) ? 'queue' :
+    ['paused','cancelled','stopped','not_prepared'].includes(state) ? 'paused' : 'running') + '">' + esc(stateName(state)) + '</span>';
   let mounted = false, options = null, jobs = [], chosen = null, detail = null, busy = false, refreshing = false, view = 'overview', lastOptionsAt = 0, recommendation = null, jobActionBusy = false;
-  let trainingDevice = 'a100', refreshPromise=null, switchingDevice=false;
+  let trainingDevice = 'a100', refreshPromise=null, switchingDevice=false, trainingSource='all';
   let jobDevices=['a100','a6000'], dashboardBenchmark='b1k', jobSnapshots=new Map();
   const is2026=()=>dashboardBenchmark==='b1k2026';
   const isLibero=()=>dashboardBenchmark==='libero';
@@ -138,7 +139,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-auto-recommend').checked=next==='b1k';el('train-validation-enabled').checked=next==='b1k';
     el('train-gpus').querySelectorAll('input').forEach(input=>{input.checked=false;input.disabled=false;});
     trainingDevice=jobDevices[0];jobSnapshots.clear();jobs=[];chosen=null;detail=null;options=null;lastOptionsAt=0;
-    versionOpen.clear();taskOpen.clear();returnTrainingTarget=null;
+    versionOpen.clear();taskOpen.clear();returnTrainingTarget=null;trainingSource='all';
     el('train-device').innerHTML=jobDevices.map(d=>'<option value="'+d+'">'+esc(deviceName(d))+'</option>').join('');
     el('train-device').value=trainingDevice;
     el('train-device-label').textContent=deviceLabel();
@@ -872,9 +873,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function renderJobs() {
     const target=el('train-jobs'),scroll=target.scrollTop;
-    const all=allTrainingRows(), live=all.filter(({job})=>liveStates.has(job.status)&&!queueStates.has(job.status)),
+    const rows=allTrainingRows(), all=rows.filter(({job})=>trainingSource==='all'||job.initiator===trainingSource), live=all.filter(({job})=>liveStates.has(job.status)&&!queueStates.has(job.status)),
       queued=all.filter(({job})=>queueStates.has(job.status)), history=all.filter(({job})=>!liveStates.has(job.status));
-    el('train-count').textContent=all.length+' 条';
+    el('train-count').textContent=all.length+' / '+rows.length;
+    el('train-source-scope').querySelectorAll('[data-train-source]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.trainSource===trainingSource)));
     const index=new Map(all.map((row,i)=>[row,i]));
     const row=(entry,active)=>{
       const {device,job}=entry,selected=view==='detail'&&device===trainingDevice&&chosen?.run===job.run&&chosen?.arm===job.arm;
@@ -1513,6 +1515,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     finally { syncStatus(options?.sync); }
   }
   function bind() {
+    el('train-source-scope').querySelectorAll('[data-train-source]').forEach(button=>button.onclick=()=>{trainingSource=button.dataset.trainSource;renderJobs();});
     el('train-form').querySelectorAll('[data-train-setup-step]').forEach(button => {
       button.onclick = () => {const next=Number(button.dataset.trainSetupStep);if(next>setupStep){for(let i=0;i<next;i++)if(!validateSetup(i))return;}showSetupStep(next,true);};
     });

@@ -167,6 +167,14 @@ async function bounds(page,name,selector){
    assert.ok(await page.locator('#train-config').isHidden(),'detail is default');
    assert.ok(await page.locator('#train-monitor').isVisible(),'default view is selected training');
    assert.equal(await page.locator('#train-overview-tab,#train-records-toggle,#train-job-search,#train-job-filter,#train-job-owner,#train-job-category').count(),0,'obsolete controls removed');
+   assert.deepEqual(await page.locator('#train-source-scope button').allTextContents(),['全部','用户','Agent']);
+   assert.equal(await page.locator('#train-new').evaluate(e=>getComputedStyle(e).borderTopColor),'rgb(185, 203, 227)','prototype new training border');
+   assert.equal(await page.locator('#train-new').evaluate(e=>getComputedStyle(e).borderTopWidth),'1px');
+   await page.locator('#train-source-scope [data-train-source="agent"]').click();
+   assert.equal(await page.locator('#train-jobs [data-job]').count(),3);
+   await page.locator('#train-source-scope [data-train-source="user"]').click();
+   assert.equal(await page.locator('#train-jobs [data-job]').count(),1);
+   await page.locator('#train-source-scope [data-train-source="all"]').click();
    assert.equal(await page.locator('#train-jobs [data-job]').count(),4,'both devices plus queue and history');
    assert.match(await page.locator('#train-jobs').innerText(),/RTX 6000 Ada/);
    assert.equal(await page.locator('#train-jobs [aria-pressed="true"]').count(),1,'one selected run');
