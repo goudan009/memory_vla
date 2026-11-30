@@ -24,7 +24,9 @@ def scan_training(common, args, root, device, state, archived, errors):
     try:
         rows = common.api(args.workbench, 'training/jobs', device='a100', benchmark='b1k2026')['jobs']
         for raw in rows:
-            if raw.get('category') not in ('formal_training', 'additive_training'):
+            requested_engineering = (raw.get('category') == 'engineering_test'
+                and raw.get('run') in getattr(args, 'refresh_run', []))
+            if raw.get('category') not in ('formal_training', 'additive_training') and not requested_engineering:
                 continue
             job = dict(raw, status=raw['state'])
             key = 'a100/'+common.safe(job['run'])+'/'+common.safe(job['arm'])

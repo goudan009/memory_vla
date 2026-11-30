@@ -21,6 +21,21 @@ remote = script('training_archive_remote')
 
 
 class NativeArchiveTests(unittest.TestCase):
+    def test_engineering_archive_requires_explicit_run_refresh(self):
+        run = 'b1k2026__v0__v00__train005__preflight001'
+        job = dict(run=run, arm='baseline', category='engineering_test', state='complete', step=100)
+        detail = dict(configuration=dict(adapter_root='/frozen/test', request=dict(
+            base_checkpoint='/base', base_sha256='hash', finetune={})))
+        common = SimpleNamespace(**vars(archive))
+        common.api = Mock(side_effect=lambda base, action, **kw: {'jobs':[job]} if action.endswith('jobs') else detail)
+        common.archive = Mock()
+        args = SimpleNamespace(workbench='unused', refresh_run=[])
+        scan_training(common, args, Path('/unused'), {}, {'jobs':{}}, [], {})
+        common.archive.assert_not_called()
+        args.refresh_run = [run]
+        scan_training(common, args, Path('/unused'), {}, {'jobs':{}}, [], {})
+        self.assertEqual(common.archive.call_args.args[-2]['category'], 'engineering_test')
+
     def test_historical_trainer_loss_windows_preserve_actual_log_scale(self):
         rows=[dict(step=step,loss=step/1000) for step in range(10,1011,10)]
         windows=trainer_loss_summary(b'\n'.join(json.dumps(r).encode() for r in rows))['windows']
