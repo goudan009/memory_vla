@@ -646,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
         if manager is None:
             self._json({"error": "启动服务未初始化"}, 503)
             return
-        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete')) else None
+        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete','/validation-start')) else None
         if start_lock is not None:
             start_lock.acquire()
         try:
@@ -677,7 +677,8 @@ class Handler(BaseHTTPRequestHandler):
                 request.pop('benchmark',None)
             operation = {'preview': 'prepare', 'start': 'start', 'sync': 'sync', 'stop': 'stop', 'dataset': 'prepare_dataset',
                          'pause':'pause','delete':'delete','finish':'finish','restore-stop':'stop_restore','cancel':'cancel','resume':'resume',
-                         'checkpoint-delete':'delete_checkpoint'}[action]
+                         'checkpoint-delete':'delete_checkpoint','validation-preview':'validation_preview',
+                         'validation-start':'validation_start','validation-stop':'validation_stop'}[action]
             if route == '/api/launch/start' and (request.get('task40_collect') is True
                                                  or request.get('task40_forward') is True):
                 with self.task40_launch_lock:
@@ -1087,7 +1088,8 @@ class Handler(BaseHTTPRequestHandler):
             self._launch_post(route)
             return
         if route in ("/api/launch/preview", "/api/launch/start", "/api/launch/pause", "/api/launch/delete", "/api/launch/finish", "/api/launch/restore-stop", "/api/inference/preview", "/api/inference/start", "/api/inference/stop",
-                     "/api/training/preview", "/api/training/start", "/api/training/sync", "/api/training/stop", "/api/training/cancel", "/api/training/delete", "/api/training/checkpoint-delete", "/api/training/resume", "/api/training/dataset"):
+                     "/api/training/preview", "/api/training/start", "/api/training/sync", "/api/training/stop", "/api/training/cancel", "/api/training/delete", "/api/training/checkpoint-delete", "/api/training/resume", "/api/training/dataset",
+                     "/api/training/validation-preview", "/api/training/validation-start", "/api/training/validation-stop"):
             self._launch_post(route)
             return
         if route != "/api/preview":

@@ -16,7 +16,6 @@ import uuid
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY))
-from benchmarks.libero import workbench as libero_dashboard
 
 
 TITLES = {'task40_scene_reset': 'Task40 · 桌椅跨回合重置检查',
@@ -77,6 +76,7 @@ class BenchmarkManager:
         self.lock = threading.Lock()
 
     def options(self):
+        from benchmarks.libero import workbench as libero_dashboard
         needed = {
             'task40_scene_reset': [self.root/'scripts/b1k_python.sh',
                 self.root/'evaluation/scripts/task40_scene_reset_check.py'],
@@ -130,6 +130,10 @@ class BenchmarkManager:
                     checkpoint=str(self.root/'checkpoints/groot_n1d6_base'))
 
     def prepare(self, request):
+        if isinstance(request,dict) and request.get('kind') == 'n17_validation':
+            from benchmarks.b1k2026.training.validation_workbench import prepare
+            return prepare(self,request)
+        from benchmarks.libero import workbench as libero_dashboard
         if isinstance(request,dict) and request.get('kind') in ('v3_preflight','v3_train','v3_evaluate'):
             from v3_workbench import prepare
             return prepare(self,request)
@@ -333,14 +337,16 @@ class BenchmarkManager:
             directory = self.runs/run_id
             directory.mkdir(parents=True)
             digest = hashlib.sha256()
-            files = []
-            for current, directories, names in os.walk(self.root/'src/v1_groot_memoryvla'):
+            files = [self.root / name for name in plan.get('source_files', [])]
+            for current, directories, names in ([] if files else os.walk(self.root/'src/v1_groot_memoryvla')):
                 directories[:] = sorted(d for d in directories if d not in ('.venv', '__pycache__', '.git'))
                 files.extend(Path(current)/name for name in names if name.endswith('.py'))
             if plan['config']['kind'] in ('v2_training_smoke','v2_train','v2_evaluate'):
                 files.extend((self.root/'src/v2_groot_memoryvla').rglob('*.py'))
-            files += [self.root/'scripts/libero_smoke.py', self.root/'scripts/libero_rollout.py',
-                      Path(__file__), REPOSITORY/'workbench/jobs/benchmark_worker.py', Path(libero_dashboard.__file__)]
+            if plan['config']['kind'] != 'n17_validation':
+                from benchmarks.libero import workbench as libero_dashboard
+                files += [self.root/'scripts/libero_smoke.py', self.root/'scripts/libero_rollout.py',
+                          Path(__file__), REPOSITORY/'workbench/jobs/benchmark_worker.py', Path(libero_dashboard.__file__)]
             if str(plan['config']['kind']).startswith('libero'):
                 files.extend((self.root/'benchmarks/libero').rglob('*.py'))
             if plan['config']['kind'] == 'task40_scene_reset':
@@ -365,6 +371,9 @@ class BenchmarkManager:
                 digest.update(path.read_bytes())
             plan.update(id=run_id, created_at=time.strftime('%Y-%m-%d %H:%M:%S'), source_digest=digest.hexdigest())
             atomic_json(directory/'plan.json', plan)
+            for stage in plan['stages']:
+                if stage.get('spec'):
+                    atomic_json(directory / stage['spec_file'],stage['spec'])
             atomic_json(directory/'state.json', dict(status='starting', completed=0, total=len(plan['stages'])))
             env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(plan['config']['gpu']),
                 PYTHONPATH=os.pathsep.join((str(self.root/'src'),str(self.root/'evaluation/scripts'))),
@@ -373,7 +382,8 @@ class BenchmarkManager:
                 HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', PYTHONUNBUFFERED='1')
             try:
                 with (directory/'worker.log').open('ab') as log:
-                    process = subprocess.Popen([sys.executable, str(REPOSITORY/'workbench/jobs/benchmark_worker.py'),
+                    worker_root=self.root if plan['config']['kind']=='n17_validation' else REPOSITORY
+                    process = subprocess.Popen([sys.executable, str(worker_root/'workbench/jobs/benchmark_worker.py'),
                         '--root', str(self.root), '--run', str(directory)], cwd=self.root, env=env,
                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
                 atomic_json(directory/'process.json', dict(pid=process.pid, start=process_start(process.pid)))

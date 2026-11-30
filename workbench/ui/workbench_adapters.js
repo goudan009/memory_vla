@@ -68,8 +68,10 @@
     const checkpoints=d.checkpoints??(i?.complete===true&&i.run_id===d.job?.run&&typeof i.checkpoint==='string'?[{path:i.checkpoint,step:i.optimizer_step,sha:i.checkpoint_sha256,tasks:i.tasks,language_mode:i.language_mode}]:[]);
     const recent=(d.metrics||[]).filter(m=>finite(m.step_seconds)&&m.step_seconds>0).slice(-20),last=d.metrics?.at(-1),average=mean(recent.map(m=>m.step_seconds));
     const remaining=finite(c.optimizer_steps)&&finite(d.job?.step)?Math.max(0,c.optimizer_steps-d.job.step):null;
-    return {...d,config:c,notes:d.job?.notes,loss_series:points,curve:points,epochs:[],validation:[],validation_scope:'unrecorded',
-      curve_metadata:{has_epochs:false,steps_label:'实际记录点 Loss',blocks_label:'实际记录点 Loss'},checkpoints,diagnostic_series,
+    return {...d,config:c,notes:d.job?.notes,loss_series:points,curve:points,epochs:d.epochs||[],validation:d.validation||[],validation_scope:'fixed_heldout',
+      curve_metadata:{has_epochs:!!d.epochs?.length,epochs_label:d.sampling?.label||'采样等效 Epoch',
+        epochs_curve_label:'采样等效 Epoch 均值（含当前未完整区间）',include_partial_epochs:true,
+        steps_label:'实际记录点 Loss',blocks_label:'实际记录点 Loss'},checkpoints,diagnostic_series,
       timing:{last_step_seconds:last?.step_seconds,elapsed_seconds:last?.elapsed_seconds,recent_mean_step_seconds:average,recent_samples:recent.length,
         remaining_steps:remaining,eta_seconds:live.has(d.job?.state)&&remaining!=null&&average!=null?remaining*average:null,scope:'recorded_training_intervals'},
       training_parameters:{values:{steps:c.optimizer_steps,learning_rate:f.learning_rate,warmup_ratio:f.warmup_ratio,weight_decay:f.weight_decay,

@@ -43,6 +43,16 @@ V0_0 的批准配方支持 LR1e-5 的 `constant_with_warmup`，6000步预算、5
 
 ## 验收与上线边界
 
+## Epoch 与固定验证
+
+训练详情复用共用 Epoch 表格、Loss 曲线和验证日志。N1.7 按随机分片、有放回采样训练；「采样等效 Epoch」是全 rank 累计已消费样本数除以训练集总帧数，不是唯一数据覆盖率，也不使用 Trainer 按6000步预算生成的小数 Epoch。另显示真实数据游标中的分片调度 Epoch。历史缺失样本计数或数据帧数时保留未记录；均值仅使用原生 Trainer 已记录 Loss 点。
+
+已发布完整 checkpoint 可在「Epoch 与验证记录」选择验证 GPU，检查配置后启动固定验证。接口为同一 `/api/training/validation-preview|validation-start|validation-stop`，带 `benchmark=b1k2026`、`device=a100`、`run`；预览/启动带精确 `checkpoint` 和 `gpu`，启动回传预览的 `expected_checkpoint_sha256`，停止带 `job_id`。共用 BenchmarkManager/benchmark_worker 执行持久作业，不另开HTTP或推理端口。训练详情返回 `validation_jobs`、真实结果及验证日志。
+
+协议 `n17-heldout-five-anchors-v1`：原20条预留Episode各均匀取5个有效位置，固定seed42及按episode/frame派生的噪声/时间步，关闭训练增强和dropout，使用checkpoint中保存的训练统计量。输出mask加权Flow Matching MSE、完整积分后的归一化动作MAE/MSE及原生反归一化预测对原始物理标签的分机构误差；不同物理单位不跨机构求总平均。记录样本、噪声/时间、数据、统计量及checkpoint摘要，供跨权重核对。短轨迹去重后实际样本数可能不足100，始终报告实际数。
+
+结果保存在共用作业目录及所属训练 `validation/<job_id>.json`，无模型/optimizer副本。保护正在验证的权重，终态报告变化触发原归档timer更新报告与证据；已有运行中的训练worker、科学配置及其数据流保持原值。验证能力不等于闭环能力，成功率/Q另行评估。
+
 - `tests/test_n17_training_queue.py`：隔离状态/配方校验、排队、恢复、失败尾部归档、受保护清理；CPU 子进程实际等待、去重、取消，不启动模型。
 - `python3 tests/n17_training_browser.py`：系统 Firefox 加载共用页面，所有 API 写请求被隔离夹具拦截；覆盖身份、50/100、待验收正式队列、续跑和取消恢复。
 - `PYTHONPATH=.:evaluation/scripts:train python3 tests/workbench_shared_browser.py`：三 Benchmark 切换、草稿/确认隔离及五种屏宽。

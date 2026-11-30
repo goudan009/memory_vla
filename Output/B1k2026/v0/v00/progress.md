@@ -258,3 +258,15 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 | 核实作业并记录交接 | 已完成提交核对；闭环结果待产出 | 提交后train002仍running3650/6000，原rank0PID3745128不变；train003及预检仍queued/0步。保留原训练与队列，不创建未来checkpoint watcher或额外训练。新服务只供本次评估，评估终态且无依赖后经工作台释放8045；不停止归属不明服务。下次检查以原runner终态/后续定时巡检为触发，建议05:30本机时间检查进度与异常。 |
 
 运行身份与提交回执：workflow/train002-step2000-receipt.json。独立推理local options因本机缺少远端train001/job.json返回400；本次权重实际位于A100且其options正常，沿用A100原工作台入口，没有修代码或重启HTTP。首次60秒preview客户端超时未提交进程，后续330秒等待通过完整权重及13GiB优化器状态校验。首次start因新增task/plan未同步被拒，核对远端manifest差异只有task.md和plan-v028.json后通过原/api/training/sync同步；执行代码完全一致，live digest468f81ce847cf00f38769f839c1b76a8da6dd4656e7d9e47a53ad5120caa8e39，训练/排队快照保持原值。随后重新preview/start成功，没有重复服务或评估。
+# Plan v032 — Epoch and fixed-validation parity (2026-11-30)
+
+> 当前动作：共用功能CPU/浏览器验收通过，准备发布并执行已有checkpoint固定验证。
+> Agent Session：Codex / root；机器：4090工作台，A100执行；配置：原180/20、固定20×5锚点、seed42，不增加训练步数。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| Epoch与验证口径核对 | 已完成 | 2025原生验证每条预留Episode均匀取5个有效位置；N1.7的Trainer Epoch为预算比例。改为真实累计采样/训练帧数，明确有放回语义，另展示分片调度epoch。 |
+| 固定验证执行与记录接入 | 代码完成 · 真实待验收 | 复用BenchmarkManager与detached worker、源快照、preview/start/stop、checkpoint摘要、固定样本/noise/time、训练统计量、mask加权FM、完整积分动作误差、分组物理误差及日志；不创建推理端口或复制权重。 |
+| 共用Epoch与验证展示 | 已完成 | Python58passed/7skipped；Node25passed；Firefox三Benchmark切换、预览编辑失效、固定验证提交隔离、5屏宽通过；原队列/续跑浏览器通过。修正旧浏览器测试未操作新共用确认窗口的问题。 |
+| 上线与真实验证验收 | 待开始 | 依此前明确后端上线授权仅重载HTTP控制进程，KillMode=process保留训练/推理/仿真。优先train002已发布checkpoint；预览后核对实际容量、作业与结果。 |
+

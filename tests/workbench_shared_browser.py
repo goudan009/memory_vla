@@ -65,6 +65,12 @@ def main():
             elif route=='/api/training/jobs':data={'jobs':[train] if q.get('benchmark')==['b1k2026'] else []}
             elif route=='/api/training/detail':data={'job':train,'configuration':{'tasks':[40],'optimizer_steps':6000,'request':{}},
                 'metrics':[{'step':6000,'loss':.2}],'checkpoints':checkpoints,
+                'sampling':{'label':'采样等效 Epoch','progress':.65,'definition':'包含重复抽样，不代表唯一覆盖率。'},
+                'epochs':[{'epoch':1,'first':1,'last':6000,'loss':.2,'steps':6000,'complete':False}],
+                'validation_capabilities':{'available':True},
+                'validation':[{'step':4000,'validation_loss':.12,'action_mae':.18,'episodes':20,'samples':100,
+                    'physical_action_error':{'left_arm':{'mae':.3}},'normalized_action_error':{'left_arm':{'mae':.2}},'flow_loss':{'left_arm':.1}}],
+                'validation_jobs':[],
                 'analysis_report':{'text':'# fixture report','step':6000,'status':'complete'}}
             elif route=='/api/training/options':data={'datasets':[],'gpus':[],'checkpoints':[],
                 'sync':{'enabled':False,'state':'synced','digest':'fixture','file_count':1},
@@ -73,7 +79,12 @@ def main():
             self._json(data)
         def do_POST(self):
             value=json.loads(self.rfile.read(int(self.headers.get('Content-Length','0'))))
-            writes.append((urlparse(self.path).path,value))
+            route=urlparse(self.path).path
+            writes.append((route,value))
+            if route=='/api/training/validation-preview':
+                return self._json({'ready':True,'config':{'checkpoint_sha256':'fixture-hash','step':6000}})
+            if route=='/api/training/validation-start':
+                return self._json({'job':{'id':'validation-fixture'}})
             self._json(dict(value,notes=value.get('notes',''),deleted=True))
     http=server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
     thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start()
@@ -161,6 +172,24 @@ def main():
             assert not any(route in ('/api/results','/api/launch/jobs','/api/human-review','/api/workbench/annotations') for route,_ in reads), 'training must not load hidden evaluation data'
             assert sum(route=='/api/training/detail' for route,_ in reads)==1, 'detail and summary reads must be reused'
             browser.js("""
+              $('train-epoch-details').open=true;
+              if(!$('train-epoch-count').textContent.includes('0.65')||!$('train-sampling-progress').textContent.includes('重复抽样'))throw Error('Sampled epoch semantics missing');
+              if(!$('train-epoch-table').textContent.includes('100 样本')||!$('train-epoch-table').textContent.includes('left_arm'))throw Error('Validation metrics missing');
+              if($('train-fixed-validation').hidden||$('train-fixed-validation-check').disabled)throw Error('Fixed validation unavailable');
+              $('train-fixed-validation-check').click();
+            """)
+            browser.wait("return !$('train-fixed-validation-start').disabled")
+            browser.js("$('train-fixed-validation-gpu').value='1';$('train-fixed-validation-gpu').dispatchEvent(new Event('input'));if(!$('train-fixed-validation-start').disabled)throw Error('Stale validation preview survived GPU edit');$('train-fixed-validation-check').click();")
+            browser.wait("return !$('train-fixed-validation-start').disabled")
+            browser.js("$('train-fixed-validation-start').click();")
+            browser.wait("return $('train-fixed-validation-status').textContent.includes('validation-fixture')")
+            validation_writes=[v for p,v in writes if p=='/api/training/validation-start']
+            assert len(validation_writes)==1 and validation_writes[0]['benchmark']=='b1k2026'
+            assert validation_writes[0]['gpu']==1 and validation_writes[0]['expected_checkpoint_sha256']=='fixture-hash'
+            for width in (1440,1024,768,390,320):
+                browser.command('WebDriver:SetWindowRect',{'width':width,'height':1000})
+                browser.js("if(document.documentElement.scrollWidth>window.innerWidth)throw Error('Training validation horizontal overflow');")
+            browser.js("""
               if($('train-download-report').disabled||$('train-delete').disabled||$('train-checkpoint-delete').disabled)throw Error('Native training controls disabled');
               if($('train-sync-once').disabled||$('train-autosync').disabled)throw Error('Supported native sync disappeared after jobs refresh');
               $('train-notes').value='2026 draft';
@@ -170,6 +199,7 @@ def main():
             browser.wait("return $('train-version').value==='V_1'")
             browser.js("""
               if($('train-delete-dialog').open||!$('train-plan').hidden)throw Error('Stale confirmation or preflight survived switch');
+              if(!$('train-fixed-validation-start').disabled)throw Error('Native validation preview leaked into historical scope');
               if($('train-notes').value==='2026 draft')throw Error('Native draft leaked');
               $('train-notes').value='2025 draft';
               $('benchmark-choice').value='libero';$('benchmark-choice').dispatchEvent(new Event('change'));
@@ -185,7 +215,7 @@ def main():
             browser.wait("return $('train-notes').value==='2025 draft'")
             browser.js("$('benchmark-choice').value='libero';$('benchmark-choice').dispatchEvent(new Event('change'));")
             browser.wait("return $('train-notes').value==='LIBERO draft'")
-            assert {p for p,_ in writes} <= {'/api/episode-notes','/api/human-review'}
+            assert {p for p,_ in writes} <= {'/api/episode-notes','/api/human-review','/api/training/validation-preview','/api/training/validation-start'}
             assert writes[0][1]['episode_key']=='native:env00/json/fixture.json'
             print('PASS: nonblocking review hydration, canonical directory/breadcrumb, no hidden evaluation reads on training, reused detail, shared comparison/review/notes, training controls, 3-benchmark isolation, 5 viewport widths; all writes mocked.')
         finally:

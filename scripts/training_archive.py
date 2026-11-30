@@ -79,7 +79,7 @@ def api(base, action, **query):
 def fingerprint(job):
     # Exclude ETA, process liveness and display fields that change each poll.
     return sha(encoded({k: job.get(k) for k in ('run', 'arm', 'status', 'step', 'max_steps',
-        'source_digest', 'training_complete', 'checkpoint_interval', 'stop_after_step', 'resume')}))[:20]
+        'source_digest', 'training_complete', 'checkpoint_interval', 'stop_after_step', 'resume','validation_revision')}))[:20]
 
 
 def remote_snapshot(device, job):

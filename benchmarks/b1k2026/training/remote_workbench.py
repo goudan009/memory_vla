@@ -45,7 +45,8 @@ class V12RemoteTrainingManager(TrainingManager):
     def manifest(self):
         paths = list((self.root/'src/v1_2_groot_baseline').rglob('*.py'))
         paths += list((self.root/'benchmarks/b1k2026').rglob('*.py'))
-        paths += [self.root/p for p in ['train/run_identity.py','workbench/jobs/training_queue.py']]
+        paths += [self.root/p for p in ['train/run_identity.py','workbench/jobs/training_queue.py',
+            'workbench/jobs/benchmarks.py','workbench/jobs/benchmark_worker.py']]
         for task in (self.root/'Output').glob('test_*/experiment_*/task.md'):
             paths.append(task)
             paths.extend((task.parent/'workflow').glob('plan-v*.json'))
@@ -93,7 +94,7 @@ if (ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not No
         if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=sha:
             raise ValueError('resume source snapshot mismatch')
     root=candidate
-if ACTION=='start':
+if ACTION in ('start','validation_start'):
     manifest=json.loads((live/'web_source_manifest.json').read_text())
     root=live.parent/'b1k2026_snapshots'/manifest['digest']
     if not root.exists():
@@ -147,6 +148,9 @@ except Exception as error:
             return self._remote('start',request)
     def resume(self, request): return self._remote('resume',request)
     def detail(self, request): return self._remote('detail',request)
+    def validation_preview(self, request): return self._remote('validation_preview',request)
+    def validation_start(self, request): return self._remote('validation_start',request)
+    def validation_stop(self, request): return self._remote('validation_stop',request)
     def stop(self, request): return self._remote('stop',request)
     pause = stop
     def cancel(self, request): return self._remote('cancel',request)

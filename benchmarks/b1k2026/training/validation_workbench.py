@@ -1,0 +1,77 @@
+"""N1.7 plans/results adapted to the existing shared Benchmark job lifecycle."""
+import json
+from pathlib import Path
+import shlex
+
+from benchmarks.b1k2026.training.validation import PROTOCOL, SEED
+
+SOURCES = ['benchmarks/b1k2026/training/validation.py',
+    'benchmarks/b1k2026/training/validation_workbench.py',
+    'benchmarks/b1k2026/data/manifest.py','benchmarks/b1k2026/data/audit.py','benchmarks/b1k2026/contracts.py',
+    'workbench/jobs/benchmarks.py','workbench/jobs/benchmark_worker.py']
+
+
+def shared_manager(training):
+    from workbench.jobs.benchmarks import BenchmarkManager
+    manager=BenchmarkManager(training.root)
+    manager.training_adapter=training
+    manager.runs=training.experiment_root/'outputs/benchmarks/web'
+    return manager
+
+
+def prepare(manager, request):
+    from workbench.jobs.benchmarks import local_gpus
+    from benchmarks.b1k2026.data.manifest import digest, verify_manifest
+    allowed={'kind','run','checkpoint','gpu','notes','expected_checkpoint_sha256'}
+    if set(request)-allowed: raise ValueError('不支持的固定验证参数')
+    training=manager.training_adapter
+    job, plan=training._job({'run':request.get('run')})
+    checkpoints=training._checkpoints(job,plan)
+    checkpoint=next((c for c in checkpoints if c['path']==request.get('checkpoint')),None)
+    if checkpoint is None: raise ValueError('请选择该训练已发布的完整 checkpoint')
+    if request.get('expected_checkpoint_sha256') not in (None,checkpoint['sha']):
+        raise ValueError('checkpoint摘要已变化，请重新检查配置')
+    manifest=verify_manifest(plan['request']['data_manifest'])
+    if len(manifest['views']['validation']['episodes']) != 20:
+        raise ValueError('固定验证必须使用原20条预留Episode')
+    gpu=request.get('gpu',0)
+    if type(gpu) is not int or gpu<0: raise ValueError('GPU编号不正确')
+    device=next((g for g in local_gpus() if g['index']==gpu),None)
+    if device is None: raise ValueError('验证GPU不存在')
+    notes=request.get('notes','N1.7固定验证集：20 Episode × 5位置，seed42')
+    if not isinstance(notes,str) or len(notes)>500: raise ValueError('验证备注最多500字')
+    spec=dict(protocol=PROTOCOL,training_run=plan['run_id'],training_output=str(job),checkpoint=checkpoint['path'],
+        checkpoint_sha256=checkpoint['sha'],data_manifest=plan['request']['data_manifest'],
+        data_manifest_sha256=digest(plan['request']['data_manifest']),upstream=str(training.upstream),
+        video_backend=plan['request'].get('video_backend','torchcodec'),seed=SEED)
+    config=dict(kind='n17_validation',benchmark='b1k2026',gpu=gpu,notes=notes,
+        training_run=plan['run_id'],checkpoint=checkpoint['path'],checkpoint_sha256=checkpoint['sha'],
+        step=checkpoint['step'],protocol=PROTOCOL,seed=SEED,episodes=20,anchors_per_episode=5)
+    argv=[str(training.python),'-m','benchmarks.b1k2026.training.validation',
+        '--spec','{run}/validation-spec.json','--output','{run}/validation.json']
+    stages=[dict(name='N1.7固定验证',argv=argv,report='validation.json',
+                 spec_file='validation-spec.json',spec=spec)]
+    return dict(config=config,title='N1.7 · 固定验证 · step'+str(checkpoint['step']),
+        stages=stages,gpu=device,required_free_mb=20000,ready=device['free_mb']>=20000,
+        commands=[shlex.join(argv)],source_files=SOURCES)
+
+
+def records(training, run):
+    manager=shared_manager(training)
+    rows, results, logs = [], [], []
+    # Do not scan legacy benchmark reports or load unrelated model resources.
+    for path in manager.runs.glob('*/plan.json'):
+        plan=json.loads(path.read_text())
+        if plan['config'].get('kind')!='n17_validation' or plan['config'].get('training_run')!=run:
+            continue
+        detail=manager.detail({'run':path.parent.name})
+        row=detail['job']
+        progress=path.parent/'validation.progress.json'
+        if progress.is_file(): row=dict(row,progress=json.loads(progress.read_text()))
+        rows.append(row)
+        for report in detail['reports']:
+            if report['data'].get('passed') is True:
+                results.append(dict(report['data'],job_id=row['id']))
+        logs.append(row['id']+' · '+row['status']+'\n'+detail['log'])
+    return dict(jobs=sorted(rows,key=lambda r:r['created_at'],reverse=True),
+                results=sorted(results,key=lambda r:r['step']),log_tail='\n'.join(logs)[-16000:])

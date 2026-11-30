@@ -135,6 +135,8 @@ def main():
             browser.js("$('train-refresh').click();")
             browser.wait("return !$('train-cancel-top').hidden")
             browser.js("$('train-cancel-top').click();")
+            browser.wait("return $('train-action-dialog').open")
+            browser.js("$('train-action-confirm').click();")
             browser.wait("return $('train-message').textContent.includes('已取消排队')")
             assert writes[-1][0]=='/api/training/cancel'
             browser.js("window.fixtureDetailReady=false;window.trainingDashboard.selectRun({device:'a100',run:'"+train['run']+"',arm:'baseline'}).then(()=>window.fixtureDetailReady=true).catch(e=>window.fixtureDetailError=String(e));")

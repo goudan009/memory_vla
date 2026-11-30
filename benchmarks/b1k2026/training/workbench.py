@@ -479,6 +479,8 @@ class V12TrainingManager:
                     global_decisions=plan.get('batch',{}).get('effective'),
                     checkpoint=plan['request'].get('base_checkpoint')),
                 output=str(marker.parent), gpu_index=plan['request'].get('gpu_index'), gpus=self._gpus(plan['request']), notes=plan['request']['notes'],
+                validation_revision=hashlib.sha256(json.dumps(sorted((p.name,p.stat().st_mtime_ns)
+                    for p in (marker.parent/'validation').glob('*.json'))).encode()).hexdigest(),
                 worker_alive=live, category='formal_training' if plan.get('formal_training') else 'engineering_test',
                 formal_training_number=plan.get('formal_training_number') if plan.get('formal_training') else None,
                 can_stop=live and state['state'] in ('running','starting'),
@@ -751,10 +753,45 @@ class V12TrainingManager:
             lines = dict(line.split(': ',1) for line in text.splitlines() if ': ' in line)
             report_data = dict(text=text,step=int(lines['Optimizer steps']) if lines.get('Optimizer steps','').isdigit() else None,
                                status=lines.get('State','unrecorded'))
+        from benchmarks.b1k2026.training.metrics import sampling_epochs
+        from benchmarks.b1k2026.training.validation_workbench import records
+        manifest_path = job / 'data_manifest.json'
+        manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
+        if not manifest and plan['request'].get('data_manifest') and Path(plan['request']['data_manifest']).is_file():
+            manifest = json.loads(Path(plan['request']['data_manifest']).read_text())
+        sampling = sampling_epochs(metrics,manifest.get('views',{}).get('train',{}).get('rows'))
+        validation = records(self,plan['run_id'])
         return dict(job=state, configuration=plan, metrics=metrics, checkpoints=checkpoints,
+            sampling=sampling,epochs=sampling['epochs'],validation=validation['results'],
+            validation_jobs=validation['jobs'],validation_log_tail=validation['log_tail'],
+            validation_capabilities=dict(available=True,protocol='n17-heldout-five-anchors-v1',
+                seed=42,episodes=20,anchors_per_episode=5,minimum_free_mib=20000),
             analysis_report=report_data,
             log_tail=(job / 'train.log').read_text(errors='replace')[-16000:] if (job / 'train.log').is_file() else '',
             checkpoint_index=index)
+
+    def validation_preview(self, request):
+        from benchmarks.b1k2026.training.validation_workbench import shared_manager
+        return shared_manager(self).prepare(dict(request,kind='n17_validation'))
+
+    def validation_start(self, request):
+        from benchmarks.b1k2026.training.validation_workbench import shared_manager
+        with self.lock, self._dispatch_lock():
+            manager=shared_manager(self)
+            plan=manager.prepare(dict(request,kind='n17_validation'))
+            for row in manager.snapshot()['jobs']:
+                if (row['kind']=='n17_validation' and row['config']['checkpoint']==plan['config']['checkpoint']
+                        and row['status'] in ('starting','running','stopping')):
+                    raise ValueError('该checkpoint已有固定验证作业，请查看现有进度')
+            return manager.start(dict(request,kind='n17_validation'))
+
+    def validation_stop(self, request):
+        from benchmarks.b1k2026.training.validation_workbench import shared_manager, records
+        job,plan=self._job(request)
+        manager=shared_manager(self)
+        if request.get('job_id') not in {r['id'] for r in records(self,plan['run_id'])['jobs']}:
+            raise ValueError('验证作业不属于当前训练')
+        return manager.stop({'run':request['job_id']})
 
     def _checkpoints(self, job, plan):
         """Enumerate published full saves, not incomplete Trainer output or aliases."""
@@ -779,10 +816,14 @@ class V12TrainingManager:
                          'parameter_modules.json','loss_windows_1000.json','training_curves.csv','flow_loss_curves.svg'):
                 if (job / name).is_file():
                     archive.write(job / name,name)
+            from benchmarks.b1k2026.training.validation_workbench import records
+            archive.writestr('validation.json',json.dumps(records(self,plan['run_id']),ensure_ascii=False))
             for checkpoint in self._checkpoints(job,plan):
                 for name in ('checkpoint_manifest.json','b1k2026_training.json'):
                     path=Path(checkpoint['path'])/name
                     if path.is_file():archive.write(path,path.relative_to(job))
+            for path in (job/'validation').glob('*.json'):
+                archive.write(path,path.relative_to(job))
         return plan['run_id']+'-evidence.zip', stream.getvalue()
 
     def stop(self, request):
@@ -1015,6 +1056,9 @@ class V12TrainingManager:
             request=dict(request,permanent=True,reset_scope='b1k2026_training_output',user_authorized=True)
         with self.lock:
             job, plan = self._job(request)
+            from benchmarks.b1k2026.training.validation_workbench import records
+            if any(r['status'] in ('starting','running','stopping') for r in records(self,plan['run_id'])['jobs']):
+                raise ValueError('固定验证仍在使用该训练记录和权重，请先等待或停止验证')
             status = next(r for r in self.snapshot()['jobs'] if r['run'] == plan['run_id'])
             if 'permanent' not in request and 'reset_scope' not in request:
                 if status['worker_alive'] or status['state'] not in ('complete','failed','paused'):
@@ -1138,6 +1182,10 @@ class V12TrainingManager:
             selected = next((row for row in self._checkpoints(job,plan) if row['path'] == raw),None)
             if selected is None:
                 raise ValueError('请选择当前训练已完整保存的 checkpoint')
+            from benchmarks.b1k2026.training.validation_workbench import records
+            if any(r['config']['checkpoint']==raw and r['status'] in ('starting','running','stopping')
+                   for r in records(self,plan['run_id'])['jobs']):
+                raise ValueError('checkpoint仍被固定验证作业使用')
             path = Path(raw)
             if any(p.is_symlink() for p in (path,*path.parents)) or path.resolve().parent.parent != job.resolve():
                 raise ValueError('只能回收本训练的单个实体 checkpoint')

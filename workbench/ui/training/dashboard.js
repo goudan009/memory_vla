@@ -95,6 +95,48 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   const adaptNativeDetail=d=>adapter().detail(d);
   const trainingDrafts=new Map();
   let formDefaults=null,restoreDraft=false,scopeGeneration=0;
+  let validationPreview=null,validationBusy=false,validationRenderScope=null;
+  const validationScope=()=>JSON.stringify([dashboardBenchmark,trainingDevice,chosen?.run]);
+  function invalidateValidation(){validationPreview=null;el('train-fixed-validation-start').disabled=true;el('train-fixed-validation-status').textContent='';}
+  function validationRequest(){return {run:chosen?.run,checkpoint:el('train-fixed-validation-checkpoint').value,gpu:Number(el('train-fixed-validation-gpu').value)};}
+  function renderFixedValidation(){
+    if(validationRenderScope!==validationScope()){invalidateValidation();validationRenderScope=validationScope();}
+    const supported=!!detail?.validation_capabilities?.available;
+    el('train-fixed-validation').hidden=!supported;
+    if(!supported){invalidateValidation();return;}
+    const select=el('train-fixed-validation-checkpoint'),previous=select.value;
+    select.innerHTML=(detail.checkpoints||[]).map(p=>'<option value="'+esc(p.path)+'">step '+esc(p.step)+'</option>').join('');
+    if([...select.options].some(o=>o.value===previous))select.value=previous;
+    const signature=validationScope()+JSON.stringify(validationRequest());
+    if(validationPreview&&validationPreview.signature!==signature)invalidateValidation();
+    el('train-fixed-validation-check').disabled=validationBusy||!select.value;
+    el('train-fixed-validation-start').disabled=validationBusy||!validationPreview;
+    el('train-fixed-validation-jobs').innerHTML=(detail.validation_jobs||[]).map(j=>{
+      const p=j.progress,live=['starting','running','stopping'].includes(j.status);
+      return '<p>'+esc(j.id)+' · step '+esc(j.config?.step)+' · '+esc(({starting:'启动中',running:'验证中',complete:'已完成',failed:'失败',interrupted:'中断',stopped:'已停止'})[j.status]||j.status)+(p?' · '+esc(p.completed)+' / '+esc(p.total)+' 样本':'')+(j.error?' · '+esc(j.error):'')+(live?'<button type="button" data-validation-stop="'+esc(j.id)+'">停止验证</button>':'')+'</p>';
+    }).join('')||'<p class="train-hint">尚未执行固定验证；此处没有数值时不代表验证为零。</p>';
+    el('train-fixed-validation-jobs').querySelectorAll('[data-validation-stop]').forEach(button=>button.onclick=async()=>{
+      const scope=validationScope();button.disabled=true;
+      try{await api('validation-stop',{run:chosen.run,job_id:button.dataset.validationStop});if(scope===validationScope())await loadDetail();}
+      catch(error){if(scope===validationScope())el('train-fixed-validation-status').textContent=error.message;}
+    });
+  }
+  async function runFixedValidation(start){
+    if(validationBusy||!detail?.validation_capabilities?.available||!chosen)return;
+    const scope=validationScope(),request=validationRequest(),signature=scope+JSON.stringify(request);
+    if(start&&validationPreview?.signature!==signature)return;
+    const expected=validationPreview?.sha;
+    validationBusy=true;el('train-fixed-validation-check').disabled=true;el('train-fixed-validation-start').disabled=true;
+    el('train-fixed-validation-status').textContent=start?'正在提交验证…':'正在检查权重、数据和GPU容量…';
+    try{
+      const result=await api(start?'validation-start':'validation-preview',{...request,...(start?{expected_checkpoint_sha256:expected}:{})});
+      if(scope!==validationScope()||JSON.stringify(request)!==JSON.stringify(validationRequest()))return;
+      if(start){invalidateValidation();el('train-fixed-validation-status').textContent='验证作业已提交：'+result.job.id;await loadDetail();}
+      else if(result.ready){validationPreview={signature,sha:result.config.checkpoint_sha256};el('train-fixed-validation-status').textContent='检查通过：20 Episode × 5位置，seed42，GPU '+request.gpu+'；读取 step '+result.config.step+'，不更新权重。';}
+      else{invalidateValidation();el('train-fixed-validation-status').textContent='当前GPU容量不足；请稍后检查或选择容量足够的GPU。';}
+    }catch(error){if(scope===validationScope()){invalidateValidation();el('train-fixed-validation-status').textContent=error.message;}}
+    finally{validationBusy=false;if(scope===validationScope()){el('train-fixed-validation-check').disabled=!el('train-fixed-validation-checkpoint').value;el('train-fixed-validation-start').disabled=!validationPreview;}}
+  }
   const draftKey=()=>dashboardBenchmark+'/'+trainingDevice;
   function formValues(){
     return [...el('train-form').querySelectorAll('input[id],select[id],textarea[id]')]
@@ -116,6 +158,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function resetTrainingScope(){
     scopeGeneration++;
+    invalidateValidation();
     applyFormValues(formDefaults);restoreDraft=true;
     deleteTarget=null;checkpointDeleteTarget=null;checkpointUndo=null;
     for(const id of ['train-delete-dialog','train-checkpoint-delete-dialog','train-checkpoint-detail-dialog'])if(el(id).open)el(id).close();
@@ -1249,11 +1292,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function drawCurve() {
     if (!detail) return;
     const mode = el('train-curve-mode').value, chart = el('train-chart');
-    const points = (mode === 'epochs' ? detail.epochs.filter(e => e.complete).map(e => [e.last,e.loss,e.steps]) :
+    const points = (mode === 'epochs' ? detail.epochs.filter(e => e.complete||detail.curve_metadata?.include_partial_epochs).map(e => [e.last,e.loss,e.steps]) :
       mode === 'steps' ? (detail.loss_series || []) : detail.curve).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
     const weight = Number(el('train-curve-smoothing').value), showRaw = el('train-curve-raw').checked;
     const sourceLabel = {steps:detail.curve_metadata?.steps_label || '逐步 Loss',
-      blocks:detail.curve_metadata?.blocks_label || '50 步加权均值',epochs:'完整 Epoch 加权均值'}[mode];
+      blocks:detail.curve_metadata?.blocks_label || '50 步加权均值',epochs:detail.curve_metadata?.epochs_curve_label||'完整 Epoch 加权均值'}[mode];
     el('train-curve-smoothing-value').textContent = weight.toFixed(2);
     el('train-curve-source-label').textContent = sourceLabel;
     el('train-curve-trend-label').textContent = weight ? 'EMA 平滑趋势' : sourceLabel + ' · 未平滑';
@@ -1479,16 +1522,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const hasEpoch=metadata.has_epochs!==false&&epochs.length>0,hasValidation=validationRows.length>0;
     const mode=el('train-curve-mode'),epochOption=mode.querySelector('option[value="epochs"]'),blockOption=mode.querySelector('option[value="blocks"]');
     epochOption.disabled=!hasEpoch;epochOption.hidden=!hasEpoch;
+    epochOption.textContent=metadata.epochs_label||'完整 Epoch 平均';
     blockOption.disabled=metadata.blocks_label===metadata.steps_label&&!!metadata.steps_label;blockOption.hidden=blockOption.disabled;
     blockOption.textContent=metadata.blocks_label||'每 50 步平均';
     if(mode.selectedOptions[0]?.disabled)mode.value='steps';
     mode.querySelector('option[value="steps"]').textContent=metadata.steps_label||'逐步 Loss';
-    el('train-epoch-details').hidden=!hasEpoch&&!hasValidation;
-    el('train-epoch-count').textContent=[hasEpoch?epochs.length+' 个 Epoch':'',hasValidation?validationRows.length+' 次验证':''].filter(Boolean).join(' · ');
+    el('train-epoch-details').hidden=!hasEpoch&&!hasValidation&&!detail.validation_capabilities?.available;
+    el('train-epoch-count').textContent=[detail.sampling?.progress!=null?fmt(detail.sampling.progress)+' 采样等效 Epoch':hasEpoch?epochs.length+' 个 Epoch':'',hasValidation?validationRows.length+' 次验证':''].filter(Boolean).join(' · ');
     el('train-validation-info').hidden=!hasValidation;
-    el('train-validation-info').textContent=hasValidation?(detail.validation_scope==='internal'?'训练内验证':'独立验证'):'';
-    el('train-epoch-table').innerHTML=(hasEpoch?'<h4>Epoch 统计</h4><table><thead><tr><th>Epoch</th><th>训练步</th><th>平均 Loss</th></tr></thead><tbody>'+epochs.map(e=>'<tr><td>'+esc(e.epoch)+(e.complete?'':'（未完整）')+'</td><td>'+esc(e.first)+'–'+esc(e.last)+'</td><td>'+fmt(e.loss)+'</td></tr>').join('')+'</tbody></table>':'')+
+    el('train-validation-info').textContent=hasValidation?(detail.validation_scope==='internal'?'训练内验证':detail.validation_scope==='fixed_heldout'?'固定预留集验证 · Flow Matching MSE；动作 MAE 来自完整积分预测':'独立验证'):'';
+    el('train-sampling-progress').hidden=!detail.sampling;
+    el('train-sampling-progress').textContent=detail.sampling?detail.sampling.label+'：'+fmt(detail.sampling.progress)+'；分片调度 Epoch：'+(detail.metrics?.at(-1)?.dataset_cursor?.epoch??'未记录')+'。'+detail.sampling.definition:'';
+    renderFixedValidation();
+    el('train-epoch-table').innerHTML=(hasEpoch?'<h4>'+esc(metadata.epochs_label||'Epoch 统计')+'</h4><table><thead><tr><th>Epoch</th><th>训练步</th><th>平均 Loss</th></tr></thead><tbody>'+epochs.map(e=>'<tr><td>'+esc(e.epoch)+(e.complete?'':'（未完整）')+'</td><td>'+esc(e.first)+'–'+esc(e.last)+'</td><td>'+fmt(e.loss)+'</td></tr>').join('')+'</tbody></table>':'')+
       (hasValidation?'<h4>验证记录</h4><table><thead><tr><th>Checkpoint</th><th>验证 Loss</th>'+(detail.validation_scope==='internal'?'':'<th>动作 MAE</th>')+'</tr></thead><tbody>'+validationRows.map(v=>'<tr><td>'+esc(v.step)+'</td><td>'+fmt(v.validation_loss)+'</td>'+(detail.validation_scope==='internal'?'':'<td>'+fmt(v.action_mae?.normal??v.action_mae)+'</td>')+'</tr>').join('')+'</tbody></table>':'');
+    for(const v of validationRows.filter(v=>v.physical_action_error)){
+      el('train-epoch-table').innerHTML+='<details><summary>step '+esc(v.step)+' · '+esc(v.samples)+' 样本 / '+esc(v.episodes)+' Episode · 分组误差</summary><table><thead><tr><th>机构</th><th>Flow MSE</th><th>归一化动作 MAE</th><th>实际动作 MAE（各维原单位）</th></tr></thead><tbody>'+Object.entries(v.physical_action_error).map(([k,p])=>'<tr><td>'+esc(k)+'</td><td>'+fmt(v.flow_loss?.[k])+'</td><td>'+fmt(v.normalized_action_error?.[k]?.mae)+'</td><td>'+fmt(p.mae)+'</td></tr>').join('')+'</tbody></table></details>';
+    }
     const valPoints=recordedDiagnostic('validation');el('train-val-series').hidden=el('train-val-series-note').hidden=!valPoints.length;
     if(valPoints.length)renderDiagnostic('validation','train-val-series','train-val-series-note',true);
     const previous = el('train-saved-checkpoint').value;
@@ -1803,6 +1853,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-curve-smoothing').oninput = drawCurve;
     el('train-curve-raw').onchange = drawCurve;
     el('train-saved-checkpoint').onchange = updateCheckpointPath;
+    el('train-fixed-validation-checkpoint').onchange=invalidateValidation;
+    el('train-fixed-validation-gpu').oninput=invalidateValidation;
+    el('train-fixed-validation-check').onclick=()=>void runFixedValidation(false);
+    el('train-fixed-validation-start').onclick=()=>void runFixedValidation(true);
     el('train-refresh').onclick = async () => { try { await loadOptions(); await refresh(); } catch(error) { reportError(error); } };
     el('train-autosync').onchange = () => void synchronize({enabled:el('train-autosync').checked});
     el('train-sync-once').onclick = () => void synchronize({once:true});

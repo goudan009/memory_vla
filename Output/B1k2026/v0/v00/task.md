@@ -1,5 +1,9 @@
 # B1K2026 / V0 / V00
 
+## Epoch and fixed-validation parity (2026-11-30, plan v032)
+
+User requests the Epoch and validation functionality available in the historical2025 Workbench. Implement in the existing shared UI/API and Benchmark worker; keep train004 running from its immutable snapshot. Display truthful with-replacement sample-equivalent Epoch and actual shard schedule Epoch; do not reinterpret Trainer budget fractions as data passes. Fixed held-out validation follows the historical native five evenly spaced valid anchors per each of the20reserved episodes,seed42,unchanged training statistics, per-sample fixed noise and flow times. Record flow loss and normalized/native-inverted physical action errors by group. Preview/start from existing exact checkpoints without optimizing or modifying training data flow. Preserve all v030 evaluation obligations. Publish and accept actual results separately from CPU/browser checks,using the user's existing backend publication authorization.
+
 ## Authorized data-loading repair (2026-11-30, plan v031)
 
 User authorizes pausing train004 to remove synchronous shard-preparation stalls. Preserve its exact scientific recipe, model/optimizer/scheduler/RNG/data cursor and6000-step total budget. Pause through Workbench at a complete optimizer boundary; implement bounded independent-process CPU prefetch with unchanged per-shard seeds and consumed cursor. Verify sample tensor equivalence, training RNG isolation, cross-shard/epoch recovery and process cleanup before source-bound Workbench engineering resume of the same run. Do not restart from generic weights or overwrite original snapshots. Existing v030 validation/closed-loop obligations remain pending and unchanged.
