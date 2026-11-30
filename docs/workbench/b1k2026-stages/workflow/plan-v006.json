@@ -1,0 +1,16 @@
+{
+  "version": "v006",
+  "created_at": "2026-11-30",
+  "goal": "按16-official-reuse执行官方Raw摘要核对、回放、原生快照和开门验证",
+  "reason": "用户明确终止15号自研状态迁移，采用1dd7c25提供的官方入口；保留历史作业证据，不修改训练或认证能力",
+  "budget": {"training_steps": 0, "episode": 8180, "max_actions": 1209, "official_modes": ["official_visual_replay", "official_state_capture", "official_snapshot_smoke"]},
+  "mainline": ["source", "tests", "visual", "capture", "smoke", "report"],
+  "nodes": [
+    {"id": "source", "title": "官方单文件摘要核对", "after": [], "parallel": ["tests"], "acceptance": "HF固定revision/LFS大小SHA与本地逐文件比较；相同则复用，否则仅现有资源管理器下载单个文件"},
+    {"id": "tests", "title": "新增及阶段回归", "after": [], "parallel": ["source"], "acceptance": "执行任务书两条unittest命令及相关pytest，记录实际跳过/失败"},
+    {"id": "visual", "title": "官方视觉回放", "after": ["source", "tests"], "parallel": [], "acceptance": "原BenchmarkManager prepare/start；官方固定环境回放至1209；保存frame0/780/1209图像、真值、源码和异常；失败不绕回自研迁移"},
+    {"id": "capture", "title": "官方原生候选快照", "after": ["visual"], "parallel": [], "acceptance": "仅visual通过后，同身份官方1000Hz动态回放保存候选、绑定、pose和真值，restore_verified=false"},
+    {"id": "smoke", "title": "正常30Hz开门验证", "after": ["capture"], "parallel": [], "acceptance": "仅capture通过后独立job恢复候选，核对pose和前置条件，原动作余段真实开门；不认证、不发布bundle"},
+    {"id": "report", "title": "证据与阻塞交付", "after": ["smoke"], "parallel": [], "acceptance": "按实际完成或阻塞保存日志、图像和物理状态，更新progress，锁内提交推送main；保留其他实验"}
+  ]
+}
