@@ -145,8 +145,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-device-hint').hidden=next!=='b1k2026';
     el('train-device-hint').textContent='读取训练能力…';
     el('train-verification').hidden=true;
-    el('train-job-category').hidden=next==='b1k2026';
-    if(next==='b1k2026')el('train-job-category').value='research';
     el('train-new').disabled=next==='b1k2026';
     el('train-new').title=next==='b1k2026'?'等待当前设备能力查询':'';
     el('train-sync-once').disabled=el('train-autosync').disabled=next!=='b1k';
@@ -161,11 +159,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   const queueStates=new Set(['queued','waiting_for_gpus','waiting_for_four_runs']);
   const deviceName=d=>d==='local'?'4090':d==='a100'?'A100':'RTX 6000 Ada';
   let setupStep = 0, checkedTrainingKey=null,returnTrainingTarget=null;
-  const setupLabels = ['实验与模型','数据任务','GPU 与验证','参数与启动'];
+  const setupLabels = ['实验与模型','训练数据','计算资源','训练参数'];
   let deleteTarget = null;
   let checkpointDeleteTarget = null, checkpointUndo = null;
   let logSource = 'training';
-  const detailTabs = ['curve','controls','info','logs'];
+  const detailTabs = ['curve','info','controls','logs'];
   const deviceLabel = () => deviceName(trainingDevice);
   const versionOpen = new Map(), taskOpen = new Map();
   const jobVersion = job => job?.model_version || job?.version || (job?.name || job?.run || '').match(/^(V_\d+(?:_\d+)*)(?:_|$)/)?.[1] || '未标版本';
@@ -178,8 +176,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function selectView(next) {
     view = next;
     el('train-overview').hidden = next !== 'overview';
-    el('train-overview-tab').setAttribute('aria-pressed',String(next==='overview'));
     el('train-config').hidden = next !== 'new';
+    el('train-wizard-subtitle').textContent=(is2026()?'B1K-2026 · GR00T N1.7':isLibero()?'LIBERO · GR00T N1.6':'B1K-2025 · GR00T N1.6');
+    el('train-base-model-label').value=is2026()?'GR00T N1.7':'GR00T N1.6';
     (next==='new'?el('train-config-device-slot'):el('train-history-device-slot')).append(el('train-device-tools'));
     el('train-monitor').hidden = next !== 'detail';
     el('train-new').setAttribute('aria-pressed', String(next === 'new'));
@@ -466,6 +465,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-step-summary-3').textContent = budget + ' · ' + (el('train-enqueue').checked ? '排队启动' : '立即启动');
     const batch = nativeMode() ? gpus.length * Number(el('train-microbatch').value) * Number(el('train-native-accum').value) : Number(el('train-windows').value) * 32;
     const rows = [
+      ['版本',display().version(el('train-version').value)],
+      ['模型',is2026()?'GR00T N1.7':'GR00T N1.6'],
       ['实验身份',el('train-step-summary-0').textContent],
       ['方法与微调',method + ' · ' + (el('train-fine-tuning').selectedOptions?.[0]?.textContent || el('train-fine-tuning').value)],
       ['初始权重',el('train-checkpoint').value.split('/').filter(Boolean).at(-1)||'尚未选择',el('train-checkpoint').value],
@@ -473,6 +474,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       ['运行资源',deviceLabel() + ' · ' + (gpus.length ? '训练 GPU '+gpus.join('、') : '未选训练 GPU') +
         (n17Mode()?' · '+n17Validation():nativeMode()?' · 原生内部验证20条':el('train-validation-enabled').checked ? ' · 验证 GPU '+el('train-validation-gpu').value+' / '+el('train-validation-percent').value+'%' : ' · 不启用验证')],
       [isLibero()?'每组有序帧数':nativeMode()?'有效 Batch':'决策 / 步上限',isLibero()?el('train-benchmark-group').value:gpus.length&&batch>0?String(batch):'待配置'],
+      ['学习率',el('train-lr').value||'待配置'],
       ['预算与启动',el('train-step-summary-3').textContent]
     ];
     el('train-review').innerHTML = rows.map(([label,value,full])=>'<div><dt>'+esc(label)+'</dt><dd'+(full?' title="'+esc(full)+'"':'')+'>'+esc(value)+'</dd></div>').join('');
@@ -494,9 +496,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     });
     el('train-previous').hidden = setupStep === 0;
     el('train-next').hidden = setupStep === 3;
-    el('train-next').textContent = '下一步：' + (setupLabels[setupStep+1] || '');
+    el('train-next').textContent = '下一步 →';
+    updateWizardGate();
     el('train-check').hidden = el('train-submit').hidden = setupStep !== 3;
     if (focus) el('train-setup-'+setupStep).querySelector('.train-step-intro').focus();
+  }
+  function updateWizardGate(){
+    el('train-submit').disabled=busy||!checkedTrainingKey;
+    el('train-wizard-check-state').textContent=checkedTrainingKey?'配置检查通过':'第 '+(setupStep+1)+' / 4 步';
   }
   function validateSetup(step = null) {
     const panels = [...el('train-form').querySelectorAll('[data-train-setup-panel]')];
@@ -514,7 +521,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if (index === 1 && (!selectedDatasets().length || selectedDatasets().some(d=>!d.ready))) {
         showSetupStep(1);
         message(selectedDatasets().length ? '所选任务还有缺失数据，请先准备完成。' : '请至少选择一个训练任务。', true);
-        el(selectedDatasets().length ? 'train-prepare-data' : 'train-task-search').focus();
+        el(selectedDatasets().length ? 'train-prepare-data' : 'train-task-list').focus();
         return false;
       }
       if (index === 2 && !selectedGPUs().length) {
@@ -527,17 +534,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function renderTaskChoices() {
     const list = el('train-task-list'), scroll = list.scrollTop;
-    const search = el('train-task-search').value.trim().toLowerCase(), readyOnly = el('train-task-ready').checked;
     const selected = new Set(selectedDatasets().map(d => d.task));
-    const visible = (options?.datasets || []).map((data,index) => ({data,index})).filter(({data}) =>
-      (!readyOnly || data.ready) && (!search || ('task' + data.task + ' ' + data.task + ' ' + data.task_name).toLowerCase().includes(search.replace(/^task\s+/, 'task'))));
+    const visible = (options?.datasets || []).map((data,index) => ({data,index}));
     list.innerHTML = visible.map(({data,index}) => '<label class="train-task-choice"><input type="checkbox" data-task-index="' + index + '"' +
       (selected.has(data.task) ? ' checked' : '') + (n17Mode()?' disabled':'') + '><span><strong>Task ' + esc(data.task) + '</strong><span class="train-task-name" title="' +
       esc(data.task_name || '') + '">' + esc((data.task_name || '').replaceAll('_',' ')) + '</span></span><small class="train-data-badge' +
       (data.ready ? ' ready' : '') + '">' + esc(data.ready ? deviceLabel()+' 就绪' : data.preparation?.status ? stateName(data.preparation.status) : data.can_prepare ? '待准备' : '数据未齐') + '</small></label>').join('') || '<div class="empty">没有符合条件的任务</div>';
     list.querySelectorAll('[data-task-index]').forEach(input => input.onchange = () => {
       el('train-dataset').options[Number(input.dataset.taskIndex)].selected = input.checked;
-      datasetHint();
+      invalidatePlan();datasetHint();
     });
     list.scrollTop = scroll;
   }
@@ -549,6 +554,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function invalidatePlan() {
     checkedTrainingKey=null;
+    updateWizardGate();
     el('train-plan').hidden = true;
     el('train-plan-details').hidden = true;
     el('train-preview-result').hidden = true;
@@ -568,6 +574,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-detail-gpu').textContent = '正在读取 '+deviceLabel()+' 记录…';
     el('train-detail-status').textContent = '';
     el('train-detail-loading').hidden = false;
+    el('train-more-actions').open=false;
     el('train-monitor-body').hidden = true;
     el('train-header-actions').hidden = true;
   }
@@ -636,6 +643,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-verification').hidden=!verified;
       el('train-verification').textContent=verified?'当前配方已通过参数更新、保存及严格恢复检测。临时检测权重不计入正式训练。':'';
       el('train-device-hint').hidden=false;el('train-device-hint').textContent=options.reason||'按真实能力查询';
+      el('train-resource-capability').textContent=options.reason||'';
       const ready=trainingDevice==='a100'&&!!options.request_template;
       el('train-new').disabled=!ready&&trainingDevice==='a100';el('train-new').title=ready?'N1.7 · 已登记 GPU 配方':trainingDevice==='a100'?'当前无可启动的 N1.7 配方':'新训练将使用 A100；本设备只查看历史记录';
       if(!ready){restoreTrainingDraft();return;}
@@ -840,7 +848,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         message('配置检查通过，可确认下方结果后启动。');
       }
     } catch (error) { reportError(error); }
-    finally { busy = false; el('train-submit').disabled = el('train-check').disabled = false; }
+    finally { busy = false; el('train-check').disabled = false; updateWizardGate(); }
   }
   function jobParameterTags(job){
     const p=job.parameter_summary||{};
@@ -857,9 +865,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const errors=jobDevices.filter(d=>jobSnapshots.get(d)?.error).map(d=>deviceName(d)+' 不可查');
     el('train-sidebar-status').hidden=!errors.length;
     el('train-sidebar-status').textContent=errors.join(' · ');
-    el('train-active-count').textContent=String(all.filter(({job})=>liveStates.has(job.status)).length);
-    el('train-overview-counts').innerHTML='';
-    el('train-overview-status').textContent='';
     el('train-overview-list').innerHTML='<p class="empty">'+(errors.length?'部分设备不可查；请选择可用训练记录。':all.length?'请选择左侧训练记录。':'暂无训练记录，可点击「新建训练」。')+'</p>';
   }
   function shortTrainingTitle(job){
@@ -913,7 +918,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-resume-open').title = resume?.reason || '恢复最新完整断点，继续当前训练记录';
     el('train-warm-start').hidden=jobVersion(job)!=='V_2_1'||detail?.config?.recipe!=='native_random_v2'||detail?.config?.preflight_only===true;
     el('train-warm-start').disabled=jobActionBusy||!el('train-saved-checkpoint').value||!['complete','completed','stopped','paused','failed'].includes(job?.status);
-    el('train-copy-config').hidden=detail?.config?.recipe!=='native_random_v2';
+    el('train-copy-config').hidden=false;
+    el('train-copy-config').disabled=detail?.config?.recipe!=='native_random_v2';
+    el('train-copy-config').title=el('train-copy-config').disabled?'当前训练配方尚未提供安全的复制配置功能':'复制配置并新建训练';
     el('train-formal-from-preflight').hidden=!(detail?.config?.recipe==='native_random_v2'&&detail.config.custom_config&&detail.config.preflight_only&&detail.preflight?.passed&&job?.status==='completed');
     el('train-download-report').disabled=!detail?.analysis_report?.text;
     el('train-download-evidence').disabled=is2026()?!job:!detail?.analysis_report?.text;
@@ -994,12 +1001,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       message(error.message,true);
     } finally { jobActionBusy = false; updateJobActions(); }
   }
+  function confirmTrainingAction(title,description,confirmLabel='确认'){
+    const dialog=el('train-action-dialog');
+    if(dialog.open)return Promise.resolve(false);
+    el('train-action-title').textContent=title;el('train-action-text').textContent=description;el('train-action-confirm').textContent=confirmLabel;
+    return new Promise(resolve=>{
+      dialog.returnValue='cancel';
+      const finish=()=>{dialog.removeEventListener('close',finish);resolve(dialog.returnValue==='confirm');};
+      dialog.addEventListener('close',finish);
+      el('train-action-cancel').onclick=()=>dialog.close('cancel');el('train-action-confirm').onclick=()=>dialog.close('confirm');
+      dialog.showModal();
+    });
+  }
   async function requestTrainingStop(nextCheckpoint) {
     const job = currentJob();
     if (!job?.can_stop || jobActionBusy) return;
     const requested = {...chosen};
     const boundary=job.stop_boundary==='optimizer'?'下一次参数更新后保存完整断点并暂停':'下一个计划保存点停止，已排队验证继续完成';
-    if (nextCheckpoint && !window.confirm('保存权重后停止这次训练？\n' + (job.name || job.run) + '\n将于'+boundary+'。')) return;
+    const scope=trainingDevice;
+    if (nextCheckpoint && !await confirmTrainingAction('保存后停止',(job.name || job.run) + '\n'+deviceLabel()+' · 将于'+boundary+'。','确认停止')) return;
+    if(scope!==trainingDevice||currentJob()?.run!==requested.run||currentJob()?.arm!==requested.arm||!currentJob()?.can_stop||jobActionBusy)return;
     jobActionBusy = true; updateJobActions();
     try {
       const result = await api('stop',{...requested,...(nextCheckpoint ? {next_checkpoint:true} : {step:Number(el('train-stop-step').value)})});
@@ -1177,7 +1198,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         '<text x="76" y="' + (yy+4) + '" text-anchor="end" font-size="12" fill="#667">' + value.toPrecision(4) + '</text>' +
         '<text x="' + xx + '" y="274" text-anchor="middle" font-size="12" fill="#667">' + Math.round(maxX*i/4) + '</text>';
     }
-    const color = chosen.arm === 'baseline' ? '#285fc6' : '#c57626';
+    const color = chosen.arm === 'baseline' ? '#6386b5' : '#9674a6';
     el('train-curve-legend').style.setProperty('--curve-color', color);
     const line = (values, raw) => '<polyline data-loss-series="' + (raw ? 'raw' : 'trend') + '" fill="none" stroke="' + color +
       '" stroke-opacity="' + (raw ? '.22' : '1') + '" stroke-width="' + (raw ? '1' : '2') +
@@ -1427,7 +1448,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-checkpoint-detail-meta').textContent=['训练步数：'+(p.step??'未记录'),'权重路径：'+p.path,'SHA256：'+(p.sha||'未记录'),'任务：'+(Array.isArray(p.tasks)?p.tasks.join(', '):'未记录'),'语言模式：'+(p.language_mode||'未记录')].join('\n');
       el('train-checkpoint-detail-dialog').showModal();
     });
-    el('train-checkpoint-table').querySelectorAll('[data-ck-eval]').forEach(b=>b.onclick=()=>{select(Number(b.dataset.ckEval));el('train-use-checkpoint').click();});
+    el('train-checkpoint-table').querySelectorAll('[data-ck-eval]').forEach(b=>b.onclick=async()=>{
+      const i=Number(b.dataset.ckEval),point=points[i],target=chosen,device=trainingDevice;select(i);
+      if(await confirmTrainingAction('交接推理评估',currentJob()?.run+' · checkpoint-'+point.step+'\n'+deviceLabel()+'\n进入推理评估配置，不直接启动评估。','进入评估配置')&&chosen===target&&device===trainingDevice&&detail?.checkpoints?.some(p=>p.path===point.path&&checkpointEvaluable(p))){el('train-saved-checkpoint').value=point.path;updateCheckpointPath();el('train-use-checkpoint').click();}
+    });
   }
   window.addEventListener('checkpoint-notes-updated',()=>{
     if (!mounted) return;
@@ -1490,7 +1514,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function bind() {
     el('train-form').querySelectorAll('[data-train-setup-step]').forEach(button => {
-      button.onclick = () => showSetupStep(Number(button.dataset.trainSetupStep), true);
+      button.onclick = () => {const next=Number(button.dataset.trainSetupStep);if(next>setupStep){for(let i=0;i<next;i++)if(!validateSetup(i))return;}showSetupStep(next,true);};
     });
     el('train-previous').onclick = () => showSetupStep(setupStep-1, true);
     el('train-next').onclick = () => { if (validateSetup(setupStep)) { message(''); showSetupStep(setupStep+1, true); } };
@@ -1524,7 +1548,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         renderTaskChoices();datasetHint();message('所选缺失数据已提交后台准备，完成后自动更新。');
       } catch(error) { reportError(error); }
     };
-    el('train-overview-tab').onclick=()=>{selectView('overview');void refresh();};
     el('train-new').onclick = async () => {
       if(busy||jobActionBusy||switchingDevice)return;
       if(view==='detail'&&chosen)returnTrainingTarget={device:trainingDevice,run:chosen.run,arm:chosen.arm};
@@ -1539,18 +1562,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(chosen&&currentJob()){showDetailLoading();selectView('detail');selectDetailTab('curve');void loadDetail().catch(reportError);}else{selectView('overview');void refresh();}
     };
     el('train-checkpoint-detail-close').onclick=()=>el('train-checkpoint-detail-dialog').close();
-    el('train-records-toggle').onclick = event => {
-      const toggle = event.currentTarget;
-      const expanded = toggle.getAttribute('aria-expanded') !== 'true';
-      toggle.setAttribute('aria-expanded', String(expanded));
-      toggle.textContent = expanded ? '收起记录' : '展开记录';
-    };
-    el('train-job-search').oninput = renderJobs;
-    el('train-job-filter').onchange = renderJobs;
-    el('train-job-owner').onchange=renderJobs;
-    el('train-job-category').onchange=renderJobs;
-    el('train-task-search').oninput = renderTaskChoices;
-    el('train-task-ready').onchange = renderTaskChoices;
+    el('train-more-checkpoints').onclick=()=>{el('train-more-actions').open=false;selectDetailTab('controls');};
+    el('train-more-identity').onclick=()=>{el('train-more-actions').open=false;const job=currentJob();if(job)void confirmTrainingAction('运行身份',[job.run,dashboardBenchmark,deviceLabel(),job.arm,job.output||'未记录输出路径'].join('\n'),'关闭');};
     el('train-checkpoint-choice').onchange = () => { updateCheckpointChoice(); invalidatePlan(); updateRecommendation(); };
     el('train-auto-recommend').onchange = () => { invalidatePlan(); updateRecommendation(); };
     el('train-version').onchange=()=>{updateNativeMode();datasetHint();invalidatePlan();};
@@ -1670,7 +1683,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         feedback.textContent = '无法访问剪贴板，可选中文字手动复制';
       }
     };
-    el('train-form').onsubmit = event => { event.preventDefault(); void submit(true); };
+    el('train-form').onsubmit = async event => {
+      event.preventDefault();if(busy||!checkedTrainingKey||setupStep!==3)return;
+      const key=checkedTrainingKey;
+      if(await confirmTrainingAction('启动训练','确认提交当前已检查配置？')&&key===checkedTrainingKey)void submit(true);
+    };
     el('train-check').onclick = () => void submit(false);
     el('train-form').oninput = event => {
       invalidatePlan();
@@ -1718,9 +1735,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-checkpoint-delete-dialog').onclose = () => { checkpointDeleteTarget = null; };
     el('train-checkpoint-delete-dialog').oncancel = event => { if (jobActionBusy) event.preventDefault(); };
     el('train-checkpoint-undo').onclick = () => void undoCheckpointDelete();
-    el('train-cancel-top').onclick = () => {
-      if (window.confirm('取消本组排队？\n' + (currentJob()?.queue?.affected_runs || []).join('\n')))
-        el('train-cancel').click();
+    el('train-cancel-top').onclick = async () => {
+      const target=chosen,device=trainingDevice,job=currentJob();if(!job?.can_cancel)return;
+      if(await confirmTrainingAction('取消排队',job.run+'\n'+deviceLabel()+'\n'+(job.queue?.affected_runs||[]).join('\n'),'确认取消排队')&&chosen===target&&device===trainingDevice&&currentJob()?.can_cancel)el('train-cancel').click();
     };
     el('train-cancel').onclick = async () => {
       if (!chosen || !currentJob()?.can_cancel) return;
