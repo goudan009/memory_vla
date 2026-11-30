@@ -742,6 +742,20 @@
     @media(max-width:1150px){#page-launch .launch-workspace,body.workbench-embedded #page-launch .launch-workspace{grid-template-columns:280px minmax(0,1fr)}#page-launch .launch-content{padding:16px}}
     @media(max-width:760px){#page-launch .launch-workspace,body.workbench-embedded #page-launch .launch-workspace{display:block!important}#page-launch .launch-sidebar{border-right:0!important;border-bottom:1px solid #e1e6ee!important}#page-launch #launch-tree{max-height:310px}#page-launch .launch-content{padding:10px}#page-launch #launch-unified-detail .detail-heading,#page-launch #launch-unified-detail .detail-tabs,#page-launch .launch-detail-body{padding-inline:14px}}
     @media(max-width:540px){#page-launch .launch-config-facts,#page-launch #launch-create .launch-fields{grid-template-columns:minmax(0,1fr)}#page-launch .launch-chain-line{flex-wrap:wrap}}
+    #page-launch .launch-chain{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr);align-items:stretch;gap:8px}
+    #page-launch .launch-chain-module{padding:14px;border:1px solid #e1e6ee;border-radius:7px;background:#f7f9fc;min-width:0}
+    #page-launch .launch-chain-line{padding:0;border:0;background:transparent;align-items:flex-start}
+    #page-launch .launch-chain-line>div>strong{font-size:17px;line-height:1.4}
+    #page-launch .launch-chain-line button{font-size:11px;padding:4px 7px}
+    #page-launch .launch-chain-arrow{align-self:center;text-align:center;padding:0}
+    #page-launch .launch-chain-progress{height:4px;margin-top:9px;background:#e4e9f0;border-radius:5px;overflow:hidden}
+    #page-launch .launch-chain-progress span{display:block;height:100%;background:#7999c2}
+    #page-launch .launch-list-section-wrap+.launch-list-section-wrap{margin-top:14px;padding-top:4px;border-top:1px solid #edf0f4}
+    #page-launch .launch-version-group.level-0>summary{font-size:13px;min-height:38px}
+    #page-launch .launch-version-group.level-1>summary,#page-launch .launch-version-group.level-2>summary{font-size:12px}
+    #page-launch .launch-record.run-card .run-card-top strong{font-size:13px}
+    #page-launch .launch-record[data-launch-key^="service:"]:not(.selected){background:#f7f9fc}
+    @media(max-width:980px){#page-launch .launch-chain{grid-template-columns:minmax(0,1fr)}#page-launch .launch-chain-arrow{transform:rotate(90deg);height:24px}}
 </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
 </head>
@@ -1534,7 +1548,9 @@
     if(!launchEvalEndpoints(j).includes(serviceKey(service.host,service.port)))return false;
     const p=j.policy_identity||j.configuration?.policy_identity||{};
     const recorded=j.checkpoint_sha256||p.checkpoint_sha256;
-    const path=typeof p.checkpoint==='string'?p.checkpoint:typeof j.checkpoint==='string'?j.checkpoint:null;
+    const path=typeof p.checkpoint==='string'?p.checkpoint:p.checkpoint?.path||(typeof j.checkpoint==='string'?j.checkpoint:j.checkpoint?.path)||null;
+    if(p.pid!=null&&service.pid!=null&&Number(p.pid)!==Number(service.pid))return false;
+    if(p.start_ticks!=null&&service.start_ticks!=null&&String(p.start_ticks)!==String(service.start_ticks))return false;
     if(recorded&&service.checkpoint_sha256)return recorded===service.checkpoint_sha256;
     if(path&&service.checkpoint)return path===service.checkpoint;
     // A bare endpoint cannot prove a historical service identity (ports can be reused).
@@ -1555,7 +1571,8 @@
     const normalize=v=>d.version(v);
     const raw=record.policy_identity||record.configuration?.policy_identity||record;
     const actual=raw.training_identity||record.serve_spec?.training_identity||{};
-    const path=String(raw.checkpoint||record.checkpoint||actual.checkpoint||'');
+    const cp=raw.checkpoint||record.checkpoint||actual.checkpoint;
+    const path=typeof cp==='string'?cp:cp?.path||'';
     const tail=path.split('/').filter(Boolean).at(-1);
     const stepLabel=step?'Step '+String(Number(step.replace(/^step_/,'')).toString()):tail||'权重未登记';
     const trainLabel=train?'训练'+String(Number(train.replace(/^train_/,''))).padStart(2,'0'):get('official')?'官方权重':'未关联训练';
@@ -1593,7 +1610,7 @@
     function rowHTML(r){
       const j=r.j,p=launchRecordProgress(j),active=r.section==='active'&&r.kind==='eval';
       const percent=p.n!=null&&p.total?Math.max(0,Math.min(100,p.n/p.total*100)):null;
-      const subtitle=r.kind==='service'?(j.state==='ready'?'可用于评估':'端口 '+(j.port??'—')):[j.task_id!=null?'Task '+String(j.task_id).replace(/^Task\s*/i,''):'',launchDeviceLabel(j.device),p.total!=null?(p.n??'—')+' / '+p.total+' 回合':''].filter(Boolean).join(' · ');
+      const subtitle=r.kind==='service'?([linkedEvaluations(j.host,j.port).length+' 个运行评估',j.state==='ready'?'可用于评估':'端口 '+(j.port??'—')].join(' · ')):[j.task_id!=null?'Task '+String(j.task_id).replace(/^Task\s*/i,''):'',launchDeviceLabel(j.device),p.total!=null?(p.n??'—')+' / '+p.total+' 回合':''].filter(Boolean).join(' · ');
       return '<button type="button" class="launch-record run-card'+(r.key===launchSelectedKey?' selected':'')+'" data-launch-key="'+esc(r.key)+'" aria-pressed="'+(r.key===launchSelectedKey)+'" title="'+esc(r.path.label)+'"><div class="run-card-top"><strong>'+esc(r.path.label)+'</strong>'+statusBadge(j.state)+'</div><div class="subtle">'+esc(subtitle)+'</div>'+(active&&percent!=null?'<div class="progress-track"><span style="width:'+percent+'%"></span></div>':'')+'</button>';
     }
     function groups(items,level,parents){
@@ -1602,7 +1619,8 @@
       for(const item of items){const title=key==='batch'?item.path.train+' · '+item.path.step:item.path[key];if(!map.has(title))map.set(title,[]);map.get(title).push(item);}
       return [...map].sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})).map(([title,children])=>{
         const id=JSON.stringify([...parents,title]),open=launchTreeOpen.get(id)??(parents[0]!=='history'||children.some(r=>r.key===launchSelectedKey));
-        return '<details class="launch-version-group level-'+level+'" data-launch-group="'+esc(id)+'"'+(open?' open':'')+'><summary><span>'+esc(title)+'</span><small>'+children.length+'</small></summary><div class="launch-version-runs">'+groups(children,level+1,[...parents,title])+'</div></details>';
+        const displayTitle=level===0&&!title.startsWith('未登记')?'代码版本 '+title:level===1&&!title.startsWith('未登记')?'训练版本 '+title:title;
+        return '<details class="launch-version-group level-'+level+'" data-launch-group="'+esc(id)+'"'+(open?' open':'')+'><summary><span title="'+esc(displayTitle)+'">'+esc(displayTitle)+'</span><small>'+children.length+'</small></summary><div class="launch-version-runs">'+groups(children,level+1,[...parents,title])+'</div></details>';
       }).join('');
     }
     const html=[['active','正在运行'],['queue','排队中'],['history','历史记录']].map(([key,title])=>{
@@ -1625,8 +1643,9 @@
     const cell=(k,v)=>'<div><span>'+esc(k)+'</span><strong>'+esc(v??'—')+'</strong></div>';
     const policyBlock=policies.length?policies.map(r=>{const q=r.j;return '<div class="launch-chain-line"><div><strong>'+esc(launchDeviceLabel(q._device||q.device)+' · GPU '+(q.gpu_index??'—'))+'</strong><small>'+esc(q.host+':'+q.port)+'</small></div>'+statusBadge(q.state)+(isService?'':'<button type="button" data-linked-key="'+esc(r.key)+'">详情</button>')+'</div>';}).join(''):'<p class="subtle">未匹配到可确认身份的推理服务'+(evalEndpoint(j)?' · '+esc(evalEndpoint(j)):'')+'</p>';
     const progress=p.total!=null?(p.n??'—')+' / '+p.total+' 回合':'回合数未记录';
+    const progressBar=p.total&&p.n!=null?'<div class="launch-chain-progress"><span style="width:'+Math.max(0,Math.min(100,100*p.n/p.total))+'%"></span></div>':'';
     const envs=Object.values(j.per_gpu||{}).flatMap(g=>Object.values(g.environments||{}));
-    const evalBlock=isService?(linked.map(r=>{const e=launchRecordProgress(r.j);return '<button type="button" class="launch-linked-record" data-linked-key="'+esc(r.key)+'"><strong>'+esc(r.path.label)+'</strong><span class="subtle">'+esc(e.total!=null?(e.n??'—')+' / '+e.total+' 回合':launchDeviceLabel(r.j.device))+'</span>'+statusBadge(r.j.state)+'</button>';}).join('')||'<p class="subtle">暂无已确认关联的评估</p>'):'<div class="launch-chain-line"><div><strong>'+esc(progress)+'</strong><small>'+esc(launchDeviceLabel(j.device)+' · GPU '+(j.gpus||[]).join('、'))+'</small></div>'+statusBadge(j.state)+'</div>'+(envs.length?'<details data-detail-fold="envs"><summary>环境详情 · '+envs.length+' 个</summary><table><thead><tr><th>环境</th><th>状态</th><th>动作步</th></tr></thead><tbody>'+envs.map(e=>'<tr><td>'+esc('GPU '+e.gpu_index+' / env '+e.env_idx)+'</td><td>'+esc(e.status||'未记录')+'</td><td>'+esc(e.action_steps??'—')+'</td></tr>').join('')+'</tbody></table></details>':'');
+    const evalBlock=isService?(linked.map(r=>{const e=launchRecordProgress(r.j);return '<button type="button" class="launch-linked-record" data-linked-key="'+esc(r.key)+'"><strong>'+esc(r.path.label)+'</strong><span class="subtle">'+esc(e.total!=null?(e.n??'—')+' / '+e.total+' 回合':launchDeviceLabel(r.j.device))+'</span>'+statusBadge(r.j.state)+'</button>';}).join('')||'<p class="subtle">暂无已确认关联的评估</p>'):'<div class="launch-chain-line"><div><strong>'+esc(progress)+'</strong><small>'+esc(launchDeviceLabel(j.device)+' · GPU '+(j.gpus||[]).join('、'))+'</small>'+progressBar+'</div>'+statusBadge(j.state)+'</div>'+(envs.length?'<details data-detail-fold="envs"><summary>环境详情 · '+envs.length+' 个</summary><table><thead><tr><th>环境</th><th>状态</th><th>动作步</th></tr></thead><tbody>'+envs.map(e=>'<tr><td>'+esc('GPU '+e.gpu_index+' / env '+e.env_idx)+'</td><td>'+esc(e.status||'未记录')+'</td><td>'+esc(e.action_steps??'—')+'</td></tr>').join('')+'</tbody></table></details>':'');
     let actions='';
     if(isService){if(j.state==='ready')actions+=btn('use','用于评估');if(['ready','loading','stopping'].includes(j.state))actions+=btn('stop','关闭服务',!j.start_ticks||j.state==='stopping'||linkedEvaluations(j.host,j.port).length>0||Object.keys(launchDeviceErrors).length>0);}
     else{
@@ -1638,10 +1657,10 @@
     }
     const config='<div class="launch-config-facts">'+cell('代码版本',row.path.family)+cell('训练版本',row.path.version)+cell('训练权重',row.path.train+' · '+row.path.step)+cell('任务',j.task_id??j.task_name??'未记录')+cell('设备',launchDeviceLabel(j._device||j.device))+cell('GPU',isService?j.gpu_index:(j.gpus||[]).join('、'))+cell('Seed',j.seed??j.base_seed??j.request?.seed)+cell('服务端口',isService?j.host+':'+j.port:evalEndpoint(j)||'未记录')+'</div><details data-detail-fold="raw"><summary>完整记录</summary><pre class="log">'+esc(JSON.stringify(isService?{checkpoint:j.checkpoint,checkpoint_sha256:j.checkpoint_sha256,serve_spec:j.serve_spec,history_mode:j.history_mode}:j.request||j.configuration||{checkpoint:j.checkpoint,policy_identity:j.policy_identity,output:j.output,notes:j.notes},null,2))+'</pre></details>';
     const log=(label,txt)=>'<div class="launch-log-block"><h4>'+label+'</h4><pre class="log" data-launch-log="'+label+'">'+esc(txt||'暂无日志')+'</pre></div>';
-    const logs=policies.map(r=>log('推理日志',r.j.log_tail)).join('')+(!isService?log('评估日志',j.log_tail||j.sim_log_tail):'');
+    const logs=policies.map(r=>log('推理日志 · '+launchDeviceLabel(r.j._device||r.j.device)+' :'+r.j.port,r.j.log_tail)).join('')+(!isService?log('评估日志',j.log_tail||j.sim_log_tail):'');
     const diagnostic=['task40_collect','task40_forward','task40_restore'].includes(j.kind);
-    const overview='<section class="launch-chain"><h3>推理服务</h3>'+policyBlock+'<div class="launch-chain-arrow">↓</div><h3>评估作业</h3>'+evalBlock+'</section>'+(diagnostic?'<details data-detail-fold="diagnostic"><summary>专项诊断产物</summary>'+renderTask40Job(j,(key,label,tail)=>log(label,tail))+'</details>':'');
-    const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.family+' / '+row.path.version+' / '+row.path.train+' / '+row.path.step)+'</div><h2>'+esc(row.path.label)+'</h2></div><div class="launch-detail-actions">'+statusBadge(j.state)+actions+'</div></div><nav class="detail-tabs" aria-label="作业详情">'+tabs.map(([id,label])=>'<button type="button" data-launch-detail-tab="'+id+'" aria-selected="'+(launchDetailTab===id)+'">'+label+'</button>').join('')+'</nav><div class="launch-detail-body">'+(launchDetailTab==='config'?config:launchDetailTab==='logs'?logs:overview)+'</div>';
+    const overview='<section class="launch-chain"><div class="launch-chain-module"><h3>推理服务</h3>'+policyBlock+'</div><div class="launch-chain-arrow" aria-hidden="true">→</div><div class="launch-chain-module"><h3>评估作业</h3>'+evalBlock+'</div></section>'+(diagnostic?'<details data-detail-fold="diagnostic"><summary>专项诊断产物</summary>'+renderTask40Job(j,(key,label,tail)=>log(label,tail))+'</details>':'');
+    const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.family+' / '+row.path.version+' / '+row.path.train+' / '+row.path.step)+'</div><h2>'+esc(row.path.version+' · '+row.path.label)+'</h2></div><div class="launch-detail-actions">'+statusBadge(j.state)+actions+'</div></div><nav class="detail-tabs" aria-label="作业详情">'+tabs.map(([id,label])=>'<button type="button" data-launch-detail-tab="'+id+'" aria-selected="'+(launchDetailTab===id)+'">'+label+'</button>').join('')+'</nav><div class="launch-detail-body">'+(launchDetailTab==='config'?config:launchDetailTab==='logs'?logs:overview)+'</div>';
     const same=host._key===row.key&&host._tab===launchDetailTab;
     if(!same||host._rendered!==html){
       const folds=new Map(same?[...host.querySelectorAll('[data-detail-fold]')].map(d=>[d.dataset.detailFold,d.open]):[]);
@@ -2258,10 +2277,11 @@
       if(!serviceGroups.has(group)) serviceGroups.set(group,[]);
       serviceGroups.get(group).push(p);
     }
-    select.innerHTML='<option value="">'+(nativeLaunch()?'选择已就绪的推理服务':'手动填写地址和端口')+'</option>'+[...serviceGroups].map(([group,entries])=>
+    const serviceHTML='<option value="">'+(nativeLaunch()?'选择已就绪的推理服务':'手动填写地址和端口')+'</option>'+[...serviceGroups].map(([group,entries])=>
       '<optgroup label="'+esc(group)+'">'+entries.map(p=>
         '<option value="'+esc(p.host+':'+p.configured_port)+'">'+esc(p.policy_label)+' · '+Number(p.configured_port)+
         (p.listening_ports?.includes(Number(p.configured_port))?'':'（未就绪）')+'</option>').join('')+'</optgroup>').join('');
+    if(select._serviceHTML!==serviceHTML){select.innerHTML=serviceHTML;select._serviceHTML=serviceHTML;}
     if(launchServiceChoice&&![...select.options].some(o=>o.value===launchServiceChoice))select.add(new Option('原服务暂不可用 · '+launchServiceChoice,launchServiceChoice));
     select.value=launchServiceChoice||'';
     select.onchange=()=>{
@@ -2286,7 +2306,8 @@
       'GPU '+(p.gpu??'-')+' · '+host+':'+port+(p.listening_ports?.includes(Number(port))?' · 就绪':' · 尚未就绪'):
       (window.benchmarkWorkbench?.current()==='b1k2026'?'请先启动推理，或从列表选择已就绪服务。':'手动连接 '+host+':'+port);
     $('launch-policy-details').textContent=p?.model||'模型由此地址所连接的服务决定。';
-    checkpointNotes.bind('launch-checkpoint-note',host,p?.model||'');
+    const noteHost=$('launch-checkpoint-note'),noteKey=JSON.stringify([window.benchmarkWorkbench?.current(),host,p?.model||'']);
+    if(noteHost._checkpointKey!==noteKey||!noteHost.hasChildNodes()){checkpointNotes.bind('launch-checkpoint-note',host,p?.model||'');noteHost._checkpointKey=noteKey;}
     for(const option of $('launch-service').options){
       const service=launchServices.find(p=>p.host+':'+p.configured_port===option.value);
       if(service){
@@ -2294,7 +2315,7 @@
         option.textContent=option.dataset.baseLabel+checkpointNotes.brief(service.host,service.model);
       }
     }
-    if(!$('launch-service').value&&!nativeLaunch()) $('launch-endpoint').open=true;
+    // User-controlled service detail disclosure is not changed by polling.
     const policy=nativeLaunch()?selectedNativePolicy():null;
     if(policy&&($('launch-group').value!==policy.method||
         (policy.method==='self_trained'&&(nativeCheckpointIdentity?.checkpoint!==policy.checkpoint||nativeCheckpointIdentity?.checkpoint_sha256!==policy.checkpoint_sha256))))
