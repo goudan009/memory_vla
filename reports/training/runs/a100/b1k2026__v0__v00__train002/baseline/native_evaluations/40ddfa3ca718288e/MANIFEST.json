@@ -105,7 +105,7 @@
     "evaluation.json": {
       "bytes": 12877,
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/eval/task040/eval001/evaluation.json",
-      "sha256": "a2d9b0256d0a78624a25d528bdf0dfa797d2bc94d4c79ef1ecd0c21c9367c731"
+      "sha256": "081e1c4e9c99148b6f139b7a18c8c310ac3b8aba44644ddc121dc09b291c2d84"
     },
     "job.json": {
       "bytes": 98694,
