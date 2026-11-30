@@ -1102,6 +1102,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 | Checkpoint | 作业 | 状态 | 有效回合 | 成功 | 平均 Q |
 | --- | --- | --- | ---: | ---: | ---: |
 | b1k2026__v0__v00__train001__step004000 | f7518606c5f6 | complete | 10 | 0 | 0 |
+| b1k2026__v0__v00__train001__step006000 | 56ac5af61a60 | complete | 10 | 0 | 0 |
 | b1k2026__v0__v00__train001__step002000 | 90aaff8721b3 | complete | 10 | 0 | 0 |
 
 固定验证集归一化/物理动作误差、动作抖动和关键阶段：只报告真实记录；缺失时为待完成，不能用训练 Loss 或 Q 推算。

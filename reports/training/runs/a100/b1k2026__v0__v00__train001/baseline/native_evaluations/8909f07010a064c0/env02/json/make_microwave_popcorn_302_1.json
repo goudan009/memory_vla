@@ -1,0 +1,53 @@
+{
+  "task": "make_microwave_popcorn",
+  "instance_id": 302,
+  "rollout_id": 1,
+  "steps": 4857,
+  "success": false,
+  "agent_distance": {
+    "base": 1.5608322651656863,
+    "left": 11.149286152998684,
+    "right": 16.336519936065088
+  },
+  "normalized_agent_distance": {
+    "base": 5.511931161345353,
+    "left": 0.2534960499905947,
+    "right": 0.5318452175863327
+  },
+  "q_score": {
+    "final": 0.0
+  },
+  "time": {
+    "simulator_steps": 4857,
+    "simulator_time": 161.9,
+    "normalized_time": 0.6666203417747582
+  },
+  "workbench": {
+    "task_progress": 0.0,
+    "current_task_progress": 0.0,
+    "task_conditions": [
+      {
+        "id": 0,
+        "label": "cooked__popcorn1 is real",
+        "satisfied": false,
+        "ever_satisfied": false
+      },
+      {
+        "id": 1,
+        "label": "popcorn__bag1 is contains cooked__popcorn1",
+        "satisfied": false,
+        "ever_satisfied": false
+      }
+    ],
+    "task_progress_definition": "ever_satisfied_task_conditions_v1",
+    "action_steps": 4857,
+    "duration_s": 1300.0339931449853,
+    "termination_reason": "timeout",
+    "evaluation_protocol": {
+      "timeout_multiplier": 1.5,
+      "max_steps": 4856,
+      "human_demo_mean_steps": 3237.775
+    },
+    "progress_timeline": "progress/302_1.jsonl"
+  }
+}
