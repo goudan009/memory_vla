@@ -1,8 +1,23 @@
 # Task40 阶段工程进展
 
-> 当前动作：远端代码接线已提交，状态仍为PARTIAL；8765此前已上线阶段API，本轮新增生产路径尚未部署。
-> 当前计划：`workflow/plan-v003.json`；本轮结果见 [11-final-gates-results.md](11-final-gates-results.md)，08历史结果见 [09-local-integration.md](09-local-integration.md)。
+> 当前动作：13真实本地验收已完成目标设备数据审计、末技能GPU严格恢复与最终held-out、正式同配方预览；状态PARTIAL，物理初态错误和校准批准仍阻塞。
+> 当前计划：`workflow/plan-v004.json`；最新证据见 [14-local-run-results.md](14-local-run-results.md)，11和09保留历史。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
+
+## 13 真实本地验收（2026-11-30）
+
+| v004节点 | 状态 | 实际结果 |
+| --- | --- | --- |
+| inventory 同步与资源核对 | 已完成 | main锁内fetch；8765/A100/Ada可连接，保留其他项目和独立性能预检 |
+| target_audit 跨设备审计与catalog | 已完成 | 受控入站/回传job 9120b5d5fdd233adc213 / a62fb601aece2c41bee7均complete；A100真实80-case native审计，两端catalog发布 |
+| regression 阶段与共用回归 | 已完成 | 2026 Python184通过7跳过；native阶段73项1跳过；Node27通过；两组Firefox串行通过 |
+| training 末技能真实GPU预检 | 已完成 | train007__preflight001：2×8×4=64、stride1、pause2严格恢复到4；两rank optimizer/RNG/cursor及更新通过；最终checkpoint20集100锚点held-out通过；正式6000步仅HTTP200预览 |
+| replay 8180原动作重建与校准 | 原动作执行完成，物理失败 | job20261130-210614-abff1bcf，3322/3322；首偏差frame0，scene_file底盘yaw≈0而实际demo state[0]≈2.9913；所有操作边界未开门/抓袋/放入，不用向量长度差替代诊断 |
+| certification 真实快照物理认证 | 阻塞 / 未执行 | 真实初态迁移未实现；7项参数尚无真实校准和用户批准，未伪造认证集合 |
+| diagnostic 8765诊断与视频验收 | 阻塞 / 未执行 | 无认证阶段，不回落full-task；HTTP重载检查遇独立train010活动，交付前train011/012仍运行，未重启 |
+| report 实际结果交付 | 已记录 | 14报告含job、checkpoint、所有摘要与失败；资源/训练结果不冒充物理完成 |
+
+详细计划绑定benchmark v044/stage-acceptance。阶段预检权重和完整凭据保留，没有自动清理。未启动正式train007、没有新增模型闭环回合。
 
 ## 13 本地执行前的远端代码接线
 

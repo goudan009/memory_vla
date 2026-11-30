@@ -1,0 +1,10 @@
+{
+  "resources": [{
+    "name": "task040-a100-stage-receipt-v004",
+    "revision": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0:a100-v004",
+    "files": [
+      {"path": "native-sampling.json", "bytes": 24805, "sha256": "f97641257d083c69d4811a7211abe4c3d4abf15738f7c6c20e5dac1a56be8395"},
+      {"path": "task040.a100.sampling.json", "bytes": 21736, "sha256": "0adc04a6708110ebf5aae0901ae2cdd798d287e146540c45439d364a0111f774"}
+    ]
+  }]
+}

@@ -1,5 +1,11 @@
 # Progress
 
+## Plan v044 — Task40 stage local acceptance (2026-11-30)
+
+目标设备stage audit与末技能真实GPU工程验收完成，整体PARTIAL。固定传输job9120b5d5fdd233adc213、回传a62fb601aece2c41bee7均complete，两端catalog真实发布。train007__preflight001：原通用N1.7、180/20、stride1、末技能、2×micro8×accum4=64，实际pause2/严格恢复到4，两rank optimizer/scheduler/RNG/cursor与参数更新通过；最终step4 checkpoint SHA87be83136b16c3bf897964efa88254cbc2fb93578905ab09f023a0c7a71f5569。held-out job20261130-213954-c094444f完成20集100锚点；formal train007仅preview通过，没有start或排队提交。
+
+4090原动作重建job20261130-210614-abff1bcf执行3322/3322，但frame0初态已不同：scene_file虚拟底盘yaw≈0，实际demo state[0]≈2.9913，后续开门/抓取/放入真值均未达成。没有认证stage bundle，未启动模型阶段诊断；物理初始化迁移、真实校准与用户参数批准仍阻塞。184项2026/共用Python回归、Node27项和两组隔离Firefox通过（依赖跳过如实记录）。重载检查先遇另一会话train010活动，交付前train011/012仍在运行，未重启8765；保留v043性能节点、所有其他作业与冻结快照。详细实际证据和待办见[14-local-run-results.md](../../../../docs/workbench/b1k2026-stages/14-local-run-results.md)。
+
 ## Plan v040 — 单卡与双卡性能预检（2026-11-30）
 
 完成六项真实工程短训共480更新（100/100/100/60/60/60步），全部第50步完整暂停/严格恢复并继续更新。正式Train0056000步及Train001追加9000步均未启动。统一3–34步窗口包含完整Shard周期：单卡16×4、32×2、64×1分别16.042/16.035/18.283decisions/s，峰值36.440/40.525/42.766GiB；单卡64关闭重算16.584decisions/s、显存相同，无明确收益。双卡16×2与32×1分别32.279/32.290decisions/s，峰值每卡42.477/40.544GiB，整体差<0.1%。建议单卡64×1、双卡32×1，保留Gradient Checkpointing；有效Batch64、研究配置不变。数据准备仍为瓶颈，不填充显存、不据短测Loss宣称任务能力。
