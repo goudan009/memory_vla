@@ -1,12 +1,12 @@
 # Task40 阶段工程进展
 
-> 当前动作：13真实本地验收已完成目标设备数据审计、末技能GPU严格恢复与最终held-out、正式同配方预览；状态PARTIAL，物理初态错误和校准批准仍阻塞。
-> 当前计划：`workflow/plan-v004.json`；最新证据见 [14-local-run-results.md](14-local-run-results.md)，11和09保留历史。
+> 当前动作：16号任务验收完成。官方visual、capture和独立30Hz开门smoke三项均complete；恢复后227个原始动作真实开门。
+> 当前计划：`workflow/plan-v006.json`；本轮证据见 [17-official-reuse-results.md](17-official-reuse-results.md)，训练验收仍沿用14报告。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
 
-## 16 官方复用路线（待本地运行）
+## 16 官方复用路线（本轮验收完成）
 
-暂停15自研旧状态迁移。改用官方HDF5PlaybackWrapper及2026开源原生场景快照思路。新增单文件HF元数据/下载配方生成、官方视觉回放、动态候选快照、正常30Hz开门余段smoke与测试，详见 [16-official-reuse.md](16-official-reuse.md)。尚未执行下载、GPU或服务部署；不开放阶段诊断，不影响已通过的训练端。
+停止15自研旧状态迁移，保留历史证据。main已合并1dd7c25；官方HF revision f9d2901的402800文件大小79725797、SHA a9ad4856…5812与本地完全相同，无需下载。新增unittest3通过；阶段unittest78项/7跳过，pytest71通过/7跳过/6subtests通过；按原worker包路径的仿真Python回归78项/6跳过通过。visual job20261130-230235-6a96a037、capture job20261130-231555-28423ea3均complete，0/780/1209边界及三份候选完整。正常30Hz开门smoke job20261130-232804-0627413a complete：244对象最大位置误差1.43e-6米、quaternion误差1.19e-7、28关节误差0；前置条件成立，227个原动作后open=true。日志、PNG及快照摘要见17报告；本轮无剩余执行阻塞。候选仍未认证，不发布stage_bundle或开放阶段评估；未重启8765，不影响训练端。
 
 ## 13 真实本地验收（2026-11-30）
 
