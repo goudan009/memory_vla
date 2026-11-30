@@ -469,7 +469,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         enqueue:el('train-enqueue').checked});
       p.observation_stride=Number(el('train-observation-stride').value);p.sampling_phase=0;
       const stageSelection=trainingStages?.request();
-      if(stageSelection)throw Error('阶段训练执行尚未验收');
+      if(stageSelection)p.stage_selection=stageSelection;else delete p.stage_selection;
       p.gradient_checkpointing=el('train-n17-gradient-checkpointing').checked;
       p.finetune.learning_rate=Number(el('train-n17-lr-choice').value);
       p.training.lr_scheduler_type=el('train-native-scheduler').value;
@@ -477,8 +477,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       p.finetune.gradient_accumulation_steps=Number(el('train-native-accum').value);
       p.effective_batch=p.finetune.global_batch_size*p.finetune.gradient_accumulation_steps;
       if(p.effective_batch!==64)throw Error('有效Batch必须为64，请核对GPU、Microbatch和梯度累积');
-      if(preflight){p.stop_after_steps=100;p.pause_after_steps=50;p.auto_resume_preflight=p.enqueue;delete p.formal_training_number;delete p.accept_preflight;}
-      else{p.formal_training_number=Number(parent.match(/train(\d+)$/)[1]);p.accept_preflight=proof;p.cleanup_preflight=true;delete p.auto_resume_preflight;delete p.stop_after_steps;delete p.pause_after_steps;}
+      if(preflight){p.stop_after_steps=stageSelection?4:100;p.pause_after_steps=stageSelection?2:50;p.auto_resume_preflight=p.enqueue;delete p.formal_training_number;delete p.accept_preflight;}
+      else{p.formal_training_number=Number(parent.match(/train(\d+)$/)[1]);p.accept_preflight=proof;p.cleanup_preflight=!stageSelection;delete p.auto_resume_preflight;delete p.stop_after_steps;delete p.pause_after_steps;}
       return p;
     }
     const data=selectedDatasets(), point=nativePoint(), context=nativeContext();

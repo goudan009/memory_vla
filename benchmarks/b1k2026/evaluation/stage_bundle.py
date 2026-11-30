@@ -171,6 +171,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
                 bundle_sha256=resolved['sha256'],checkpoint_sha256=checkpoint_sha256,
                 task_prompt=task_prompt,selection=dict(stage_ids=list(selection.stage_ids),
                     execution=selection.execution,language=selection.language),
+                stage_labels={s.stage_id:s.label for s in registry.stages},
                 source_sha256={name:digest(Path(project)/name) for name in EXECUTION_SOURCES},
                 units=units)
 

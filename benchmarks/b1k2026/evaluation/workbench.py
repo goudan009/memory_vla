@@ -81,12 +81,12 @@ def v12_artifacts(output, *, artifact_reference=None):
             for relative, label in files.items()]
 
 
-def stage_job_summary(output, plan):
+def stage_job_summary(output, plan, *, include_records=False):
     """Read only an explicitly bound diagnostic job's terminal sidecar."""
     if plan.get('stage_protocol') != 'diagnostic-stage-v1':
         return None
     from .stage_artifacts import read_stage_artifact
-    return read_stage_artifact(output, plan['stage_plan'])
+    return read_stage_artifact(output, plan['stage_plan'], include_records=include_records)
 
 
 class B1K2026EvaluationMixin:
@@ -203,7 +203,7 @@ class B1K2026EvaluationMixin:
             raise ValueError('追加回合只允许修改本次预算与同权重推理服务')
         output, old = self.native_run(request['resume_from'])
         if old.get('stage_protocol') == 'diagnostic-stage-v1':
-            raise ValueError('stage-specific continuation is not verified; refusing full-task fallback')
+            return self._resume_stage_diagnostic(request,output,old)
         if self._native_active(output):
             raise ValueError('评估仍在运行或清理，不能追加')
         completed = 0
@@ -243,6 +243,52 @@ class B1K2026EvaluationMixin:
         if old.get('evaluation_data') and plan['evaluation_data'] != old['evaluation_data']:
             raise ValueError('原生仿真资产或任务实例身份已变化，不能追加到原评估')
         return prepared
+
+    def _resume_stage_diagnostic(self,request,output,old):
+        from .stage_bundle import catalog_root,load_bundle
+        from .stage_artifacts import read_stage_artifact
+        from benchmarks.b1k2026.stages.registry import StageRegistry
+        from benchmarks.b1k2026.data.manifest import digest
+        if self._native_active(output) or 'additional_episodes' in request or 'policy_endpoints' in request:
+            raise ValueError('stage-specific continuation only resumes remaining frozen units after the job stops')
+        plan=old['stage_plan']
+        summary=read_stage_artifact(output,plan)
+        remaining=summary['remaining_units'] if summary is not None else len(plan['units'])
+        if remaining<1:
+            raise ValueError('diagnostic plan complete; create a new evaluation for additional units')
+        registry=StageRegistry.load(catalog_root(self.root)/'task040.json')
+        if registry.sha256!=plan['registry_sha256']:
+            raise ValueError('diagnostic registry changed')
+        load_bundle(self.root,registry,plan['bundle_job'],expected_sha=plan['bundle_sha256'])
+        if any(digest(self.root/name)!=sha for name,sha in plan['source_sha256'].items()):
+            raise ValueError('diagnostic execution source changed')
+        serve=old['policy_identity']
+        host=request.get('policy_host',serve['host'])
+        port=request.get('policy_port',serve['port'])
+        if old.get('use_existing_policy'):
+            observed=self.policy_resolver(host,port) if self.policy_resolver else None
+            if not observed or observed.get('state')!='ready' or any(
+                    observed.get(k)!=serve.get(k) for k in ('protocol','benchmark','version','method','task_name','checkpoint_sha256','language')):
+                raise ValueError('select a ready service with identical checkpoint/task/prompt')
+            fresh=dict(observed['serve_spec'],external_process={k:observed[k] for k in ('pid','start_ticks','host','port')})
+            if fresh.get('source')!=serve.get('source'):
+                raise ValueError('diagnostic policy source changed')
+            if observed.get('external_verifier'):
+                fresh['external_verifier']=observed['external_verifier']
+            serve=fresh
+        elif (host,port)!=(serve['host'],serve['port']):
+            raise ValueError('standalone diagnostic policy endpoint cannot change on resume')
+        evaluate=dict(old['evaluator'],output=str(output),stage_plan=plan)
+        config=self._v12_config()
+        runner=self.root/'evaluation/scripts/run_v12_b1k2026.py'
+        argv=[str(config['behavior_python']),'-u',str(runner),'--serve-spec',json.dumps(serve,ensure_ascii=False),
+              '--eval-spec',json.dumps(evaluate,ensure_ascii=False),'--output',str(output)]
+        resumed=dict(old,policy_identity=serve,evaluator=evaluate,
+            resume_from=output.relative_to(self.root).as_posix(),resume_job_id=old['job_id'],
+            resume_expected_digest=digest(output/'job.json'),recorded_episodes=len(plan['units'])-remaining,
+            additional_episodes=remaining,resume_history=old.get('resume_history',[])+[
+                dict(at=time.strftime('%Y-%m-%d %H:%M:%S'),remaining_units=remaining)])
+        return dict(argv=argv,command=shlex.join(argv),plan=resumed)
 
     @staticmethod
     def _v12_config():

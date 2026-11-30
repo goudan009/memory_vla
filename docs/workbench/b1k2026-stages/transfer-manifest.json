@@ -2,7 +2,7 @@
   "resources": [
     {
       "name": "task040-stage-audit",
-      "revision": "4f50b44796641a4d526a19d9aeadc8aa51e2f2c2",
+      "revision": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
       "files": [
         {
           "path": "task040.registry.json",

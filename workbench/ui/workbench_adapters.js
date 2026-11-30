@@ -148,8 +148,12 @@
       e.progress_timeline_url=artifacts.find(a=>a.path===timeline)?.url;
     }
     const diagnostic=j.stage_summary?.protocol==='diagnostic-stage-v1'?j.stage_summary:null;
-    return resultRecord('b1k2026',j,episodes,{evaluation_mode:diagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
-      ...(diagnostic?{_stage_summary:diagnostic,success_rate:null,successful_episodes:null,mean_q_score:null,q_score_episodes:0,mean_task_progress:null,task_progress_episodes:0}:{}),
+    const isDiagnostic=j.stage_protocol==='diagnostic-stage-v1'||Boolean(diagnostic);
+    const resultEpisodes=isDiagnostic?(j.stage_records||[]).map((m,i)=>({...m,episode_index:i+1,sim_steps:m.steps,
+      success:m.valid===true?m.sequence_success:undefined,termination_label:m.valid===false?'无效快照或环境':m.sequence_success?'阶段成功':'阶段未成功',
+      video_file:videos.find(a=>a.path===m.video_ref)?.path,_annotation_key:m.unit_id})):episodes;
+    return resultRecord('b1k2026',j,resultEpisodes,{evaluation_mode:isDiagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
+      ...(isDiagnostic?{_stage_summary:diagnostic||{protocol:'diagnostic-stage-v1',units:[],stages:[],transitions:[]},protocol:{id:'diagnostic-stage-v1'},success_rate:null,successful_episodes:null,mean_q_score:null,q_score_episodes:0,mean_task_progress:null,task_progress_episodes:0}:{}),
       mean_cumulative_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.cumulative_goal_progress).filter(finite)),
       mean_final_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.final_goal_progress).filter(finite)),
       _task_progress:{label:'任务进度',description:'任务进度复用 GR00T 2025 原始累计检查项。累计目标达成率与最终目标达成率为原生目标条件统计，不与任务进度混用。'},
@@ -157,11 +161,11 @@
       _efficiency:metricFields.map(f=>{const values=episodes.filter(e=>e.valid!==false).map(e=>e[f.key]).filter(finite);return {...f,value:mean(values),count:values.length};}),
       _evaluation_protocol:j.evaluation_protocol||episodes.find(e=>e.evaluation_protocol)?.evaluation_protocol,
       _camera_layout:{head:[1/3,0,2/3,1],left_wrist:[0,0,1/3,1/2],right_wrist:[0,1/2,1/3,1/2]},
-      _capabilities:{preview:true,review:true,manage:Boolean(j.management?.delete),resume:Boolean(j.management?.append),pause:Boolean(j.management?.pause)},
+      _capabilities:{preview:true,review:true,manage:Boolean(j.management?.delete),resume:Boolean(j.management?.append||j.management?.resume_remaining),pause:Boolean(j.management?.pause)},
       per_gpu:j.per_gpu,
       task_id:j.language?.task_index??rawIdentity.language?.task_index??({turning_on_radio:0,make_microwave_popcorn:40})[j.task_id]??j.task_id,
       _video_urls:Object.fromEntries(videos.map(a=>[a.path,a.url])),
-      _facts:[['指令模式',j.language?.mode],['任务指令',j.language?.text_prompt],['RTC',j.rtc===false?'关闭':j.rtc===true?'开启':null],['公共测试序号',j.instance],['尝试编号',j.attempt],['录像倍速',j.record_video===false?'不录制':j.video_speedup==null?null:j.video_speedup+' 倍'],['权重 SHA256',j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256],['运行备注',j.notes],['归档目录',j.folder]],
+      _facts:[['指令模式',j.language?.mode],['任务指令',j.language?.text_prompt],['RTC',j.rtc===false?'关闭':j.rtc===true?'开启':null],[isDiagnostic?'重建诊断示教':'公共测试序号',isDiagnostic?j.stage_plan?.source_episode_id:j.instance],['尝试编号',j.attempt],['录像倍速',j.record_video===false?'不录制':j.video_speedup==null?null:j.video_speedup+' 倍'],['权重 SHA256',j.checkpoint_sha256||j.policy_identity?.checkpoint_sha256],['运行备注',j.notes],['归档目录',j.folder]],
       configuration:{run_tag:j.notes,policy_identity:identity,
         policy_server:rawIdentity.host&&rawIdentity.port?rawIdentity.host+':'+rawIdentity.port:undefined,
         mode:(j.gpus?.length||1)>1?'dual':'single',n_envs_per_gpu:(j.environment_count??1)/(j.gpus?.length||1),gpus:j.gpus,inference_gpu:rawIdentity.gpu_index,
@@ -272,7 +276,7 @@
        policy.checkpoint_sha256!==original.checkpoint_sha256||policy.task_name!==original.task_id||
        policy.language?.mode!==original.language?.mode)throw Error('请选择与原评估同权重、同任务和指令的就绪推理服务');
     const request={benchmark:'b1k2026',resume_from:original.folder||record._folder,policy_host:policy.host,policy_port:Number(policy.port)};
-    if(additional!=null){if(!Number.isSafeInteger(additional)||additional<1)throw Error('追加回合数须为正整数');request.additional_episodes=additional;}
+    if(additional!=null){if(original.stage_protocol==='diagnostic-stage-v1')throw Error('阶段诊断只能补完原计划，追加次数请新建评估');if(!Number.isSafeInteger(additional)||additional<1)throw Error('追加回合数须为正整数');request.additional_episodes=additional;}
     const count=original.environment_count||original.request?.policy_endpoints?.length||original.parallel_environments?.length||1;
     if(count>1){
       if(nativeServiceCapacity(policy)>=count)request.policy_endpoints=Array.from({length:count},()=>({host:policy.host,port:Number(policy.port)}));

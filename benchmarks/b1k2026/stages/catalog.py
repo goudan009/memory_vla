@@ -23,10 +23,32 @@ def _load(project, task, device):
 
 
 def registry_options(project, task, device):
-    _, registry = _load(project, task, device)
+    root, registry = _load(project, task, device)
     if registry is None:
         return dict(available=False, task_id=task, device=device, reason="尚无真实阶段索引")
-    return dict(registry.options(), available=True, device=device,
+    routes=dict(train=False,eval=False)
+    certified=[]
+    source_episode=None
+    if device=="a100":
+        try:
+            path=root/f"task{task:03d}.a100.sampling.json"
+            audit=json.loads(path.read_text())
+            if audit.get("provenance")=="target_device_native_cpu_and_raw_action_video_audit":
+                preview_from_audit(registry,list(registry.ids),audit,device,1)
+                routes["train"]=True
+        except (ValueError,OSError,TypeError,KeyError):
+            pass
+    if device=="local" and task==40:
+        try:
+            from benchmarks.b1k2026.evaluation.stage_bundle import selected_bundle
+            bundle=selected_bundle(project,registry,verify_files=False)
+            certified=[row["stage_id"] for row in bundle["certified"].values()]
+            source_episode=bundle["bundle"]["source_episode_id"]
+            routes["eval"]=bool(certified)
+        except (ValueError,OSError,TypeError,KeyError):
+            pass
+    return dict(registry.options(),available=True,device=device,stage_routes=routes,
+                certified_stage_ids=certified,certified_source_episode_id=source_episode,
                 stage_capabilities=dict(train=False,eval=False,
                     train_skill_language=False,eval_skill_language=False))
 

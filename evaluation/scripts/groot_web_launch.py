@@ -863,12 +863,15 @@ class LaunchManager(B1K2026EvaluationMixin):
                                   else output.name)
             status['artifacts'] = v12_artifacts(output, artifact_reference=artifact_reference)
             from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
-            stage_summary = stage_job_summary(output, plan)
-            if stage_summary is not None:
+            stage_payload = stage_job_summary(output, plan, include_records=True)
+            stage_summary = stage_payload['summary'] if stage_payload is not None else None
+            if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                 status['stage_protocol'] = plan['stage_protocol']
                 status['stage_summary'] = stage_summary
                 status['stage_plan'] = plan['stage_plan']
+                status['stage_records'] = stage_payload['records'] if stage_payload else []
                 status['management']['append'] = False
+                status['management']['resume_remaining'] = bool(canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
             native_json = sorted(output.glob('json/*.json'))
             native_json.extend(sorted(output.glob('env*/json/*.json')))
             status['result_ready'] = bool(native_json) or bool(stage_summary and stage_summary['recorded_units'])
@@ -907,6 +910,11 @@ class LaunchManager(B1K2026EvaluationMixin):
                     native_episode_keys=status['native_episode_keys'],
                     artifacts=sorted(set(status['native_results'] + status['videos'])),
                     returncode=status['returncode'])
+                if plan.get('stage_protocol') == 'diagnostic-stage-v1':
+                    updates.update(stage_protocol=plan['stage_protocol'],stage_summary=stage_summary,
+                        stage_records=status.get('stage_records',[]))
+                    if stage_payload is not None:
+                        updates['artifacts']=sorted(set(updates['artifacts']+['stage_diagnostics.json']))
                 # Polling an unchanged terminal job must not replace its archive:
                 # delete confirmation binds the inode/mtime as well as its contents.
                 def archive_value(key, value):

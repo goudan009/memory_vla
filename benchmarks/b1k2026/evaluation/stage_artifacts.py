@@ -56,7 +56,7 @@ def write_stage_artifact(output, plan, records):
     return summary
 
 
-def read_stage_artifact(output, expected_plan):
+def read_stage_artifact(output, expected_plan, *, include_records=False):
     """Read only a bound diagnostic job; never trust a self-declared summary."""
     root=Path(output).resolve(strict=True)
     path=root/"stage_diagnostics.json"
@@ -69,4 +69,5 @@ def read_stage_artifact(output, expected_plan):
     payload=json.loads(path.read_text(encoding="utf-8"))
     if payload.get("protocol")!=PROTOCOL or payload.get("plan")!=expected_plan:
         raise ValueError("diagnostic artifact plan mismatch")
-    return _validated(expected_plan,payload["records"])
+    summary=_validated(expected_plan,payload["records"])
+    return dict(summary=summary,records=payload['records']) if include_records else summary

@@ -40,7 +40,7 @@ def _valid_report(report, plan, identity, checkpoint):
         and math.isfinite(report['action_mae']))
 
 
-def collect_stage_acceptance(plan, preflight_output, *, verify_weights=True):
+def collect_stage_acceptance(plan, preflight_output, *, verify_weights=True, validation_file=None):
     """Recompute proof from an existing manager-resolved engineering job."""
     root=Path(preflight_output).resolve(strict=True)
     previous=_read(root/'job.json')
@@ -81,7 +81,11 @@ def collect_stage_acceptance(plan, preflight_output, *, verify_weights=True):
     if {e['rank'] for e in events if e.get('step')==pause and e.get('optimizer_max_step')==pause}!=set(range(world)):
         raise ValueError('stage preflight must restore optimizer on every rank at the approved pause')
     reports=[]
+    if validation_file is not None and (not isinstance(validation_file,str) or Path(validation_file).name!=validation_file or not validation_file.endswith('.json')):
+        raise ValueError('invalid frozen validation report name')
     for path in sorted((root/'validation').glob('*.json')):
+        if validation_file is not None and path.name!=validation_file:
+            continue
         if path.is_symlink():
             continue
         report=_read(path)
@@ -102,7 +106,8 @@ def verify_stage_acceptance(plan, *, verify_weights=False):
     proof=plan.get('stage_acceptance')
     if not isinstance(proof,dict) or proof.get('schema_version')!=1:
         raise ValueError('formal stage production execution has not been accepted')
-    actual=collect_stage_acceptance(plan,proof['preflight_output'],verify_weights=verify_weights)
+    actual=collect_stage_acceptance(plan,proof['preflight_output'],verify_weights=verify_weights,
+        validation_file=proof['validation_file'])
     if actual!=proof:
         raise ValueError('formal stage preflight or held-out evidence changed')
     return proof

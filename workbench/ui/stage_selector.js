@@ -15,7 +15,9 @@ const api=(function factory(){
     if(new Set(stages.map(s=>s.stage_id)).size!==stages.length)throw Error("Duplicate stage ID");
     const cap=options.stage_capabilities||{};
     return {kind,task_id:options.task_id,registry_sha256:options.registry_sha256,stages,
-      capability:cap[kind]===true,skillLanguage:cap[kind+"_skill_language"]===true,
+      capability:cap[kind]===true||options.stage_routes?.[kind]===true,skillLanguage:cap[kind+"_skill_language"]===true,
+      certifiedIds:Array.isArray(options.certified_stage_ids)&&options.stage_routes?.eval?options.certified_stage_ids:null,
+      sourceEpisode:options.certified_source_episode_id,
       ids:stages.map(s=>s.stage_id),execution:"continuous",language:"task"};
   }
   function consecutive(state){
@@ -52,6 +54,7 @@ const api=(function factory(){
     if(full)return {ok:true,route:"native_full",selection:null};
     if(!state.capability)return {ok:false,reason:"阶段执行尚未验收，仅可预览选择"};
     if(state.language==="skill"&&!state.skillLanguage)return {ok:false,reason:"阶段语言尚未验收"};
+    if(state.kind==='eval'&&state.certifiedIds&&state.ids.some(id=>!state.certifiedIds.includes(id)))return {ok:false,reason:'所选阶段缺少物理认证'};
     if(state.kind==="eval"&&state.execution==="continuous"&&!consecutive(state))
       return {ok:false,reason:"非连续阶段必须独立评估"};
     return {ok:true,route:"stage",selection:{stage_ids:state.ids.slice(),
@@ -98,7 +101,7 @@ const api=(function factory(){
       if(state.kind==="eval")panel.append(select("执行方式",[["continuous","连续执行",!consecutive(state)],["independent","逐阶段独立"]],state.execution,"execution"));
       panel.append(select("语言条件",[["task","原始任务"],["skill","阶段指令",!state.skillLanguage]],state.language,"language"));
       const status=inspect(state);
-      const summary=node("div",status.ok?(status.route==="native_full"?"完整任务 · 原始执行链路":"已选 "+state.ids.length+" 个阶段"):status.reason,"stage-selector-summary");
+      const summary=node("div",status.ok?(status.route==="native_full"?"完整任务 · 原始执行链路":state.kind==='train'?"已选 "+state.ids.length+" 个阶段 · 提交时校验预检":`重建诊断 · 示教 ${state.sourceEpisode??'待核对'} · 非官方测试实例`):status.reason,"stage-selector-summary");
       summary.setAttribute("role","status");panel.append(summary);
       // Restore keyboard focus after re-render when possible.
       const active=doc.activeElement, focusedIndex=Array.from(root.querySelectorAll("input,button,select")).indexOf(active);

@@ -2195,7 +2195,11 @@
     const remaining=Math.max(0,(run?.requested_episodes??0)-done);
     const remainingOption=$('launch-resume-budget').querySelector('[value="remaining"]');
     remainingOption.disabled=!!run&&!remaining;
-    if(run&&!remaining) $('launch-resume-budget').value='additional';
+    const diagnostic=run?.evaluation_mode==='diagnostic-stage';
+    const additionalOption=$('launch-resume-budget').querySelector('[value="additional"]');
+    if(additionalOption)additionalOption.disabled=diagnostic;
+    if(diagnostic)$('launch-resume-budget').value='remaining';
+    else if(run&&!remaining) $('launch-resume-budget').value='additional';
     const custom=$('launch-resume-budget').value==='additional';
     $('launch-resume-count-field').hidden=!custom;
     $('launch-resume-count').disabled=!custom;
@@ -2391,14 +2395,16 @@
     }
     if(nativeLaunch()){
       const stageSelection=evaluationStages?.request();
-      if(stageSelection)throw Error('阶段闭环执行尚未验收');
-      return window.workbenchBenchmarks.get('b1k2026').launch.request({task:draft?.task??Number($('launch-task').value),
+      if(stageSelection&&$('launch-mode').value!=='single1')throw Error('阶段诊断当前仅支持单环境');
+      const nativeRequest=window.workbenchBenchmarks.get('b1k2026').launch.request({task:draft?.task??Number($('launch-task').value),
         mode:$('launch-mode').value,gpu_index:$('launch-gpu').value,seed:$('launch-seed').value,
         notes:$('launch-tag').value,record_video:$('launch-video').checked,instance:$('launch-instance').value,
         second_instance:$('launch-instance2').value,third_instance:$('launch-instance3').value,fourth_instance:$('launch-instance4').value,
         second_service:$('launch-second-service').value,attempt:$('launch-attempt').value,
         episodes:$('launch-total-episodes').value,video_steps_per_render:$('launch-video-steps').value},
         {policy:draft?.policy||selectedNativePolicy(),identity:draft?draft.identity:nativeCheckpointIdentity,services:draft?[]:managedPolicies()});
+      if(stageSelection)nativeRequest.stage_selection=stageSelection;
+      return nativeRequest;
     }
     if($('launch-kind').value==='forward'){
       const policy=selectedCollectionPolicy();
@@ -2837,7 +2843,7 @@
     if(evaluationActionBusy) return;
     if(action==='resume'){
       selectPage('launch');selectLaunchView('new');renderLaunchTemplates();$('launch-kind').value='resume';
-      $('launch-resume-run').value=folder;$('launch-resume-budget').value='additional';updateLaunchForm();
+      $('launch-resume-run').value=folder;$('launch-resume-budget').value=runs.find(r=>r._folder===folder)?.evaluation_mode==='diagnostic-stage'?'remaining':'additional';updateLaunchForm();
       $('launch-message').textContent='请选择本次再跑多少回合，或补完原计划。已有结果和备注保留，尚未启动。';return;
     }
     const prompt=action==='pause'?'暂停此评估？已完成回合、备注和录像保留，不会自动续跑。之后可选择继续，并设置本次回合数。':
@@ -3121,8 +3127,9 @@
   function renderStageResults(r){
     const d=r?._stage_summary;if(d?.protocol!=='diagnostic-stage-v1')return '';
     const mode=x=>x==='independent'?'独立':'连续';
-    const rows=(d.stages||[]).map(s=>'<tr><td>'+esc(s.stage_id)+'</td><td>'+mode(s.execution)+'</td><td>'+esc(s.success)+' / '+esc(s.attempted)+'</td><td>'+stageRate(s.attempted_success_rate)+'</td><td>'+stageRate(s.planned_success_rate)+'</td><td>'+esc(s.not_reached)+'</td><td>'+esc(s.invalid)+'</td></tr>').join('');
-    const transitions=(d.transitions||[]).map(t=>'<tr><td>'+esc(t.from_stage)+' → '+esc(t.to_stage)+'</td><td>'+esc(t.success)+' / '+esc(t.attempted)+'</td><td>'+stageRate(t.conditional_success_rate)+'</td></tr>').join('');
+    const name=id=>r._raw?.stage_plan?.stage_labels?.[id]||id;
+    const rows=(d.stages||[]).map(s=>'<tr><td>'+esc(name(s.stage_id))+'</td><td>'+mode(s.execution)+'</td><td>'+esc(s.success)+' / '+esc(s.attempted)+'</td><td>'+stageRate(s.attempted_success_rate)+'</td><td>'+stageRate(s.planned_success_rate)+'</td><td>'+esc(s.not_reached)+'</td><td>'+esc(s.invalid)+'</td></tr>').join('');
+    const transitions=(d.transitions||[]).map(t=>'<tr><td>'+esc(name(t.from_stage))+' → '+esc(name(t.to_stage))+'</td><td>'+esc(t.success)+' / '+esc(t.attempted)+'</td><td>'+stageRate(t.conditional_success_rate)+'</td></tr>').join('');
     return '<h2 class="block-title">阶段能力分析 <small>诊断评估 · 非官方完整任务成绩</small></h2>'+
       '<div class="table-wrap"><table class="table-small"><thead><tr><th>阶段</th><th>执行</th><th>成功 / 尝试</th><th>尝试成功率</th><th>计划达成率</th><th>未到达</th><th>无效</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
       (transitions?'<h2 class="block-title">阶段衔接</h2><div class="table-wrap"><table class="table-small"><thead><tr><th>阶段转移</th><th>成功 / 尝试</th><th>条件成功率</th></tr></thead><tbody>'+transitions+'</tbody></table></div>':'');
@@ -3159,7 +3166,8 @@
     $("detail-status").innerHTML=statusBadge(r.status);
     $("detail-mode").textContent=debug?"调试 · 不计正式成绩":r.evaluation_mode==="official-eval"?"正式评估":r.evaluation_mode==='native-eval'?'原生评估':r.evaluation_mode==='diagnostic-stage'?'阶段诊断':'历史记录';
     const facts=[["结果",`${r.successful_episodes??0} 成功 / ${r.completed_episodes??0} 有效 / ${r.invalid_episodes??0} 无效`],["总动作步",Number(r.total_action_steps||0).toLocaleString()],["随机种子",`${c.base_seed??"-"} (${c.seed_mode??"-"})`],["Policy Server",c.policy_server]];
-    facts.push(["Q 记录覆盖",`${r.q_score_episodes??0} / ${r.completed_episodes??0} 有效回合（缺失不按0计算）`]);
+    if(r._stage_summary)facts[0]=['诊断结果',`${r.recorded_episodes??0} 已记录 / ${r.requested_episodes??0} 计划`];
+    if(!r._stage_summary)facts.push(["Q 记录覆盖",`${r.q_score_episodes??0} / ${r.completed_episodes??0} 有效回合（缺失不按0计算）`]);
     if(c.repetitions) facts.push(['评估规模',`${c.repetitions} 轮 · 共 ${r.requested_episodes} 回合`]);
     facts.push(["版本 / 分组",`${r.version??"legacy"} / ${r.group??"-"}`],["协议",r.protocol?.id??"legacy-unrecorded"]);
     facts.push(['运行标识',r._folder]);
