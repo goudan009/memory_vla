@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""Workbench worker for the bounded native N1.7 training acceptance."""
+import argparse
+from contextlib import contextmanager
+import hashlib
+import importlib.metadata
+import json
+import math
+import os
+from pathlib import Path
+import sys
+import time
+import traceback
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+
+
+def write_json(path, value):
+    temporary = path.with_suffix('.pending')
+    temporary.write_text(json.dumps(value, indent=2))
+    temporary.replace(path)
+
+
+@contextmanager
+def single_gpu_unwrap():
+    """Avoid importing the unused DeepSpeed engine in this single-GPU worker.
+
+    Accelerate probes installed DeepSpeed while unwrapping any model; that
+    optional import requires nvcc even though this recipe uses plain AdamW.
+    Restrict the change to this worker and restore the helper afterwards.
+    """
+    import accelerate.utils.other as other
+    original = other.is_deepspeed_available
+    other.is_deepspeed_available = lambda: False
+    try:
+        yield
+    finally:
+        other.is_deepspeed_available = original
+
+
+def resume_target(native_flag, checkpoint):
+    """Keep upstream's typed flag boolean and bind the exact path at Trainer."""
+    return str(checkpoint) if checkpoint is not None else native_flag
+
+
+def native_config(job, plan, manifest, resume_checkpoint=None):
+    """Build the pinned upstream configuration without loading model/GPU state."""
+    upstream = Path(plan['upstream'])
+    request = plan['request']
+    sys.path.insert(0, str(upstream))
+    from gr00t.configs.base_config import get_default_config
+    from gr00t.configs.finetune_config import FinetuneConfig
+    from gr00t.eval.eval_b1k_wrapper import load_modality_config
+    ft = FinetuneConfig(**request['finetune'], base_model_path=request['base_checkpoint'],
+        dataset_path=manifest['views']['train']['path'], embodiment_tag='NEW_EMBODIMENT',
+        output_dir=str(job / 'native'), experiment_name=None, num_gpus=len(request.get('gpus', [0])),
+        save_only_model=False, skip_weight_loading=False, resume_from_checkpoint=bool(resume_checkpoint))
+    load_modality_config(str(upstream / 'examples/b1k/r1pro.py'))
+    config = get_default_config().load_dict({'data': {'download_cache': False, 'datasets': [dict(
+        dataset_paths=[ft.dataset_path], mix_ratio=1.0, embodiment_tag='new_embodiment')]}})
+    config.load_config_path = None
+    for key in ('tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusion_model', 'state_dropout_prob',
+                'random_rotation_angle', 'color_jitter_params'):
+        setattr(config.model, key, getattr(ft, key))
+    config.model.load_bf16 = False
+    config.model.reproject_vision = False
+    config.model.backbone_trainable_params_fp32 = True
+    config.model.use_relative_action = True
+    for key in ('global_batch_size', 'gradient_accumulation_steps', 'dataloader_num_workers',
+                'learning_rate', 'weight_decay', 'warmup_ratio', 'max_steps', 'save_steps'):
+        setattr(config.training, key, getattr(ft, key))
+    config.training.start_from_checkpoint = ft.base_model_path
+    config.training.optim = 'adamw_torch'
+    config.training.output_dir = str(job / 'native')
+    config.training.experiment_name = None
+    config.training.num_gpus = len(request.get('gpus', [0]))
+    config.training.use_wandb = False
+    config.training.logging_steps = 1
+    config.training.save_steps = ft.save_steps
+    config.training.save_total_limit = ft.max_steps + 1
+    config.training.save_only_model = False
+    config.training.resume_from_checkpoint = bool(resume_checkpoint)
+    config.data.seed = request['seed']
+    for key, value in request.get('training', {}).items():
+        setattr(config.training, key, value)
+    config.data.video_backend = request.get('video_backend', 'opencv')
+    config.data.decode_only_used_frames = request.get('decode_only_used_frames', True)
+    for key in ('shard_size', 'episode_sampling_rate', 'num_shards_per_epoch'):
+        setattr(config.data, key, getattr(ft, key))
+    config.training.gradient_checkpointing = request['gradient_checkpointing']
+    return config, ft
+
+
+def train(job, resume_checkpoint=None):
+    from v1_2_groot_baseline.b1k2026_training_data import digest, verify_manifest
+    from v1_2_groot_baseline.b1k2026_resume import resumable_type
+    from v1_2_groot_baseline.contracts import (inspect_upstream, inspect_checkpoint, checkpoint_digest,
+        inspect_training_checkpoint, TRAINING_STATE_FILES, file_sha256)
+
+    plan = json.loads((job / 'job.json').read_text())
+    request = plan['request']
+    for name, expected in plan['adapter_source_sha256'].items():
+        if digest(Path(__file__).resolve().parents[1] / name) != expected:
+            raise ValueError('adapter source changed since preview: ' + name)
+    upstream = Path(plan['upstream'])
+    inspect_upstream(upstream)
+    inspect_checkpoint(request['base_checkpoint'], role='generic')
+    if checkpoint_digest(request['base_checkpoint']) != request['base_sha256']:
+        raise ValueError('base checkpoint changed since preview')
+    manifest = verify_manifest(request['data_manifest'])
+    if digest(request['data_manifest']) != plan['data_manifest_sha256']:
+        raise ValueError('training data manifest changed')
+    if resume_checkpoint:
+        identity = inspect_training_checkpoint(resume_checkpoint)
+        if (identity['recipe_sha256'] != plan['recipe_sha256'] or identity['run_id'] != request['run_id']
+                or identity['data_manifest_sha256'] != plan['data_manifest_sha256']):
+            raise ValueError('resume training lineage changed')
+    config, ft = native_config(job, plan, manifest, resume_checkpoint)
+    import torch
+    import torch.distributed as dist
+    rank = int(os.environ.get('RANK', '0'))
+    world = int(os.environ.get('WORLD_SIZE', '1'))
+    def gather(value):
+        if world == 1:
+            return [value]
+        result = [None] * world
+        dist.all_gather_object(result, value)
+        return result
+    def barrier():
+        if world > 1:
+            dist.barrier()
+    from transformers import TrainerCallback
+    from gr00t.experiment import experiment
+    from gr00t.data.dataset import factory
+    factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset)
+    if rank == 0:
+        write_json(job / 'runtime_environment.json', dict(python=sys.version, executable=sys.executable, world_size=world,
+        torch=torch.__version__, cuda=torch.version.cuda,
+        packages={name:importlib.metadata.version(name) for name in
+                  ('transformers','accelerate','albumentations','pyarrow')},
+        upstream_revision=plan['source_revision'], adapter_source_sha256=plan['adapter_source_sha256']))
+
+    holder = {}
+    loader_clock = {'wait_seconds': 0.0, 'batches': 0}
+    metrics = []
+    snapshots = {}
+    paused = False
+    started = time.time()
+    previous = dict(time=started, samples=0, data_wait_seconds=0.0, batches=0)
+    if (job / 'metrics.jsonl').is_file():
+        metrics = [json.loads(line) for line in (job / 'metrics.jsonl').read_text().splitlines()]
+
+    class Observer(TrainerCallback):
+        def on_train_begin(self, args, state, control, model=None, optimizer=None, **kwargs):
+            expected = {name: p for name, p in model.named_parameters() if p.requires_grad}
+            actual = {id(p) for group in optimizer.param_groups for p in group['params']}
+            if not expected or any(id(p) not in actual for p in expected.values()):
+                raise RuntimeError('trainable parameters missing from optimizer')
+            if rank == 0:
+                write_json(job / 'trainable_parameters.json', {name: list(p.shape) for name, p in expected.items()})
+            if resume_checkpoint:
+                if not optimizer.state:
+                    raise RuntimeError('resume did not restore optimizer state')
+                steps = [float(value['step']) for value in optimizer.state.values() if 'step' in value]
+                if not steps or max(steps) != state.global_step:
+                    raise RuntimeError('restored optimizer steps differ from trainer step')
+                events = gather(dict(checkpoint=str(resume_checkpoint),step=state.global_step,rank=rank,
+                        optimizer_entries=len(optimizer.state),optimizer_max_step=max(steps),
+                        scheduler=holder['trainer'].lr_scheduler.state_dict(),
+                        dataset_cursor=holder['trainer'].train_dataset.cursor,
+                        training_state_sha256=identity['training_state_sha256']))
+                if rank == 0:
+                    with (job / 'resume_events.jsonl').open('a') as stream:
+                        for event in events:
+                            stream.write(json.dumps(event)+'\n')
+
+        def on_pre_optimizer_step(self, args, state, control, model=None, **kwargs):
+            snapshots.clear()
+            for name, p in model.named_parameters():
+                if p.requires_grad and p.grad is not None:
+                    if not torch.isfinite(p.grad).all():
+                        raise RuntimeError('nonfinite gradient: ' + name)
+                    if len(snapshots) < 4 and p.grad.float().norm().item() > 0:
+                        position = p.grad.detach().flatten().abs().argmax().item()
+                        snapshots[name] = (p, position, p.detach().flatten()[position].float().cpu().clone(),
+                                           p.grad.detach().float().norm().item())
+            if not snapshots:
+                raise RuntimeError('no nonzero trainable gradient')
+
+        def on_step_end(self, args, state, control, **kwargs):
+            nonlocal paused
+            delta = {name: (p.detach().flatten()[position].float().cpu() - before).abs().item()
+                     for name, (p, position, before, _) in snapshots.items()}
+            now = time.time()
+            samples = holder['trainer'].train_dataset.cursor['samples']
+            row = dict(step=state.global_step, rank=rank, elapsed_seconds=now - started,
+                lr=holder['trainer'].get_learning_rates()[0] if hasattr(holder['trainer'], 'get_learning_rates')
+                   else holder['trainer'].optimizer.param_groups[0]['lr'],
+                gradient_norms={name: g for name, (_, _, _, g) in snapshots.items()}, parameter_delta=delta,
+                samples=samples, step_seconds=now-previous['time'],
+                data_wait_seconds=loader_clock['wait_seconds']-previous['data_wait_seconds'],
+                batches=loader_clock['batches']-previous['batches'],
+                samples_per_second=(samples-previous['samples'])/(now-previous['time']),
+                cuda_peak_bytes=torch.cuda.max_memory_allocated())
+            previous.update(time=now, samples=samples,
+                            data_wait_seconds=loader_clock['wait_seconds'], batches=loader_clock['batches'])
+            row['compute_seconds'] = max(0.0, row['step_seconds'] - row['data_wait_seconds'])
+            ranks = gather(row)
+            row = dict(row, rank_metrics=ranks, samples=sum(r['samples'] for r in ranks),
+                       samples_per_second=sum(r['samples_per_second'] for r in ranks),
+                       data_wait_seconds=max(r['data_wait_seconds'] for r in ranks),
+                       compute_seconds=max(r['compute_seconds'] for r in ranks),
+                       batches=sum(r['batches'] for r in ranks),
+                       cuda_peak_bytes=max(r['cuda_peak_bytes'] for r in ranks))
+            metrics.append(row)
+            if rank == 0:
+                with (job / 'metrics.jsonl').open('a') as stream:
+                    stream.write(json.dumps(row) + '\n')
+                write_json(job / 'status.json', dict(state='running', step=state.global_step, pid=os.getpid()))
+            pause = (job / 'pause.request').exists() or (not resume_checkpoint and request.get('pause_after_steps') == state.global_step)
+            if any(gather(pause)):
+                paused = True
+                control.should_save = control.should_training_stop = True
+            if state.global_step >= request.get('stop_after_steps', ft.max_steps):
+                control.should_save = control.should_training_stop = True
+            if state.global_step >= ft.max_steps:
+                control.should_save = True
+
+        def on_log(self, args, state, control, logs=None, **kwargs):
+            if logs and 'loss' in logs:
+                if not math.isfinite(logs['loss']):
+                    raise RuntimeError('nonfinite logged loss')
+                if rank == 0:
+                    with (job / 'loss.jsonl').open('a') as stream:
+                        stream.write(json.dumps(dict(step=state.global_step, **logs)) + '\n')
+
+    original_trainer = experiment.Gr00tTrainer
+
+    class CursorTrainer(original_trainer):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            holder['trainer'] = self
+            self.add_callback(Observer())
+
+        def train(self, resume_from_checkpoint=None, **kwargs):
+            return super().train(resume_from_checkpoint=resume_target(resume_from_checkpoint,resume_checkpoint), **kwargs)
+
+        def get_train_dataloader(self):
+            # Exact cursor restore replaces the upstream reseed-on-resume path.
+            self.args.ignore_data_skip = True
+            if resume_checkpoint:
+                name = f'dataset_state_rank{rank}.json' if world > 1 else 'dataset_state.json'
+                self.train_dataset.load_state_dict(json.loads((resume_checkpoint / name).read_text()))
+                previous['samples'] = self.train_dataset.cursor['samples']
+            generator = torch.Generator().manual_seed(request['seed'])
+            dataloader = torch.utils.data.DataLoader(self.train_dataset, batch_size=self._train_batch_size,
+                collate_fn=self.data_collator, num_workers=0, generator=generator)
+
+            class TimedIterator:
+                def __init__(self, iterator):
+                    self.iterator = iterator
+                def __iter__(self):
+                    return self
+                def __next__(self):
+                    before = time.perf_counter()
+                    value = next(self.iterator)
+                    loader_clock['wait_seconds'] += time.perf_counter() - before
+                    loader_clock['batches'] += 1
+                    return value
+
+            class TimedDataLoader:
+                def __init__(self, wrapped):
+                    self.wrapped = wrapped
+                def __iter__(self):
+                    return TimedIterator(iter(self.wrapped))
+                def __len__(self):
+                    return len(self.wrapped)
+                def __getattr__(self, name):
+                    return getattr(self.wrapped, name)
+
+            return TimedDataLoader(dataloader)
+
+        def compute_loss(self, *args, **kwargs):
+            result = super().compute_loss(*args, **kwargs)
+            loss = result[0] if isinstance(result, tuple) else result
+            if not torch.isfinite(loss).all():
+                raise RuntimeError('nonfinite actual training loss')
+            return result
+
+    original_format = experiment.CheckpointFormatCallback
+
+    class PublishCheckpoint(original_format):
+        def on_save(self, args, state, control, **kwargs):
+            super().on_save(args, state, control, **kwargs)
+            checkpoint = Path(args.output_dir) / f'checkpoint-{state.global_step}'
+            barrier()
+            name = f'dataset_state_rank{rank}.json' if world > 1 else 'dataset_state.json'
+            write_json(checkpoint / name, holder['trainer'].train_dataset.state_dict())
+            updates = gather(any(any(v > 0 for v in r['parameter_delta'].values()) for r in metrics))
+            barrier()
+            if rank != 0:
+                return
+            states = (list(TRAINING_STATE_FILES) if world == 1 else
+                ['optimizer.pt','scheduler.pt','trainer_state.json'] +
+                [f'{stem}{r}{ext}' for r in range(world)
+                 for stem,ext in [('rng_state_','.pth'),('dataset_state_rank','.json')]])
+            required = states + ['processor_config.json', 'statistics.json']
+            if any(not (checkpoint / name).is_file() for name in required):
+                raise RuntimeError('native checkpoint is missing complete training state')
+            identity = dict(benchmark='b1k2026', version=plan['version'], display_version=plan['display_version'],
+                method_family=plan['method_family'], run_id=request['run_id'],
+                test_id=plan['test_id'], experiment_id=plan['experiment_id'], artifact_path=plan['artifact_path'],
+                optimizer_step=state.global_step, tasks=manifest['views']['train']['tasks'],
+                source_revision=plan['source_revision'], base_sha256=request['base_sha256'],
+                adapter_source_sha256=plan['adapter_source_sha256'],
+                data_manifest_sha256=plan['data_manifest_sha256'], recipe_sha256=plan['recipe_sha256'],
+                language_mode=manifest['language_mode'], task_prompts=manifest['views']['train']['task_prompts'],
+                training_state_sha256={name:file_sha256(checkpoint / name) for name in states},
+                checkpoint_sha256=checkpoint_digest(checkpoint), complete=True,
+                world_size=world, batch=plan['batch'], rank_update_verified=[r for r,v in enumerate(updates) if v],
+                parameter_update_verified=all(updates))
+            write_json(checkpoint / 'b1k2026_training.json', identity)
+            step_directory = job / f'step{state.global_step:06d}'
+            step_directory.mkdir(exist_ok=True)
+            canonical = step_directory / 'checkpoint'
+            if canonical.exists():
+                if canonical.resolve() != checkpoint.resolve():
+                    raise ValueError('canonical checkpoint already belongs to another output')
+            else:
+                checkpoint.rename(canonical)
+                checkpoint.symlink_to(os.path.relpath(canonical, checkpoint.parent), target_is_directory=True)
+            write_json(job / 'checkpoint_index.json', dict(checkpoint=str(canonical), **identity))
+
+    experiment.Gr00tTrainer = CursorTrainer
+    experiment.CheckpointFormatCallback = PublishCheckpoint
+    if rank == 0:
+        config.save(job / 'effective_config.yaml')
+    with single_gpu_unwrap():
+        experiment.run(config)
+    barrier()
+    if rank != 0:
+        return
+    index = json.loads((job / 'checkpoint_index.json').read_text())
+    if not index['parameter_update_verified']:
+        raise RuntimeError('no measured parameter update; training is not accepted')
+    write_json(job / 'status.json', dict(state='paused' if paused else 'complete',
+        step=index['optimizer_step'], checkpoint=index['checkpoint'], pid=os.getpid()))
+    (job / 'training_report.md').write_text(
+        f"# B1K-2026 {'engineering test' if request['engineering_only'] else 'formal training #1'}\n\nRun: {request['run_id']}\n\n"
+        f"Optimizer steps: {index['optimizer_step']}\n\nState: {'paused' if paused else 'complete'}\n\n"
+        f"Checkpoint: {index['checkpoint']}\n\nParameter update measured: true. "
+        "Model reload, strict-resume comparison and simulation task success require their separate acceptance.\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--job', required=True, type=Path)
+    parser.add_argument('--resume-checkpoint', type=Path)
+    args = parser.parse_args()
+    try:
+        train(args.job, args.resume_checkpoint)
+    except Exception as error:
+        traceback.print_exc()
+        metrics = args.job / 'metrics.jsonl'
+        step = max((json.loads(line)['step'] for line in metrics.read_text().splitlines()),default=0) if metrics.is_file() else 0
+        if int(os.environ.get('RANK','0')) == 0:
+            write_json(args.job / 'status.json', dict(state='failed', step=step, error=str(error), pid=os.getpid()))
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

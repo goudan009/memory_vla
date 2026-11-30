@@ -1,0 +1,143 @@
+{
+  "version": "V_0_0",
+  "display_version": "V0_0",
+  "method_family": "V0",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train003",
+  "test_id": null,
+  "experiment_id": null,
+  "artifact_path": "Output/B1k2026/v0/v00/train003",
+  "request": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "run_id": "b1k2026__v0__v00__train003",
+    "initiator": "agent",
+    "notes": "V0_0 / N1.7：Task40学习率3e-5独立对照，四A100 Batch64，6000步",
+    "engineering_only": false,
+    "preflight_only": false,
+    "formal_training_number": 3,
+    "accept_preflight": "b1k2026__v0__v00__train003__preflight001",
+    "enqueue": true,
+    "depends_on": [
+      "b1k2026__v0__v00__train002"
+    ],
+    "cleanup_preflight": true,
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+    "gpus": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "microbatch": 4,
+    "effective_batch": 64,
+    "video_backend": "torchcodec",
+    "decode_only_used_frames": true,
+    "seed": 42,
+    "gradient_checkpointing": true,
+    "minimum_free_mib": 44000,
+    "finetune": {
+      "tune_llm": false,
+      "tune_visual": false,
+      "tune_projector": true,
+      "tune_diffusion_model": true,
+      "state_dropout_prob": 0.2,
+      "global_batch_size": 16,
+      "gradient_accumulation_steps": 4,
+      "dataloader_num_workers": 0,
+      "learning_rate": 3e-05,
+      "weight_decay": 1e-05,
+      "warmup_ratio": 0.05,
+      "max_steps": 6000,
+      "save_steps": 2000,
+      "shard_size": 1024,
+      "episode_sampling_rate": 0.1,
+      "num_shards_per_epoch": 100000
+    },
+    "training": {
+      "optim": "adamw_torch_fused",
+      "lr_scheduler_type": "cosine",
+      "max_grad_norm": 1.0,
+      "bf16": true,
+      "tf32": true,
+      "fp16": false,
+      "logging_steps": 10,
+      "save_total_limit": 5,
+      "save_only_model": false,
+      "eval_strategy": "no",
+      "use_ddp": true
+    }
+  },
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003",
+  "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d",
+  "python": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+  "upstream": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "gpu": {
+    "index": 0,
+    "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70",
+    "total_mb": 81920,
+    "used_mb": 41681
+  },
+  "gpus": [
+    {
+      "index": 0,
+      "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70",
+      "total_mb": 81920,
+      "used_mb": 41681
+    },
+    {
+      "index": 1,
+      "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936",
+      "total_mb": 81920,
+      "used_mb": 61908
+    },
+    {
+      "index": 2,
+      "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b",
+      "total_mb": 81920,
+      "used_mb": 55460
+    },
+    {
+      "index": 3,
+      "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82",
+      "total_mb": 81920,
+      "used_mb": 41681
+    }
+  ],
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "recipe_sha256": "8cc78ad93d7cfecc3d880fe66ec31ee6422436ee17788b096f03286cebe59a9d",
+  "tasks": [
+    40
+  ],
+  "optimizer_steps": 6000,
+  "adapter_source_sha256": {
+    "benchmarks/b1k2026/training/worker.py": "e294e4f57bf2f234590694981dfec56b528dbd6fa57bdc5d24425e3ba0f64d42",
+    "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+    "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+    "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+    "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+    "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+    "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+    "benchmarks/b1k2026/training/config.py": "25b0977886598e619cb308a4a45c0ab3d13c0cc1600e7b7436a964c0c8b470a9",
+    "benchmarks/b1k2026/training/workbench.py": "f8acaa297159ed4541b0b962c56cf16647f704d9e8e1766e3059c79044c31cde",
+    "benchmarks/b1k2026/training/remote_workbench.py": "c194045d757a9bfaf82641ffb4e3d03fef7edebd760fee77856fbeaf3bf383bb",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+    "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+    "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+  },
+  "batch": {
+    "world_size": 4,
+    "microbatch": 4,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "training_verified": false,
+  "formal_training": true,
+  "stop_control": "optimizer-step-v1",
+  "formal_training_number": 3,
+  "preflight_pending": true
+}

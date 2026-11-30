@@ -12,8 +12,8 @@
 | status | complete |
 | step | 6000 |
 | 目标步数 | 6000 |
-| 归档事件 | 845f3cb72afe6cc5ddad-13ecea23d4b5 |
-| 归档时间 | 2026-11-30T03:17:12.672154+00:00 |
+| 归档事件 | 845f3cb72afe6cc5ddad-0c317ab0ed7d |
+| 归档时间 | 2026-11-30T03:23:25.870234+00:00 |
 | 训练备注 | V0_0 / N1.7：Task40低学习率1e-5重训对照，四A100 Batch64，6000步 |
 | 源码摘要 | 1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5 |
 | 初始权重/续训 | {"initialization": "independent generic base; optimizer/scheduler reset", "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026", "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"} |
@@ -130,6 +130,12 @@
 
 | 步数范围 | 日志记录数 | 平均 Loss | 完整窗口 |
 | --- | ---: | ---: | --- |
+| 1–1000 | 100 | 0.48417 | True |
+| 1001–2000 | 100 | 0.084562 | True |
+| 2001–3000 | 100 | 0.064745 | True |
+| 3001–4000 | 100 | 0.054716 | True |
+| 4001–5000 | 100 | 0.047109 | True |
+| 5001–6000 | 100 | 0.045831 | True |
 
 ### 验证指标（独立于训练记录）
 
@@ -171,8 +177,8 @@
 
 ## 7. 证据与局限
 
-- [归档清单](events/845f3cb72afe6cc5ddad-13ecea23d4b5/MANIFEST.json)
-- [工作台原始快照](events/845f3cb72afe6cc5ddad-13ecea23d4b5/workbench.json)
+- [归档清单](events/845f3cb72afe6cc5ddad-0c317ab0ed7d/MANIFEST.json)
+- [工作台原始快照](events/845f3cb72afe6cc5ddad-0c317ab0ed7d/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/train.log](events/845f3cb72afe6cc5ddad-13ecea23d4b5/recorded/logs/train.log)
+- [recorded/logs/train.log](events/845f3cb72afe6cc5ddad-0c317ab0ed7d/recorded/logs/train.log)

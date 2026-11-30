@@ -1,0 +1,56 @@
+{
+  "benchmark": "b1k2026",
+  "version": "V_0_0",
+  "display_version": "V0_0",
+  "method_family": "V0",
+  "run_id": "b1k2026__v0__v00__train001",
+  "test_id": null,
+  "experiment_id": null,
+  "artifact_path": "Output/B1k2026/v0/v00/train001",
+  "optimizer_step": 4000,
+  "tasks": [
+    40
+  ],
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+  "adapter_source_sha256": {
+    "scripts/train_v12_b1k2026.py": "fc19620dc96fc3f405c6017a47e054e8340947a4ee6dee1ab132d948adcc5f38",
+    "src/v1_2_groot_baseline/b1k2026_resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+    "src/v1_2_groot_baseline/b1k2026_training_data.py": "57eb73703c8ce0ef54ed893e35c7eb86f381477bcaab61028791bf3166968157",
+    "src/v1_2_groot_baseline/contracts.py": "4315eccda15570e71a43d1b345c9940ff25d60984ad5ca2e7c33e7fecd4bed8a",
+    "train/v12_training_config.py": "f149f05443e18dd9f7f767bf95c19c6677d6e7f87082a6835b7439740acdcf92",
+    "train/v12_workbench.py": "edbbcc44d5706aeeec84800c3378b8df5e7548077ae34b19b0bff404af0583f7",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "674ff475e8765d97cc0120efe0b8e5070ca3ac7112c28e93c7c1b135e69ebe36",
+    "benchmarks/b1k2026/artifact_paths.py": "96e2e094ad7f2fa8c7b10d43b58b3b92bbc5d60762e594e8e437f974eab71fdf"
+  },
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "recipe_sha256": "43bf92eba83bffb7e4398f8bc987e38cd4c07bd6f343afb81a0886f2fb3eb203",
+  "language_mode": "task_description",
+  "task_prompts": {
+    "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+  },
+  "training_state_sha256": {
+    "optimizer.pt": "3bb9c83c103cf85d0c51541aad1365081f9932a221800f3ad8aa5cc2181a1875",
+    "scheduler.pt": "93727dfaa883ba52dca9378688334804bd7142a7af39e64fe8ca4bf76f6b302c",
+    "trainer_state.json": "502cdbab42137836982a5c19b6b2f06f7a33b8d781685be82da1eafebc34be80",
+    "rng_state_0.pth": "ee1d7a83275606578b944ff791ffa1560ab1caa038b73d26110ba328a67cb02a",
+    "dataset_state_rank0.json": "0b8b8d6b2f4620d64654b8a0169fe4560f8e2fea72309bb530512ee848d45453",
+    "rng_state_1.pth": "72c3519aa7112b6b5d6f62f72d2cc48daad1b84d6004de2aba5d3634761a8e81",
+    "dataset_state_rank1.json": "fc589601353fbb5a148b56407c76a07c6095f0ff5af7de96fc45b4c1f7398eee"
+  },
+  "checkpoint_sha256": "700e02da3c28c1dcda4ff99ed62f2c3f4e27cf78874b2d168529556c8eb05580",
+  "complete": true,
+  "world_size": 2,
+  "batch": {
+    "world_size": 2,
+    "microbatch": 8,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "rank_update_verified": [
+    0,
+    1
+  ],
+  "parameter_update_verified": true
+}

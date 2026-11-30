@@ -1,0 +1,66 @@
+{
+  "benchmark": "b1k2026",
+  "version": "V_0_0",
+  "display_version": "V0_0",
+  "method_family": "V0",
+  "run_id": "b1k2026__v0__v00__train002",
+  "test_id": null,
+  "experiment_id": null,
+  "artifact_path": "Output/B1k2026/v0/v00/train002",
+  "optimizer_step": 4000,
+  "tasks": [
+    40
+  ],
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+  "adapter_source_sha256": {
+    "benchmarks/b1k2026/training/worker.py": "e294e4f57bf2f234590694981dfec56b528dbd6fa57bdc5d24425e3ba0f64d42",
+    "benchmarks/b1k2026/training/resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+    "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+    "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+    "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+    "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+    "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+    "benchmarks/b1k2026/training/config.py": "6b3d7ccc7119225503835702c7a8dc6b7f4af4086b097481e6fca02b75b2c9a4",
+    "benchmarks/b1k2026/training/workbench.py": "4b1150052cd7632db4befc94270012ae681f30200e12a2a2ae741a11c8b5341e",
+    "benchmarks/b1k2026/training/remote_workbench.py": "bea06f91756c254bcc8e81de080a015016a745153f7f6c4606d3b91acddb2b0e",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "e4ab5135088f7f74ba9ac353c30bb9534d2f4a38ff2bb0bb8a02cb10c5598ec9",
+    "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad"
+  },
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "recipe_sha256": "a262f7c2b61ea2521bde0dd7812622fc1c33db286decb4cf102ec4deeff8b01c",
+  "language_mode": "task_description",
+  "task_prompts": {
+    "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+  },
+  "training_state_sha256": {
+    "optimizer.pt": "9e3bc61d8bd1ff1b58cf63b034a2a04308c675c5abbad9afecab813c321f3083",
+    "scheduler.pt": "37b1f85a0d5fe85d05e833263a1e7b1a7bb6f4d9a6d20bf5554e90f81fd2e201",
+    "trainer_state.json": "96a8a3396088ed3447b1e292b6ae1de4032ac839d29387112528b73117a8b806",
+    "rng_state_0.pth": "a0234af58e96d8d86f374da29940170fb9741ed6f3afe4d8b7aa4671c49d6d24",
+    "dataset_state_rank0.json": "e0c97ae855499ebd69cb62cd6ed497ca044a8d9f8ae01b21aef42ab3bcc0eca2",
+    "rng_state_1.pth": "105b7dc1217b6e2683d64b7031e5d8b531fe715f8258360172641cdb3704662c",
+    "dataset_state_rank1.json": "54d8199d76e169fe6f5a957c1dfd6aa0e6de41aa5f65b0a192ba84935f4e878c",
+    "rng_state_2.pth": "a4429879b1b436e070e0de800263efcd3d99d0322846e792f12c7fda0819713f",
+    "dataset_state_rank2.json": "d412a8d0dd169c2ab486b19d54d10d4ee1daff8a0c505f83d3afb9f0fc506215",
+    "rng_state_3.pth": "4bab98410b0cde2170945c60cec5dd4929102dd8021e376668d8b1d3fc76ec14",
+    "dataset_state_rank3.json": "d339e9e6bd1d255bf08a3689232075ae8372650b7c45e27c2ca6753cad1d2867"
+  },
+  "checkpoint_sha256": "2c40e6f51836f373dbfa38bfdf31bcfed7d19a8ec5ba61a449f52bc4a4032d9c",
+  "complete": true,
+  "world_size": 4,
+  "batch": {
+    "world_size": 4,
+    "microbatch": 4,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "rank_update_verified": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "parameter_update_verified": true
+}

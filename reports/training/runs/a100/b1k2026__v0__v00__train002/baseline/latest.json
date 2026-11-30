@@ -30,7 +30,7 @@
     }
   ],
   "device": "a100",
-  "event": "845f3cb72afe6cc5ddad-13ecea23d4b5",
+  "event": "845f3cb72afe6cc5ddad-0c317ab0ed7d",
   "initial_weights": {
     "initialization": "independent generic base; optimizer/scheduler reset",
     "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026",

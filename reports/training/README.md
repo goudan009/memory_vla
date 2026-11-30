@@ -73,7 +73,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train001 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-ec023d01060a/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-ec023d01060a/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train001/baseline/latest.json)。
+证据：[清单](runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-02a4d91fa52d/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train001/baseline/events/e044c5a1e74343afc2fb-02a4d91fa52d/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train001/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c`；源码 digest：`100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c`。
 
@@ -185,7 +185,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train002 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-13ecea23d4b5/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-13ecea23d4b5/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train002/baseline/latest.json)。
+证据：[清单](runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-0c317ab0ed7d/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train002/baseline/events/845f3cb72afe6cc5ddad-0c317ab0ed7d/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train002/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5`；源码 digest：`1d3c4bb6acd8e845fff7e40af48438a8ba56e4397d9e9e1d7e05ca218dc397b5`。
 
@@ -295,7 +295,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 ## b1k2026__v0__v00__train003 / baseline / a100
 
-证据：[清单](runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-a06e0550c1de/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-a06e0550c1de/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train003/baseline/latest.json)。
+证据：[清单](runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-9fe417f948ac/MANIFEST.json)、[实际配方与统计](runs/a100/b1k2026__v0__v00__train003/baseline/events/07f1a927f3efc5c567f9-9fe417f948ac/workbench.json)、[最近终态](runs/a100/b1k2026__v0__v00__train003/baseline/latest.json)。
 
 原始输出：`/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003`；源码：`/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d`；源码 digest：`0feb65bba3c8fe20dab56adbf19ab29bb1c3b25681803c947868fc6a7be86a2d`。
 
