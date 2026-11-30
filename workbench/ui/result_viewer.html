@@ -818,6 +818,9 @@
     #page-launch .launch-config-heading h3{font-size:15px;font-weight:650;margin:0}
     #page-launch #launch-create[data-wizard=true] #eval-config-title:before{content:"02";margin-right:8px}
     #page-launch #launch-create[data-wizard=true] #eval-config-title{font-size:15px}
+    #page-launch #launch-eval-device-fixed{font-size:11px;color:#738195}
+    #page-launch #launch-create[data-wizard=true] #launch-service-mode{margin:0 0 10px}
+    #page-launch #launch-create[data-wizard=true] #launch-unified-message:empty{display:none}
     #page-launch #launch-create[data-wizard=true] #inference-panel>summary,#page-launch #launch-create[data-wizard=true] #launch-policy-connection>h3,#page-launch #launch-create[data-wizard=true] #launch-new>.form-block:first-child>h3,#page-launch #launch-create[data-wizard=true] #inference-checkpoint-note,#page-launch #launch-create[data-wizard=true] #launch-checkpoint-note,#page-launch #launch-create[data-wizard=true] #launch-device-hint{display:none!important}
     #page-launch #launch-create[data-wizard=true][data-native=true] :is(#launch-device-field,#launch-kind){display:none!important}
     #page-launch #launch-create[data-wizard=true] #inference-form>.inline-heading{position:static;margin:0 0 2px}
@@ -916,18 +919,18 @@
             </div><div id="launch-overview-message" role="status" class="subtle"></div>
           </section>
         <div class="start-config" id="launch-create" hidden>
-          <div id="launch-wizard-header" hidden><div class="launch-wizard-heading"><h2>新建推理评估</h2></div><div id="launch-service-mode" hidden><label><input type="radio" name="launch-service-mode" value="reuse" checked> 复用已有服务</label><label><input type="radio" name="launch-service-mode" value="new"> 新建推理服务</label></div></div>
-          <section id="model-config" aria-label="推理配置"><div id="launch-policy-heading" class="launch-config-heading" hidden><span>01</span><h3>推理配置</h3></div><div id="launch-policy-slot"></div>
+          <div id="launch-wizard-header" hidden><div class="launch-wizard-heading"><h2>新建推理评估</h2></div></div>
+          <section id="model-config" aria-label="推理配置"><div id="launch-policy-heading" class="launch-config-heading" hidden><span>01</span><h3>推理配置</h3></div><div id="launch-service-mode" hidden><label><input type="radio" name="launch-service-mode" value="reuse" checked> 复用已有服务</label><label><input type="radio" name="launch-service-mode" value="new"> 新建推理服务</label></div><div id="launch-policy-slot"></div>
             <details id="inference-panel" class="new-policy"><summary><span>推理服务配置</span><small>没有兼容服务时展开</small></summary>
               <form id="inference-form">
                 <div class="inline-heading"><span id="inference-host-label">A100 · 推理</span><button type="button" id="inference-reload">刷新</button></div>
-                <div class="launch-fields"><label class="wide">推理设备<select id="inference-device"><option value="a100">A100 · 多卡</option><option value="a6000">RTX 6000 Ada · GPU0</option><option value="local" hidden disabled>4090 · 本机</option></select></label></div>
+                <div class="launch-fields"><label>推理设备<select id="inference-device"><option value="a100">A100 · 多卡</option><option value="a6000">RTX 6000 Ada · GPU0</option><option value="local" hidden disabled>4090 · 本机</option></select></label><label>推理 GPU<select id="inference-gpu" required><option value="">选择GPU，查看显存占用</option></select></label></div>
                 <div class="launch-fields">
                   <label class="wide">模型版本<select id="inference-version"><option value="">全部版本</option></select></label>
                   <label class="wide">模型权重<select id="inference-weight"><option value="">手动填写权重路径</option></select><small id="inference-catalog-hint">读取权重中…</small></label>
                   <details id="inference-weight-path" class="compact-fold wide"><summary>自定义权重路径</summary><label>权重目录<input id="inference-checkpoint" list="inference-checkpoints" required placeholder="A100 checkpoint 绝对路径"><datalist id="inference-checkpoints"></datalist></label></details>
                   <div id="inference-checkpoint-note" class="wide"></div>
-                  <label>推理 GPU<select id="inference-gpu" required><option value="">选择GPU，查看显存占用</option></select></label>
+                  
                   
                   <label id="inference-native-task-field" hidden>任务<select id="inference-native-task"></select></label>
                   <label id="inference-native-language-field" hidden>任务指令<select id="inference-native-language"><option value="task_description">任务原文</option><option value="official_default">官方默认（复现原始服务）</option></select></label>
@@ -952,7 +955,7 @@
 
           </section>
           <section id="eval-config" aria-label="启动评估">
-            <div class="section-head"><h2 id="eval-config-title">评估配置</h2><select id="launch-kind" aria-label="运行模式"><option value="new">新建策略评估</option><option value="resume">续跑已有评估</option><optgroup label="历史开发工具（非正式评估）"><option value="restore">Task40 检查点恢复</option><option value="collect">Task40 轨迹采集 · Exp09</option><option value="forward">Task40 冻结前向 · Exp09</option></optgroup></select></div>
+            <div class="section-head"><h2 id="eval-config-title">评估配置</h2><span id="launch-eval-device-fixed" hidden>4090 · 本机</span><select id="launch-kind" aria-label="运行模式"><option value="new">新建策略评估</option><option value="resume">续跑已有评估</option><optgroup label="历史开发工具（非正式评估）"><option value="restore">Task40 检查点恢复</option><option value="collect">Task40 轨迹采集 · Exp09</option><option value="forward">Task40 冻结前向 · Exp09</option></optgroup></select></div>
             <form id="launch-form">
               
               <span id="launch-policy-home" hidden></span><div id="launch-policy-connection">
@@ -999,7 +1002,7 @@
                   <label>GPU1 实例<input id="launch-instances1" placeholder="留空自动分配"></label>
                   <label hidden>旧版模型标签<select id="launch-model"><option value="groot">groot</option><option value="grootmeory">grootmeory</option></select></label>
                   <div id="launch-native-instances" class="wide launch-fields" hidden>
-                    <label>第一环境测试序号<input id="launch-instance" type="number" min="0" max="19" step="1" value="0"><small>2026：序号 0–19 对应场景 301–320。每个环境固定所选场景，多轮更换 seed，不自动更换场景。</small></label>
+                    <label>第一环境测试序号<input id="launch-instance" type="number" min="0" max="19" step="1" value="0"><small title="每个环境固定所选场景，多轮更换 Seed，不自动更换场景">0–19 对应场景 301–320</small></label>
                     <label id="launch-instance2-field" hidden>第二环境测试序号<input id="launch-instance2" type="number" min="0" max="19" step="1" value="1"></label>
                     <label id="launch-instance3-field" hidden>第三环境测试序号<input id="launch-instance3" type="number" min="0" max="19" step="1" value="2"></label>
                     <label id="launch-instance4-field" hidden>第四环境测试序号<input id="launch-instance4" type="number" min="0" max="19" step="1" value="3"></label>
@@ -1281,6 +1284,7 @@
   function updateLaunchWizard(){
     const panel=$('launch-create');if(!panel)return;
     const enabled=wizardEnabled(),native=window.benchmarkWorkbench?.current()==='b1k2026';
+    $('launch-eval-device-fixed').hidden=!(enabled&&native);
     panel.dataset.wizard=String(enabled);panel.dataset.serviceMode=launchWizardMode;panel.dataset.native=String(native);
     for(const id of ['launch-wizard-header','launch-wizard-review','launch-wizard-footer','launch-service-mode','launch-policy-heading'])$(id).hidden=!enabled;
     const connection=$('launch-policy-connection'),slot=$('launch-policy-slot'),home=$('launch-policy-home');
@@ -1318,7 +1322,7 @@
     else {launchServiceChoice=null;renderLaunchServices(serviceSnapshot);}
     updatePolicySummary();updateLaunchAvailability();updateLaunchWizard();
   };
-  for(const id of ['launch-form','inference-form'])for(const event of ['input','change'])$(id).addEventListener(event,()=>{if(wizardEnabled())updateLaunchWizard();});
+  for(const id of ['launch-form','inference-form','launch-policy-slot'])for(const event of ['input','change'])$(id).addEventListener(event,()=>{if(wizardEnabled()){if(unifiedStatus.phase==='failed'&&!pipelineBusy)unifiedStatus={phase:'idle',message:''};updateLaunchWizard();}});
   async function pipelineJSON(response){
     const contentType=response.headers.get('content-type')||'';
     if(!/\bjson\b/i.test(contentType)){
