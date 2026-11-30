@@ -1,0 +1,22 @@
+{
+  "plan": "v031",
+  "node": "resume-training",
+  "job_id": "b1k2026__v0__v00__train004",
+  "run_id": "b1k2026__v0__v00__train004",
+  "device": "a100",
+  "gpus": [0, 1, 2, 3],
+  "resume_step": 356,
+  "total_steps": 6000,
+  "worker_launcher_pid": 822482,
+  "rank_pids": [822490, 822491, 822492, 822493],
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004",
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
+  "source_snapshot": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/6650dee7c9ca0511610d960b3ecfb5e59bd2de5825258fdde5844e01322eb177",
+  "previous_source_snapshot": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/16de64c92dd813816f033a1654b5200c4b8d85e2f6091a3fcb4b42b80fa0cdab",
+  "engineering_revision": true,
+  "discarded_unsaved_steps": 0,
+  "scientific_configuration_changed": false,
+  "preview_then_resume": true,
+  "submission_state": "starting",
+  "runtime_acceptance": "pending actual updates and cross-shard throughput"
+}
