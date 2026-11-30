@@ -10,6 +10,8 @@
 
 ## 16 官方复用路线（本轮验收完成）
 
+2026-12-01复核：已同步main至4d2663a，原三项作业、报告摘要、候选SHA及边界图均完整，8765再次确认complete，复用有效结果。最新官方replay unittest 3通过；阶段unittest81项/7跳过；阶段及snapshot_requests pytest75通过/7跳过/6subtests通过。未重复启动GPU作业，未执行18号认证或发布能力。
+
 停止15自研旧状态迁移，保留历史证据。main已合并1dd7c25；官方HF revision f9d2901的402800文件大小79725797、SHA a9ad4856…5812与本地完全相同，无需下载。新增unittest3通过；阶段unittest78项/7跳过，pytest71通过/7跳过/6subtests通过；按原worker包路径的仿真Python回归78项/6跳过通过。visual job20261130-230235-6a96a037、capture job20261130-231555-28423ea3均complete，0/780/1209边界及三份候选完整。正常30Hz开门smoke job20261130-232804-0627413a complete：244对象最大位置误差1.43e-6米、quaternion误差1.19e-7、28关节误差0；前置条件成立，227个原动作后open=true。日志、PNG及快照摘要见17报告；本轮无剩余执行阻塞。候选仍未认证，不发布stage_bundle或开放阶段评估；未重启8765，不影响训练端。
 
 ## 13 真实本地验收（2026-11-30）

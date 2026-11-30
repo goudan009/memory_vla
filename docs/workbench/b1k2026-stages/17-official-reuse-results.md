@@ -2,6 +2,8 @@
 
 状态：DONE（本轮16号任务范围）。官方单文件核验、测试、visual、capture及独立正常30Hz开门smoke全部完成。同步并普通合并main的1dd7c25，执行workflow/plan-v006.json；执行代码沿用该提交。用户已停止15号自研迁移路线，历史作业和报告保留。现有训练、8765和其他会话代码保持原状。
 
+2026-12-01重复指令复核：main已快进同步至4d2663a（包含原验收提交96ba866）。重新核对本地raw实际大小/SHA、三份原始子报告SHA、所有候选scene SHA及边界RGB文件，均完整；8765再次查询三作业均complete，smoke仍为227步、final.open=true。第16号官方回放实现未变，复用已有有效作业，不重复提交GPU验证。新增第18号代码仅同步及CPU回归，未执行其认证、部署或发布。更新后测试：官方replay unittest 3通过；阶段unittest 81项、7跳过、其余通过；阶段及snapshot_requests pytest 75 passed、7 skipped、6 subtests passed。
+
 ## 官方单文件核验
 
 使用现有`/usr/bin/python3`和已安装huggingface_hub，执行：
