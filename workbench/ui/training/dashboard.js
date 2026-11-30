@@ -113,8 +113,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-fixed-validation-start').disabled=validationBusy||!validationPreview;
     el('train-fixed-validation-jobs').innerHTML=(detail.validation_jobs||[]).map(j=>{
       const p=j.progress,live=['starting','running','stopping'].includes(j.status);
-      return '<p>'+esc(j.id)+' · step '+esc(j.config?.step)+' · '+esc(({starting:'启动中',running:'验证中',complete:'已完成',failed:'失败',interrupted:'中断',stopped:'已停止'})[j.status]||j.status)+(p?' · '+esc(p.completed)+' / '+esc(p.total)+' 样本':'')+(j.error?' · '+esc(j.error):'')+(live?'<button type="button" data-validation-stop="'+esc(j.id)+'">停止验证</button>':'')+'</p>';
-    }).join('')||'<p class="train-hint">尚未执行固定验证；此处没有数值时不代表验证为零。</p>';
+      return '<p title="'+esc(j.id)+'">step '+esc(j.config?.step)+' · '+esc(({starting:'启动中',running:'验证中',complete:'已完成',failed:'失败',interrupted:'中断',stopped:'已停止'})[j.status]||j.status)+(p?' · '+esc(p.completed)+' / '+esc(p.total)+' 样本':'')+(j.error?' · '+esc(j.error):'')+(live?'<button type="button" data-validation-stop="'+esc(j.id)+'">停止验证</button>':'')+'</p>';
+    }).join('')||'<p class="train-hint">暂无验证结果</p>';
     el('train-fixed-validation-jobs').querySelectorAll('[data-validation-stop]').forEach(button=>button.onclick=async()=>{
       const scope=validationScope();button.disabled=true;
       try{await api('validation-stop',{run:chosen.run,job_id:button.dataset.validationStop});if(scope===validationScope())await loadDetail();}
@@ -131,9 +131,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     try{
       const result=await api(start?'validation-start':'validation-preview',{...request,...(start?{expected_checkpoint_sha256:expected}:{})});
       if(scope!==validationScope()||JSON.stringify(request)!==JSON.stringify(validationRequest()))return;
-      if(start){invalidateValidation();el('train-fixed-validation-status').textContent='验证作业已提交：'+result.job.id;await loadDetail();}
-      else if(result.ready){validationPreview={signature,sha:result.config.checkpoint_sha256};el('train-fixed-validation-status').textContent='检查通过：20 Episode × 5位置，seed42，GPU '+request.gpu+'；读取 step '+result.config.step+'，不更新权重。';}
-      else{invalidateValidation();el('train-fixed-validation-status').textContent='当前GPU容量不足；请稍后检查或选择容量足够的GPU。';}
+      if(start){invalidateValidation();el('train-fixed-validation-status').textContent='验证已提交';await loadDetail();}
+      else if(result.ready){validationPreview={signature,sha:result.config.checkpoint_sha256};el('train-fixed-validation-status').textContent='检查通过 · step '+result.config.step+' · GPU '+request.gpu;}
+      else{invalidateValidation();el('train-fixed-validation-status').textContent='GPU 显存不足，请更换 GPU 或稍后重试。';}
     }catch(error){if(scope===validationScope()){invalidateValidation();el('train-fixed-validation-status').textContent=error.message;}}
     finally{validationBusy=false;if(scope===validationScope()){el('train-fixed-validation-check').disabled=!el('train-fixed-validation-checkpoint').value;el('train-fixed-validation-start').disabled=!validationPreview;}}
   }
@@ -1502,10 +1502,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const runtimeValues=[['训练吞吐',job?.last?.decisions_per_second_end_to_end,job?.last?.throughput_unit||'决策 / 秒'],['峰值显存',job?.last?.peak_allocated_gib,'GiB']].filter(([,v])=>Number.isFinite(v));
     el('train-extra-runtime-metrics').innerHTML=runtimeValues.map(([label,v,unit])=>'<div><label>'+esc(label)+'</label><strong>'+esc(fmt(v))+' '+esc(unit)+'</strong></div>').join('');
     el('train-extra-runtime-metrics').hidden=!runtimeValues.length;
-    const pct=job?.max_steps>0?Math.max(0,Math.min(100,Number(job.step||0)/job.max_steps*100)):0;
-    el('train-metrics').innerHTML = metrics.map(([label,value,hint],i) => '<div class="metric"><label>' + label + '</label><strong>' + esc(value) + '</strong><small>' + esc(hint) + '</small>'+(i===0?'<div class="progress-track"><span style="width:'+pct+'%"></span></div>':'')+'</div>').join('');
+    el('train-metrics').innerHTML = metrics.map(([label,value,hint]) => '<div class="metric"><label>' + label + '</label><strong>' + esc(value) + '</strong><small>' + esc(hint) + '</small></div>').join('');
     const timing = detail.timing || {}, lastSeconds = timing.last_step_seconds ?? job?.last?.seconds;
-    el('train-runtime-details').hidden=!runtimeValues.length&&![timing.elapsed_seconds,timing.eta_seconds,timing.recent_mean_step_seconds].some(Number.isFinite);
+    el('train-runtime-details').hidden=!runtimeValues.length&&![timing.elapsed_seconds,timing.recent_mean_step_seconds].some(Number.isFinite);
     el('train-runtime-summary').textContent=[Number.isFinite(timing.elapsed_seconds)?'已用 '+timeSpan(timing.elapsed_seconds):'',Number.isFinite(timing.recent_mean_step_seconds)?timing.recent_mean_step_seconds.toFixed(2)+' s/步':''].filter(Boolean).join(' · ');
     el('train-elapsed-note').textContent=timing.scope==='recorded_training_intervals'?'日志区间计时':'优化循环计时';
     el('train-elapsed').textContent = timeSpan(timing.elapsed_seconds);
@@ -1528,10 +1527,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(mode.selectedOptions[0]?.disabled)mode.value='steps';
     mode.querySelector('option[value="steps"]').textContent=metadata.steps_label||'逐步 Loss';
     el('train-epoch-details').hidden=!hasEpoch&&!hasValidation&&!detail.validation_capabilities?.available;
-    el('train-epoch-count').textContent=[detail.sampling?.progress!=null?fmt(detail.sampling.progress)+' 采样等效 Epoch':hasEpoch?epochs.length+' 个 Epoch':'',hasValidation?validationRows.length+' 次验证':''].filter(Boolean).join(' · ');
+    el('train-epoch-count').textContent=[detail.sampling?.progress!=null?Number(detail.sampling.progress).toFixed(3)+' 等效 Epoch':hasEpoch?epochs.length+' 个 Epoch':'',hasValidation?validationRows.length+' 次验证':''].filter(Boolean).join(' · ');
     el('train-validation-info').hidden=!hasValidation;
-    el('train-validation-info').textContent=hasValidation?(detail.validation_scope==='internal'?'训练内验证':detail.validation_scope==='fixed_heldout'?'固定预留集验证 · Flow Matching MSE；动作 MAE 来自完整积分预测':'独立验证'):'';
+    el('train-validation-info').textContent=hasValidation?(detail.validation_scope==='internal'?'训练内验证':detail.validation_scope==='fixed_heldout'?'固定预留集 · Flow MSE / 动作 MAE':'独立验证'):'';
     el('train-sampling-progress').hidden=!detail.sampling;
+    if(el('train-epoch-method'))el('train-epoch-method').hidden=!detail.sampling&&!detail.validation_capabilities?.available;
+    if(el('train-fixed-validation-method'))el('train-fixed-validation-method').hidden=!detail.validation_capabilities?.available;
     el('train-sampling-progress').textContent=detail.sampling?detail.sampling.label+'：'+fmt(detail.sampling.progress)+'；分片调度 Epoch：'+(detail.metrics?.at(-1)?.dataset_cursor?.epoch??'未记录')+'。'+detail.sampling.definition:'';
     renderFixedValidation();
     el('train-epoch-table').innerHTML=(hasEpoch?'<h4>'+esc(metadata.epochs_label||'Epoch 统计')+'</h4><table><thead><tr><th>Epoch</th><th>训练步</th><th>平均 Loss</th></tr></thead><tbody>'+epochs.map(e=>'<tr><td>'+esc(e.epoch)+(e.complete?'':'（未完整）')+'</td><td>'+esc(e.first)+'–'+esc(e.last)+'</td><td>'+fmt(e.loss)+'</td></tr>').join('')+'</tbody></table>':'')+
