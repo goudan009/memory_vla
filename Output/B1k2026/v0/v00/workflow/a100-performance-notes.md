@@ -7,10 +7,11 @@ Comparison uses identical optimizer steps3–50, including shard waits. Initial 
 | Candidate | Ranks × micro × accum | Checkpointing | Peak allocated GiB | Mean seconds/step3–50 | decisions/s3–50 | Status |
 | --- | --- | --- | ---: | ---: | ---: | --- |
 | preflight001 | 1×16×4 | on | 36.440 | 3.9704 | 16.119 | Complete100; strict50→100; archived/cleaned |
-| preflight002 | 1×32×2 | on | 40.525 | 3.9707 | 16.118 | Final save; strict50→100 updates observed |
-| preflight003 | 1×64×1 | on | pending | pending | pending | Queued |
+| preflight002 | 1×32×2 | on | 40.525 | 3.9707 | 16.118 | Complete100; strict50→100; archived/cleaned |
+| preflight003 | 1×64×1 | on | 42.766 | 3.5170 | 18.197 | Final save100; strict50→100 updates observed |
 | preflight004 | 1×64×1 | off | pending | pending | pending | Queued |
 | preflight005 | 2×16×2 | on | pending | pending | pending | Waiting for dedicated GPUs |
+| preflight006 | 2×32×1 | on | pending | pending | pending | Waiting for dedicated GPUs |
 
 At micro16, compute-only mean1.614s/step versus data wait2.357s/step; first-cycle boundaries16/32/48 produce32–36s stalls. At micro32 compute falls to1.424s, but data wait2.547s eliminates the aggregate gain. Maximum memory use alone is not the objective. Do not claim a throughput winner from these two virtually identical aggregate rates.
 

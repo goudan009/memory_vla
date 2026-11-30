@@ -1,5 +1,11 @@
 # Progress
 
+## Plan v040 — 单卡与双卡性能预检（2026-11-30）
+
+继承v037授权，保留并行v038指标验收。正式Train005/Train001追加均不启动。单卡16×4完成100步、50步完整严格恢复并真实继续，峰值36.4395GiB；3–50步含分片等待3.9704秒/步、16.1194decisions/s，计算1.6139秒/步，数据等待2.3565秒/步。原始metrics已进reports/training，校验通过；临时权重经工作台精确preview/confirm永久删除，保留证据ZIP及接受凭证b3626158。单卡32×2正在完成100步；相同3–50窗口3.9707秒/步、16.1180decisions/s，峰值40.5254GiB，尚不能宣称提速。单卡64×1已通过预览并排队；双卡16×2工程预检已排队，要求每卡至少79000MiB可用以免与GPU3独立推理混跑。候选只改变microbatch/accum及可选重算开关，最多8项、单项<=100步，不以显存线性估算决定赢家。
+
+修复真实工程阻碍：部署manifest补包标记（29项回归通过）；提交前同步拒绝留下pending回执时，仅在同绑定且后端唯一性/作业清单证明不存在后允许重试，保留旧尝试（31项通过）。原生归档支持显式refresh选择工程run，21项归档回归通过；默认不纳入正式实验。GPU0/1其他项目未动，GPU3推理/仿真为另会话任务，保留。
+
 ## Latest — plan v038 / Task Progress migration acceptance (2026-11-30)
 
 > 当前动作：两个真实仿真回合已正常封存；评分累计链路工程验收完成，本次推理服务已释放。Agent Session Codex /root，4090工作台及GPU0双环境，A100 GPU3单共享推理服务；保留独立性能预检与其他项目。
@@ -10,6 +16,19 @@
 | 评分口径与历史记录核对 | 已完成 | 2025原始checker与迁移副本blob相同8851047071b98866e51a0d061dcb7f91b280a308；8项ever-check、goal条件与native Q分开。35项Python通过、2项依赖跳过，27项Node通过，隔离Firefox三Benchmark往返/5宽度通过。修复历史null字段导致只读查询重写归档、展示指标definition串用。 |
 | 真实仿真评分验收 | 已完成 · 2/2正常封存 | 工作台job35dd9da32a61 complete/returncode0，train001/step006000/eval/task040/eval002；Task40 instances0/1、seed0/1、TE开启、RTC关闭、timeout1.5x，各4857步超时。301得37.5%，302得25%，Q均0、完整成功0/2。301第426步接近台面得25%，457步离开仍25%，2273步首次接近微波炉升至37.5%；302第218步接近微波炉得25%。全部29条事件通过8项逐项OR/分数/单调核对，终态/API一致，无incompatible；两份203帧录像可解码并抽查起始/中段/末段。开门/抓起/放入/启动/加热True分支未覆盖。 |
 | 回归与证据归档 | 已完成 · 历史指纹一致，服务已释放 | 终态查询后65份历史训练metadata/评估记录指纹仍为6d3e69b0a9288463a3ccee9785409d867dba551a7897903c805937318b518eb4；基线取于首次查询/schema刷新问题发现之后，原生成绩未回填。详见task-progress-acceptance.md。确认无依赖后工作台停止8033/PID2944681，复查stopped及GPU进程表不含该PID；其他作业保留。不据2回合宣称baseline能力。 |
+
+
+## Latest — plan v037 / Single and dual A100 performance (2026-11-30)
+
+> 当前动作：用户授权短程硬件预检，正式Train005及Train001续训仍暂停。Agent Session Codex /root，控制4090工作台、计算A100空闲GPU2/3；GPU0/1其他项目保留。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 资源与配方核对 | 完成 | A100-SXM4-80GB，GPU2/3空闲；CPU可用422GiB、磁盘剩余502GiB。固定通用N1.7、Task40 180/20、Stride8、Batch64、LR1e-4 Cosine、seed42。 |
+| 单卡与双卡性能预检 | 进行中 | 首项train005__preflight001，单GPU2/micro16/accum4/GC开启，100步上限，50步自动严格恢复。首次队列导入失败、0训练步；定位为同步遗漏benchmarks包标记，新增真实部署回归后29项通过。经工作台恢复同job，未新建正式训练。 |
+| 可复用参数与证据归档 | 待测量 | 不按显存线性推算、不填造吞吐或显存数据。 |
+| 工程产物受保护清理 | 待终态证据 | 先归档后走现有preview/confirm接口；历史结果不动。 |
+
 
 ## Latest — plan v036 / Stride and additive-training framework (2026-11-30)
 
