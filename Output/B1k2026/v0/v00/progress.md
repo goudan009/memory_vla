@@ -2,7 +2,7 @@
 
 ## Plan v050 — 用户指定train008 / A100 GPU0（2026-12-01）
 
-> 当前动作：4步严格恢复及GPU0固定阶段验证均通过；正式预览通过，现有巡检客户端已发出train008的6000步启动请求，核对实际回执中。
+> 当前动作：4步严格恢复及GPU0固定阶段验证均通过；正式train008提交成功，实际队列PID687816、supervisor存活，核对首次真实optimizer更新中。
 > 身份：V_0_0 / b1k2026__v0__v00__train008；GPU0 UUID GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70；seed沿用实际train007的42，不引入新种子。
 > 配置：workflow/bag-grasp-preflight.json、bag-grasp-training.json；6000步、1×micro8×accum8=64，抓袋task040_1967bff4ce71、原任务语言、stride1，其余原科学条件保留。
 
@@ -11,7 +11,7 @@
 | 抓袋编号资源与统一种子锁定 | 已完成 | 用户已指定008与GPU0；随机种子继承train007/后端原配方42。上次将“统一seed未冻结”作为额外审批条件造成等待，本次更正并明确记录；以后改变seed才属新科学选择。 |
 | 抓袋历史工程清理与单卡入口验收 | 已完成 | 旧008__preflight001只有120步工程性能记录、无checkpoint、worker已退出。原delete preview仅列出train008/preflight001，摘要a12e5628...；14:37:59确认永久删除，无法恢复目录，保留审计证据ZIP和workflow/bag-grasp-legacy008-cleanup.json回执。GPU0/8068原推理PID3433784经原stop停止，实际GPU0降至35MiB。失败回归确认单卡正式校验仅容许stride8；最小修正B1K2026单卡阶段配方准入及预检一致校验，不改训练worker/模型/采样器/公共框架。42项通过、1依赖跳过、3subtests通过。原sync发布digest e2628b484ab649764b6467f348bf84322d3fa95f81465d80823492f17cc36c49。 |
 | 抓袋实际配方与严格恢复预检 | 严格恢复完成4/4，阶段验证运行中 | 实际job b1k2026__v0__v00__train008__preflight002，原队列PID646489，输出train008/preflight002。batch1×8×8=64，recipe_sha256 81e983492166ec6b8dc9593649ae324535538129b1a283ee0937cef40f7f6306；实际数据68665窗口、68分片。完整暂停2，rank0恢复537项optimizer entries/step2、scheduler epoch2及RNG/采样cursor offset128后，实际更新至4/256样本。step4 SHA acfc867cc13ead6a0d2f7c29c69b25a62a17f14249c3973fd429b6ee16de3547；梯度0.328753有限，单步2.414s、26.51samples/s、峰值34.386GiB（仅短预检，非正式吞吐承诺）。阶段固定验证job20261201-145040-ebdd7a40已通过原preview/start在GPU0运行，结果待返回；不把恢复通过替代阶段验证。 |
-| 抓袋专项六千步训练 | 正式预览通过，启动请求已发出 · 0/6000 | 预检最终95样本/19条阶段验证通过，FM1.0591187029735993；验收摘要见workflow/bag-grasp-preflight-acceptance.json。正式preview接受完全匹配的stage_acceptance，recipe f351640dea6759b844b649f179810ae40eab419b229a3edace2a6bd2823f745c，batch1×8×8=64，agent_plan v051/bag-train（共享最新版保留抓袋全部节点）。14:52:40既有客户端发送原start，sending回执保留，尚未返回不重复提交；保留2000/4000/6000及必要恢复权重。不自行启动闭环。 |
+| 抓袋专项六千步训练 | 正式提交成功 · 0/6000 | 预检最终95样本/19条阶段验证通过，FM1.0591187029735993；验收摘要见workflow/bag-grasp-preflight-acceptance.json。正式preview接受完全匹配的stage_acceptance，recipe f351640dea6759b844b649f179810ae40eab419b229a3edace2a6bd2823f745c，batch1×8×8=64，agent_plan v051/bag-train。首次start因其他会话更新共享task.md而源码门禁拒绝；查jobs无正式作业，确认训练源码无变化，原sync/preview后重试一次成功。实际job b1k2026__v0__v00__train008，queue PID687816，输出train008；submitted绑定回执核对通过，历史submission_pending已由原工作台reconcile保留。保留2000/4000/6000及必要恢复权重，不自行闭环。 |
 | 抓袋检查点归档与统一评估交接 | 待开始 | 沿用原验收和统一评估交接要求。 |
 
 长期监管沿用已有memory-vla-b1k2026-night-20261201.timer（每120秒，已核对active），只将008纳入现有客户端的进度、固定验证及交接清单；预检通过后原preview/start提交正式训练，不自行闭环。008固定验证只用用户指定GPU0，容量不足等待；2000/4000/6000全部保留，workflow/bag-grasp-handoff.json持续记录实际ID/路径/SHA与报告位置。7项巡检回归通过，包括抓袋阶段不进入闭环、严格绑定checkpoint SHA、验证等待GPU0及终态不漏掉008；无额外GPU测试。下一次检查由既有两分钟timer触发，队列自动监管暂停/恢复；失败按原科学配置留证报告。

@@ -25,6 +25,9 @@
   "formal_preview_passed": true,
   "formal_run_id": "b1k2026__v0__v00__train008",
   "formal_recipe_sha256": "f351640dea6759b844b649f179810ae40eab419b229a3edace2a6bd2823f745c",
-  "formal_submission_state": "sending",
+  "formal_submission_state": "submitted",
+  "formal_job_id": "b1k2026__v0__v00__train008",
+  "formal_queue_pid": 687816,
+  "formal_output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
   "notes": "抓袋单卡严格恢复与阶段验证通过；不代表抓取成功"
 }
