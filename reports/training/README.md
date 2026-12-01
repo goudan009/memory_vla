@@ -1596,7 +1596,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 | b1k2026__v0__v00__train005__step006000 | 77823d6fe972 | complete | 10 | 0 | 0 |
 | b1k2026__v0__v00__train005__step006000 | e041099486c7 | complete | 0 | 0 | 未记录 |
 | b1k2026__v0__v00__train005__step002000 | a1eadc3edb32 | complete | 10 | 0 | 0 |
-| b1k2026__v0__v00__train005__step006000 | 37f2a230b455 | paused | 0 | 0 | 未记录 |
+| b1k2026__v0__v00__train005__step006000 | 37f2a230b455 | complete | 0 | 0 | 未记录 |
 
 固定验证集归一化/物理动作误差、动作抖动和关键阶段：只报告真实记录；缺失时为待完成，不能用训练 Loss 或 Q 推算。
 

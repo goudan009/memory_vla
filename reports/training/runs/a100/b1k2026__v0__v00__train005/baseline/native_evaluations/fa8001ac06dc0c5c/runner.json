@@ -10,8 +10,8 @@
   "num_rollouts": 1,
   "evaluation_seed": 42,
   "evaluation_data_sha256": null,
-  "state": "paused",
-  "server_pid": 3433784,
+  "state": "complete",
+  "evaluator_returncode": 0,
   "evaluator_argv": [
     "/nvme3/envs/b1k2026-sim/bin/python",
     "-u",
@@ -50,5 +50,12 @@
     "task_index": 40,
     "text_prompt": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag.",
     "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786"
-  }
+  },
+  "native_json": [],
+  "native_video": [
+    "videos/ep8180-f1377-f1840-r001-a02.mp4",
+    "videos/ep8180-f2640-f2880-r001-a02.mp4",
+    "videos/ep8180-f3033-f3300-r001-a02.mp4",
+    "videos/ep8180-f780-f1209-r001-a02.mp4"
+  ]
 }

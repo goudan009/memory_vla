@@ -3,19 +3,19 @@
   "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
   "files": {
     "evaluation.json": {
-      "bytes": 2461,
+      "bytes": 5346,
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval004/evaluation.json",
-      "sha256": "a0489def021837873b50c12b76f6f7c6701b6848b6ec69c1393ad0bf5f03d105"
+      "sha256": "5a807d0411c5f4c51bbadcfbb0306635c2e9a71a5563380bcf09bdc9f8e75614"
     },
     "job.json": {
-      "bytes": 42530,
+      "bytes": 42899,
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval004/job.json",
-      "sha256": "3a493e24dfbe3b69f74fcc7368b2b85e19494cb42d58b7b27209ff0f2b4f3610"
+      "sha256": "9b8b91683a624079bd3e678d603cd2309aac7919517f19f573e5be3758f4b7fb"
     },
     "runner.json": {
-      "bytes": 2035,
+      "bytes": 2269,
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval004/runner.json",
-      "sha256": "30453ab16ec1942d25faaf7a25b1f6183e9de74b16a12168e1c2671b6bfae090"
+      "sha256": "8dad8489f467860dab069f9c5cf6ade63602495c848e76175fbe80f3cb0d8982"
     }
   },
   "run_id": "b1k2026__v0__v00__train005",

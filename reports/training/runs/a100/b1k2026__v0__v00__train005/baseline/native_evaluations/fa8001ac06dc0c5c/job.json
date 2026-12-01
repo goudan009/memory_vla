@@ -896,5 +896,16 @@
   "seed_cursor": 4,
   "requested_episodes": 4,
   "job_id": "37f2a230b455",
-  "started_at": "2026-12-01 10:00:53"
+  "started_at": "2026-12-01 10:23:00",
+  "resume_from": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval004",
+  "resume_job_id": "37f2a230b455",
+  "resume_expected_digest": "3a493e24dfbe3b69f74fcc7368b2b85e19494cb42d58b7b27209ff0f2b4f3610",
+  "recorded_episodes": 1,
+  "additional_episodes": 3,
+  "resume_history": [
+    {
+      "at": "2026-12-01 10:22:59",
+      "remaining_units": 3
+    }
+  ]
 }
