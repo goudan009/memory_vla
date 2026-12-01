@@ -1,0 +1,1812 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-01",
+  "owner": "engineering_task_2",
+  "report_owner": "engineering_task_1",
+  "plan": "docs/workbench/b1k2026-stages/workflow/plan-v014.json",
+  "status": "PARTIAL",
+  "gpu_status": "BLOCKED_PENDING_COORDINATOR_SLOT",
+  "new_gpu_jobs": 0,
+  "new_certified_occurrences": 0,
+  "settings": {
+    "seed": 42,
+    "propagation_steps": 4,
+    "roundtrip_atol": 0.002,
+    "stability_atol": 0.003,
+    "position_tolerance_m": 0.03,
+    "yaw_tolerance_rad": 0.03,
+    "hold_steps": 3
+  },
+  "measurements": {
+    "skill_0": {
+      "start": 0,
+      "end": 780,
+      "action_count": 780,
+      "initial_precondition_true": true,
+      "initial_goal_false": true,
+      "maximum_consecutive_goal_ticks": 0,
+      "goal_ticks": 0,
+      "first_stable_goal_frame": null,
+      "original_remainder_goal_passed": false,
+      "held_samples": 0,
+      "inside_samples": 0,
+      "final_truth": {
+        "open": false,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "at_navigation_target": false
+      },
+      "restore_verified": false,
+      "navigation": {
+        "best_xy": {
+          "frame": 712,
+          "position_error_m": 0.6744087300211089,
+          "yaw_error_rad": 0.23058309095746843
+        },
+        "best_yaw": {
+          "frame": 610,
+          "position_error_m": 1.2455215118580938,
+          "yaw_error_rad": 0.0005482832480274702
+        },
+        "final": {
+          "frame": 780,
+          "position_error_m": 0.8163233120218268,
+          "yaw_error_rad": 0.2855817333393502
+        },
+        "xy_ticks": 0,
+        "yaw_ticks": 7
+      }
+    },
+    "skill_2": {
+      "start": 1209,
+      "end": 1377,
+      "action_count": 168,
+      "initial_precondition_true": true,
+      "initial_goal_false": true,
+      "maximum_consecutive_goal_ticks": 0,
+      "goal_ticks": 0,
+      "first_stable_goal_frame": null,
+      "original_remainder_goal_passed": false,
+      "held_samples": 0,
+      "inside_samples": 0,
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "at_navigation_target": false
+      },
+      "restore_verified": false,
+      "navigation": {
+        "best_xy": {
+          "frame": 1373,
+          "position_error_m": 0.022025058887208078,
+          "yaw_error_rad": 0.06040043122720873
+        },
+        "best_yaw": {
+          "frame": 1288,
+          "position_error_m": 0.50331739645655,
+          "yaw_error_rad": 0.0024350537497327407
+        },
+        "final": {
+          "frame": 1377,
+          "position_error_m": 0.02988150001990458,
+          "yaw_error_rad": 0.060421938493204985
+        },
+        "xy_ticks": 7,
+        "yaw_ticks": 34
+      }
+    },
+    "skill_4": {
+      "start": 1840,
+      "end": 2190,
+      "action_count": 350,
+      "initial_precondition_true": true,
+      "initial_goal_false": true,
+      "maximum_consecutive_goal_ticks": 0,
+      "goal_ticks": 0,
+      "first_stable_goal_frame": null,
+      "original_remainder_goal_passed": false,
+      "held_samples": 351,
+      "inside_samples": 0,
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": false,
+        "toggled_on": false,
+        "held": true,
+        "grasp_unknown": false,
+        "at_navigation_target": false
+      },
+      "restore_verified": false,
+      "navigation": {
+        "best_xy": {
+          "frame": 2189,
+          "position_error_m": 0.059776137979617935,
+          "yaw_error_rad": 0.04888996073925033
+        },
+        "best_yaw": {
+          "frame": 2051,
+          "position_error_m": 0.582614888222883,
+          "yaw_error_rad": 0.001829121559350222
+        },
+        "final": {
+          "frame": 2190,
+          "position_error_m": 0.05981019972810873,
+          "yaw_error_rad": 0.048785400434820714
+        },
+        "xy_ticks": 0,
+        "yaw_ticks": 8
+      }
+    },
+    "skill_5": {
+      "start": 2190,
+      "end": 2610,
+      "action_count": 420,
+      "initial_precondition_true": true,
+      "initial_goal_false": true,
+      "maximum_consecutive_goal_ticks": 0,
+      "goal_ticks": 0,
+      "first_stable_goal_frame": null,
+      "original_remainder_goal_passed": false,
+      "held_samples": 227,
+      "inside_samples": 0,
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": false,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "restore_verified": false
+    }
+  },
+  "grasp_changes": [
+    {
+      "frame": 1821,
+      "held": true,
+      "grasp_by_arm": {
+        "left": "-1",
+        "right": "1"
+      }
+    },
+    {
+      "frame": 2417,
+      "held": false,
+      "grasp_by_arm": {
+        "left": "-1",
+        "right": "-1"
+      }
+    }
+  ],
+  "evidence": {
+    "plan.json": {
+      "path": "outputs/benchmarks/web/20261201-104720-55181692/plan.json",
+      "sha256": "dbd512a299cae7b6b67d6a640869927e5a853c6d2089f1399a1e0f720ea5390f",
+      "bytes": 945086
+    },
+    "state.json": {
+      "path": "outputs/benchmarks/web/20261201-104720-55181692/state.json",
+      "sha256": "99e554376bbda5c86242f850575bcb619a23ef4743bbdd8766a14534226426c0",
+      "bytes": 165
+    },
+    "restore-spec.json": {
+      "path": "outputs/benchmarks/web/20261201-104720-55181692/restore-spec.json",
+      "sha256": "63bc3e2fb41443f13220ba60a57bbb64f3c16d1e96725e5665f337ecdd300c76",
+      "bytes": 776239
+    },
+    "restore.official_stage_failure_trace.json": {
+      "path": "outputs/benchmarks/web/20261201-104720-55181692/restore.official_stage_failure_trace.json",
+      "sha256": "4265fa047949f1ff0f3f14efff6d3f1db79411d1d2a4f19aad80a1228634d3f3",
+      "bytes": 2115964
+    },
+    "run.log": {
+      "path": "outputs/benchmarks/web/20261201-104720-55181692/run.log",
+      "sha256": "fff4bfa45733fdf993c1d68a5204d81fae88b42a80a3fd05fddbca2df4253d84",
+      "bytes": 6187
+    },
+    "worker.log": {
+      "path": "outputs/benchmarks/web/20261201-104720-55181692/worker.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "derived-skill_4.scene.json": {
+      "path": "outputs/benchmarks/web/20261201-104720-55181692/derived-skill_4.scene.json",
+      "sha256": "4bcc2567e745a5227dbff6667e561ca0d2e44dc25bcee0ad275b099680fda79f",
+      "bytes": 1453334
+    },
+    "derived-skill_5.scene.json": {
+      "path": "outputs/benchmarks/web/20261201-104720-55181692/derived-skill_5.scene.json",
+      "sha256": "cc3d84665a1e7b2dea1386c92033b040f8a999233fe691c21621983f8ac83084",
+      "bytes": 1453855
+    }
+  },
+  "derivation": {
+    "trace_job": "20261201-104720-55181692",
+    "trace_report_sha256": "4265fa047949f1ff0f3f14efff6d3f1db79411d1d2a4f19aad80a1228634d3f3",
+    "trace_spec_sha256": "63bc3e2fb41443f13220ba60a57bbb64f3c16d1e96725e5665f337ecdd300c76",
+    "identity": {
+      "behavior_revision": "a8247a8cc1633fe1ca0cc66aa07243d46c64f155",
+      "omnigibson_version": "3.9.3-post2",
+      "asset_revision": "3ce57fcc372d5710521bd002bc7899007009f3ac25cfc82798bcd0815e73c7c3",
+      "scene_sha256": "78cdc219c8c9931f3daef3ae987938d558daa66d7204cb8965526c2238a413ed",
+      "controller_sha256": "881ccf9c0777b37aeeebddce0a0015e9636e1aff4347cc439315f2f23a0cf218",
+      "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+    },
+    "occurrence_ids": [
+      "skill_4",
+      "skill_5"
+    ],
+    "original_remainder_measurements": {
+      "skill_4": {
+        "start": 1840,
+        "end": 2190,
+        "action_count": 350,
+        "initial_precondition_true": true,
+        "initial_goal_false": true,
+        "maximum_consecutive_goal_ticks": 0,
+        "goal_ticks": 0,
+        "first_stable_goal_frame": null,
+        "original_remainder_goal_passed": false,
+        "held_samples": 351,
+        "inside_samples": 0,
+        "final_truth": {
+          "open": true,
+          "inside": false,
+          "on_bar": false,
+          "toggled_on": false,
+          "held": true,
+          "grasp_unknown": false,
+          "at_navigation_target": false
+        },
+        "restore_verified": false,
+        "navigation": {
+          "best_xy": {
+            "frame": 2189,
+            "position_error_m": 0.059776137979617935,
+            "yaw_error_rad": 0.04888996073925033
+          },
+          "best_yaw": {
+            "frame": 2051,
+            "position_error_m": 0.582614888222883,
+            "yaw_error_rad": 0.001829121559350222
+          },
+          "final": {
+            "frame": 2190,
+            "position_error_m": 0.05981019972810873,
+            "yaw_error_rad": 0.048785400434820714
+          },
+          "xy_ticks": 0,
+          "yaw_ticks": 8
+        }
+      },
+      "skill_5": {
+        "start": 2190,
+        "end": 2610,
+        "action_count": 420,
+        "initial_precondition_true": true,
+        "initial_goal_false": true,
+        "maximum_consecutive_goal_ticks": 0,
+        "goal_ticks": 0,
+        "first_stable_goal_frame": null,
+        "original_remainder_goal_passed": false,
+        "held_samples": 227,
+        "inside_samples": 0,
+        "final_truth": {
+          "open": true,
+          "inside": false,
+          "on_bar": false,
+          "toggled_on": false,
+          "held": false,
+          "grasp_unknown": false
+        },
+        "restore_verified": false
+      }
+    },
+    "restore_verified": false
+  },
+  "candidate_hashes": {
+    "skill_4": "4bcc2567e745a5227dbff6667e561ca0d2e44dc25bcee0ad275b099680fda79f",
+    "skill_5": "cc3d84665a1e7b2dea1386c92033b040f8a999233fe691c21621983f8ac83084"
+  },
+  "original_bundle": {
+    "path": "outputs/benchmarks/web/20261201-020825-0ea0060c/stage_bundle.json",
+    "sha256": "bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8",
+    "certified": [
+      {
+        "occurrence_id": "skill_1",
+        "stage_id": "task040_8f4e844fcf43",
+        "goal_ref": "goal:skill_1",
+        "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa"
+      },
+      {
+        "occurrence_id": "skill_3",
+        "stage_id": "task040_1967bff4ce71",
+        "goal_ref": "goal:skill_3",
+        "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822"
+      },
+      {
+        "occurrence_id": "skill_6",
+        "stage_id": "task040_ffd654eaff30",
+        "goal_ref": "goal:skill_6",
+        "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661"
+      },
+      {
+        "occurrence_id": "skill_7",
+        "stage_id": "task040_b57d225aa65a",
+        "goal_ref": "goal:skill_7",
+        "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9"
+      }
+    ]
+  },
+  "boundary_images": {
+    "1840": {
+      "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "frame001840-robot_r1-robot_r1-left_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "frame001840-robot_r1-robot_r1-right_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:zed_link:Camera:0::rgb": "frame001840-robot_r1-robot_r1-zed_link-Camera-0-rgb.png"
+    },
+    "2190": {
+      "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "frame002190-robot_r1-robot_r1-left_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "frame002190-robot_r1-robot_r1-right_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:zed_link:Camera:0::rgb": "frame002190-robot_r1-robot_r1-zed_link-Camera-0-rgb.png"
+    },
+    "2610": {
+      "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "frame002610-robot_r1-robot_r1-left_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "frame002610-robot_r1-robot_r1-right_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:zed_link:Camera:0::rgb": "frame002610-robot_r1-robot_r1-zed_link-Camera-0-rgb.png"
+    },
+    "2640": {
+      "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "frame002640-robot_r1-robot_r1-left_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "frame002640-robot_r1-robot_r1-right_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:zed_link:Camera:0::rgb": "frame002640-robot_r1-robot_r1-zed_link-Camera-0-rgb.png"
+    },
+    "2880": {
+      "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "frame002880-robot_r1-robot_r1-left_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "frame002880-robot_r1-robot_r1-right_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:zed_link:Camera:0::rgb": "frame002880-robot_r1-robot_r1-zed_link-Camera-0-rgb.png"
+    },
+    "3033": {
+      "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "frame003033-robot_r1-robot_r1-left_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "frame003033-robot_r1-robot_r1-right_realsense_link-Camera-0-rgb.png",
+      "robot_r1::robot_r1:zed_link:Camera:0::rgb": "frame003033-robot_r1-robot_r1-zed_link-Camera-0-rgb.png"
+    }
+  },
+  "capture_report_sha256": "397ccdbb4e8f574a83cec5a01b496197ccb34057df3e34869c7481275159d711",
+  "failure_classification": {
+    "skill_0": {
+      "category": "native_action_replay_does_not_reach_frozen_recorded_target",
+      "facts": "恢复与稳定性通过；冻结XY/yaw联合目标0tick；未发现联合判据计算错误。",
+      "unresolved": "尚未取得全逐帧官方具名pose来隔离接触/控制器/轨迹边界的具体贡献；不读取旧向量偏移、不变更目标或扩大门槛。"
+    },
+    "skill_2": {
+      "category": "xy_yaw_not_jointly_satisfied",
+      "facts": "XY达标7tick，yaw达标34tick，联合0；最小XY处yaw约0.0604rad。",
+      "unresolved": "姿态偏差的具体动力学原因仍待空档具名轨迹对齐；没有证据支持放宽阈值。"
+    },
+    "skill_4": {
+      "category": "original_snapshot_missing_grasp_and_native_remainder_misses_navigation",
+      "facts": "原快照缺AG且稳定性失败；1840派生快照确有原生右臂FixedJoint，但连续余段0联合目标tick。",
+      "unresolved": "新候选恢复/传播稳定性尚未实际测量；原动作余段失败不能归因于缺AG一个因素。"
+    },
+    "skill_5": {
+      "category": "original_snapshot_missing_grasp_and_release_outside_microwave",
+      "facts": "2190派生候选持袋前置通过；原动作2417帧释放，至2610 inside始终false。",
+      "unresolved": "不能从真值断言具体碰撞或夹爪路径原因；需恢复后原动作余段日志/图像进一步定位。"
+    }
+  },
+  "dynamics_evidence": {
+    "raw_action_frequency_hz": 30,
+    "raw_physics_frequency_hz": 120,
+    "official_capture_frequency_hz": 1000,
+    "official_capture_semantics": "Pinned DataPlaybackWrapper reloads recorded state before each action; native trace restores once then executes contiguous original actions.",
+    "upstream_source": "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/envs/data_wrapper.py",
+    "interpretation": "不同执行语义已核实，但频率差异本身不能证明具体漂移根因，也不支持更改原认证。"
+  },
+  "validation_pool": {
+    "split_counts": {
+      "train": 180,
+      "validation": 20
+    },
+    "downloaded_files": 0,
+    "raw_hashes_match": 20,
+    "frame_shapes_match": 20,
+    "distinct_scene_json_hashes": 6,
+    "scene_model_count": 1,
+    "claim": "20个验证任务实例，6个初始scene JSON；不是20个不同房屋场景。未作物理认证。",
+    "records": [
+      {
+        "source_episode_id": 8180,
+        "task_instance_id": 280,
+        "raw_sha256": "a9ad4856b0756c1c81b09923657ef49d73617bc8aa9c01ec3413242aca9e5812",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402800.hdf5",
+        "action_shape": [
+          3322,
+          23
+        ],
+        "state_rows": 3323,
+        "valid_shapes": true,
+        "scene_sha256": "78cdc219c8c9931f3daef3ae987938d558daa66d7204cb8965526c2238a413ed",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            2610,
+            2640
+          ],
+          [
+            2880,
+            3033
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8181,
+        "task_instance_id": 281,
+        "raw_sha256": "f2c645971ea5c5b7856fe4f8ec48cfb9c88788be82886c1bdc830fb4857c158c",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402810.hdf5",
+        "action_shape": [
+          3417,
+          23
+        ],
+        "state_rows": 3418,
+        "valid_shapes": true,
+        "scene_sha256": "83c9f219a96f56b4274cbf4d4d2431ea7509815d9e7d05f25249727d84b75d80",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            570,
+            595
+          ],
+          [
+            1256,
+            1506
+          ],
+          [
+            1849,
+            1879
+          ],
+          [
+            2311,
+            2312
+          ],
+          [
+            2808,
+            2868
+          ],
+          [
+            3079,
+            3157
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8182,
+        "task_instance_id": 282,
+        "raw_sha256": "35df9b119c9058f73ba094b74c9b0e199964a339e9f33ce5c6c2db0b1a66db72",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402820.hdf5",
+        "action_shape": [
+          3694,
+          23
+        ],
+        "state_rows": 3695,
+        "valid_shapes": true,
+        "scene_sha256": "bd417e57e786e0ab05674ed2e299b577504734e4840fa19f505d05595f517ac7",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            695,
+            732
+          ],
+          [
+            1560,
+            1712
+          ],
+          [
+            2189,
+            2222
+          ],
+          [
+            2506,
+            2539
+          ],
+          [
+            2943,
+            2969
+          ],
+          [
+            3373,
+            3438
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8183,
+        "task_instance_id": 283,
+        "raw_sha256": "7c8f540e3d00fdaa018cba394413e6621d54d6dcc796b729be35aa0353aaf51e",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402830.hdf5",
+        "action_shape": [
+          3178,
+          23
+        ],
+        "state_rows": 3179,
+        "valid_shapes": true,
+        "scene_sha256": "83c9f219a96f56b4274cbf4d4d2431ea7509815d9e7d05f25249727d84b75d80",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            470,
+            478
+          ],
+          [
+            873,
+            898
+          ],
+          [
+            1079,
+            1182
+          ],
+          [
+            1861,
+            1920
+          ],
+          [
+            2560,
+            2593
+          ],
+          [
+            2791,
+            2944
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8184,
+        "task_instance_id": 284,
+        "raw_sha256": "4e944649d7104c65e1712edea91dc47f150760a0695534145d44dcd5b62ba6a9",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402840.hdf5",
+        "action_shape": [
+          3495,
+          23
+        ],
+        "state_rows": 3496,
+        "valid_shapes": true,
+        "scene_sha256": "83c9f219a96f56b4274cbf4d4d2431ea7509815d9e7d05f25249727d84b75d80",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            475,
+            476
+          ],
+          [
+            2823,
+            2883
+          ],
+          [
+            3120,
+            3217
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8185,
+        "task_instance_id": 285,
+        "raw_sha256": "7ce948b809b287d7e6ad3944f4b11fefeeae107954ba3d7362d717f4b9a665cf",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402850.hdf5",
+        "action_shape": [
+          3639,
+          23
+        ],
+        "state_rows": 3640,
+        "valid_shapes": true,
+        "scene_sha256": "bd417e57e786e0ab05674ed2e299b577504734e4840fa19f505d05595f517ac7",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            1350,
+            1356
+          ],
+          [
+            1589,
+            1622
+          ],
+          [
+            2662,
+            2663
+          ],
+          [
+            2971,
+            2986
+          ],
+          [
+            3215,
+            3308
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8186,
+        "task_instance_id": 286,
+        "raw_sha256": "54fb6a124096c02bc71bc167d5ea9bce73fcd7e511f41d25cf104f4d64bf9a3e",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402860.hdf5",
+        "action_shape": [
+          3385,
+          23
+        ],
+        "state_rows": 3386,
+        "valid_shapes": true,
+        "scene_sha256": "d99274ae1a6fd9f356e31a1c8b252d21881f38e8d76bdb85bb8089761a83b2b4",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            744,
+            774
+          ],
+          [
+            1244,
+            1248
+          ],
+          [
+            1605,
+            1608
+          ],
+          [
+            2093,
+            2173
+          ],
+          [
+            2427,
+            2583
+          ],
+          [
+            2884,
+            2907
+          ],
+          [
+            3087,
+            3161
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8187,
+        "task_instance_id": 287,
+        "raw_sha256": "cfe178793b1dd0736b12c1604bd35fe2d492573d60546a9a74069c9829e7ddd4",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402870.hdf5",
+        "action_shape": [
+          3533,
+          23
+        ],
+        "state_rows": 3534,
+        "valid_shapes": true,
+        "scene_sha256": "83c9f219a96f56b4274cbf4d4d2431ea7509815d9e7d05f25249727d84b75d80",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            1066,
+            1069
+          ],
+          [
+            1480,
+            1491
+          ],
+          [
+            1640,
+            1808
+          ],
+          [
+            2229,
+            2233
+          ],
+          [
+            2550,
+            2557
+          ],
+          [
+            2892,
+            2928
+          ],
+          [
+            3146,
+            3226
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8188,
+        "task_instance_id": 288,
+        "raw_sha256": "3033f0973450064f481e8c21486ad1c291a266b9771b1905351b0068c577d2de",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402880.hdf5",
+        "action_shape": [
+          2385,
+          23
+        ],
+        "state_rows": 2386,
+        "valid_shapes": true,
+        "scene_sha256": "d99274ae1a6fd9f356e31a1c8b252d21881f38e8d76bdb85bb8089761a83b2b4",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            357,
+            372
+          ],
+          [
+            1133,
+            1134
+          ],
+          [
+            1387,
+            1388
+          ],
+          [
+            1789,
+            1830
+          ],
+          [
+            2006,
+            2112
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8189,
+        "task_instance_id": 290,
+        "raw_sha256": "31985bde3486d42d42d492ec51f8526400049e28b30eed51c4c8d00f377bc9b4",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402900.hdf5",
+        "action_shape": [
+          3379,
+          23
+        ],
+        "state_rows": 3380,
+        "valid_shapes": true,
+        "scene_sha256": "4be71e7d73c85d2ce7c43c45854d631ae97e60da1110dd891bf1664ceb2dbc2e",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            369,
+            370
+          ],
+          [
+            989,
+            990
+          ],
+          [
+            1616,
+            1619
+          ],
+          [
+            2162,
+            2163
+          ],
+          [
+            2619,
+            2685
+          ],
+          [
+            2910,
+            3035
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8190,
+        "task_instance_id": 291,
+        "raw_sha256": "f4ea173e73fb5c24ba13ff600bcc15263caa0e3f65065633fee8a59ab5834f28",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402910.hdf5",
+        "action_shape": [
+          3246,
+          23
+        ],
+        "state_rows": 3247,
+        "valid_shapes": true,
+        "scene_sha256": "83c9f219a96f56b4274cbf4d4d2431ea7509815d9e7d05f25249727d84b75d80",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            198,
+            205
+          ],
+          [
+            646,
+            662
+          ],
+          [
+            997,
+            1267
+          ],
+          [
+            1642,
+            1648
+          ],
+          [
+            2308,
+            2333
+          ],
+          [
+            2660,
+            2679
+          ],
+          [
+            2897,
+            3021
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8191,
+        "task_instance_id": 292,
+        "raw_sha256": "3b2971d61bcc20a4c4bd67c178dd344ec1d86cd1bc2cc331927a919c77889a18",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402920.hdf5",
+        "action_shape": [
+          3454,
+          23
+        ],
+        "state_rows": 3455,
+        "valid_shapes": true,
+        "scene_sha256": "bd417e57e786e0ab05674ed2e299b577504734e4840fa19f505d05595f517ac7",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            468,
+            497
+          ],
+          [
+            2241,
+            2249
+          ],
+          [
+            2687,
+            2727
+          ],
+          [
+            2949,
+            3030
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8192,
+        "task_instance_id": 293,
+        "raw_sha256": "ca14c426311a4b9e901756607ab992976869c05d32f3bd0b6e2361701e8db8f6",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402930.hdf5",
+        "action_shape": [
+          2979,
+          23
+        ],
+        "state_rows": 2980,
+        "valid_shapes": true,
+        "scene_sha256": "4be71e7d73c85d2ce7c43c45854d631ae97e60da1110dd891bf1664ceb2dbc2e",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            354,
+            386
+          ],
+          [
+            772,
+            790
+          ],
+          [
+            954,
+            1207
+          ],
+          [
+            2011,
+            2037
+          ],
+          [
+            2368,
+            2405
+          ],
+          [
+            2638,
+            2731
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8193,
+        "task_instance_id": 294,
+        "raw_sha256": "139ba03ac564d985674522c8b5f83ea5f1b14dea180d2aedb5586c49abd4b22a",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402940.hdf5",
+        "action_shape": [
+          2809,
+          23
+        ],
+        "state_rows": 2810,
+        "valid_shapes": true,
+        "scene_sha256": "83c9f219a96f56b4274cbf4d4d2431ea7509815d9e7d05f25249727d84b75d80",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            182,
+            238
+          ],
+          [
+            797,
+            1016
+          ],
+          [
+            2465,
+            2573
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8194,
+        "task_instance_id": 295,
+        "raw_sha256": "e875cbe166cbc481ac86e07879890eb20d345295ed8eaf5ecaf2eee072b76a91",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402950.hdf5",
+        "action_shape": [
+          3222,
+          23
+        ],
+        "state_rows": 3223,
+        "valid_shapes": true,
+        "scene_sha256": "78cdc219c8c9931f3daef3ae987938d558daa66d7204cb8965526c2238a413ed",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            1365,
+            1548
+          ],
+          [
+            1816,
+            1817
+          ],
+          [
+            2193,
+            2197
+          ],
+          [
+            2457,
+            2521
+          ],
+          [
+            2675,
+            2753
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8195,
+        "task_instance_id": 296,
+        "raw_sha256": "84f5e1a4216f8ad3746dfb4cac9e75ea142b17672b1793d9f56b422c3714bd3b",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402960.hdf5",
+        "action_shape": [
+          2552,
+          23
+        ],
+        "state_rows": 2553,
+        "valid_shapes": true,
+        "scene_sha256": "4be71e7d73c85d2ce7c43c45854d631ae97e60da1110dd891bf1664ceb2dbc2e",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            1025,
+            1039
+          ],
+          [
+            1729,
+            1756
+          ],
+          [
+            2011,
+            2048
+          ],
+          [
+            2254,
+            2337
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8196,
+        "task_instance_id": 297,
+        "raw_sha256": "96a01044f8b8126dbd096f45a546878f900309fa020e985d7d21c9e33cff468f",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402970.hdf5",
+        "action_shape": [
+          2798,
+          23
+        ],
+        "state_rows": 2799,
+        "valid_shapes": true,
+        "scene_sha256": "78cdc219c8c9931f3daef3ae987938d558daa66d7204cb8965526c2238a413ed",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            354,
+            384
+          ],
+          [
+            990,
+            1158
+          ],
+          [
+            2490,
+            2555
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8197,
+        "task_instance_id": 298,
+        "raw_sha256": "cdaebc009e286f3d0811e20be26b9b499b7e584f9ee57634b59e2d8f56c4f77e",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402980.hdf5",
+        "action_shape": [
+          3068,
+          23
+        ],
+        "state_rows": 3069,
+        "valid_shapes": true,
+        "scene_sha256": "daa82bc6e1ab02ed7df470adaaa152a5eafe78403dc8d9d3c7aee37d2f5d9e96",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            1200,
+            1552
+          ],
+          [
+            2013,
+            2133
+          ],
+          [
+            2433,
+            2456
+          ],
+          [
+            2676,
+            2823
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8198,
+        "task_instance_id": 299,
+        "raw_sha256": "e074cc1984a4766426db113da84d9f76e8881e065e3118ff2f0649797968a12f",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402990.hdf5",
+        "action_shape": [
+          3632,
+          23
+        ],
+        "state_rows": 3633,
+        "valid_shapes": true,
+        "scene_sha256": "daa82bc6e1ab02ed7df470adaaa152a5eafe78403dc8d9d3c7aee37d2f5d9e96",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            719,
+            737
+          ],
+          [
+            1162,
+            1166
+          ],
+          [
+            1371,
+            1592
+          ],
+          [
+            2090,
+            2120
+          ],
+          [
+            2964,
+            3025
+          ],
+          [
+            3241,
+            3314
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      },
+      {
+        "source_episode_id": 8199,
+        "task_instance_id": 300,
+        "raw_sha256": "ecebbf2fc2487c49d07efe65142da0f0d3827f2cafede79db6787b54be4c9a45",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00403000.hdf5",
+        "action_shape": [
+          3173,
+          23
+        ],
+        "state_rows": 3174,
+        "valid_shapes": true,
+        "scene_sha256": "bd417e57e786e0ab05674ed2e299b577504734e4840fa19f505d05595f517ac7",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            635,
+            694
+          ],
+          [
+            1348,
+            1383
+          ],
+          [
+            1830,
+            1831
+          ],
+          [
+            2199,
+            2234
+          ],
+          [
+            2563,
+            2594
+          ],
+          [
+            2796,
+            2892
+          ]
+        ],
+        "stage_occurrences": [
+          "skill_0",
+          "skill_1",
+          "skill_2",
+          "skill_3",
+          "skill_4",
+          "skill_5",
+          "skill_6",
+          "skill_7"
+        ]
+      }
+    ],
+    "prioritized_candidates": [
+      {
+        "source_episode_id": 8184,
+        "task_instance_id": 284,
+        "raw_sha256": "4e944649d7104c65e1712edea91dc47f150760a0695534145d44dcd5b62ba6a9",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402840.hdf5",
+        "action_shape": [
+          3495,
+          23
+        ],
+        "state_rows": 3496,
+        "valid_shapes": true,
+        "scene_sha256": "83c9f219a96f56b4274cbf4d4d2431ea7509815d9e7d05f25249727d84b75d80",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            475,
+            476
+          ],
+          [
+            2823,
+            2883
+          ],
+          [
+            3120,
+            3217
+          ]
+        ],
+        "requests": [
+          {
+            "occurrence_id": "skill_0",
+            "stage_id": "task040_a0a78df61be3",
+            "start_action_index": 0,
+            "end_action_index_exclusive": 475
+          },
+          {
+            "occurrence_id": "skill_1",
+            "stage_id": "task040_8f4e844fcf43",
+            "start_action_index": 476,
+            "end_action_index_exclusive": 1023
+          },
+          {
+            "occurrence_id": "skill_2",
+            "stage_id": "task040_ab4451098817",
+            "start_action_index": 1023,
+            "end_action_index_exclusive": 1296
+          },
+          {
+            "occurrence_id": "skill_3",
+            "stage_id": "task040_1967bff4ce71",
+            "start_action_index": 1296,
+            "end_action_index_exclusive": 1997
+          },
+          {
+            "occurrence_id": "skill_4",
+            "stage_id": "task040_614082a26265",
+            "start_action_index": 1997,
+            "end_action_index_exclusive": 2412
+          },
+          {
+            "occurrence_id": "skill_5",
+            "stage_id": "task040_188a33b94c78",
+            "start_action_index": 2412,
+            "end_action_index_exclusive": 2823
+          },
+          {
+            "occurrence_id": "skill_6",
+            "stage_id": "task040_ffd654eaff30",
+            "start_action_index": 2883,
+            "end_action_index_exclusive": 3120
+          },
+          {
+            "occurrence_id": "skill_7",
+            "stage_id": "task040_b57d225aa65a",
+            "start_action_index": 3217,
+            "end_action_index_exclusive": 3471
+          }
+        ],
+        "reason": "与8180不同scene JSON，skill_3→4→5边界连续；先完整原动作证据，不跨gap。",
+        "status": "UNVERIFIED",
+        "official_2026_file_manifest_checked": false
+      },
+      {
+        "source_episode_id": 8182,
+        "task_instance_id": 282,
+        "raw_sha256": "35df9b119c9058f73ba094b74c9b0e199964a339e9f33ce5c6c2db0b1a66db72",
+        "matches_audit": true,
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402820.hdf5",
+        "action_shape": [
+          3694,
+          23
+        ],
+        "state_rows": 3695,
+        "valid_shapes": true,
+        "scene_sha256": "bd417e57e786e0ab05674ed2e299b577504734e4840fa19f505d05595f517ac7",
+        "scene_model": "house_double_floor_lower",
+        "action_frequency": 30,
+        "physics_frequency": 120,
+        "grasping_mode": "assisted",
+        "annotation_gaps": [
+          [
+            695,
+            732
+          ],
+          [
+            1560,
+            1712
+          ],
+          [
+            2189,
+            2222
+          ],
+          [
+            2506,
+            2539
+          ],
+          [
+            2943,
+            2969
+          ],
+          [
+            3373,
+            3438
+          ]
+        ],
+        "requests": [
+          {
+            "occurrence_id": "skill_0",
+            "stage_id": "task040_a0a78df61be3",
+            "start_action_index": 0,
+            "end_action_index_exclusive": 695
+          },
+          {
+            "occurrence_id": "skill_1",
+            "stage_id": "task040_8f4e844fcf43",
+            "start_action_index": 732,
+            "end_action_index_exclusive": 1227
+          },
+          {
+            "occurrence_id": "skill_2",
+            "stage_id": "task040_ab4451098817",
+            "start_action_index": 1227,
+            "end_action_index_exclusive": 1560
+          },
+          {
+            "occurrence_id": "skill_3",
+            "stage_id": "task040_1967bff4ce71",
+            "start_action_index": 1712,
+            "end_action_index_exclusive": 2189
+          },
+          {
+            "occurrence_id": "skill_4",
+            "stage_id": "task040_614082a26265",
+            "start_action_index": 2222,
+            "end_action_index_exclusive": 2506
+          },
+          {
+            "occurrence_id": "skill_5",
+            "stage_id": "task040_188a33b94c78",
+            "start_action_index": 2539,
+            "end_action_index_exclusive": 2943
+          },
+          {
+            "occurrence_id": "skill_6",
+            "stage_id": "task040_ffd654eaff30",
+            "start_action_index": 2969,
+            "end_action_index_exclusive": 3373
+          },
+          {
+            "occurrence_id": "skill_7",
+            "stage_id": "task040_b57d225aa65a",
+            "start_action_index": 3438,
+            "end_action_index_exclusive": 3654
+          }
+        ],
+        "reason": "另一初始scene JSON，完整八阶段，gap显式保留。",
+        "status": "UNVERIFIED",
+        "official_2026_file_manifest_checked": false
+      }
+    ],
+    "exclude_from_exact_eight_stage_capture": [
+      {
+        "source_episode_id": 8194,
+        "missing": "skill_3"
+      },
+      {
+        "source_episode_id": 8195,
+        "missing": "skill_4"
+      }
+    ]
+  },
+  "continuous_handoff": {
+    "status": "ELIGIBLE_FOR_ENGINEERING_VALIDATION_NOT_PHYSICALLY_ACCEPTED",
+    "eligible_occurrences": [
+      "skill_6",
+      "skill_7"
+    ],
+    "source_episode_id": 8180,
+    "certification_basis": "Both occurrences individually certified in the original bundle; semantic adjacent pair; existing planner permits audited task-language gap.",
+    "transition_gap": [
+      2880,
+      3033
+    ],
+    "three_stage_certified_chain": false,
+    "actual_new_continuous_episodes": 0,
+    "requirements": [
+      "Restore skill_6 only once; no restore of skill_7 snapshot.",
+      "Task prompt and policy session unchanged; preserve temporal history and pending model actions across the boundary.",
+      "Annotation gap is not a teleport, reset, demo-action insertion or frame-clock skip; model controls the physical transition.",
+      "Record per-stage precondition, goal, actual ticks and not_reached; do not count infrastructure-invalid attempts as model failures.",
+      "Engineering smoke independent of research; new research only engineering1 single GPU/two environments/10 valid episodes."
+    ],
+    "blocked_other_combinations": "Any combination crossing skill_0/2/4/5 remains disallowed; raw candidate or annotation adjacency is insufficient."
+  },
+  "shared_interface_handoff": {
+    "status": "AWAITING_ENGINEERING1_ACK_AND_WORKBENCH_WIRING",
+    "module": "benchmarks.b1k2026/simulation/official_derived_certify.py",
+    "preview_api": "derived_evidence(project, trace_root, spec, occurrence_ids, *, report_sha256)",
+    "worker_api": "run(spec, output, write, *, project, trace_root, occurrence_ids, trace_report_sha256)",
+    "trace_report_sha256": "4265fa047949f1ff0f3f14efff6d3f1db79411d1d2a4f19aad80a1228634d3f3",
+    "selected_occurrences": [
+      "skill_4",
+      "skill_5"
+    ],
+    "integration_requirements": [
+      "Existing Workbench resolves the known completed trace job under its managed outputs; pin report SHA in frozen preview spec.",
+      "Freeze the new module and its dependencies with the original job source protocol.",
+      "Worker uses a fresh Workbench output root and revalidates the exact report and raw/capture/snapshot bytes.",
+      "Reuse existing preview/start, GPU locks and Engineering allocation; no direct Python simulator launch.",
+      "Original native calibration/precondition/hold/remainder gates unchanged; each accepted occurrence may enter only a new separately reviewed bundle.",
+      "Other validation episodes need engineering1 source/official raw-manifest/capture routing; current portal and official source resolver are pinned to 8180."
+    ],
+    "unchanged_shared_files": [
+      "simulation/restore_workbench.py",
+      "simulation/restore_probe.py",
+      "evaluation/stage_runner.py",
+      "evaluation/workbench.py",
+      "workbench/ui/",
+      "original stage bundle and registry"
+    ]
+  },
+  "blockers": [
+    {
+      "id": "coordinator_slot",
+      "status": "BLOCKED",
+      "reason": "用户要求统一评估Agent确认空档；本会话尚未收到回执，GPU空闲读数不能替代许可。",
+      "new_gpu_jobs": 0
+    },
+    {
+      "id": "derived_workbench_route",
+      "status": "BLOCKED",
+      "reason": "现有入口只接受原capture_job；需工程1确认接线后才能通过原preview/start运行新派生候选。",
+      "engineering2_shared_route_modifications": 0
+    }
+  ],
+  "next_steps": [
+    "工程1接收此交接；保持既有科研/双环境验收优先。",
+    "统一评估Agent提供具体GPU空档及受保护工程预算回执。",
+    "先对skill_4/5各恢复与4tick稳定性测量，再原动作余段350/420步认证；保留失败物理日志与图像，不预判恢复后结果。",
+    "有窗口时工程1对既有skill_6→7执行独立工程连续冒烟，再按已授权科研配置10有效回合评估。",
+    "确需新增来源时优先8184、8182，补官方文件来源核验与工作台采集接线后执行，不复制8180认证。"
+  ],
+  "tests": {
+    "status": "PASS_CPU_ONLY",
+    "runs": [
+      {
+        "command": "python3 -m pytest -q tests/test_b1k2026_stage*.py tests/test_b1k2026_snapshot_requests.py tests/test_task_stage_api.py --tb=short",
+        "passed": 100,
+        "skipped": 7,
+        "subtests_passed": 15,
+        "elapsed_seconds": 4.02,
+        "exit_code": 0,
+        "output": "............s.....ssss...................................s..... [ 58%]\n.......................................s....                       [100%]\n100 passed, 7 skipped, 15 subtests passed in 4.02s\n"
+      },
+      {
+        "command": "python3 -m pytest -q tests/test_b1k2026*.py tests/test_workbench_shared_controls.py tests/test_task_stage_api.py --tb=short",
+        "passed": 233,
+        "skipped": 7,
+        "subtests_passed": 15,
+        "elapsed_seconds": 67.96,
+        "exit_code": 0,
+        "warning": "torch.jit.script deprecated",
+        "scope_note": "广回归启动后又添加split=validation门禁和一条测试；最终阶段回归覆盖该变更。",
+        "output": "......................................s.....ssss..................................s................................. [ 83%]\n...........s...........................                                  [100%]\n=============================== warnings summary ===============================\ntests/test_b1k2026_progress.py::test_lost_condition_lowers_current_but_keeps_cumulative_and_records_timeline\n  /home/1024201092WYH/.local/lib/python3.10/site-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.\n    warnings.warn(\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n233 passed, 7 skipped, 1 warning, 15 subtests passed in 67.96s (0:01:07)\n"
+      },
+      {
+        "command": "python3 -m pytest -q tests/test_b1k2026_stage_derived_certify.py tests/test_b1k2026_stage_planning.py --tb=short",
+        "passed": 17,
+        "subtests_passed": 9,
+        "elapsed_seconds": 0.14,
+        "exit_code": 0
+      },
+      {
+        "check": "derived_evidence on real completed failure_trace, pinned report SHA, skill_4/5",
+        "passed": true,
+        "physical_simulator_launched": false
+      },
+      {
+        "check": "original bundle sha256 rechecked",
+        "passed": true
+      }
+    ],
+    "scope": "CPU only; synthetic continuous contract tests are not physical acceptance",
+    "source_sha256": {
+      "benchmarks/b1k2026/simulation/official_derived_certify.py": "5d4db2c9248945010df92badd0bf2838c404f3f512027b80206d7ac0bb98f61d",
+      "tests/test_b1k2026_stage_derived_certify.py": "cf833f15254402369a69be18f5eadb8bd546a5ac55d124cfa0c6b5007b6b88ce"
+    }
+  },
+  "coordinator_observation": {
+    "checked_at": "2026-12-01",
+    "workbench_services": {
+      "local": {
+        "ok": true,
+        "checked_at": "14:36:00",
+        "gpus": [
+          {
+            "index": 0,
+            "name": "NVIDIA GeForce RTX 4090",
+            "total_mb": 49140,
+            "used_mb": 15284,
+            "utilization": 46
+          },
+          {
+            "index": 1,
+            "name": "NVIDIA GeForce RTX 4090",
+            "total_mb": 49140,
+            "used_mb": 13509,
+            "utilization": 41
+          }
+        ]
+      },
+      "remote": {
+        "ok": true,
+        "checked_at": "14:37:00",
+        "gpus": [
+          {
+            "index": 0,
+            "name": "NVIDIA A100-SXM4-80GB",
+            "total_mb": 81920,
+            "used_mb": 6777,
+            "utilization": 0
+          },
+          {
+            "index": 1,
+            "name": "NVIDIA A100-SXM4-80GB",
+            "total_mb": 81920,
+            "used_mb": 32,
+            "utilization": 0
+          },
+          {
+            "index": 2,
+            "name": "NVIDIA A100-SXM4-80GB",
+            "total_mb": 81920,
+            "used_mb": 32,
+            "utilization": 0
+          },
+          {
+            "index": 3,
+            "name": "NVIDIA A100-SXM4-80GB",
+            "total_mb": 81920,
+            "used_mb": 69479,
+            "utilization": 100
+          }
+        ]
+      },
+      "a6000": {
+        "ok": true,
+        "checked_at": "14:36:00",
+        "gpus": [
+          {
+            "index": 0,
+            "name": "NVIDIA RTX 6000 Ada Generation",
+            "total_mb": 49140,
+            "used_mb": 626,
+            "utilization": 7
+          }
+        ]
+      }
+    },
+    "gpu_slot_ack_received": false,
+    "engineering1_direct_session_visible": false,
+    "delivery": "Shared main technical handoff file; no message sent and no acknowledgement assumed.",
+    "note": "仅GET资源状态，未预检/提交GPU作业；未重启8765或停止服务。"
+  }
+}
