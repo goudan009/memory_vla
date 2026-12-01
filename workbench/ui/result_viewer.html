@@ -980,6 +980,86 @@
     #page-launch .launch-chain-line>div{flex:1 1 120px}
     @media(max-width:760px){#page-launch #launch-tree{max-height:340px}#page-launch .launch-detail-body{padding:12px}#page-launch #launch-wizard-footer{position:static}}
 
+
+    /* Launch A2: one surface, quiet controls, consistent row alignment.
+       Scoped to launch so training/results retain their own layouts. */
+    #page-launch { --launch-gap:12px; --launch-control:36px; }
+    #page-launch .launch-content {container-type:inline-size; padding:18px 20px 28px;}
+    #page-launch .launch-list-section-wrap,#page-launch .launch-list-section-wrap+.launch-list-section-wrap{border:0;margin-top:12px;padding-top:0}
+    #page-launch .launch-list-section-wrap:first-child{margin-top:0}
+    #page-launch .launch-version-group,#page-launch .launch-record.run-card,#page-launch .launch-service-leaf{border:0;box-shadow:none;border-radius:6px}
+    #page-launch .launch-record.run-card,#page-launch .launch-service-leaf{margin:2px 0;padding:9px 10px}
+    #page-launch .launch-record.run-card.selected,#page-launch .launch-service-leaf.selected,#page-launch .launch-version-group.selected>summary{background:var(--wb-selected);color:var(--wb-accent);border:0}
+    #page-launch .launch-service-leaf:not(.selected){background:var(--wb-subtle)}
+    #page-launch .launch-version-group>summary{background:transparent;border:0;min-height:30px}
+    #page-launch .launch-version-group[open]>summary{background:transparent}
+    #page-launch .launch-version-group.selected>summary{background:var(--wb-selected)}
+    #page-launch .launch-record .run-card-top,#page-launch .launch-service-select{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px}
+    #page-launch .launch-record .run-card-top strong{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+    #page-launch .launch-record .run-card-top .badge,#page-launch .launch-service-select .badge{white-space:nowrap;align-self:start}
+    #page-launch .launch-service-actions{gap:6px}
+    #page-launch .launch-service-actions button,#page-launch .launch-detail-actions button{min-height:30px;border:0;background:var(--wb-subtle);box-shadow:none;border-radius:6px}
+    #page-launch .launch-service-actions button:hover:not(:disabled),#page-launch .launch-detail-actions button:hover:not(:disabled){background:var(--wb-selected);color:var(--wb-accent)}
+    #page-launch #launch-new-tab,#page-launch #launch-new-tab[aria-pressed=true]{height:36px;border:0;background:var(--wb-selected);color:var(--wb-accent);box-shadow:none}
+    #page-launch #launch-new-tab:active,#page-launch #launch-unified-submit:active:not(:disabled){background:#285fc6;color:#fff}
+    #page-launch .launch-secondary-nav button{min-height:32px;border:0;box-shadow:none}
+    #page-launch #launch-overview,#page-launch #launch-create>section{border:0;box-shadow:none}
+    #page-launch #launch-unified-detail .detail-heading{align-items:center;padding:18px 20px 12px}
+    #page-launch #launch-unified-detail .detail-heading>div{min-width:0;max-width:100%}
+    #page-launch #launch-unified-detail .detail-tabs{padding:6px 20px;gap:6px;border:0;box-shadow:none}
+    #page-launch #launch-unified-detail .detail-tabs button{min-height:32px;padding:6px 10px;border:0;border-radius:6px;box-shadow:none}
+    #page-launch .launch-detail-body{padding:16px 20px 22px}
+    #page-launch .launch-chain-module,#page-launch .launch-service-info,#page-launch .launch-linked-record{border:0;background:var(--wb-subtle);border-radius:6px;box-shadow:none}
+    #page-launch .launch-chain-line{align-items:flex-start;gap:8px}
+    #page-launch .launch-chain-line>div{flex:1 1 120px;min-width:0}
+    #page-launch [data-detail-fold="runtime"]{border:0;padding-top:0}
+    #page-launch #launch-device-status,#page-launch #launch-overview-message:not(:empty){border:0}
+    #page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){border:0;border-radius:8px;padding:20px;gap:20px}
+    #page-launch #launch-create[data-wizard=true]>#eval-config{border:0!important;padding-top:0!important}
+    #page-launch #launch-create .launch-fields,#page-launch #launch-create[data-wizard=true] .launch-fields{align-items:start;grid-auto-rows:auto;gap:14px var(--launch-gap)}
+    #page-launch #launch-create .launch-fields label{align-content:start;grid-auto-rows:max-content;gap:6px;line-height:1.5;min-width:0}
+    #page-launch #launch-create .launch-fields :is(input:not([type=checkbox]):not([type=radio]),select){height:var(--launch-control);min-height:var(--launch-control);border:1px solid var(--wb-border);border-radius:6px;background:var(--wb-surface);box-shadow:none;font-size:12px;padding:6px 9px}
+    #page-launch #launch-create .launch-fields .switch{min-height:var(--launch-control);align-self:center;align-items:center}
+    #page-launch #launch-create .launch-fields .switch.launch-video-switch{align-self:end}
+    #page-launch #launch-create .launch-fields small{margin:0;line-height:1.5}
+    #page-launch #launch-create .form-block h3{padding:0;margin:10px 0 6px}
+    #page-launch #launch-create[data-wizard=true] .compact-fold,#page-launch #launch-create .compact-fold{border:0;box-shadow:none;background:transparent}
+    #page-launch #launch-create .compact-fold>summary{border:0;box-shadow:none}
+    #page-launch #launch-create .launch-fields:has(>#launch-native-instances)>#launch-native-instances{padding:0;margin:0}
+    #page-launch #launch-create .launch-fields label:has(>#launch-mode){grid-column:1/-1}
+    #page-launch #launch-create .launch-fields label:has(>#launch-gpu),#page-launch #launch-create .launch-fields label:has(>#inference-gpu){grid-column:1/-1}
+    #page-launch #launch-create [hidden]{display:none!important}
+    #page-launch #launch-wizard-review{border:0;background:var(--wb-subtle);border-radius:7px}
+    #page-launch #launch-wizard-review .launch-review-group dl>div{grid-template-columns:64px minmax(0,1fr);align-items:start}
+    #page-launch #launch-wizard-review .launch-review-group dd{text-align:left}
+    #page-launch #launch-wizard-footer{border:0;padding:10px 0 0}
+    #page-launch #launch-unified-submit,#page-launch #launch-unified-submit:hover:not(:disabled){background:var(--wb-selected);border:0;color:var(--wb-accent);min-height:36px;box-shadow:none}
+    #page-launch #launch-unified-submit:active:not(:disabled){background:#285fc6;color:white}
+    #page-launch #launch-service-mode{gap:6px}
+    #page-launch #launch-service-mode label{background:var(--wb-subtle);border-radius:6px;padding:7px 10px;min-height:34px}
+    #page-launch #launch-service-mode label:has(input:checked){background:var(--wb-selected);color:var(--wb-accent)}
+    #page-launch #launch-create .launch-fields select[data-launch-choice-active]{position:absolute;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+    #page-launch .launch-choice-row{display:flex;flex-wrap:wrap;gap:5px;min-width:0;align-items:stretch}
+    #page-launch .launch-choice-row button{min-width:0;max-width:100%;min-height:var(--launch-control);flex:1 1 auto;border:0;border-radius:6px;background:var(--wb-subtle);color:var(--wb-secondary);padding:6px 9px;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
+    #page-launch .launch-choice-row button[aria-pressed=true]{background:var(--wb-selected);color:var(--wb-accent);font-weight:600}
+    #page-launch .launch-choice-row button:active:not(:disabled){background:#285fc6;color:white}
+    #page-launch .launch-choice-row button:focus-visible{outline:2px solid var(--wb-accent);outline-offset:2px}
+    #page-launch .launch-choice-row button:disabled{opacity:.5}
+    #page-launch select[hidden]+.launch-choice-row{display:none!important}
+    @container (max-width:680px){
+      #page-launch #launch-create[data-wizard=true]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-wizard=true]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"head" "model" "eval" "review" "foot";padding:16px;gap:18px}
+      #page-launch #launch-wizard-review{position:static}
+      #page-launch #launch-wizard-footer{position:static}
+    }
+    @container (max-width:430px){
+      #page-launch #launch-create .launch-fields,#page-launch #launch-create[data-wizard=true] .launch-fields,#page-launch #model-config .launch-fields{grid-template-columns:minmax(0,1fr);gap:12px}
+      #page-launch .launch-choice-row button{flex:1 1 40%}
+      #page-launch .launch-config-facts{grid-template-columns:minmax(0,1fr)}
+      #page-launch #launch-wizard-footer{align-items:stretch;flex-direction:column}
+      #page-launch #launch-unified-submit{width:100%}
+    }
+    @media(max-width:760px){#page-launch .launch-content{padding:10px}#page-launch #launch-unified-detail .detail-heading,#page-launch #launch-unified-detail .detail-tabs,#page-launch .launch-detail-body{padding-inline:12px}}
+
 </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
 </head>
@@ -1121,7 +1201,7 @@
                   <label>方法 / 结果分组<input id="launch-group" list="launch-groups" value="baseline" required pattern="[\w][\w.\-]*"><datalist id="launch-groups"><option value="baseline"><option value="memory"><option value="official"></datalist></label>
                 </div></div>
                 <div class="form-block"><h3>录像</h3><div class="launch-fields">
-                  <label class="switch"><input id="launch-video" type="checkbox" checked>保存回合录像</label>
+                  <label class="switch launch-video-switch"><input id="launch-video" type="checkbox" checked>保存回合录像</label>
                   <label>录像速度<select id="launch-video-steps"><option value="24">16 倍速（默认）</option><option value="48">32 倍速</option><option value="96">64 倍速</option><option value="3">2 倍速</option></select></label>
                 </div></div>
                 <details class="compact-fold"><summary>高级设置 · 测试实例与输出</summary><div class="launch-fields">
@@ -1445,7 +1525,89 @@
     if(task===undefined){evaluationStages.dispose();return;}
     void evaluationStages.setScope({task,device:'local'});
   }
+
+  // Native selects remain the single source of truth for validation, benchmark
+  // capabilities, saved templates and the existing launch payload.
+  const launchChoiceFields={
+    'inference-device':'推理设备','inference-gpu':'推理 GPU',
+    'inference-native-language':'任务指令','inference-history-mode':'历史对照',
+    'launch-device':'评估设备','launch-mode':'运行方式','launch-gpu':'评估 GPU',
+    'launch-preset':'评估协议','launch-video-steps':'录像速度','launch-seed-mode':'种子方式',
+    'launch-resume-budget':'本次运行量'
+  };
+  let launchChoiceSyncPending=false;
+  function syncLaunchChoices(){
+    for(const [id,label] of Object.entries(launchChoiceFields)){
+      const select=$(id);if(!select)continue;
+      const options=[...select.options].filter(o=>!o.hidden&&!o.closest('optgroup')?.hidden&&o.value!=='');
+      let row=select._launchChoiceRow;
+      if(!row){
+        row=document.createElement('div');row.className='launch-choice-row';row.hidden=true;
+        row.setAttribute('role','group');row.setAttribute('aria-label',label);
+        select.after(row);select._launchChoiceRow=row;
+      }
+      // Keep the native picker when an option list is not ready, unusually long,
+      // or a required GPU has not yet been chosen (native required validation).
+      const active=options.length>0&&options.length<=6&&(!select.required||select.value!=='');
+      row.hidden=!active||select.hidden;
+      if(active){
+        select.setAttribute('data-launch-choice-active','');
+        select.setAttribute('aria-hidden','true');select.tabIndex=-1;
+      }else{
+        select.removeAttribute('data-launch-choice-active');
+        select.removeAttribute('aria-hidden');select.removeAttribute('tabindex');
+      }
+      if(!active)continue;
+      const disabled=select.matches(':disabled');
+      const signature=JSON.stringify(options.map(o=>[o.value,o.textContent,o.disabled||o.closest('optgroup')?.disabled||false]));
+      if(row._signature!==signature){
+        row.replaceChildren();
+        for(const option of options){
+          const button=document.createElement('button');button.type='button';
+          button.dataset.value=option.value;button.textContent=option.textContent.trim();
+          button.addEventListener('click',()=>{
+            const current=[...select.options].find(o=>o.value===button.dataset.value);
+            if(select.matches(':disabled')||!current||current.disabled||current.hidden||current.closest('optgroup')?.disabled)return;
+            if(select.value===current.value)return;
+            select.value=current.value;
+            select.dispatchEvent(new Event('input',{bubbles:true}));
+            select.dispatchEvent(new Event('change',{bubbles:true}));
+            syncLaunchChoices();
+          });
+          row.append(button);
+        }
+        row._signature=signature;
+      }
+      for(const button of row.children){
+        const option=options.find(o=>o.value===button.dataset.value);
+        button.disabled=disabled||option.disabled||Boolean(option.closest('optgroup')?.disabled);
+        button.setAttribute('aria-pressed',String(select.value===button.dataset.value));
+      }
+    }
+  }
+  function scheduleLaunchChoiceSync(){
+    if(launchChoiceSyncPending)return;launchChoiceSyncPending=true;
+    queueMicrotask(()=>{launchChoiceSyncPending=false;syncLaunchChoices();});
+  }
+  function initLaunchChoices(){
+    const panel=$('launch-create');
+    const observer=new MutationObserver(records=>{
+      if(records.some(r=>r.target instanceof Element&&(
+        r.target.matches('select,option,optgroup,fieldset')||
+        r.target.closest('select')||
+        (r.type==='attributes'&&r.target.matches('label'))
+      )))scheduleLaunchChoiceSync();
+    });
+    observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','hidden','selected','label','value']});
+    for(const id of Object.keys(launchChoiceFields)){
+      $(id)?.addEventListener('change',scheduleLaunchChoiceSync);
+      $(id)?.addEventListener('input',scheduleLaunchChoiceSync);
+    }
+    syncLaunchChoices();
+  }
+
   function updateLaunchWizard(){
+    scheduleLaunchChoiceSync();
     syncEvaluationStages();
     const panel=$('launch-create');if(!panel)return;
     const enabled=wizardEnabled(),native=window.benchmarkWorkbench?.current()==='b1k2026';
@@ -4335,6 +4497,7 @@
     tab:selectDetailTab,
     current:()=>selected
   };
+  initLaunchChoices();
   void refresh();
   const deepLink=new URLSearchParams(location.search).get('lineage_target');
   if(deepLink&&!agentBoardPage){
