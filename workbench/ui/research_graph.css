@@ -54,6 +54,4 @@
 .rg-training-annotation textarea { margin-top:8px; min-height:76px; box-sizing:border-box; width:100%; }
 .rg-appearance { margin-top:12px; }.rg-appearance>summary { cursor:pointer; font-size:12px; color:var(--wb-muted); margin-bottom:10px; }
 
-/* Evaluation type is independent of completion and running status. */
-.rg-node.rg-stage-eval .rg-box{fill:#f0edf8}
-.rg-node.rg-incomplete-eval .rg-box{stroke-dasharray:5 3}
+/* Evaluation scope and completeness are encoded only by the leading dot. */
