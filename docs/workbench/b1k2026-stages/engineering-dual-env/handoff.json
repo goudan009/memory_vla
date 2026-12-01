@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "owner": "engineering_task_1",
+  "recipients": ["unified_evaluation_agent", "engineering_task_2"],
+  "engineering_id": "eng026",
+  "status": "RUNNING",
+  "runtime_job": "1fe7757ed01c",
+  "runtime_output": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval007",
+  "plan": "docs/workbench/b1k2026-stages/engineering-dual-env/workflow/plan-v002.json",
+  "request": "docs/workbench/b1k2026-stages/engineering-dual-env/smoke-request.json",
+  "interfaces": {
+    "preview": "POST /api/launch/preview",
+    "start": "POST /api/launch/start",
+    "resume": {"benchmark": "b1k2026", "device": "local", "resume_from": "原评估相对目录"},
+    "dual_gpu_constraint": "environment_gpus=[gpu_index,gpu_index]，禁止两卡各一环境替代",
+    "shared_policy": "两个policy_endpoints必须相同且通过原connection-v1容量门禁",
+    "scene": "两个instances均为同一已认证held-out索引0；当前source_episode_id=8180",
+    "formal_budget": "rollouts=5为每环境5，总计10；每个选中阶段/组合各10有效单元",
+    "seed_mapping": "env01:42,44,46,48,50；env02:43,45,47,49,51",
+    "summary": "stage_summary/records只作阶段诊断；invalid_attempts保留无效重试历史；remaining_units按有效单元计算",
+    "lineage": "保留原checkpoint下eval/task040/evalNNN、evaluation.json及训练报告；独立eng026记录工程验收",
+    "smoke": "engineering_smoke=true，engineering_id=eng026，research_denominator_eligible=false"
+  },
+  "engineering2_contract": "不改stage_bundle认证快照/物理判据，不消费未认证阶段。双方共用既有catalog/selection/summary接口；本任务未编辑认证器及工程2报告。",
+  "first_formal_ten_episode_acceptance": "PENDING_UNIFIED_EVALUATION_AGENT",
+  "release_followup_queue": false,
+  "delivery": "共享main交接文件。当前团队工具只可见/root，无统一评估Agent可直达会话；未声称发送或收到确认。"
+}
