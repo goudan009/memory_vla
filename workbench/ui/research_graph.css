@@ -42,3 +42,5 @@
 @media(max-width:620px){.center.rg-center{min-height:0}.rg-canvas{min-height:360px;height:58vh}.rg-toolbar{gap:3px}.rg-toolbar button{padding:5px}.rg-hint{font-size:10px}}
 
 .rg-node[data-rg-kind=family] .rg-box{stroke-dasharray:3 2}.rg-canvas{min-width:0}.rg-canvas svg{overflow:hidden}.rg-editor label{display:grid;gap:4px}.rg-editor .rg-colors{flex-wrap:wrap}
+
+#experiment-kind{width:100%;border:1px solid #dfe6ef;border-radius:6px;background:#fbfcfe;color:#526781;font:inherit;padding:7px 9px}#experiment-kind[hidden],#legacy-engineering[hidden]{display:none!important}

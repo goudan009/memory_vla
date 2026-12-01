@@ -11,8 +11,9 @@ class GraphConflict(ValueError):
 
 
 class ResearchGraph:
-    def __init__(self, path):
+    def __init__(self, path, defaults=None):
         self.path = Path(path)
+        self.defaults = Path(defaults) if defaults else None
         self.lock = threading.RLock()
 
     def read(self):
@@ -20,7 +21,9 @@ class ResearchGraph:
             try:
                 value = json.loads(self.path.read_text(encoding='utf-8'))
             except FileNotFoundError:
-                return {'revision': 0, 'items': [], 'links': [], 'styles': []}
+                value = {'revision': 0, 'items': [], 'links': [], 'styles': []}
+            if (self.defaults and self.defaults.is_file() and value == {'revision': 0, 'items': [], 'links': [], 'styles': []}):
+                value = json.loads(self.defaults.read_text(encoding='utf-8'))
             self.validate(value)
             return value
 

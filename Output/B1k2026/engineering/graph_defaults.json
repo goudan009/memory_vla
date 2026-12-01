@@ -1,0 +1,263 @@
+{
+  "revision": 0,
+  "items": [
+    {
+      "id": "rg-v00-lr",
+      "kind": "topic",
+      "parent": "[\"version\",\"V0.0\"]",
+      "scope": "b1k2026",
+      "title": "基线与学习率",
+      "note": "比较不同学习率和调度方式",
+      "color": 0,
+      "status": "已有结果",
+      "conclusion": "1e-4验证损失更低，完整任务仍未成功"
+    },
+    {
+      "id": "rg-v00-lr-values",
+      "kind": "scheme",
+      "parent": "rg-v00-lr",
+      "scope": "b1k2026",
+      "title": "学习率对照",
+      "note": "检查学习率是否影响训练效果",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-v00-lr-scheduler",
+      "kind": "scheme",
+      "parent": "rg-v00-lr",
+      "scope": "b1k2026",
+      "title": "调度器对照",
+      "note": "比较恒定与余弦学习率",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-v00-data",
+      "kind": "topic",
+      "parent": "[\"version\",\"V0.0\"]",
+      "scope": "b1k2026",
+      "title": "采样与训练预算",
+      "note": "检查数据采样与训练时间的影响",
+      "color": 3,
+      "status": "已有结果",
+      "conclusion": "Stride8验证损失略低，续训待验证"
+    },
+    {
+      "id": "rg-v00-stride",
+      "kind": "scheme",
+      "parent": "rg-v00-data",
+      "scope": "b1k2026",
+      "title": "Stride8采样对照",
+      "note": "检查减少观察采样间隔的影响",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-v00-stage",
+      "kind": "topic",
+      "parent": "[\"version\",\"V0.0\"]",
+      "scope": "b1k2026",
+      "title": "阶段任务拆解",
+      "note": "检查机器人能否独立完成基本操作",
+      "color": 1,
+      "status": "验证中",
+      "conclusion": "单阶段专项能力待验证"
+    },
+    {
+      "id": "rg-v00-stage-single",
+      "kind": "scheme",
+      "parent": "rg-v00-stage",
+      "scope": "b1k2026",
+      "title": "单阶段专项训练",
+      "note": "分别训练开门、抓袋和开机能力",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-eng-speed",
+      "kind": "topic",
+      "parent": "[\"engineering\",\"b1k2026\"]",
+      "scope": "b1k2026",
+      "title": "训练性能优化",
+      "note": "减少训练等待时间，提高计算效率",
+      "color": 2,
+      "status": "已有结果",
+      "conclusion": "已记录单卡、双卡与流水线测试"
+    },
+    {
+      "id": "rg-eng-batch",
+      "kind": "scheme",
+      "parent": "rg-eng-speed",
+      "scope": "b1k2026",
+      "title": "批次与计算效率",
+      "note": "比较不同批次和计算方式的速度",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-eng-pipeline",
+      "kind": "scheme",
+      "parent": "rg-eng-speed",
+      "scope": "b1k2026",
+      "title": "数据流水线",
+      "note": "减少读取数据时的等待",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-eng-eval",
+      "kind": "topic",
+      "parent": "[\"engineering\",\"b1k2026\"]",
+      "scope": "b1k2026",
+      "title": "评估链路验收",
+      "note": "检查阶段评估是否真实可靠",
+      "color": 3,
+      "status": "验证中",
+      "conclusion": "已完成四阶段认证，继续核验其他阶段"
+    },
+    {
+      "id": "rg-eng-stage",
+      "kind": "scheme",
+      "parent": "rg-eng-eval",
+      "scope": "b1k2026",
+      "title": "阶段快照与认证",
+      "note": "检查阶段起点是否可以恢复",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-eng-lifecycle",
+      "kind": "scheme",
+      "parent": "rg-eng-eval",
+      "scope": "b1k2026",
+      "title": "闭环与暂停恢复",
+      "note": "检查评估过程能否记录和续跑",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    }
+  ],
+  "links": [
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train001\",\"baseline\"]",
+      "scheme": "rg-v00-lr-values"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train002\",\"baseline\"]",
+      "scheme": "rg-v00-lr-values"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train003\",\"baseline\"]",
+      "scheme": "rg-v00-lr-values"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train004\",\"baseline\"]",
+      "scheme": "rg-v00-lr-scheduler"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train005\",\"baseline\"]",
+      "scheme": "rg-v00-stride"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train007\",\"baseline\"]",
+      "scheme": "rg-v00-stage-single"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng001\"]",
+      "scheme": "rg-eng-batch"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng002\"]",
+      "scheme": "rg-eng-batch"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng003\"]",
+      "scheme": "rg-eng-batch"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng004\"]",
+      "scheme": "rg-eng-batch"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng005\"]",
+      "scheme": "rg-eng-batch"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng006\"]",
+      "scheme": "rg-eng-batch"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng007\"]",
+      "scheme": "rg-eng-pipeline"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng008\"]",
+      "scheme": "rg-eng-stage"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng009\"]",
+      "scheme": "rg-eng-lifecycle"
+    }
+  ],
+  "styles": [
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train001\",\"baseline\"]",
+      "color": null,
+      "note": "原始基线，学习率1e-4"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train002\",\"baseline\"]",
+      "color": null,
+      "note": "比较降低学习率是否有效"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train003\",\"baseline\"]",
+      "color": null,
+      "note": "比较中间学习率，训练异常终止"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train004\",\"baseline\"]",
+      "color": null,
+      "note": "比较恒定学习率是否有效"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train005\",\"baseline\"]",
+      "color": null,
+      "note": "检查每8帧取样能否改善训练"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train007\",\"baseline\"]",
+      "color": null,
+      "note": "检查机器人能否独立启动微波炉"
+    }
+  ]
+}
