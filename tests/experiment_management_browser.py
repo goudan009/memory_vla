@@ -78,7 +78,9 @@ def main():
             if u.path == '/api/training/jobs':
                 if q.get('device') == ['a100'] and q.get('benchmark') == ['b1k2026']:
                     data = {'jobs': [job, {**job, 'run': run.replace('train001', 'train003'),
-                                          'formal_training_number': 3}]}
+                                          'formal_training_number': 3},
+                                     {**job, 'run': run.replace('train001', 'train008'),
+                                      'formal_training_number': 8, 'state': 'running', 'step': 314}]}
                 elif q.get('device') == ['a100'] and not q.get('benchmark'):
                     data = {'jobs': [dict(run='legacy-train', training_id='legacy-train',
                                          version='V_2_1', arm='baseline', train_number=4,
@@ -211,7 +213,7 @@ def main():
             b.wait("return !!document.querySelector('[data-action=training]')")
             assert js("return document.querySelector('[data-rg-kind=train][aria-pressed=true]')!==null")
             click('[data-depth="2"]')
-            assert js("return [...document.querySelectorAll('.rg-running')].map(n=>n.querySelector('text').textContent).join(',')==='eval_005'"), 'only the running evaluation should be highlighted'
+            assert js("return [...document.querySelectorAll('.rg-running')].map(n=>n.querySelector('text').textContent).sort().join(',')==='eval_005,train_008'"), 'only running records should be highlighted'
             assert js("return getComputedStyle(document.querySelector('.rg-running .rg-box')).stroke==='rgb(22, 163, 74)'")
             js("document.querySelector('.rg-running').dispatchEvent(new MouseEvent('click',{bubbles:true}));return true")
             assert js("const n=document.querySelector('.rg-running[aria-pressed=true]');return !!n && getComputedStyle(n.querySelector('.rg-box')).strokeWidth==='1.75px'"), 'selection must preserve a subtle running highlight'
@@ -232,6 +234,27 @@ def main():
                 b.wait(f"const w=document.getElementById('graph-responsive-frame').contentWindow;return w.innerWidth==={width} && w.document.documentElement.scrollWidth<=w.innerWidth+2")
                 for depth in (0, 1, 2):
                     js(f"document.getElementById('graph-responsive-frame').contentDocument.querySelector('[data-depth=\"{depth}\"]').click();return true")
+            pick('train', 'train_008')
+            b.wait("return !!document.querySelector('[data-move-run]')")
+            assert js("const box=document.getElementById('inspector'),label=box.querySelector('[data-move-run]').closest('section');return label.previousElementSibling?.classList.contains('identity')"), 'research membership must be visible above record details'
+            js("window.prompt=()=> '抓袋专项训练';const el=document.querySelector('[data-move-run]');el.value='new:rg-v00-stage';el.dispatchEvent(new Event('change'));return true")
+            b.wait("return document.querySelector('.rg-save')?.textContent.includes('已保存')")
+            scheme = next(x for x in graph['items'] if x['title'] == '抓袋专项训练')
+            assert scheme['parent'] == 'rg-v00-stage' and scheme['kind'] == 'scheme'
+            link = next(x for x in graph['links'] if 'train008' in x['record'])
+            assert link['scheme'] == scheme['id']
+            assert js("return document.querySelector('[data-move-run]').value!=='' && document.querySelector('[data-move-run]').selectedOptions[0].textContent.includes('抓袋专项训练')")
+            js("const el=document.querySelector('[data-move-run]');el.value='';el.dispatchEvent(new Event('change'));return true")
+            b.wait("return document.querySelector('[data-move-run]')?.value==='' && document.querySelector('.rg-save')?.textContent.includes('已保存')")
+            assert not any('train008' in x['record'] for x in graph['links'])
+            js(f"const el=document.querySelector('[data-move-run]');el.value={json.dumps(scheme['id'])};el.dispatchEvent(new Event('change'));return true")
+            b.wait("return document.querySelector('[data-move-run]')?.value!=='' && document.querySelector('.rg-save')?.textContent.includes('已保存')")
+            b.command('WebDriver:Navigate', {'url': base + '?benchmark=b1k2026'})
+            wait()
+            pick('train', 'train_008')
+            b.wait("return document.querySelector('[data-move-run]')?.selectedOptions[0].textContent.includes('抓袋专项训练')")
+            assert not any(path in ('/api/training/start', '/api/training/stop', '/api/training/resume') for path, _ in writes)
+            print('PASS: unassigned running training can create a scheme under an existing topic, move, unlink and retain membership after reload')
                     assert js("const d=document.getElementById('graph-responsive-frame').contentDocument,svg=d.querySelector('.rg-canvas svg'),canvas=svg.parentElement;return Math.abs(svg.clientHeight-canvas.clientHeight)<=1 && Math.abs(svg.clientWidth-canvas.clientWidth)<=1"), f'graph canvas mismatch at {width}px, mode {depth}'
                 if width == 1440:
                     assert js("const d=document.getElementById('graph-responsive-frame').contentDocument,world=d.querySelector('.rg-world').getBoundingClientRect(),canvas=d.querySelector('.rg-canvas').getBoundingClientRect();return world.width>canvas.width/2 || world.height>canvas.height/2"), 'full lineage must use the available canvas instead of shrinking into a thumbnail'
@@ -249,7 +272,7 @@ def main():
             assert all(q.get('benchmark')==['b1k2026'] for route,q in reads if route in ('/api/training/jobs','/api/launch/jobs'))
             assert content() == ['step_001000', 'step_002000', 'step_004000', 'step_005000', 'step_006000']
             graph_pick('version', 'V_0_0')
-            assert content() == ['train_001', 'train_003'], 'training gaps must be preserved'
+            assert content() == ['train_001', 'train_003', 'train_008'], 'training gaps must be preserved'
             assert '训练次数' in js("return document.getElementById('inspector').textContent")
             graph_pick('family', 'V_0')
             assert content() == ['V_0_0']

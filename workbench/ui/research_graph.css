@@ -37,6 +37,7 @@
 .rg-colors button[aria-pressed=true]{outline:2px solid #8199b7;outline-offset:2px}
 .rg-save{font-size:11px;color:#8796a9}.rg-save.error{color:#a65f5f}.rg-conclusion{color:#738095}
 .rg-editor :disabled{opacity:.55;cursor:not-allowed}
+.rg-membership{margin:12px 0;min-width:0}.rg-membership label{display:grid;gap:4px;font-size:11px;color:#7c8ca0}.rg-membership select{width:100%;min-width:0;border:1px solid #dfe6ef;border-radius:5px;padding:7px;background:#fbfcfe;color:#334155;font:inherit}.rg-membership :disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:1250px){.shell.rg-hide-left{grid-template-columns:0 minmax(0,1fr) 280px}.shell.rg-hide-right{grid-template-columns:205px minmax(0,1fr) 0}.rg-legend{display:none}}
 @media(max-width:960px){.shell.rg-hide-left,.shell.rg-hide-right,.shell.rg-hide-left.rg-hide-right{grid-template-columns:0 minmax(0,1fr)}.shell.rg-hide-right:not(.rg-hide-left){grid-template-columns:200px minmax(0,1fr)}.rg-canvas{min-height:420px;height:60vh}}
 @media(max-width:620px){.center.rg-center{min-height:0}.rg-canvas{min-height:360px;height:58vh}.rg-toolbar{gap:3px}.rg-toolbar button{padding:5px}.rg-hint{font-size:10px}}

@@ -303,7 +303,7 @@ function checkpointNotice(n){const tr=getTrain(n);if(!tr){status('');return;}con
 function render(){nav();drawTree();const n=nodes.get(selected);$('crumb').innerHTML=n?ancestors(n).map(x=>'<button data-node="'+esc(x.id)+'">'+esc(x.title)+'</button>').join('<span> / </span>'):'';
  if(window.ResearchGraph&&params.get('view')!=='legacy'){
    if(!researchGraph)researchGraph=window.ResearchGraph.create($('content'),{choose,load:loadCheckpoints,inspector:()=>$('inspector'),virtual:()=>{invalidateDeletion();},blocked:()=>mutationBusy||$('delete-dialog').open,newTraining:scheme=>navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(nodes.get(selected)),research_scheme:scheme},nodes.get(selected))});
-   const editing=$('inspector').querySelector('.rg-editor')?.contains(document.activeElement);
+   const editing=$('inspector').contains(document.activeElement)&&document.activeElement?.closest('.rg-editor,.rg-membership');
    if(revealResearch||!editing&&(!researchGraph.isVirtual()))details(n);
    researchGraph.update({nodes,scope,selected,benchmark,experimentKind},{revealReal:revealResearch});revealResearch=false;
  }else{$('content').innerHTML=lineage(n)+(n?'<details class="folder-secondary"><summary>当前节点下级目录 · '+n.children.filter(scope).length+' 项</summary>'+folderView(n)+'</details>':'');observeGraph();details(n);}
