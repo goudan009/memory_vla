@@ -43,6 +43,7 @@ import episode_notes
 from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans
 from workbench.artifacts.checkpoint_notes import CheckpointNotes
 from workbench.experiments.research_graph import ResearchGraph, GraphConflict
+from workbench.experiments.engineering_catalog import engineering_catalog
 from workbench.artifacts.annotations import AnnotationStore
 from workbench.artifacts import episodes as episode_artifacts
 from workbench_annotations import episode_keys
@@ -1292,6 +1293,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({'error':str(error)},400)
             return
         route = urlparse(self.path).path
+        if route == '/api/engineering-catalog':
+            try:
+                report_id = parse_qs(urlparse(self.path).query).get('report', [None])[0]
+                self._json(engineering_catalog(PROJECT_ROOT, report_id))
+            except (ValueError, OSError, TypeError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route == '/api/research-graph':
             try:
                 self._json(RESEARCH_GRAPH.read())
