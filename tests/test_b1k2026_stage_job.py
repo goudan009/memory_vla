@@ -64,3 +64,29 @@ class StageJobTests(unittest.TestCase):
                     initialize_unit=fail, finalize_unit=lambda _: closed.append(True))
             self.assertEqual(closed, [True])
             self.assertEqual(json.loads((Path(root)/'stage_diagnostics.json').read_text())['records'], [])
+
+    def test_pause_between_units_resumes_only_remaining_with_fresh_backend(self):
+        plan = self.plan()
+        first = plan['units'][0]
+        second = dict(first, unit_id='u2-attempt1-seed43', seed=43)
+        plan['units'].append(second)
+        starts, stops = [], []
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = FixtureBackend({'a': 2})
+            kwargs = dict(initialize_unit=lambda u: starts.append(u['unit_id']),
+                          finalize_unit=lambda u: stops.append(u['unit_id']))
+            summary = execute_stage_plan(root, plan, original,
+                cancelled=lambda: bool(stops), **kwargs)
+            self.assertEqual(summary['remaining_units'], 1)
+            terminal = json.loads((root/'stage_diagnostics.json').read_text())['records'][0]
+            resumed = FixtureBackend({'a': 2})
+            summary = execute_stage_plan(root, plan, resumed, **kwargs)
+            records = json.loads((root/'stage_diagnostics.json').read_text())['records']
+            self.assertEqual(summary['remaining_units'], 0)
+            self.assertEqual(records[0], terminal)
+            self.assertEqual(starts, [first['unit_id'], second['unit_id']])
+            self.assertEqual(stops, starts)
+            self.assertEqual((original.restores, original.resets, original.ticks), (1, 1, 2))
+            self.assertEqual((resumed.restores, resumed.resets, resumed.ticks), (1, 1, 2))
+            self.assertEqual([r['steps'] for r in records], [2, 2])

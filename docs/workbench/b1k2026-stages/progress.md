@@ -1,10 +1,23 @@
 # Task40 阶段工程进展
 
-> 当前动作：18号八阶段官方候选、双重复测量及原动作认证完成，4/8通过并发布、8765安全部署完成；GR00T真实闭环受原生GPU互斥阻塞待提交，连续三阶段受认证集合不足阻塞。本工程仍PARTIAL。
-> 当前计划：`workflow/plan-v008.json`；接续v007，按用户本轮授权据实确定物理参数；训练验收沿用14报告。
+> 当前动作：18号补充闭环验收进行中。开门模型冒烟已完成（有效0/1，858步超时，基础设施正常）；抓袋/关门/开机冒烟作业c76ce70ed9fe正在GPU1运行。4/8阶段认证保持，连续三阶段仍受认证集合不足阻塞。
+> 当前计划：`workflow/plan-v010.json`；实时锁定当前baseline train005/step6000/8068，纠正v009遗留身份；四阶段各1+5轮预算，正式训练0步。训练验收沿用14报告。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
 
 ## 18 官方快照认证与诊断（执行中）
+
+补充验收（2026-12-01上午）：main已包含051fad7/491d950，v009与v010计划已提交。不重复任何快照采集或认证；复用bundle `20261201-020825-0ea0060c`、SHA `bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8`。实际baseline为`train005/step006000`，checkpoint SHA `7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b`，A100现有服务8068/PID3433784，temporal_ensemble/RTC off/inference_steps4/valid_action_steps16。GPU0原评估77823d6fe972保留，GPU1经原互斥入口可启动，不改锁、不重启8765。
+
+| v010节点 | 状态 | 实际证据 |
+| --- | --- | --- |
+| inventory | 完成 | 8765 services/options/jobs；4090 GPU1空闲容量足够，GPU0及A100现有作业保留，Ada离线不用 |
+| smoke | 1/4完成，3项运行中 | e041099486c7 / train005 eval002 complete/退出0；开门有效0/1，858步stage_timeout；H264 672×448、30fps、858帧。c76ce70ed9fe / eval003为其余三项各1轮，preview200/start202 |
+| preliminary | 待执行 | 对应阶段冒烟基础设施通过后各5轮；尚无初评成绩 |
+| lifecycle | CPU回归通过，真实暂停恢复待执行 | 官方wrapper/真实WebSocket codec的两/四连接交错、reset、断线、容量拒绝共3项通过；不占用真实模型服务 |
+| failure_audit | 既有证据已核对 | 导航恢复/稳定性通过而原动作余段未达目标，具体逐步误差尚缺；携袋8.82mm漂移和held=false，放袋held=false；旧raw缺AG尾块，不伪造约束 |
+| report | 更新中 | 19报告记录真实模型闭环；连续三阶段无可用认证组合，不跳过中间未认证阶段 |
+
+新增阶段证据日志复用原`progress/*.jsonl`产物入口，记录原生恢复回执/初始机器人和物体状态、policy reset、预测与实际动作及逐步物理真值；源码提交4a3eb32。阶段+snapshot回归80通过/7跳过/6subtests，Node selector通过、adapters27通过。开门首轮使用原代码，初态绑定已认证快照，逐步日志从后续作业开始，不能回填为首轮实测。暂停恢复仅重跑未完成单元，不是中步环境/动作队列/推理状态严格续接。
 
 2026-12-01：计划v008，episode8180/max_actions3322，正式训练0步。不重复16号下载或visual，不使用15号旧状态迁移。4090两GPU实际各49140MiB；外部VR进程1493945、其他会话的train002/train004模型评估及A100作业保留。采集与认证使用手册许可的同一BenchmarkManager preview/start及原worker；约03:05通过隔离实例及PID/start核验后，仅更新8765 HTTP服务，所有worker保留。
 
