@@ -442,15 +442,15 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 # Plan v052 — 开门专项存储解阻与实际启动（2026-12-01）
 
-> 当前动作：用户确认已清理后，实测573GB继而639GB可用，容量阻塞解除；开门匹配预检已启动并在第2步保存完整断点、暂停释放、原队列自动严格恢复。正式6000步由匹配门禁后自动衔接。
+> 当前动作：存储解阻；开门预检4/4、严格恢复及100样本阶段验证通过。正式job b1k2026__v0__v00__train006已于15:23:44提交、GPU1 worker754128实际更新至26/6000；七组模块有真实更新、全局梯度0.127926有限，当前26.87samples/s。6000步预算持续运行，不作训练完成或操作成功结论。
 > Agent Session：Codex /root；main提交347b799；控制端4090、A100 GPU1 UUID GPU-a9b38e95-c9d0-2d81-d4cc-793682058936、seed42。本次不删除任何权重或停止其他作业。
 
 | 计划阶段 | 状态 | 实际证据 |
 | --- | --- | --- |
 | 开门专项身份与调度冻结 | 已核对 | V_0_0 / b1k2026__v0__v00__train006；GPU1、seed42；旧006归档及编号门禁证据沿用v051，不重复删除。 |
 | 开门阶段与目标设备数据审计 | 已与实际启动核对 | 相同manifest/registry；实际单卡初始化88分片、89882有效训练窗口；180/20、stride1、全16动作和原任务语言保持。 |
-| 开门单卡配方与严格恢复预检 | 实跑4/4；阶段验证待执行 | 15:10:43.192731原Workbench提交job b1k2026__v0__v00__train006__preflight002、queue PID718261，首次worker718265。1×micro8×accum8=64；完整暂停2、worker释放，同身份恢复537项optimizer entries/max_step2、scheduler epoch2、RNG及采样cursor offset128后推进4/256样本；七组模块均有非零参数变化。step4全局梯度0.3486105有限、单步2.345s/27.29samples/s、峰值36.92GB（短预检非正式吞吐）。完整step4 SHAa98ba6cf449b9aaddd02b37f8d0313cd9c79888bc9350332e27b304e07ba3bac；step2 SHA97980e42a42057de1014324abcc67ed76c37a80872dee09e8eca5c596f830858。实际恢复和模块更新证据见workflow/open-door-startup-evidence.json。 |
-| 开门专项6000步正式训练 | 门禁后自动提交 | workflow/open-door-training.json已绑定最新v052；原通用基座独立初始化、6000步调度不变，预检4步及最终阶段验证成功后由原preview/start提交。 |
+| 开门单卡配方与严格恢复预检 | 4/4及最终阶段验证通过 | 15:10:43.192731原Workbench提交job b1k2026__v0__v00__train006__preflight002、queue PID718261，首次worker718265。1×micro8×accum8=64；完整暂停2、worker释放，同身份恢复537项optimizer entries/max_step2、scheduler epoch2、RNG及采样cursor offset128后推进4/256样本；七组模块均有非零参数变化。step4全局梯度0.3486105有限、单步2.345s/27.29samples/s、峰值36.92GB（短预检非正式吞吐）。完整step4 SHAa98ba6cf449b9aaddd02b37f8d0313cd9c79888bc9350332e27b304e07ba3bac；step2 SHA97980e42a42057de1014324abcc67ed76c37a80872dee09e8eca5c596f830858。最终阶段固定验证job20261201-151918-9791e3b8 passed=true、20条/100样本、FM1.0631699803。恢复和模块更新见workflow/open-door-startup-evidence.json，验证与正式提交见workflow/open-door-formal-submission-evidence.json。 |
+| 开门专项6000步正式训练 | 正式实跑26/6000 | 原preview通过完整门禁后，15:23:44.622139实际job b1k2026__v0__v00__train006、queue PID752909、worker754128。GPU1/seed42，独立通用基座、6000步调度、保存2000/4000/6000不变；正式recipe SHA52f069646885d9f6f49cdc92351ed487fec716471429819b561c29324f70bb6d；冻结snapshot d3cde638b33fdd4e3c3e5d36f05f062ef3b16963116aaac4c4b3a1b808d528f9。实际有限梯度/七组非零更新及GPU证据见workflow/open-door-formal-running-evidence.json；初期26.87samples/s，不承诺整程速度。 |
 | 开门训练权重与报告归档 | 已接入持久监管 | 原memory-vla-b1k2026-night-20261201.timer active、每两分钟巡检，加入006进度/梯度/游标/断点及固定验证，验证只用GPU1，满则等待。接收模糊回执不重发。实际权重及报告写workflow/open-door-handoff.json，6000优先。8项CPU巡检回归通过。 |
 | 交接统一评估 | 待完成 | 所有2000/4000/6000及必要恢复状态保留；本Agent不启动闭环、不把训练完成当作开门成功。 |
 

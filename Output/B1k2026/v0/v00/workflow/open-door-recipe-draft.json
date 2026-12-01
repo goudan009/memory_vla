@@ -1,7 +1,7 @@
 {
-  "status": "preflight_running_storage_resolved",
+  "status": "formal_submitted_preflight_and_validation_passed",
   "unresolved_fields": [],
-  "notes": "User resolved storage; Workbench verified573GB then639GB free. Exact preflight006/002 submitted15:10:43 on GPU1 seed42; formal request follows matching preflight/validation under latest planv052 through existing patrol.",
+  "notes": "Storage resolved; exact preflight006/002 complete4/4 including strict resume2→4 and100sample stage validation. Formal006 submitted15:23:44, queue752909, worker754128 on GPU1 seed42. Actual requests are open-door-preflight.json and open-door-training.json; ongoing monitoring through existing120second patrol, no closed loops or checkpoint cleanup.",
   "source_reference": {
     "run_id": "b1k2026__v0__v00__train007",
     "recipe_sha256": "6cebe91315e153dba548d3ecbc499985ec1a4308e53e14c25ab1e15cbd75fc6e"
