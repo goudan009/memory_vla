@@ -1,0 +1,15 @@
+{
+  "version": "v003",
+  "parent_plan": "v002",
+  "created_at": "2026-12-01",
+  "engineering_id": "eng026",
+  "reason": "用户明确要求不再重复冒烟和预检，覆盖v002的运行安排。已通过原工作台暂停本轮作业并释放本轮新增服务，保留证据；不再续跑或新增检查。",
+  "goal": "交付阶段双环境核心功能、统一协议及实际归档修复",
+  "budget": {"additional_smoke_units": 0, "additional_preflights": 0, "formal_training_steps": 0},
+  "mainline": ["integration", "archive", "handoff"],
+  "nodes": [
+    {"id":"integration","title":"阶段双环境与统一协议接入","after":[],"parallel":[],"acceptance":"核心代码提交；沿用已有回归结果，不重复冒烟预检"},
+    {"id":"archive","title":"既有阶段归档修复","after":["integration"],"parallel":[],"acceptance":"现有报告显示阶段有效回合，Q不适用；工程排除科研分母"},
+    {"id":"handoff","title":"统一评估与工程2交接","after":["archive"],"parallel":[],"acceptance":"可用请求及能力门禁；明确本轮0有效单元，不宣称GPU验收通过；首个正式10回合由统一评估Agent接收，后续队列保持暂缓"}
+  ]
+}

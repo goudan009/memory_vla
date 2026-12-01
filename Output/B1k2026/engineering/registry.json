@@ -6,7 +6,7 @@
       "kind": "stage_dual_environment",
       "purpose": "验证阶段同卡双环境与有效回合归档",
       "tested_version": "V0.0",
-      "status": "running",
+      "status": "partial",
       "device": "local",
       "report": "docs/workbench/b1k2026-stages/engineering-dual-env/progress.md"
     },
