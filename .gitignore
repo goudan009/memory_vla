@@ -129,6 +129,9 @@ references/upstream/
 /configs/workbench_devices.json
 /configs/workbench_sources.json
 /evaluation/auto_eval_task34_40_state.json
+# Continuously sampled device telemetry stays local; committed evidence lives in reports.
+/docs/workbench/b1k2026-stages/engineering-dual-env/train007-gpu-device.csv
+/docs/workbench/b1k2026-stages/engineering-dual-env/train007-gpu-processes.csv
 
 # Published automatic summaries and text evidence (including interrupted jobs).
 !/reports/
