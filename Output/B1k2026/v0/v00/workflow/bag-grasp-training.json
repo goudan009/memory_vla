@@ -64,7 +64,7 @@
   "device": "a100",
   "sampling_phase": 0,
   "agent_plan": {
-    "version": "v050",
+    "version": "v051",
     "node": "bag-train"
   },
   "formal_training_number": 8,
