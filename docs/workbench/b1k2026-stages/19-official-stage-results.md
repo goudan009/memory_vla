@@ -245,3 +245,5 @@
 真实Firefox在8765选择eval004已结束第1单元，核对checkpoint SHA、8068、858步和MP4关联；H264/672×448/30fps/858帧/28.6秒，HTML video readyState4、play成功且currentTime到0.578913秒，零写请求。运行中默认选择实时回合，需要点已结束回合看封存录像；首次只选运行未选回合的检查超时，不是视频生成或播放失败。
 
 共用浏览器`workbench_shared_browser.py`通过（3 Benchmark、5屏宽、所有写请求mock）。`inference_evaluation_browser.py`旧夹具测试未通过：先遇同步收集请求早于阶段索引异步完成；隔离夹具后又确认异步服务刷新覆盖了旧夹具的共享能力字段。未为此修改生产UI或服务能力，也未保留尝试性夹具修改；其失败不能写成通过。实际eval004选择/关联/播放另有上述真实浏览器证据。
+
+10:23真实续跑：pause安全终态后，经原`/api/launch/preview`返回200，冻结plan与checkpoint/源码不变，resume_history明确remaining_units=3；原`/start`返回202，同job37f2a230b455、同eval004输出，父PID1575290，日志`/nvme3/tmp/memory_vla/web_launch/37f2a230b455-resume1.log`，启动10:23:00。未传追加预算，未改原计划；首开门记录及MP4 SHA在恢复前再次核验不变。此时仍待三个剩余单元真实完成，不能提前称lifecycle全部通过。
