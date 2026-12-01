@@ -560,6 +560,7 @@ class V12TrainingManager:
             return result
 
     def snapshot(self):
+        from benchmarks.b1k2026.training.experiment_lineage import recorded_lineage
         jobs = []
         markers = list(self.training.glob('*/job.json'))
         new_root = self.experiment_root / 'Output/B1k2026/v0/v00'
@@ -592,6 +593,7 @@ class V12TrainingManager:
                 worker_alive=live, category=('additive_training' if plan.get('continuation') else
                     'formal_training' if plan.get('formal_training') else 'engineering_test'),
                 formal_training_number=plan.get('formal_training_number') if plan.get('formal_training') else None,
+                experiment_continuation=recorded_lineage(plan, marker.parent),
                 can_stop=live and state['state'] in ('running','starting'),
                 can_cancel=state['state'] in ('queued','waiting_for_gpus'),
                 queue=None if plan.get('continuation') else self._queue_state(plan['run_id']),

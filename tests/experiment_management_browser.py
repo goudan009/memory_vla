@@ -38,12 +38,7 @@ def main():
     reads = []
     notes = {}
     graph = {'revision': 0, 'items': [], 'links': [], 'styles': []}
-    state = {'reject': False, 'delay': False, 'append': False}
-    append_run = run + '__append001'
-    append_path = base_path + '/continuations/append001'
-    append_checkpoint = append_path + '/step012000/checkpoint'
-    append_job = {**job, 'run': append_run, 'training_run_id': run, 'category': 'additive_training',
-                  'formal_training_number': None, 'output': append_path, 'max_steps': 12000, 'step': 12000}
+    state = {'reject': False, 'delay': False}
     release = threading.Event()
 
     class Handler(SimpleHTTPRequestHandler):
@@ -86,9 +81,6 @@ def main():
                                           'formal_training_number': 3},
                                      {**job, 'run': run.replace('train001', 'train008'),
                                       'formal_training_number': 8, 'state': 'running', 'step': 314}]}
-                    if state['append']:
-                        data['jobs'][0] = {**job, 'output': base_path, 'max_steps': 6000, 'category': 'formal_training'}
-                        data['jobs'].insert(0, append_job)  # phase may arrive before parent
                 elif q.get('device') == ['a100'] and not q.get('benchmark'):
                     data = {'jobs': [dict(run='legacy-train', training_id='legacy-train',
                                          version='V_2_1', arm='baseline', train_number=4,
@@ -97,9 +89,7 @@ def main():
                     data = {'jobs': []}
             elif u.path == '/api/training/detail':
                 published = checkpoints if q.get('benchmark') == ['b1k2026'] else [{'path': '/legacy/step6000', 'step': 6000}]
-                if q.get('run') == [append_run]:
-                    published = [{'step': 12000, 'path': append_checkpoint}]
-                data = {'job': append_job if q.get('run') == [append_run] else job, 'checkpoints': published,
+                data = {'job': job, 'checkpoints': published,
                         'configuration': {'tasks': [40], 'optimizer_steps': 6000},
                         'analysis_report': {'text': '# fixture report', 'step': 6000, 'status': 'complete'}}
             elif u.path == '/api/launch/jobs':
@@ -466,39 +456,6 @@ def main():
                     image = b.command('WebDriver:TakeScreenshot', {'id': next(iter(element.values()))})['value']
                     Path(f'/tmp/experiment-management-{width}.png').write_bytes(base64.b64decode(image))
             print('PASS: primary node graph/edges, graph selection/details/actions, hierarchy, complete lists, stable ordinals, shared notes, delete protection/undo, stale preview, three benchmarks, five exact viewport widths')
-            js("document.getElementById('responsive-frame').remove();return true")
-            b.command('WebDriver:Navigate', {'url': base + '?benchmark=b1k2026'})
-            wait()
-            b.wait("return document.querySelector('.rg-save')?.textContent.includes('已同步')")
-            pick('train', 'train_001')
-            count = len(writes)
-            state['append'] = True
-            native.append({**legacy, 'id': 'append-eval', 'version': 'V_0_0', 'state': 'complete',
-                           'kind': 'b1k2026_websocket', 'task_id': 'make_microwave_popcorn',
-                           'folder': append_path + '/step012000/eval/task040/eval009',
-                           'policy_identity': {'checkpoint': append_checkpoint,
-                                               'training_identity': {'run_id': run, 'optimizer_step': 12000, 'complete': True}}})
-            js("window.testRefreshTick();return true")
-            wait()
-            click('[data-depth="2"]')
-            root_id = json.dumps(['train','a100',run,'baseline'], separators=(',', ':'))
-            phase_id = json.dumps(['train','a100',append_run,'baseline'], separators=(',', ':'))
-            phase_node = f"[...document.querySelectorAll('[data-rg-node]')].find(n=>n.dataset.rgNode==={json.dumps(phase_id)})"
-            b.wait('return !!' + phase_node)
-            assert js('return ' + phase_node + '.dataset.rgParent') == root_id
-            js(phase_node + '.dispatchEvent(new MouseEvent("click",{bubbles:true}));return true')
-            b.wait("return document.getElementById('inspector').textContent.includes('6000 → 12000')")
-            assert js("return document.getElementById('inspector').textContent.includes('继承原训练的研究归属')")
-            assert js("return !document.querySelector('[data-move-run]')")
-            weight_id = json.dumps(['checkpoint',phase_id,append_checkpoint], separators=(',', ':'))
-            weight_node = f"[...document.querySelectorAll('[data-rg-node]')].find(n=>n.dataset.rgNode==={json.dumps(weight_id)})"
-            b.wait('return !!' + weight_node)
-            js(weight_node + '.dispatchEvent(new MouseEvent("click",{bubbles:true}));return true')
-            b.wait("return !!document.querySelector('[data-action=evaluate]')")
-            assert js("return document.getElementById('crumb').textContent.includes('train_001') && document.getElementById('crumb').textContent.includes('续训 001')")
-            assert js("return [...document.querySelectorAll('[data-rg-kind=eval]')].some(n=>n.dataset.rgNode.includes('append-eval'))")
-            assert len(writes) == count, 'automatic lineage must not mutate graph or training records'
-            print('PASS: additive phase auto-attaches to original training and retains its own checkpoint/evaluation identity')
         finally:
             release.set()
             firefox.terminate()

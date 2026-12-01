@@ -364,6 +364,12 @@ def start(manager, request):
     from benchmarks.b1k2026.training.workbench import atomic
     plan = prepare(manager, request)
     directory = Path(plan['output'])
+    from benchmarks.b1k2026.training.experiment_lineage import recorded_lineage
+    from benchmarks.b1k2026.identity import allocate_train_number
+    lineage = recorded_lineage(plan, directory)
+    if lineage['same_parameters'] is False:
+        plan['experiment_training_number'] = allocate_train_number(
+            manager.experiment_root / 'Output/B1k2026/v0/v00')
     directory.mkdir(parents=True, exist_ok=False)
     atomic(directory/'job.json', plan)
     atomic(directory/'continuation.json', plan['continuation'])
