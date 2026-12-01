@@ -1689,11 +1689,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const epochValue=epoch?.current!=null?'第 '+epoch.current+' 轮':detail.epochs?.length?'第 '+detail.epochs.at(-1).epoch+' 轮':'未记录';
     const epochHint=epoch?.completed!=null?'已完成 '+epoch.completed+' 个完整 Epoch':'按实际数据遍历统计';
     const timing = detail.timing || {}, lastSeconds = timing.last_step_seconds ?? job?.last?.seconds;
-    const trainingEnded = ['completed','complete','validating'].includes(job?.status) ||
+    const trainingEnded = ['completed','complete'].includes(job?.status) ||
       (Number.isFinite(job?.step) && Number.isFinite(job?.max_steps) && job.max_steps > 0 && job.step >= job.max_steps);
     const trainingActive = ['training','running'].includes(job?.status);
     const etaValue = trainingEnded ? '已结束' : trainingActive && Number.isFinite(timing.eta_seconds) && timing.eta_seconds > 0 ? timeSpan(timing.eta_seconds) : '—';
-    const etaHint = trainingEnded ? '独立验证另计' : trainingActive ? '按近期步耗时估算' : '非训练中';
+    const etaHint = trainingEnded ? '独立验证另计' : trainingActive ? (etaValue==='—'?'等待计时记录':'按近期步耗时估算') : job?.status==='validating'?'验证中，暂不估算':'非训练中';
     const startTime = typeof job?.started_at === 'string' && job.started_at.trim() ? job.started_at.replace('T',' ').slice(0,16) : '—';
     const metrics = [['训练步数', (job?.step ?? '—') + ' / ' + (job?.max_steps ?? '—'), '优化器更新次数'],
       ['Epoch',epochValue,epochHint],
