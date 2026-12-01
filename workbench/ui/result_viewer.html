@@ -1927,16 +1927,11 @@
         if(start){inferenceActivity.phase=phase;renderInferenceStatus();}
         const response=await fetch('/api/training/sync',{
           method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({device,benchmark,once:true})});
+          body:JSON.stringify({device,benchmark,once:true,if_changed:true})});
         const sync=await response.json();
         if(!response.ok||sync.state!=='synced'||!sync.digest||sync.error)throw Error(sync.error||'源码同步未完成，请重试');
         phase='preview';ensureCurrent();
         if(start){inferenceActivity.phase=phase;renderInferenceStatus();}
-        if(start){
-          message.textContent='源码已同步，正在检查所选设备的文件与端口…';
-          await inferenceAPI('preview',request,device);
-          ensureCurrent();
-        }
       }
       phase=start?'start':'preview';ensureCurrent();
       if(start){inferenceActivity.phase=phase;renderInferenceStatus();}

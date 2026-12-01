@@ -55,6 +55,11 @@ except Exception as error:
             raise ValueError('请先通过工作台同步 N1.7 源码，再预览并启动推理')
         return self._call('start', request)
 
+    def start_for_evaluation(self, payload):
+        if self.training.manifest()['digest'] != self.training.sync_state().get('digest'):
+            raise ValueError('请先同步 N1.7 源码')
+        return self._call('start_for_evaluation', payload)
+
     def resolve(self, host, port):
         if host != self.bind_host:
             return None
@@ -73,7 +78,7 @@ except Exception as error:
 
 
 def verify_remote_policy(serve):
-    """Recheck the actual remote process and checkpoint at evaluator startup."""
+    """Check remote process and published identity without streaming weights."""
     import subprocess
     verifier = serve['external_verifier']
     external = serve['external_process']
@@ -82,15 +87,15 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, SOURCE)
 from benchmarks.b1k2026.inference.workbench import process_ticks
-from benchmarks.b1k2026.contracts import checkpoint_digest, inspect_training_checkpoint
+from benchmarks.b1k2026.contracts import inspect_inference_checkpoint
 jobs = json.loads((Path(PROJECT) / 'outputs/shared/web_launch/native_inference_jobs.json').read_text())
 matches = [j for j in jobs if j['pid'] == EXTERNAL['pid'] and j['start_ticks'] == EXTERNAL['start_ticks'] and j['port'] == EXTERNAL['port']]
 if len(matches) != 1 or process_ticks(EXTERNAL['pid']) != EXTERNAL['start_ticks']:
     raise ValueError('remote policy process identity changed')
 job = matches[0]
-if job['checkpoint_sha256'] != SHA or checkpoint_digest(job['checkpoint']) != SHA:
+if job['checkpoint_sha256'] != SHA:
     raise ValueError('remote checkpoint changed after preview')
-if TRAINING is not None and inspect_training_checkpoint(job['checkpoint']) != TRAINING:
+if TRAINING is not None and inspect_inference_checkpoint(job['checkpoint']) != TRAINING:
     raise ValueError('remote training checkpoint identity changed')
 print('verified')
 '''

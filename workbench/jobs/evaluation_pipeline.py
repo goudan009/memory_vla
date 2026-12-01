@@ -157,16 +157,21 @@ class EvaluationPipeline:
                     self._update(key, message="同步已登记的 N1.7 源码")
                     self.sync_native()
                 with self.resource_lock:
-                    prepared = policy_manager.prepare(inference)
-                    if benchmark == "b1k2026":
-                        spec = prepared["serve_spec"]
-                        if spec["task_name"] != evaluation["task"] or spec["method"] != evaluation.get("model_role"):
-                            raise ValueError("预检返回的模型或任务身份不匹配")
-                        if spec.get("language", {}).get("mode") != evaluation.get("language_mode"):
-                            raise ValueError("预检返回的指令模式不匹配")
-                        if evaluation.get("checkpoint_sha256") and spec["checkpoint_sha256"] != evaluation["checkpoint_sha256"]:
-                            raise ValueError("权重 SHA256 已变化")
-                    started = policy_manager.start(inference)
+                    if benchmark == "b1k2026" and hasattr(policy_manager, "start_for_evaluation"):
+                        # Validate the binding inside the one authoritative start.
+                        started = policy_manager.start_for_evaluation(dict(request=inference, evaluation=evaluation))
+                    else:
+                        # Preserve legacy adapters and their existing preflight.
+                        prepared = policy_manager.prepare(inference)
+                        if benchmark == "b1k2026":
+                            spec = prepared["serve_spec"]
+                            if spec["task_name"] != evaluation["task"] or spec["method"] != evaluation.get("model_role"):
+                                raise ValueError("预检返回的模型或任务身份不匹配")
+                            if spec.get("language", {}).get("mode") != evaluation.get("language_mode"):
+                                raise ValueError("预检返回的指令模式不匹配")
+                            if evaluation.get("checkpoint_sha256") and spec["checkpoint_sha256"] != evaluation["checkpoint_sha256"]:
+                                raise ValueError("权重 SHA256 已变化")
+                        started = policy_manager.start(inference)
                 self._update(key, state="loading", message="加载模型，等待推理就绪",
                              service=dict(host=started.get("host", policy_manager.bind_host), port=started["port"],
                                           pid=started["pid"], start_ticks=started.get("start_ticks"),

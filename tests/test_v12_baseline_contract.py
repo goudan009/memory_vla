@@ -44,6 +44,16 @@ def test_native_checkpoint_inspector_accepts_benchmark_owned_identity(tmp_path, 
     monkeypatch.setattr(c, 'checkpoint_digest', lambda path: 'a'*64)
     monkeypatch.setattr(c, 'file_sha256', lambda path: 'b'*64)
     assert c.inspect_training_checkpoint(checkpoint)['run_id'] == identity['run_id']
+    monkeypatch.setattr(c, 'checkpoint_digest', lambda *a: pytest.fail('inference must not hash weights'))
+    monkeypatch.setattr(c, 'file_sha256', lambda *a: pytest.fail('inference must not read optimizer state'))
+    assert c.inspect_inference_checkpoint(checkpoint) == identity
+    monkeypatch.setattr(c, 'checkpoint_digest', lambda *a: 'c'*64)
+    with pytest.raises(ValueError, match='checkpoint hash mismatch'):
+        c.inspect_training_checkpoint(checkpoint)
+    monkeypatch.setattr(c, 'checkpoint_digest', lambda *a: 'a'*64)
+    monkeypatch.setattr(c, 'file_sha256', lambda *a: 'c'*64)
+    with pytest.raises(ValueError, match='training state hash mismatch'):
+        c.inspect_training_checkpoint(checkpoint)
 
 
 def checkpoint(root,model="Gr00tN1d7"):
@@ -116,15 +126,18 @@ def test_native_batch_is_pre_accumulation():
     with pytest.raises(ValueError):batch_accounting(4,2,0)
 
 
-def test_reject_wrong_processor_and_checkpoint_identity(tmp_path,monkeypatch):
+def test_inference_uses_published_digest_and_rejects_wrong_processor(tmp_path,monkeypatch):
     ck=tmp_path/"ckpt";checkpoint(ck)
     python=tmp_path/"python";python.touch()
     monkeypatch.setattr(c,"inspect_upstream",lambda p:{"root":str(p),"revision":c.FORK_REVISION})
     digest=c.checkpoint_digest(ck)
     (ck/"model.safetensors").write_bytes(b"changed")
     assert digest!=c.checkpoint_digest(ck)
-    with pytest.raises(ValueError,match="identity mismatch"):
-        c.official_serve_spec(python=python,upstream=tmp_path,checkpoint=ck,host="localhost",port=8000,gpu_index=0,verified_radio_sha256=digest)
+    monkeypatch.setattr(c, 'checkpoint_digest', lambda *a: pytest.fail('inference must not hash weights'))
+    spec = c.official_serve_spec(python=python,upstream=tmp_path,checkpoint=ck,host="localhost",port=8000,gpu_index=0,verified_radio_sha256=digest)
+    assert spec['checkpoint_sha256'] == digest
+    with pytest.raises(ValueError,match="published checkpoint identity"):
+        c.official_serve_spec(python=python,upstream=tmp_path,checkpoint=ck,host="localhost",port=8000,gpu_index=0,verified_radio_sha256='invalid')
     pc=c.read(ck/"processor_config.json")
     pc["processor_kwargs"]["max_action_dim"]=128
     write(ck/"processor_config.json",pc)

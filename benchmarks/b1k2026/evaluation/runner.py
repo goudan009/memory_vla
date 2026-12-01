@@ -151,19 +151,20 @@ def main():
         raise ValueError("evaluator output does not match workbench allocation")
     if serve.get("protocol") != "b1k2026_websocket" or evaluate.get("protocol") != "b1k2026_websocket":
         raise ValueError("V1.2 runner only accepts the native B1K-2026 protocol")
-    # Recheck the submitted identity immediately before loading GPU weights.
+    # Bind the published identity and existing process; never read full
+    # model/optimizer files on the evaluation startup path.
     sys.path.insert(0, str(REPO_ROOT / 'src'))
-    from benchmarks.b1k2026.contracts import checkpoint_digest, inspect_training_checkpoint
+    from benchmarks.b1k2026.contracts import inspect_inference_checkpoint, inspect_checkpoint
     checkpoint = serve['checkpoint']['path']
     remote = serve.get('external_verifier')
     if remote:
         from benchmarks.b1k2026.inference.remote_workbench import verify_remote_policy
         verify_remote_policy(serve)
-    elif checkpoint_digest(checkpoint) != serve['checkpoint_sha256']:
-        raise ValueError('checkpoint changed after workbench preview')
-    if not remote and serve.get('method') == 'self_trained':
-        if inspect_training_checkpoint(checkpoint) != serve['training_identity']:
+    elif serve.get('method') == 'self_trained':
+        if inspect_inference_checkpoint(checkpoint) != serve['training_identity']:
             raise ValueError('self-trained checkpoint identity changed after preview')
+    else:
+        inspect_checkpoint(checkpoint, role='official_2026_radio')
 
     (output / "server.log").touch()
     (output / "evaluator.log").touch()

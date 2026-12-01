@@ -1938,7 +1938,7 @@ def main() -> int:
     for manager in Handler.evaluation_devices.values():
         manager.policy_resolver=resolve_policy
     def sync_pipeline_native():
-        result = Handler.b1k2026_training.sync({'once': True})
+        result = Handler.b1k2026_training.sync({'once': True, 'if_changed': True})
         if result.get('state') != 'synced' or not result.get('digest') or result.get('error'):
             raise ValueError(result.get('error') or 'N1.7 源码同步未完成')
     Handler.evaluation_pipeline = EvaluationPipeline(

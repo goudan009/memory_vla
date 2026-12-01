@@ -177,7 +177,7 @@ class TrainingManager:
                     self.lock.release()
 
     def sync(self, request):
-        if not isinstance(request,dict) or set(request)-{'enabled','once'}:
+        if not isinstance(request,dict) or set(request)-{'enabled','once','if_changed'}:
             raise ValueError('同步参数不正确')
         for key in request:
             if type(request[key]) is not bool:
@@ -186,7 +186,7 @@ class TrainingManager:
             if 'enabled' in request:
                 self._save(enabled=request['enabled'])
             if request.get('once') or request.get('enabled'):
-                return self._sync(force=True)
+                return self._sync(force=not request.get('if_changed', False))
             return self.sync_state()
 
     def options(self):
