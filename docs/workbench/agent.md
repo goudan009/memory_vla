@@ -70,6 +70,8 @@ V_2_1 训练指标在工作台查询时转换为共享展示字段：Loss 沿用
 
 ### V0_0 / N1.7 / B1K-2026 原生链路
 
+统一评估默认每配置10个有效回合：单卡双环境、每环境5回合。原生 `rollouts=5` 为每环境预算，双环境合计10；`rollouts=10` 会运行20回合。阶段诊断允许同卡双环境共享 `connection-v1` 服务，两环境独立恢复同一认证场景（`instances=[0,0]`），seed42–51交错分配；完整任务仍使用不同公共实例。工程冒烟须传 `engineering_smoke=true` 与已登记独立工程号 `engineering_id`，不入科研分母。阶段诊断独立统计成功/有效、无效尝试、未到达，Q不适用；暂停后只补原计划剩余有效单元。正式10回合调度未实测验收前，不发布后续队列。
+
 A100 的2026训练显式使用 `benchmark=b1k2026`；GET参数与POST请求均携带该字段，`device=a100`。不带benchmark的历史入口仍保持原路由。代码通过同一`/api/training/sync`同步到独立`deployments/b1k2026_live`，启动时冻结源码快照；严格恢复沿用该快照。当前用户批准并已启动的是两A100 Task40：180/20、2×microbatch8×accum4=64、torchcodec、BF16、6000 optimizer steps、每2000步完整保存，示例见 `configs/b1k2026_task40_two_gpu.example.json`。已通过100步两rank更新及严格暂停恢复预检，归档凭证需匹配配置和训练执行源码。原四卡示例只作为历史可选配方，不代表当前作业。正在训练时不得同步替换其冻结快照。
 
 N1.7 新版数据游标在独立spawn CPU进程预取下一分片，`dataloader_num_workers`仍为0；原分片种子、排列及cursor-v1保持不变，断点只记录已消费位置，不记录预取进度。视频解码器缓存须在子进程重建。已有冻结作业不会自动获得优化；用户授权工程迁移时，先保存完整断点，再经同一resume接口显式传`expected_checkpoint`、同步后的`expected_adapter_source_sha256`和`reason`，先`preview:true`核对，再提交同run恢复。工作台保存原源码摘要与恢复事件，并创建新冻结快照；不能编辑旧快照。真实数据等价性可用原生Python运行`python -m benchmarks.b1k2026.training.check_prefetch --job <run目录> --checkpoint <完整断点>`，只做CPU数据路径验收，不加载模型或执行训练。

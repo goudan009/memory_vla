@@ -745,6 +745,11 @@ class LaunchManager(B1K2026EvaluationMixin):
                         'artifacts': previous_evaluation.get('artifacts', []),
                         'resume_history': plan.get('resume_history', []),
                     }
+                    if plan.get('stage_protocol') == 'diagnostic-stage-v1':
+                        evaluation.update(stage_protocol=plan['stage_protocol'],
+                            engineering_smoke=plan.get('engineering_smoke',False),
+                            engineering_id=plan.get('engineering_id'),
+                            research_denominator_eligible=plan.get('research_denominator_eligible',True))
                     (Path(plan['output']) / 'evaluation.json').write_text(
                         json.dumps(evaluation, ensure_ascii=False, indent=2) + '\n')
             with log_path.open("ab") as log:
@@ -870,6 +875,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 status['stage_summary'] = stage_summary
                 status['stage_plan'] = plan['stage_plan']
                 status['stage_records'] = stage_payload['records'] if stage_payload else []
+                for key in ('engineering_smoke', 'engineering_id', 'research_denominator_eligible'):
+                    status[key] = plan.get(key)
                 status['management']['append'] = False
                 status['management']['resume_remaining'] = bool(canonical and status['state'] in ('paused','failed') and (stage_summary is None or stage_summary['remaining_units']>0))
             native_json = sorted(output.glob('json/*.json'))
@@ -912,7 +919,9 @@ class LaunchManager(B1K2026EvaluationMixin):
                     returncode=status['returncode'])
                 if plan.get('stage_protocol') == 'diagnostic-stage-v1':
                     updates.update(stage_protocol=plan['stage_protocol'],stage_summary=stage_summary,
-                        stage_records=status.get('stage_records',[]))
+                        stage_records=status.get('stage_records',[]),
+                        engineering_smoke=plan.get('engineering_smoke',False),engineering_id=plan.get('engineering_id'),
+                        research_denominator_eligible=plan.get('research_denominator_eligible',not plan.get('engineering_smoke')))
                     if stage_payload is not None:
                         updates['artifacts']=sorted(set(updates['artifacts']+['stage_diagnostics.json']))
                 # Polling an unchanged terminal job must not replace its archive:

@@ -75,7 +75,12 @@ def v12_artifacts(output, *, artifact_reference=None):
         if plan.get('stage_protocol') == 'diagnostic-stage-v1':
             from .stage_artifacts import read_stage_artifact
             if read_stage_artifact(output, plan['stage_plan']) is not None:
-                files['stage_diagnostics.json'] = 'Stage diagnostics (not official Q)'
+                if (output/'stage_diagnostics.json').is_file():
+                    files['stage_diagnostics.json'] = 'Stage diagnostics (not official Q)'
+                for child in plan['stage_plan'].get('environments', []):
+                    relative = child['output']+'/stage_diagnostics.json'
+                    if (output/relative).is_file():
+                        files[relative] = 'Environment stage diagnostics (not official Q)'
     return [{'path': relative, 'label': label,
              'url': '/api/launch/artifact?' + urlencode({'run': artifact_reference or output.name, 'path': relative})}
             for relative, label in files.items()]
@@ -251,7 +256,7 @@ class B1K2026EvaluationMixin:
         from benchmarks.b1k2026.data.manifest import digest
         if not isinstance(old.get('stage_plan'),dict) or old['stage_plan'].get('protocol')!='diagnostic-stage-v1':
             raise ValueError('missing frozen stage plan; refusing full-task fallback')
-        if self._native_active(output) or 'additional_episodes' in request or 'policy_endpoints' in request:
+        if self._native_active(output) or 'additional_episodes' in request or ('policy_endpoints' in request and not old.get('parallel_environments')):
             raise ValueError('stage-specific continuation only resumes remaining frozen units after the job stops')
         plan=old['stage_plan']
         summary=read_stage_artifact(output,plan)
@@ -285,12 +290,37 @@ class B1K2026EvaluationMixin:
         runner=self.root/'evaluation/scripts/run_v12_b1k2026.py'
         argv=[str(config['behavior_python']),'-u',str(runner),'--serve-spec',json.dumps(serve,ensure_ascii=False),
               '--eval-spec',json.dumps(evaluate,ensure_ascii=False),'--output',str(output)]
+        parallel = None
+        if old.get('parallel_environments'):
+            from benchmarks.b1k2026.inference.sessions import check_capacity
+            endpoints = request.get('policy_endpoints', [{'host':host,'port':port}]*len(old['parallel_environments']))
+            if endpoints != [{'host':host,'port':port}]*len(old['parallel_environments']):
+                raise ValueError('stage dual environments require the same shared model service')
+            parallel = [dict(c,serve_spec=serve) for c in old['parallel_environments']]
+            check_capacity([serve]*len(parallel), [j for j in self.snapshot() if j.get('state') in ('running','starting','queued','stopping')])
+            self._stage_gpu_preflight(old['gpus'][0], len(parallel))
+            argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',json.dumps(parallel,ensure_ascii=False),'--output',str(output)]
         resumed=dict(old,policy_identity=serve,evaluator=evaluate,
             resume_from=output.relative_to(self.root).as_posix(),resume_job_id=old['job_id'],
             resume_expected_digest=digest(output/'job.json'),recorded_episodes=len(plan['units'])-remaining,
             additional_episodes=remaining,resume_history=old.get('resume_history',[])+[
                 dict(at=time.strftime('%Y-%m-%d %H:%M:%S'),remaining_units=remaining)])
+        if parallel:
+            resumed.update(parallel_environments=parallel,policy_identities=[serve]*len(parallel))
         return dict(argv=argv,command=shlex.join(argv),plan=resumed)
+
+    @staticmethod
+    def _stage_gpu_preflight(gpu, environments):
+        # Same measured free-memory floor as the existing single2 UI/native
+        # admission: two real simulator workers must fit on this exact GPU.
+        from workbench.jobs.benchmarks import local_gpus
+        devices = local_gpus()
+        device = next((g for g in devices if g['index'] == gpu), None)
+        minimum = (24 if environments == 2 else 10)*1024
+        if not device or device['free_mb'] < minimum:
+            raise ValueError(f'stage GPU capacity unavailable: need {minimum} MiB free on GPU {gpu}')
+        return dict(device, environments=environments, minimum_free_mb=minimum,
+                    checked_at=time.strftime('%Y-%m-%d %H:%M:%S'))
 
     @staticmethod
     def _v12_config():
@@ -340,8 +370,8 @@ class B1K2026EvaluationMixin:
             if stage_selection is not None:
                 from .stage_bundle import selected_bundle
                 selected_bundle(self.root,registry,verify_files=False)
-                if policy_only or continuation or task_id != 40 or any(k in request for k in ('policy_endpoints','instances','environment_gpus')):
-                    raise ValueError('native stage diagnostics require a new single-environment Task40 evaluation')
+                if policy_only or continuation or task_id != 40:
+                    raise ValueError('native stage diagnostics require a new Task40 evaluation')
                 stage_registry = registry
             request = {k: v for k, v in request.items() if k != 'stage_selection'}
         allowed = {'version', 'protocol', 'task', 'instance', 'rollouts', 'seed', 'gpu_index',
@@ -349,6 +379,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
+        allowed.update({'engineering_smoke', 'engineering_id'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -397,7 +428,7 @@ class B1K2026EvaluationMixin:
             if task_index not in training['tasks']:
                 raise ValueError('requested task was not in this training manifest')
         instance = request.get('instance', 0)
-        rollouts = request.get('rollouts', 1)
+        rollouts = request.get('rollouts', 5 if stage_selection is not None else 1)
         gpu = request.get('gpu_index', 0)
         if type(instance) is not int or not 0 <= instance < 20:
             raise ValueError('public-test instance 必须为 0–19 的整数')
@@ -536,16 +567,20 @@ class B1K2026EvaluationMixin:
         if endpoints is None and any(k in request for k in ('instances', 'environment_gpus')):
             raise ValueError('多环境实例和 GPU 必须与推理端点一起指定')
         if endpoints is not None:
+            stage_dual = stage_selection is not None
             if (not existing or not isinstance(endpoints, list) or len(endpoints) not in (2, 4)
                     or not isinstance(instances, list) or len(instances) != len(endpoints)
                     or any(type(i) is not int or not 0 <= i < 20 for i in instances)
-                    or len(set(instances)) != len(instances)):
+                    or (not stage_dual and len(set(instances)) != len(instances))):
                 raise ValueError('多环境评估须指定 2 或 4 个服务会话及不同的公共测试实例')
             count = len(endpoints)
             environment_gpus = request.get('environment_gpus', [gpu] * count)
             if (not isinstance(environment_gpus, list) or len(environment_gpus) != count
                     or any(type(g) is not int or g < 0 for g in environment_gpus)):
                 raise ValueError('每个评估环境必须指定有效仿真 GPU')
+            if stage_dual and (count != 2 or environment_gpus != [gpu,gpu]
+                    or instances != [instance,instance] or endpoints != [{'host':host,'port':port}]*2):
+                raise ValueError('stage diagnostics require two environments on one GPU, the same certified scene and shared model service')
             parallel = []
             if endpoints[0] != {'host': host, 'port': port}:
                 raise ValueError('第一路服务必须与当前选择的模型服务一致')
@@ -621,9 +656,38 @@ class B1K2026EvaluationMixin:
                 raise ValueError('held-out demonstration index out of range')
             if not training:
                 raise ValueError('Task40 diagnostics require a matching self-trained policy')
-            diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
-                rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
-                checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'])
+            if endpoints is None:
+                # Preserve the existing explicit single-environment route.
+                diagnostic=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
+                    rollouts=rollouts,seed=seed,attempt=attempt,record_video=record_video,
+                    checkpoint_sha256=spec['checkpoint_sha256'],task_prompt=language['text_prompt'])
+            else:
+                import copy
+                children=[]
+                units=[]
+                for slot,child in enumerate(plan['parallel_environments']):
+                    name=Path(child['output']).name
+                    diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
+                        rollouts=rollouts,seed=(seed+slot)%2**32,seed_stride=2,environment_id=name,
+                        attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
+                        task_prompt=language['text_prompt'])
+                    diagnostic_child['valid_unit_budget']=True
+                    children.append(dict(output=name,plan=diagnostic_child))
+                    for unit in copy.deepcopy(diagnostic_child['units']):
+                        if unit.get('video_ref'):
+                            unit['video_ref']=name+'/'+unit['video_ref']
+                        units.append(unit)
+                    child['eval_spec'].update(stage_plan=diagnostic_child,owner_output=str(output))
+                diagnostic=dict(children[0]['plan'],units=units,environments=children)
+            smoke=request.get('engineering_smoke',False)
+            if type(smoke) is not bool or (smoke and not re.fullmatch(r'eng[0-9]{3,}',request.get('engineering_id',''))):
+                raise ValueError('engineering smoke requires an independent engineering_id')
+            if smoke:
+                from workbench.experiments.engineering_catalog import engineering_catalog
+                engineering_catalog(self.root, request['engineering_id'])
+            plan.update(engineering_smoke=smoke,engineering_id=request.get('engineering_id'),
+                research_denominator_eligible=not smoke,
+                stage_gpu_preflight=self._stage_gpu_preflight(gpu,2 if endpoints else 1))
             plan.update(stage_protocol=diagnostic['protocol'],stage_plan=diagnostic,
                 official=False,rollouts=len(diagnostic['units']),video_steps_per_render=1,video_fps=30,video_speedup=1,
                 evaluation_data=dict(protocol=diagnostic['scene_protocol'],
@@ -632,8 +696,12 @@ class B1K2026EvaluationMixin:
                 evaluation_protocol=dict(protocol=diagnostic['protocol'],budget_basis='2x annotated duration plus transition gap'))
             plan['request']['stage_selection']=stage_request
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
-            argv=[str(config['behavior_python']),'-u',str(runner),'--serve-spec',json.dumps(spec,ensure_ascii=False),
-                  '--eval-spec',json.dumps(eval_spec,ensure_ascii=False),'--output',str(eval_output)]
+            if endpoints:
+                argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',
+                      json.dumps(plan['parallel_environments'],ensure_ascii=False),'--output',str(output)]
+            else:
+                argv=[str(config['behavior_python']),'-u',str(runner),'--serve-spec',json.dumps(spec,ensure_ascii=False),
+                      '--eval-spec',json.dumps(eval_spec,ensure_ascii=False),'--output',str(eval_output)]
         plan['seed_cursor'] = seed_cursor + (continuation['count'] if continuation else plan['rollouts'])
         plan['requested_episodes'] = plan['rollouts']
         return {'argv': argv, 'command': shlex.join(argv), 'plan': plan}

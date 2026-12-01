@@ -1,6 +1,6 @@
 # 工程任务1进度
 
-> 当前动作：核对现有调度与归档，准备核心接入。
+> 当前动作：核心接入与CPU回归通过，原工作台恢复同权重共享服务并准备真实GPU冒烟。
 > 完成量：真实新GPU单元0；正式训练0步。
 > Agent Session：当前Codex会话（未提供ID）。
 > 机器：server-4090；main@42c3753。
@@ -8,8 +8,10 @@
 
 | 阶段 | 状态 | 证据 |
 | --- | --- | --- |
-| 身份、资源与接口核对 | 进行中 | 已核对main及已有dirty worktree；8765可达，A100 8068现有train005/step6000服务ready、connection-v1/max4；4090两卡有其他进程，保留 |
-| 阶段双环境与统一协议接入 | 待开始 | 普通parallel_environments可复用；阶段入口明确限制单环境 |
-| CPU、native与浏览器回归 | 待开始 | |
-| 空闲4090真实双环境冒烟 | 待开始 | 必须原预检及逐GPU锁 |
+| 身份、资源与接口核对 | 已完成 | main共享修改保留；登记eng026。旧8068在14:36后被其他会话释放，SSH确认PID/端口消失；经原推理preview恢复同权重服务到空闲A100 GPU2。不停止其他进程 |
+| 阶段双环境与统一协议接入 | CPU通过 | 复用parallel父子执行、GPU锁、共享服务容量；2×5有效单元、seed42–51、同一认证场景；无效attempt保留及去重；stage_summary归档修复 |
+| CPU、native与浏览器回归 | 部分通过 | 广pytest242 passed/7 skipped/15 subtests（68.51s）；后加双环境剩余续跑/显存门禁4项通过。sim Python unittest101项、6 skipped。官方wrapper/真实WS隔离3项通过（预期异常注入）；Node28项通过；阶段浏览器及shared browser通过。完整推理评估浏览器768px旧裁切失败，按任务边界暂缓 |
+| 空闲4090真实双环境冒烟 | 准备中 | GPU1实测49140MiB、已用13509MiB，外部teleop/2025进程均保留。原双环境预检要求同卡free≥24576MiB；服务未就绪时原preview正确400，未绕过 |
 | 验收与统一评估交接 | 待开始 | 10回合正式验收未执行，后续队列不发布 |
+
+14:36 HTTP-only安全重载：原main PID1693074→1811784，KillMode=process；重载前确认2026所有训练终态，其他GPU进程保持。共享服务旧PID3433784/start1442557038已由其他会话释放，不将历史ready当作当前可用。14:40原工作台training sync成功，仅部署源码，不启动训练；新推理preview200核对train005/step006000、原任务prompt、temporal_ensemble/RTC off、connection-v1/max4及GPU2。

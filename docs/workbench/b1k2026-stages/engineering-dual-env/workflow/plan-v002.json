@@ -1,0 +1,18 @@
+{
+  "version": "v002",
+  "parent_plan": "v001",
+  "created_at": "2026-12-01",
+  "engineering_id": "eng026",
+  "reason": "真实暂停续跑需要完成首批单元后仍有剩余；工程冒烟从最低2单元扩为4单元，仍不进入科研分母。不改变方法、认证、权重或正式10回合预算。旧服务已释放，经原工作台以同权重重建共享服务。",
+  "goal": "阶段同卡双环境、有效预算及统一归档工程验收",
+  "identity": {"benchmark": "b1k2026", "version": "V_0_0", "checkpoint_id": "b1k2026__v0__v00__train005__step006000", "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b", "bundle_job": "20261201-020825-0ea0060c"},
+  "budget": {"formal_training_steps": 0, "default_valid_units_per_configuration": 10, "environments_per_gpu": 2, "rounds_per_environment": 5, "smoke_valid_units_per_environment": 2, "engineering_smoke_in_research_denominator": false, "scheduling_hours": "2-4"},
+  "mainline": ["inventory", "integration", "regression", "smoke", "handoff"],
+  "nodes": [
+    {"id":"inventory","title":"身份、资源与接口核对","after":[],"parallel":[],"acceptance":"服务/权重/认证、实际GPU及其他进程身份核对"},
+    {"id":"integration","title":"阶段双环境与统一协议接入","after":["inventory"],"parallel":[],"acceptance":"复用父子调度/锁/容量；2×5有效预算、独立seed/恢复/reset/产物，诊断与完整成绩分开归档"},
+    {"id":"regression","title":"CPU、native与浏览器回归","after":["integration"],"parallel":[],"acceptance":"CPU/native/浏览器结果如实记录；10单元、剩余续跑与无效去重通过"},
+    {"id":"smoke","title":"空闲4090真实双环境冒烟","after":["regression"],"parallel":[],"acceptance":"2×2工程单元同卡真实重叠；首批完成后暂停、封存摘要、原计划仅续剩余；显存/耗时/录像/动作/物理/归档证据"},
+    {"id":"handoff","title":"验收与统一评估交接","after":["smoke"],"parallel":[],"acceptance":"PASS/PARTIAL/BLOCKED、真实入口、首个正式10回合验收及后续队列暂缓；main锁内提交"}
+  ]
+}

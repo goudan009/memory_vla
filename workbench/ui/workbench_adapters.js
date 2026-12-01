@@ -226,6 +226,8 @@
     if(!task||task!==policy.task_name)throw Error('评估任务必须与所选推理服务一致');
     if(!['single1','single2','dual1','dual2'].includes(values.mode))throw Error('请选择有效运行方式');
     const count=nativeEnvironmentCount(values.mode),selfTrained=policy.method==='self_trained';
+    const stage=values.stage_selection;
+    if(stage&&values.mode!=='single1'&&values.mode!=='single2')throw Error('阶段诊断支持单卡单环境或单卡双环境');
     const seed=Number(values.seed),instance=Number(values.instance),attempt=Number(values.attempt);
     const gpu=Number(values.gpu_index),port=Number(policy.port),notes=String(values.notes||'').trim();
     let rollouts=Number(values.repetitions??1);
@@ -251,14 +253,16 @@
       record_video:values.record_video,notes,attempt,model_role:selfTrained?'self_trained':'official',
       language_mode:identity?.language_mode||policy.language?.mode||'task_description'};
     if(selfTrained)Object.assign(request,{checkpoint:identity.checkpoint,checkpoint_sha256:identity.checkpoint_sha256,engineering_only:true});
+    if(stage)request.stage_selection=stage;
     if(count>1){
-      const raw=[values.instance,values.second_instance,values.third_instance,values.fourth_instance].slice(0,count);
+      const raw=stage?Array(count).fill(values.instance):[values.instance,values.second_instance,values.third_instance,values.fourth_instance].slice(0,count);
       const instances=raw.map(Number);
-      if(raw.some(v=>v==null||String(v).trim()==='')||instances.some(i=>!Number.isInteger(i)||i<0||i>19)||new Set(instances).size!==count)
+      if(raw.some(v=>v==null||String(v).trim()==='')||instances.some(i=>!Number.isInteger(i)||i<0||i>19)||(!stage&&new Set(instances).size!==count))
         throw Error('每个环境需要不同的有效测试实例（0–19）');
       if(nativeServiceCapacity(policy)>=count){
         request.policy_endpoints=Array.from({length:count},()=>({host:policy.host,port}));
       }else{
+        if(stage)throw Error('阶段双环境需要 connection-v1 共享推理服务');
         if(count!==2)throw Error('当前服务为旧版单环境服务，请启动新版共享服务后选择四环境');
         const second=matchingNativeServices(policy,services).find(j=>!Object.hasOwn(values,'second_service')||j.host+':'+j.port===values.second_service);
         if(!second)throw Error('当前是旧版单环境服务，请启动新版共享服务；也可选择第二个同身份旧服务');
@@ -295,7 +299,7 @@
       datasets:(o.datasets||[]).flatMap(d=>(d.tasks||[d.task??d.task_id]).filter(Number.isInteger).map(task=>({...d,task,task_name:d.task_name||d.name||({0:'turning_on_radio',40:'make_microwave_popcorn'})[task]||'未记录任务',can_prepare:false}))),
       checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:true,normalize:nativeResult,enrich:enrichNativeResult,controlRequest:r=>({benchmark:'b1k2026',run:r._raw.folder||r._folder})},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,resumeRequest:nativeResumeRequest,
         matchingServices:matchingNativeServices,serviceCapacity:nativeServiceCapacity,environmentCount:nativeEnvironmentCount,
-        form:{modes:['single1','single2','dual1','dual2'],presets:['official-eval'],devices:['local'],episodesPerEnvironment:1,
+        form:{modes:['single1','single2','dual1','dual2'],presets:['official-eval'],devices:['local'],episodesPerEnvironment:5,
           hidden:['launch-template','launch-instances0','launch-instances1','launch-seed-mode','launch-wait','launch-diagnostics'],lockIdentity:true}}};
   const libero={id:'libero',label:'LIBERO',training:{devices:['local'],summaryDetails:j=>live.has(j.status),api:(a)=>'/api/benchmarks/'+a.replace(/([?&])arm=[^&]*/,'$1').replace(/[?&]$/,''),job:liberoJob,detail:liberoDetail,
     jobs:rows=>rows.filter(j=>j.kind==='libero_train'),options:(o,context={})=>{

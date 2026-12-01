@@ -156,7 +156,7 @@ def selected_bundle(project,registry,*,verify_files=True):
 
 
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
-                    record_video,checkpoint_sha256,task_prompt):
+                    record_video,checkpoint_sha256,task_prompt,seed_stride=1,environment_id=None):
     if task_prompt!=registry.task_prompt or selection.language!='task':
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
@@ -172,8 +172,9 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
     units=[]
     for repeat in range(rollouts):
         for raw in planned['units']:
-            unit=dict(raw,unit_id=f"{raw['unit_id']}-r{repeat+1:03d}-a{attempt:02d}",
-                seed=(seed+repeat)%2**32,attempt=attempt,hold_steps=bundle['settings']['hold_steps'])
+            prefix = environment_id+'-' if environment_id else ''
+            unit=dict(raw,unit_id=f"{prefix}{raw['unit_id']}-r{repeat+1:03d}-a{attempt:02d}",
+                seed=(seed+repeat*seed_stride)%2**32,attempt=attempt,hold_steps=bundle['settings']['hold_steps'])
             stages=[]
             budgets={}
             previous=None

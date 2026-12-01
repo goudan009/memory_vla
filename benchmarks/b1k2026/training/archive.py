@@ -78,6 +78,11 @@ def archive_evaluations(common, root, jobs):
         key = common.sha(marker.relative_to(root).as_posix().encode())[:16]
         destination = root/common.REPORT/'runs/a100'/run/'baseline/native_evaluations'/key
         names = [marker, marker.parent/'job.json', marker.parent/'runner.json']
+        names += [marker.parent/'stage_diagnostics.json']
+        names += sorted(marker.parent.glob('json/*.json'))
+        names += sorted(marker.parent.glob('progress/*.jsonl'))
+        names += sorted(marker.parent.glob('env*/stage_diagnostics.json'))
+        names += sorted(marker.parent.glob('env*/runner.json'))
         names += sorted(marker.parent.glob('env*/json/*.json'))
         names += sorted(marker.parent.glob('env*/progress/*.jsonl'))
         manifest = {}
@@ -97,8 +102,23 @@ def report_evaluations(directory, fmt):
              '| Checkpoint | 作业 | 状态 | 有效回合 | 成功 | 平均 Q |',
              '| --- | --- | --- | ---: | ---: | ---: |']
     found = False
+    notes = []
     for marker in sorted((directory/'native_evaluations').glob('*/evaluation.json')):
         value = json.loads(marker.read_text())
+        if value.get('stage_protocol') == 'diagnostic-stage-v1':
+            summary = value.get('stage_summary') or {}
+            units = summary.get('units', [])
+            valid = sum(u['valid'] for u in units)
+            success = sum(u['success'] for u in units)
+            invalid = summary.get('invalid_attempts', sum(u['invalid'] for u in units))
+            smoke = value.get('engineering_smoke') is True
+            label = '阶段诊断 · 工程冒烟，不入科研分母' if smoke else '阶段诊断（非完整任务成绩）'
+            lines.append('| '+' | '.join(fmt(v) for v in (value['checkpoint_id'],value['workbench_job_id'],
+                value.get('state'),valid,success,'不适用（'+label+'）'))+' |')
+            notes += ['', f"作业 {value['workbench_job_id']}，{label}：成功 {success}/{valid} 有效；无效 {invalid}；未到达 "+
+                      str(sum(s['not_reached'] for s in summary.get('stages',[])))+'。', '']
+            found = True
+            continue
         # Official metrics are only emitted for completed evaluator episodes.
         rows = [r for r in (value.get('metrics') or []) if isinstance(r.get('success'), bool)]
         scores = [r['q_score'] for r in rows if isinstance(r.get('q_score'), (int, float))]
@@ -108,5 +128,6 @@ def report_evaluations(directory, fmt):
         found = True
     if not found:
         lines.append('| 尚无终态闭环归档 | 未记录 | 待完成 | 未记录 | 未记录 | 未记录 |')
+    lines += notes
     lines += ['', '固定验证集归一化/物理动作误差、动作抖动和关键阶段：只报告真实记录；缺失时为待完成，不能用训练 Loss 或 Q 推算。']
     return lines

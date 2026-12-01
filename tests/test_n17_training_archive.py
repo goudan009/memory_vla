@@ -21,6 +21,20 @@ remote = script('training_archive_remote')
 
 
 class NativeArchiveTests(unittest.TestCase):
+    def test_stage_report_uses_diagnostic_valid_units_and_never_official_q(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            value = dict(checkpoint_id='train005__step006000', workbench_job_id='stage-job',
+                state='complete', metrics=[], stage_protocol='diagnostic-stage-v1',
+                stage_summary=dict(units=[dict(valid=5, success=0, invalid=1)],
+                    stages=[dict(stage_id='door', valid=5, success=0, invalid=1, not_reached=0)]))
+            archive.write(root/'native_evaluations/stage/evaluation.json', archive.encoded(value))
+            report = '\n'.join(report_evaluations(root, archive.fmt))
+            self.assertIn('stage-job | complete | 5 | 0 |', report)
+            self.assertIn('阶段诊断', report)
+            self.assertIn('无效 1', report)
+            self.assertNotIn('stage-job | complete | 0 | 0 | 0', report)
+
     def test_engineering_archive_requires_explicit_run_refresh(self):
         run = 'b1k2026__v0__v00__train005__preflight001'
         job = dict(run=run, arm='baseline', category='engineering_test', state='complete', step=100)

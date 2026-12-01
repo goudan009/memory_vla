@@ -107,6 +107,12 @@ def main():
         for child in args.parallel_specs:
             if paused:
                 break
+            if child['eval_spec'].get('stage_plan'):
+                from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
+                folder = Path(child['output'])
+                completed = read_stage_artifact(folder, child['eval_spec']['stage_plan']) if folder.exists() else None
+                if completed is not None and completed['remaining_units'] == 0:
+                    continue
             argv = [sys.executable, '-u', str(Path(__file__).resolve()),
                     '--serve-spec', json.dumps(child['serve_spec'], ensure_ascii=False),
                     '--eval-spec', json.dumps(child['eval_spec'], ensure_ascii=False),
@@ -124,6 +130,13 @@ def main():
             code = process.wait()
             stream.close()
             results.append({'instance': child['instance'], 'output': child['output'], 'returncode': code})
+        job_path = output/'job.json'
+        if job_path.is_file():
+            job = _json(job_path.read_text())
+            if job.get('stage_plan', {}).get('environments'):
+                from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact, write_stage_artifact
+                payload = read_stage_artifact(output, job['stage_plan'], include_records=True)
+                write_stage_artifact(output, job['stage_plan'], payload['records'])
         summary.update(state='paused' if paused else 'complete' if all(r['returncode'] == 0 for r in results) else 'failed',
                        parallel_environments=results)
         _write(output / 'runner.json', summary)
@@ -213,7 +226,7 @@ def main():
     if diagnostic is not None:
         spec_path=output/'stage-native-spec.json'
         _write(spec_path,dict(stage_plan=diagnostic,behavior_root=str(behavior_root),
-            host=serve['host'],port=serve['port']))
+            host=serve['host'],port=serve['port'],owner_output=evaluate.get('owner_output',str(output))))
         evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
             '--spec',str(spec_path),'--output',str(output)]
         eval_env['PYTHONPATH'] += os.pathsep+str(REPO_ROOT)

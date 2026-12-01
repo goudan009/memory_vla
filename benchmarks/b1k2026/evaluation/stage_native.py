@@ -17,9 +17,18 @@ def run(spec,output):
     from .task40_predicates import Task40Predicates
     from benchmarks.b1k2026.simulation.stage_states import NativeStateStore
     plan=spec['stage_plan']
-    job=json.loads((output/'job.json').read_text())
-    if (job.get('stage_plan')!=plan or job['policy_identity']['host']!=spec['host']
-            or job['policy_identity']['port']!=spec['port']
+    owner=Path(spec.get('owner_output',str(output))).resolve(strict=True)
+    job=json.loads((owner/'job.json').read_text())
+    binding=job
+    if owner != output:
+        if output.parent != owner or output.is_symlink():
+            raise ValueError('invalid diagnostic parent output')
+        child=next((c for c in job.get('parallel_environments',[]) if c['output']==str(output)),None)
+        if child is None:
+            raise ValueError('diagnostic child not bound to parent job')
+        binding=dict(stage_plan=child['eval_spec'].get('stage_plan'),policy_identity=child['serve_spec'])
+    if (binding.get('stage_plan')!=plan or binding['policy_identity']['host']!=spec['host']
+            or binding['policy_identity']['port']!=spec['port']
             or job['checkpoint_sha256']!=plan['checkpoint_sha256']):
         raise ValueError('diagnostic launch identity changed')
     if set(plan['source_sha256'])!=set(EXECUTION_SOURCES):
@@ -102,7 +111,7 @@ def run(spec,output):
             progress.mkdir(exist_ok=True)
             # Preserve an interrupted attempt separately; it is not a terminal
             # unit and resume begins from its certified snapshot, with reset policy.
-            trace_path=progress/(unit['unit_id']+'.jsonl')
+            trace_path=progress/(unit.get('attempt_artifact_id',unit['unit_id'])+'.jsonl')
             if trace_path.exists():
                 import uuid
                 interrupted=output/'interrupted'
@@ -110,6 +119,7 @@ def run(spec,output):
                 trace_path.rename(interrupted/(trace_path.stem+'-'+uuid.uuid4().hex+'.jsonl'))
             trace=trace_path.open('x',encoding='utf-8')
             record_event('unit_start',unit_id=unit['unit_id'],seed=unit['seed'],
+                attempt=unit['attempt'],environment=output.name,
                 checkpoint_sha256=plan['checkpoint_sha256'],policy_host=spec['host'],
                 policy_port=spec['port'],action_source='model_prediction')
             state.instance_id=unit['source_episode_id']

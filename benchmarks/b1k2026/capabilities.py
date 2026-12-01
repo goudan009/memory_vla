@@ -149,6 +149,10 @@ def options(repo, evaluation, config, paths_ready):
         'multi_environment': dict(available=True, environments=[1, 2, 4],
             session_isolation='connection-v1', max_envs_per_service=4,
             description='同一模型、每连接独立动作历史；旧服务保留单环境限制'),
+        'stage_multi_environment': dict(available=True, environments=[1,2], single_gpu=True,
+            session_isolation='connection-v1', default_valid_units=10, rounds_per_environment=5,
+            engineering_smoke_in_research_denominator=False, runtime_acceptance='pending',
+            description='仅已认证快照；同卡双环境、同一共享服务；实际GPU容量及认证门禁仍须通过'),
         'live_camera': dict(available=False, reason='没有实时采集端验收；现有视频为回合录像'),
     }
     engineering = verified_engineering_run(repo, config['upstream'], config['python']) if ready else None

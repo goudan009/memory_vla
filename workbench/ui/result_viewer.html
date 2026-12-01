@@ -2376,8 +2376,9 @@
       const saved=launchFormDrafts.get(benchmark);
       if(saved)for(const input of controls){if(Object.hasOwn(saved,input.id)){if(input.type==='checkbox')input.checked=saved[input.id];else input.value=saved[input.id];}}
       else if(benchmark==='b1k2026'){
-        $('launch-mode').value='single1';$('launch-preset').value='official-eval';
-        $('launch-seed').value='0';$('launch-tag').value='V0.0 / N1.7：原生闭环评估';
+        $('launch-mode').value='single2';$('launch-preset').value='official-eval';
+        $('launch-total-episodes').value='10';
+        $('launch-seed').value='42';$('launch-tag').value='V0.0 / N1.7：原生闭环评估';
       }
       launchFormBenchmark=benchmark;embeddedPreviewKey=null;
     }
@@ -2486,9 +2487,8 @@
     }
     if(nativeLaunch()){
       const stageSelection=evaluationStages?.request();
-      if(stageSelection&&$('launch-mode').value!=='single1')throw Error('阶段诊断当前仅支持单环境');
       const nativeRequest=window.workbenchBenchmarks.get('b1k2026').launch.request({task:draft?.task??Number($('launch-task').value),
-        mode:$('launch-mode').value,gpu_index:$('launch-gpu').value,seed:$('launch-seed').value,
+        mode:$('launch-mode').value,gpu_index:$('launch-gpu').value,seed:$('launch-seed').value,stage_selection:stageSelection,
         notes:$('launch-tag').value,record_video:$('launch-video').checked,instance:$('launch-instance').value,
         second_instance:$('launch-instance2').value,third_instance:$('launch-instance3').value,fourth_instance:$('launch-instance4').value,
         second_service:$('launch-second-service').value,attempt:$('launch-attempt').value,

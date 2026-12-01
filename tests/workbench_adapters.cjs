@@ -4,6 +4,17 @@ const adapters=require('../workbench/ui/workbench_adapters.js');
 const nativePolicy={benchmark:'b1k2026',state:'ready',host:'172.28.62.17',port:8033,method:'self_trained',task_name:'make_microwave_popcorn',checkpoint:'/canonical/step006000/checkpoint',checkpoint_sha256:'exact-hash',language:{mode:'task_description'}};
 const nativeIdentity={checkpoint:nativePolicy.checkpoint,checkpoint_sha256:'exact-hash',tasks:[40],language_mode:'task_description'};
 const sharedLaunch={task:40,mode:'single1',gpu_index:0,seed:'42',notes:'V0.0 Task40',record_video:true,instance:0,second_instance:1,attempt:1};
+test('stage dual environments share the certified scene and preserve a ten-unit budget',()=>{
+ const policy={...nativePolicy,serve_spec:{session_isolation:'connection-v1',max_envs_per_service:4}};
+ const selection={stage_ids:['door'],execution:'independent'};
+ const request=adapters.get('b1k2026').launch.request({...sharedLaunch,mode:'single2',episodes:10,stage_selection:selection},{policy,identity:nativeIdentity});
+ assert.equal(request.rollouts,5);
+ assert.deepEqual(request.instances,[0,0]);
+ assert.deepEqual(request.environment_gpus,[0,0]);
+ assert.deepEqual(request.policy_endpoints,[{host:policy.host,port:policy.port},{host:policy.host,port:policy.port}]);
+ assert.deepEqual(request.stage_selection,selection);
+ assert.throws(()=>adapters.get('b1k2026').launch.request({...sharedLaunch,mode:'dual2',episodes:10,stage_selection:selection},{policy,identity:nativeIdentity}),/阶段/);
+});
 test('native UI total episodes convert exactly to existing per-environment quotas, never silently round',()=>{
  const policy={...nativePolicy,serve_spec:{session_isolation:'connection-v1',max_envs_per_service:4}};
  const request=(mode,episodes)=>adapters.get('b1k2026').launch.request({...sharedLaunch,mode,episodes,third_instance:2,fourth_instance:3},{policy,identity:nativeIdentity});
