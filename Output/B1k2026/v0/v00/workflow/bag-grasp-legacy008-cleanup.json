@@ -1,0 +1,47 @@
+{
+  "state": "deleted",
+  "run": "b1k2026__v0__v00__train008__preflight001",
+  "engineering_only": true,
+  "targets": [
+    "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/preflight001"
+  ],
+  "expected_output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/preflight001",
+  "expected_cleanup_digest": "a12e5628c9dbccaeb9317a5b95a07b8b729bb4d2471d3ffd9b41fe1f2d39039a",
+  "recoverable": false,
+  "formal_training": false,
+  "benchmark": "b1k2026",
+  "reset_scope": null,
+  "formal_training_count": 0,
+  "moves": [
+    {
+      "original": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/preflight001",
+      "permanent": true
+    }
+  ],
+  "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/681cd6b3c3454f7905b8b10c5150cae6d49609c24638d60aa1f87c2efb8c1651/outputs/b1k2026_test_archive/b1k2026__v0__v00__train008__preflight001-a12e5628c9db/b1k2026__v0__v00__train008__preflight001-evidence.zip",
+  "legacy_identity": {
+    "run_id": "b1k2026__v0__v00__train008__preflight001",
+    "test_id": null,
+    "experiment_id": null,
+    "version": "V_0_0"
+  },
+  "identity_status": null,
+  "acceptance": null,
+  "recorded_at": "2026-12-01T14:37:59.960740",
+  "files_sha256": {
+    "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/preflight001": {
+      "loss.jsonl": "d132afab6cffa12e347d588168d9dd9db0d05edbc118d89be7064573f5c6147d",
+      "worker.json": "d7230e4746b8c3d6ccc9287649a3e6985b01b1575099d8a0ab9c2f465184e71c",
+      "metrics.jsonl": "97a946c62919fb18e0b629faf94f0daadf93ce2c37985bee111d673690f3847c",
+      "run.json": "f2819ea443e6d0da3e85a9acb2ad46a24b90a17d85f056a3bac79734091a2fa0",
+      "gpu_samples.jsonl": "b3f76d5e94b32cd0e06b04f8adf63a2f9769bf92e2f2d833279500395a4b3355",
+      "job.json": "43f98d08ca12c5cd354105722e77b516107367f61ad5d966c36a4ca8f96a98ec",
+      "trainable_parameters.json": "a0886153b9d6ed3cb5a4d3aa7b35389d29682e510f9ca08de157f65ae72645f3",
+      "sampling_summary.json": "e46a81e12bc19d909376c48e328a5c892937e812ed3a1ecbfa88066a9bad527b",
+      "data_manifest.json": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "parameter_modules.json": "394fd815e054f63484b8f21a91fda3c3644e8722156f283b483dce67248e1001",
+      "status.json": "dd09e8d3514309eb97443951223be08fc1249e9b1e0d0d42c1281d91b443d153",
+      "runtime_environment.json": "7d1e0979279d64eea5754a71687114c20bd93dc7da344ecd0bd1682b19bdebd0"
+    }
+  }
+}

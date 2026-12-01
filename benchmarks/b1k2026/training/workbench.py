@@ -324,13 +324,13 @@ class V12TrainingManager:
         distributed = len(gpus) > 1
         stage_preflight_requested = (isinstance(request.get('stage_selection'), dict)
                                     and request['engineering_only'] is True and preflight is True)
-        if distributed or formal:
+        if distributed or formal or stage_preflight_requested:
             if (not self.device or self.device_id != 'a100' or len(gpus) not in (1,2,4) or len(set(gpus)) != len(gpus)
                     or any(type(g) is not int or g < 0 for g in gpus)):
                 raise ValueError('N1.7 training requires one, two or four distinct configured A100 GPUs')
             if len(gpus) == 1:
                 from benchmarks.b1k2026.training.config import validate_single_gpu
-                validate_single_gpu(request)
+                validate_single_gpu(request, stage_preflight=stage_preflight_requested)
             elif len(gpus) == 2:
                 from benchmarks.b1k2026.training.config import validate_two_gpu
                 validate_two_gpu(request, stage_preflight=stage_preflight_requested)

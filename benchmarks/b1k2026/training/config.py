@@ -36,8 +36,16 @@ def validate_four_gpu(request, *, stage_preflight=False):
         raise ValueError('first formal training must complete the approved 6000-step budget')
 
 
-def validate_single_gpu(request):
-    """User-approved Stride8 Batch64 recipe; retain the strict resume gate."""
+def validate_single_gpu(request, *, stage_preflight=False):
+    """Approved Stride8 or isolated-stage Batch64; keep native checks."""
+    if isinstance(request.get('stage_selection'), dict):
+        if (request.get('observation_stride') != 1 or request.get('sampling_phase', 0) != 0
+                or request.get('microbatch') != 8
+                or request.get('gradient_checkpointing') is not True
+                or request.get('finetune', {}).get('learning_rate') != 1e-4):
+            raise ValueError('single-A100 stage recipe requires stride1 micro8 GC and baseline LR1e-4')
+        validate_two_gpu(request, world_size=1, stage_preflight=stage_preflight)
+        return
     if (request.get('observation_stride') != 8 or request.get('sampling_phase') != 0
             or request.get('microbatch') != 64 or request.get('gradient_checkpointing') is not True
             or request.get('data_preparation_workers') != 2 or request.get('data_prefetch_shards') != 2

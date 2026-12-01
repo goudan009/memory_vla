@@ -1,5 +1,37 @@
 # Progress
 
+## Plan v050 — 用户指定train008 / A100 GPU0（2026-12-01）
+
+> 当前动作：按用户明确指令清理008旧工程记录、释放GPU0推理、修正单卡阶段配方校验并准备匹配预检。
+> 身份：V_0_0 / b1k2026__v0__v00__train008；GPU0 UUID GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70；seed沿用实际train007的42，不引入新种子。
+> 配置：workflow/bag-grasp-preflight.json、bag-grasp-training.json；6000步、1×micro8×accum8=64，抓袋task040_1967bff4ce71、原任务语言、stride1，其余原科学条件保留。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 抓袋编号资源与统一种子锁定 | 已完成 | 用户已指定008与GPU0；随机种子继承train007/后端原配方42。上次将“统一seed未冻结”作为额外审批条件造成等待，本次更正并明确记录；以后改变seed才属新科学选择。 |
+| 抓袋历史工程清理与单卡入口验收 | 进行中 | 旧008__preflight001只有120步工程性能记录、无checkpoint、worker已退出。原delete preview仅列出train008/preflight001，摘要a12e5628...；14:37:59确认永久删除，无法恢复目录，保留审计证据ZIP和workflow/bag-grasp-legacy008-cleanup.json回执。GPU0/8068原推理PID3433784经原stop发出SIGTERM，等待最终释放核对。失败回归确认单卡正式校验仅容许stride8；最小修正B1K2026单卡阶段配方准入及预检一致校验，不改训练worker/模型/采样器/公共框架。42项通过、1依赖跳过、3subtests通过。 |
+| 抓袋实际配方与严格恢复预检 | 待开始 | 正式008下使用preflight002，避免覆盖被删除历史001的审计身份；4步、pause2完整恢复到4，保持6000步scheduler，同一单卡配方、固定阶段验证。 |
+| 抓袋专项六千步训练 | 待开始 · 0/6000 | 必须先原Workbench预览、匹配严格恢复和阶段held-out门禁，再正式提交；保留2000/4000/6000及必要恢复权重。不自行启动闭环。 |
+| 抓袋检查点归档与统一评估交接 | 待开始 | 沿用原验收和统一评估交接要求。 |
+
+## Plan v048 — 抓袋专项训练（2026-12-01 14:26 CST）
+
+> 当前动作：受阻，尚未提交训练预览或GPU预检；等待总调度解决正式编号预留、A100-B UUID与统一seed。
+> 完成量：目标设备只读采样预览已完成；正式训练0/6000，GPU预检0，闭环0，检查点0/3。
+> 下一步：总调度锁定身份/设备/seed后，先同配方预检并验证严格恢复，再提交正式训练；本Agent只归档与交接，不启动闭环。
+> Agent Session：Codex /root（本会话未提供外部Session ID）；控制4090工作台，目标A100单卡。
+> 代码版本：接单时main/a093b81；仅新增记录，未修改公共训练框架。
+> 配置：workflow/bag-grasp-training-draft.json；证据workflow/bag-grasp-intake-20261201.json。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 抓袋编号资源与统一种子锁定 | 受阻 | train008已有独立历史性能预检train008__preflight001，120步complete，配方是完整任务stride8、micro64；不能认作本次抓袋预检，也不覆盖或直接转正式。实时分配器建议下一号train021，但这是查询结果而非预留，未自行占用。仓库记录没有总调度对A100-B的index/UUID映射和开门/开机统一seed确认；历史seed42仅供参考，未据此冻结本次seed。 |
+| 抓袋实际配方与严格恢复预检 | 数据只读预览已完成；GPU预检待开始 | 稳定ID task040_1967bff4ce71，registry ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0；manifest 2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786。stride1抓袋有效训练窗口68665（180/180集），验证7410（19/20集），阶段标注总体199/200；原180/20划分不变，不用训练集补缺失验证标注。execution_verified=false，不冒充训练预检通过。train007实际2×micro8×accum4=64；单卡候选1×8×8=64，保留其余科学参数，需独立匹配凭证。 |
+| 抓袋专项六千步训练 | 待开始 · 0/6000 | V_0_0、通用N1.7基座SHA6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d独立初始化，原任务语言、baseline冻结/可训练模块、state dropout0.2、fused AdamW、LR1e-4 cosine/warmup5%、BF16/TF32、stride1；保存2000/4000/6000完整checkpoint并保留必要恢复状态。run_id/GPU/seed未锁定，draft含null故不可提交；无job ID、队列或自动续跑绑定。 |
+| 抓袋检查点归档与统一评估交接 | 待开始 · 0/3 | 保存有效窗口/实际覆盖、分部件loss/梯度（臂/夹爪）、速度、固定验证集结果、完整配方及权重SHA。终态核对自动training_report后，交接实际2000/4000/6000的checkpoint ID/绝对路径/SHA，6000优先；其余留学习曲线对照。本Agent不自行闭环或清理权重；抓取成功待统一评估Agent单卡双环境10有效回合验收。 |
+
+14:26工作台A100显存用量GPU0/1/2/3约6777/9613/9613/69479MiB；GPU1/2利用率100/99%，不得把低显存用量当空闲分配。A100 /nvme3剩余125925404672bytes（约117.3GiB），仅快照，不等于本配方容量已验收；未停止其他进程或清理任何资源。v047既有节点/历史作业保留。
+
 ## Plan v044 — Task40 stage local acceptance (2026-11-30)
 
 目标设备stage audit与末技能真实GPU工程验收完成，整体PARTIAL。固定传输job9120b5d5fdd233adc213、回传a62fb601aece2c41bee7均complete，两端catalog真实发布。train007__preflight001：原通用N1.7、180/20、stride1、末技能、2×micro8×accum4=64，实际pause2/严格恢复到4，两rank optimizer/scheduler/RNG/cursor与参数更新通过；最终step4 checkpoint SHA87be83136b16c3bf897964efa88254cbc2fb93578905ab09f023a0c7a71f5569。held-out job20261130-213954-c094444f完成20集100锚点；formal train007仅preview通过，没有start或排队提交。
