@@ -1,0 +1,24 @@
+{
+  "version": "v012",
+  "created_at": "2026-12-01",
+  "goal": "修复阶段恢复首观测失配后完成18号补充闭环与生命周期验收",
+  "reason": "接续v011；实际MP4与官方1377边界图发现首帧为恢复前视角，代码和失败回归确认restore后未刷新相机annotator。暂停原作业并保留原产物，仅在阶段adapter加入官方三次纯render，重跑工程冒烟。旧源码绑定作业不迁移、不改写其计划/快照或成绩。",
+  "budget": {"training_steps": 0, "source_episode": 8180, "smoke_per_stage": 1, "preliminary_per_stage": 5, "maximum_valid_units": 24, "discarded_initial_observation_attempts": 2},
+  "identity": {
+    "benchmark": "b1k2026", "version": "V_0_0", "run_id": "b1k2026__v0__v00__train005", "checkpoint_step": 6000,
+    "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+    "policy_host": "172.28.62.17", "policy_port": 8068, "language_mode": "task_description", "control_mode": "temporal_ensemble", "rtc": false,
+    "bundle_job": "20261201-020825-0ea0060c",
+    "stage_ids": ["task040_8f4e844fcf43", "task040_1967bff4ce71", "task040_ffd654eaff30", "task040_b57d225aa65a"]
+  },
+  "mainline": ["inventory", "regression", "smoke", "lifecycle", "preliminary", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "资源与baseline锁定", "after": [], "parallel": ["failure_audit"], "acceptance": "原逐GPU锁、8068同权重服务及其他作业保留"},
+    {"id": "regression", "title": "首观测刷新修复", "after": ["inventory"], "parallel": ["failure_audit"], "acceptance": "旧实现回归失败，三次纯render后通过；不修改物理认证源码；新增真实恢复前后RGB摘要"},
+    {"id": "smoke", "title": "修复后模型冒烟启动与首单元封口", "after": ["regression"], "parallel": ["failure_audit"], "acceptance": "四阶段各一轮冻结计划，首个单元封口；首观测真实刷新、恢复回执、模型动作和完整录像；剩余单元在lifecycle中补完"},
+    {"id": "lifecycle", "title": "暂停恢复和剩余冒烟", "after": ["smoke"], "parallel": ["failure_audit"], "acceptance": "首单元记录/录像摘要不变，暂停后只补完其余单元；真实restore/reset、动作证据；明确不提供中步严格续接"},
+    {"id": "preliminary", "title": "四阶段各五轮初评", "after": ["lifecycle"], "parallel": ["failure_audit"], "acceptance": "仅在对应冒烟基础设施正常后提交，推理参数不变，统计成功/有效、步数、物理真值及录像"},
+    {"id": "failure_audit", "title": "四个未认证阶段原因审计", "after": [], "parallel": ["inventory", "regression", "smoke", "lifecycle", "preliminary"], "acceptance": "复用官方资源与已有认证证据，区分原因；未认证保持关闭，不放宽阈值"},
+    {"id": "report", "title": "回归与真实报告交付", "after": ["preliminary", "failure_audit"], "parallel": [], "acceptance": "8765在线，实际模型成绩/排除项/录像/阻塞写入19与progress，锁内提交推送main"}
+  ]
+}

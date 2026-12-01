@@ -7,15 +7,23 @@ required. Multi-env stage restore and skill language remain unverified.
 from .stage_runner import InvalidStageState
 
 
+def rgb_fingerprints(observation):
+    """Identify the actual camera buffers read at the restoration boundary."""
+    import hashlib
+    return {key: hashlib.sha256(value.detach().cpu().contiguous().numpy().tobytes()).hexdigest()
+            for key, value in observation.items() if key.endswith('::rgb')}
+
+
 class IsaacStageBackend:
     def __init__(self, evaluator, store, snapshots, predicates, *, task_prompt,
-                 cancelled=lambda: False, record_event=lambda event, **data: None):
+                 render, cancelled=lambda: False, record_event=lambda event, **data: None):
         if evaluator.num_envs != 1 or not task_prompt:
             raise InvalidStageState('stage restore currently requires one isolated native environment')
         self.evaluator, self.store = evaluator, store
         self.snapshots, self.predicates = snapshots, predicates
         self.task_prompt, self.cancelled = task_prompt, cancelled
         self.record_event = record_event
+        self.render = render
 
     def _call(self, function, *args, **kwargs):
         if self.cancelled():
@@ -42,8 +50,17 @@ class IsaacStageBackend:
             state = self.evaluator.instance_eval_states[0]
             for metric in state.metrics:
                 metric.reset()
+            before, _ = self.evaluator.env.get_obs()
+            before_rgb = rgb_fingerprints(before[0])
+            # Native restore + physics-only stability checks do not refresh
+            # renderer annotator buffers. Match the pinned evaluator's visual
+            # refresh: render only, with no extra control or physics step.
+            for _ in range(3):
+                self.render()
             obs, _ = self.evaluator.env.get_obs()
             state.obs = self.evaluator._preprocess_obs(obs[0], state)
+            self.record_event('observation_refresh', render_steps=3,
+                before_rgb_sha256=before_rgb, after_rgb_sha256=rgb_fingerprints(obs[0]))
             self.record_event('restored', state_ref=state_ref, receipt=receipt)
         return self._call(restore)
 

@@ -91,7 +91,8 @@ def run(spec,output):
             trace.write(json.dumps(row,allow_nan=False)+'\n')
             trace.flush()
         backend=IsaacStageBackend(evaluator,store,snapshots,predicates,
-            task_prompt=plan['task_prompt'],cancelled=lambda:stopped,record_event=record_event)
+            task_prompt=plan['task_prompt'],render=og.sim.render,
+            cancelled=lambda:stopped,record_event=record_event)
         state=evaluator.instance_eval_states[0]
         def initialize(unit):
             nonlocal trace,control_tick

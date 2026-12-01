@@ -33,7 +33,7 @@ class IsaacBackendContractTests(unittest.TestCase):
         backend = IsaacStageBackend(evaluator,
             SimpleNamespace(restore=lambda entry: calls.append('restore')),
             {'snapshot': dict(state_ref='snapshot', restore_verified=True)},
-            predicates, task_prompt='task')
+            predicates, task_prompt='task', render=lambda: calls.append('render'))
         return backend, calls
 
     def test_native_control_tick_and_continuous_state(self):
@@ -45,6 +45,25 @@ class IsaacBackendContractTests(unittest.TestCase):
         self.assertEqual(calls.count('restore'), 1)
         self.assertEqual(calls.count('reset'), 1)
         self.assertEqual(calls.count('policy_reset'), 1)
+
+    def test_restore_refreshes_visual_buffers_before_first_policy_observation(self):
+        backend, calls = self.backend()
+        view = {'pixel': 0, 'renders': 0}
+        def render():
+            view['renders'] += 1
+            if view['renders'] == 3:
+                view['pixel'] = 1
+        backend.render = render
+        events = []
+        backend.record_event = lambda event, **data: events.append((event, data))
+        backend.evaluator.env.get_obs = lambda: ([{'camera': view['pixel'],
+            'robot::head::rgb': torch.full((2, 2, 3), view['pixel'], dtype=torch.uint8)}], {})
+        backend.restore('snapshot')
+        self.assertEqual(backend.observe()['camera'], 1)
+        self.assertEqual(view['renders'], 3)
+        self.assertEqual(calls.count('step'), 0)
+        refresh = next(data for event, data in events if event == 'observation_refresh')
+        self.assertNotEqual(refresh['before_rgb_sha256'], refresh['after_rgb_sha256'])
 
     def test_transport_and_unverified_restore_are_invalid(self):
         backend, calls = self.backend()
@@ -63,7 +82,8 @@ class IsaacBackendContractTests(unittest.TestCase):
         backend.record_event = lambda event, **data: events.append((event, data))
         result = run_stage_unit(unit(), backend, execution='continuous', budgets={'a': 4, 'b': 4})
         self.assertTrue(result['sequence_success'])
-        self.assertEqual([e for e, _ in events[:3]], ['restored', 'policy_reset', 'model_action'])
+        self.assertEqual([e for e, _ in events[:4]],
+            ['observation_refresh', 'restored', 'policy_reset', 'model_action'])
         predictions = [data['action'] for event, data in events if event == 'model_action']
         actual = [data['action'] for event, data in events if event == 'step']
         self.assertEqual(predictions, actual)
