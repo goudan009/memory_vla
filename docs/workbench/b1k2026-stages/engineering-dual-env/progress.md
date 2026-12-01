@@ -1,10 +1,10 @@
 # 工程任务1进度
 
-> 当前动作：按用户最新指令停止重复冒烟/预检，交付核心实现及归档修复。总体PARTIAL；不再续跑本轮作业。
+> 当前动作：15:38用户重新授权GPU0/1真实测试及后续train007/step006000评估。推理只用A100，沿用原工程job及CPU证据。
 > 完成量：真实新GPU单元0；正式训练0步。
 > Agent Session：当前Codex会话（未提供ID）。
 > 机器：server-4090；main@42c3753。
-> 配置：最新workflow/plan-v003.json覆盖运行安排，后续冒烟与预检预算均0。
+> 配置：最新workflow/plan-v004.json覆盖停止安排。原job续剩余4个工程单元，完成后train007开机10有效单元。
 
 | 阶段 | 状态 | 证据 |
 | --- | --- | --- |
@@ -21,3 +21,13 @@
 用户最新指令「不要冒烟测试、预检，这些都跑过了」覆盖上面的运行安排。收到后立即经原pause接口停止本轮job；jobs确认paused、recorded_units0、remaining_units4。终止本轮两个nvidia-smi采样进程1818632/1818653。原推理stop接口确认本轮新服务PID645203/start1444677072/8068无评估依赖后发出停止，保留原始记录；没有停止其他进程、删除证据、续跑或派发后续作业。原v002仅留历史，不再执行。
 
 本次仅有同卡场景加载重叠，无完整单元耗时、有效回合/小时或模型动作/录像结果；这些字段标为未产生，不用短时启动指标代替。既有CPU/native/browser回归沿用上述结果，不再重复执行。768px布局与中步严格恢复均暂缓。
+
+15:38接续：train007训练原记录为task040_b57d225aa65a开机阶段、seed42/stride1，6000步checkpoint complete，SHA81c32471c0d8ac90148dddea01672c8e802ec44f51603ea063142240e38830aa，远端尚无对应评估。当前A100 GPU0=train008、GPU1=train006、GPU3外部任务，均保留；GPU2约35MiB空闲，用于本轮共享推理。4090 GPU0/1各有外部进程，free均超过原双环境门槛，仅通过原锁提交。既有工程job1fe7757ed01c仍paused/0有效，优先原计划续跑，不新建相同冒烟。
+
+15:43 原推理preview/start成功，A100 GPU2服务PID904962/start1445039085、172.28.62.17:8068，jobs确认ready、connection-v1/max4及确切train005摘要。原工程job经resume preview/start恢复为running，父PID1899584/start345931116，输出及4单元计划不变，两个环境均在4090 GPU1。新显存采样写runtime-gpu-device.csv/runtime-gpu-processes.csv（本轮采样PID1900255/1900266），保留历史CSV；尚未产生有效回合，不提前判PASS。
+
+15:59 工程job两个worker PID1900854/1900986均在4090 GPU1独立进程；seed42/43、连接172.28.62.17:8068。两环境各写出`restored`和`policy_reset`事件；roundtrip/stability均通过，各自三相机观测刷新，后续模型动作与实际`step`事件持续交错。两条trace单调时间表显示同一时段重叠执行。GPU1采样最高约40.5GiB/48GiB，本作业两PID约13.6GiB各，其余占用属于原有进程；GPU0未被本作业使用。首个stage unit尚在执行（各约380/858 control ticks），还没有终态单元，暂停续跑和视频有效性待后续核对。
+
+16:15 两环境首单元均有效、0/2开门成功（858步stage_timeout）；每环境`model_action=step=858`且全部动作向量完全相同、reset各1次、open真值始终false。真实恢复耗时env01=391.607s/env02=392.354s，实际动作段分别789.430s/789.012s，二者重叠785.916s。两视频均H264 672×448、858帧/28.6秒，原artifact接口Range返回206 video/mp4。工作台pause后状态paused/130，2有效/2剩余；第二单元中断trace只有start/refresh/restored/stop、0实际控制步，没有记入终态分母。恢复调用自身为同步物理操作，pause等其返回后退出，未声称中步严格恢复。再经原preview/start，仍job1fe7757ed01c/原eval007，父PID1960751/start346135758，仅补原计划剩余2个有效单元。
+
+暂停前后已完成证据SHA不变：env01录像44dc9f3307b1293dd90d22fca82e3486e836953080c0064318477d98a771f23f、trace7519e3c2ed4339968446f606cdd81dc16702dc1c8392b4af91255f9e135dc285；env02录像7bd4e931b82f2f3c0905adf0d249e85162d08f9e7695240c524cdb74a7624dd8、tracec94d8ad328cb3b01b80ff9e703a8e64c974b7840ac4799e103d3f86f8c31cc88。后续还须核对恢复没有重新执行这些单元。16:02后采样续写独立runtime-gpu-*-continued.csv，原CSV保留。

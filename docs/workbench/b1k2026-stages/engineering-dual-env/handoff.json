@@ -4,10 +4,10 @@
   "recipients": ["unified_evaluation_agent", "engineering_task_2"],
   "engineering_id": "eng026",
   "status": "PARTIAL",
-  "user_directive": "不要再跑冒烟或预检；本轮已暂停，不再续跑。",
+  "user_directive": "用户重新授权4090 GPU0/1完成剩余测试；推理只在A100；之后评估train007/step006000。旧CPU验收复用，不重复整套预检。",
   "runtime_job": "1fe7757ed01c",
   "runtime_output": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval007",
-  "plan": "docs/workbench/b1k2026-stages/engineering-dual-env/workflow/plan-v003.json",
+  "plan": "docs/workbench/b1k2026-stages/engineering-dual-env/workflow/plan-v004.json",
   "request": "docs/workbench/b1k2026-stages/engineering-dual-env/smoke-request.json",
   "interfaces": {
     "preview": "POST /api/launch/preview",
@@ -25,6 +25,6 @@
   "engineering2_contract": "不改stage_bundle认证快照/物理判据，不消费未认证阶段。双方共用既有catalog/selection/summary接口；本任务未编辑认证器及工程2报告。",
   "first_formal_ten_episode_acceptance": "PENDING_UNIFIED_EVALUATION_AGENT",
   "release_followup_queue": false,
-  "runtime_result": {"state":"paused","valid_units":0,"remaining_units":4,"reason":"用户叫停重复工程检查，不声称本轮真实物理验收通过"},
+  "runtime_result": {"state":"running","valid_units":2,"remaining_units":2,"reason":"两个环境各完成1有效单元；真实独立恢复/reset、同GPU动作重叠785.916秒；暂停后同job只续剩余2单元。原证据SHA不变，最终终态仍待核对。"},
   "delivery": "共享main交接文件。当前团队工具只可见/root，无统一评估Agent可直达会话；未声称发送或收到确认。"
 }

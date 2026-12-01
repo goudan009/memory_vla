@@ -1,8 +1,8 @@
 # 阶段单卡双环境交接
 
-核心功能已提交e54f45e。按用户最新指令，不再运行冒烟或预检；本轮job1fe7757ed01c已暂停、0有效单元，不宣称真实GPU全项验收通过。现有回归与归档结果见progress.md，交接字段见handoff.json。
+核心功能已提交e54f45e。用户最新授权4090 GPU0/1完成剩余真实验证、后续推理仅A100，并要求随后评估train007/step006000。原job1fe7757ed01c已完成2个有效单元，真实同卡动作重叠、独立恢复/reset通过；暂停后以同job只续剩余2个，当前仍在运行。全部终态前仍为PARTIAL。现有回归与归档结果见progress.md，交接字段见handoff.json。
 
-工作台沿用 `POST /api/launch/preview`、`POST /api/launch/start` 与原 `jobs/pause/artifact` 接口，不新增入口。smoke-request.json是已暂停的工程历史请求，不能直接重提为科研评估。
+工作台沿用 `POST /api/launch/preview`、`POST /api/launch/start` 与原 `jobs/pause/artifact` 接口，不新增入口。smoke-request.json是原工程请求，不能直接重提为科研评估；train007-step006000-request.json是后续开机专项10有效回合配置，须选择当时的就绪服务再预览提交。
 
 统一评估Agent准备首个正式配置时，使用同结构请求，将 `rollouts` 设为5、`engineering_smoke` 设为false、移除 `engineering_id`，填写实际模型/阶段备注，并从当前工作台选择同权重就绪服务；不得使用已停止的645203身份。两个endpoint必须指向同一connection-v1服务、通过原容量检查；`environment_gpus=[gpu_index,gpu_index]`，`instances=[0,0]`。这是每环境5、每阶段/组合合计10有效单元，seed按42/44/46/48/50与43/45/47/49/51映射。当前四个认证stage_id不变，其他阶段继续禁用。
 
