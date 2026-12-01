@@ -42,6 +42,7 @@ import human_review
 import episode_notes
 from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans
 from workbench.artifacts.checkpoint_notes import CheckpointNotes
+from workbench.experiments.research_graph import ResearchGraph, GraphConflict
 from workbench.artifacts.annotations import AnnotationStore
 from workbench.artifacts import episodes as episode_artifacts
 from workbench_annotations import episode_keys
@@ -52,6 +53,7 @@ REGISTRY_ANNOTATIONS = EVALUATION_ROOT.parent / "outputs" / "registry_annotation
 REGISTRY_ANNOTATIONS_LOCK = threading.Lock()
 AGENT_BINDINGS_LOCK = threading.Lock()
 RESOURCE_START_LOCK = threading.RLock()
+RESEARCH_GRAPH = ResearchGraph(EVALUATION_ROOT.parent / 'outputs' / 'research_graph.json')
 CHECKPOINT_NOTES = CheckpointNotes(EVALUATION_ROOT.parent / 'outputs' / 'checkpoint_notes.json')
 WORKBENCH_ANNOTATIONS = AnnotationStore(EVALUATION_ROOT.parent / 'outputs' / 'workbench_annotations.json')
 TASK40_VIDEOS = Path("/nvme3/projects/memory_vla/outputs/overnight_memory_task40_20261114/verification/task40_vlm_blind_review/full_episodes")
@@ -1033,6 +1035,22 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, OSError, TypeError) as error:
                 self._json({'error':str(error)}, 400)
             return
+        if route == '/api/research-graph':
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从本工作台保存图谱')
+                if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+                    raise ValueError('请提交 JSON 参数')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 2 * 1024 * 1024:
+                    raise ValueError('图谱请求长度不正确')
+                self._json(RESEARCH_GRAPH.save(json.loads(self.rfile.read(length))))
+            except GraphConflict as error:
+                self._json({'error': str(error)}, 409)
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route == '/api/checkpoint-notes':
             try:
                 origin = self.headers.get('Origin')
@@ -1274,6 +1292,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({'error':str(error)},400)
             return
         route = urlparse(self.path).path
+        if route == '/api/research-graph':
+            try:
+                self._json(RESEARCH_GRAPH.read())
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error': str(error)}, 500)
+            return
         if route == '/api/checkpoint-notes':
             try:
                 self._json({'notes': CHECKPOINT_NOTES.read(), 'devices': self._checkpoint_note_devices()})
@@ -1479,6 +1503,8 @@ class Handler(BaseHTTPRequestHandler):
             '/workbench': ('unified_workbench.html', 'text/html'),
             '/workbench/': ('unified_workbench.html', 'text/html'),
             '/unified_workbench.js': ('unified_workbench.js', 'application/javascript'),
+            '/research_graph.js': ('research_graph.js', 'application/javascript'),
+            '/research_graph.css': ('research_graph.css', 'text/css'),
             '/unified_workbench.css': ('unified_workbench.css', 'text/css'),
             '/workbench_embed.css': ('workbench_embed.css', 'text/css'),
             '/agent_experiments.js': ('agent_experiments.js', 'application/javascript'),

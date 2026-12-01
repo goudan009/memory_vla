@@ -37,6 +37,7 @@ def main():
     writes = []
     reads = []
     notes = {}
+    graph = {'revision': 0, 'items': [], 'links': [], 'styles': []}
     state = {'reject': False, 'delay': False}
     release = threading.Event()
 
@@ -98,6 +99,8 @@ def main():
                                       version='V_0_0', config={'suite': 'libero_spatial'})]}
             elif u.path == '/api/agent-experiments':
                 data = {'experiments': []}
+            elif u.path == '/api/research-graph':
+                data = graph
             elif u.path == '/api/checkpoint-notes':
                 data = {'notes': notes, 'devices': {'a100': {'host': 'fixture-a100', 'label': 'A100'}}}
             self.reply(data)
@@ -106,6 +109,12 @@ def main():
             value = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             route = urlparse(self.path).path
             writes.append((route, value))
+            if route == '/api/research-graph':
+                if value['revision'] != graph['revision']:
+                    return self.reply({'error': 'revision conflict'}, 409)
+                graph.update(value)
+                graph['revision'] += 1
+                return self.reply(graph)
             if route == '/api/checkpoint-notes':
                 notes[json.dumps([value['device'], value['checkpoint']], separators=(',', ':'))] = value
                 return self.reply(value)
@@ -186,6 +195,28 @@ def main():
                 Path(f'/tmp/experiment-management-{name}.png').write_bytes(base64.b64decode(image))
 
             b.command('WebDriver:Navigate', {'url': base + '?benchmark=b1k2026'})
+            wait()
+            b.wait("return document.querySelector('.rg-save')?.textContent.includes('已同步')")
+            assert js("return !!document.querySelector('.rg-canvas svg')")
+            click('[data-edit=starter]')
+            b.wait("return document.querySelectorAll('[data-rg-kind=topic]').length===6")
+            js("document.querySelector('[data-rg-kind=topic]').dispatchEvent(new MouseEvent('click',{bubbles:true}));return true")
+            click('[data-edit=add]')
+            b.wait("return document.querySelectorAll('[data-rg-kind=scheme]').length===1")
+            js("const el=document.querySelector('[data-attach]');el.value=el.options[1].value;el.dispatchEvent(new Event('change'));return true")
+            b.wait("return document.querySelector('.rg-save')?.textContent.includes('已保存')")
+            assert len(graph['links']) == 1
+            pick('train', 'train_001')
+            b.wait("return !!document.querySelector('[data-action=training]')")
+            assert js("return document.querySelector('[data-rg-kind=train][aria-pressed=true]')!==null")
+            b.command('WebDriver:Navigate', {'url': base + '?benchmark=b1k2026'})
+            wait()
+            b.wait("return document.querySelectorAll('[data-rg-kind=topic]').length===6")
+            print('PASS: research graph persistence, topic creation, experiment association and directory selection')
+            reads.clear()
+            writes.clear()
+            # Keep the existing exhaustive storage/ordinal regression checks on the diagnostic fallback.
+            b.command('WebDriver:Navigate', {'url': base + '?benchmark=b1k2026&view=legacy'})
             wait()
             assert js("return !!document.getElementById('lineage-graph')"), 'the node graph must remain the primary view'
             b.wait("return document.querySelectorAll('.graph-wires .graph-edge').length>0")
