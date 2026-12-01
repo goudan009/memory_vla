@@ -29,7 +29,7 @@ def main():
                    management={'delete': True}, notes=f'evaluation {n}', seed=n,
                    policy_identity={'checkpoint': checkpoints[0]['path'],
                                     'training_identity': {'run_id': run, 'optimizer_step': 6000, 'complete': True}},
-                   native_metrics=[{'success': False, **({'task_progress': 50 if n == 3 else 0} if n in (3, 7) else {})}]) for n in (7, 1, 5, 3)]
+                   native_metrics=[{'success': False, **({'task_progress': 75, 'legacy_task_progress': 50 if n == 3 else 0} if n in (3, 7) else {})}]) for n in (7, 1, 5, 3)]
     legacy = dict(_folder='V_2_1/baseline/history-no-sequence', version='V_2_1',
                   task_id=40, status='complete', evaluation_mode='official-eval',
                   policy_identity={'training_id': 'legacy-train', 'checkpoint': '/legacy/step6000',
@@ -198,6 +198,7 @@ def main():
             wait()
             b.wait("return document.querySelector('.rg-save')?.textContent.includes('已同步')")
             assert js("return !!document.querySelector('.rg-canvas svg')")
+            assert js("const svg=document.querySelector('.rg-canvas svg'),canvas=svg.parentElement;return Math.abs(svg.clientHeight-canvas.clientHeight)<=1 && Math.abs(svg.clientWidth-canvas.clientWidth)<=1"), 'the research SVG must fill its canvas before fitting the graph'
             click('[data-edit=starter]')
             b.wait("return document.querySelectorAll('[data-rg-kind=topic]').length===6")
             js("document.querySelector('[data-rg-kind=topic]').dispatchEvent(new MouseEvent('click',{bubbles:true}));return true")
@@ -209,10 +210,33 @@ def main():
             pick('train', 'train_001')
             b.wait("return !!document.querySelector('[data-action=training]')")
             assert js("return document.querySelector('[data-rg-kind=train][aria-pressed=true]')!==null")
+            click('[data-depth="2"]')
+            assert js("return [...document.querySelectorAll('.rg-running')].map(n=>n.querySelector('text').textContent).join(',')==='eval_005'"), 'only the running evaluation should be highlighted'
+            assert js("return getComputedStyle(document.querySelector('.rg-running .rg-box')).stroke==='rgb(22, 163, 74)'")
+            js("document.querySelector('.rg-running').dispatchEvent(new MouseEvent('click',{bubbles:true}));return true")
+            assert js("const n=document.querySelector('.rg-running[aria-pressed=true]');return !!n && getComputedStyle(n.querySelector('.rg-box')).strokeWidth==='1.75px'"), 'selection must preserve a subtle running highlight'
+            assert js("return [...document.querySelectorAll('.rg-node .rg-box')].every(n=>getComputedStyle(n).vectorEffect==='none')"), 'node borders must scale with the graph'
+            before_zoom = js("const n=document.querySelector('.rg-running .rg-box');return parseFloat(getComputedStyle(n).strokeWidth)*n.getScreenCTM().a")
+            click('[data-cmd=minus]')
+            after_zoom = js("const n=document.querySelector('.rg-running .rg-box');return parseFloat(getComputedStyle(n).strokeWidth)*n.getScreenCTM().a")
+            assert abs(after_zoom / before_zoom - 1 / 1.2) < .001, 'zooming out must reduce the visible border width'
             b.command('WebDriver:Navigate', {'url': base + '?benchmark=b1k2026'})
             wait()
             b.wait("return document.querySelectorAll('[data-rg-kind=topic]').length===6")
             print('PASS: research graph persistence, topic creation, experiment association and directory selection')
+            js("const frame=document.createElement('iframe');frame.id='graph-responsive-frame';frame.src=location.href;frame.style='position:fixed;top:0;left:0;height:100vh;border:0;z-index:9999;background:white';document.body.append(frame);return true")
+            b.wait("return document.getElementById('graph-responsive-frame').contentDocument?.querySelector('.rg-save')?.textContent.includes('已同步')")
+            for width in (1440, 1024, 768, 390, 320):
+                b.command('WebDriver:SetWindowRect', {'width': max(width, 480), 'height': 1000})
+                js(f"document.getElementById('graph-responsive-frame').style.width='{width}px';return true")
+                b.wait(f"const w=document.getElementById('graph-responsive-frame').contentWindow;return w.innerWidth==={width} && w.document.documentElement.scrollWidth<=w.innerWidth+2")
+                for depth in (0, 1, 2):
+                    js(f"document.getElementById('graph-responsive-frame').contentDocument.querySelector('[data-depth=\"{depth}\"]').click();return true")
+                    assert js("const d=document.getElementById('graph-responsive-frame').contentDocument,svg=d.querySelector('.rg-canvas svg'),canvas=svg.parentElement;return Math.abs(svg.clientHeight-canvas.clientHeight)<=1 && Math.abs(svg.clientWidth-canvas.clientWidth)<=1"), f'graph canvas mismatch at {width}px, mode {depth}'
+                if width == 1440:
+                    assert js("const d=document.getElementById('graph-responsive-frame').contentDocument,world=d.querySelector('.rg-world').getBoundingClientRect(),canvas=d.querySelector('.rg-canvas').getBoundingClientRect();return world.width>canvas.width/2 || world.height>canvas.height/2"), 'full lineage must use the available canvas instead of shrinking into a thumbnail'
+            js("document.getElementById('graph-responsive-frame').remove();return true")
+            print('PASS: all three research graph modes fill the SVG canvas at five exact viewport widths')
             reads.clear()
             writes.clear()
             # Keep the existing exhaustive storage/ordinal regression checks on the diagnostic fallback.
