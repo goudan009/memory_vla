@@ -121,7 +121,8 @@ def export_unit(data, record, out, pairs, source, identity):
             axis.grid(alpha=.2)
         axes[0, 0].legend(loc="best", fontsize=8)
         axes[-1, 0].set_xlabel("simulation time (s)")
-        fig.suptitle(f"{group} | seed {record['seed']}")
+        label = group if pairs else f"{group} (reference channel grouping, not verified)"
+        fig.suptitle(f"{label} | seed {record['seed']}")
         fig.tight_layout()
         fig.savefig(out / f"{group}.png", dpi=140)
         plt.close(fig)
@@ -158,7 +159,9 @@ def export_unit(data, record, out, pairs, source, identity):
 
 def analyze(root, output, mapping=None):
     pairs = read_mapping(mapping)
-    candidates = [root] if (root / "stage_diagnostics.json").is_file() else sorted(root.glob("env*"))
+    children = sorted(p for p in root.glob("env*") if (p / "stage_diagnostics.json").is_file())
+    candidates = children or [root]
+    # Prefer native child traces over a merged parent summary.
     # Do not silently traverse interrupted attempts or infer identity by filename order.
     summaries, skipped = [], []
     for env in candidates:
@@ -176,7 +179,8 @@ def analyze(root, output, mapping=None):
             path = env / "progress" / (stem + ".jsonl")
             try:
                 data = read_trace(path, record)
-                identity = json.loads(path.open().readline())
+                with path.open() as f:
+                    identity = json.loads(f.readline())
                 summaries.append(export_unit(data, record, output / env.name / stem, pairs, path, identity))
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 skipped.append(dict(trace=str(path), reason=str(exc)))
