@@ -65,7 +65,7 @@
   "stop_after_steps": 4,
   "pause_after_steps": 2,
   "agent_plan": {
-    "version": "v051",
+    "version": "v052",
     "node": "door-preflight"
   },
   "device": "a100",

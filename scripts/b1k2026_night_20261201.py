@@ -16,8 +16,8 @@ from v21_overnight import ROOT, Workbench, now, write
 
 BASE = ROOT / 'Output/B1k2026/v0/v00'
 DIRECTORY = BASE / 'workflow/night-20261201'
-RUNS = {n: f'b1k2026__v0__v00__train{n:03d}' for n in (1, 2, 3, 4, 5, 7, 8)}
-TRAINING_RUNS = (5, 7, 8)
+RUNS = {n: f'b1k2026__v0__v00__train{n:03d}' for n in (1, 2, 3, 4, 5, 6, 7, 8)}
+TRAINING_RUNS = (5, 6, 7, 8)
 TERMINAL = {'complete', 'completed', 'failed', 'cancelled', 'interrupted', 'stopped', 'finished'}
 UUIDS = {0: 'GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70',
          1: 'GPU-a9b38e95-c9d0-2d81-d4cc-793682058936',
@@ -110,7 +110,8 @@ class Patrol:
         if any(j.get('config', {}).get('checkpoint') == checkpoint['path']
                for j in detail.get('validation_jobs', [])):
             return False
-        allowed_gpus = (0,) if run.startswith(RUNS[8]) else (0, 2)
+        allowed_gpus = ((1,) if run.startswith(RUNS[6]) else
+                        (0,) if run.startswith(RUNS[8]) else (0, 2))
         gpu = next((g['index'] for g in self.resources['gpus']
                     if g['index'] in allowed_gpus and g['free_mib'] >= 20000), None)
         if gpu is None:
@@ -131,7 +132,7 @@ class Patrol:
             'g=[dict(index=int(a),uuid=b.strip(),free_mib=int(c),used_mib=int(d),utilization=int(e)) '
             'for a,b,c,d,e in [x.split(",") for x in s.splitlines()]]\n'
             'proofs={}\n'
-            'for n in (5,7,8):\n'
+            'for n in (5,6,7,8):\n'
             ' p=Path("/nvme3/projects/memory_vla/Output/B1k2026/v0/v00")/f"train{n:03d}"/"metrics.jsonl"\n'
             ' if not p.exists():continue\n'
             ' lines=p.read_text().splitlines()\n'
@@ -194,6 +195,21 @@ class Patrol:
                 request = json.loads((BASE/'workflow/bag-grasp-training.json').read_text())
                 self.mutate('bag-grasp-formal', '/api/training/start', request, '/api/training/preview')
                 return
+        if 6 not in self.details:
+            run = RUNS[6] + '__preflight002'
+            # Only follow the already submitted, authorized matching preflight.
+            if any(j['id'] == run for j in jobs):
+                preflight = self.get('/api/training/detail', device='a100', benchmark='b1k2026', run=run)
+                write(DIRECTORY/'train006-preflight.json', summarize(preflight))
+                if preflight['job']['state'] == 'complete':
+                    checkpoint = next(c for c in preflight['checkpoints'] if c['step'] == 4)
+                    if not valid_results(preflight, checkpoint):
+                        self.validate(run, preflight, checkpoint)
+                        return
+                    if self.state['disk_budget_sufficient']:
+                        request = json.loads((BASE/'workflow/open-door-training.json').read_text())
+                        self.mutate('open-door-formal', '/api/training/start', request, '/api/training/preview')
+                        return
         for number in TRAINING_RUNS:
             if number not in self.details:
                 continue
@@ -291,20 +307,22 @@ class Patrol:
             return
 
     def report(self):
-        if 8 in self.details:
-            detail = self.details[8]
-            checkpoints = [dict(c, checkpoint_id=RUNS[8]+f'__step{c["step"]:06d}')
+        for number, name, skill in ((6, 'open-door', '开门'), (8, 'bag-grasp', '抓袋')):
+            if number not in self.details:
+                continue
+            detail = self.details[number]
+            checkpoints = [dict(c, checkpoint_id=RUNS[number]+f'__step{c["step"]:06d}')
                            for c in detail.get('checkpoints', []) if c['step'] in (2000, 4000, 6000)]
             ready = (detail['job']['state'] == 'complete'
                      and {c['step'] for c in checkpoints} == {2000, 4000, 6000}
                      and all(valid_results(detail, c) for c in checkpoints))
-            write(BASE/'workflow/bag-grasp-handoff.json', dict(
-                updated_at=now().isoformat(), run_id=RUNS[8], state='ready' if ready else 'pending',
+            write(BASE/f'workflow/{name}-handoff.json', dict(
+                updated_at=now().isoformat(), run_id=RUNS[number], state='ready' if ready else 'pending',
                 job=detail['job'], checkpoints=checkpoints, priority_step=6000,
                 validation=detail.get('validation', []),
-                report=str(ROOT/'reports/training/runs/a100'/RUNS[8]/'baseline/training_report.md'),
+                report=str(ROOT/'reports/training/runs/a100'/RUNS[number]/'baseline/training_report.md'),
                 closed_loop_authorized=False, checkpoint_cleanup_authorized=False,
-                note='抓袋专项权重交统一评估；训练完成不代表抓取成功'))
+                note=f'{skill}专项权重交统一评估；训练完成不代表操作成功'))
         lines = ['# B1K-2026 V0.0 夜间运行报告', '', '更新时间：'+now().isoformat(), '',
             '本报告按真实工作台记录更新；运行中的任务保留6000步预算。阶段模型与完整任务验证分开统计。', '',
             '| 实验 | GPU索引（UUID见下） | 状态 | 完成步数 | 最新Checkpoint | 验证FM |',

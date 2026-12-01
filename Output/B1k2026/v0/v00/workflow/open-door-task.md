@@ -1,7 +1,7 @@
 # Task40 开门专项训练
 
 > 验证目标：去除其他任务阶段的监督干扰后，独立通用 GR00T N1.7 基座能否学会精准开门。
-> 状态：用户已冻结006、A100 GPU1、seed42；历史006受保护清理回执已核实。磁盘容量不足，尚无本任务 GPU 作业。
+> 状态：用户已冻结006、A100 GPU1、seed42；历史006受保护清理回执已核实。用户清理后磁盘容量已足够，匹配预检已在GPU1实际运行，正式6000步待门禁通过自动提交。
 
 ## 已锁定研究配置
 
@@ -22,11 +22,11 @@
 
 正式身份 `b1k2026__v0__v00__train006`；新匹配预检 `b1k2026__v0__v00__train006__preflight002`，不覆盖旧001。核实原006工程输出已于2026-11-30T19:55:25.410636通过受保护流程永久清理；证据ZIP、历史映射及验收凭证保留。清理回执SHA `4cc96b9a2f9c1d18202298c3f826d73461da1b5fdddee32647fdc649012e88e6`，验收凭证SHA `f594a7cf2d697bd2faf511a485b383043c00a9f9ac44e8169be1c5a784a6ce94`，与回执吻合。当前006为空目录、无该目录进程引用、无正式job或剩余权重。本次无需重复删除；实际preview再次核验编号门禁，不手工创建train目录。
 
-身份与seed不再缺失。当前按v051节点door-preflight/door-train及实际GPU1完成同配方preview；资源足够且匹配预检通过后才start。新训练包含 initiator=agent、notes、run_id、最新 agent_plan。提交后核对真实job、输出、设备与备注。预检失败或分配卡不可用即报告阻塞，不换卡、不抢占、不改配方、不改公共训练框架。
+身份与seed不再缺失。按最新v052节点door-preflight/door-train及实际GPU1执行同配方preview/start。预检实际于15:10:43提交，job `b1k2026__v0__v00__train006__preflight002`、原队列PID718261；原worker718265完成第2步、保存完整断点后退出释放，由原supervisor自动严格恢复。新训练包含 initiator=agent、notes、run_id、最新 agent_plan。提交后核对真实job、输出、设备与备注。预检失败或分配卡不可用即报告阻塞，不换卡、不抢占、不改配方、不改公共训练框架。
 
-## 当前磁盘阻塞
+## 磁盘阻塞已解除（15:06–15:11）
 
-A100 `/nvme3` 实测剩余约62.24GB；同配方train007正式完整checkpoint为25,548,106,287字节，正在进行的train008预检step2与step4各约25.55GB。开门预检2/4与正式2000/4000/6000共五个完整断点预计需127.74GB，本任务单独至少缺约65.5GB，尚未计日志、安全余量和其他作业后续保存。最终预检权重还被正式阶段验收门禁引用，不可随意清理。006权重已经不存在，重复删除不会释放该容量。保持原保存/严格恢复配方；未提交GPU训练，不删除其他权重，不换输出根目录。需先补足存储，或由用户/总调度明确指定其他可清理且无依赖的产物，再走受保护接口。原始回执、GPU、目录、进程与容量证据见 `open-door-allocation-storage-audit.json`。
+A100 `/nvme3`此前约62.24GB不足以保存本任务预计127.74GB五个完整断点。用户告知已经清理，15:06工作台实测573,451,223,040字节空闲，15:11进一步升至639,918,383,104字节，足够本任务及当前并发训练剩余保存预算。本Agent本次删除0，不改变输出根目录或保存配方。旧阻塞证据 `open-door-allocation-storage-audit.json` 保留为历史；当前按v052继续训练，全部计划内权重和必要严格恢复状态保留。
 
 ## 目标设备审计与预检
 
@@ -42,8 +42,9 @@ A100 `/nvme3` 实测剩余约62.24GB；同配方train007正式完整checkpoint�
 
 ## 复核入口
 
-- 当前计划：`plan-v051.json`；保留并发抓袋v050、已有v047及其他作业和冻结快照。
-- 实际请求：`open-door-preflight.json`、`open-door-training.json`；身份/GPU/seed完整，因容量不足尚不提交。草案同步记录阻塞状态。
+- 当前计划：`plan-v052.json`；保留并发抓袋v050、已有v047及其他作业和冻结快照。
+- 实际请求：`open-door-preflight.json`已提交；`open-door-training.json`将在匹配预检/阶段固定验证完成后由既有巡检客户端经原preview/start提交。
 - 预览：`open-door-preview-evidence.json`；同配方预检HTTP200，正式HTTP400要求本预约的匹配预检。preview不是GPU工程验收，无job ID。
 - 真实GET证据：`open-door-evidence-20261201.json`，2026-12-01 14:24:15 +08:00。
 - 执行进度：实验根目录 `progress.md` 的v049及v051开门条目。
+- 持久监管：既有 `memory-vla-b1k2026-night-20261201.timer` 每两分钟巡检；仅增加本任务身份与GPU1验证分配，输出 `workflow/night-20261201/train006.json` 和 `workflow/open-door-handoff.json`。不为本任务启动闭环，不清理其权重。

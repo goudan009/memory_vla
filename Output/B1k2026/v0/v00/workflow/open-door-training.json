@@ -62,7 +62,7 @@
   "enqueue": true,
   "cleanup_preflight": false,
   "agent_plan": {
-    "version": "v051",
+    "version": "v052",
     "node": "door-train"
   },
   "device": "a100",

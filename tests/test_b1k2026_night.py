@@ -52,7 +52,7 @@ def test_validation_binds_hash_and_has_preview_before_start(tmp_path,monkeypatch
 def test_unvalidated_and_stage_models_do_not_get_closed_loop(tmp_path,monkeypatch):
     p=patrol(tmp_path,monkeypatch)
     p.launches=[]
-    p.details={n:{'checkpoints':[{'path':'/stage','sha':'stage','step':2000}]} for n in (7,8)}
+    p.details={n:{'checkpoints':[{'path':'/stage','sha':'stage','step':2000}]} for n in (6,7,8)}
     p.new_closed_loop()
     p.details={5:{'checkpoints':[{'path':'/full','sha':'full','step':2000}]}}
     p.new_closed_loop()
@@ -74,7 +74,7 @@ def test_patrol_only_finishes_after_valid_rounds_and_service_release(tmp_path,mo
     p=patrol(tmp_path,monkeypatch)
     p.inference=[]
     p.details={}
-    for n in (5,7,8):
+    for n in (5,6,7,8):
         cps=[{'path':f'/{n}/{s}','sha':f'{n}-{s}','step':s} for s in (2000,4000,6000)]
         p.details[n]={'job':{'state':'complete'},'checkpoints':cps,'validation':[
             {'passed':True,'checkpoint':c['path'],'checkpoint_sha256':c['sha']} for c in cps]}
@@ -96,3 +96,16 @@ def test_bag_validation_waits_for_assigned_gpu(tmp_path,monkeypatch):
     cp={'path':'/bag','sha':'abc','step':2000}
     assert not p.validate(M.RUNS[8],{},cp)
     assert not p.w.calls
+
+
+def test_door_validation_uses_only_gpu1_and_previews_hash(tmp_path,monkeypatch):
+    p=patrol(tmp_path,monkeypatch)
+    cp={'path':'/door','sha':'door-sha','step':2000}
+    p.resources={'gpus':[{'index':0,'free_mib':70000},{'index':1,'free_mib':1000}]}
+    assert not p.validate(M.RUNS[6],{},cp)
+    assert not p.w.calls
+    p.resources['gpus'][1]['free_mib']=70000
+    assert p.validate(M.RUNS[6],{},cp)
+    assert [x[1] for x in p.w.calls]==['/api/training/validation-preview','/api/training/validation-start']
+    assert p.w.calls[-1][2]['gpu']==1
+    assert p.w.calls[-1][2]['expected_checkpoint_sha256']=='door-sha'

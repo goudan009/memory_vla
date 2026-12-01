@@ -1,7 +1,7 @@
 {
-  "status": "blocked_storage_preflight_preview_passed",
+  "status": "preflight_running_storage_resolved",
   "unresolved_fields": [],
-  "notes": "User confirmed protected006 handling, GPU1, seed42. Exact requests materialized; preview only until storage budget fits approved retained full checkpoints.",
+  "notes": "User resolved storage; Workbench verified573GB then639GB free. Exact preflight006/002 submitted15:10:43 on GPU1 seed42; formal request follows matching preflight/validation under latest planv052 through existing patrol.",
   "source_reference": {
     "run_id": "b1k2026__v0__v00__train007",
     "recipe_sha256": "6cebe91315e153dba548d3ecbc499985ec1a4308e53e14c25ab1e15cbd75fc6e"
