@@ -6,6 +6,8 @@
 
 ## 已完成回归
 
+11:33初评检查点（尚未完成）：3/20有效、0无效、0成功。eval005开门858/抓袋926，eval006关门480，均stage_timeout；三单元预测/实际动作逐值相同、restore门禁通过、三相机摘要非空。抓袋held全程false，关门open全程true。抓袋MP4 SHA `096680fb6261e94503c9c73268af14fb365c1bfea381d260222d802d7020c1fb`、trace SHA `bc3d5429bfb6b0f598412839556ab45d0adb5accf3308aadfcffa77540b22dc8`；关门MP4 SHA `fd341f0efd98ae532df97d7d5a44aebad46e886966d7024a13a4b069035995dc`、trace SHA `91885c9969cfaf418595717b524f8494b22166147e2c8ce67dc249caeee519d3`。11:27真实启动页读到两初评job均关联原checkpoint SHA和8068/PID3433784；通过生产阶段控件收集“仅开门”请求，ID/registry/hash/端点完全匹配、0写请求。一次脚本保留旧DOM节点导致未取消其他阶段而被门禁正确拒绝；重新读取每次渲染后的控件后通过，未修改生产UI或发送start。
+
 11:20真实8765四段冒烟媒体验收：Firefox调用生产`selectRun(37f2a230b455)`后逐个选择episode1–4，实际currentSrc依次对应开门780、抓袋1377、关门2640、开机3033的原MP4，全部readyState4、672×448，duration28.6/30.866992/16/17.8秒；最后一段实际播放currentTime0.37706。读操作全程0写请求，无mock模型/媒体。eval005首个开门初评已封存858步stage_timeout，抓袋恢复中；其余初评仍未终态。
 
 11:18第二组初评start202：job `da7c36740382` / GPU0 / eval006，PID1635100，实际启动11:18:06，日志`/nvme3/tmp/memory_vla/web_launch/da7c36740382.log`；关门/开机各5轮、seed42–46，8068同checkpoint，10单元。与GPU1 `2d6edd39bc03`互不抢占，保持单环境/每连接独立策略状态；两组均绑定backend SHA `0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb`。20个初评单元已实际提交，成绩仍待真实封存。
