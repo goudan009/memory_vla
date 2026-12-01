@@ -2,9 +2,25 @@
 import argparse
 import csv
 import json
+import hashlib
+import shutil
 from pathlib import Path
 
 import numpy as np
+
+
+def record_identity(record, planned_units):
+    """Resolve older record fields only from the same frozen planned unit."""
+    result = dict(record)
+    planned = planned_units.get(record["unit_id"], {})
+    for key in ("seed", "attempt"):
+        if key in planned and key in record and planned[key] != record[key]:
+            raise ValueError(f"record/plan {key} mismatch")
+        if key not in result:
+            if key not in planned:
+                raise ValueError(f"missing {key} in record and frozen plan")
+            result[key] = planned[key]
+    return result
 
 
 def vector(value, size, label):
@@ -21,7 +37,10 @@ def read_trace(path, record):
         raise ValueError("not a completed trace")
     start = rows[0]
     for key in ("unit_id", "seed", "attempt"):
-        if start[key] != record[key]:
+        # Older traces omitted attempt. It must come from the frozen unit;
+        # an explicit trace value must still agree. Seed/unit are never inferred.
+        actual = start.get(key, record[key]) if key == "attempt" else start[key]
+        if actual != record[key]:
             raise ValueError(f"trace/record {key} mismatch")
     predictions, commands, positions, velocities, ticks, elapsed = [], [], [], [], [], []
     pending = None
@@ -92,6 +111,7 @@ def export_unit(data, record, out, pairs, source, identity):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     out.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, out / "trace.jsonl")
     a, c, q, v = (data[k] for k in ("prediction", "command", "qpos", "qvel"))
     tick = data["tick"]
     # Simulation is 30 Hz for this native stage protocol. Wall time is separate.
@@ -140,6 +160,8 @@ def export_unit(data, record, out, pairs, source, identity):
     summary = dict(unit_id=record["unit_id"], seed=record["seed"], steps=len(tick),
                    success=record.get("sequence_success"), stages=record.get("stages"),
                    checkpoint_sha256=identity.get("checkpoint_sha256"), source=str(source),
+                   source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                   attempt=record["attempt"],
                    prediction_vs_submitted_abs=stats(np.abs(a-c)),
                    channels=[dict(action_index=i, prediction_step_abs_delta=stats(np.abs(np.diff(a[:, i]))),
                                   submitted_step_abs_delta=stats(np.abs(np.diff(c[:, i]))))
@@ -157,7 +179,7 @@ def export_unit(data, record, out, pairs, source, identity):
     return summary
 
 
-def analyze(root, output, mapping=None):
+def analyze(root, output, mapping=None, stage_id=None):
     pairs = read_mapping(mapping)
     children = sorted(p for p in root.glob("env*") if (p / "stage_diagnostics.json").is_file())
     candidates = children or [root]
@@ -168,8 +190,12 @@ def analyze(root, output, mapping=None):
         index = env / "stage_diagnostics.json"
         if not index.is_file():
             continue
-        for record in json.loads(index.read_text())["records"]:
+        diagnostic = json.loads(index.read_text())
+        planned_units = {u["unit_id"]: u for u in diagnostic["plan"]["units"]}
+        for record in diagnostic["records"]:
             if not record["valid"]:
+                continue
+            if stage_id and [s["stage_id"] for s in record["stages"]] != [stage_id]:
                 continue
             unit = record["unit_id"]
             attempt = record.get("attempt_index", 1)
@@ -178,6 +204,7 @@ def analyze(root, output, mapping=None):
                 raise ValueError("invalid trace identity")
             path = env / "progress" / (stem + ".jsonl")
             try:
+                record = record_identity(record, planned_units)
                 data = read_trace(path, record)
                 with path.open() as f:
                     identity = json.loads(f.readline())
@@ -195,7 +222,8 @@ if __name__ == "__main__":
     parser.add_argument("eval_root", type=Path, help="Existing evalNNN root or envNN directory")
     parser.add_argument("--output", type=Path, required=True, help="Dedicated diagnostics output")
     parser.add_argument("--verified-mapping", type=Path, help="Mapping verified against the pinned 2026 robot/controller; omit if unverified")
+    parser.add_argument("--stage-id", help="Only analyze records containing this single stage")
     args = parser.parse_args()
-    count, skipped = analyze(args.eval_root, args.output, args.verified_mapping)
+    count, skipped = analyze(args.eval_root, args.output, args.verified_mapping, args.stage_id)
     print(f"Exported {count} units, skipped {len(skipped)}; {args.output / 'index.json'}")
     raise SystemExit(0 if count and not skipped else 1)
