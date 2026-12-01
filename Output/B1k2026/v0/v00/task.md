@@ -85,6 +85,18 @@ User explicitly requests checking just the newly trained checkpoints and adding 
 
 User requests verification of the already migrated 2025 Task Progress, including real B1K-2026 simulation before using it for capability comparisons. Preserve all historical training/evaluation records; do not backfill missing progress from Q or goal progress. Compare the pinned original checker and ever-check aggregation with native Q and goal conditions. Use V0_0/train001/step006000 (SHA a74cb3304218b5cffaeadb59190c999df901b47ed22db24bf9e335af10b20a7b), Task40 instances0/1, seeds0/1, two episodes total, TE on and RTC off, unchanged 1.5x timeout and one shared inference service. No new training. Acceptance requires real checker transitions and independent JSON/timeline/video evidence, passing shared UI/history regressions, and an unchanged historical fingerprint. This engineering check does not establish baseline capability or statistical model superiority. Keep v037 performance preflights independent and release this check's policy service after the evaluation ends with no dependents.
 
+# 抓袋专项训练授权（2026-12-01，plan v048）
+
+验证去除其他任务阶段干扰后，GR00T N1.7能否学会精准抓取爆米花袋。用户已批准B1K-2026 / V0.0 / Task40，沿用train007实际阶段配方与采样器，仅选skill_3对应稳定ID `task040_1967bff4ce71`；完整任务原始语言、原180/20划分、stride1、窗口全部16个有效动作落在阶段内。独立初始化于通用N1.7基座，不继承train005或train007微调权重；网络、冻结范围、state dropout及优化器等沿用train007。
+
+预算为总调度分配的空闲A100-B单卡，6000 optimizer steps，Effective Batch64，LR1e-4/cosine/warmup5%，完整保存2000/4000/6000及必要严格恢复状态。train007实跑是2×micro8×accum4=64；本次单卡候选micro8×accum8=64以保持microbatch和有效Batch，必须通过真实匹配预检。seed与开门/开机专项统一，由总调度确认并冻结，不能自动采用旧seed。4–6小时仅历史估计。
+
+008仅建议号，由总调度和受保护分配器核验并预留；当前008已有不同性能预检，不能覆盖、抢号、手动迁移历史记录或复用旧凭证。工程预检绑定本次正式预留身份，不额外占正式号。A100-B UUID、唯一身份或统一seed未确认时报告阻塞；不改公共训练框架、不更改配方、不停止其他作业、不私建Git分支。
+
+真实目标设备采样预览：训练68665有效窗口，180/180集；验证7410，19/20集，其中一集没有已标注抓袋阶段。维持原20集验证划分，明确19集参与阶段有效窗口指标，不重新切分或补样。预览不是GPU执行验收。通过原Workbench同配置preview/start/jobs、严格暂停/恢复和固定阶段验证后正式提交，记录initiator=agent、notes、真实run_id及最新agent_plan。
+
+记录样本/窗口与覆盖率、总/分部件loss和梯度（重点左右臂与夹爪）、速度/显存、同一固定验证样本结果、完整实际配方与权重SHA及简短备注。完成后将三个实际Checkpoint ID、绝对路径、SHA、自动报告交接统一评估Agent，6000优先，其余保留作学习曲线对照；本Agent不自行启动闭环、不自行清理计划内权重。训练完成不表示抓取成功，等待单卡双环境10有效回合统一评估。新主线不撤销v047既有作业或其他Agent任务。
+
 # 2026-12-01 overnight authorization (plan v047)
 
 The user explicitly authorizes two formal6000-step Task40 diagnostic controls from the original generic N1.7 base: Stride8 phase0 single-A100 micro64/accum1/Batch64 with GC and pipeline2/2/1, and the audited final skill task040_b57d225aa65a continuous stride1 two-A100 micro8/accum4/Batch64 using the previously accepted stage recipe. Preserve original180/20, original task language, action supervision, freezing, normalization, LR1e-4 cosine5%warmup, seed42 and complete saves2000/4000/6000. Existing exact engineering receipts may be reused; otherwise perform only necessary matching preflights and automatically launch formal training through the Workbench persistent queue. No further user approval is required within this task. Do not shorten the scheduler or stop an unfinished formal run in the morning.

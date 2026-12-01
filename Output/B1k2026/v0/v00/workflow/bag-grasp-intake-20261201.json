@@ -1,0 +1,342 @@
+{
+  "checked_at": "2026-12-01T14:26:13.383462+08:00",
+  "workbench": "http://127.0.0.1:8765",
+  "train007": {
+    "request": {
+      "benchmark": "b1k2026",
+      "version": "V_0_0",
+      "run_id": "b1k2026__v0__v00__train007",
+      "initiator": "agent",
+      "notes": "Task40末技能专项操作能力对照",
+      "engineering_only": false,
+      "preflight_only": false,
+      "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+      "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+      "gpus": [
+        0,
+        2
+      ],
+      "microbatch": 8,
+      "effective_batch": 64,
+      "video_backend": "torchcodec",
+      "decode_only_used_frames": true,
+      "seed": 42,
+      "gradient_checkpointing": true,
+      "minimum_free_mib": 44000,
+      "finetune": {
+        "tune_llm": false,
+        "tune_visual": false,
+        "tune_projector": true,
+        "tune_diffusion_model": true,
+        "state_dropout_prob": 0.2,
+        "global_batch_size": 16,
+        "gradient_accumulation_steps": 4,
+        "dataloader_num_workers": 0,
+        "learning_rate": 0.0001,
+        "weight_decay": 0.00001,
+        "warmup_ratio": 0.05,
+        "max_steps": 6000,
+        "save_steps": 2000,
+        "shard_size": 1024,
+        "episode_sampling_rate": 0.1,
+        "num_shards_per_epoch": 100000
+      },
+      "training": {
+        "optim": "adamw_torch_fused",
+        "lr_scheduler_type": "cosine",
+        "max_grad_norm": 1,
+        "bf16": true,
+        "tf32": true,
+        "fp16": false,
+        "logging_steps": 10,
+        "save_total_limit": 5,
+        "save_only_model": false,
+        "eval_strategy": "no",
+        "use_ddp": true
+      },
+      "observation_stride": 1,
+      "stage_selection": {
+        "stage_ids": [
+          "task040_b57d225aa65a"
+        ],
+        "execution": "continuous",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+      },
+      "accept_preflight": "b1k2026__v0__v00__train007__preflight002",
+      "formal_training_number": 7,
+      "enqueue": true,
+      "cleanup_preflight": false,
+      "depends_on": [
+        "b1k2026__v0__v00__train004"
+      ]
+    },
+    "batch": {
+      "world_size": 2,
+      "microbatch": 8,
+      "accumulation": 4,
+      "effective": 64
+    },
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "recipe_sha256": "6cebe91315e153dba548d3ecbc499985ec1a4308e53e14c25ab1e15cbd75fc6e",
+    "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c7dab3a2bfe2281eb9de5615c0a32ce226d99cc8fa7ef9e04d60e7f301d11f79",
+    "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40"
+  },
+  "stage_sampling_preview": {
+    "available": true,
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "stage_ids": [
+      "task040_1967bff4ce71"
+    ],
+    "observation_stride": 1,
+    "splits": {
+      "train": {
+        "episodes": 180,
+        "selected_episodes": 180,
+        "effective_anchors": 68665,
+        "native_anchors": 580495
+      },
+      "validation": {
+        "episodes": 20,
+        "selected_episodes": 19,
+        "effective_anchors": 7410,
+        "native_anchors": 64060
+      }
+    },
+    "execution_verified": false
+  },
+  "next_training_identity": {
+    "run_id": "b1k2026__v0__v00__train021",
+    "preflight_run_id": "b1k2026__v0__v00__train021__preflight001",
+    "formal_training_number": 21
+  },
+  "train008_reservation": {
+    "run_id": "b1k2026__v0__v00__train008",
+    "preflight_run_id": "b1k2026__v0__v00__train008__preflight001",
+    "state": "complete",
+    "request": {
+      "benchmark": "b1k2026",
+      "version": "V_0_0",
+      "run_id": "b1k2026__v0__v00__train008__preflight001",
+      "initiator": "agent",
+      "notes": "V0.0 / N1.7：A组单A100 Batch64性能短测，20步预热+100步统计，不存权重",
+      "engineering_only": true,
+      "preflight_only": true,
+      "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+      "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+      "gpus": [
+        2
+      ],
+      "microbatch": 64,
+      "effective_batch": 64,
+      "video_backend": "torchcodec",
+      "decode_only_used_frames": true,
+      "seed": 42,
+      "gradient_checkpointing": true,
+      "minimum_free_mib": 70000,
+      "stop_after_steps": 120,
+      "finetune": {
+        "tune_llm": false,
+        "tune_visual": false,
+        "tune_projector": true,
+        "tune_diffusion_model": true,
+        "state_dropout_prob": 0.2,
+        "global_batch_size": 64,
+        "gradient_accumulation_steps": 1,
+        "dataloader_num_workers": 0,
+        "learning_rate": 0.0001,
+        "weight_decay": 0.00001,
+        "warmup_ratio": 0.05,
+        "max_steps": 6000,
+        "save_steps": 2000,
+        "shard_size": 1024,
+        "episode_sampling_rate": 0.1,
+        "num_shards_per_epoch": 100000
+      },
+      "training": {
+        "optim": "adamw_torch_fused",
+        "lr_scheduler_type": "cosine",
+        "max_grad_norm": 1,
+        "bf16": true,
+        "tf32": true,
+        "fp16": false,
+        "logging_steps": 10,
+        "save_total_limit": 5,
+        "save_only_model": false,
+        "eval_strategy": "no",
+        "use_ddp": false
+      },
+      "observation_stride": 8,
+      "sampling_phase": 0,
+      "enqueue": false,
+      "cleanup_preflight": false,
+      "video_decode_threads": 1,
+      "data_preparation_workers": 2,
+      "data_prefetch_shards": 2,
+      "performance_only": true
+    }
+  },
+  "gpus": [
+    {
+      "index": 0,
+      "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70",
+      "total_mb": 81920,
+      "used_mb": 6777
+    },
+    {
+      "index": 1,
+      "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936",
+      "total_mb": 81920,
+      "used_mb": 9613
+    },
+    {
+      "index": 2,
+      "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b",
+      "total_mb": 81920,
+      "used_mb": 9613
+    },
+    {
+      "index": 3,
+      "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82",
+      "total_mb": 81920,
+      "used_mb": 69479
+    }
+  ],
+  "services": {
+    "local": {
+      "hostname": "server-4090",
+      "checked_at": "14:26:10",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA GeForce RTX 4090",
+          "total_mb": 49140,
+          "used_mb": 15416,
+          "utilization": 28
+        },
+        {
+          "index": 1,
+          "name": "NVIDIA GeForce RTX 4090",
+          "total_mb": 49140,
+          "used_mb": 13509,
+          "utilization": 36
+        }
+      ]
+    },
+    "remote": {
+      "hostname": "gpuserver",
+      "checked_at": "14:27:10",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 6777,
+          "utilization": 0
+        },
+        {
+          "index": 1,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 9613,
+          "utilization": 100
+        },
+        {
+          "index": 2,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 9613,
+          "utilization": 100
+        },
+        {
+          "index": 3,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 69479,
+          "utilization": 100
+        }
+      ],
+      "host": "172.28.62.17",
+      "last_seen": "2026-12-01 14:26:11"
+    },
+    "a6000": {
+      "hostname": "lenovo-ThinkStation-PX",
+      "checked_at": "14:26:10",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA RTX 6000 Ada Generation",
+          "total_mb": 49140,
+          "used_mb": 595,
+          "utilization": 0
+        }
+      ],
+      "host": "1024201092WYH@100.100.2.30",
+      "last_seen": "2026-12-01 14:26:10"
+    }
+  },
+  "disks": {
+    "disks": [
+      {
+        "mount": "/nvme3",
+        "total": 3779301961728,
+        "used": 3461322043392,
+        "free": 125925396480,
+        "percent": 91.6,
+        "checked_at": 1796106432.8500984
+      },
+      {
+        "mount": "/",
+        "total": 1888559579136,
+        "used": 1536130560000,
+        "free": 256419975168,
+        "percent": 81.3,
+        "checked_at": 1796106432.8492024
+      }
+    ],
+    "roots": [
+      "/nvme3/projects/memory_vla/outputs",
+      "/nvme3/projects/memory_vla/Output",
+      "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00",
+      "/nvme3/projects/memory_vla/training",
+      "/nvme3/datasets",
+      "/nvme3/models",
+      "/nvme3/huggingface",
+      "/nvme3/data_wyh",
+      "/nvme3/data_dyd",
+      "/nvme3/data_public",
+      "/home/1024201092WYH/models",
+      "/nvme3/data_wzr",
+      "/nvme3/data_JSD",
+      "/nvme3/data_yxc",
+      "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "/nvme3/models/Cosmos-Reason2-2B",
+      "/nvme3/data_wyh/b1k2026",
+      "/nvme3/projects/memory_vla/outputs/b1k2026-stage-audit-task040",
+      "/nvme3/projects/memory_vla/outputs/b1k2026_stage_registry"
+    ],
+    "host": "A100"
+  },
+  "status": "blocked_before_training_preview",
+  "blockers": [
+    "train008 has a distinct historical performance preflight reservation; coordinator/protected allocator resolution required",
+    "A100-B index/UUID allocation absent",
+    "common seed not confirmed by coordinator"
+  ],
+  "actions": {
+    "training_preview": false,
+    "training_start": false,
+    "engineering_gpu_start": false,
+    "closed_loop_start": false,
+    "resource_cleanup": false
+  }
+}
