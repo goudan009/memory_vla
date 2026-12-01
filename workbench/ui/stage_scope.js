@@ -29,7 +29,7 @@
     }
     async function setScope(next){
       if(!next){dispose();return;}
-      const key=JSON.stringify([next.task,next.device,next.trainingScope||null]);
+      const key=JSON.stringify([next.task,next.device,next.trainingScope||null,Object.prototype.hasOwnProperty.call(next,'fixedTrainingSelection'),next.fixedTrainingSelection]);
       if(scope?.key===key){scope.stride=next.stride;return;}
       dispose();scope={...next,key};const token=generation;pending=true;
       try{
@@ -39,6 +39,15 @@
         if(token!==generation)return;
         if(!response.ok)throw Error(data.error||"阶段索引读取失败");
         pending=false;
+        if(kind==='train'&&Object.prototype.hasOwnProperty.call(next,'fixedTrainingSelection')){
+          const selected=next.fixedTrainingSelection;
+          if(selected){
+            if(!data.available||data.registry_sha256!==selected.registry_sha256||!selected.stage_ids.every(id=>data.stages?.some(s=>s.stage_id===id)))throw Error('预检阶段绑定已变化');
+            lockedSelection={...selected,stage_ids:selected.stage_ids.slice()};
+            status.textContent='专项训练 · '+selected.stage_ids.map(id=>data.stages.find(s=>s.stage_id===id).label).join(' / ')+'（随预检锁定）';
+          }else status.textContent='完整任务（随预检锁定）';
+          host.hidden=false;onChange();return;
+        }
         if(kind==="eval"&&next.trainingScope?.kind==="unknown")throw Error("权重训练阶段待核实");
         if(kind==="eval"&&next.trainingScope?.kind==="stage"){
           const s=next.trainingScope;

@@ -46,8 +46,8 @@ def checkpoint_scope(checkpoint, identity):
             return {'kind': 'unknown', 'label': '阶段待核实'}
     if identity.get('stage_binding_sha256') or str(identity.get('training_protocol', '')).startswith('n17-stage'):
         return {'kind': 'unknown', 'label': '阶段待核实'}
-    # Legacy full-task checkpoints predate stage bindings.
-    return {'kind': 'full', 'label': '完整任务'}
+    # Missing source plan is not proof of full-task training.
+    return {'kind': 'unknown', 'label': '阶段待核实'}
 
 
 def enforce_scope(scope, selection, task_id):

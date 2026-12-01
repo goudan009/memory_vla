@@ -110,6 +110,22 @@ class AutoEvaluation:
             plan["items"][step].update(changes, updated_at=time.time())
             self._save(plan)
 
+    def cancel(self, plan_id, step):
+        with self.lock:
+            if plan_id not in self.plans or str(step) not in self.plans[plan_id]['items']:
+                raise ValueError('自动评估计划或步数不存在')
+            item = self.plans[plan_id]['items'][str(step)]
+            if item.get('pipeline_id') and item['state'] not in TERMINAL:
+                raise ValueError('正在提交或评估，请先通过原评估管理器停止')
+            if item['state'] in ('complete','existing'):
+                raise ValueError('已完成的评估不得取消')
+            if item.get('pipeline_id'):
+                p=next((p for p in self.pipeline.snapshot('b1k2026') if p['id']==item['pipeline_id']), None)
+                if p and p['state'] in ACTIVE:
+                    raise ValueError('启动流水线仍活动')
+            self._update(plan_id, str(step), state='cancelled', message='用户取消自动评估计划；不删除权重和历史结果')
+            return copy.deepcopy(self.plans[plan_id])
+
     def protected(self, run, checkpoint=None):
         with self.lock:
             for plan in self.plans.values():
@@ -194,6 +210,9 @@ class AutoEvaluation:
                     continue
                 ckpt = next((c for c in catalog["checkpoints"] if c.get("published") is True and c.get("job_id") == plan["run"] and c.get("optimizer_step") == int(step)), None)
                 if not ckpt:
+                    if not job.get('worker_alive') and job.get('state') in ('complete','failed','cancelled'):
+                        self._update(plan['id'], step, state='review', message='训练已结束，但未发现完整发布的该步权重')
+                        continue
                     break
                 try:
                     with self.resource_lock:

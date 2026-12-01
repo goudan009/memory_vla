@@ -39,8 +39,12 @@ def matching_result(e, sha, selection, episodes, seed, instance):
         return summary.get("remaining_units") == 0 and all(valid.get(i) == episodes for i in selection["stage_ids"])
     # For full evaluations do not reuse a different instance allocation merely
     # because it has the same weight and total number of results.
-    return (not e.get("stage_protocol") and not e.get("parallel_environments")
-            and e.get("rollouts") == episodes and len(e.get("native_metrics") or []) == episodes)
+    if e.get('stage_protocol') or e.get('rollouts') != episodes or len(e.get('native_metrics') or []) != episodes:
+        return False
+    parallel = e.get('parallel_environments') or []
+    return not parallel or (len(parallel) == 2 and [p.get('instance') for p in parallel] == [0, 1]
+        and all(p.get('eval_spec', {}).get('num_rollouts') == episodes // 2 for p in parallel)
+        and episodes % 2 == 0)
 
 
 def local_gpus():

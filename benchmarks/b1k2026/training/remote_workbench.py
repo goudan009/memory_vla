@@ -136,9 +136,8 @@ except Exception as error:
             # Existing acceptance belongs to its exact recipe and parent run;
             # it must not silently turn a fresh request into another train001.
             template['run_id'] = value['next_training_identity']['preflight_run_id']
-            if value.get('training_reservations'):
-                template = value['training_reservations'][0]['request'].copy()
-                template['initiator'] = 'user'
+            # The UI must explicitly bind the preflight; a new run always uses
+            # the fresh recipe, never an arbitrary first reservation.
             value['request_template']=template
         return value
 

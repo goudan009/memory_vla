@@ -764,7 +764,8 @@ class Handler(BaseHTTPRequestHandler):
                 value = {**value, 'auto_evaluation': auto_config}
             else:
                 try:
-                    value = {**value, 'auto_evaluation': self.auto_evaluation.register(request['run_id'], auto_config)}
+                    with RESOURCE_START_LOCK:
+                        value = {**value, 'auto_evaluation': self.auto_evaluation.register(request['run_id'], auto_config)}
                 except Exception as error:
                     value = {**value, 'auto_evaluation_error': str(error), 'auto_evaluation_config': auto_config}
         self._json(value, 200 if route.endswith("/preview") else 202)
@@ -995,7 +996,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
-        if route == '/api/training/auto-evaluation':
+        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel'):
             try:
                 if self.auto_evaluation is None:
                     raise ValueError('自动评估未初始化')
@@ -1007,7 +1008,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('请提交有效 JSON')
                 request = json.loads(self.rfile.read(length))
                 with RESOURCE_START_LOCK:
-                    self._json(self.auto_evaluation.register(request['run'], request['config']), 202)
+                    if route.endswith('/cancel'):
+                        result=self.auto_evaluation.cancel(request['plan_id'],request['step'])
+                    else:
+                        result=self.auto_evaluation.register(request['run'], request['config'])
+                    self._json(result, 202)
             except (ValueError, OSError, KeyError, TypeError) as error:
                 self._json({'error': str(error)}, 400)
             return

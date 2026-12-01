@@ -11,7 +11,7 @@ class RemoteNativeInferenceManager:
     def _call(self, action, payload=None):
         settings = self.training.device['b1k2026']
         code = '''
-import json, sys
+import json, sys, fcntl
 from pathlib import Path
 sys.path[:0] = [SOURCE]
 from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
@@ -24,6 +24,10 @@ class Context(B1K2026EvaluationMixin):
         return config
     def snapshot(self):
         return []
+lock_path = Path(SETTINGS['project']) / 'outputs/shared/web_launch/native_inference_rpc.lock'
+lock_path.parent.mkdir(parents=True, exist_ok=True)
+record_lock = lock_path.open('a')
+fcntl.flock(record_lock, fcntl.LOCK_EX)
 manager = NativeInferenceManager(Context(), HOST)
 try:
     if ACTION == 'resolve':
