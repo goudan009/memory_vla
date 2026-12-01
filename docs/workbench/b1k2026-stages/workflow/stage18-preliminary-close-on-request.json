@@ -1,0 +1,29 @@
+{
+  "benchmark": "b1k2026",
+  "device": "local",
+  "version": "V_0_0",
+  "protocol": "b1k2026_websocket",
+  "task": "make_microwave_popcorn",
+  "instance": 0,
+  "rollouts": 5,
+  "seed": 42,
+  "gpu_index": 0,
+  "policy_host": "172.28.62.17",
+  "policy_port": 8068,
+  "model_role": "self_trained",
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+  "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+  "engineering_only": true,
+  "use_existing_policy": true,
+  "language_mode": "task_description",
+  "record_video": true,
+  "video_steps_per_render": 24,
+  "attempt": 1,
+  "notes": "18补充：train005 baseline，关门与开机各五轮真实阶段初评",
+  "stage_selection": {
+    "stage_ids": ["task040_ffd654eaff30", "task040_b57d225aa65a"],
+    "execution": "independent",
+    "language": "task",
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "version": "v013",
+  "created_at": "2026-12-01",
+  "goal": "完成18号四阶段GR00T初评及未认证阶段诊断，修复真实嵌套观测的证据摘要",
+  "reason": "接续v012；eval004相机刷新和原生剩余单元恢复已实测，但RGB摘要读取嵌套观测而返回空字典。新增失败回归后，仅在原作业完全结束时复用官方预处理结果修正摘要。新初评绑定新源码，不迁移旧作业。研究配置和预算不变。",
+  "budget": {"training_steps": 0, "source_episode": 8180, "smoke_per_stage": 1, "preliminary_per_stage": 5, "maximum_valid_units": 24, "discarded_initial_observation_attempts": 2},
+  "identity": {
+    "benchmark": "b1k2026", "version": "V_0_0", "run_id": "b1k2026__v0__v00__train005", "checkpoint_step": 6000,
+    "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+    "policy_host": "172.28.62.17", "policy_port": 8068, "language_mode": "task_description", "control_mode": "temporal_ensemble", "rtc": false,
+    "inference_steps": 4, "valid_action_steps": 16, "physical_action_dim": 23,
+    "bundle_job": "20261201-020825-0ea0060c",
+    "stage_ids": ["task040_8f4e844fcf43", "task040_1967bff4ce71", "task040_ffd654eaff30", "task040_b57d225aa65a"],
+    "smoke_seeds": [42], "preliminary_seeds": [42, 43, 44, 45, 46]
+  },
+  "mainline": ["inventory", "smoke", "lifecycle", "evidence_fix", "preliminary", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "资源与baseline锁定", "after": [], "parallel": ["failure_audit"], "acceptance": "核对实时逐GPU锁、8068确切权重及其他作业；不抢占"},
+    {"id": "smoke", "title": "四阶段修复后冒烟", "after": ["inventory"], "parallel": ["failure_audit"], "acceptance": "沿用eval004四单元，各1轮；恢复门禁、模型预测动作、逐步物理真值、完整录像；模型失败与基础设施失败分开"},
+    {"id": "lifecycle", "title": "暂停恢复与单元隔离", "after": ["smoke"], "parallel": ["failure_audit"], "acceptance": "已完成开门记录和录像摘要不变；同job只补剩余单元。明确未支持中步物理/动作队列/推理历史严格续接"},
+    {"id": "evidence_fix", "title": "嵌套观测RGB摘要修复", "after": ["lifecycle"], "parallel": ["failure_audit"], "acceptance": "真实结构回归先失败后通过；复用官方_preprocess_obs；不改物理源码、模型参数或旧job绑定"},
+    {"id": "preliminary", "title": "四阶段各五轮初评", "after": ["evidence_fix"], "parallel": ["failure_audit"], "acceptance": "原preview/start；按GPU实际锁和容量分派，空闲设备可并行；每阶段5个原冻结seed，完整日志录像及新源码摘要"},
+    {"id": "failure_audit", "title": "四个未认证阶段原因审计", "after": [], "parallel": ["inventory", "smoke", "lifecycle", "evidence_fix", "preliminary"], "acceptance": "完成20261201-104720-55181692实际误差及AG证据分析；派生候选不认证、不发布，不放宽门禁"},
+    {"id": "report", "title": "8765结果关联及报告交付", "after": ["preliminary", "failure_audit"], "parallel": [], "acceptance": "每阶段初评与冒烟分列成功/有效、步数、原因、初态、录像、置信区间；实际播放和回归；无连续三项则保持阻塞，不执行跨越未认证阶段；锁内提交推送main"}
+  ]
+}

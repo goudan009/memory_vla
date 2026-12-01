@@ -51,7 +51,7 @@ class IsaacStageBackend:
             for metric in state.metrics:
                 metric.reset()
             before, _ = self.evaluator.env.get_obs()
-            before_rgb = rgb_fingerprints(before[0])
+            before_rgb = rgb_fingerprints(self.evaluator._preprocess_obs(before[0], state))
             # Native restore + physics-only stability checks do not refresh
             # renderer annotator buffers. Match the pinned evaluator's visual
             # refresh: render only, with no extra control or physics step.
@@ -60,7 +60,7 @@ class IsaacStageBackend:
             obs, _ = self.evaluator.env.get_obs()
             state.obs = self.evaluator._preprocess_obs(obs[0], state)
             self.record_event('observation_refresh', render_steps=3,
-                before_rgb_sha256=before_rgb, after_rgb_sha256=rgb_fingerprints(obs[0]))
+                before_rgb_sha256=before_rgb, after_rgb_sha256=rgb_fingerprints(state.obs))
             self.record_event('restored', state_ref=state_ref, receipt=receipt)
         return self._call(restore)
 

@@ -65,6 +65,30 @@ class IsaacBackendContractTests(unittest.TestCase):
         refresh = next(data for event, data in events if event == 'observation_refresh')
         self.assertNotEqual(refresh['before_rgb_sha256'], refresh['after_rgb_sha256'])
 
+    def test_refresh_fingerprints_use_native_preprocessed_nested_observation(self):
+        backend, calls = self.backend()
+        view = {'pixel': 0}
+        backend.render = lambda: view.update(pixel=1)
+        backend.evaluator.env.get_obs = lambda: ([{'robot': {'head': {
+            'rgb': torch.full((2, 2, 3), view['pixel'], dtype=torch.uint8)}}}], {})
+        processed = []
+        def preprocess(observation, state):
+            # Match the pinned evaluator: get_obs is nested, _preprocess_obs
+            # returns the official flatten_obs_dict camera keys.
+            processed.append(observation)
+            return {'robot::head::rgb': observation['robot']['head']['rgb']}
+        backend.evaluator._preprocess_obs = preprocess
+        events = []
+        backend.record_event = lambda event, **data: events.append((event, data))
+        backend.restore('snapshot')
+        refresh = next(data for event, data in events if event == 'observation_refresh')
+        self.assertEqual(set(refresh['before_rgb_sha256']), {'robot::head::rgb'})
+        self.assertEqual(set(refresh['after_rgb_sha256']), {'robot::head::rgb'})
+        self.assertNotEqual(refresh['before_rgb_sha256'], refresh['after_rgb_sha256'])
+        self.assertEqual(len(processed), 2)
+        self.assertEqual(backend.observe()['robot::head::rgb'][0, 0, 0].item(), 1)
+        self.assertEqual(calls.count('step'), 0)
+
     def test_transport_and_unverified_restore_are_invalid(self):
         backend, calls = self.backend()
         backend.evaluator.policy.forward = lambda obs: torch.full((1, 23), float('nan'))
