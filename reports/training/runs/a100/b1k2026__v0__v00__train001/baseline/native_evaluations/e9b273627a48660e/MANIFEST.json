@@ -27,6 +27,11 @@
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/eval/task040/eval001/env01/json/make_microwave_popcorn_301_4.json",
       "sha256": "3cffc0d7f55d41a522e72d45acc8fc7ff4ff9c8c416669394bf7fcd07d24ba8c"
     },
+    "env01/runner.json": {
+      "bytes": 2861,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/eval/task040/eval001/env01/runner.json",
+      "sha256": "fd48ef3c15be501511604588faad5b927288d56ef2b32d6c11e95c42d0932072"
+    },
     "env02/json/make_microwave_popcorn_302_0.json": {
       "bytes": 526,
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/eval/task040/eval001/env02/json/make_microwave_popcorn_302_0.json",
@@ -51,6 +56,11 @@
       "bytes": 528,
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/eval/task040/eval001/env02/json/make_microwave_popcorn_302_4.json",
       "sha256": "08ddf6c1a96094b87b5b703baff2c5b8bdf8c924bf8639e9e863201f9bdcb544"
+    },
+    "env02/runner.json": {
+      "bytes": 2861,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/eval/task040/eval001/env02/runner.json",
+      "sha256": "1ad1d84e5691bac6bab3bb79a98473aa6d08acc2db21bc736d70946077125008"
     },
     "evaluation.json": {
       "bytes": 13593,

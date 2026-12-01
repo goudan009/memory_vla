@@ -52,6 +52,11 @@
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/eval/task040/eval001/env01/progress/301_4.jsonl",
       "sha256": "b6af20c79d92c6a07f2bcc87169b2d910d5abc18109ad1cbda1d35b0e04aa91f"
     },
+    "env01/runner.json": {
+      "bytes": 2861,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/eval/task040/eval001/env01/runner.json",
+      "sha256": "ce85ac5dcaddc474c3665a09da114bdba3c85ef5b2d77423568781168c0270ba"
+    },
     "env02/json/make_microwave_popcorn_302_0.json": {
       "bytes": 2518,
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/eval/task040/eval001/env02/json/make_microwave_popcorn_302_0.json",
@@ -101,6 +106,11 @@
       "bytes": 2961,
       "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/eval/task040/eval001/env02/progress/302_4.jsonl",
       "sha256": "e85240a5f8c5693023b92813d7a91d2adc9b607e445ea627eebb0708b588e5fa"
+    },
+    "env02/runner.json": {
+      "bytes": 2861,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/eval/task040/eval001/env02/runner.json",
+      "sha256": "7c09b03e01773c5d8463be0a41ac266c33c9637025f3b36f82b8d445d3a66f65"
     },
     "evaluation.json": {
       "bytes": 29409,

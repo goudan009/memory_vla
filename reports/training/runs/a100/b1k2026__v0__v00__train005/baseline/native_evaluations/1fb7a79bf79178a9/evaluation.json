@@ -58,7 +58,8 @@
     "transitions": [],
     "planned_units": 3,
     "recorded_units": 1,
-    "remaining_units": 2
+    "remaining_units": 2,
+    "invalid_attempts": 0
   },
   "stage_records": [
     {
@@ -81,5 +82,8 @@
       "video_ref": "videos/ep8180-f1377-f1840-r001-a01.mp4"
     }
   ],
-  "completed_at": "2026-12-01 10:14:51"
+  "completed_at": "2026-12-01 14:36:35",
+  "engineering_smoke": false,
+  "engineering_id": null,
+  "research_denominator_eligible": true
 }
