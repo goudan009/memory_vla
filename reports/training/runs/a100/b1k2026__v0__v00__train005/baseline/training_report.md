@@ -195,6 +195,7 @@
 | --- | --- | --- | ---: | ---: | ---: |
 | b1k2026__v0__v00__train005__step006000 | c76ce70ed9fe | paused | 0 | 0 | 未记录 |
 | b1k2026__v0__v00__train005__step004000 | 057f2aa69d70 | complete | 10 | 0 | 0 |
+| b1k2026__v0__v00__train005__step006000 | 77823d6fe972 | complete | 10 | 0 | 0 |
 | b1k2026__v0__v00__train005__step006000 | e041099486c7 | complete | 0 | 0 | 未记录 |
 | b1k2026__v0__v00__train005__step002000 | a1eadc3edb32 | complete | 10 | 0 | 0 |
 | b1k2026__v0__v00__train005__step006000 | 37f2a230b455 | paused | 0 | 0 | 未记录 |
