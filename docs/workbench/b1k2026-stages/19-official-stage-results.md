@@ -6,6 +6,23 @@
 
 ## 已完成回归
 
+11:18第二组初评start202：job `da7c36740382` / GPU0 / eval006，PID1635100，实际启动11:18:06，日志`/nvme3/tmp/memory_vla/web_launch/da7c36740382.log`；关门/开机各5轮、seed42–46，8068同checkpoint，10单元。与GPU1 `2d6edd39bc03`互不抢占，保持单环境/每连接独立策略状态；两组均绑定backend SHA `0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb`。20个初评单元已实际提交，成绩仍待真实封存。
+
+11:17未认证四阶段诊断终态：`20261201-104720-55181692` complete，1752.279365秒；子报告SHA `4265fa047949f1ff0f3f14efff6d3f1db79411d1d2a4f19aad80a1228634d3f3`。`passed=true`仅表示定向测量完整执行，无新增认证；execution_verified/restore_verified仍false，catalog四项保持不变。
+
+| 未认证阶段 | 实测原因分类 | 冻结门禁下证据 |
+| --- | --- | --- |
+| skill_0 前往微波炉 | 原动作轨迹与官方边界目标存在明显偏差；不是初态恢复失败 | roundtrip/stability通过。780动作完整，781姿态样本。XY最小0.67440873m（frame712，当时yaw0.23058309rad），终点XY0.81632331m/yaw0.28558173rad；XY达标0tick，yaw达标7tick，联合0tick，最长连续0 |
+| skill_2 前往袋子 | 位置与朝向达标不同步；尚无依据归咎切分或放宽谓词 | roundtrip/stability通过。168动作完整，169样本；最小XY0.02202506m（frame1373，yaw0.06040043rad）；终点XY0.02988150m/yaw0.06042194rad。位置7tick、yaw34tick分别达标，联合0tick、最长连续0 |
+| skill_4 携袋 | 原起点缺少真实抓持前置，且恢复后稳定性不通过 | 原候选held=false、AG为空，4tick位置漂移8.819mm超过3mm；连续原动作从1377在1821建立真实AG，到1840 held=true且前置成立。派生原生快照含右臂FixedJoint，尚未恢复认证 |
+| skill_5 放袋 | 原起点同样缺少抓持；连续重建后仍有操作失败 | 原候选held=false；连续到2190时held=true且前置成立，生成含真实右臂AG的派生状态。1377→2610共1233原动作、1234样本，held在1821–2416为真（596样本），2417首次释放，此后袋子未放入；全段inside=true样本0，最终袋位置`[5.82491636,-0.21959433,0.09301281]`，held=false |
+
+两导航谓词的实际XY/yaw误差与冻结阈值直接核对，不用FUR。来源是已审计原区间及官方边界；当前测量不能进一步区分累计动力学/控制差异与切分选择的因果，不编造根因。连续原动作仅用于上述诊断，不计GR00T成功率。
+
+派生诊断快照保存在原诊断作业目录：`derived-skill_4.scene.json` SHA `4bcc2567e745a5227dbff6667e561ca0d2e44dc25bcee0ad275b099680fda79f`；`derived-skill_5.scene.json` SHA `cc3d84665a1e7b2dea1386c92033b040f8a999233fe691c21621983f8ac83084`。1840机器人位置`[6.90287781,0.18015954,0.00528552]`、袋位置`[7.50912333,-0.48782045,1.08306170]`；2190机器人`[6.34252453,0.61549205,0.00538234]`、袋`[6.00025988,-0.16110985,0.96295404]`。两份均保持restore_verified=false，不替换原候选、不写bundle；需要新环境恢复与余段认证才能讨论发布，当前没有这些认证证据。没有连续三个已认证阶段，连续闭环仍不执行。
+
+11:16新增真实验证：eval005首单元`observation_refresh`在control_tick0记录三路相机（left/right/zed）恢复前后非空SHA，三路均变化；摘要修复已在真实嵌套观测中生效，发生在restored/policy_reset/model_action之前。完整值在该单元`progress/*.jsonl`。复用真实worker1618251的PYTHONPATH/LD_LIBRARY_PATH，sim Python CPU阶段unittest **89项全部通过**（0.270秒，无仿真启动）；专用阶段选择浏览器五屏宽通过、零写；共用结果/备注/训练控件浏览器三Benchmark五屏宽通过、写请求均mock。完整推理表单768px失败仍单列，未以其他浏览器通过覆盖。
+
 11:11浏览器排错结论：仅更新`tests/inference_evaluation_browser.py`夹具，原阶段索引异步读取须等待；共享服务能力和续跑记录必须同时更新mock API，否则页面正常刷新会用旧夹具覆盖手工赋值。修复这些夹具问题后，真实生产页面通过双服务选择/预览、四环境共享服务及续跑检查，随后**仍失败**于768px布局：`eval-config` left325/right497/width172，workspace为`280px 452px`。截图`outputs/benchmarks/stage18-browser-768-failure.png`已保存并查看；实际表单被固定侧栏和配置预览挤窄，尚未满足原有最小200px验收。仅更新测试使用当前`.launch-workspace`布局，未放宽断言、未修改UI。全套推理表单浏览器回归不能报通过；其余未到达的后续检查仍未验收。此前该套所有写请求均为mock，不影响真实作业。Node selector通过、adapters27/27通过。
 
 11:04初评派发：原`/api/launch/preview`200核对10单元、seeds `[42,42,43,43,44,44,45,45,46,46]`、GPU1和原checkpoint/bundle；原start202，真实job `2d6edd39bc03`，启动11:03:40，父PID1616206，输出`Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval005`，日志`/nvme3/tmp/memory_vla/web_launch/2d6edd39bc03.log`。开门/抓袋各5轮，源码b4d8558，backend SHA `0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb`；未修改旧eval004。此时加载中，无初评终态成绩。GPU0仍跑官方失败诊断，关门/开机组待该卡按原锁正常释放。实时其他2025仿真与推理进程、VR全部保留。

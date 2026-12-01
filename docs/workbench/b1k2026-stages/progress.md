@@ -6,6 +6,12 @@
 
 ## 18 官方快照认证与诊断（执行中）
 
+11:18：关门/开机各5轮start202，真实job `da7c36740382`、GPU0、train005/step6000/eval006、父PID1635100、启动11:18:06；原checkpoint SHA及8068服务不变。与GPU1 `2d6edd39bc03`各10单元按原逐GPU锁并行，不改变4/8认证集合。20个初评单元均已通过原工作台提交，尚未终态，不提前报告完成。
+
+11:17：官方failure_trace正常complete/1752.279秒，终态报告SHA及四阶段原因表已入19。两个导航联合达标均0tick；原携袋/放袋缺AG已由连续重建对照定位，1821建立抓持、1840/2190生成含真实AG但未认证的派生状态；2417释放后全程未放入，inside真值0次。只完成测量，不新增认证、不开放阶段。GPU0正常释放后services实测free32316MiB，关门/开机各5轮preview200，准备start；GPU1首开门初评继续模型控制。
+
+11:16：eval005真实首观测三相机前后SHA均非空且均变化，tick0、policy reset及模型动作之前，摘要缺口已实跑验证。native CPU unittest89全通过；阶段浏览器与共用浏览器（三Benchmark/五屏宽、零真实写）均通过，完整推理表单768px失败仍保留。官方连续动作1840及2190边界均held=true/前置成立，生成两份派生诊断候选（restore_verified=false），未替换旧候选或发布认证；该诊断接近2610终点。
+
 11:11：推理表单浏览器夹具根因已复现并修正（等待阶段索引、mock API同步共享能力与续跑记录），双服务/四环境共享及续跑检查已走过；随后768px真实布局失败：评估表单172px，未放宽200px断言，截图保存并查看，UI保持原状。Node selector与adapters27通过。GPU1初评首单元已进入恢复；GPU0第二导航完成，位置7tick和yaw34tick分别达标但同时0tick，终点XY0.0298815m/yaw0.0604219rad；不改认证门禁。携袋连续原动作诊断仍待恢复。
 
 11:04：开门/抓袋各5轮初评经原preview200/start202已提交，job `2d6edd39bc03`、GPU1、train005/step6000/eval005、父PID1616206、实际启动11:03:40，冻结10单元、seed42–46、checkpoint及bundle摘要不变。已核对job.json、输出和新backend源码SHA `0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb`。GPU0仍跑原官方失败诊断，未抢占；关门/开机各5轮待其正常释放。广回归220 passed/7 skipped/6 subtests（76.29秒，一项torch弃用warning）。
