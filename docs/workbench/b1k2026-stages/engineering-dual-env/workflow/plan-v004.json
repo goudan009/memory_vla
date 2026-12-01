@@ -1,0 +1,17 @@
+{
+  "version": "v004",
+  "parent_plan": "v003",
+  "created_at": "2026-12-01",
+  "engineering_id": "eng026",
+  "reason": "用户重新授权使用4090 GPU0/1完成真实功能测试，并要求之后评估train007/step006000；后续推理仅A100。复用旧CPU验收与已认证快照，不再重复整套预检。",
+  "goal": "完成阶段双环境真实验证，再评估train007开机专项6000步权重",
+  "identity": {"benchmark":"b1k2026","version":"V_0_0","engineering_checkpoint":"b1k2026__v0__v00__train005__step006000","evaluation_checkpoint":"b1k2026__v0__v00__train007__step006000","bundle_job":"20261201-020825-0ea0060c"},
+  "budget": {"formal_training_steps":0,"engineering_remaining_units":4,"train007_valid_units":10,"environments_per_gpu":2,"formal_rounds_per_environment":5,"inference_device":"a100","simulation_allowed_gpus":[0,1]},
+  "mainline":["resources","runtime","train007-evaluation","archive"],
+  "nodes":[
+    {"id":"resources","title":"身份与资源核对","after":[],"parallel":[],"acceptance":"只读核对已存在作业、准确权重摘要、两4090与A100容量；保留训练和外部进程"},
+    {"id":"runtime","title":"双环境真实运行验证","after":["resources"],"parallel":[],"acceptance":"优先原job1fe7757ed01c仅续剩余4个工程单元；真实同卡重叠、独立恢复/reset/seed/录像动作物理、完成部分后暂停再续跑；CPU无效去重已有证据复用"},
+    {"id":"train007-evaluation","title":"train007六千步开机评估","after":["runtime"],"parallel":[],"acceptance":"确切train007/step006000、A100共享服务、同一4090双环境5+5有效、seed42–51、原语言及开机认证物理判据；诊断成功率不当完整任务Q"},
+    {"id":"archive","title":"归档与交付","after":["train007-evaluation"],"parallel":[],"acceptance":"核对实际归档/录像入口/显存/耗时与吞吐，明确PASS/PARTIAL/BLOCKED；释放本轮无依赖推理服务"}
+  ]
+}
