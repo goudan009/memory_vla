@@ -34,8 +34,11 @@ def validate_config(config, training=None):
         total, interval = ft.get("max_steps"), ft.get("save_steps")
         if type(total) is not int or type(interval) is not int or interval < 1 or any(s > total or (s % interval and s != total) for s in steps):
             raise ValueError("评估步数必须是正式训练保存点")
-        if training.get("stage_selection") and scope == "full":
+        trained = training.get("stage_selection")
+        if trained and scope == "full":
             raise ValueError("专项训练不能安排完整评估")
+        if trained and selection and (not set(selection.get("stage_ids", [])) <= set(trained.get("stage_ids", [])) or selection.get("registry_sha256") != trained.get("registry_sha256") or selection.get("language") != trained.get("language")):
+            raise ValueError("评估阶段超出训练数据范围")
     result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed)
     if selection is not None:
         result["stage_selection"] = copy.deepcopy(selection)
@@ -139,8 +142,8 @@ class AutoEvaluation:
                     continue
                 eid = p.get("evaluation_id")
                 e = next((j for j in evaluations if eid and j.get("id") == eid), None)
-                if p["state"] == "submitted" and e and e.get("state") in ("complete", "failed", "cancelled"):
-                    self._update(plan["id"], step, state=e["state"], evaluation_id=eid, message="评估进程已结束，查看原始结果")
+                if p["state"] == "submitted" and e and e.get("state") in ("complete", "failed", "cancelled", "stopped"):
+                    self._update(plan["id"], step, state="cancelled" if e["state"] == "stopped" else e["state"], evaluation_id=eid, message="评估进程已结束，查看原始结果")
                     try:
                         self.adapter.release(p)
                     except Exception as error:

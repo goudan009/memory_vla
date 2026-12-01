@@ -553,6 +553,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         const steps=el('train-auto-evaluation-steps').value.split(',').map(s=>Number(s.trim()));
         if(steps.some(s=>!Number.isInteger(s)||s<=0||s>p.finetune.max_steps||s%p.finetune.save_steps))throw Error('评估步数须为已保存的 Checkpoint');
         p.auto_evaluation={steps,episodes:Number(el('train-auto-evaluation-episodes').value),scope,seed:42};
+        if(scope==='stage'){
+          const selection=autoStages?.request();if(!selection)throw Error('请选择需要评估的具体阶段');
+          if(stageSelection&&(!selection.stage_ids.every(id=>stageSelection.stage_ids.includes(id))||selection.registry_sha256!==stageSelection.registry_sha256))throw Error('评估阶段超出训练范围');
+          p.auto_evaluation.stage_selection=selection;
+        }
       }
       return p;
     }
@@ -862,7 +867,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-checkpoint-note').textContent = label + ' · 新建优化器';
     el('train-checkpoint-note').title = el('train-checkpoint').value;
   }
+  let autoStages=null;
+  function syncAutoStages(){
+    if(!window.workbenchStageScope)return;
+    if(!autoStages)autoStages=window.workbenchStageScope.create(el('train-auto-stage-selector'),'eval',invalidatePlan);
+    if(!n17Mode()||!el('train-auto-evaluation-enable').checked||el('train-native-phase').value==='preflight'||el('train-auto-evaluation-scope').value!=='stage'){autoStages.dispose();return;}
+    void autoStages.setScope({task:40,device:'local'});
+  }
   function syncTrainingStages(){
+    syncAutoStages();
     if(!window.workbenchStageScope)return;
     if(!trainingStages)trainingStages=window.workbenchStageScope.create(el('train-stage-selector'),'train',invalidatePlan);
     const data=selectedDatasets();
@@ -1107,7 +1120,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if (start) {
         const submitted=result.job?adapter().job(result.job,result):result;
         chosen = {run:submitted.run||result.run_id,arm:submitted.arm||'baseline'};
-        message((result.status||result.state)==='queued'?'已加入训练队列；GPU空闲后启动，源码快照已固定。':'训练已提交，源码快照已固定。');
+        message(result.auto_evaluation_error?'训练已提交，但自动评估绑定失败：'+result.auto_evaluation_error:((result.status||result.state)==='queued'?'已加入训练队列；GPU空闲后启动，源码快照已固定。':'训练已提交，源码快照已固定。')+(result.auto_evaluation?' 自动评估计划已保存。':''),!!result.auto_evaluation_error);
         showDetailLoading();
         selectView('detail');
         await refresh();
@@ -1128,7 +1141,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function jobParameterTags(job){
     const p=job.parameter_summary||{};
     const mode=({action_full:'动作头全量',full:'全模型',lora:'LoRA',custom:'自定义冻结'})[p.fine_tuning_mode]||p.fine_tuning_mode;
-    const tags=[mode,p.learning_rate!=null?'LR '+p.learning_rate:null,p.scheduler,p.global_decisions!=null?'Batch '+p.global_decisions:p.global_decisions_max!=null?'Batch ≤'+p.global_decisions_max:null,p.train_episodes!=null?'示教 '+p.train_episodes:null,p.checkpoint?'起点 '+String(p.checkpoint).split('/').filter(Boolean).pop():null].filter(Boolean);
+    const tags=[job.training_scope?.label,mode,p.learning_rate!=null?'LR '+p.learning_rate:null,p.scheduler,p.global_decisions!=null?'Batch '+p.global_decisions:p.global_decisions_max!=null?'Batch ≤'+p.global_decisions_max:null,p.train_episodes!=null?'示教 '+p.train_episodes:null,p.checkpoint?'起点 '+String(p.checkpoint).split('/').filter(Boolean).pop():null].filter(Boolean);
     return tags.length?tags:['训练参数未索引'];
   }
   function jobParameterLine(job){return '<div class="subtle" style="overflow-wrap:anywhere">'+esc(jobParameterTags(job).join(' · '))+'</div>';}
@@ -2081,6 +2094,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(n17Mode()&&event.target.id==='train-n17-lr-choice')el('train-lr').value=el('train-n17-lr-choice').value;
       if(n17Mode()&&event.target.id==='train-native-phase')updateN17Controls({applyReservation:true});
       if(n17Mode()&&event.target.id==='train-sampling-order')updateN17Controls();
+      if(['train-auto-evaluation-enable','train-auto-evaluation-scope','train-native-phase'].includes(event.target.id))syncAutoStages();
       if(n17Mode()&&event.target.id==='train-microbatch')updateN17Controls({adjustAccum:true});
       if (Object.values(recommendedFields).includes(event.target.id)) {
         el('train-auto-recommend').checked = false;

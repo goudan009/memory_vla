@@ -62,12 +62,20 @@ class B1K2026AutoAdapter:
         else:
             selection = None
         enforce_scope(scope, selection, 40)
+        instance = 0
         if selection:
             from benchmarks.b1k2026.stages.catalog import registry_options
             stage_options = registry_options(self.root, 40, "local")
             if (not stage_options.get("available") or stage_options.get("registry_sha256") != selection.get("registry_sha256")
                     or not set(selection["stage_ids"]) <= set(stage_options.get("certified_stage_ids", []))):
                 raise ValueError("阶段尚未获得本机恢复认证")
+            from benchmarks.b1k2026.stages.catalog import _load
+            root, registry = _load(self.root, 40, "local")
+            payload = json.loads((root / "task040.json").read_text())
+            heldout = sorted(ep["source_episode_id"] for ep in payload["episodes"] if ep.get("split") == "validation")
+            if stage_options.get("certified_source_episode_id") not in heldout:
+                raise ValueError("认证场景不在验证集")
+            instance = heldout.index(stage_options["certified_source_episode_id"])
         sha = checkpoint["checkpoint_sha256"]
         # Historical results are not silently called complete. If any same-weight job
         # exists, surface it for comparison rather than wasting an evaluation.
@@ -102,7 +110,7 @@ class B1K2026AutoAdapter:
                          source_dir=catalog["source_dir"], python_path=catalog["python_path"],
                          task=task, language_mode=checkpoint["language_mode"])
         evaluation = dict(version="V_0_0", benchmark="b1k2026", protocol="b1k2026_websocket",
-                          task=task, instance=0, seed=c["seed"], rollouts=c["episodes"] // n,
+                          task=task, instance=instance, seed=c["seed"], rollouts=c["episodes"] // n,
                           gpu_index=gpu, policy_host=host, policy_port=port, use_existing_policy=True,
                           video_steps_per_render=24, record_video=True, notes=key, attempt=1,
                           model_role="self_trained", language_mode=checkpoint["language_mode"],
@@ -111,6 +119,6 @@ class B1K2026AutoAdapter:
             evaluation["stage_selection"] = selection
         if n == 2:
             evaluation.update(policy_endpoints=[dict(host=host, port=port)] * 2,
-                              environment_gpus=[gpu, gpu], instances=[0, 0] if selection else [0, 1])
+                              environment_gpus=[gpu, gpu], instances=[instance, instance] if selection else [0, 1])
         return dict(id=key, benchmark="b1k2026", device="local", inference_device="a100",
                     inference=inference, evaluation=evaluation)

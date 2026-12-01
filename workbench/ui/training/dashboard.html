@@ -1076,7 +1076,7 @@
     </div>
     <section id="train-auto-evaluation-panel" class="train-form-section" hidden>
       <h3 class="train-form-heading">自动评估</h3><label class="train-check"><input type="checkbox" id="train-auto-evaluation-enable">每个选定权重发布后自动评估</label>
-      <div class="train-config-fields"><label>Checkpoint 步数（逗号分隔）<input id="train-auto-evaluation-steps" type="text" value="5000,10000,15000,20000"></label><label>总回合数<input id="train-auto-evaluation-episodes" type="number" min="1" max="100" value="10"></label><label>评估范围<select id="train-auto-evaluation-scope"><option value="training">匹配训练数据范围（推荐）</option><option value="full">完整任务</option></select></label></div>
+      <div class="train-config-fields"><label>Checkpoint 步数（逗号分隔）<input id="train-auto-evaluation-steps" type="text" value="5000,10000,15000,20000"></label><label>总回合数<input id="train-auto-evaluation-episodes" type="number" min="1" max="100" value="10"></label><label>评估范围<select id="train-auto-evaluation-scope"><option value="training">匹配训练数据范围（推荐）</option><option value="full">完整任务</option><option value="stage">指定阶段</option></select></label><div id="train-auto-stage-selector" class="train-wide" hidden></div></div>
       <p class="train-hint">专项权重只评对应阶段。优先复用训练卡推理；4090 自动排队。预检不会创建评估。</p><button type="button" id="train-auto-evaluation-refresh">查看自动评估队列</button><pre id="train-auto-evaluation-status" class="log" hidden></pre>
     </section>
     <section id="train-preview-panel" class="train-preview-panel" hidden><div id="train-preview-result" class="train-preview-result" role="status" hidden></div><details id="train-plan-details" class="compact-fold" hidden><summary>查看完整预检记录</summary><pre id="train-plan" class="log" hidden></pre></details></section>

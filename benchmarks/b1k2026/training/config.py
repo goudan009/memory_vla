@@ -114,7 +114,7 @@ def validate_two_gpu(request, *, world_size=2, stage_preflight=False):
         from benchmarks.b1k2026.identity import parse_run_id
         number = parse_run_id(request['run_id'])['train_number']
         if request.get('formal_training_number') != number or request.get('stop_after_steps') is not None:
-            raise ValueError('formal ordinal must match the canonical train identity and complete 6000 steps')
+            raise ValueError(f'formal ordinal must match the canonical train identity and complete {max_steps} steps')
         if number == 1 and request.get('supersedes_run') != 'v0_0__test04__exp01__run002':
             raise ValueError('first formal run must explicitly supersede the discarded paused run002')
         if number > 1 and request.get('supersedes_run') is not None:

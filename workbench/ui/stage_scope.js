@@ -1,12 +1,12 @@
 /* Shared stage-selector lifecycle. Partial execution stays fail-closed. */
 (function(root){
   function create(host,kind,onChange=()=>{}){
-    let scope=null,component=null,generation=0,previewGeneration=0,pending=false,error=null;
+    let scope=null,component=null,generation=0,previewGeneration=0,pending=false,error=null,lockedSelection=null;
     const body=document.createElement("div"),status=document.createElement("div");
     status.className="stage-selector-summary";status.setAttribute("role","status");
     host.replaceChildren(body,status);host.hidden=true;
     function dispose(){
-      generation++;previewGeneration++;scope=null;pending=false;error=null;
+      generation++;previewGeneration++;scope=null;pending=false;error=null;lockedSelection=null;body.replaceChildren();
       component?.dispose();component=null;status.textContent="";host.hidden=true;
     }
     async function preview(){
@@ -29,7 +29,7 @@
     }
     async function setScope(next){
       if(!next){dispose();return;}
-      const key=JSON.stringify([next.task,next.device]);
+      const key=JSON.stringify([next.task,next.device,next.trainingScope||null]);
       if(scope?.key===key){scope.stride=next.stride;return;}
       dispose();scope={...next,key};const token=generation;pending=true;
       try{
@@ -39,6 +39,13 @@
         if(token!==generation)return;
         if(!response.ok)throw Error(data.error||"阶段索引读取失败");
         pending=false;
+        if(kind==="eval"&&next.trainingScope?.kind==="unknown")throw Error("权重训练阶段待核实");
+        if(kind==="eval"&&next.trainingScope?.kind==="stage"){
+          const s=next.trainingScope;
+          if(!data.available||s.registry_sha256!==data.registry_sha256||s.task_id!==next.task||!s.stage_ids?.every(id=>data.certified_stage_ids?.includes(id)))throw Error("权重阶段尚未获得当前仿真认证");
+          lockedSelection={stage_ids:s.stage_ids.slice(),registry_sha256:s.registry_sha256,execution:"independent",language:s.language};
+          status.textContent="专项评估 · "+s.label+"（随权重锁定）";host.hidden=false;onChange();return;
+        }
         if(data.available===false)return;
         if(data.available!==true)throw Error("阶段索引响应不完整");
         if(data.task_id!==next.task||data.device!==next.device)throw Error("阶段作用域不匹配");
@@ -53,6 +60,7 @@
     function request(){
       if(pending)throw Error("阶段索引正在读取");
       if(error)throw Error("阶段索引读取失败，请重新加载");
+      if(lockedSelection)return {...lockedSelection,stage_ids:lockedSelection.stage_ids.slice()};
       if(!component)return null;
       const result=component.inspect();
       if(!result.ok)throw Error(result.reason);

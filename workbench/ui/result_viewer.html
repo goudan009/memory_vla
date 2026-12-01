@@ -1551,7 +1551,10 @@
     const taskName=launchWizardMode==='new'&&wizardEnabled()?$('inference-native-task').value:selectedNativePolicy()?.task_name;
     const task=({turning_on_radio:0,make_microwave_popcorn:40})[taskName];
     if(task===undefined){evaluationStages.dispose();return;}
-    void evaluationStages.setScope({task,device:'local'});
+    const known=launchWizardMode==='new'?inferenceOptions?.checkpoints?.find(c=>c.path===$('inference-checkpoint').value):null;
+    const policy=selectedNativePolicy();
+    const trainingScope=known?.training_scope||policy?.serve_spec?.training_scope||(policy?.serve_spec?.training_identity?.stage_binding_sha256?{kind:'unknown'}:null);
+    void evaluationStages.setScope({task,device:'local',trainingScope});
   }
 
   // Native selects remain the single source of truth for validation, benchmark
@@ -1873,7 +1876,7 @@
       if(known?.language_mode)$('inference-native-language').value=known.language_mode;
       const fixedTask=$('inference-native-task').options.length===1;
       $('inference-native-task').hidden=fixedTask;$('inference-fixed-task').hidden=!fixedTask;
-      $('inference-fixed-task').textContent=$('inference-native-task').selectedOptions[0]?.textContent+' · 随权重确定';
+      $('inference-fixed-task').textContent=$('inference-native-task').selectedOptions[0]?.textContent+' · 随权重确定'+(known?.training_scope?' · '+known.training_scope.label:'');
       const fixedLanguage=$('inference-native-language').disabled;
       $('inference-native-language').hidden=fixedLanguage;$('inference-fixed-language').hidden=!fixedLanguage;
       $('inference-fixed-language').textContent=$('inference-native-language').selectedOptions[0]?.textContent+' · 沿用训练配置';
@@ -2720,7 +2723,7 @@
     if(window.benchmarkWorkbench?.current()==='b1k2026'){
       const ti=job.serve_spec?.training_identity;
       nativeCheckpointIdentity=ti?{checkpoint:job.checkpoint,checkpoint_sha256:job.checkpoint_sha256,
-        tasks:ti.tasks,language_mode:ti.language_mode,run:ti.run_id}:null;
+        tasks:ti.tasks,language_mode:ti.language_mode,run:ti.run_id,training_scope:job.serve_spec?.training_scope}:null;
       updateLaunchIdentity();
       embeddedPreviewKey=null;
     }
