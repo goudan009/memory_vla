@@ -1,0 +1,17 @@
+{
+  "version": "v009",
+  "created_at": "2026-12-01",
+  "goal": "完成18号补充：四个已认证阶段的GR00T闭环与评估生命周期验收",
+  "reason": "用户新增明确24轮预算和暂停恢复、隔离、录像、剩余失败阶段根因验收；继承v008真实认证，不重复采集或认证，不放宽阈值",
+  "budget": {"training_steps": 0, "source_episode": 8180, "stages": ["skill_1", "skill_3", "skill_6", "skill_7"], "smoke_per_stage": 1, "preliminary_per_stage": 5, "maximum_valid_units": 24},
+  "identity": {"benchmark": "b1k2026", "version": "V_0_0", "run_id": "b1k2026__v0__v00__train004", "checkpoint_step": 6000, "checkpoint_sha256": "ed69357de184a66d20994123843248c02987e0a07e51423e1682bde09aba95d2", "language_mode": "task_description", "control_mode": "temporal_ensemble", "rtc": false, "bundle_job": "20261201-020825-0ea0060c"},
+  "mainline": ["inventory", "smoke", "preliminary", "lifecycle", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "资源与baseline身份锁定", "after": [], "parallel": ["failure_audit"], "acceptance": "核对原GPU互斥范围、全部设备能力及确切checkpoint与正式推理参数；空闲GPU经原preview/start，不抢占"},
+    {"id": "smoke", "title": "四阶段各一轮模型冒烟", "after": ["inventory"], "parallel": ["failure_audit"], "acceptance": "四阶段各一真实模型单元，保存初始状态、动作、物理结果、步数、终止原因及完整录像；有效模型失败不阻止基础设施通过"},
+    {"id": "preliminary", "title": "四阶段各五轮初评", "after": ["smoke"], "parallel": ["failure_audit"], "acceptance": "仅对冒烟基础设施通过阶段各五轮，原正式推理参数，单阶段成功分子/有效分母、失败原因及视频可追溯"},
+    {"id": "lifecycle", "title": "暂停恢复与跨作业隔离", "after": ["preliminary"], "parallel": [], "acceptance": "在上述预算内验证原暂停/恢复语义、物理状态/动作队列/推理reset及已完成单元不重复；明确若仅支持未完成单元重跑而非中步严格续跑，不伪称一致性"},
+    {"id": "failure_audit", "title": "四个失败阶段CPU根因分析", "after": [], "parallel": ["inventory", "smoke", "preliminary"], "acceptance": "逐项区分前置、恢复、判据、切分与控制接口；只读原官方资源，证据不足保留未判定，不重跑认证或扩大阈值"},
+    {"id": "report", "title": "工作台与报告交付", "after": ["lifecycle", "failure_audit"], "parallel": [], "acceptance": "8765健康，回归通过，真实阶段结果和录像入口、完成/阻塞事项更新19报告与progress，提交推送main"}
+  ]
+}
