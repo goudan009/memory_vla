@@ -6,7 +6,7 @@ const benchmarks={all:'全部',b1k:'B1K-2025',b1k2026:'B1K-2026',libero:'LIBERO'
 const esc=v=>String(v??'—').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const version=v=>{if(!v)return '未标版本';const s=String(v),m=s.match(/^V[_ ]?(\d+(?:[._]\d+)*)$/i);return m?'V'+m[1].replaceAll('_','.'):s;};
-const stateLabel=s=>({complete:'已完成',completed:'已完成',training:'训练中',running:'运行中',failed:'异常',queued:'排队',stopped:'已停止',paused:'已暂停',submitted:'已提交',interrupted:'中断'})[s]||s||'未记录';
+const stateLabel=s=>({complete:'已完成',completed:'已完成',training:'训练中',running:'运行中',failed:'异常',queued:'排队',stopped:'已停止',paused:'已暂停',submitted:'已提交',interrupted:'中断',partial:'部分完成',recorded:'已有记录',in_progress:'进行中'})[s]||s||'未记录';
 const jsonKey=(...parts)=>JSON.stringify(parts);
 const params=new URLSearchParams(location.search);
 const page='experiment';let benchmark=Object.hasOwn(benchmarks,params.get('benchmark'))?params.get('benchmark'):'all';
@@ -270,7 +270,7 @@ function details(n){
    more.push(['reload','重新读取权重']);
    if(n.benchmark==='b1k2026'||d.analysis_report?.text)more.push(['evidence','下载训练证据']);
  }
- if(n.kind==='engineering_run'||n.engEntry){const e=n.engEntry||r;rows.unshift(['用途',e.purpose||r.notes],['测试版本',e.tested_version||n.version],['状态',stateLabel(r.state||e.status)],['实际步数',e.step],['源码摘要',e.source_sha256],['原工程身份',e.legacy_run_id],['关联正式训练',e.target_train_id]);if(e.report_available)main.unshift(['eng-report','下载工程报告',true]);if(e.target_train_id)main.push(['eng-related','定位关联训练']);}
+ if(n.kind==='engineering_run'||n.engEntry||(n.kind==='train'&&n.engineering&&n.benchmark==='b1k2026')){const e=n.engEntry||r;rows.unshift(['用途',e.purpose||r.notes],['测试版本',e.tested_version||n.version],['状态',stateLabel(r.state||e.status)],['实际步数',e.step],['源码摘要',e.source_sha256],['原工程身份',e.legacy_run_id],['关联正式训练',e.target_train_id]);if(e.report_available)main.unshift(['eng-report','下载工程报告',true]);if(e.target_train_id)main.push(['eng-related','定位关联训练']);}
  if(n.kind==='checkpoint'){
    const evaluations=descendants(n,'eval'),completed=evaluations.filter(x=>['complete','completed'].includes(x.raw.state||x.raw.status));
    rows=[['训练步数',r.step==null?null:r.step+' 步'],['训练损失',n.official?null:lossText(n)],['状态',n.official?'公共底座':nodeStatus(n)],['任务',(r.tasks||tr?.raw?.tasks)?.map(taskName)],['下级评估',evaluations.length+' 次'+(evaluations.length?' · '+completed.length+' 次已完成':'')]];
@@ -406,7 +406,7 @@ $('collapse').onclick=()=>{expanded.clear();drawTree();};$('refresh').onclick=()
 $('delete-close').onclick=invalidateDeletion;$('delete-dialog').onclose=()=>{if(!$('delete-dialog').open)deletion=null;};$('delete-dialog').oncancel=e=>{if(mutationBusy)e.preventDefault();else deletion=null;};$('delete-permanent').onchange=deleteMode;$('delete-children').onchange=()=>{deleteMode();void previewDelete();};$('delete-form').onsubmit=e=>void confirmDelete(e);$('undo-checkpoint').onclick=()=>void undoCheckpoint();
 $('inspector').onclick=async e=>{const button=e.target.closest('[data-action]'),a=button?.dataset.action,n=nodes.get(selected);if(!a||!n||button.disabled||mutationBusy||researchGraph?.isVirtual())return;const tr=getTrain(n),w=getWeight(n);
  if(a==='eng-report'){try{const d=await api('/api/engineering-catalog?'+new URLSearchParams({report:n.engEntry.eng_id}));download(d.report,n.engEntry.eng_id+'_report.md','text/markdown;charset=utf-8');}catch(e){status(e.message,true);}return;}
- if(a==='eng-related'){const target=[...nodes.values()].find(x=>x.kind==='train'&&!x.engineering&&x.run===n.engEntry?.target_train_id);if(target){experimentKind='all';choose(target.id);}else status('关联正式训练暂未读取',true);return;}
+ if(a==='eng-related'){const target=[...nodes.values()].find(x=>x.kind==='train'&&!x.engineering&&x.run===n.engEntry?.target_train_id);if(target){experimentKind='all';const id=target.id;rebuild();choose(id);}else status('关联正式训练暂未读取',true);return;}
  if(a==='delete'){void openDelete(n);return;}
  if(a==='expand'){expanded.add(n.id);drawTree();return;}
  if(a==='reload'&&tr){await loadCheckpoints(tr,{force:true});return;}
