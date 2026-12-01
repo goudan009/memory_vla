@@ -1688,6 +1688,7 @@
     if(pipelineBusy||inferenceBusy||launchBusy)return '正在处理提交，请稍候…';
     if(launchDeviceLoading)return '正在读取评估设备…';
     if(inferenceLoading&&launchWizardMode==='new')return '正在读取推理设备与权重…';
+    if(launchWizardMode==='new'&&!$('inference-checkpoint').value.trim())return '请选择模型权重';
     if(launchWizardMode==='new'&&!$('inference-gpu').value)return '请选择推理 GPU';
     if(!$('launch-mode').value.startsWith('dual')&&!$('launch-gpu').value)return '请选择评估 GPU';
     if(window.benchmarkWorkbench?.current()==='b1k2026'&&evaluationStages){try{evaluationStages.request();}catch(error){return error.message;}}
@@ -2051,16 +2052,25 @@
     if(payload===undefined&&path==='jobs')inferenceReads.set(url,request);
     try{return await request;}finally{if(inferenceReads.get(url)===request)inferenceReads.delete(url);}
   }
-  async function loadInferenceOptions(force=false) {
-    if((inferenceLoading && !force) || (inferenceOptions && !force)) return;
+  let inferenceCatalogRead=null,inferenceCatalogScope=null,inferenceCatalogGeneration=0;
+  function loadInferenceOptions(force=false) {
     const device=$('inference-device').value||'a100',benchmark=window.benchmarkWorkbench?.current();
+    const key=JSON.stringify([device,benchmark]);
+    if(inferenceCatalogRead?.key===key)return inferenceCatalogRead.promise;
+    if(inferenceOptions&&inferenceCatalogScope===key&&!force)return Promise.resolve();
+    const generation=++inferenceCatalogGeneration;
+    const promise=readInferenceOptions(device,benchmark,key,generation).finally(()=>{if(inferenceCatalogRead?.generation===generation)inferenceCatalogRead=null;});
+    inferenceCatalogRead={key,generation,promise};return promise;
+  }
+  async function readInferenceOptions(device,benchmark,key,generation) {
+    const current=()=>generation===inferenceCatalogGeneration&&device===($('inference-device').value||'a100')&&benchmark===window.benchmarkWorkbench?.current();
     inferenceLoading=true;$('inference-reload').disabled=true;
     $('inference-message').textContent='';$('inference-plan').hidden=true;updateLaunchWizard();
     $('inference-catalog-hint').textContent='正在读取所选设备的权重和显存…';
     try{
       const loaded=await inferenceAPI('options',undefined,device);
-      if(device!==$('inference-device').value||benchmark!==window.benchmarkWorkbench?.current()) return;
-      inferenceOptions=loaded;
+      if(!current())return;
+      inferenceOptions=loaded;inferenceCatalogScope=key;
       const data=inferenceOptions;
       $('inference-host-label').textContent=({local:'4090',a6000:'RTX 6000 Ada',a100:'A100'})[device]+' · '+data.host;
       $('inference-checkpoints').innerHTML=data.checkpoints.map(c=>
@@ -2080,10 +2090,11 @@
       renderInferenceWeights();applyInferenceCheckpoint();
       $('inference-catalog-hint').textContent=`${data.checkpoints.length} 个可选权重`;updateLaunchWizard();
     }catch(error){
-      if(device!==($('inference-device').value||'a100')||benchmark!==window.benchmarkWorkbench?.current()) return;
+      if(!current())return;
+      inferenceOptions=null;inferenceCatalogScope=null;
       $('inference-message').textContent='读取失败：'+error.message;$('inference-message').className='launch-message error';
       $('inference-catalog-hint').textContent=benchmark==='b1k2026'?'无法读取设备权重，请刷新重试或切换推理设备。':'可手动填写所选设备上的权重路径，刷新重试。';
-    }finally{if(device===($('inference-device').value||'a100')&&benchmark===window.benchmarkWorkbench?.current()){inferenceLoading=false;$('inference-reload').disabled=false;updateLaunchWizard();}}
+    }finally{if(current()){inferenceLoading=false;$('inference-reload').disabled=false;updateLaunchWizard();}}
   }
   function collectInferenceRequest() {
     if($('inference-gpu').value==='') throw Error('请选择推理 GPU');
@@ -4494,21 +4505,32 @@
           if(typeof target.path!=='string'||!target.path||typeof target.checkpoint_sha256!=='string'||
               !Array.isArray(target.tasks)||target.tasks.some(task=>!Number.isInteger(task)))
             throw Error('N1.7 checkpoint 缺少精确路径、SHA256 或已登记任务映射');
-          selectPage('launch');selectLaunchView('new');
-          $('launch-device').value='local';$('launch-kind').value='new';updateLaunchForm();
-          await loadLaunchOptions();
-          if(!launchOptions||!launchDeviceReady)throw Error('N1.7 原生评估环境不可用');
-          await loadInferenceOptions();
-          pendingInference=null;launchServiceChoice='';$('launch-service').value='';
-          $('launch-host').value='';$('launch-port').value='';
-          nativeCheckpointIdentity={checkpoint:target.path,checkpoint_sha256:target.checkpoint_sha256,
-            tasks:target.tasks,language_mode:target.language_mode||'task_description',run:target.run};
+          if(pipelineBusy||inferenceBusy||unifiedStatus.phase==='unknown')throw Error('当前启动提交尚未结束，请先处理启动记录');
+          clearUnifiedPolicy();pipelineDraft=null;embeddedPreviewKey=null;unifiedStatus={phase:'idle',message:''};
+          launchWizardMode='new';launchWizardStep=0;inferenceTargetSecond=false;
+          $('launch-device').value='local';$('launch-kind').value='new';$('inference-task40').checked=false;
+          const deviceOption=[...$('inference-device').options].find(o=>o.value===target.device&&!o.disabled&&!o.hidden);
+          if(!deviceOption)throw Error('该训练设备暂不支持直接启动推理：'+String(target.device||'未知设备'));
+          if($('inference-device').value!==target.device){$('inference-device').value=target.device;inferenceOptions=null;inferenceCatalogScope=null;inferenceJobs=[];for(const id of ['inference-source','inference-python'])$(id).value='';$('inference-gpu').innerHTML='';}
+          $('inference-checkpoint').value=target.path;$('inference-version').value='';
+          selectPage('launch');selectLaunchView('new');updateLaunchForm();$('inference-panel').open=true;
+          await Promise.all([loadLaunchOptions(),loadInferenceOptions(true)]);
+          if(window.benchmarkWorkbench?.current()!==target.benchmark||$('inference-device').value!==target.device||$('inference-checkpoint').value!==target.path)throw Error('跳转期间配置已改变，请重新选择权重');
+          const known=inferenceOptions?.checkpoints?.find(c=>c.path===target.path);
+          if(!known||known.checkpoint_sha256!==target.checkpoint_sha256){
+            $('inference-checkpoint').value='';$('inference-version').value='';renderInferenceWeights();applyInferenceCheckpoint();
+            const message='指定 Checkpoint 不在所选设备的已登记权重目录中，或 SHA256 不匹配。请刷新权重目录后重新选择。';
+            unifiedStatus={phase:'failed',message};updateLaunchWizard();throw Error(message);
+          }
+          nativeCheckpointIdentity={checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,
+            tasks:known.tasks,language_mode:known.language_mode||target.language_mode||'task_description',run:target.run};
+          $('inference-version').value=policyVersion(known.path);
+          $('inference-checkpoint').value=known.path;renderInferenceWeights();applyInferenceCheckpoint();
+          if($('inference-weight').value!==known.path)throw Error('无法精确选中指定 Checkpoint');
           updateLaunchIdentity();
-          $('inference-checkpoint').value=target.path;renderInferenceWeights();applyInferenceCheckpoint();
-          launchWizardMode='new';launchWizardStep=0;updateLaunchWizard();$('inference-panel').open=true;
           $('launch-tag').value='V0.0 / N1.7：训练 checkpoint · '+String(target.run||'').slice(0,80)+' · RTC off';
           $('launch-plan').hidden=true;$('launch-message').textContent='已载入训练权重。补全配置后点击启动推理评估。';
-          updateLaunchAvailability();
+          updateLaunchAvailability();updateLaunchWizard();
           return;
         }
         selectPage('training');
