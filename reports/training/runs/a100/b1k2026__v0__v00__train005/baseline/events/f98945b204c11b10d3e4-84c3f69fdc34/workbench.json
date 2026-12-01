@@ -1,0 +1,4105 @@
+{
+  "detail": {
+    "checkpoint_index": {
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+        "benchmarks/b1k2026/training/config.py": "ce251f768130a115297cb0861a7bcbb254a2671ef682d111fc30c858c282f4aa",
+        "benchmarks/b1k2026/training/continuation.py": "fb83270cbe96423d7dc99d4b56fb15a435a2da19e7cacc5a838067f995b45d31",
+        "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+        "benchmarks/b1k2026/training/remote_workbench.py": "ac09e11e5807193bdcdf740763e1594f94e2c9eddb0d54e4f02ce6f0a7295daf",
+        "benchmarks/b1k2026/training/resume.py": "3e867a37e8573543c1c27a17f1cb679cb27efad2b323d006475d2c43591d9ff4",
+        "benchmarks/b1k2026/training/sampling.py": "488f708c7c2709dc02a4f9dc4432cdf4d4b58667d9b620f797396e082d658f13",
+        "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+        "benchmarks/b1k2026/training/workbench.py": "f5772f9eac0633d643b3defe4078f6fbcdfaa4cd25b2287cbda1ede2a58a5c1d",
+        "benchmarks/b1k2026/training/worker.py": "d24eff7ece2123c4db1340b87d2f5c4b0784ccea585f87f89e7f88c49d09ff24",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+        "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "artifact_path": "Output/B1k2026/v0/v00/train005",
+      "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+      "batch": {
+        "accumulation": 1,
+        "effective": 64,
+        "microbatch": 64,
+        "world_size": 1
+      },
+      "benchmark": "b1k2026",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+      "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+      "complete": true,
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "display_version": "V0_0",
+      "experiment_id": null,
+      "language_mode": "task_description",
+      "method_family": "V0",
+      "optimizer_step": 6000,
+      "parameter_update_verified": true,
+      "rank_update_verified": [
+        0
+      ],
+      "recipe_sha256": "d84eb0d8ee60e0075b4bd6e082453f321623bd435c03590fafc92e8522c13465",
+      "run_id": "b1k2026__v0__v00__train005",
+      "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+      "task_prompts": {
+        "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+      },
+      "tasks": [
+        40
+      ],
+      "test_id": null,
+      "training_state_sha256": {
+        "dataset_state.json": "5e21736909c838b418776a99c939ad2cc7c1ff356bda282f58c92549d1a1165d",
+        "optimizer.pt": "b08baa2a1aaea3fa2c75f3e945f86812f9bf4557590bf5a800cfc266f8fb4ee3",
+        "rng_state.pth": "9051a09b05194ec232d828caf22e55175e180bbf10caeeaddd8c28e886b86a38",
+        "scheduler.pt": "2c960d31406b345d9ea0d680e904d6145dbe0fc3b960fbf26ae378848e83ec25",
+        "trainer_state.json": "3c1d13ce9eac3ce314daa31e74b8c90a51c9434b7dcfea72e206304befd9e475"
+      },
+      "version": "V_0_0",
+      "world_size": 1
+    },
+    "checkpoints": [
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+        "sha": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+        "step": 6000,
+        "tasks": [
+          40
+        ]
+      },
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step004000/checkpoint",
+        "sha": "c66109c0dbb28daf0e4666ffd0208a231eefbdeab44d06c019f72a06f25275b5",
+        "step": 4000,
+        "tasks": [
+          40
+        ]
+      },
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint",
+        "sha": "fb74a1fb2e738b4a987f6d3a2b63ceb600dd3ce58ec42c9e3dfb641891cd54df",
+        "step": 2000,
+        "tasks": [
+          40
+        ]
+      }
+    ],
+    "configuration": {
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/fb8f887a26ac79ac463ea6e25f9545e45c216b99c8afd4ea0c9b04a9ed3b4b1b",
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+        "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+        "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+        "benchmarks/b1k2026/training/config.py": "ce251f768130a115297cb0861a7bcbb254a2671ef682d111fc30c858c282f4aa",
+        "benchmarks/b1k2026/training/continuation.py": "fb83270cbe96423d7dc99d4b56fb15a435a2da19e7cacc5a838067f995b45d31",
+        "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+        "benchmarks/b1k2026/training/remote_workbench.py": "ac09e11e5807193bdcdf740763e1594f94e2c9eddb0d54e4f02ce6f0a7295daf",
+        "benchmarks/b1k2026/training/resume.py": "3e867a37e8573543c1c27a17f1cb679cb27efad2b323d006475d2c43591d9ff4",
+        "benchmarks/b1k2026/training/sampling.py": "488f708c7c2709dc02a4f9dc4432cdf4d4b58667d9b620f797396e082d658f13",
+        "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+        "benchmarks/b1k2026/training/workbench.py": "f5772f9eac0633d643b3defe4078f6fbcdfaa4cd25b2287cbda1ede2a58a5c1d",
+        "benchmarks/b1k2026/training/worker.py": "d24eff7ece2123c4db1340b87d2f5c4b0784ccea585f87f89e7f88c49d09ff24",
+        "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+        "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "artifact_path": "Output/B1k2026/v0/v00/train005",
+      "batch": {
+        "accumulation": 1,
+        "effective": 64,
+        "microbatch": 64,
+        "world_size": 1
+      },
+      "benchmark": "b1k2026",
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "display_version": "V0_0",
+      "experiment_id": null,
+      "formal_training": true,
+      "formal_training_number": 5,
+      "gpu": {
+        "index": 1,
+        "total_mb": 81920,
+        "used_mb": 12635,
+        "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936"
+      },
+      "gpus": [
+        {
+          "index": 1,
+          "total_mb": 81920,
+          "used_mb": 12635,
+          "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936"
+        }
+      ],
+      "method_family": "V0",
+      "optimizer_steps": 6000,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005",
+      "preflight_pending": true,
+      "python": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+      "recipe_sha256": "d84eb0d8ee60e0075b4bd6e082453f321623bd435c03590fafc92e8522c13465",
+      "request": {
+        "accept_preflight": "b1k2026__v0__v00__train005__preflight007",
+        "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+        "benchmark": "b1k2026",
+        "cleanup_preflight": false,
+        "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+        "data_prefetch_shards": 2,
+        "data_preparation_workers": 2,
+        "decode_only_used_frames": true,
+        "depends_on": [
+          "b1k2026__v0__v00__train004"
+        ],
+        "effective_batch": 64,
+        "engineering_only": false,
+        "enqueue": true,
+        "finetune": {
+          "dataloader_num_workers": 0,
+          "episode_sampling_rate": 0.1,
+          "global_batch_size": 64,
+          "gradient_accumulation_steps": 1,
+          "learning_rate": 0.0001,
+          "max_steps": 6000,
+          "num_shards_per_epoch": 100000,
+          "save_steps": 2000,
+          "shard_size": 1024,
+          "state_dropout_prob": 0.2,
+          "tune_diffusion_model": true,
+          "tune_llm": false,
+          "tune_projector": true,
+          "tune_visual": false,
+          "warmup_ratio": 0.05,
+          "weight_decay": 1e-05
+        },
+        "formal_training_number": 5,
+        "gpus": [
+          1
+        ],
+        "gradient_checkpointing": true,
+        "initiator": "agent",
+        "microbatch": 64,
+        "minimum_free_mib": 70000,
+        "notes": "Task40 Stride8采样覆盖对照",
+        "observation_stride": 8,
+        "preflight_only": false,
+        "run_id": "b1k2026__v0__v00__train005",
+        "sampling_phase": 0,
+        "seed": 42,
+        "training": {
+          "bf16": true,
+          "eval_strategy": "no",
+          "fp16": false,
+          "logging_steps": 10,
+          "lr_scheduler_type": "cosine",
+          "max_grad_norm": 1,
+          "optim": "adamw_torch_fused",
+          "save_only_model": false,
+          "save_total_limit": 5,
+          "tf32": true,
+          "use_ddp": false
+        },
+        "version": "V_0_0",
+        "video_backend": "torchcodec",
+        "video_decode_threads": 1
+      },
+      "run_id": "b1k2026__v0__v00__train005",
+      "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+      "stop_control": "optimizer-step-v1",
+      "tasks": [
+        40
+      ],
+      "test_id": null,
+      "training_verified": false,
+      "upstream": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+      "version": "V_0_0"
+    },
+    "epoch_progress": {
+      "completed": 5,
+      "current": 6,
+      "definition": "全部训练卡实际消费完训练集每个分片一次才完成一个 Epoch；不按样本量或训练预算换算。Epoch Loss 为该轮已记录训练 Loss 均值，跨轮更新不混入均值。",
+      "epochs": [
+        {
+          "complete": true,
+          "epoch": 1,
+          "first": 1,
+          "last": 1135,
+          "loss": 0.19166814159292023,
+          "steps": 1135
+        },
+        {
+          "complete": true,
+          "epoch": 2,
+          "first": 1137,
+          "last": 2270,
+          "loss": 0.04770353982300883,
+          "steps": 1134
+        },
+        {
+          "complete": true,
+          "epoch": 3,
+          "first": 2272,
+          "last": 3405,
+          "loss": 0.038674107142857135,
+          "steps": 1134
+        },
+        {
+          "complete": true,
+          "epoch": 4,
+          "first": 3407,
+          "last": 4540,
+          "loss": 0.030863716814159285,
+          "steps": 1134
+        },
+        {
+          "complete": true,
+          "epoch": 5,
+          "first": 4542,
+          "last": 5675,
+          "loss": 0.024746428571428575,
+          "steps": 1134
+        },
+        {
+          "complete": false,
+          "epoch": 6,
+          "first": 5677,
+          "last": 6000,
+          "loss": 0.0226875,
+          "steps": 324
+        }
+      ],
+      "shards": 71,
+      "valid_samples": 72645
+    },
+    "epochs": [
+      {
+        "complete": true,
+        "epoch": 1,
+        "first": 1,
+        "last": 1135,
+        "loss": 0.19166814159292023,
+        "steps": 1135
+      },
+      {
+        "complete": true,
+        "epoch": 2,
+        "first": 1137,
+        "last": 2270,
+        "loss": 0.04770353982300883,
+        "steps": 1134
+      },
+      {
+        "complete": true,
+        "epoch": 3,
+        "first": 2272,
+        "last": 3405,
+        "loss": 0.038674107142857135,
+        "steps": 1134
+      },
+      {
+        "complete": true,
+        "epoch": 4,
+        "first": 3407,
+        "last": 4540,
+        "loss": 0.030863716814159285,
+        "steps": 1134
+      },
+      {
+        "complete": true,
+        "epoch": 5,
+        "first": 4542,
+        "last": 5675,
+        "loss": 0.024746428571428575,
+        "steps": 1134
+      },
+      {
+        "complete": false,
+        "epoch": 6,
+        "first": 5677,
+        "last": 6000,
+        "loss": 0.0226875,
+        "steps": 324
+      }
+    ],
+    "initial_weights": {
+      "initialization": "independent generic base; optimizer/scheduler reset",
+      "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"
+    },
+    "job": {
+      "additional_training": {
+        "available": true,
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+        "default_additional_steps": null,
+        "learning_rate": null,
+        "parent_step": 6000,
+        "reason": "追加阶段保留模型、Optimizer、RNG及采样游标；必须显式选择新阶段学习率与调度器",
+        "scheduler": null
+      },
+      "arm": "baseline",
+      "benchmark": "b1k2026",
+      "can_cancel": false,
+      "can_delete": true,
+      "can_delete_checkpoint": true,
+      "can_delete_files": true,
+      "can_stop": false,
+      "category": "formal_training",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+      "checkpoint_interval": 2000,
+      "delete_requires_preview": true,
+      "display_version": "V0_0",
+      "formal_training_number": 5,
+      "gpu_index": null,
+      "gpus": [
+        1
+      ],
+      "id": "b1k2026__v0__v00__train005",
+      "initiator": "agent",
+      "max_steps": 6000,
+      "method_family": "V0",
+      "notes": "Task40 Stride8采样覆盖对照",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005",
+      "parameter_summary": {
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "global_decisions": 64,
+        "learning_rate": 0.0001
+      },
+      "pid": 2313015,
+      "queue": {
+        "affected_runs": [
+          "b1k2026__v0__v00__train005"
+        ],
+        "capacity_available": true,
+        "checked_at": 1796073029.840633,
+        "created_at": "2026-12-01T01:02:26.384556",
+        "jobs": [
+          {
+            "arm": "baseline",
+            "run": "b1k2026__v0__v00__train005"
+          }
+        ],
+        "previous_state": {},
+        "status": "completed",
+        "supervisor_alive": false,
+        "waiting_for_runs": [
+          "b1k2026__v0__v00__train005__preflight007"
+        ]
+      },
+      "resume": {
+        "available": false,
+        "reason": "只从已退出的暂停作业及其最新完整断点严格恢复"
+      },
+      "run": "b1k2026__v0__v00__train005",
+      "state": "complete",
+      "step": 6000,
+      "stop_after_step": null,
+      "stop_boundary": "checkpoint",
+      "stop_step_editable": true,
+      "tasks": [
+        40
+      ],
+      "training_run_id": "b1k2026__v0__v00__train005",
+      "validation_revision": "faab928f9128feee19f114a8439fb133765fb424c7303ddd493bf6cb2e8821b1",
+      "version": "V_0_0",
+      "worker_alive": false
+    },
+    "log_tail": "ad_norm': 0.12905628979206085, 'learning_rate': 3.0650527008162513e-07}\n\n 97%|█████████▋| 5800/6000 [3:49:38<08:23,  2.52s/it]\n 97%|█████████▋| 5801/6000 [3:49:40<08:10,  2.47s/it]\n 97%|█████████▋| 5802/6000 [3:49:43<08:05,  2.45s/it]\n 97%|█████████▋| 5803/6000 [3:49:45<07:56,  2.42s/it]\n 97%|█████████▋| 5804/6000 [3:49:48<08:35,  2.63s/it]\n 97%|█████████▋| 5805/6000 [3:49:51<08:16,  2.55s/it]\n 97%|█████████▋| 5806/6000 [3:49:53<08:02,  2.49s/it]\n 97%|█████████▋| 5807/6000 [3:49:55<07:55,  2.46s/it]\n 97%|█████████▋| 5808/6000 [3:49:58<07:48,  2.44s/it]\n 97%|█████████▋| 5809/6000 [3:50:00<07:45,  2.44s/it]\n 97%|█████████▋| 5810/6000 [3:50:03<07:42,  2.44s/it]\n                                                     \n{'loss': 0.0243, 'grad_norm': 0.19101443886756897, 'learning_rate': 2.767933618295082e-07}\n\n 97%|█████████▋| 5810/6000 [3:50:03<07:42,  2.44s/it]\n 97%|█████████▋| 5811/6000 [3:50:05<07:45,  2.46s/it]\n 97%|█████████▋| 5812/6000 [3:50:08<07:43,  2.47s/it]\n 97%|█████████▋| 5813/6000 [3:50:10<07:39,  2.46s/it]\n 97%|█████████▋| 5814/6000 [3:50:12<07:38,  2.47s/it]\n 97%|█████████▋| 5815/6000 [3:50:15<07:35,  2.46s/it]\n 97%|█████████▋| 5816/6000 [3:50:18<08:07,  2.65s/it]\n 97%|█████████▋| 5817/6000 [3:50:20<07:50,  2.57s/it]\n 97%|█████████▋| 5818/6000 [3:50:23<07:40,  2.53s/it]\n 97%|█████████▋| 5819/6000 [3:50:25<07:27,  2.47s/it]\n 97%|█████████▋| 5820/6000 [3:50:29<09:04,  3.03s/it]\n                                                     \n{'loss': 0.025, 'grad_norm': 0.14559921622276306, 'learning_rate': 2.485919095231326e-07}\n\n 97%|█████████▋| 5820/6000 [3:50:29<09:04,  3.03s/it]\n 97%|█████████▋| 5821/6000 [3:50:32<08:23,  2.81s/it]\n 97%|█████████▋| 5822/6000 [3:50:34<07:57,  2.68s/it]\n 97%|█████████▋| 5823/6000 [3:50:37<07:38,  2.59s/it]\n 97%|█████████▋| 5824/6000 [3:50:39<07:22,  2.51s/it]\n 97%|█████████▋| 5825/6000 [3:50:41<07:12,  2.47s/it]\n 97%|█████████▋| 5826/6000 [3:50:44<07:05,  2.44s/it]\n 97%|█████████▋| 5827/6000 [3:50:46<06:57,  2.41s/it]\n 97%|█████████▋| 5828/6000 [3:50:48<06:53,  2.41s/it]\n 97%|█████████▋| 5829/6000 [3:50:51<06:48,  2.39s/it]\n 97%|█████████▋| 5830/6000 [3:50:53<06:41,  2.36s/it]\n                                                     \n{'loss': 0.024, 'grad_norm': 0.21622683107852936, 'learning_rate': 2.219017698460002e-07}\n\n 97%|█████████▋| 5830/6000 [3:50:53<06:41,  2.36s/it]\n 97%|█████████▋| 5831/6000 [3:50:55<06:41,  2.37s/it]\n 97%|█████████▋| 5832/6000 [3:50:58<07:08,  2.55s/it]\n 97%|█████████▋| 5833/6000 [3:51:01<06:53,  2.47s/it]\n 97%|█████████▋| 5834/6000 [3:51:03<06:44,  2.44s/it]\n 97%|█████████▋| 5835/6000 [3:51:05<06:36,  2.40s/it]\n 97%|█████████▋| 5836/6000 [3:51:09<07:20,  2.69s/it]\n 97%|█████████▋| 5837/6000 [3:51:11<07:03,  2.60s/it]\n 97%|█████████▋| 5838/6000 [3:51:13<06:48,  2.52s/it]\n 97%|█████████▋| 5839/6000 [3:51:16<06:39,  2.48s/it]\n 97%|█████████▋| 5840/6000 [3:51:18<06:31,  2.45s/it]\n                                                     \n{'loss': 0.0224, 'grad_norm': 0.16656403243541718, 'learning_rate': 1.9672375357206452e-07}\n\n 97%|█████████▋| 5840/6000 [3:51:18<06:31,  2.45s/it]\n 97%|█████████▋| 5841/6000 [3:51:20<06:23,  2.41s/it]\n 97%|█████████▋| 5842/6000 [3:51:23<06:23,  2.43s/it]\n 97%|█████████▋| 5843/6000 [3:51:25<06:19,  2.41s/it]\n 97%|█████████▋| 5844/6000 [3:51:28<06:12,  2.39s/it]\n 97%|█████████▋| 5845/6000 [3:51:30<06:06,  2.36s/it]\n 97%|█████████▋| 5846/6000 [3:51:32<06:01,  2.35s/it]\n 97%|█████████▋| 5847/6000 [3:51:35<05:57,  2.34s/it]\n 97%|█████████▋| 5848/6000 [3:51:37<06:05,  2.40s/it]\n 97%|█████████▋| 5849/6000 [3:51:40<06:01,  2.40s/it]\n 98%|█████████▊| 5850/6000 [3:51:42<06:00,  2.40s/it]\n                                                     \n{'loss': 0.023, 'grad_norm': 0.2267780601978302, 'learning_rate': 1.73058625541056e-07}\n\n 98%|█████████▊| 5850/6000 [3:51:42<06:00,  2.40s/it]\n 98%|█████████▊| 5851/6000 [3:51:44<05:57,  2.40s/it]\n 98%|█████████▊| 5852/6000 [3:51:48<06:34,  2.67s/it]\n 98%|█████████▊| 5853/6000 [3:51:50<06:20,  2.59s/it]\n 98%|█████████▊| 5854/6000 [3:51:52<06:04,  2.49s/it]\n 98%|█████████▊| 5855/6000 [3:51:55<05:56,  2.46s/it]\n 98%|█████████▊| 5856/6000 [3:51:57<05:49,  2.43s/it]\n 98%|█████████▊| 5857/6000 [3:51:59<05:42,  2.39s/it]\n 98%|█████████▊| 5858/6000 [3:52:02<05:38,  2.38s/it]\n 98%|█████████▊| 5859/6000 [3:52:04<05:30,  2.35s/it]\n 98%|█████████▊| 5860/6000 [3:52:06<05:27,  2.34s/it]\n                                                     \n{'loss': 0.0251, 'grad_norm': 0.15326231718063354, 'learning_rate': 1.5090710463527836e-07}\n\n 98%|█████████▊| 5860/6000 [3:52:06<05:27,  2.34s/it]\n 98%|█████████▊| 5861/6000 [3:52:09<05:24,  2.34s/it]\n 98%|█████████▊| 5862/6000 [3:52:11<05:22,  2.34s/it]\n 98%|█████████▊| 5863/6000 [3:52:13<05:24,  2.37s/it]\n 98%|█████████▊| 5864/6000 [3:52:16<05:32,  2.44s/it]\n 98%|█████████▊| 5865/6000 [3:52:18<05:26,  2.42s/it]\n 98%|█████████▊| 5866/6000 [3:52:21<05:21,  2.40s/it]\n 98%|█████████▊| 5867/6000 [3:52:23<05:15,  2.37s/it]\n 98%|█████████▊| 5868/6000 [3:52:27<06:07,  2.78s/it]\n 98%|█████████▊| 5869/6000 [3:52:29<05:48,  2.66s/it]\n 98%|█████████▊| 5870/6000 [3:52:32<05:34,  2.57s/it]\n                                                     \n{'loss': 0.0208, 'grad_norm': 0.18593744933605194, 'learning_rate': 1.3026986375776485e-07}\n\n 98%|█████████▊| 5870/6000 [3:52:32<05:34,  2.57s/it]\n 98%|█████████▊| 5871/6000 [3:52:34<05:25,  2.52s/it]\n 98%|█████████▊| 5872/6000 [3:52:36<05:15,  2.46s/it]\n 98%|█████████▊| 5873/6000 [3:52:39<05:08,  2.43s/it]\n 98%|█████████▊| 5874/6000 [3:52:41<05:00,  2.39s/it]\n 98%|█████████▊| 5875/6000 [3:52:43<04:56,  2.38s/it]\n 98%|█████████▊| 5876/6000 [3:52:45<04:49,  2.34s/it]\n 98%|█████████▊| 5877/6000 [3:52:48<04:44,  2.31s/it]\n 98%|█████████▊| 5878/6000 [3:52:50<04:40,  2.30s/it]\n 98%|█████████▊| 5879/6000 [3:52:52<04:37,  2.29s/it]\n 98%|█████████▊| 5880/6000 [3:52:55<04:36,  2.30s/it]\n                                                     \n{'loss': 0.0228, 'grad_norm': 0.21510012447834015, 'learning_rate': 1.1114752981183917e-07}\n\n 98%|█████████▊| 5880/6000 [3:52:55<04:36,  2.30s/it]\n 98%|█████████▊| 5881/6000 [3:52:57<04:37,  2.33s/it]\n 98%|█████████▊| 5882/6000 [3:53:00<04:55,  2.51s/it]\n 98%|█████████▊| 5883/6000 [3:53:02<04:48,  2.46s/it]\n 98%|█████████▊| 5884/6000 [3:53:05<05:09,  2.66s/it]\n 98%|█████████▊| 5885/6000 [3:53:08<04:54,  2.56s/it]\n 98%|█████████▊| 5886/6000 [3:53:10<04:42,  2.48s/it]\n 98%|█████████▊| 5887/6000 [3:53:12<04:35,  2.44s/it]\n 98%|█████████▊| 5888/6000 [3:53:15<04:29,  2.40s/it]\n 98%|█████████▊| 5889/6000 [3:53:17<04:21,  2.36s/it]\n 98%|█████████▊| 5890/6000 [3:53:19<04:15,  2.32s/it]\n                                                     \n{'loss': 0.0207, 'grad_norm': 0.1511404663324356, 'learning_rate': 9.354068368204739e-08}\n\n 98%|█████████▊| 5890/6000 [3:53:19<04:15,  2.32s/it]\n 98%|█████████▊| 5891/6000 [3:53:22<04:13,  2.32s/it]\n 98%|█████████▊| 5892/6000 [3:53:24<04:08,  2.30s/it]\n 98%|█████████▊| 5893/6000 [3:53:26<04:07,  2.31s/it]\n 98%|█████████▊| 5894/6000 [3:53:28<04:03,  2.30s/it]\n 98%|█████████▊| 5895/6000 [3:53:31<04:00,  2.29s/it]\n 98%|█████████▊| 5896/6000 [3:53:33<04:00,  2.31s/it]\n 98%|█████████▊| 5897/6000 [3:53:36<04:12,  2.45s/it]\n 98%|█████████▊| 5898/6000 [3:53:38<04:03,  2.39s/it]\n 98%|█████████▊| 5899/6000 [3:53:40<03:58,  2.36s/it]\n 98%|█████████▊| 5900/6000 [3:53:43<04:18,  2.59s/it]\n                                                     \n{'loss': 0.0224, 'grad_norm': 0.13763244450092316, 'learning_rate': 7.744986021656076e-08}\n\n 98%|█████████▊| 5900/6000 [3:53:43<04:18,  2.59s/it]\n 98%|█████████▊| 5901/6000 [3:53:46<04:06,  2.49s/it]\n 98%|█████████▊| 5902/6000 [3:53:48<03:56,  2.42s/it]\n 98%|█████████▊| 5903/6000 [3:53:50<03:51,  2.38s/it]\n 98%|█████████▊| 5904/6000 [3:53:53<03:47,  2.37s/it]\n 98%|█████████▊| 5905/6000 [3:53:55<03:45,  2.37s/it]\n 98%|█████████▊| 5906/6000 [3:53:57<03:41,  2.35s/it]\n 98%|█████████▊| 5907/6000 [3:54:00<03:38,  2.35s/it]\n 98%|█████████▊| 5908/6000 [3:54:02<03:36,  2.36s/it]\n 98%|█████████▊| 5909/6000 [3:54:04<03:33,  2.35s/it]\n 98%|█████████▊| 5910/6000 [3:54:07<03:31,  2.35s/it]\n                                                     \n{'loss': 0.0236, 'grad_norm': 0.19487708806991577, 'learning_rate': 6.287554821087783e-08}\n\n 98%|█████████▊| 5910/6000 [3:54:07<03:31,  2.35s/it]\n 99%|█████████▊| 5911/6000 [3:54:09<03:29,  2.36s/it]\n 99%|█████████▊| 5912/6000 [3:54:12<03:42,  2.53s/it]\n 99%|█████████▊| 5913/6000 [3:54:14<03:36,  2.49s/it]\n 99%|█████████▊| 5914/6000 [3:54:17<03:33,  2.48s/it]\n 99%|█████████▊| 5915/6000 [3:54:21<04:09,  2.93s/it]\n 99%|█████████▊| 5916/6000 [3:54:23<03:52,  2.77s/it]\n 99%|█████████▊| 5917/6000 [3:54:26<03:41,  2.66s/it]\n 99%|█████████▊| 5918/6000 [3:54:28<03:32,  2.59s/it]\n 99%|█████████▊| 5919/6000 [3:54:30<03:24,  2.53s/it]\n 99%|█████████▊| 5920/6000 [3:54:33<03:19,  2.49s/it]\n                                                     \n{'loss': 0.0232, 'grad_norm': 0.17446443438529968, 'learning_rate': 4.981819039300284e-08}\n\n 99%|█████████▊| 5920/6000 [3:54:33<03:19,  2.49s/it]\n 99%|█████████▊| 5921/6000 [3:54:35<03:11,  2.43s/it]\n 99%|█████████▊| 5922/6000 [3:54:37<03:07,  2.41s/it]\n 99%|█████████▊| 5923/6000 [3:54:40<03:02,  2.37s/it]\n 99%|█████████▊| 5924/6000 [3:54:42<03:00,  2.37s/it]\n 99%|█████████▉| 5925/6000 [3:54:44<02:56,  2.35s/it]\n 99%|█████████▉| 5926/6000 [3:54:47<02:53,  2.35s/it]\n 99%|█████████▉| 5927/6000 [3:54:49<02:50,  2.33s/it]\n 99%|█████████▉| 5928/6000 [3:54:52<03:03,  2.55s/it]\n 99%|█████████▉| 5929/6000 [3:54:54<02:56,  2.48s/it]\n 99%|█████████▉| 5930/6000 [3:54:57<02:50,  2.44s/it]\n                                                     \n{'loss': 0.0247, 'grad_norm': 0.22057342529296875, 'learning_rate': 3.827818341000655e-08}\n\n 99%|█████████▉| 5930/6000 [3:54:57<02:50,  2.44s/it]\n 99%|█████████▉| 5931/6000 [3:55:00<03:06,  2.70s/it]\n 99%|█████████▉| 5932/6000 [3:55:02<02:54,  2.57s/it]\n 99%|█████████▉| 5933/6000 [3:55:05<02:46,  2.48s/it]\n 99%|█████████▉| 5934/6000 [3:55:07<02:39,  2.41s/it]\n 99%|█████████▉| 5935/6000 [3:55:09<02:35,  2.39s/it]\n 99%|█████████▉| 5936/6000 [3:55:12<02:33,  2.39s/it]\n 99%|█████████▉| 5937/6000 [3:55:14<02:30,  2.39s/it]\n 99%|█████████▉| 5938/6000 [3:55:16<02:27,  2.38s/it]\n 99%|█████████▉| 5939/6000 [3:55:19<02:23,  2.35s/it]\n 99%|█████████▉| 5940/6000 [3:55:21<02:20,  2.35s/it]\n                                                     \n{'loss': 0.0229, 'grad_norm': 0.19343635439872742, 'learning_rate': 2.8255877815946963e-08}\n\n 99%|█████████▉| 5940/6000 [3:55:21<02:20,  2.35s/it]\n 99%|█████████▉| 5941/6000 [3:55:23<02:18,  2.35s/it]\n 99%|█████████▉| 5942/6000 [3:55:26<02:15,  2.34s/it]\n 99%|█████████▉| 5943/6000 [3:55:28<02:18,  2.43s/it]\n 99%|█████████▉| 5944/6000 [3:55:31<02:15,  2.42s/it]\n 99%|█████████▉| 5945/6000 [3:55:33<02:10,  2.38s/it]\n 99%|█████████▉| 5946/6000 [3:55:35<02:08,  2.37s/it]\n 99%|█████████▉| 5947/6000 [3:55:39<02:29,  2.82s/it]\n 99%|█████████▉| 5948/6000 [3:55:42<02:18,  2.67s/it]\n 99%|█████████▉| 5949/6000 [3:55:44<02:12,  2.59s/it]\n 99%|█████████▉| 5950/6000 [3:55:46<02:06,  2.53s/it]\n                                                     \n{'loss': 0.0221, 'grad_norm': 0.1927201896905899, 'learning_rate': 1.9751578061244504e-08}\n\n 99%|█████████▉| 5950/6000 [3:55:46<02:06,  2.53s/it]\n 99%|█████████▉| 5951/6000 [3:55:49<02:00,  2.45s/it]\n 99%|█████████▉| 5952/6000 [3:55:51<01:55,  2.41s/it]\n 99%|█████████▉| 5953/6000 [3:55:53<01:52,  2.39s/it]\n 99%|█████████▉| 5954/6000 [3:55:56<01:48,  2.36s/it]\n 99%|█████████▉| 5955/6000 [3:55:58<01:45,  2.34s/it]\n 99%|█████████▉| 5956/6000 [3:56:00<01:42,  2.33s/it]\n 99%|█████████▉| 5957/6000 [3:56:02<01:40,  2.33s/it]\n 99%|█████████▉| 5958/6000 [3:56:05<01:38,  2.34s/it]\n 99%|█████████▉| 5959/6000 [3:56:08<01:43,  2.53s/it]\n 99%|█████████▉| 5960/6000 [3:56:10<01:37,  2.45s/it]\n                                                     \n{'loss': 0.0207, 'grad_norm': 0.17985276877880096, 'learning_rate': 1.2765542483417214e-08}\n\n 99%|█████████▉| 5960/6000 [3:56:10<01:37,  2.45s/it]\n 99%|█████████▉| 5961/6000 [3:56:12<01:32,  2.38s/it]\n 99%|█████████▉| 5962/6000 [3:56:15<01:28,  2.34s/it]\n 99%|█████████▉| 5963/6000 [3:56:18<01:34,  2.55s/it]\n 99%|█████████▉| 5964/6000 [3:56:20<01:29,  2.48s/it]\n 99%|█████████▉| 5965/6000 [3:56:22<01:24,  2.43s/it]\n 99%|█████████▉| 5966/6000 [3:56:24<01:20,  2.37s/it]\n 99%|█████████▉| 5967/6000 [3:56:27<01:17,  2.35s/it]\n 99%|█████████▉| 5968/6000 [3:56:29<01:14,  2.33s/it]\n 99%|█████████▉| 5969/6000 [3:56:31<01:11,  2.31s/it]\n100%|█████████▉| 5970/6000 [3:56:33<01:08,  2.29s/it]\n                                                     \n{'loss': 0.0224, 'grad_norm': 0.16443011164665222, 'learning_rate': 7.2979832992592365e-09}\n\n100%|█████████▉| 5970/6000 [3:56:34<01:08,  2.29s/it]\n100%|█████████▉| 5971/6000 [3:56:36<01:06,  2.30s/it]\n100%|█████████▉| 5972/6000 [3:56:38<01:05,  2.34s/it]\n100%|█████████▉| 5973/6000 [3:56:41<01:03,  2.34s/it]\n100%|█████████▉| 5974/6000 [3:56:43<01:00,  2.32s/it]\n100%|█████████▉| 5975/6000 [3:56:45<00:58,  2.32s/it]\n100%|█████████▉| 5976/6000 [3:56:48<00:59,  2.47s/it]\n100%|█████████▉| 5977/6000 [3:56:50<00:55,  2.39s/it]\n100%|█████████▉| 5978/6000 [3:56:52<00:51,  2.36s/it]\n100%|█████████▉| 5979/6000 [3:56:55<00:52,  2.52s/it]\n100%|█████████▉| 5980/6000 [3:56:58<00:49,  2.50s/it]\n                                                     \n{'loss': 0.0233, 'grad_norm': 0.24864178895950317, 'learning_rate': 3.349066598362649e-09}\n\n100%|█████████▉| 5980/6000 [3:56:58<00:49,  2.50s/it]\n100%|█████████▉| 5981/6000 [3:57:00<00:47,  2.48s/it]\n100%|█████████▉| 5982/6000 [3:57:03<00:44,  2.45s/it]\n100%|█████████▉| 5983/6000 [3:57:05<00:40,  2.40s/it]\n100%|█████████▉| 5984/6000 [3:57:07<00:37,  2.37s/it]\n100%|█████████▉| 5985/6000 [3:57:10<00:35,  2.36s/it]\n100%|█████████▉| 5986/6000 [3:57:12<00:33,  2.36s/it]\n100%|█████████▉| 5987/6000 [3:57:14<00:30,  2.38s/it]\n100%|█████████▉| 5988/6000 [3:57:17<00:28,  2.37s/it]\n100%|█████████▉| 5989/6000 [3:57:19<00:26,  2.38s/it]\n100%|█████████▉| 5990/6000 [3:57:21<00:23,  2.37s/it]\n                                                     \n{'loss': 0.0222, 'grad_norm': 0.1844368278980255, 'learning_rate': 9.189123380826114e-10}\n\n100%|█████████▉| 5990/6000 [3:57:21<00:23,  2.37s/it]\n100%|█████████▉| 5991/6000 [3:57:24<00:22,  2.52s/it]\n100%|█████████▉| 5992/6000 [3:57:27<00:19,  2.48s/it]\n100%|█████████▉| 5993/6000 [3:57:29<00:17,  2.44s/it]\n100%|█████████▉| 5994/6000 [3:57:31<00:14,  2.43s/it]\n100%|█████████▉| 5995/6000 [3:57:35<00:13,  2.76s/it]\n100%|█████████▉| 5996/6000 [3:57:37<00:10,  2.63s/it]\n100%|█████████▉| 5997/6000 [3:57:40<00:07,  2.55s/it]\n100%|█████████▉| 5998/6000 [3:57:42<00:04,  2.47s/it]\n100%|█████████▉| 5999/6000 [3:57:44<00:02,  2.44s/it]\n100%|██████████| 6000/6000 [3:57:47<00:00,  2.40s/it]\n                                                     \n{'loss': 0.0208, 'grad_norm': 0.16149508953094482, 'learning_rate': 7.594339912486703e-12}\n\n100%|██████████| 6000/6000 [3:57:47<00:00,  2.40s/it]Copying experiment config directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/native/experiment_cfg to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/native/checkpoint-6000/experiment_cfg\nCopying processor directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/native/processor to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/native/checkpoint-6000\nCopying wandb_config.json from /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/native/wandb_config.json to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/native/checkpoint-6000/wandb_config.json\n\n                                                     \n{'train_runtime': 14325.4111, 'train_samples_per_second': 26.806, 'train_steps_per_second': 0.419, 'train_loss': 0.06423134538034599}\n\n100%|██████████| 6000/6000 [3:58:45<00:00,  2.40s/it]\n100%|██████████| 6000/6000 [3:58:45<00:00,  2.39s/it]\n12/01/2026 05:10:21 - INFO - Model saved to /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/native\n12/01/2026 05:10:22 - INFO - Training completed!\n",
+    "sampling": {
+      "consumed_decisions": 384000,
+      "datasets": [
+        {
+          "action_delta_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "effective_anchors": 72645,
+          "episodes": [
+            {
+              "anchors": 483,
+              "episode": 0,
+              "raw_frames": 3879,
+              "source_episode_id": 8000,
+              "valid_length": 3864
+            },
+            {
+              "anchors": 548,
+              "episode": 1,
+              "raw_frames": 4398,
+              "source_episode_id": 8001,
+              "valid_length": 4383
+            },
+            {
+              "anchors": 432,
+              "episode": 2,
+              "raw_frames": 3464,
+              "source_episode_id": 8002,
+              "valid_length": 3449
+            },
+            {
+              "anchors": 441,
+              "episode": 3,
+              "raw_frames": 3541,
+              "source_episode_id": 8003,
+              "valid_length": 3526
+            },
+            {
+              "anchors": 476,
+              "episode": 4,
+              "raw_frames": 3822,
+              "source_episode_id": 8004,
+              "valid_length": 3807
+            },
+            {
+              "anchors": 416,
+              "episode": 5,
+              "raw_frames": 3340,
+              "source_episode_id": 8005,
+              "valid_length": 3325
+            },
+            {
+              "anchors": 366,
+              "episode": 6,
+              "raw_frames": 2937,
+              "source_episode_id": 8006,
+              "valid_length": 2922
+            },
+            {
+              "anchors": 472,
+              "episode": 7,
+              "raw_frames": 3785,
+              "source_episode_id": 8007,
+              "valid_length": 3770
+            },
+            {
+              "anchors": 371,
+              "episode": 8,
+              "raw_frames": 2976,
+              "source_episode_id": 8008,
+              "valid_length": 2961
+            },
+            {
+              "anchors": 605,
+              "episode": 9,
+              "raw_frames": 4853,
+              "source_episode_id": 8009,
+              "valid_length": 4838
+            },
+            {
+              "anchors": 465,
+              "episode": 10,
+              "raw_frames": 3731,
+              "source_episode_id": 8010,
+              "valid_length": 3716
+            },
+            {
+              "anchors": 422,
+              "episode": 11,
+              "raw_frames": 3391,
+              "source_episode_id": 8011,
+              "valid_length": 3376
+            },
+            {
+              "anchors": 409,
+              "episode": 12,
+              "raw_frames": 3285,
+              "source_episode_id": 8012,
+              "valid_length": 3270
+            },
+            {
+              "anchors": 505,
+              "episode": 13,
+              "raw_frames": 4050,
+              "source_episode_id": 8013,
+              "valid_length": 4035
+            },
+            {
+              "anchors": 431,
+              "episode": 14,
+              "raw_frames": 3456,
+              "source_episode_id": 8014,
+              "valid_length": 3441
+            },
+            {
+              "anchors": 350,
+              "episode": 15,
+              "raw_frames": 2810,
+              "source_episode_id": 8015,
+              "valid_length": 2795
+            },
+            {
+              "anchors": 406,
+              "episode": 16,
+              "raw_frames": 3262,
+              "source_episode_id": 8016,
+              "valid_length": 3247
+            },
+            {
+              "anchors": 390,
+              "episode": 17,
+              "raw_frames": 3135,
+              "source_episode_id": 8017,
+              "valid_length": 3120
+            },
+            {
+              "anchors": 452,
+              "episode": 18,
+              "raw_frames": 3625,
+              "source_episode_id": 8018,
+              "valid_length": 3610
+            },
+            {
+              "anchors": 339,
+              "episode": 19,
+              "raw_frames": 2727,
+              "source_episode_id": 8019,
+              "valid_length": 2712
+            },
+            {
+              "anchors": 457,
+              "episode": 20,
+              "raw_frames": 3670,
+              "source_episode_id": 8020,
+              "valid_length": 3655
+            },
+            {
+              "anchors": 399,
+              "episode": 21,
+              "raw_frames": 3200,
+              "source_episode_id": 8021,
+              "valid_length": 3185
+            },
+            {
+              "anchors": 380,
+              "episode": 22,
+              "raw_frames": 3051,
+              "source_episode_id": 8022,
+              "valid_length": 3036
+            },
+            {
+              "anchors": 358,
+              "episode": 23,
+              "raw_frames": 2879,
+              "source_episode_id": 8023,
+              "valid_length": 2864
+            },
+            {
+              "anchors": 496,
+              "episode": 24,
+              "raw_frames": 3979,
+              "source_episode_id": 8024,
+              "valid_length": 3964
+            },
+            {
+              "anchors": 427,
+              "episode": 25,
+              "raw_frames": 3425,
+              "source_episode_id": 8025,
+              "valid_length": 3410
+            },
+            {
+              "anchors": 341,
+              "episode": 26,
+              "raw_frames": 2737,
+              "source_episode_id": 8026,
+              "valid_length": 2722
+            },
+            {
+              "anchors": 363,
+              "episode": 27,
+              "raw_frames": 2917,
+              "source_episode_id": 8027,
+              "valid_length": 2902
+            },
+            {
+              "anchors": 470,
+              "episode": 28,
+              "raw_frames": 3775,
+              "source_episode_id": 8028,
+              "valid_length": 3760
+            },
+            {
+              "anchors": 420,
+              "episode": 29,
+              "raw_frames": 3370,
+              "source_episode_id": 8029,
+              "valid_length": 3355
+            },
+            {
+              "anchors": 538,
+              "episode": 30,
+              "raw_frames": 4314,
+              "source_episode_id": 8030,
+              "valid_length": 4299
+            },
+            {
+              "anchors": 395,
+              "episode": 31,
+              "raw_frames": 3175,
+              "source_episode_id": 8031,
+              "valid_length": 3160
+            },
+            {
+              "anchors": 475,
+              "episode": 32,
+              "raw_frames": 3808,
+              "source_episode_id": 8032,
+              "valid_length": 3793
+            },
+            {
+              "anchors": 372,
+              "episode": 33,
+              "raw_frames": 2990,
+              "source_episode_id": 8033,
+              "valid_length": 2975
+            },
+            {
+              "anchors": 434,
+              "episode": 34,
+              "raw_frames": 3480,
+              "source_episode_id": 8034,
+              "valid_length": 3465
+            },
+            {
+              "anchors": 365,
+              "episode": 35,
+              "raw_frames": 2935,
+              "source_episode_id": 8035,
+              "valid_length": 2920
+            },
+            {
+              "anchors": 391,
+              "episode": 36,
+              "raw_frames": 3140,
+              "source_episode_id": 8036,
+              "valid_length": 3125
+            },
+            {
+              "anchors": 486,
+              "episode": 37,
+              "raw_frames": 3896,
+              "source_episode_id": 8037,
+              "valid_length": 3881
+            },
+            {
+              "anchors": 515,
+              "episode": 38,
+              "raw_frames": 4129,
+              "source_episode_id": 8038,
+              "valid_length": 4114
+            },
+            {
+              "anchors": 453,
+              "episode": 39,
+              "raw_frames": 3632,
+              "source_episode_id": 8039,
+              "valid_length": 3617
+            },
+            {
+              "anchors": 338,
+              "episode": 40,
+              "raw_frames": 2713,
+              "source_episode_id": 8040,
+              "valid_length": 2698
+            },
+            {
+              "anchors": 485,
+              "episode": 41,
+              "raw_frames": 3895,
+              "source_episode_id": 8041,
+              "valid_length": 3880
+            },
+            {
+              "anchors": 365,
+              "episode": 42,
+              "raw_frames": 2929,
+              "source_episode_id": 8042,
+              "valid_length": 2914
+            },
+            {
+              "anchors": 296,
+              "episode": 43,
+              "raw_frames": 2378,
+              "source_episode_id": 8043,
+              "valid_length": 2363
+            },
+            {
+              "anchors": 441,
+              "episode": 44,
+              "raw_frames": 3537,
+              "source_episode_id": 8044,
+              "valid_length": 3522
+            },
+            {
+              "anchors": 422,
+              "episode": 45,
+              "raw_frames": 3384,
+              "source_episode_id": 8045,
+              "valid_length": 3369
+            },
+            {
+              "anchors": 384,
+              "episode": 46,
+              "raw_frames": 3083,
+              "source_episode_id": 8046,
+              "valid_length": 3068
+            },
+            {
+              "anchors": 432,
+              "episode": 47,
+              "raw_frames": 3467,
+              "source_episode_id": 8047,
+              "valid_length": 3452
+            },
+            {
+              "anchors": 396,
+              "episode": 48,
+              "raw_frames": 3177,
+              "source_episode_id": 8048,
+              "valid_length": 3162
+            },
+            {
+              "anchors": 377,
+              "episode": 49,
+              "raw_frames": 3027,
+              "source_episode_id": 8049,
+              "valid_length": 3012
+            },
+            {
+              "anchors": 410,
+              "episode": 50,
+              "raw_frames": 3295,
+              "source_episode_id": 8050,
+              "valid_length": 3280
+            },
+            {
+              "anchors": 526,
+              "episode": 51,
+              "raw_frames": 4221,
+              "source_episode_id": 8051,
+              "valid_length": 4206
+            },
+            {
+              "anchors": 442,
+              "episode": 52,
+              "raw_frames": 3547,
+              "source_episode_id": 8052,
+              "valid_length": 3532
+            },
+            {
+              "anchors": 384,
+              "episode": 53,
+              "raw_frames": 3086,
+              "source_episode_id": 8053,
+              "valid_length": 3071
+            },
+            {
+              "anchors": 435,
+              "episode": 54,
+              "raw_frames": 3488,
+              "source_episode_id": 8054,
+              "valid_length": 3473
+            },
+            {
+              "anchors": 407,
+              "episode": 55,
+              "raw_frames": 3264,
+              "source_episode_id": 8055,
+              "valid_length": 3249
+            },
+            {
+              "anchors": 392,
+              "episode": 56,
+              "raw_frames": 3149,
+              "source_episode_id": 8056,
+              "valid_length": 3134
+            },
+            {
+              "anchors": 406,
+              "episode": 57,
+              "raw_frames": 3259,
+              "source_episode_id": 8057,
+              "valid_length": 3244
+            },
+            {
+              "anchors": 393,
+              "episode": 58,
+              "raw_frames": 3158,
+              "source_episode_id": 8058,
+              "valid_length": 3143
+            },
+            {
+              "anchors": 270,
+              "episode": 59,
+              "raw_frames": 2171,
+              "source_episode_id": 8059,
+              "valid_length": 2156
+            },
+            {
+              "anchors": 384,
+              "episode": 60,
+              "raw_frames": 3080,
+              "source_episode_id": 8060,
+              "valid_length": 3065
+            },
+            {
+              "anchors": 432,
+              "episode": 61,
+              "raw_frames": 3466,
+              "source_episode_id": 8061,
+              "valid_length": 3451
+            },
+            {
+              "anchors": 421,
+              "episode": 62,
+              "raw_frames": 3378,
+              "source_episode_id": 8062,
+              "valid_length": 3363
+            },
+            {
+              "anchors": 365,
+              "episode": 63,
+              "raw_frames": 2932,
+              "source_episode_id": 8063,
+              "valid_length": 2917
+            },
+            {
+              "anchors": 385,
+              "episode": 64,
+              "raw_frames": 3089,
+              "source_episode_id": 8064,
+              "valid_length": 3074
+            },
+            {
+              "anchors": 443,
+              "episode": 65,
+              "raw_frames": 3553,
+              "source_episode_id": 8065,
+              "valid_length": 3538
+            },
+            {
+              "anchors": 376,
+              "episode": 66,
+              "raw_frames": 3020,
+              "source_episode_id": 8066,
+              "valid_length": 3005
+            },
+            {
+              "anchors": 462,
+              "episode": 67,
+              "raw_frames": 3710,
+              "source_episode_id": 8067,
+              "valid_length": 3695
+            },
+            {
+              "anchors": 398,
+              "episode": 68,
+              "raw_frames": 3194,
+              "source_episode_id": 8068,
+              "valid_length": 3179
+            },
+            {
+              "anchors": 503,
+              "episode": 69,
+              "raw_frames": 4036,
+              "source_episode_id": 8069,
+              "valid_length": 4021
+            },
+            {
+              "anchors": 388,
+              "episode": 70,
+              "raw_frames": 3112,
+              "source_episode_id": 8070,
+              "valid_length": 3097
+            },
+            {
+              "anchors": 361,
+              "episode": 71,
+              "raw_frames": 2901,
+              "source_episode_id": 8071,
+              "valid_length": 2886
+            },
+            {
+              "anchors": 335,
+              "episode": 72,
+              "raw_frames": 2692,
+              "source_episode_id": 8072,
+              "valid_length": 2677
+            },
+            {
+              "anchors": 347,
+              "episode": 73,
+              "raw_frames": 2787,
+              "source_episode_id": 8073,
+              "valid_length": 2772
+            },
+            {
+              "anchors": 329,
+              "episode": 74,
+              "raw_frames": 2647,
+              "source_episode_id": 8074,
+              "valid_length": 2632
+            },
+            {
+              "anchors": 370,
+              "episode": 75,
+              "raw_frames": 2970,
+              "source_episode_id": 8075,
+              "valid_length": 2955
+            },
+            {
+              "anchors": 385,
+              "episode": 76,
+              "raw_frames": 3092,
+              "source_episode_id": 8076,
+              "valid_length": 3077
+            },
+            {
+              "anchors": 366,
+              "episode": 77,
+              "raw_frames": 2937,
+              "source_episode_id": 8077,
+              "valid_length": 2922
+            },
+            {
+              "anchors": 415,
+              "episode": 78,
+              "raw_frames": 3330,
+              "source_episode_id": 8078,
+              "valid_length": 3315
+            },
+            {
+              "anchors": 373,
+              "episode": 79,
+              "raw_frames": 2992,
+              "source_episode_id": 8079,
+              "valid_length": 2977
+            },
+            {
+              "anchors": 338,
+              "episode": 80,
+              "raw_frames": 2716,
+              "source_episode_id": 8080,
+              "valid_length": 2701
+            },
+            {
+              "anchors": 507,
+              "episode": 81,
+              "raw_frames": 4069,
+              "source_episode_id": 8081,
+              "valid_length": 4054
+            },
+            {
+              "anchors": 366,
+              "episode": 82,
+              "raw_frames": 2937,
+              "source_episode_id": 8082,
+              "valid_length": 2922
+            },
+            {
+              "anchors": 350,
+              "episode": 83,
+              "raw_frames": 2815,
+              "source_episode_id": 8083,
+              "valid_length": 2800
+            },
+            {
+              "anchors": 336,
+              "episode": 84,
+              "raw_frames": 2701,
+              "source_episode_id": 8084,
+              "valid_length": 2686
+            },
+            {
+              "anchors": 360,
+              "episode": 85,
+              "raw_frames": 2891,
+              "source_episode_id": 8085,
+              "valid_length": 2876
+            },
+            {
+              "anchors": 325,
+              "episode": 86,
+              "raw_frames": 2614,
+              "source_episode_id": 8086,
+              "valid_length": 2599
+            },
+            {
+              "anchors": 303,
+              "episode": 87,
+              "raw_frames": 2436,
+              "source_episode_id": 8087,
+              "valid_length": 2421
+            },
+            {
+              "anchors": 303,
+              "episode": 88,
+              "raw_frames": 2436,
+              "source_episode_id": 8088,
+              "valid_length": 2421
+            },
+            {
+              "anchors": 397,
+              "episode": 89,
+              "raw_frames": 3191,
+              "source_episode_id": 8089,
+              "valid_length": 3176
+            },
+            {
+              "anchors": 379,
+              "episode": 90,
+              "raw_frames": 3042,
+              "source_episode_id": 8090,
+              "valid_length": 3027
+            },
+            {
+              "anchors": 376,
+              "episode": 91,
+              "raw_frames": 3019,
+              "source_episode_id": 8091,
+              "valid_length": 3004
+            },
+            {
+              "anchors": 429,
+              "episode": 92,
+              "raw_frames": 3442,
+              "source_episode_id": 8092,
+              "valid_length": 3427
+            },
+            {
+              "anchors": 556,
+              "episode": 93,
+              "raw_frames": 4458,
+              "source_episode_id": 8093,
+              "valid_length": 4443
+            },
+            {
+              "anchors": 394,
+              "episode": 94,
+              "raw_frames": 3160,
+              "source_episode_id": 8094,
+              "valid_length": 3145
+            },
+            {
+              "anchors": 360,
+              "episode": 95,
+              "raw_frames": 2890,
+              "source_episode_id": 8095,
+              "valid_length": 2875
+            },
+            {
+              "anchors": 372,
+              "episode": 96,
+              "raw_frames": 2988,
+              "source_episode_id": 8096,
+              "valid_length": 2973
+            },
+            {
+              "anchors": 388,
+              "episode": 97,
+              "raw_frames": 3117,
+              "source_episode_id": 8097,
+              "valid_length": 3102
+            },
+            {
+              "anchors": 392,
+              "episode": 98,
+              "raw_frames": 3145,
+              "source_episode_id": 8098,
+              "valid_length": 3130
+            },
+            {
+              "anchors": 335,
+              "episode": 99,
+              "raw_frames": 2692,
+              "source_episode_id": 8099,
+              "valid_length": 2677
+            },
+            {
+              "anchors": 412,
+              "episode": 100,
+              "raw_frames": 3307,
+              "source_episode_id": 8100,
+              "valid_length": 3292
+            },
+            {
+              "anchors": 391,
+              "episode": 101,
+              "raw_frames": 3140,
+              "source_episode_id": 8101,
+              "valid_length": 3125
+            },
+            {
+              "anchors": 359,
+              "episode": 102,
+              "raw_frames": 2880,
+              "source_episode_id": 8102,
+              "valid_length": 2865
+            },
+            {
+              "anchors": 442,
+              "episode": 103,
+              "raw_frames": 3549,
+              "source_episode_id": 8103,
+              "valid_length": 3534
+            },
+            {
+              "anchors": 366,
+              "episode": 104,
+              "raw_frames": 2937,
+              "source_episode_id": 8104,
+              "valid_length": 2922
+            },
+            {
+              "anchors": 408,
+              "episode": 105,
+              "raw_frames": 3276,
+              "source_episode_id": 8105,
+              "valid_length": 3261
+            },
+            {
+              "anchors": 320,
+              "episode": 106,
+              "raw_frames": 2571,
+              "source_episode_id": 8106,
+              "valid_length": 2556
+            },
+            {
+              "anchors": 364,
+              "episode": 107,
+              "raw_frames": 2921,
+              "source_episode_id": 8107,
+              "valid_length": 2906
+            },
+            {
+              "anchors": 434,
+              "episode": 108,
+              "raw_frames": 3482,
+              "source_episode_id": 8108,
+              "valid_length": 3467
+            },
+            {
+              "anchors": 453,
+              "episode": 109,
+              "raw_frames": 3633,
+              "source_episode_id": 8109,
+              "valid_length": 3618
+            },
+            {
+              "anchors": 409,
+              "episode": 110,
+              "raw_frames": 3280,
+              "source_episode_id": 8110,
+              "valid_length": 3265
+            },
+            {
+              "anchors": 364,
+              "episode": 111,
+              "raw_frames": 2926,
+              "source_episode_id": 8111,
+              "valid_length": 2911
+            },
+            {
+              "anchors": 472,
+              "episode": 112,
+              "raw_frames": 3787,
+              "source_episode_id": 8112,
+              "valid_length": 3772
+            },
+            {
+              "anchors": 517,
+              "episode": 113,
+              "raw_frames": 4145,
+              "source_episode_id": 8113,
+              "valid_length": 4130
+            },
+            {
+              "anchors": 270,
+              "episode": 114,
+              "raw_frames": 2169,
+              "source_episode_id": 8114,
+              "valid_length": 2154
+            },
+            {
+              "anchors": 387,
+              "episode": 115,
+              "raw_frames": 3105,
+              "source_episode_id": 8115,
+              "valid_length": 3090
+            },
+            {
+              "anchors": 423,
+              "episode": 116,
+              "raw_frames": 3397,
+              "source_episode_id": 8116,
+              "valid_length": 3382
+            },
+            {
+              "anchors": 354,
+              "episode": 117,
+              "raw_frames": 2843,
+              "source_episode_id": 8117,
+              "valid_length": 2828
+            },
+            {
+              "anchors": 399,
+              "episode": 118,
+              "raw_frames": 3201,
+              "source_episode_id": 8118,
+              "valid_length": 3186
+            },
+            {
+              "anchors": 414,
+              "episode": 119,
+              "raw_frames": 3321,
+              "source_episode_id": 8119,
+              "valid_length": 3306
+            },
+            {
+              "anchors": 376,
+              "episode": 120,
+              "raw_frames": 3019,
+              "source_episode_id": 8120,
+              "valid_length": 3004
+            },
+            {
+              "anchors": 339,
+              "episode": 121,
+              "raw_frames": 2726,
+              "source_episode_id": 8121,
+              "valid_length": 2711
+            },
+            {
+              "anchors": 308,
+              "episode": 122,
+              "raw_frames": 2479,
+              "source_episode_id": 8122,
+              "valid_length": 2464
+            },
+            {
+              "anchors": 368,
+              "episode": 123,
+              "raw_frames": 2957,
+              "source_episode_id": 8123,
+              "valid_length": 2942
+            },
+            {
+              "anchors": 323,
+              "episode": 124,
+              "raw_frames": 2592,
+              "source_episode_id": 8124,
+              "valid_length": 2577
+            },
+            {
+              "anchors": 467,
+              "episode": 125,
+              "raw_frames": 3745,
+              "source_episode_id": 8125,
+              "valid_length": 3730
+            },
+            {
+              "anchors": 383,
+              "episode": 126,
+              "raw_frames": 3074,
+              "source_episode_id": 8126,
+              "valid_length": 3059
+            },
+            {
+              "anchors": 442,
+              "episode": 127,
+              "raw_frames": 3548,
+              "source_episode_id": 8127,
+              "valid_length": 3533
+            },
+            {
+              "anchors": 374,
+              "episode": 128,
+              "raw_frames": 3004,
+              "source_episode_id": 8128,
+              "valid_length": 2989
+            },
+            {
+              "anchors": 436,
+              "episode": 129,
+              "raw_frames": 3496,
+              "source_episode_id": 8129,
+              "valid_length": 3481
+            },
+            {
+              "anchors": 378,
+              "episode": 130,
+              "raw_frames": 3039,
+              "source_episode_id": 8130,
+              "valid_length": 3024
+            },
+            {
+              "anchors": 384,
+              "episode": 131,
+              "raw_frames": 3087,
+              "source_episode_id": 8131,
+              "valid_length": 3072
+            },
+            {
+              "anchors": 417,
+              "episode": 132,
+              "raw_frames": 3350,
+              "source_episode_id": 8132,
+              "valid_length": 3335
+            },
+            {
+              "anchors": 420,
+              "episode": 133,
+              "raw_frames": 3368,
+              "source_episode_id": 8133,
+              "valid_length": 3353
+            },
+            {
+              "anchors": 418,
+              "episode": 134,
+              "raw_frames": 3357,
+              "source_episode_id": 8134,
+              "valid_length": 3342
+            },
+            {
+              "anchors": 430,
+              "episode": 135,
+              "raw_frames": 3448,
+              "source_episode_id": 8135,
+              "valid_length": 3433
+            },
+            {
+              "anchors": 352,
+              "episode": 136,
+              "raw_frames": 2827,
+              "source_episode_id": 8136,
+              "valid_length": 2812
+            },
+            {
+              "anchors": 339,
+              "episode": 137,
+              "raw_frames": 2727,
+              "source_episode_id": 8137,
+              "valid_length": 2712
+            },
+            {
+              "anchors": 494,
+              "episode": 138,
+              "raw_frames": 3967,
+              "source_episode_id": 8138,
+              "valid_length": 3952
+            },
+            {
+              "anchors": 373,
+              "episode": 139,
+              "raw_frames": 2999,
+              "source_episode_id": 8139,
+              "valid_length": 2984
+            },
+            {
+              "anchors": 398,
+              "episode": 140,
+              "raw_frames": 3199,
+              "source_episode_id": 8140,
+              "valid_length": 3184
+            },
+            {
+              "anchors": 276,
+              "episode": 141,
+              "raw_frames": 2216,
+              "source_episode_id": 8141,
+              "valid_length": 2201
+            },
+            {
+              "anchors": 235,
+              "episode": 142,
+              "raw_frames": 1888,
+              "source_episode_id": 8142,
+              "valid_length": 1873
+            },
+            {
+              "anchors": 260,
+              "episode": 143,
+              "raw_frames": 2095,
+              "source_episode_id": 8143,
+              "valid_length": 2080
+            },
+            {
+              "anchors": 280,
+              "episode": 144,
+              "raw_frames": 2254,
+              "source_episode_id": 8144,
+              "valid_length": 2239
+            },
+            {
+              "anchors": 260,
+              "episode": 145,
+              "raw_frames": 2089,
+              "source_episode_id": 8145,
+              "valid_length": 2074
+            },
+            {
+              "anchors": 275,
+              "episode": 146,
+              "raw_frames": 2209,
+              "source_episode_id": 8146,
+              "valid_length": 2194
+            },
+            {
+              "anchors": 340,
+              "episode": 147,
+              "raw_frames": 2728,
+              "source_episode_id": 8147,
+              "valid_length": 2713
+            },
+            {
+              "anchors": 260,
+              "episode": 148,
+              "raw_frames": 2091,
+              "source_episode_id": 8148,
+              "valid_length": 2076
+            },
+            {
+              "anchors": 322,
+              "episode": 149,
+              "raw_frames": 2590,
+              "source_episode_id": 8149,
+              "valid_length": 2575
+            },
+            {
+              "anchors": 232,
+              "episode": 150,
+              "raw_frames": 1867,
+              "source_episode_id": 8150,
+              "valid_length": 1852
+            },
+            {
+              "anchors": 293,
+              "episode": 151,
+              "raw_frames": 2353,
+              "source_episode_id": 8151,
+              "valid_length": 2338
+            },
+            {
+              "anchors": 233,
+              "episode": 152,
+              "raw_frames": 1878,
+              "source_episode_id": 8152,
+              "valid_length": 1863
+            },
+            {
+              "anchors": 364,
+              "episode": 153,
+              "raw_frames": 2925,
+              "source_episode_id": 8153,
+              "valid_length": 2910
+            },
+            {
+              "anchors": 197,
+              "episode": 154,
+              "raw_frames": 1584,
+              "source_episode_id": 8154,
+              "valid_length": 1569
+            },
+            {
+              "anchors": 385,
+              "episode": 155,
+              "raw_frames": 3095,
+              "source_episode_id": 8155,
+              "valid_length": 3080
+            },
+            {
+              "anchors": 530,
+              "episode": 156,
+              "raw_frames": 4254,
+              "source_episode_id": 8156,
+              "valid_length": 4239
+            },
+            {
+              "anchors": 452,
+              "episode": 157,
+              "raw_frames": 3631,
+              "source_episode_id": 8157,
+              "valid_length": 3616
+            },
+            {
+              "anchors": 476,
+              "episode": 158,
+              "raw_frames": 3819,
+              "source_episode_id": 8158,
+              "valid_length": 3804
+            },
+            {
+              "anchors": 519,
+              "episode": 159,
+              "raw_frames": 4160,
+              "source_episode_id": 8159,
+              "valid_length": 4145
+            },
+            {
+              "anchors": 446,
+              "episode": 160,
+              "raw_frames": 3582,
+              "source_episode_id": 8160,
+              "valid_length": 3567
+            },
+            {
+              "anchors": 553,
+              "episode": 161,
+              "raw_frames": 4435,
+              "source_episode_id": 8161,
+              "valid_length": 4420
+            },
+            {
+              "anchors": 467,
+              "episode": 162,
+              "raw_frames": 3745,
+              "source_episode_id": 8162,
+              "valid_length": 3730
+            },
+            {
+              "anchors": 421,
+              "episode": 163,
+              "raw_frames": 3383,
+              "source_episode_id": 8163,
+              "valid_length": 3368
+            },
+            {
+              "anchors": 477,
+              "episode": 164,
+              "raw_frames": 3828,
+              "source_episode_id": 8164,
+              "valid_length": 3813
+            },
+            {
+              "anchors": 513,
+              "episode": 165,
+              "raw_frames": 4114,
+              "source_episode_id": 8165,
+              "valid_length": 4099
+            },
+            {
+              "anchors": 434,
+              "episode": 166,
+              "raw_frames": 3482,
+              "source_episode_id": 8166,
+              "valid_length": 3467
+            },
+            {
+              "anchors": 447,
+              "episode": 167,
+              "raw_frames": 3585,
+              "source_episode_id": 8167,
+              "valid_length": 3570
+            },
+            {
+              "anchors": 443,
+              "episode": 168,
+              "raw_frames": 3554,
+              "source_episode_id": 8168,
+              "valid_length": 3539
+            },
+            {
+              "anchors": 482,
+              "episode": 169,
+              "raw_frames": 3869,
+              "source_episode_id": 8169,
+              "valid_length": 3854
+            },
+            {
+              "anchors": 586,
+              "episode": 170,
+              "raw_frames": 4698,
+              "source_episode_id": 8170,
+              "valid_length": 4683
+            },
+            {
+              "anchors": 515,
+              "episode": 171,
+              "raw_frames": 4130,
+              "source_episode_id": 8171,
+              "valid_length": 4115
+            },
+            {
+              "anchors": 413,
+              "episode": 172,
+              "raw_frames": 3319,
+              "source_episode_id": 8172,
+              "valid_length": 3304
+            },
+            {
+              "anchors": 432,
+              "episode": 173,
+              "raw_frames": 3469,
+              "source_episode_id": 8173,
+              "valid_length": 3454
+            },
+            {
+              "anchors": 494,
+              "episode": 174,
+              "raw_frames": 3965,
+              "source_episode_id": 8174,
+              "valid_length": 3950
+            },
+            {
+              "anchors": 499,
+              "episode": 175,
+              "raw_frames": 4000,
+              "source_episode_id": 8175,
+              "valid_length": 3985
+            },
+            {
+              "anchors": 539,
+              "episode": 176,
+              "raw_frames": 4325,
+              "source_episode_id": 8176,
+              "valid_length": 4310
+            },
+            {
+              "anchors": 508,
+              "episode": 177,
+              "raw_frames": 4079,
+              "source_episode_id": 8177,
+              "valid_length": 4064
+            },
+            {
+              "anchors": 507,
+              "episode": 178,
+              "raw_frames": 4070,
+              "source_episode_id": 8178,
+              "valid_length": 4055
+            },
+            {
+              "anchors": 384,
+              "episode": 179,
+              "raw_frames": 3085,
+              "source_episode_id": 8179,
+              "valid_length": 3070
+            }
+          ],
+          "observation_stride": 8,
+          "raw_frames": 583195,
+          "sampling_phase": 0,
+          "shard_count": 71,
+          "shard_lengths": [
+            1017,
+            1039,
+            1012,
+            1022,
+            1022,
+            1018,
+            1012,
+            1039,
+            1039,
+            1022,
+            1036,
+            1021,
+            1012,
+            1017,
+            1022,
+            1036,
+            1016,
+            1033,
+            1016,
+            1039,
+            1039,
+            1018,
+            1037,
+            1039,
+            1039,
+            1037,
+            1022,
+            1007,
+            1004,
+            1018,
+            1022,
+            1018,
+            1018,
+            1039,
+            1039,
+            1017,
+            1021,
+            1034,
+            1021,
+            1021,
+            1013,
+            1010,
+            1016,
+            1010,
+            1012,
+            1018,
+            1017,
+            1012,
+            1012,
+            1012,
+            1038,
+            1017,
+            1035,
+            1012,
+            1038,
+            1012,
+            1038,
+            1038,
+            1012,
+            1012,
+            1038,
+            1011,
+            1012,
+            1035,
+            1012,
+            1035,
+            1012,
+            1012,
+            1035,
+            1038,
+            1021
+          ],
+          "stride1_anchors": 580495
+        }
+      ],
+      "definition": "Consumed training decisions / actual selected observation anchors; distinct from full shard traversals.",
+      "effective_anchors": 72645,
+      "raw_frames": 583195,
+      "sampling_equivalent_epoch": 5.285979764608713,
+      "stride1_anchors": 580495
+    },
+    "trainer_loss": {
+      "windows": [
+        {
+          "complete": true,
+          "mean_loss": 0.20938999999999988,
+          "range": "1–1000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.04962100000000001,
+          "range": "1001–2000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.04133300000000001,
+          "range": "2001–3000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.034178,
+          "range": "3001–4000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.027507999999999987,
+          "range": "4001–5000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.023359000000000008,
+          "range": "5001–6000",
+          "records": 100
+        }
+      ]
+    },
+    "training_parameters": {
+      "sources": [
+        "job.json",
+        "effective_config.yaml"
+      ],
+      "values": {
+        "accept_preflight": "b1k2026__v0__v00__train005__preflight007",
+        "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+        "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+        "benchmark": "b1k2026",
+        "cleanup_preflight": false,
+        "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+        "data_prefetch_shards": 2,
+        "data_preparation_workers": 2,
+        "dataloader_num_workers": 0,
+        "decode_only_used_frames": true,
+        "depends_on": [
+          "b1k2026__v0__v00__train004"
+        ],
+        "effective_batch": 64,
+        "engineering_only": false,
+        "enqueue": true,
+        "episode_sampling_rate": 0.1,
+        "finetune": {
+          "dataloader_num_workers": 0,
+          "episode_sampling_rate": 0.1,
+          "global_batch_size": 64,
+          "gradient_accumulation_steps": 1,
+          "learning_rate": 0.0001,
+          "max_steps": 6000,
+          "num_shards_per_epoch": 100000,
+          "save_steps": 2000,
+          "shard_size": 1024,
+          "state_dropout_prob": 0.2,
+          "tune_diffusion_model": true,
+          "tune_llm": false,
+          "tune_projector": true,
+          "tune_visual": false,
+          "warmup_ratio": 0.05,
+          "weight_decay": 1e-05
+        },
+        "formal_training_number": 5,
+        "global_batch_size": 64,
+        "gpus": [
+          1
+        ],
+        "gradient_accumulation_steps": 1,
+        "gradient_checkpointing": true,
+        "initiator": "agent",
+        "learning_rate": 0.0001,
+        "max_steps": 6000,
+        "microbatch": 64,
+        "minimum_free_mib": 70000,
+        "notes": "Task40 Stride8采样覆盖对照",
+        "num_shards_per_epoch": 100000,
+        "observation_stride": 8,
+        "preflight_only": false,
+        "run_id": "b1k2026__v0__v00__train005",
+        "sampling_phase": 0,
+        "save_steps": 2000,
+        "seed": 42,
+        "shard_size": 1024,
+        "state_dropout_prob": 0.2,
+        "training": {
+          "bf16": true,
+          "eval_strategy": "no",
+          "fp16": false,
+          "logging_steps": 10,
+          "lr_scheduler_type": "cosine",
+          "max_grad_norm": 1,
+          "optim": "adamw_torch_fused",
+          "save_only_model": false,
+          "save_total_limit": 5,
+          "tf32": true,
+          "use_ddp": false
+        },
+        "training.bf16": true,
+        "training.eval_strategy": "no",
+        "training.fp16": false,
+        "training.logging_steps": 10,
+        "training.lr_scheduler_type": "cosine",
+        "training.max_grad_norm": 1,
+        "training.optim": "adamw_torch_fused",
+        "training.save_only_model": false,
+        "training.save_total_limit": 5,
+        "training.tf32": true,
+        "training.use_ddp": false,
+        "tune_diffusion_model": true,
+        "tune_llm": false,
+        "tune_projector": true,
+        "tune_visual": false,
+        "version": "V_0_0",
+        "video_backend": "torchcodec",
+        "video_decode_threads": 1,
+        "warmup_ratio": 0.05,
+        "weight_decay": 1e-05
+      }
+    },
+    "validation": [
+      {
+        "action_mae": 0.06317192543744449,
+        "benchmark": "b1k2026",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint",
+        "checkpoint_sha256": "fb74a1fb2e738b4a987f6d3a2b63ceb600dd3ce58ec42c9e3dfb641891cd54df",
+        "cuda_peak_bytes": 6427708416,
+        "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+        "definition": "Five evenly spaced valid anchors per held-out episode. Mask-weighted flow velocity MSE; integrated normalized action MAE/MSE and native inverse prediction versus raw physical ground truth per joint group. Mixed physical units are never averaged across groups.",
+        "elapsed_seconds": 59.304821928963065,
+        "episodes": 20,
+        "flow_loss": {
+          "base": 0.0711312609165907,
+          "left_arm": 0.013159535101481847,
+          "left_gripper": 0.00635020051850006,
+          "right_arm": 0.02166621346026659,
+          "right_gripper": 0.0998554141074419,
+          "torso": 0.02854229444405064,
+          "total": 0.0294586441827857
+        },
+        "job_id": "20261201-023222-e41d23f6",
+        "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+        "normalized_action_error": {
+          "base": {
+            "count": 4800,
+            "mae": 0.11584518991565952,
+            "mse": 0.03959252464569356
+          },
+          "left_arm": {
+            "count": 11200,
+            "mae": 0.03262045112246207,
+            "mse": 0.0018131556593278808
+          },
+          "left_gripper": {
+            "count": 1600,
+            "mae": 0.024193077356903812,
+            "mse": 0.0008929071562142122
+          },
+          "right_arm": {
+            "count": 11200,
+            "mae": 0.0535877300212139,
+            "mse": 0.005131653396058059
+          },
+          "right_gripper": {
+            "count": 1600,
+            "mae": 0.15682958196848631,
+            "mse": 0.10439887887571944
+          },
+          "torso": {
+            "count": 6400,
+            "mae": 0.08023469699578073,
+            "mse": 0.033023416647539806
+          },
+          "total": {
+            "count": 36800,
+            "mae": 0.06317192543744449,
+            "mse": 0.017598986519429358
+          }
+        },
+        "passed": true,
+        "physical_action_error": {
+          "base": {
+            "count": 4800,
+            "mae": 0.03615295859595273,
+            "mse": 0.003987715124209173
+          },
+          "left_arm": {
+            "count": 11200,
+            "mae": 0.023184885096322574,
+            "mse": 0.0011239811575981119
+          },
+          "left_gripper": {
+            "count": 1600,
+            "mae": 0.0,
+            "mse": 0.0
+          },
+          "right_arm": {
+            "count": 11200,
+            "mae": 0.04742197159367663,
+            "mse": 0.004644185169178061
+          },
+          "right_gripper": {
+            "count": 1600,
+            "mae": 0.06211243644356727,
+            "mse": 0.08724805243156766
+          },
+          "torso": {
+            "count": 6400,
+            "mae": 0.003443756635150297,
+            "mse": 0.0001068760787139152
+          }
+        },
+        "protocol": "n17-heldout-five-anchors-v1",
+        "sample_plan": [
+          {
+            "episode": 8180,
+            "frame": 0,
+            "seed": 3816761300
+          },
+          {
+            "episode": 8180,
+            "frame": 826,
+            "seed": 2346342812
+          },
+          {
+            "episode": 8180,
+            "frame": 1653,
+            "seed": 993773642
+          },
+          {
+            "episode": 8180,
+            "frame": 2479,
+            "seed": 2859804085
+          },
+          {
+            "episode": 8180,
+            "frame": 3306,
+            "seed": 2610139181
+          },
+          {
+            "episode": 8181,
+            "frame": 0,
+            "seed": 2138120740
+          },
+          {
+            "episode": 8181,
+            "frame": 850,
+            "seed": 1072198344
+          },
+          {
+            "episode": 8181,
+            "frame": 1700,
+            "seed": 2716691225
+          },
+          {
+            "episode": 8181,
+            "frame": 2550,
+            "seed": 2494133461
+          },
+          {
+            "episode": 8181,
+            "frame": 3401,
+            "seed": 1422812921
+          },
+          {
+            "episode": 8182,
+            "frame": 0,
+            "seed": 1416576998
+          },
+          {
+            "episode": 8182,
+            "frame": 919,
+            "seed": 2138642972
+          },
+          {
+            "episode": 8182,
+            "frame": 1839,
+            "seed": 2078147328
+          },
+          {
+            "episode": 8182,
+            "frame": 2758,
+            "seed": 3225556931
+          },
+          {
+            "episode": 8182,
+            "frame": 3678,
+            "seed": 4211206550
+          },
+          {
+            "episode": 8183,
+            "frame": 0,
+            "seed": 1367905011
+          },
+          {
+            "episode": 8183,
+            "frame": 790,
+            "seed": 1554612260
+          },
+          {
+            "episode": 8183,
+            "frame": 1581,
+            "seed": 242043417
+          },
+          {
+            "episode": 8183,
+            "frame": 2371,
+            "seed": 3530328918
+          },
+          {
+            "episode": 8183,
+            "frame": 3162,
+            "seed": 3134560983
+          },
+          {
+            "episode": 8184,
+            "frame": 0,
+            "seed": 1553734876
+          },
+          {
+            "episode": 8184,
+            "frame": 869,
+            "seed": 423005860
+          },
+          {
+            "episode": 8184,
+            "frame": 1739,
+            "seed": 1602222938
+          },
+          {
+            "episode": 8184,
+            "frame": 2609,
+            "seed": 2870523846
+          },
+          {
+            "episode": 8184,
+            "frame": 3479,
+            "seed": 441417534
+          },
+          {
+            "episode": 8185,
+            "frame": 0,
+            "seed": 3339168770
+          },
+          {
+            "episode": 8185,
+            "frame": 905,
+            "seed": 172101780
+          },
+          {
+            "episode": 8185,
+            "frame": 1811,
+            "seed": 396240239
+          },
+          {
+            "episode": 8185,
+            "frame": 2717,
+            "seed": 971061060
+          },
+          {
+            "episode": 8185,
+            "frame": 3623,
+            "seed": 3252038314
+          },
+          {
+            "episode": 8186,
+            "frame": 0,
+            "seed": 1019053338
+          },
+          {
+            "episode": 8186,
+            "frame": 842,
+            "seed": 2586654439
+          },
+          {
+            "episode": 8186,
+            "frame": 1684,
+            "seed": 2470598060
+          },
+          {
+            "episode": 8186,
+            "frame": 2526,
+            "seed": 2513664264
+          },
+          {
+            "episode": 8186,
+            "frame": 3369,
+            "seed": 564924405
+          },
+          {
+            "episode": 8187,
+            "frame": 0,
+            "seed": 247753051
+          },
+          {
+            "episode": 8187,
+            "frame": 879,
+            "seed": 3880271582
+          },
+          {
+            "episode": 8187,
+            "frame": 1758,
+            "seed": 2654614141
+          },
+          {
+            "episode": 8187,
+            "frame": 2637,
+            "seed": 1484207276
+          },
+          {
+            "episode": 8187,
+            "frame": 3517,
+            "seed": 3423472545
+          },
+          {
+            "episode": 8188,
+            "frame": 0,
+            "seed": 1526040640
+          },
+          {
+            "episode": 8188,
+            "frame": 592,
+            "seed": 4226789670
+          },
+          {
+            "episode": 8188,
+            "frame": 1184,
+            "seed": 3982456457
+          },
+          {
+            "episode": 8188,
+            "frame": 1776,
+            "seed": 1415682959
+          },
+          {
+            "episode": 8188,
+            "frame": 2369,
+            "seed": 2065940637
+          },
+          {
+            "episode": 8189,
+            "frame": 0,
+            "seed": 1282187980
+          },
+          {
+            "episode": 8189,
+            "frame": 840,
+            "seed": 2502390910
+          },
+          {
+            "episode": 8189,
+            "frame": 1681,
+            "seed": 4022912678
+          },
+          {
+            "episode": 8189,
+            "frame": 2522,
+            "seed": 2997451601
+          },
+          {
+            "episode": 8189,
+            "frame": 3363,
+            "seed": 1103056158
+          },
+          {
+            "episode": 8190,
+            "frame": 0,
+            "seed": 727774132
+          },
+          {
+            "episode": 8190,
+            "frame": 807,
+            "seed": 2727315692
+          },
+          {
+            "episode": 8190,
+            "frame": 1615,
+            "seed": 781340811
+          },
+          {
+            "episode": 8190,
+            "frame": 2422,
+            "seed": 161973836
+          },
+          {
+            "episode": 8190,
+            "frame": 3230,
+            "seed": 1802147426
+          },
+          {
+            "episode": 8191,
+            "frame": 0,
+            "seed": 2617743406
+          },
+          {
+            "episode": 8191,
+            "frame": 859,
+            "seed": 2499926811
+          },
+          {
+            "episode": 8191,
+            "frame": 1719,
+            "seed": 3197986306
+          },
+          {
+            "episode": 8191,
+            "frame": 2578,
+            "seed": 3916566834
+          },
+          {
+            "episode": 8191,
+            "frame": 3438,
+            "seed": 428295008
+          },
+          {
+            "episode": 8192,
+            "frame": 0,
+            "seed": 2537658753
+          },
+          {
+            "episode": 8192,
+            "frame": 740,
+            "seed": 149633459
+          },
+          {
+            "episode": 8192,
+            "frame": 1481,
+            "seed": 2258395483
+          },
+          {
+            "episode": 8192,
+            "frame": 2222,
+            "seed": 4053014411
+          },
+          {
+            "episode": 8192,
+            "frame": 2963,
+            "seed": 3139962498
+          },
+          {
+            "episode": 8193,
+            "frame": 0,
+            "seed": 2219948983
+          },
+          {
+            "episode": 8193,
+            "frame": 698,
+            "seed": 1571905119
+          },
+          {
+            "episode": 8193,
+            "frame": 1396,
+            "seed": 3403450005
+          },
+          {
+            "episode": 8193,
+            "frame": 2094,
+            "seed": 1705620974
+          },
+          {
+            "episode": 8193,
+            "frame": 2793,
+            "seed": 3482146122
+          },
+          {
+            "episode": 8194,
+            "frame": 0,
+            "seed": 3116915371
+          },
+          {
+            "episode": 8194,
+            "frame": 801,
+            "seed": 176080539
+          },
+          {
+            "episode": 8194,
+            "frame": 1603,
+            "seed": 1640228538
+          },
+          {
+            "episode": 8194,
+            "frame": 2404,
+            "seed": 1678012067
+          },
+          {
+            "episode": 8194,
+            "frame": 3206,
+            "seed": 1387672596
+          },
+          {
+            "episode": 8195,
+            "frame": 0,
+            "seed": 4127957653
+          },
+          {
+            "episode": 8195,
+            "frame": 634,
+            "seed": 1755816262
+          },
+          {
+            "episode": 8195,
+            "frame": 1268,
+            "seed": 4281736105
+          },
+          {
+            "episode": 8195,
+            "frame": 1902,
+            "seed": 768965042
+          },
+          {
+            "episode": 8195,
+            "frame": 2536,
+            "seed": 836177166
+          },
+          {
+            "episode": 8196,
+            "frame": 0,
+            "seed": 1014870124
+          },
+          {
+            "episode": 8196,
+            "frame": 695,
+            "seed": 2014042499
+          },
+          {
+            "episode": 8196,
+            "frame": 1391,
+            "seed": 328915613
+          },
+          {
+            "episode": 8196,
+            "frame": 2086,
+            "seed": 1544839125
+          },
+          {
+            "episode": 8196,
+            "frame": 2782,
+            "seed": 1823546831
+          },
+          {
+            "episode": 8197,
+            "frame": 0,
+            "seed": 404813930
+          },
+          {
+            "episode": 8197,
+            "frame": 763,
+            "seed": 2713276826
+          },
+          {
+            "episode": 8197,
+            "frame": 1526,
+            "seed": 1408835761
+          },
+          {
+            "episode": 8197,
+            "frame": 2289,
+            "seed": 3827284584
+          },
+          {
+            "episode": 8197,
+            "frame": 3052,
+            "seed": 1721070634
+          },
+          {
+            "episode": 8198,
+            "frame": 0,
+            "seed": 2553225915
+          },
+          {
+            "episode": 8198,
+            "frame": 904,
+            "seed": 3816230154
+          },
+          {
+            "episode": 8198,
+            "frame": 1808,
+            "seed": 2154870999
+          },
+          {
+            "episode": 8198,
+            "frame": 2712,
+            "seed": 1796380701
+          },
+          {
+            "episode": 8198,
+            "frame": 3616,
+            "seed": 1746999710
+          },
+          {
+            "episode": 8199,
+            "frame": 0,
+            "seed": 581346970
+          },
+          {
+            "episode": 8199,
+            "frame": 789,
+            "seed": 1243682132
+          },
+          {
+            "episode": 8199,
+            "frame": 1578,
+            "seed": 2759148296
+          },
+          {
+            "episode": 8199,
+            "frame": 2367,
+            "seed": 3052535931
+          },
+          {
+            "episode": 8199,
+            "frame": 3157,
+            "seed": 18085905
+          }
+        ],
+        "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+        "samples": 100,
+        "seed": 42,
+        "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+        "step": 2000,
+        "training_run": "b1k2026__v0__v00__train005",
+        "validation_loss": 0.0294586441827857,
+        "workbench_job_id": "20261201-023222-e41d23f6"
+      },
+      {
+        "action_mae": 0.041063531951982715,
+        "benchmark": "b1k2026",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step004000/checkpoint",
+        "checkpoint_sha256": "c66109c0dbb28daf0e4666ffd0208a231eefbdeab44d06c019f72a06f25275b5",
+        "cuda_peak_bytes": 6427708416,
+        "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+        "definition": "Five evenly spaced valid anchors per held-out episode. Mask-weighted flow velocity MSE; integrated normalized action MAE/MSE and native inverse prediction versus raw physical ground truth per joint group. Mixed physical units are never averaged across groups.",
+        "elapsed_seconds": 59.649281337857246,
+        "episodes": 20,
+        "flow_loss": {
+          "base": 0.05179744695313275,
+          "left_arm": 0.006531129052330341,
+          "left_gripper": 0.002012119277205784,
+          "right_arm": 0.010888624605057495,
+          "right_gripper": 0.031005930064129644,
+          "torso": 0.017397930200677366,
+          "total": 0.016519147232174874
+        },
+        "job_id": "20261201-035125-5dffcf15",
+        "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+        "normalized_action_error": {
+          "base": {
+            "count": 4800,
+            "mae": 0.09549880293003904,
+            "mse": 0.04094226495561486
+          },
+          "left_arm": {
+            "count": 11200,
+            "mae": 0.017387440234649276,
+            "mse": 0.000657051485035049
+          },
+          "left_gripper": {
+            "count": 1600,
+            "mae": 0.012515851431089686,
+            "mse": 0.00024805241161956847
+          },
+          "right_arm": {
+            "count": 11200,
+            "mae": 0.030480546333689875,
+            "mse": 0.0024094215243285685
+          },
+          "right_gripper": {
+            "count": 1600,
+            "mae": 0.112634845264256,
+            "mse": 0.06433375697774898
+          },
+          "torso": {
+            "count": 6400,
+            "mae": 0.049434555857941404,
+            "mse": 0.016074173912189783
+          },
+          "total": {
+            "count": 36800,
+            "mae": 0.041063531951982715,
+            "mse": 0.011876983085674676
+          }
+        },
+        "passed": true,
+        "physical_action_error": {
+          "base": {
+            "count": 4800,
+            "mae": 0.029996082477201973,
+            "mse": 0.00419500743971768
+          },
+          "left_arm": {
+            "count": 11200,
+            "mae": 0.011261676438491566,
+            "mse": 0.0002742142126094884
+          },
+          "left_gripper": {
+            "count": 1600,
+            "mae": 0.0,
+            "mse": 0.0
+          },
+          "right_arm": {
+            "count": 11200,
+            "mae": 0.0275282274070922,
+            "mse": 0.00216111753239181
+          },
+          "right_gripper": {
+            "count": 1600,
+            "mae": 0.03865708205848932,
+            "mse": 0.05559430502648094
+          },
+          "torso": {
+            "count": 6400,
+            "mae": 0.0019096912198086156,
+            "mse": 5.389885018121548e-05
+          }
+        },
+        "protocol": "n17-heldout-five-anchors-v1",
+        "sample_plan": [
+          {
+            "episode": 8180,
+            "frame": 0,
+            "seed": 3816761300
+          },
+          {
+            "episode": 8180,
+            "frame": 826,
+            "seed": 2346342812
+          },
+          {
+            "episode": 8180,
+            "frame": 1653,
+            "seed": 993773642
+          },
+          {
+            "episode": 8180,
+            "frame": 2479,
+            "seed": 2859804085
+          },
+          {
+            "episode": 8180,
+            "frame": 3306,
+            "seed": 2610139181
+          },
+          {
+            "episode": 8181,
+            "frame": 0,
+            "seed": 2138120740
+          },
+          {
+            "episode": 8181,
+            "frame": 850,
+            "seed": 1072198344
+          },
+          {
+            "episode": 8181,
+            "frame": 1700,
+            "seed": 2716691225
+          },
+          {
+            "episode": 8181,
+            "frame": 2550,
+            "seed": 2494133461
+          },
+          {
+            "episode": 8181,
+            "frame": 3401,
+            "seed": 1422812921
+          },
+          {
+            "episode": 8182,
+            "frame": 0,
+            "seed": 1416576998
+          },
+          {
+            "episode": 8182,
+            "frame": 919,
+            "seed": 2138642972
+          },
+          {
+            "episode": 8182,
+            "frame": 1839,
+            "seed": 2078147328
+          },
+          {
+            "episode": 8182,
+            "frame": 2758,
+            "seed": 3225556931
+          },
+          {
+            "episode": 8182,
+            "frame": 3678,
+            "seed": 4211206550
+          },
+          {
+            "episode": 8183,
+            "frame": 0,
+            "seed": 1367905011
+          },
+          {
+            "episode": 8183,
+            "frame": 790,
+            "seed": 1554612260
+          },
+          {
+            "episode": 8183,
+            "frame": 1581,
+            "seed": 242043417
+          },
+          {
+            "episode": 8183,
+            "frame": 2371,
+            "seed": 3530328918
+          },
+          {
+            "episode": 8183,
+            "frame": 3162,
+            "seed": 3134560983
+          },
+          {
+            "episode": 8184,
+            "frame": 0,
+            "seed": 1553734876
+          },
+          {
+            "episode": 8184,
+            "frame": 869,
+            "seed": 423005860
+          },
+          {
+            "episode": 8184,
+            "frame": 1739,
+            "seed": 1602222938
+          },
+          {
+            "episode": 8184,
+            "frame": 2609,
+            "seed": 2870523846
+          },
+          {
+            "episode": 8184,
+            "frame": 3479,
+            "seed": 441417534
+          },
+          {
+            "episode": 8185,
+            "frame": 0,
+            "seed": 3339168770
+          },
+          {
+            "episode": 8185,
+            "frame": 905,
+            "seed": 172101780
+          },
+          {
+            "episode": 8185,
+            "frame": 1811,
+            "seed": 396240239
+          },
+          {
+            "episode": 8185,
+            "frame": 2717,
+            "seed": 971061060
+          },
+          {
+            "episode": 8185,
+            "frame": 3623,
+            "seed": 3252038314
+          },
+          {
+            "episode": 8186,
+            "frame": 0,
+            "seed": 1019053338
+          },
+          {
+            "episode": 8186,
+            "frame": 842,
+            "seed": 2586654439
+          },
+          {
+            "episode": 8186,
+            "frame": 1684,
+            "seed": 2470598060
+          },
+          {
+            "episode": 8186,
+            "frame": 2526,
+            "seed": 2513664264
+          },
+          {
+            "episode": 8186,
+            "frame": 3369,
+            "seed": 564924405
+          },
+          {
+            "episode": 8187,
+            "frame": 0,
+            "seed": 247753051
+          },
+          {
+            "episode": 8187,
+            "frame": 879,
+            "seed": 3880271582
+          },
+          {
+            "episode": 8187,
+            "frame": 1758,
+            "seed": 2654614141
+          },
+          {
+            "episode": 8187,
+            "frame": 2637,
+            "seed": 1484207276
+          },
+          {
+            "episode": 8187,
+            "frame": 3517,
+            "seed": 3423472545
+          },
+          {
+            "episode": 8188,
+            "frame": 0,
+            "seed": 1526040640
+          },
+          {
+            "episode": 8188,
+            "frame": 592,
+            "seed": 4226789670
+          },
+          {
+            "episode": 8188,
+            "frame": 1184,
+            "seed": 3982456457
+          },
+          {
+            "episode": 8188,
+            "frame": 1776,
+            "seed": 1415682959
+          },
+          {
+            "episode": 8188,
+            "frame": 2369,
+            "seed": 2065940637
+          },
+          {
+            "episode": 8189,
+            "frame": 0,
+            "seed": 1282187980
+          },
+          {
+            "episode": 8189,
+            "frame": 840,
+            "seed": 2502390910
+          },
+          {
+            "episode": 8189,
+            "frame": 1681,
+            "seed": 4022912678
+          },
+          {
+            "episode": 8189,
+            "frame": 2522,
+            "seed": 2997451601
+          },
+          {
+            "episode": 8189,
+            "frame": 3363,
+            "seed": 1103056158
+          },
+          {
+            "episode": 8190,
+            "frame": 0,
+            "seed": 727774132
+          },
+          {
+            "episode": 8190,
+            "frame": 807,
+            "seed": 2727315692
+          },
+          {
+            "episode": 8190,
+            "frame": 1615,
+            "seed": 781340811
+          },
+          {
+            "episode": 8190,
+            "frame": 2422,
+            "seed": 161973836
+          },
+          {
+            "episode": 8190,
+            "frame": 3230,
+            "seed": 1802147426
+          },
+          {
+            "episode": 8191,
+            "frame": 0,
+            "seed": 2617743406
+          },
+          {
+            "episode": 8191,
+            "frame": 859,
+            "seed": 2499926811
+          },
+          {
+            "episode": 8191,
+            "frame": 1719,
+            "seed": 3197986306
+          },
+          {
+            "episode": 8191,
+            "frame": 2578,
+            "seed": 3916566834
+          },
+          {
+            "episode": 8191,
+            "frame": 3438,
+            "seed": 428295008
+          },
+          {
+            "episode": 8192,
+            "frame": 0,
+            "seed": 2537658753
+          },
+          {
+            "episode": 8192,
+            "frame": 740,
+            "seed": 149633459
+          },
+          {
+            "episode": 8192,
+            "frame": 1481,
+            "seed": 2258395483
+          },
+          {
+            "episode": 8192,
+            "frame": 2222,
+            "seed": 4053014411
+          },
+          {
+            "episode": 8192,
+            "frame": 2963,
+            "seed": 3139962498
+          },
+          {
+            "episode": 8193,
+            "frame": 0,
+            "seed": 2219948983
+          },
+          {
+            "episode": 8193,
+            "frame": 698,
+            "seed": 1571905119
+          },
+          {
+            "episode": 8193,
+            "frame": 1396,
+            "seed": 3403450005
+          },
+          {
+            "episode": 8193,
+            "frame": 2094,
+            "seed": 1705620974
+          },
+          {
+            "episode": 8193,
+            "frame": 2793,
+            "seed": 3482146122
+          },
+          {
+            "episode": 8194,
+            "frame": 0,
+            "seed": 3116915371
+          },
+          {
+            "episode": 8194,
+            "frame": 801,
+            "seed": 176080539
+          },
+          {
+            "episode": 8194,
+            "frame": 1603,
+            "seed": 1640228538
+          },
+          {
+            "episode": 8194,
+            "frame": 2404,
+            "seed": 1678012067
+          },
+          {
+            "episode": 8194,
+            "frame": 3206,
+            "seed": 1387672596
+          },
+          {
+            "episode": 8195,
+            "frame": 0,
+            "seed": 4127957653
+          },
+          {
+            "episode": 8195,
+            "frame": 634,
+            "seed": 1755816262
+          },
+          {
+            "episode": 8195,
+            "frame": 1268,
+            "seed": 4281736105
+          },
+          {
+            "episode": 8195,
+            "frame": 1902,
+            "seed": 768965042
+          },
+          {
+            "episode": 8195,
+            "frame": 2536,
+            "seed": 836177166
+          },
+          {
+            "episode": 8196,
+            "frame": 0,
+            "seed": 1014870124
+          },
+          {
+            "episode": 8196,
+            "frame": 695,
+            "seed": 2014042499
+          },
+          {
+            "episode": 8196,
+            "frame": 1391,
+            "seed": 328915613
+          },
+          {
+            "episode": 8196,
+            "frame": 2086,
+            "seed": 1544839125
+          },
+          {
+            "episode": 8196,
+            "frame": 2782,
+            "seed": 1823546831
+          },
+          {
+            "episode": 8197,
+            "frame": 0,
+            "seed": 404813930
+          },
+          {
+            "episode": 8197,
+            "frame": 763,
+            "seed": 2713276826
+          },
+          {
+            "episode": 8197,
+            "frame": 1526,
+            "seed": 1408835761
+          },
+          {
+            "episode": 8197,
+            "frame": 2289,
+            "seed": 3827284584
+          },
+          {
+            "episode": 8197,
+            "frame": 3052,
+            "seed": 1721070634
+          },
+          {
+            "episode": 8198,
+            "frame": 0,
+            "seed": 2553225915
+          },
+          {
+            "episode": 8198,
+            "frame": 904,
+            "seed": 3816230154
+          },
+          {
+            "episode": 8198,
+            "frame": 1808,
+            "seed": 2154870999
+          },
+          {
+            "episode": 8198,
+            "frame": 2712,
+            "seed": 1796380701
+          },
+          {
+            "episode": 8198,
+            "frame": 3616,
+            "seed": 1746999710
+          },
+          {
+            "episode": 8199,
+            "frame": 0,
+            "seed": 581346970
+          },
+          {
+            "episode": 8199,
+            "frame": 789,
+            "seed": 1243682132
+          },
+          {
+            "episode": 8199,
+            "frame": 1578,
+            "seed": 2759148296
+          },
+          {
+            "episode": 8199,
+            "frame": 2367,
+            "seed": 3052535931
+          },
+          {
+            "episode": 8199,
+            "frame": 3157,
+            "seed": 18085905
+          }
+        ],
+        "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+        "samples": 100,
+        "seed": 42,
+        "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+        "step": 4000,
+        "training_run": "b1k2026__v0__v00__train005",
+        "validation_loss": 0.016519147232174874,
+        "workbench_job_id": "20261201-035125-5dffcf15"
+      },
+      {
+        "action_mae": 0.03071189245698406,
+        "benchmark": "b1k2026",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+        "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+        "cuda_peak_bytes": 6427708416,
+        "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+        "definition": "Five evenly spaced valid anchors per held-out episode. Mask-weighted flow velocity MSE; integrated normalized action MAE/MSE and native inverse prediction versus raw physical ground truth per joint group. Mixed physical units are never averaged across groups.",
+        "elapsed_seconds": 60.04344033263624,
+        "episodes": 20,
+        "flow_loss": {
+          "base": 0.04513801713163654,
+          "left_arm": 0.004832189064140299,
+          "left_gripper": 0.0010734181507723406,
+          "right_arm": 0.009411443101375231,
+          "right_gripper": 0.025736039628536673,
+          "torso": 0.012381268861936405,
+          "total": 0.013541478725231213
+        },
+        "job_id": "20261201-051124-3f54dee8",
+        "noise_time_sha256": "f7d3d1618e3bdf02e5e8e01c681b30ab34207dfa214e8318f8ac3cdf6312cdd4",
+        "normalized_action_error": {
+          "base": {
+            "count": 4800,
+            "mae": 0.07163733711553505,
+            "mse": 0.03095573598936578
+          },
+          "left_arm": {
+            "count": 11200,
+            "mae": 0.013268746129937687,
+            "mse": 0.00047066965929810006
+          },
+          "left_gripper": {
+            "count": 1600,
+            "mae": 0.009848077029164414,
+            "mse": 0.0001586974746080308
+          },
+          "right_arm": {
+            "count": 11200,
+            "mae": 0.02516522017731404,
+            "mse": 0.002092417174039025
+          },
+          "right_gripper": {
+            "count": 1600,
+            "mae": 0.0905105196684599,
+            "mse": 0.08160602492584483
+          },
+          "torso": {
+            "count": 6400,
+            "mae": 0.030516288578910464,
+            "mse": 0.013611822018319022
+          },
+          "total": {
+            "count": 36800,
+            "mae": 0.03071189245698406,
+            "mse": 0.0107400359250081
+          }
+        },
+        "passed": true,
+        "physical_action_error": {
+          "base": {
+            "count": 4800,
+            "mae": 0.02261184070507518,
+            "mse": 0.0032100811770575644
+          },
+          "left_arm": {
+            "count": 11200,
+            "mae": 0.008430355318677111,
+            "mse": 0.00018435276371153066
+          },
+          "left_gripper": {
+            "count": 1600,
+            "mae": 0.0,
+            "mse": 0.0
+          },
+          "right_arm": {
+            "count": 11200,
+            "mae": 0.02218138485851107,
+            "mse": 0.0017842927202797816
+          },
+          "right_gripper": {
+            "count": 1600,
+            "mae": 0.04362731374800205,
+            "mse": 0.07812607364581824
+          },
+          "torso": {
+            "count": 6400,
+            "mae": 0.0012955432182042792,
+            "mse": 4.560530112450108e-05
+          }
+        },
+        "protocol": "n17-heldout-five-anchors-v1",
+        "sample_plan": [
+          {
+            "episode": 8180,
+            "frame": 0,
+            "seed": 3816761300
+          },
+          {
+            "episode": 8180,
+            "frame": 826,
+            "seed": 2346342812
+          },
+          {
+            "episode": 8180,
+            "frame": 1653,
+            "seed": 993773642
+          },
+          {
+            "episode": 8180,
+            "frame": 2479,
+            "seed": 2859804085
+          },
+          {
+            "episode": 8180,
+            "frame": 3306,
+            "seed": 2610139181
+          },
+          {
+            "episode": 8181,
+            "frame": 0,
+            "seed": 2138120740
+          },
+          {
+            "episode": 8181,
+            "frame": 850,
+            "seed": 1072198344
+          },
+          {
+            "episode": 8181,
+            "frame": 1700,
+            "seed": 2716691225
+          },
+          {
+            "episode": 8181,
+            "frame": 2550,
+            "seed": 2494133461
+          },
+          {
+            "episode": 8181,
+            "frame": 3401,
+            "seed": 1422812921
+          },
+          {
+            "episode": 8182,
+            "frame": 0,
+            "seed": 1416576998
+          },
+          {
+            "episode": 8182,
+            "frame": 919,
+            "seed": 2138642972
+          },
+          {
+            "episode": 8182,
+            "frame": 1839,
+            "seed": 2078147328
+          },
+          {
+            "episode": 8182,
+            "frame": 2758,
+            "seed": 3225556931
+          },
+          {
+            "episode": 8182,
+            "frame": 3678,
+            "seed": 4211206550
+          },
+          {
+            "episode": 8183,
+            "frame": 0,
+            "seed": 1367905011
+          },
+          {
+            "episode": 8183,
+            "frame": 790,
+            "seed": 1554612260
+          },
+          {
+            "episode": 8183,
+            "frame": 1581,
+            "seed": 242043417
+          },
+          {
+            "episode": 8183,
+            "frame": 2371,
+            "seed": 3530328918
+          },
+          {
+            "episode": 8183,
+            "frame": 3162,
+            "seed": 3134560983
+          },
+          {
+            "episode": 8184,
+            "frame": 0,
+            "seed": 1553734876
+          },
+          {
+            "episode": 8184,
+            "frame": 869,
+            "seed": 423005860
+          },
+          {
+            "episode": 8184,
+            "frame": 1739,
+            "seed": 1602222938
+          },
+          {
+            "episode": 8184,
+            "frame": 2609,
+            "seed": 2870523846
+          },
+          {
+            "episode": 8184,
+            "frame": 3479,
+            "seed": 441417534
+          },
+          {
+            "episode": 8185,
+            "frame": 0,
+            "seed": 3339168770
+          },
+          {
+            "episode": 8185,
+            "frame": 905,
+            "seed": 172101780
+          },
+          {
+            "episode": 8185,
+            "frame": 1811,
+            "seed": 396240239
+          },
+          {
+            "episode": 8185,
+            "frame": 2717,
+            "seed": 971061060
+          },
+          {
+            "episode": 8185,
+            "frame": 3623,
+            "seed": 3252038314
+          },
+          {
+            "episode": 8186,
+            "frame": 0,
+            "seed": 1019053338
+          },
+          {
+            "episode": 8186,
+            "frame": 842,
+            "seed": 2586654439
+          },
+          {
+            "episode": 8186,
+            "frame": 1684,
+            "seed": 2470598060
+          },
+          {
+            "episode": 8186,
+            "frame": 2526,
+            "seed": 2513664264
+          },
+          {
+            "episode": 8186,
+            "frame": 3369,
+            "seed": 564924405
+          },
+          {
+            "episode": 8187,
+            "frame": 0,
+            "seed": 247753051
+          },
+          {
+            "episode": 8187,
+            "frame": 879,
+            "seed": 3880271582
+          },
+          {
+            "episode": 8187,
+            "frame": 1758,
+            "seed": 2654614141
+          },
+          {
+            "episode": 8187,
+            "frame": 2637,
+            "seed": 1484207276
+          },
+          {
+            "episode": 8187,
+            "frame": 3517,
+            "seed": 3423472545
+          },
+          {
+            "episode": 8188,
+            "frame": 0,
+            "seed": 1526040640
+          },
+          {
+            "episode": 8188,
+            "frame": 592,
+            "seed": 4226789670
+          },
+          {
+            "episode": 8188,
+            "frame": 1184,
+            "seed": 3982456457
+          },
+          {
+            "episode": 8188,
+            "frame": 1776,
+            "seed": 1415682959
+          },
+          {
+            "episode": 8188,
+            "frame": 2369,
+            "seed": 2065940637
+          },
+          {
+            "episode": 8189,
+            "frame": 0,
+            "seed": 1282187980
+          },
+          {
+            "episode": 8189,
+            "frame": 840,
+            "seed": 2502390910
+          },
+          {
+            "episode": 8189,
+            "frame": 1681,
+            "seed": 4022912678
+          },
+          {
+            "episode": 8189,
+            "frame": 2522,
+            "seed": 2997451601
+          },
+          {
+            "episode": 8189,
+            "frame": 3363,
+            "seed": 1103056158
+          },
+          {
+            "episode": 8190,
+            "frame": 0,
+            "seed": 727774132
+          },
+          {
+            "episode": 8190,
+            "frame": 807,
+            "seed": 2727315692
+          },
+          {
+            "episode": 8190,
+            "frame": 1615,
+            "seed": 781340811
+          },
+          {
+            "episode": 8190,
+            "frame": 2422,
+            "seed": 161973836
+          },
+          {
+            "episode": 8190,
+            "frame": 3230,
+            "seed": 1802147426
+          },
+          {
+            "episode": 8191,
+            "frame": 0,
+            "seed": 2617743406
+          },
+          {
+            "episode": 8191,
+            "frame": 859,
+            "seed": 2499926811
+          },
+          {
+            "episode": 8191,
+            "frame": 1719,
+            "seed": 3197986306
+          },
+          {
+            "episode": 8191,
+            "frame": 2578,
+            "seed": 3916566834
+          },
+          {
+            "episode": 8191,
+            "frame": 3438,
+            "seed": 428295008
+          },
+          {
+            "episode": 8192,
+            "frame": 0,
+            "seed": 2537658753
+          },
+          {
+            "episode": 8192,
+            "frame": 740,
+            "seed": 149633459
+          },
+          {
+            "episode": 8192,
+            "frame": 1481,
+            "seed": 2258395483
+          },
+          {
+            "episode": 8192,
+            "frame": 2222,
+            "seed": 4053014411
+          },
+          {
+            "episode": 8192,
+            "frame": 2963,
+            "seed": 3139962498
+          },
+          {
+            "episode": 8193,
+            "frame": 0,
+            "seed": 2219948983
+          },
+          {
+            "episode": 8193,
+            "frame": 698,
+            "seed": 1571905119
+          },
+          {
+            "episode": 8193,
+            "frame": 1396,
+            "seed": 3403450005
+          },
+          {
+            "episode": 8193,
+            "frame": 2094,
+            "seed": 1705620974
+          },
+          {
+            "episode": 8193,
+            "frame": 2793,
+            "seed": 3482146122
+          },
+          {
+            "episode": 8194,
+            "frame": 0,
+            "seed": 3116915371
+          },
+          {
+            "episode": 8194,
+            "frame": 801,
+            "seed": 176080539
+          },
+          {
+            "episode": 8194,
+            "frame": 1603,
+            "seed": 1640228538
+          },
+          {
+            "episode": 8194,
+            "frame": 2404,
+            "seed": 1678012067
+          },
+          {
+            "episode": 8194,
+            "frame": 3206,
+            "seed": 1387672596
+          },
+          {
+            "episode": 8195,
+            "frame": 0,
+            "seed": 4127957653
+          },
+          {
+            "episode": 8195,
+            "frame": 634,
+            "seed": 1755816262
+          },
+          {
+            "episode": 8195,
+            "frame": 1268,
+            "seed": 4281736105
+          },
+          {
+            "episode": 8195,
+            "frame": 1902,
+            "seed": 768965042
+          },
+          {
+            "episode": 8195,
+            "frame": 2536,
+            "seed": 836177166
+          },
+          {
+            "episode": 8196,
+            "frame": 0,
+            "seed": 1014870124
+          },
+          {
+            "episode": 8196,
+            "frame": 695,
+            "seed": 2014042499
+          },
+          {
+            "episode": 8196,
+            "frame": 1391,
+            "seed": 328915613
+          },
+          {
+            "episode": 8196,
+            "frame": 2086,
+            "seed": 1544839125
+          },
+          {
+            "episode": 8196,
+            "frame": 2782,
+            "seed": 1823546831
+          },
+          {
+            "episode": 8197,
+            "frame": 0,
+            "seed": 404813930
+          },
+          {
+            "episode": 8197,
+            "frame": 763,
+            "seed": 2713276826
+          },
+          {
+            "episode": 8197,
+            "frame": 1526,
+            "seed": 1408835761
+          },
+          {
+            "episode": 8197,
+            "frame": 2289,
+            "seed": 3827284584
+          },
+          {
+            "episode": 8197,
+            "frame": 3052,
+            "seed": 1721070634
+          },
+          {
+            "episode": 8198,
+            "frame": 0,
+            "seed": 2553225915
+          },
+          {
+            "episode": 8198,
+            "frame": 904,
+            "seed": 3816230154
+          },
+          {
+            "episode": 8198,
+            "frame": 1808,
+            "seed": 2154870999
+          },
+          {
+            "episode": 8198,
+            "frame": 2712,
+            "seed": 1796380701
+          },
+          {
+            "episode": 8198,
+            "frame": 3616,
+            "seed": 1746999710
+          },
+          {
+            "episode": 8199,
+            "frame": 0,
+            "seed": 581346970
+          },
+          {
+            "episode": 8199,
+            "frame": 789,
+            "seed": 1243682132
+          },
+          {
+            "episode": 8199,
+            "frame": 1578,
+            "seed": 2759148296
+          },
+          {
+            "episode": 8199,
+            "frame": 2367,
+            "seed": 3052535931
+          },
+          {
+            "episode": 8199,
+            "frame": 3157,
+            "seed": 18085905
+          }
+        ],
+        "sample_plan_sha256": "cc65cc92400a9f8c5563a0eb095d6fc5ad109384259ece885d0b2119a7d7c88e",
+        "samples": 100,
+        "seed": 42,
+        "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+        "step": 6000,
+        "training_run": "b1k2026__v0__v00__train005",
+        "validation_loss": 0.013541478725231213,
+        "workbench_job_id": "20261201-051124-3f54dee8"
+      }
+    ],
+    "validation_capabilities": {
+      "anchors_per_episode": 5,
+      "available": true,
+      "episodes": 20,
+      "minimum_free_mib": 20000,
+      "protocol": "n17-heldout-five-anchors-v1",
+      "seed": 42
+    },
+    "validation_jobs": [
+      {
+        "cognitive_q_gradient": null,
+        "completed": 1,
+        "config": {
+          "anchors_per_episode": 5,
+          "benchmark": "b1k2026",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+          "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+          "episodes": 20,
+          "gpu": 0,
+          "kind": "n17_validation",
+          "notes": "V0.0夜间任务：已发布保存点固定验证，阶段口径独立",
+          "protocol": "n17-heldout-five-anchors-v1",
+          "seed": 42,
+          "step": 6000,
+          "training_run": "b1k2026__v0__v00__train005"
+        },
+        "created_at": "2026-12-01 05:11:24",
+        "elapsed_seconds": 111.8860324062407,
+        "id": "20261201-051124-3f54dee8",
+        "kind": "n17_validation",
+        "legacy": false,
+        "loss": 0.013541478725231213,
+        "progress": {
+          "completed": 100,
+          "elapsed_seconds": 60.04344033263624,
+          "state": "complete",
+          "total": 100
+        },
+        "stage": "全部检查完成",
+        "status": "complete",
+        "step": null,
+        "steps": null,
+        "title": "N1.7 · 固定验证 · step6000",
+        "total": 1
+      },
+      {
+        "cognitive_q_gradient": null,
+        "completed": 1,
+        "config": {
+          "anchors_per_episode": 5,
+          "benchmark": "b1k2026",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step004000/checkpoint",
+          "checkpoint_sha256": "c66109c0dbb28daf0e4666ffd0208a231eefbdeab44d06c019f72a06f25275b5",
+          "episodes": 20,
+          "gpu": 0,
+          "kind": "n17_validation",
+          "notes": "V0.0夜间任务：已发布保存点固定验证，阶段口径独立",
+          "protocol": "n17-heldout-five-anchors-v1",
+          "seed": 42,
+          "step": 4000,
+          "training_run": "b1k2026__v0__v00__train005"
+        },
+        "created_at": "2026-12-01 03:51:25",
+        "elapsed_seconds": 111.506033802405,
+        "id": "20261201-035125-5dffcf15",
+        "kind": "n17_validation",
+        "legacy": false,
+        "loss": 0.016519147232174874,
+        "progress": {
+          "completed": 100,
+          "elapsed_seconds": 59.649281337857246,
+          "state": "complete",
+          "total": 100
+        },
+        "stage": "全部检查完成",
+        "status": "complete",
+        "step": null,
+        "steps": null,
+        "title": "N1.7 · 固定验证 · step4000",
+        "total": 1
+      },
+      {
+        "cognitive_q_gradient": null,
+        "completed": 1,
+        "config": {
+          "anchors_per_episode": 5,
+          "benchmark": "b1k2026",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint",
+          "checkpoint_sha256": "fb74a1fb2e738b4a987f6d3a2b63ceb600dd3ce58ec42c9e3dfb641891cd54df",
+          "episodes": 20,
+          "gpu": 0,
+          "kind": "n17_validation",
+          "notes": "V0.0夜间任务：已发布保存点固定验证，阶段口径独立",
+          "protocol": "n17-heldout-five-anchors-v1",
+          "seed": 42,
+          "step": 2000,
+          "training_run": "b1k2026__v0__v00__train005"
+        },
+        "created_at": "2026-12-01 02:32:22",
+        "elapsed_seconds": 110.27118443883955,
+        "id": "20261201-023222-e41d23f6",
+        "kind": "n17_validation",
+        "legacy": false,
+        "loss": 0.0294586441827857,
+        "progress": {
+          "completed": 100,
+          "elapsed_seconds": 59.304821928963065,
+          "state": "complete",
+          "total": 100
+        },
+        "stage": "全部检查完成",
+        "status": "complete",
+        "step": null,
+        "steps": null,
+        "title": "N1.7 · 固定验证 · step2000",
+        "total": 1
+      }
+    ],
+    "validation_log_tail": "3789670905504}\n{\"step\": 33, \"steps\": 100, \"episode\": 8186, \"loss\": 0.012836065945830269}\n{\"step\": 34, \"steps\": 100, \"episode\": 8186, \"loss\": 0.012586180208836827}\n{\"step\": 35, \"steps\": 100, \"episode\": 8186, \"loss\": 0.012287724571105857}\n{\"step\": 36, \"steps\": 100, \"episode\": 8187, \"loss\": 0.012034799127529064}\n{\"step\": 37, \"steps\": 100, \"episode\": 8187, \"loss\": 0.011749148594278986}\n{\"step\": 38, \"steps\": 100, \"episode\": 8187, \"loss\": 0.011593383613300406}\n{\"step\": 39, \"steps\": 100, \"episode\": 8187, \"loss\": 0.011414932813848408}\n{\"step\": 40, \"steps\": 100, \"episode\": 8187, \"loss\": 0.011163914736117359}\n{\"step\": 41, \"steps\": 100, \"episode\": 8188, \"loss\": 0.01128588749386157}\n{\"step\": 42, \"steps\": 100, \"episode\": 8188, \"loss\": 0.011440871493586226}\n{\"step\": 43, \"steps\": 100, \"episode\": 8188, \"loss\": 0.011304204379508782}\n{\"step\": 44, \"steps\": 100, \"episode\": 8188, \"loss\": 0.011162351108277622}\n{\"step\": 45, \"steps\": 100, \"episode\": 8188, \"loss\": 0.011010081725923911}\n{\"step\": 46, \"steps\": 100, \"episode\": 8189, \"loss\": 0.01087035192088673}\n{\"step\": 47, \"steps\": 100, \"episode\": 8189, \"loss\": 0.010780658092174013}\n{\"step\": 48, \"steps\": 100, \"episode\": 8189, \"loss\": 0.011030998740655681}\n{\"step\": 49, \"steps\": 100, \"episode\": 8189, \"loss\": 0.010914828715897178}\n{\"step\": 50, \"steps\": 100, \"episode\": 8189, \"loss\": 0.010773234080685222}\n{\"step\": 51, \"steps\": 100, \"episode\": 8190, \"loss\": 0.010743273784170676}\n{\"step\": 52, \"steps\": 100, \"episode\": 8190, \"loss\": 0.01059346421649773}\n{\"step\": 53, \"steps\": 100, \"episode\": 8190, \"loss\": 0.01051744781862379}\n{\"step\": 54, \"steps\": 100, \"episode\": 8190, \"loss\": 0.010435219942599583}\n{\"step\": 55, \"steps\": 100, \"episode\": 8190, \"loss\": 0.010384440232112473}\n{\"step\": 56, \"steps\": 100, \"episode\": 8191, \"loss\": 0.010292923088064012}\n{\"step\": 57, \"steps\": 100, \"episode\": 8191, \"loss\": 0.010822648949733588}\n{\"step\": 58, \"steps\": 100, \"episode\": 8191, \"loss\": 0.011139164217978136}\n{\"step\": 59, \"steps\": 100, \"episode\": 8191, \"loss\": 0.011743691401911643}\n{\"step\": 60, \"steps\": 100, \"episode\": 8191, \"loss\": 0.011576323795631744}\n{\"step\": 61, \"steps\": 100, \"episode\": 8192, \"loss\": 0.011444071714028833}\n{\"step\": 62, \"steps\": 100, \"episode\": 8192, \"loss\": 0.011418905753125064}\n{\"step\": 63, \"steps\": 100, \"episode\": 8192, \"loss\": 0.01130995960755748}\n{\"step\": 64, \"steps\": 100, \"episode\": 8192, \"loss\": 0.011460529054444201}\n{\"step\": 65, \"steps\": 100, \"episode\": 8192, \"loss\": 0.011314495930753425}\n{\"step\": 66, \"steps\": 100, \"episode\": 8193, \"loss\": 0.011249487295658457}\n{\"step\": 67, \"steps\": 100, \"episode\": 8193, \"loss\": 0.011094251768464085}\n{\"step\": 68, \"steps\": 100, \"episode\": 8193, \"loss\": 0.010946621289452934}\n{\"step\": 69, \"steps\": 100, \"episode\": 8193, \"loss\": 0.011217273659088662}\n{\"step\": 70, \"steps\": 100, \"episode\": 8193, \"loss\": 0.011126323354355297}\n{\"step\": 71, \"steps\": 100, \"episode\": 8194, \"loss\": 0.012479060849052809}\n{\"step\": 72, \"steps\": 100, \"episode\": 8194, \"loss\": 0.012334357042783413}\n{\"step\": 73, \"steps\": 100, \"episode\": 8194, \"loss\": 0.012314218750413221}\n{\"step\": 74, \"steps\": 100, \"episode\": 8194, \"loss\": 0.012201796766243587}\n{\"step\": 75, \"steps\": 100, \"episode\": 8194, \"loss\": 0.012140822989353236}\n{\"step\": 76, \"steps\": 100, \"episode\": 8195, \"loss\": 0.01224436598150081}\n{\"step\": 77, \"steps\": 100, \"episode\": 8195, \"loss\": 0.012127720294935699}\n{\"step\": 78, \"steps\": 100, \"episode\": 8195, \"loss\": 0.01223624786704679}\n{\"step\": 79, \"steps\": 100, \"episode\": 8195, \"loss\": 0.012130214123851858}\n{\"step\": 80, \"steps\": 100, \"episode\": 8195, \"loss\": 0.01200673465171586}\n{\"step\": 81, \"steps\": 100, \"episode\": 8196, \"loss\": 0.0119033205576373}\n{\"step\": 82, \"steps\": 100, \"episode\": 8196, \"loss\": 0.011837696101544138}\n{\"step\": 83, \"steps\": 100, \"episode\": 8196, \"loss\": 0.01170722916410068}\n{\"step\": 84, \"steps\": 100, \"episode\": 8196, \"loss\": 0.012086505538882306}\n{\"step\": 85, \"steps\": 100, \"episode\": 8196, \"loss\": 0.011956625429870527}\n{\"step\": 86, \"steps\": 100, \"episode\": 8197, \"loss\": 0.011827973532137302}\n{\"step\": 87, \"steps\": 100, \"episode\": 8197, \"loss\": 0.011796265827498395}\n{\"step\": 88, \"steps\": 100, \"episode\": 8197, \"loss\": 0.01169398405106937}\n{\"step\": 89, \"steps\": 100, \"episode\": 8197, \"loss\": 0.011945352200318617}\n{\"step\": 90, \"steps\": 100, \"episode\": 8197, \"loss\": 0.01188646401796076}\n{\"step\": 91, \"steps\": 100, \"episode\": 8198, \"loss\": 0.011786229091501099}\n{\"step\": 92, \"steps\": 100, \"episode\": 8198, \"loss\": 0.011948328357830728}\n{\"step\": 93, \"steps\": 100, \"episode\": 8198, \"loss\": 0.013391222752536664}\n{\"step\": 94, \"steps\": 100, \"episode\": 8198, \"loss\": 0.013496739817412775}\n{\"step\": 95, \"steps\": 100, \"episode\": 8198, \"loss\": 0.013800647218862988}\n{\"step\": 96, \"steps\": 100, \"episode\": 8199, \"loss\": 0.013781634684098695}\n{\"step\": 97, \"steps\": 100, \"episode\": 8199, \"loss\": 0.013801343526970053}\n{\"step\": 98, \"steps\": 100, \"episode\": 8199, \"loss\": 0.013724489874655204}\n{\"step\": 99, \"steps\": 100, \"episode\": 8199, \"loss\": 0.013667346943181285}\n{\"step\": 100, \"steps\": 100, \"episode\": 8199, \"loss\": 0.013541478725231213}\n\n20261201-023222-e41d23f6 · complete\n\nN1.7固定验证\n[groot/hf] local path: /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n[groot/hf] local path: /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\nFlash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLForConditionalGeneration is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained(\"openai/whisper-tiny\", attn_implementation=\"flash_attention_2\", dtype=torch.float16)`\nFlash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained(\"openai/whisper-tiny\", attn_implementation=\"flash_attention_2\", dtype=torch.float16)`\nFlash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLVisionModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained(\"openai/whisper-tiny\", attn_implementation=\"flash_attention_2\", dtype=torch.float16)`\nFlash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLTextModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained(\"openai/whisper-tiny\", attn_implementation=\"flash_attention_2\", dtype=torch.float16)`\n[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:255: FutureWarning: Accessing config attribute `compute_dtype` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'compute_dtype' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.compute_dtype'.\n  embedding_dim=self.inner_dim, compute_dtype=self.compute_dtype\n/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:286: FutureWarning: Accessing config attribute `output_dim` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'output_dim' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.output_dim'.\n  self.proj_out_2 = nn.Linear(self.inner_dim, self.output_dim)\nTotal number of DiT parameters:  1091722240\nTotal number of SelfAttentionTransformer parameters:  201433088\n[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n\nLoading checkpoint shards:   0%|          | 0/3 [00:00<?, ?it/s]\nLoading checkpoint shards: 100%|██████████| 3/3 [00:00<00:00, 32.45it/s]\n[groot/hf] local path: /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None\n{\"step\": 1, \"steps\": 100, \"episode\": 8180, \"loss\": 0.02978392787601637}\n{\"step\": 2, \"steps\": 100, \"episode\": 8180, \"loss\": 0.028095600397690483}\n{\"step\": 3, \"steps\": 100, \"episode\": 8180, \"loss\": 0.025447653687518577}\n{\"step\": 4, \"steps\": 100, \"episode\": 8180, \"loss\": 0.023072169202825298}\n{\"step\": 5, \"steps\": 100, \"episode\": 8180, \"loss\": 0.02080491029697916}\n{\"step\": 6, \"steps\": 100, \"episode\": 8181, \"loss\": 0.031192375481992527}\n{\"step\": 7, \"steps\": 100, \"episode\": 8181, \"loss\": 0.02908272458159405}\n{\"step\": 8, \"steps\": 100, \"episode\": 8181, \"loss\": 0.028227223488299744}\n{\"step\": 9, \"steps\": 100, \"episode\": 8181, \"loss\": 0.030448035773447745}\n{\"step\": 10, \"steps\": 100, \"episode\": 8181, \"loss\": 0.028219822697017505}\n{\"step\": 11, \"steps\": 100, \"episode\": 8182, \"loss\": 0.02656638698851167}\n{\"step\": 12, \"steps\": 100, \"episode\": 8182, \"loss\": 0.0326864342002765}\n{\"step\": 13, \"steps\": 100, \"episode\": 8182, \"loss\": 0.030792283523441558}\n{\"step\": 14, \"steps\": 100, \"episode\": 8182, \"loss\": 0.029645265583296}\n{\"step\": 15, \"steps\": 100, \"episode\": 8182, \"loss\": 0.028335226964259493}\n{\"step\": 16, \"steps\": 100, \"episode\": 8183, \"loss\": 0.027063786335613415}\n{\"step\": 17, \"steps\": 100, \"episode\": 8183, \"loss\": 0.027033825664569047}\n{\"step\": 18, \"steps\": 100, \"episode\": 8183, \"loss\": 0.026889003849259897}\n{\"step\": 19, \"steps\": 100, \"episode\": 8183, \"loss\": 0.02661770841349726}\n{\"step\": 20, \"steps\": 100, \"episode\": 8183, \"loss\": 0.02607380695964979}\n{\"step\": 21, \"steps\": 100, \"episode\": 8184, \"loss\": 0.025676413475850108}\n{\"step\": 22, \"steps\": 100, \"episode\": 8184, \"loss\": 0.02647685144729765}\n{\"step\": 23, \"steps\": 100, \"episode\": 8184, \"loss\": 0.02643750554447138}\n{\"step\": 24, \"steps\": 100, \"episode\": 8184, \"loss\": 0.029038380345572597}\n{\"step\": 25, \"steps\": 100, \"episode\": 8184, \"loss\": 0.02823868901833244}\n{\"step\": 26, \"steps\": 100, \"episode\": 8185, \"loss\": 0.02772967607081933}\n{\"step\": 27, \"steps\": 100, \"episode\": 8185, \"loss\": 0.02703472523201683}\n{\"step\": 28, \"steps\": 100, \"episode\": 8185, \"loss\": 0.026961282335268046}\n{\"step\": 29, \"steps\": 100, \"episode\": 8185, \"loss\": 0.026804957946558586}\n{\"step\": 30, \"steps\": 100, \"episode\": 8185, \"loss\": 0.026133529647536898}\n{\"step\": 31, \"steps\": 100, \"episode\": 8186, \"loss\": 0.026555200571097632}\n{\"step\": 32, \"steps\": 100, \"episode\": 8186, \"loss\": 0.026082909989940083}\n{\"step\": 33, \"steps\": 100, \"episode\": 8186, \"loss\": 0.027375394687036907}\n{\"step\": 34, \"steps\": 100, \"episode\": 8186, \"loss\": 0.026930685886336715}\n{\"step\": 35, \"steps\": 100, \"episode\": 8186, \"loss\": 0.026519536120550972}\n{\"step\": 36, \"steps\": 100, \"episode\": 8187, \"loss\": 0.02607766240115327}\n{\"step\": 37, \"steps\": 100, \"episode\": 8187, \"loss\": 0.02554543536992527}\n{\"step\": 38, \"steps\": 100, \"episode\": 8187, \"loss\": 0.026092959708561885}\n{\"step\": 39, \"steps\": 100, \"episode\": 8187, \"loss\": 0.026007090673398812}\n{\"step\": 40, \"steps\": 100, \"episode\": 8187, \"loss\": 0.02556899687194306}\n{\"step\": 41, \"steps\": 100, \"episode\": 8188, \"loss\": 0.026303940635344383}\n{\"step\": 42, \"steps\": 100, \"episode\": 8188, \"loss\": 0.026285336671038443}\n{\"step\": 43, \"steps\": 100, \"episode\": 8188, \"loss\": 0.02652363057264303}\n{\"step\": 44, \"steps\": 100, \"episode\": 8188, \"loss\": 0.0265124441223889}\n{\"step\": 45, \"steps\": 100, \"episode\": 8188, \"loss\": 0.026214249540066372}\n{\"step\": 46, \"steps\": 100, \"episode\": 8189, \"loss\": 0.02586321221463847}\n{\"step\": 47, \"steps\": 100, \"episode\": 8189, \"loss\": 0.025662806563968465}\n{\"step\": 48, \"steps\": 100, \"episode\": 8189, \"loss\": 0.026070554146840088}\n{\"step\": 49, \"steps\": 100, \"episode\": 8189, \"loss\": 0.02589211168020514}\n{\"step\": 50, \"steps\": 100, \"episode\": 8189, \"loss\": 0.025564251658709153}\n{\"step\": 51, \"steps\": 100, \"episode\": 8190, \"loss\": 0.026550665319931374}\n{\"step\": 52, \"steps\": 100, \"episode\": 8190, \"loss\": 0.026223534761762937}\n{\"step\": 53, \"steps\": 100, \"episode\": 8190, \"loss\": 0.025960752852047145}\n{\"step\": 54, \"steps\": 100, \"episode\": 8190, \"loss\": 0.025691935537613918}\n{\"step\": 55, \"steps\": 100, \"episode\": 8190, \"loss\": 0.02548763552908841}\n{\"step\": 56, \"steps\": 100, \"episode\": 8191, \"loss\": 0.025291681324380526}\n{\"step\": 57, \"steps\": 100, \"episode\": 8191, \"loss\": 0.025625925531012696}\n{\"step\": 58, \"steps\": 100, \"episode\": 8191, \"loss\": 0.026768872707054532}\n{\"step\": 59, \"steps\": 100, \"episode\": 8191, \"loss\": 0.02782879910358367}\n{\"step\": 60, \"steps\": 100, \"episode\": 8191, \"loss\": 0.02749887159553127}\n{\"step\": 61, \"steps\": 100, \"episode\": 8192, \"loss\": 0.027320992931755456}\n{\"step\": 62, \"steps\": 100, \"episode\": 8192, \"loss\": 0.027265212364066364}\n{\"step\": 63, \"steps\": 100, \"episode\": 8192, \"loss\": 0.027016961498454655}\n{\"step\": 64, \"steps\": 100, \"episode\": 8192, \"loss\": 0.02738237392116824}\n{\"step\": 65, \"steps\": 100, \"episode\": 8192, \"loss\": 0.027165297690442573}\n{\"step\": 66, \"steps\": 100, \"episode\": 8193, \"loss\": 0.02701815068525445}\n{\"step\": 67, \"steps\": 100, \"episode\": 8193, \"loss\": 0.02673603841850001}\n{\"step\": 68, \"steps\": 100, \"episode\": 8193, \"loss\": 0.026520604853663605}\n{\"step\": 69, \"steps\": 100, \"episode\": 8193, \"loss\": 0.02673007393867322}\n{\"step\": 70, \"steps\": 100, \"episode\": 8193, \"loss\": 0.026490441612575365}\n{\"step\": 71, \"steps\": 100, \"episode\": 8194, \"loss\": 0.028978905791675686}\n{\"step\": 72, \"steps\": 100, \"episode\": 8194, \"loss\": 0.02869491075763956}\n{\"step\": 73, \"steps\": 100, \"episode\": 8194, \"loss\": 0.028510905007935478}\n{\"step\": 74, \"steps\": 100, \"episode\": 8194, \"loss\": 0.028443298384669805}\n{\"step\": 75, \"steps\": 100, \"episode\": 8194, \"loss\": 0.02829127690066462}\n{\"step\": 76, \"steps\": 100, \"episode\": 8195, \"loss\": 0.028355198044935134}\n{\"step\": 77, \"steps\": 100, \"episode\": 8195, \"loss\": 0.02810696253730778}\n{\"step\": 78, \"steps\": 100, \"episode\": 8195, \"loss\": 0.028093494865275015}\n{\"step\": 79, \"steps\": 100, \"episode\": 8195, \"loss\": 0.027866798767232605}\n{\"step\": 80, \"steps\": 100, \"episode\": 8195, \"loss\": 0.027639088245189708}\n{\"step\": 81, \"steps\": 100, \"episode\": 8196, \"loss\": 0.02750169314240104}\n{\"step\": 82, \"steps\": 100, \"episode\": 8196, \"loss\": 0.027403650819180753}\n{\"step\": 83, \"steps\": 100, \"episode\": 8196, \"loss\": 0.027169231565414516}\n{\"step\": 84, \"steps\": 100, \"episode\": 8196, \"loss\": 0.027975016961926998}\n{\"step\": 85, \"steps\": 100, \"episode\": 8196, \"loss\": 0.02774910444341352}\n{\"step\": 86, \"steps\": 100, \"episode\": 8197, \"loss\": 0.027510533981303955}\n{\"step\": 87, \"steps\": 100, \"episode\": 8197, \"loss\": 0.02831928119964447}\n{\"step\": 88, \"steps\": 100, \"episode\": 8197, \"loss\": 0.028118094753312027}\n{\"step\": 89, \"steps\": 100, \"episode\": 8197, \"loss\": 0.028407240960734263}\n{\"step\": 90, \"steps\": 100, \"episode\": 8197, \"loss\": 0.028247005618424807}\n{\"step\": 91, \"steps\": 100, \"episode\": 8198, \"loss\": 0.028094492664020483}\n{\"step\": 92, \"steps\": 100, \"episode\": 8198, \"loss\": 0.028103324755434728}\n{\"step\": 93, \"steps\": 100, \"episode\": 8198, \"loss\": 0.029276439642282}\n{\"step\": 94, \"steps\": 100, \"episode\": 8198, \"loss\": 0.029498334047035637}\n{\"step\": 95, \"steps\": 100, \"episode\": 8198, \"loss\": 0.029764194817237504}\n{\"step\": 96, \"steps\": 100, \"episode\": 8199, \"loss\": 0.02958230653345801}\n{\"step\": 97, \"steps\": 100, \"episode\": 8199, \"loss\": 0.02969623296611355}\n{\"step\": 98, \"steps\": 100, \"episode\": 8199, \"loss\": 0.02977661949110539}\n{\"step\": 99, \"steps\": 100, \"episode\": 8199, \"loss\": 0.02970084856228709}\n{\"step\": 100, \"steps\": 100, \"episode\": 8199, \"loss\": 0.0294586441827857}\n"
+  },
+  "job": {
+    "arm": "baseline",
+    "benchmark": "b1k2026",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_checkpoint": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "category": "formal_training",
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+    "checkpoint_interval": 2000,
+    "delete_requires_preview": true,
+    "display_version": "V0_0",
+    "formal_training_number": 5,
+    "gpu_index": null,
+    "gpus": [
+      1
+    ],
+    "id": "b1k2026__v0__v00__train005",
+    "initiator": "agent",
+    "max_steps": 6000,
+    "method_family": "V0",
+    "notes": "Task40 Stride8采样覆盖对照",
+    "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "global_decisions": 64,
+      "learning_rate": 0.0001
+    },
+    "pid": 2313015,
+    "queue": {
+      "affected_runs": [
+        "b1k2026__v0__v00__train005"
+      ],
+      "capacity_available": true,
+      "checked_at": 1796073029.840633,
+      "created_at": "2026-12-01T01:02:26.384556",
+      "jobs": [
+        {
+          "arm": "baseline",
+          "run": "b1k2026__v0__v00__train005"
+        }
+      ],
+      "previous_state": {},
+      "status": "completed",
+      "supervisor_alive": false,
+      "waiting_for_runs": [
+        "b1k2026__v0__v00__train005__preflight007"
+      ]
+    },
+    "run": "b1k2026__v0__v00__train005",
+    "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/fb8f887a26ac79ac463ea6e25f9545e45c216b99c8afd4ea0c9b04a9ed3b4b1b",
+    "source_digest": "fb8f887a26ac79ac463ea6e25f9545e45c216b99c8afd4ea0c9b04a9ed3b4b1b",
+    "state": "complete",
+    "status": "complete",
+    "step": 6000,
+    "stop_after_step": null,
+    "stop_boundary": "checkpoint",
+    "stop_step_editable": true,
+    "tasks": [
+      40
+    ],
+    "training_run_id": "b1k2026__v0__v00__train005",
+    "validation_revision": "faab928f9128feee19f114a8439fb133765fb424c7303ddd493bf6cb2e8821b1",
+    "version": "V_0_0",
+    "worker_alive": false
+  },
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {
+      "unrecorded": {
+        "mean_loss": 0.064231345338666,
+        "records": 6000
+      }
+    },
+    "fields": {
+      "cuda_peak_bytes": {
+        "finite": 6000,
+        "maximum": 45924939264,
+        "mean": 45922771910.82667,
+        "minimum": 32920820224,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.base": {
+        "finite": 6000,
+        "maximum": 1.2171005407969158,
+        "mean": 0.1469111926961278,
+        "minimum": 0.041800608237584434,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.left_arm": {
+        "finite": 6000,
+        "maximum": 1.0452187401907784,
+        "mean": 0.043426140853736264,
+        "minimum": 0.004388938790985516,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.left_gripper": {
+        "finite": 6000,
+        "maximum": 1.1386291980743408,
+        "mean": 0.039588632316445,
+        "minimum": 0.0035710670053958893,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.right_arm": {
+        "finite": 6000,
+        "maximum": 1.0582635062081474,
+        "mean": 0.048941485957287,
+        "minimum": 0.006368055407490049,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.right_gripper": {
+        "finite": 6000,
+        "maximum": 2.1664817333221436,
+        "mean": 0.10961363974772394,
+        "minimum": 0.006086601410061121,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.torso": {
+        "finite": 6000,
+        "maximum": 1.091846227645874,
+        "mean": 0.060202925764645136,
+        "minimum": 0.007002155762165785,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.total": {
+        "finite": 6000,
+        "maximum": 1.095167408818784,
+        "mean": 0.064231345338666,
+        "minimum": 0.013844821764075237,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "global_gradient_norm": {
+        "finite": 6000,
+        "maximum": 2.5879011154174805,
+        "mean": 0.4095472999649743,
+        "minimum": 0.07150464504957199,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.action_decoder.layer1.W": {
+        "finite": 6000,
+        "maximum": 0.45347994565963745,
+        "mean": 0.13132248883570233,
+        "minimum": 0.03131193295121193,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.action_encoder.W1.W": {
+        "finite": 6000,
+        "maximum": 0.10421495139598846,
+        "mean": 0.029082769609735503,
+        "minimum": 0.0011441023088991642,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": {
+        "finite": 6000,
+        "maximum": 0.033214837312698364,
+        "mean": 0.009720669832041798,
+        "minimum": 0.0037769696209579706,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.position_embedding.weight": {
+        "finite": 6000,
+        "maximum": 0.04956310614943504,
+        "mean": 0.005930219778165337,
+        "minimum": 0.0003043465258087963,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.state_encoder.layer1.W": {
+        "finite": 6000,
+        "maximum": 0.06765778362751007,
+        "mean": 0.01757884262026346,
+        "minimum": 4.489064303925261e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.vl_self_attention.transformer_blocks.0.norm1.weight": {
+        "finite": 6000,
+        "maximum": 0.0073295352049171925,
+        "mean": 0.0007729195987788747,
+        "minimum": 5.324270750861615e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.vlln.weight": {
+        "finite": 6000,
+        "maximum": 0.010360044427216053,
+        "mean": 0.0012672194323070775,
+        "minimum": 0.00019144164980389178,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "lr": {
+        "finite": 6000,
+        "maximum": 0.0001,
+        "mean": 4.999999999999988e-05,
+        "minimum": 0.0,
+        "missing_or_nonfinite": 0,
+        "zero": 1
+      },
+      "lr_used": {
+        "finite": 6000,
+        "maximum": 0.0001,
+        "mean": 4.999999999999988e-05,
+        "minimum": 0.0,
+        "missing_or_nonfinite": 0,
+        "zero": 1
+      },
+      "samples_per_second": {
+        "finite": 6000,
+        "maximum": 32.2433682806561,
+        "mean": 27.436099752761784,
+        "minimum": 1.0702104292424202,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "step_seconds": {
+        "finite": 6000,
+        "maximum": 59.80132341384888,
+        "mean": 2.3799313776890436,
+        "minimum": 1.9849042892456055,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      }
+    },
+    "finite_loss": 6000,
+    "first_step": 1,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": 6000,
+    "loss_first100": 1.02022193742835,
+    "loss_last100": 0.022567321761794705,
+    "loss_min": 0.013844821764075237,
+    "nonincreasing_transitions": 0,
+    "records": 6000,
+    "unique_steps": 6000
+  }
+}

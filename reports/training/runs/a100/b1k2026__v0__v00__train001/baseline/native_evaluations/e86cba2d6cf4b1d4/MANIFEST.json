@@ -1,0 +1,43 @@
+{
+  "checkpoint_id": "b1k2026__v0__v00__train001__step006000",
+  "checkpoint_sha256": "a74cb3304218b5cffaeadb59190c999df901b47ed22db24bf9e335af10b20a7b",
+  "files": {
+    "env01/json/make_microwave_popcorn_301_0.json": {
+      "bytes": 2517,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002/env01/json/make_microwave_popcorn_301_0.json",
+      "sha256": "f00eb4e0c7d453956b1d80968c24e2e497da6f41923751843f9ff5858fad55ac"
+    },
+    "env01/progress/301_0.jsonl": {
+      "bytes": 36892,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002/env01/progress/301_0.jsonl",
+      "sha256": "3e7a44ab53d02a2f1df76530e97ed6f8383dbb97b195e34320807805686727d0"
+    },
+    "env02/json/make_microwave_popcorn_302_0.json": {
+      "bytes": 2522,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002/env02/json/make_microwave_popcorn_302_0.json",
+      "sha256": "a936dcc631a5ecf6bdcec88da52dc88f3ca31b0bb48ac74a8628fe6e61b38ee5"
+    },
+    "env02/progress/302_0.jsonl": {
+      "bytes": 5910,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002/env02/progress/302_0.jsonl",
+      "sha256": "c007afb4d4ce6efce83fe6c9a447b155aef68cba69d29750a61f8618bf5e2c99"
+    },
+    "evaluation.json": {
+      "bytes": 6927,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002/evaluation.json",
+      "sha256": "f396f946560ec373f49754a0470fad57c6e4d0d534a05eccacef6d728a9c676c"
+    },
+    "job.json": {
+      "bytes": 88300,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002/job.json",
+      "sha256": "67619172d07746d510a4bf9ac53736a7c9dc4642dc6652441854324005c27463"
+    },
+    "runner.json": {
+      "bytes": 40400,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002/runner.json",
+      "sha256": "76ed9c6d402c3d9b8785eb309e1ceb6d74c02f2ac3610c6436d5b66de3dba6fe"
+    }
+  },
+  "run_id": "b1k2026__v0__v00__train001",
+  "workbench_job_id": "35dd9da32a61"
+}

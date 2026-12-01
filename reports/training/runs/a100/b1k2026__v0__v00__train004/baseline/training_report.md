@@ -12,8 +12,8 @@
 | status | complete |
 | step | 6000 |
 | 目标步数 | 6000 |
-| 归档事件 | a37f195847466e8b7cd1-d73ce4842209 |
-| 归档时间 | 2026-11-30T06:52:56.062992+00:00 |
+| 归档事件 | 0dfec4a1572f1412f7d5-4227dd04db8f |
+| 归档时间 | 2026-11-30T17:04:27.128009+00:00 |
 | 训练备注 | V0_0 / N1.7：Task40 LR1e-5固定学习率对照，仅改变Cosine调度 |
 | 源码摘要 | 6650dee7c9ca0511610d960b3ecfb5e59bd2de5825258fdde5844e01322eb177 |
 | 初始权重/续训 | {"initialization": "independent generic base; optimizer/scheduler reset", "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026", "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"} |
@@ -145,6 +145,7 @@
 | step | FM Loss | 样本数 |
 | ---: | ---: | ---: |
 | 2000 | 0.053878591 | 100 |
+| 4000 | 0.032913205 | 100 |
 | 6000 | 0.026740598 | 100 |
 
 ### 指标覆盖
@@ -179,7 +180,6 @@
 | 6000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint |
 | 4000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step004000/checkpoint |
 | 2000 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step002000/checkpoint |
-| 356 | /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint |
 
 ## 6. 闭环评估（仅明确绑定本 run 的终态记录）
 
@@ -188,14 +188,14 @@
 
 | Checkpoint | 作业 | 状态 | 有效回合 | 成功 | 平均 Q |
 | --- | --- | --- | ---: | ---: | ---: |
-| 尚无终态闭环归档 | 未记录 | 待完成 | 未记录 | 未记录 | 未记录 |
+| b1k2026__v0__v00__train004__step006000 | aa3048f2f69f | complete | 10 | 0 | 0 |
 
 固定验证集归一化/物理动作误差、动作抖动和关键阶段：只报告真实记录；缺失时为待完成，不能用训练 Loss 或 Q 推算。
 
 ## 7. 证据与局限
 
-- [归档清单](events/a37f195847466e8b7cd1-d73ce4842209/MANIFEST.json)
-- [工作台原始快照](events/a37f195847466e8b7cd1-d73ce4842209/workbench.json)
+- [归档清单](events/0dfec4a1572f1412f7d5-4227dd04db8f/MANIFEST.json)
+- [工作台原始快照](events/0dfec4a1572f1412f7d5-4227dd04db8f/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/train.log](events/a37f195847466e8b7cd1-d73ce4842209/recorded/logs/train.log)
+- [recorded/logs/train.log](events/0dfec4a1572f1412f7d5-4227dd04db8f/recorded/logs/train.log)

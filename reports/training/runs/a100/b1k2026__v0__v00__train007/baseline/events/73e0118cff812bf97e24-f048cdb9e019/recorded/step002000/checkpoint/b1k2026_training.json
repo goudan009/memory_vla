@@ -1,0 +1,80 @@
+{
+  "benchmark": "b1k2026",
+  "version": "V_0_0",
+  "display_version": "V0_0",
+  "method_family": "V0",
+  "run_id": "b1k2026__v0__v00__train007",
+  "test_id": null,
+  "experiment_id": null,
+  "artifact_path": "Output/B1k2026/v0/v00/train007",
+  "optimizer_step": 2000,
+  "tasks": [
+    40
+  ],
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+  "adapter_source_sha256": {
+    "benchmarks/b1k2026/training/worker.py": "d24eff7ece2123c4db1340b87d2f5c4b0784ccea585f87f89e7f88c49d09ff24",
+    "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+    "benchmarks/b1k2026/training/sampling.py": "488f708c7c2709dc02a4f9dc4432cdf4d4b58667d9b620f797396e082d658f13",
+    "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+    "benchmarks/b1k2026/training/continuation.py": "fb83270cbe96423d7dc99d4b56fb15a435a2da19e7cacc5a838067f995b45d31",
+    "benchmarks/b1k2026/training/resume.py": "3e867a37e8573543c1c27a17f1cb679cb27efad2b323d006475d2c43591d9ff4",
+    "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+    "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+    "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+    "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+    "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+    "benchmarks/b1k2026/training/config.py": "ce251f768130a115297cb0861a7bcbb254a2671ef682d111fc30c858c282f4aa",
+    "benchmarks/b1k2026/training/workbench.py": "f5772f9eac0633d643b3defe4078f6fbcdfaa4cd25b2287cbda1ede2a58a5c1d",
+    "benchmarks/b1k2026/training/remote_workbench.py": "ac09e11e5807193bdcdf740763e1594f94e2c9eddb0d54e4f02ce6f0a7295daf",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+    "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+    "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452",
+    "benchmarks/b1k2026/training/acceptance.py": "bfddb4ff7cd56f7d0e60b16e8d525a55a8eb30fac0687cf6db2bd7e23ab034cc",
+    "benchmarks/b1k2026/training/stage_acceptance.py": "c58f14618ad5412d3dd8922c56840ecb997cb7969059c2099c9195d53b57348a",
+    "benchmarks/b1k2026/training/stage_worker.py": "23baaef86b1568c873e7ed95918a3faf185642e6a7ae2eeb3f7e44a8b52933af",
+    "benchmarks/b1k2026/training/stage_binding.py": "ca9cdec3d566d33c89b47b789b0f5a5bd8393edc82efc25b994cb67aab7cbc3c",
+    "benchmarks/b1k2026/training/stage_sampling.py": "ad7bec3cc95df04dd582811fed76b70371164cf97f1197969574db1c08832429",
+    "benchmarks/b1k2026/training/stage_resume.py": "78fec38da17cdb3fd8868549d8b2c2467e4e0cd8f30d9d647ac5fa42f41fdd3d",
+    "benchmarks/b1k2026/training/stage_submission.py": "425dbb00fbaf407f2e89cfc8736528d7160e36e026172b6ff22e81b9907278c1",
+    "benchmarks/b1k2026/training/stage_validation.py": "7ada7063ddac3c9a490848aab9f67d1d50463fdb6d913b6c28f0c0272bccf351",
+    "benchmarks/b1k2026/training/validation.py": "cbafe59712981083ece792ee8563d146ad1a6de5104112f444aec63c3241e71b",
+    "benchmarks/b1k2026/training/validation_workbench.py": "e5859df0a83693e0af961cb9ac63ccd16bc2c3d790d8d95987f02929414a379a",
+    "benchmarks/b1k2026/stages/registry.py": "e441810585ebc641bd61b07c7415838161ed1446598c8d1d98fa37e8bd79f898",
+    "benchmarks/b1k2026/stages/request.py": "7056c087a3e13fb1664e3217f90d5d7c173470f23f1fe08eb4fe951ebb456ca4",
+    "benchmarks/b1k2026/stages/planning.py": "a6224a819f8061d826d1fb09871beeacffbf32db95f979c2f325afc9ee2a6eaa"
+  },
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "recipe_sha256": "6cebe91315e153dba548d3ecbc499985ec1a4308e53e14c25ab1e15cbd75fc6e",
+  "language_mode": "task_description",
+  "task_prompts": {
+    "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+  },
+  "training_state_sha256": {
+    "optimizer.pt": "d57e9cb83df68dabb52a3b6f9cc3656aa80769280fc9cc04251e982f8925aea8",
+    "scheduler.pt": "985f1c6e432c8b2b27c2e1f42d6a5fb4c427f1e5a63a5448e623130d086f2da7",
+    "trainer_state.json": "6b078d9254256b793e31add26a0366c7c771a359453270455be3248b5a8f325a",
+    "rng_state_0.pth": "4d19f9121c952eb4af75851c83e63e76c45f0126e0867b8bc15108c1206c54d0",
+    "dataset_state_rank0.json": "4434aa4cf50b58e107a5cebe1efad35e26fa45ac3a873c80cbebb73829af2bda",
+    "rng_state_1.pth": "06d41e5e16a1bda3c3128b5b5e02ad8879a7a764d7413f4cfb47e32b6db430ce",
+    "dataset_state_rank1.json": "39a8092135ad6887b99af523ca92cc12b10c3297c067fd6036cbdb94f2a69128"
+  },
+  "checkpoint_sha256": "fee9977c69eb065a75f5f5d948df90aa7860215ab745d7bf16bfa5a937fd2a5c",
+  "complete": true,
+  "world_size": 2,
+  "batch": {
+    "world_size": 2,
+    "microbatch": 8,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "rank_update_verified": [
+    0,
+    1
+  ],
+  "parameter_update_verified": true,
+  "training_protocol": "n17-stage-preflight-v1",
+  "stage_binding_sha256": "61778cbbf46af8e5dd9be1fd3d05821927111b19d8707b66ae4dee421c4b345d"
+}

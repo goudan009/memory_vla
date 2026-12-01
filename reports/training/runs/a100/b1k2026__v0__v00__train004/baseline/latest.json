@@ -27,19 +27,10 @@
       "tasks": [
         40
       ]
-    },
-    {
-      "language_mode": "task_description",
-      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step000356/checkpoint",
-      "sha": "a0a9f919570f57ef093846b240655c2519e9f857366997b1814a39122d5325cc",
-      "step": 356,
-      "tasks": [
-        40
-      ]
     }
   ],
   "device": "a100",
-  "event": "a37f195847466e8b7cd1-d73ce4842209",
+  "event": "0dfec4a1572f1412f7d5-4227dd04db8f",
   "initial_weights": {
     "initialization": "independent generic base; optimizer/scheduler reset",
     "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
@@ -110,7 +101,8 @@
     "tasks": [
       40
     ],
-    "validation_revision": "0d9bfab554e80c61d31413aee04a791d91e66081a99cf2ead4df2282e4f90d29",
+    "training_run_id": "b1k2026__v0__v00__train004",
+    "validation_revision": "afc49ed1643e4cee45091bf8c7452bb2dc2d0b140f112292e8acab37d6b10782",
     "version": "V_0_0",
     "worker_alive": false
   },

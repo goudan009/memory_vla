@@ -4,6 +4,6 @@
   "path": "evaluation/V_1/memory/a6000_task40_eval05/results.json",
   "results_sha256": "c65434a6e8036397cb13cd53214de669aa553d81baaba982741629da76a87565",
   "training_id": "V_2_memory_task40_train01",
-  "workbench_job_id": "63763ccbfb97",
-  "workbench_state": "complete"
+  "workbench_job_id": null,
+  "workbench_state": null
 }

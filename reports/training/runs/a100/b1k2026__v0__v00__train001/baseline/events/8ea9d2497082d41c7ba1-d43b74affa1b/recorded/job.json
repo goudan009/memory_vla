@@ -1,0 +1,118 @@
+{
+  "version": "V_0_0",
+  "display_version": "V0_0",
+  "method_family": "V0",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train001",
+  "test_id": null,
+  "experiment_id": null,
+  "artifact_path": "Output/B1k2026/v0/v00/train001",
+  "request": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "run_id": "b1k2026__v0__v00__train001",
+    "initiator": "agent",
+    "notes": "V0_0 / N1.7：Task40首个两A100正式基线，Batch64，6000步",
+    "engineering_only": false,
+    "preflight_only": false,
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+    "gpus": [
+      0,
+      1
+    ],
+    "microbatch": 8,
+    "effective_batch": 64,
+    "video_backend": "torchcodec",
+    "decode_only_used_frames": true,
+    "seed": 42,
+    "gradient_checkpointing": true,
+    "minimum_free_mib": 44000,
+    "finetune": {
+      "tune_llm": false,
+      "tune_visual": false,
+      "tune_projector": true,
+      "tune_diffusion_model": true,
+      "state_dropout_prob": 0.2,
+      "global_batch_size": 16,
+      "gradient_accumulation_steps": 4,
+      "dataloader_num_workers": 0,
+      "learning_rate": 0.0001,
+      "weight_decay": 1e-05,
+      "warmup_ratio": 0.05,
+      "max_steps": 6000,
+      "save_steps": 2000,
+      "shard_size": 1024,
+      "episode_sampling_rate": 0.1,
+      "num_shards_per_epoch": 100000
+    },
+    "training": {
+      "optim": "adamw_torch_fused",
+      "lr_scheduler_type": "cosine",
+      "max_grad_norm": 1.0,
+      "bf16": true,
+      "tf32": true,
+      "fp16": false,
+      "logging_steps": 10,
+      "save_total_limit": 5,
+      "save_only_model": false,
+      "eval_strategy": "no",
+      "use_ddp": true
+    },
+    "formal_training_number": 1,
+    "accept_preflight": "b1k2026__v0__v00__train001__preflight001",
+    "supersedes_run": "v0_0__test04__exp01__run002"
+  },
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001",
+  "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c",
+  "python": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+  "upstream": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "gpu": {
+    "index": 0,
+    "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70",
+    "total_mb": 81920,
+    "used_mb": 35
+  },
+  "gpus": [
+    {
+      "index": 0,
+      "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70",
+      "total_mb": 81920,
+      "used_mb": 35
+    },
+    {
+      "index": 1,
+      "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936",
+      "total_mb": 81920,
+      "used_mb": 32
+    }
+  ],
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "recipe_sha256": "43bf92eba83bffb7e4398f8bc987e38cd4c07bd6f343afb81a0886f2fb3eb203",
+  "tasks": [
+    40
+  ],
+  "optimizer_steps": 6000,
+  "adapter_source_sha256": {
+    "scripts/train_v12_b1k2026.py": "fc19620dc96fc3f405c6017a47e054e8340947a4ee6dee1ab132d948adcc5f38",
+    "src/v1_2_groot_baseline/b1k2026_resume.py": "7fc5910bc017a94d9a0a6b110050cf8bee2bb0bc62620ca4452102b733739602",
+    "src/v1_2_groot_baseline/b1k2026_training_data.py": "57eb73703c8ce0ef54ed893e35c7eb86f381477bcaab61028791bf3166968157",
+    "src/v1_2_groot_baseline/contracts.py": "4315eccda15570e71a43d1b345c9940ff25d60984ad5ca2e7c33e7fecd4bed8a",
+    "train/v12_training_config.py": "f149f05443e18dd9f7f767bf95c19c6677d6e7f87082a6835b7439740acdcf92",
+    "train/v12_workbench.py": "edbbcc44d5706aeeec84800c3378b8df5e7548077ae34b19b0bff404af0583f7",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "674ff475e8765d97cc0120efe0b8e5070ca3ac7112c28e93c7c1b135e69ebe36",
+    "benchmarks/b1k2026/artifact_paths.py": "96e2e094ad7f2fa8c7b10d43b58b3b92bbc5d60762e594e8e437f974eab71fdf"
+  },
+  "batch": {
+    "world_size": 2,
+    "microbatch": 8,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "training_verified": false,
+  "formal_training": true,
+  "formal_training_number": 1
+}

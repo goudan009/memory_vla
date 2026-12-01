@@ -108,7 +108,8 @@ async function bounds(page,name,selector){
  assert.ok(result.document<=result.viewport+2,name+' document overflow '+JSON.stringify(result));
  assert.ok(result.left>=-2&&result.right<=result.viewport+2,name+' workspace overflow '+JSON.stringify(result));
 }
-(async()=>{
+module.exports={routeAll,bounds,base};
+if(require.main===module)(async()=>{
  const browser=await chromium.launch({args:['--no-sandbox']});
  try{
   for(const width of [1440,1024,768,390,320]){
@@ -215,8 +216,9 @@ async function bounds(page,name,selector){
    assert.equal(await page.locator('#launch-tree .launch-list-section-wrap').nth(0).locator('[data-launch-key^="eval:"]').count(),1,'running evaluation');
    assert.equal(await page.locator('#launch-tree .launch-list-section-wrap').nth(1).locator('[data-launch-key^="eval:"]').count(),1,'queued evaluation');
    assert.equal(await page.locator('#launch-tree .launch-list-section-wrap').nth(2).locator('[data-launch-key^="eval:"]').count(),1,'completed in history only');
-   assert.match(await page.locator('#launch-tree').innerText(),/代码版本 V2/);
-   assert.match(await page.locator('#launch-tree').innerText(),/训练版本 V2.1/);
+   assert.match(await page.locator('#launch-tree').innerText(),/V_2/);
+   assert.match(await page.locator('#launch-tree').innerText(),/V_2_1/);
+   assert.equal(await page.locator('#launch-tree [data-launch-section="history"] [data-launch-key^="service:"]').count(),0);
    assert.ok(await page.locator('#launch-tree .launch-list-section-wrap').nth(2).locator('details').first().evaluate(e=>!e.open),'history collapsed');
    assert.ok(await page.locator('#launch-unified-detail .launch-chain').isVisible(),'linked running details');
    assert.ok(!/成功率|Q-score/.test(await page.locator('#launch-unified-detail').innerText()),'scientific metrics remain in results analysis');

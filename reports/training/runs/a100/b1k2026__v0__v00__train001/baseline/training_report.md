@@ -12,8 +12,8 @@
 | status | complete |
 | step | 6000 |
 | 目标步数 | 6000 |
-| 归档事件 | ad95682c2816059da307-585a0ce4b646 |
-| 归档时间 | 2026-11-30T06:06:48.908485+00:00 |
+| 归档事件 | 8ea9d2497082d41c7ba1-d43b74affa1b |
+| 归档时间 | 2026-11-30T16:59:05.366982+00:00 |
 | 训练备注 | V0_0 / N1.7：Task40首个两A100正式基线，Batch64，6000步 |
 | 源码摘要 | 100177e7d325e8af9fb17c89b05f6c4db1d964e9b1d528246be32d20e8addc7c |
 | 初始权重/续训 | {"initialization": "independent generic base; optimizer/scheduler reset", "path": "/nvme3/models/GR00T-N1.7-3B-b1k2026", "sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"} |
@@ -142,6 +142,8 @@
 
 | step | FM Loss | 样本数 |
 | ---: | ---: | ---: |
+| 2000 | 0.032268718 | 100 |
+| 4000 | 0.01962037 | 100 |
 | 6000 | 0.014349386 | 100 |
 
 ### 指标覆盖
@@ -174,14 +176,15 @@
 | --- | --- | --- | ---: | ---: | ---: |
 | b1k2026__v0__v00__train001__step004000 | f7518606c5f6 | complete | 10 | 0 | 0 |
 | b1k2026__v0__v00__train001__step006000 | 56ac5af61a60 | complete | 10 | 0 | 0 |
+| b1k2026__v0__v00__train001__step006000 | 35dd9da32a61 | complete | 2 | 0 | 0 |
 | b1k2026__v0__v00__train001__step002000 | 90aaff8721b3 | complete | 10 | 0 | 0 |
 
 固定验证集归一化/物理动作误差、动作抖动和关键阶段：只报告真实记录；缺失时为待完成，不能用训练 Loss 或 Q 推算。
 
 ## 7. 证据与局限
 
-- [归档清单](events/ad95682c2816059da307-585a0ce4b646/MANIFEST.json)
-- [工作台原始快照](events/ad95682c2816059da307-585a0ce4b646/workbench.json)
+- [归档清单](events/8ea9d2497082d41c7ba1-d43b74affa1b/MANIFEST.json)
+- [工作台原始快照](events/8ea9d2497082d41c7ba1-d43b74affa1b/workbench.json)
 - 原始指标按清单中的 SHA-256 分片保存；日志只保存已声明范围。未记录的指标不作推断。
 - 归一化审计、实际 processor 配置、源码、终态评估及逐回合数据以归档证据为准。
-- [recorded/logs/train.log](events/ad95682c2816059da307-585a0ce4b646/recorded/logs/train.log)
+- [recorded/logs/train.log](events/8ea9d2497082d41c7ba1-d43b74affa1b/recorded/logs/train.log)

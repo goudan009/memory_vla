@@ -1,0 +1,34 @@
+{
+  "backbone": {
+    "trainable_parameters": 0,
+    "frozen_parameters": 1523500032
+  },
+  "action_head.model": {
+    "trainable_parameters": 1091722240,
+    "frozen_parameters": 0
+  },
+  "action_head.state_encoder": {
+    "trainable_parameters": 54738944,
+    "frozen_parameters": 0
+  },
+  "action_head.action_encoder": {
+    "trainable_parameters": 233127936,
+    "frozen_parameters": 0
+  },
+  "action_head.action_decoder": {
+    "trainable_parameters": 37916800,
+    "frozen_parameters": 0
+  },
+  "action_head.vlln": {
+    "trainable_parameters": 4096,
+    "frozen_parameters": 0
+  },
+  "action_head.vl_self_attention": {
+    "trainable_parameters": 201433088,
+    "frozen_parameters": 0
+  },
+  "action_head.position_embedding": {
+    "trainable_parameters": 1572864,
+    "frozen_parameters": 0
+  }
+}
