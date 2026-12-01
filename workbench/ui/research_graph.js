@@ -84,11 +84,17 @@ function create(host, callbacks) {
   positions=new Map();let cursor=30,maxX=0;
   const visibleRoots=focus?[focus]:roots, minRank=Math.min(...visibleRoots.map(id=>depthFor[graph.get(id)?.kind]??0));
   // Keep all actual node types in aligned columns; when focusing, omit unused columns.
-  const visibleRanks=new Set();
-  function scan(id,rank){const n=graph.get(id);const next=Math.max(rank,depthFor[n.kind]??rank);visibleRanks.add(next);if(isOpen(n))n.kids.forEach(k=>scan(k,next+1));}
+  const visibleRanks=new Map();
+  function scan(id,rank){const n=graph.get(id);const next=Math.max(rank,depthFor[n.kind]??rank);if(!visibleRanks.has(next))visibleRanks.set(next,new Set());visibleRanks.get(next).add(n.kind==='train'&&n.raw?.continuation?'continuation':n.kind);if(isOpen(n))n.kids.forEach(k=>scan(k,next+1));}
   visibleRoots.forEach(id=>scan(id,Number.isFinite(minRank)?minRank:0));
   const columns=new Map();let columnX=0;
-  for(const rank of [...visibleRanks].sort((a,b)=>a-b)){const w=widths[rank]||112;columns.set(rank,{x:columnX,w});columnX+=w+38;}
+  for(const rank of [...visibleRanks.keys()].sort((a,b)=>a-b)){
+   const kinds=visibleRanks.get(rank), names={continuation:'续训',train:'训练',checkpoint:'Checkpoint',task:'任务',eval:'评估'};
+   const shifted=kinds.has('continuation')||[...kinds].some(k=>depthFor[k]!==undefined&&depthFor[k]!==rank);
+   const label=shifted?[...kinds].map(k=>names[k]||levelNames[depthFor[k]]||'记录').filter((x,i,a)=>a.indexOf(x)===i).join(' / '):levelNames[rank];
+   const w=kinds.has('train')||kinds.has('continuation')?Math.max(widths[rank]||112,194):widths[rank]||112;
+   columns.set(rank,{x:columnX,w,label});columnX+=w+38;
+  }
   function place(id,rank){
    const n=graph.get(id), actualRank=Math.max(rank,depthFor[n.kind]??rank), kids=isOpen(n)?n.kids:[], col=columns.get(actualRank);
    const h=trainingKind(n)?(hasPurpose(n)?54:40):n.kind==='topic'?32:n.kind==='version'?32:n.kind==='scheme'||n.kind==='unassigned'?30:25;
@@ -107,7 +113,7 @@ function create(host, callbacks) {
   let edges='', nodes='', guides='', bands='';
   const activeTrain=owner(selected);
   // Headers are small and move with the graph rather than taking up a separate panel.
-  for(const [rank,col] of bounds.columns){guides+='<text class="rg-level" x="'+(col.x+4)+'" y="12">'+esc(levelNames[rank]||'记录')+'</text><path d="M'+col.x+' 20 H'+(col.x+col.w)+'" stroke="#e1e7ef" stroke-width="1"/>';}
+  for(const [rank,col] of bounds.columns){guides+='<text class="rg-level" x="'+(col.x+4)+'" y="12">'+esc(col.label||'记录')+'</text><path d="M'+col.x+' 20 H'+(col.x+col.w)+'" stroke="#e1e7ef" stroke-width="1"/>';}
   for(const [id,p] of positions){
    const n=graph.get(id), c=color(n), parent=positions.get(parents.get(id)), pn=graph.get(parents.get(id));
    const train=trainingKind(n), current=activeTrain&&owner(id)===activeTrain;
@@ -125,7 +131,7 @@ function create(host, callbacks) {
    const titleText=train?short(n.title,23):short(n.title,n.kind==='topic'?17:14);
    const detailText=hasPurpose(n)?'<text x="'+(p.x+12)+'" y="'+(p.y+30)+'" font-size="10.5" fill="#5f728b">'+esc(short(purpose(n),17))+'</text>':'';
    const meta=train?'<text x="'+(p.x+12)+'" y="'+(p.y+p.h-7)+'" font-size="10" fill="#78899d">'+esc(short(runMeta(n),30))+'</text>':'';
-   nodes+='<g class="rg-node'+(running?' rg-running':'')+(train?' rg-train':'')+(train&&current?' rg-train-current':'')+'" role="button" tabindex="0" aria-label="'+esc(n.title+(running?' · 运行中':''))+'" aria-pressed="'+active+'" data-rg-node="'+esc(id)+'" data-rg-kind="'+esc(n.kind)+'" data-rg-level="'+p.rank+'"><title>'+esc([n.title,purpose(n)||n.raw?.description,train?runMeta(n):''].filter(Boolean).join(' · '))+'</title><rect class="rg-box" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active||train&&current?2:train?1.4:1)+'"/><circle cx="'+(p.x+10)+'" cy="'+(train?p.y+11:p.mid)+'" r="3" fill="'+c.line+'"/><text x="'+(p.x+19)+'" y="'+titleY+'" font-size="'+(train?13:12)+'" font-weight="'+(train?'650':'400')+'" fill="'+(synthetic||train?c.fg:'#52647b')+'">'+esc(titleText)+'</text>'+detailText+meta+'</g>';
+   nodes+='<g class="rg-node'+(running?' rg-running':'')+(train?' rg-train':'')+(train&&current?' rg-train-current':'')+'" role="button" tabindex="0" aria-label="'+esc(n.title+(running?' · 运行中':''))+'" aria-pressed="'+active+'" data-rg-node="'+esc(id)+'" data-rg-kind="'+esc(n.kind)+'" data-rg-parent="'+esc(parents.get(id)||'')+'" data-rg-level="'+p.rank+'"><title>'+esc([n.title,purpose(n)||n.raw?.description,train?runMeta(n):''].filter(Boolean).join(' · '))+'</title><rect class="rg-box" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active||train&&current?2:train?1.4:1)+'"/><circle cx="'+(p.x+10)+'" cy="'+(train?p.y+11:p.mid)+'" r="3" fill="'+c.line+'"/><text x="'+(p.x+19)+'" y="'+titleY+'" font-size="'+(train?13:12)+'" font-weight="'+(train?'650':'400')+'" fill="'+(synthetic||train?c.fg:'#52647b')+'">'+esc(titleText)+'</text>'+detailText+meta+'</g>';
    if(expandable(n)){const x=p.x+p.w+11;nodes+='<g class="rg-toggle" role="button" tabindex="0" data-rg-toggle="'+esc(id)+'" aria-label="'+(isOpen(n)?'收起':'展开')+esc(n.title)+'" aria-expanded="'+isOpen(n)+'"><circle cx="'+x+'" cy="'+p.mid+'" r="8" fill="white" stroke="'+c.line+'"/><text x="'+x+'" y="'+(p.mid+4)+'" text-anchor="middle" font-size="12" fill="'+c.fg+'">'+(isOpen(n)?'−':'+')+'</text></g>';}
    if(n.kind==='topic'&&!isOpen(n)&&n.conclusion){const x=p.x+p.w+26;nodes+='<path d="M'+(x-7)+' '+p.mid+' H'+x+'" stroke="'+c.line+'" fill="none"/><rect x="'+x+'" y="'+(p.mid-16)+'" width="150" height="32" rx="5" fill="#fff" stroke="#dce3ec"/><text x="'+(x+8)+'" y="'+(p.mid-1)+'" font-size="11" fill="#596a80">'+esc(short(n.conclusion,16))+'</text><text x="'+(x+8)+'" y="'+(p.mid+11)+'" font-size="9" fill="#8796a9">'+esc(n.status)+'</text>';}
   }
@@ -167,6 +173,7 @@ function create(host, callbacks) {
    const identity=box.querySelector('.identity');if(identity)identity.after(membership);else box.prepend(membership);
   }
   if(editable)el.innerHTML+='<button data-edit="remove">移除研究节点（保留真实记录）</button>';
+  if(n.raw?.continuation&&ctx.nodes.get(n.raw.parent)?.kind==='train')el.innerHTML+='<p>续训自动继承原训练的研究归属。</p>';
   if(n.kind==='unassigned')el.innerHTML='<p>新训练默认在此显示。选中真实记录后可调整研究归属。</p>'+el.innerHTML;
   const noteField=el.querySelector('[data-field="note"]');
   if(n.kind==='checkpoint')noteField?.closest('label').remove();

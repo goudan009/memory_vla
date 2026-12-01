@@ -34,8 +34,23 @@ function ordinal(n){
  const value=match?Number(match[1]):Number(n.kind==='train'?(r.formal_training_number??r.train_number):(r.evaluation_number??r.eval_number));
  return Number.isInteger(value)&&value>0?value:null;
 }
-function compareNodes(a,b){const order=['research','engineering','family','version','train','engineering_run','checkpoint','task','eval','group','document'];return order.indexOf(a.kind)-order.indexOf(b.kind)||(a.kind==='checkpoint'?(Number(a.raw.step??Infinity)-Number(b.raw.step??Infinity)):(ordinal(a)??Infinity)-(ordinal(b)??Infinity))||a.title.localeCompare(b.title,undefined,{numeric:true})||a.id.localeCompare(b.id);}
+function compareNodes(a,b){if(a.parent===b.parent){if(a.continuation&&b.kind==='checkpoint')return 1;if(b.continuation&&a.kind==='checkpoint')return -1;}const order=['research','engineering','family','version','train','engineering_run','checkpoint','task','eval','group','document'];return order.indexOf(a.kind)-order.indexOf(b.kind)||(a.kind==='checkpoint'?(Number(a.raw.step??Infinity)-Number(b.raw.step??Infinity)):(ordinal(a)??Infinity)-(ordinal(b)??Infinity))||a.title.localeCompare(b.title,undefined,{numeric:true})||a.id.localeCompare(b.id);}
 function identity(r){return r.policy_identity||r.configuration?.policy_identity||{};}
+// Additive phases have independent job IDs but retain the formal training ID.
+function continuationIdentity(j){
+ if(j.benchmark!=='b1k2026'||j.category!=='additive_training'||typeof j.training_run_id!=='string')return null;
+ const m=String(j.run||'').match(/^(b1k2026__v0__v00__train\d{3,})__append(\d{3})$/);
+ return m&&m[1]===j.training_run_id?{run:m[1],phase:m[2]}:null;
+}
+function nativeCheckpointOwner(candidates,path){
+ const exact=candidates.filter(n=>(checkpointByTraining.get(n.id)||[]).some(c=>c.path===path)||
+  (typeof n.raw.output==='string'&&path.startsWith(n.raw.output.replace(/\/+$/,'')+'/')&&
+   /^step\d+\/checkpoint\/?$/.test(path.slice(n.raw.output.replace(/\/+$/,'').length+1))));
+ if(exact.length===1)return exact[0];
+ if(exact.length>1)return null;
+ // Never guess that an append checkpoint belongs to the original job.
+ return candidates.length===1&&!candidates[0].continuation&&!/\/continuations\/append\d+\//.test(path)?candidates[0]:null;
+}
 function rebuild(){
   const previous=selected;nodes=new Map();roots=[];
   const trainIds=new Map(), registered=new Map(cache.engineering.filter(e=>e.legacy_run_id).map(e=>[e.legacy_run_id,e])), represented=new Set();
@@ -45,8 +60,18 @@ function rebuild(){
     const j=row.job,v=version(j.model_version||j.version),native=j.benchmark==='b1k2026',eng=native&&j.category==='engineering_test',entry=eng?registered.get(j.run):null,parent=eng?engineeringRoot():versionNode(v),id=entry?jsonKey('engineering_run','b1k2026',entry.eng_id):jsonKey('train',row.device,j.run,j.arm);
     if(entry)represented.add(entry.eng_id);
     const n=add({id,kind:'train',title:(native?'N1.7':j.method||j.arm||'训练')+' · '+(j.train_number?'Train '+String(j.train_number).padStart(2,'0'):j.run)+(j.task!=null?' · Task '+j.task:''),version:v,benchmark:native?'b1k2026':'b1k',device:row.device,run:j.run,arm:j.arm,raw:j,engineering:eng||j.category==='engineering_preflight',engEntry:entry},parent);
-    for(const key of new Set([j.training_id,j.run].filter(Boolean))){if(!trainIds.has(key))trainIds.set(key,[]);trainIds.get(key).push(n);}
+    n.continuation=continuationIdentity(j);
+    for(const key of new Set([j.training_id,j.run,n.continuation?.run].filter(Boolean))){if(!trainIds.has(key))trainIds.set(key,[]);if(!trainIds.get(key).includes(n))trainIds.get(key).push(n);}
     for(const c of checkpointByTraining.get(id)||[]){if(typeof c.path==='string'&&c.path)weightNode(n,c.path,c);}
+  }
+  // Resolve after all jobs arrive, regardless of API ordering.
+  for(const n of nodes.values()){
+    if(!n.continuation)continue;
+    const candidates=(trainIds.get(n.continuation.run)||[]).filter(p=>p!==n&&p.run===n.continuation.run&&p.benchmark===n.benchmark&&p.version===n.version&&p.device===n.device&&p.arm===n.arm&&!p.engineering&&!p.continuation);
+    if(candidates.length!==1)continue;
+    const parent=candidates[0],old=nodes.get(n.parent);
+    old.children=old.children.filter(id=>id!==n.id);
+    parent.children.push(n.id);n.parent=parent.id;
   }
   for(const e of cache.engineering){if(represented.has(e.eng_id))continue;add({id:jsonKey('engineering_run','b1k2026',e.eng_id),kind:'engineering_run',title:e.eng_id.replace('eng','eng_'),description:e.purpose,version:e.tested_version,benchmark:'b1k2026',raw:e,engineering:true,engEntry:e},engineeringRoot());}
   for(const r of cache.results){
@@ -71,7 +96,8 @@ function rebuild(){
     const raw=identity(r),p={...raw,checkpoint:pathValue(raw.checkpoint)},v=version(r.version),parent=versionNode(v);
     let owner;
     const ti=raw.training_identity, candidates=ti?.complete===true&&typeof ti.run_id==='string'?(trainIds.get(ti.run_id)||[]).filter(n=>n.benchmark==='b1k2026'&&n.version===v):[];
-    if(candidates.length===1&&p.checkpoint&&Number.isInteger(ti.optimizer_step)&&ti.optimizer_step>0)owner=weightNode(candidates[0],p.checkpoint,{step:ti.optimizer_step,benchmark:'b1k2026',sha:ti.checkpoint_sha256,recordedReference:true});
+    const training=p.checkpoint?nativeCheckpointOwner(candidates,p.checkpoint):null;
+    if(training&&Number.isInteger(ti.optimizer_step)&&ti.optimizer_step>0)owner=weightNode(training,p.checkpoint,{step:ti.optimizer_step,benchmark:'b1k2026',sha:ti.checkpoint_sha256,recordedReference:true});
     else if(ti?.run_id&&registered.has(ti.run_id))owner=nodes.get(jsonKey('engineering_run','b1k2026',registered.get(ti.run_id).eng_id));
     else if((r.official===true||p.method==='official')&&p.checkpoint)owner=weightNode(parent,p.checkpoint,{title:'官方 Radio 权重',official:true,benchmark:'b1k2026',sha:r.checkpoint_sha256});
     else owner=add({id:jsonKey('unlinked',v,'b1k2026'),kind:'group',title:'未关联评估',version:v,benchmark:'b1k2026'},parent);
@@ -87,6 +113,7 @@ function rebuild(){
   for(const n of [...nodes.values()]){
     if(['family','version'].includes(n.kind))n.title=display.directoryLabel(n.kind,n.title);
     if(n.kind==='train'&&n.engineering&&n.benchmark==='b1k2026'){n.description=n.engEntry?.purpose||n.raw.notes||n.title;n.title=n.engEntry?n.engEntry.eng_id.replace('eng','eng_'):(n.raw.engineering_id||n.run.split('__').slice(-2).join('/'));}
+    else if(n.kind==='train'&&n.continuation){n.description=n.title;n.title='续训 '+n.continuation.phase+(nodes.get(n.parent)?.kind==='train'?'':' · 原训练待同步');}
     else if(['train','eval'].includes(n.kind)){const number=ordinal(n);n.description=n.title;n.title=number==null?(n.run||n.folder||n.description).split('/').pop():display.directoryLabel(n.kind,number);}
     if(n.kind==='eval'){
       const owner=nodes.get(n.parent),task=display.directory(n.raw).find(x=>x.kind==='task');
@@ -123,7 +150,7 @@ function treeHTML(ids){return '<ul>'+ids.filter(matchesBranch).map(id=>{const n=
 function drawTree(){const el=$('tree'),scroll=el.scrollTop;el.innerHTML=treeHTML(roots)||'<div class="empty">暂无记录</div>';el.scrollTop=scroll;}
 function descendants(n,kind){return n?(n.kind===kind?[n]:[]).concat(n.children.flatMap(id=>descendants(nodes.get(id),kind))).filter(x=>visibleSelf(x)):[];}
 function ancestors(n){const rows=[];for(let x=n;x;x=nodes.get(x.parent))rows.unshift(x);return rows;}
-function getTrain(n){return n?.kind==='train'?n:ancestors(n).find(x=>x.kind==='train');}
+function getTrain(n){return n?.kind==='train'?n:ancestors(n).reverse().find(x=>x.kind==='train');}
 function getWeight(n){return n?.kind==='checkpoint'?n:ancestors(n).find(x=>x.kind==='checkpoint');}
 function currentBenchmark(n){return n?.benchmark||(benchmark==='all'?'b1k':benchmark);}
 function section(title,rows){rows=rows.filter(([,v])=>v!==undefined&&v!==null&&v!=='');if(!rows.length)return '';return '<div class="group-title">'+esc(title)+'</div><dl class="kv">'+rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(Array.isArray(v)?v.join(', '):v)+'</dd>').join('')+'</dl>';}
@@ -265,6 +292,7 @@ function details(n){
  if(n.kind==='train'){
    const step=r.step??r.last?.step,total=r.max_steps??d.configuration?.optimizer_steps;
    rows=[['状态',stateLabel(r.status||r.state)],['任务',taskName(r.task??d.configuration?.tasks?.join(', '))],['训练进度',step==null?null:String(step)+(total!=null?' / '+total:'')+' 步'],['训练损失',lossText(n)],['保存的权重',checkpointByTraining.has(n.id)?checkpointByTraining.get(n.id).length+' 份':'读取中'],['备注',r.notes],['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
+   if(n.continuation){const parent=nodes.get(n.parent);rows.splice(1,0,['所属训练',parent?.kind==='train'?parent.title:n.continuation.run],['续训区间',parent?.raw?.max_steps!=null&&total!=null?parent.raw.max_steps+' → '+total+' 步':null]);}
    settings=[['设备',({a100:'A100',a6000:'RTX 6000 Ada',local:'4090'})[n.device]||n.device],['GPU',r.gpus],['学习率',p.learning_rate],['批次大小',p.global_decisions??p.global_decisions_max],['微调方式',p.fine_tuning_mode]];
    main.push(['training','查看训练曲线与日志',true]);
    if(d.analysis_report?.text)main.push(['report','下载训练报告']);
