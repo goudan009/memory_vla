@@ -305,6 +305,9 @@
     if(!['single1','single2','dual1','dual2'].includes(values.mode))throw Error('请选择有效运行方式');
     const count=nativeEnvironmentCount(values.mode),selfTrained=policy.method==='self_trained';
     const stage=values.stage_selection;
+    const scope=identity?.training_scope||policy?.serve_spec?.training_scope||policy?.training_scope;
+    if(selfTrained&&scope?.kind==='unknown')throw Error('训练数据范围待核实，无法评估');
+    if(selfTrained&&scope?.kind==='stage'&&(!stage||!stage.stage_ids?.length||stage.registry_sha256!==scope.registry_sha256||stage.language!==scope.language||stage.stage_ids.some(id=>!scope.stage_ids.includes(id))))throw Error('该权重仅允许评估训练阶段：'+scope.label);
     if(stage&&values.mode!=='single1'&&values.mode!=='single2')throw Error('阶段诊断支持单卡单环境或单卡双环境');
     const seed=Number(values.seed),instance=Number(values.instance),attempt=Number(values.attempt);
     const gpu=Number(values.gpu_index),port=Number(policy.port),notes=String(values.notes||'').trim();

@@ -1561,7 +1561,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       ['数据与验证', [
         ['训练任务',p.tasks?.map(task => 'Task ' + task).join(' / ')],
         ['训练 Episode',p.train_episodes],['验证 Episode',p.validation_episodes],['独立验证',flag(p.validation_enabled)],
-        ['样本读取顺序',p.observation_stride!=null?'原生随机分片':null],['观测间隔（Stride）',p.observation_stride],['采样起始相位',p.sampling_phase],
+        ['样本读取顺序',detail.config?.request?.sampling_mode==='global_random'?'全量锚点随机':p.observation_stride!=null?'原生随机分片':null],['观测间隔（Stride）',p.observation_stride],['采样起始相位',p.sampling_phase],
         ['原始训练帧数',p.raw_frames],['Stride1有效观测',p.stride1_anchors],['有效观测锚点',p.effective_anchors],
         ['累计决策样本',p.consumed_decisions],['采样等效Epoch',p.sampling_equivalent_epoch],
         ...(p.validation_enabled ? [['验证 GPU',p.validation_gpu],['验证间隔',steps(p.validation_interval)]] : []),

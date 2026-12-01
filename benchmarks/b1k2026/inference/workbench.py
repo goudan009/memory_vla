@@ -43,11 +43,13 @@ class NativeInferenceManager:
         if config['checkpoint'].is_dir():
             entries.append(dict(path=str(config['checkpoint']), label='官方 Radio 权重',
                         model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256']))
+        from benchmarks.b1k2026.training_scope import checkpoint_scope
         checkpoint_indexes = list((self.root / 'training/b1k2026').glob('*/checkpoint_index.json'))
         artifact_root = self.root / 'Output/B1k2026/v0/v00'
         if artifact_root.is_dir():
             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))
             checkpoint_indexes.extend(artifact_root.glob('train*/step*/checkpoint/b1k2026_training.json'))
+            checkpoint_indexes.extend(artifact_root.glob('train*/continuations/append*/step*/checkpoint/b1k2026_training.json'))
         for path in sorted(set(checkpoint_indexes)):
             item = json.loads(path.read_text())
             if path.name=='b1k2026_training.json':
@@ -60,7 +62,12 @@ class NativeInferenceManager:
                     checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],
                     language_mode=item['language_mode'],
                     run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
+                    training_scope=checkpoint_scope(item['checkpoint'], item),
                     label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item['optimizer_step']}"))
+        for entry in entries:
+            scope = entry.get('training_scope')
+            if scope:
+                entry['label'] += ' · ' + scope['label']
         return dict(benchmark='b1k2026', host=self.bind_host, gpus=self._gpus(),
             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
             session_isolation='connection-v1', max_envs_per_service=4,
@@ -96,6 +103,9 @@ class NativeInferenceManager:
             payload.update(checkpoint=str(checkpoint), checkpoint_sha256=identity['checkpoint_sha256'], engineering_only=True)
             payload['language_mode'] = identity['language_mode']
         spec = self.launch._v12_prepare(payload, policy_only=True)
+        if not official:
+            from benchmarks.b1k2026.training_scope import checkpoint_scope
+            spec['training_scope'] = checkpoint_scope(checkpoint, identity)
         gpus = self._gpus()
         if not any(g['index'] == spec['gpu_index'] for g in gpus):
             raise ValueError('所选推理 GPU 不存在')
@@ -120,6 +130,11 @@ class NativeInferenceManager:
                     raise ValueError('推理与评估指令模式不匹配')
                 if evaluation.get('checkpoint_sha256') and spec['checkpoint_sha256'] != evaluation['checkpoint_sha256']:
                     raise ValueError('权重身份已变化')
+                if spec['method'] == 'self_trained':
+                    from benchmarks.b1k2026.training_scope import enforce_scope
+                    from benchmarks.b1k2026.data.audit import TASKS
+                    enforce_scope(spec.get('training_scope'), evaluation.get('stage_selection'),
+                                  next(i for i, name in TASKS.items() if name == spec['task_name']))
             self.record.parent.mkdir(parents=True, exist_ok=True)
             with Path(prepared['log']).open('ab') as log:
                 proc = subprocess.Popen(prepared['argv'], cwd=prepared['serve_spec']['cwd'],
@@ -169,7 +184,11 @@ class NativeInferenceManager:
         if len(matches) != 1:
             raise ValueError('请选择已就绪的 N1.7 推理服务')
         job = matches[0]
-        return dict(job['serve_spec'], serve_spec=job['serve_spec'], state='ready',
+        spec = dict(job['serve_spec'])
+        if spec.get('method') == 'self_trained':
+            from benchmarks.b1k2026.training_scope import checkpoint_scope
+            spec['training_scope'] = checkpoint_scope(job['checkpoint'], spec['training_identity'])
+        return dict(spec, serve_spec=spec, state='ready',
                     pid=job['pid'], start_ticks=job['start_ticks'], binding='observed_process')
 
     def stop(self, request):

@@ -429,6 +429,12 @@ class B1K2026EvaluationMixin:
             task_index = next(i for i, name in TASKS.items() if name == task)
             if task_index not in training['tasks']:
                 raise ValueError('requested task was not in this training manifest')
+            if not policy_only:
+                from benchmarks.b1k2026.training_scope import checkpoint_scope, enforce_scope
+                scope = observed.get('training_scope') if remote else checkpoint_scope(checkpoint, training)
+                # Old remote services can be reused only after the remote adapter
+                # has resolved their exact published scope. Never trust request labels.
+                enforce_scope(scope, stage_request if stage_selection is not None else None, task_index)
         instance = request.get('instance', 0)
         rollouts = request.get('rollouts', 5 if stage_selection is not None else 1)
         gpu = request.get('gpu_index', 0)

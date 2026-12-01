@@ -225,7 +225,8 @@ def train(job, resume_checkpoint=None):
     from benchmarks.b1k2026.training.video import decode_threads
     stride, phase = validate_sampling(request)
     factory.ShardedSingleStepDataset = partial(ObservationStrideDataset,
-        observation_stride=stride, sampling_phase=phase, video_decode_threads=decode_threads(request))
+        observation_stride=stride, sampling_phase=phase, video_decode_threads=decode_threads(request),
+        **({'sampling_mode': request['sampling_mode']} if request.get('sampling_mode') == 'global_random' else {}))
     factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True,
         **preparation_options(request))
     continuation = plan.get('continuation', {})

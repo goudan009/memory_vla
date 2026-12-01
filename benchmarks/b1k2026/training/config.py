@@ -62,20 +62,26 @@ def validate_two_gpu(request, *, world_size=2, stage_preflight=False):
     phase = request.get('sampling_phase', 0)
     if type(stride) is not int or stride not in (1, 2, 4, 8) or type(phase) is not int or phase != 0:
         raise ValueError('observation_stride must be 1/2/4/8 with sampling_phase=0')
+    # Explicitly approved independent Train009 experiment, not a global relaxation.
+    run = request.get('run_id', '').split('__preflight')[0]
+    global_random = request.get('sampling_mode', 'native_shards') == 'global_random'
+    approved_long = run == 'b1k2026__v0__v00__train009' and global_random
+    if request.get('sampling_mode', 'native_shards') not in ('native_shards', 'global_random'):
+        raise ValueError('unknown sampling mode')
+    if global_random and (not approved_long or world_size != 2 or stride != 1 or request.get('stage_selection')):
+        raise ValueError('global random is currently approved only for two-A100 full Task40 Train009')
+    max_steps, save_steps = (20000, 5000) if approved_long else (6000, 2000)
     locked = dict(tune_llm=False, tune_visual=False, tune_projector=True,
                   tune_diffusion_model=True, state_dropout_prob=0.2,
                   weight_decay=1e-5, warmup_ratio=0.05,
-                  save_steps=2000, dataloader_num_workers=0,
+                  save_steps=save_steps, dataloader_num_workers=0,
                   shard_size=1024, episode_sampling_rate=0.1, num_shards_per_epoch=100000)
     if any(ft.get(k) != v for k, v in locked.items()):
         raise ValueError('two-A100 Task40 recipe differs from the approved native values')
     if ft.get('learning_rate') not in (1e-4, 1e-5, 3e-5):
         raise ValueError('two-A100 learning rate must use the baseline or approved LR bracket controls')
-    if request.get('engineering_only'):
-        if ft.get('max_steps') != 6000:
-            raise ValueError('two-A100 preflight keeps the formal 6000-step scheduler horizon')
-    elif ft.get('max_steps') != 6000:
-        raise ValueError('two-A100 formal recipe requires 6000 optimizer steps')
+    if ft.get('max_steps') != max_steps:
+        raise ValueError(f'preflight and formal training must share the approved {max_steps}-step scheduler horizon')
     native = dict(optim='adamw_torch_fused', lr_scheduler_type='cosine', max_grad_norm=1.0,
                   bf16=True, tf32=True, fp16=False, logging_steps=10,
                   save_total_limit=5, save_only_model=False, eval_strategy='no', use_ddp=world_size > 1)

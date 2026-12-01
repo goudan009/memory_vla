@@ -286,7 +286,7 @@ class V12TrainingManager:
                    'stop_after_steps','supersedes_run','enqueue','depends_on',
                    'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase',
                    'data_preparation_workers','data_prefetch_shards','video_decode_threads','stage_selection',
-                   'gpu_sharing_group','performance_only'}
+                   'gpu_sharing_group','performance_only','sampling_mode'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         from benchmarks.b1k2026.training.resume import preparation_options
@@ -561,6 +561,7 @@ class V12TrainingManager:
 
     def snapshot(self):
         from benchmarks.b1k2026.training.experiment_lineage import recorded_lineage
+        from benchmarks.b1k2026.training_scope import plan_scope
         jobs = []
         markers = list(self.training.glob('*/job.json'))
         new_root = self.experiment_root / 'Output/B1k2026/v0/v00'
@@ -582,7 +583,7 @@ class V12TrainingManager:
             jobs.append(dict(id=job_id(plan), run=job_id(plan), training_run_id=plan['run_id'], benchmark='b1k2026',
                 version=plan.get('version'), display_version=plan.get('display_version'),
                 method_family=plan.get('method_family'), arm='baseline',
-                tasks=plan.get('tasks'),max_steps=plan.get('optimizer_steps'),
+                tasks=plan.get('tasks'),max_steps=plan.get('optimizer_steps'),training_scope=plan_scope(plan),
                 initiator=plan['request'].get('initiator'),
                 parameter_summary=dict(learning_rate=(plan['request'].get('finetune') or {}).get('learning_rate'),
                     global_decisions=plan.get('batch',{}).get('effective'),
@@ -935,6 +936,7 @@ class V12TrainingManager:
 
     def _checkpoints(self, job, plan):
         """Enumerate published full saves, not incomplete Trainer output or aliases."""
+        from benchmarks.b1k2026.training_scope import checkpoint_scope
         rows = []
         for marker in job.glob('step*/checkpoint/b1k2026_training.json'):
             path = marker.parent
@@ -947,7 +949,8 @@ class V12TrainingManager:
                     or identity.get('stage_binding_sha256') != plan['stage_binding']['binding_sha256']):
                 continue
             rows.append(dict(path=str(path),step=identity['optimizer_step'],sha=identity.get('checkpoint_sha256'),
-                             tasks=identity.get('tasks'),language_mode=identity.get('language_mode')))
+                             tasks=identity.get('tasks'),language_mode=identity.get('language_mode'),
+                             training_scope=checkpoint_scope(path, identity)))
         return sorted(rows,key=lambda row:row['step'],reverse=True)
 
     def evidence(self, request):
