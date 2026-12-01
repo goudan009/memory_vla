@@ -43,4 +43,7 @@
 
 .rg-node[data-rg-kind=family] .rg-box{stroke-dasharray:3 2}.rg-canvas{min-width:0}.rg-canvas svg{overflow:hidden}.rg-editor label{display:grid;gap:4px}.rg-editor .rg-colors{flex-wrap:wrap}
 
-#experiment-kind{width:100%;border:1px solid #dfe6ef;border-radius:6px;background:#fbfcfe;color:#526781;font:inherit;padding:7px 9px}#experiment-kind[hidden],#legacy-engineering[hidden]{display:none!important}
+#experiment-kind{display:flex;align-items:stretch;gap:2px;width:100%;padding:3px;border:1px solid #e6ebf2;border-radius:7px;background:#f2f5f9}#experiment-kind button{flex:1;min-width:0;white-space:nowrap;border:0;border-radius:5px;background:transparent;color:#718198;font:inherit;font-size:11px;padding:6px 2px;cursor:pointer}#experiment-kind button[aria-pressed=true]{background:#fff;color:#426a9e;box-shadow:0 1px 3px #263f6518;font-weight:600}#experiment-kind button:hover{color:#426a9e;background:#e8eff8}#experiment-kind button[aria-pressed=true]:hover{background:#fff}#experiment-kind[hidden],#legacy-engineering[hidden]{display:none!important}
+
+/* Fixed graph columns and subtle training grouping. */
+.rg-level{font-size:10px;fill:#8191a7;font-weight:500;letter-spacing:.15px;pointer-events:none}.rg-train-band{fill:#f3f6fa;fill-opacity:.7;stroke:none;pointer-events:none}.rg-train-band-current{fill:#e7effb;fill-opacity:.65}.rg-train-current .rg-box{stroke-width:2}.rg-train.rg-running .rg-box{stroke:#16a34a;stroke-width:1.25}.rg-train.rg-running[aria-pressed=true] .rg-box{stroke-width:1.75}.rg-train-current.rg-running .rg-box{stroke-width:1.75}.rg-node[data-rg-kind=checkpoint] .rg-box{stroke-dasharray:3 2}.rg-node[data-rg-kind=eval] .rg-box{rx:4px}
