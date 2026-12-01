@@ -1,0 +1,41 @@
+{
+  "checked_at": "2026-12-01T14:50:13+08:00",
+  "kind": "compact projection of Workbench preview responses; no start submitted",
+  "preflight": {
+    "endpoint": "/api/training/preview",
+    "http_status": 200,
+    "response_sha256": "bb1b6edd8cd3fc680de529403e4cb90e6dde287d4b600d2adfc830c8f553bf80",
+    "run_id": "b1k2026__v0__v00__train006__preflight002",
+    "version": "V_0_0",
+    "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight002",
+    "gpu": {"index": 1, "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936", "total_mb": 81920, "used_mb": 32},
+    "seed": 42,
+    "batch": {"world_size": 1, "microbatch": 8, "accumulation": 8, "effective": 64},
+    "optimizer_steps": 6000,
+    "preflight_budget": {"pause_after_steps": 2, "stop_after_steps": 4},
+    "recipe_sha256": "2df20462594a5752f877994df4e821467b5ed26407a01ea28beeff554a622a53",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "training_verified": false,
+    "formal_training": false,
+    "training_protocol": "n17-stage-preflight-v1",
+    "stage_binding": {
+      "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+      "stage_ids": ["task040_8f4e844fcf43"],
+      "execution": "continuous",
+      "language": "task",
+      "observation_stride": 1,
+      "sampling_phase": 0,
+      "binding_sha256": "6a59d2b926c85f519ca3bbff056b9949bed85c63812ea16b2df8b83068bcd550"
+    },
+    "agent_plan": {"version": "v051", "node": "door-preflight"}
+  },
+  "formal": {
+    "endpoint": "/api/training/preview",
+    "http_status": 400,
+    "response_sha256": "f71d501b2f209b54b54e53da524bf68e8696ac9abc83929856b8f581743ce63c",
+    "error": "formal training requires a preflight from the same training reservation",
+    "interpretation": "Expected matching-preflight prerequisite is not satisfied. No bypass or formal start attempted."
+  },
+  "submission": {"preflight_started": false, "formal_started": false, "job_id": null},
+  "blocker": "Insufficient /nvme3 capacity for approved retained checkpoints; see open-door-allocation-storage-audit.json."
+}

@@ -438,3 +438,21 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 下次检查触发：总调度发布编号/A100-A/seed冻结记录后，重读最新计划、实际jobs、GPU UUID及资源，执行原工作台同配方预检。当前不安装watcher、不自动选卡或选号，所有其他活动作业与原train007保持原状。
 
+# Plan v051 — 开门专项身份冻结与实际容量阻塞（2026-12-01）
+
+> 当前动作：用户已指定006、A100 GPU1与seed42；完成旧006真实清理回执、空编号目录、进程与GPU核对，完成同配方Workbench预览。等待存储容量解决。
+> Agent Session：Codex /root，4090控制端及A100只读资源核对；计划提交85e3a96；main，不创建分支或worktree。
+> 完成量：GPU预检0/4、正式0/6000；新GPU作业0、闭环0、本次删除0。身份与seed不再受阻；没有训练job ID。
+
+| 计划阶段 | 状态 | 实际证据 |
+| --- | --- | --- |
+| 开门专项身份与调度冻结 | 已完成 | V_0_0 / b1k2026__v0__v00__train006，用户指定GPU1 UUID GPU-a9b38e95-c9d0-2d81-d4cc-793682058936、seed42；GPU1仅32MiB/81920MiB，无训练占用。 |
+| 历史006受保护归档清理与编号核验 | 已核实既有清理及新预检门禁 | 原006/preflight001于11月30日19:55经受保护流程永久删除；真实回执SHA4cc96b9a…、验收凭证SHAf594a7cf…匹配，证据ZIP保留。现006空目录，无进程引用、正式job或残余权重。本次不重复删除。新006/preflight002同配置preview HTTP200，未创建训练输出目录。详见workflow/open-door-allocation-storage-audit.json。 |
+| 开门阶段与目标设备数据审计 | 已有只读审计；最终GPU验收未执行 | registry稳定task040_8f4e844fcf43；180/20、89882/8708有效窗口、16动作、stride1、原任务语言保持。原始GET证据及manifest/registry摘要不变。 |
+| 开门单卡配方与严格恢复预检 | 预览通过；磁盘阻塞 | 实际请求workflow/open-door-preflight.json：1×micro8×accum8=64，GPU1/42，暂停2恢复4，6000步scheduler。preview recipe SHA2df20462594a5752f877994df4e821467b5ed26407a01ea28beeff554a622a53；training_verified=false，不当作GPU验收。 |
+| 开门专项6000步正式训练 | 未提交 | 实际请求workflow/open-door-training.json已准备。正式preview HTTP400，要求同正式预约的匹配预检，符合预期；不绕门禁。 |
+| 开门训练权重与报告归档 | 待训练；磁盘容量不足 | A100 /nvme3实测62236196864字节空闲。同配方完整checkpoint25548106287字节，五个预计127740531435字节，本任务单独缺65504334571字节（约65.5GB），未计日志、余量及并发train008后续保存。原006已无可释放权重，不能靠重复删除解决。 |
+| 交接统一评估 | 未执行 | 无实际checkpoint或结果，不自行启动闭环。 |
+
+阻塞处置：保持用户批准的全部科学配方、完整断点保存及严格恢复状态，不删除其他作业权重、不改存储根目录、不启动无法容纳保存预算的训练。需先提供足够容量或明确指定可清理且无依赖的其他产物，再按资源管理受保护流程处理；容量解决后重新读最新计划、同步与核验源码/资源、同配方preview/start。预览回执摘要见workflow/open-door-preview-evidence.json。没有安装新的监控器或排入GPU队列；既有抓袋与其他作业继续运行。
+

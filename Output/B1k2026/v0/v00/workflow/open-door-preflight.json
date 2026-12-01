@@ -1,0 +1,73 @@
+{
+  "benchmark": "b1k2026",
+  "version": "V_0_0",
+  "run_id": "b1k2026__v0__v00__train006__preflight002",
+  "initiator": "agent",
+  "notes": "V0.0 / N1.7：仅训练开门阶段，验证精准操作能否独立学会",
+  "engineering_only": true,
+  "preflight_only": true,
+  "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+  "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+  "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+  "gpus": [
+    1
+  ],
+  "microbatch": 8,
+  "effective_batch": 64,
+  "video_backend": "torchcodec",
+  "decode_only_used_frames": true,
+  "seed": 42,
+  "gradient_checkpointing": true,
+  "minimum_free_mib": 44000,
+  "finetune": {
+    "tune_llm": false,
+    "tune_visual": false,
+    "tune_projector": true,
+    "tune_diffusion_model": true,
+    "state_dropout_prob": 0.2,
+    "global_batch_size": 8,
+    "gradient_accumulation_steps": 8,
+    "dataloader_num_workers": 0,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.00001,
+    "warmup_ratio": 0.05,
+    "max_steps": 6000,
+    "save_steps": 2000,
+    "shard_size": 1024,
+    "episode_sampling_rate": 0.1,
+    "num_shards_per_epoch": 100000
+  },
+  "training": {
+    "optim": "adamw_torch_fused",
+    "lr_scheduler_type": "cosine",
+    "max_grad_norm": 1,
+    "bf16": true,
+    "tf32": true,
+    "fp16": false,
+    "logging_steps": 10,
+    "save_total_limit": 5,
+    "save_only_model": false,
+    "eval_strategy": "no",
+    "use_ddp": false
+  },
+  "observation_stride": 1,
+  "stage_selection": {
+    "stage_ids": [
+      "task040_8f4e844fcf43"
+    ],
+    "execution": "continuous",
+    "language": "task",
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+  },
+  "enqueue": true,
+  "cleanup_preflight": false,
+  "auto_resume_preflight": true,
+  "stop_after_steps": 4,
+  "pause_after_steps": 2,
+  "agent_plan": {
+    "version": "v051",
+    "node": "door-preflight"
+  },
+  "device": "a100",
+  "sampling_phase": 0
+}

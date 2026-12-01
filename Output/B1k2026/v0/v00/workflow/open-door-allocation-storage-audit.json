@@ -1,0 +1,89 @@
+{
+  "checked_at": "2026-12-01T14:50:57.473908+08:00",
+  "cleanup_receipt_path": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/ebd0cde0a4affb7afd49395d1c7ae40baba0e01520c67f689d038be7c78651ee/outputs/b1k2026_test_archive/b1k2026__v0__v00__train006__preflight001-4660b1e3464b/cleanup_receipt.json",
+  "cleanup_receipt_sha256": "4cc96b9a2f9c1d18202298c3f826d73461da1b5fdddee32647fdc649012e88e6",
+  "cleanup_receipt": {
+    "state": "deleted",
+    "run": "b1k2026__v0__v00__train006__preflight001",
+    "engineering_only": true,
+    "targets": [
+      "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001"
+    ],
+    "expected_output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001",
+    "expected_cleanup_digest": "4660b1e3464b49870e22657a6b4c9fb95ee22503fa3f110acc9ac575911decd2",
+    "recoverable": false,
+    "formal_training": false,
+    "benchmark": "b1k2026",
+    "reset_scope": null,
+    "formal_training_count": 0,
+    "moves": [
+      {
+        "original": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001",
+        "permanent": true
+      }
+    ],
+    "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/ebd0cde0a4affb7afd49395d1c7ae40baba0e01520c67f689d038be7c78651ee/outputs/b1k2026_test_archive/b1k2026__v0__v00__train006__preflight001-4660b1e3464b/b1k2026__v0__v00__train006__preflight001-evidence.zip",
+    "legacy_identity": {
+      "run_id": "b1k2026__v0__v00__train006__preflight001",
+      "test_id": null,
+      "experiment_id": null,
+      "version": "V_0_0"
+    },
+    "identity_status": null,
+    "acceptance": {
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/preflight_evidence/b1k2026__v0__v00__train006__preflight001.json",
+      "sha256": "f594a7cf2d697bd2faf511a485b383043c00a9f9ac44e8169be1c5a784a6ce94"
+    },
+    "recorded_at": "2026-11-30T19:55:25.410636",
+    "files_sha256": {
+      "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight001": {
+        "loss.jsonl": "7a6d23d4d426083fbf558ff840e8214b493aae093abca91b1b28cff1874e8a45",
+        "checkpoint_index.json": "746c9628238fe3f19d553e875f716f8e17a42ac246124bb92a46918b00ac4d09",
+        "worker.json": "d7d9ffcc8dfb37c063152162458fa750479314d35a0b05593d5aeb30f2838f87",
+        "resume_events.jsonl": "f87aeb1f8b064ee8f353b6cd53f34e6622027f707bd6ce50a295ced15c1dca75",
+        "metrics.jsonl": "4eb56e72be851b6b68558ea6eab94f54d8e8c2f583db502e353533e16efc2037",
+        "run.json": "613867ae35d17b4a5c252b0c9a6d611a4d98ad8bb6306df78040ac64c6ba6871",
+        "loss_windows_1000.json": "0324c2c862e9516a57420c17d37156c7fb29acace99ec0175aaa0810a17e3ddc",
+        "job.json": "ac70b882ae04cb47a91bb304bc91595c6030b2140448cb437ba3aa73a22991de",
+        "trainable_parameters.json": "a0886153b9d6ed3cb5a4d3aa7b35389d29682e510f9ca08de157f65ae72645f3",
+        "resume_attempts.jsonl": "38a29fa47f60c56cbdf6347a251ebe3924691dbe1ba4e4e3edc1ca96293ddbe7",
+        "sampling_summary.json": "e46a81e12bc19d909376c48e328a5c892937e812ed3a1ecbfa88066a9bad527b",
+        "training_report.md": "b0731bf1b09009c9896cbb6315b1c95ebb1d547b20636d28ca2c1e15ef719e23",
+        "data_manifest.json": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+        "parameter_modules.json": "394fd815e054f63484b8f21a91fda3c3644e8722156f283b483dce67248e1001",
+        "status.json": "8d28ce7f00a18fd87efc4b7288f3df655968df79ad98cb9754f2500471a5cc1e",
+        "runtime_environment.json": "e2792b4bb8bc9f989375116fb5372c9c1438f27e2753096828c9791132f9ba45"
+      }
+    }
+  },
+  "acceptance_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/preflight_evidence/b1k2026__v0__v00__train006__preflight001.json",
+  "acceptance_sha256": "f594a7cf2d697bd2faf511a485b383043c00a9f9ac44e8169be1c5a784a6ce94",
+  "slot_exists": true,
+  "slot_children": [],
+  "disk": {
+    "total": 3779301961728,
+    "used": 3525011243008,
+    "free": 62236196864
+  },
+  "gpu": "0, GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70, 35 MiB, 81920 MiB\n1, GPU-a9b38e95-c9d0-2d81-d4cc-793682058936, 32 MiB, 81920 MiB\n2, GPU-996ed9bb-ef43-12e7-2d63-be949b64988b, 32 MiB, 81920 MiB\n3, GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82, 69479 MiB, 81920 MiB\n",
+  "checkpoint_sizes": {
+    "train007/step006000/checkpoint": 25548106287,
+    "train008/preflight002/step000002/checkpoint": 25547994653,
+    "train008/preflight002/step000004/checkpoint": 25547994651
+  },
+  "old006_process_references": [],
+  "authorization": {
+    "legacy006_protected_cleanup": true,
+    "gpus": [
+      1
+    ],
+    "seed": 42,
+    "other_checkpoint_cleanup": false
+  },
+  "current_task_deletions": 0,
+  "new_gpu_submissions": 0,
+  "required_full_checkpoint_count": 5,
+  "estimated_task_bytes": 127740531435,
+  "estimated_shortfall_bytes": 65504334571,
+  "estimate_excludes": "logs, safety headroom, any other job future checkpoints"
+}

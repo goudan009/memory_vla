@@ -287,7 +287,12 @@
     "autonomous_closed_loop_jobs": 0,
     "expected_hours": "4–6 historical estimate only"
   },
-  "current_blockers": [],
+  "current_blockers": [
+    {
+      "node": "door-preflight",
+      "reason": "A100 /nvme3 free 62245863424 bytes; five same-recipe complete preflight/formal checkpoints need approximately127740000000 bytes before logs, safety headroom or concurrent Train008 formal saves. No training submission until sufficient capacity is confirmed; no other weights authorized for cleanup."
+    }
+  ],
   "preserved_work": {
     "previous_plan": "v047",
     "train007": "complete6000; reference recipe only",

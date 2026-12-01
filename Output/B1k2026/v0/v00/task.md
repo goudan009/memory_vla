@@ -6,7 +6,7 @@
 
 ## Task40 开门专项（2026-12-01，plan v049）
 
-用户授权独立通用N1.7基座、仅开门skill_1、原始完整任务语言、180/20、stride1且16动作全部位于阶段内的单A100-A训练：6000步、Batch64、LR1e-4 cosine5%warmup、完整保存2000/4000/6000，沿用train007实际网络与阶段采样配方。真实registry解析为task040_8f4e844fcf43。总调度须先冻结正式编号、A100-A的UUID及seed；006仅经受保护迁移/依赖核对/编号门禁释放后可用，不手工复用，也不重编号007。尚无本任务作业。完整任务、阻塞证据与配方草案见[workflow/open-door-task.md](workflow/open-door-task.md)。不改公共训练框架、不停止其他作业、不自行闭环或清理权重；最终交接统一评估Agent，等待单卡双环境10有效回合。
+用户授权独立通用N1.7基座、仅开门skill_1、原始完整任务语言、180/20、stride1且16动作全部位于阶段内的单A100训练：6000步、Batch64、LR1e-4 cosine5%warmup、完整保存2000/4000/6000，沿用train007实际网络与阶段采样配方。真实registry解析为task040_8f4e844fcf43。用户已明确指定006、GPU1（UUID GPU-a9b38e95-c9d0-2d81-d4cc-793682058936）及seed42。核实旧006已受保护永久清理并保留归档回执；同预约新preflight002的工作台预览通过，不覆盖001或重编号007。当前磁盘仅约62.24GB，本任务五个完整预检/正式断点预计127.74GB，容量不足；GPU预检0/4、正式0/6000，无本任务job。完整任务、证据和实际请求见[workflow/open-door-task.md](workflow/open-door-task.md)。不改公共训练框架、不停止其他作业、不自行闭环或清理其他权重；最终交接统一评估Agent，等待单卡双环境10有效回合。
 
 ## Task40 stage local acceptance (2026-11-30, plan v044)
 
