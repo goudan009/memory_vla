@@ -247,3 +247,7 @@
 共用浏览器`workbench_shared_browser.py`通过（3 Benchmark、5屏宽、所有写请求mock）。`inference_evaluation_browser.py`旧夹具测试未通过：先遇同步收集请求早于阶段索引异步完成；隔离夹具后又确认异步服务刷新覆盖了旧夹具的共享能力字段。未为此修改生产UI或服务能力，也未保留尝试性夹具修改；其失败不能写成通过。实际eval004选择/关联/播放另有上述真实浏览器证据。
 
 10:23真实续跑：pause安全终态后，经原`/api/launch/preview`返回200，冻结plan与checkpoint/源码不变，resume_history明确remaining_units=3；原`/start`返回202，同job37f2a230b455、同eval004输出，父PID1575290，日志`/nvme3/tmp/memory_vla/web_launch/37f2a230b455-resume1.log`，启动10:23:00。未传追加预算，未改原计划；首开门记录及MP4 SHA在恢复前再次核验不变。此时仍待三个剩余单元真实完成，不能提前称lifecycle全部通过。
+
+10:42抓袋冒烟封存：`ep8180-f1377-f1840-r001-a02`有效0/1、926步stage_timeout；新进程从1377初态恢复（roundtrip/stability均true），初始位置`[6.9179906845,0.1731607467,0.0053070933]`、四元数`[0.0000669369,0.0000198546,-0.4360370934,0.8999288678]`，policy_reset一次，926次模型预测/实际动作完全相同，held真值0次。新恢复耗时527.192秒；暂停尝试的trace保存到`interrupted/ep8180-f1377-f1840-r001-a02-c6e1e86adeee41c39bf21be6ebef39fe.jsonl`，其四事件为start/refresh/restored/stop、全部tick0，SHA `c50ea932564e1453799260d0b7900f6071abd93b6cae80d4f0cd6e714a86ef64`。恢复后没有重跑开门单元，开门record/MP4摘要仍完全相同，16项执行源码SHA无变化。
+
+抓袋MP4：H264、672×448、30fps、926帧、30.867秒，1840325 bytes，SHA `2d9763139c08a746043de6cd1da8b982b5056a613e30ef9dfff26bb54d8c6470`；trace 3143960 bytes，SHA `d633172b6102a51c467df4f81887b673d8205cc3ca4d63479bf5c0d3edb93bf9`。已查看第0/925帧：第0帧为1377正确袋子视角，消除了旧作业首帧微波炉视角失配；末帧袋子仍在台面，手臂靠近但没有物理抓持。其余关门/开机仍在运行，初评尚未开始。

@@ -6,6 +6,8 @@
 
 ## 18 官方快照认证与诊断（执行中）
 
+10:42：eval004抓袋单元有效0/1，926步stage_timeout；926次预测/实际动作一致，held真值0次。新进程恢复门禁通过且policy_reset一次；暂停trace保留到interrupted，只有0控制步，开门record/MP4 SHA不变、16项执行源码SHA匹配。已查看抓袋新录像第0/925帧，首帧正确面对袋子，修复前的旧微波炉视角已消除；末帧袋子仍在台面。当前2/4冒烟已封存（开门/抓袋各0/1），关门恢复中、开机待执行，各5轮初评未开始；下一检查10:50前，关注关门恢复回执及GPU0原评估是否释放。
+
 10:23：eval004 pause安全退出至paused，抓袋单元0模型控制步；首记录及MP4 SHA再次精确核对不变。resume preview200确认remaining_units3、原checkpoint/源码/seed/参数/输出不变，start202保持原job ID37f2a230b455，PID1575290，日志37f2a230b455-resume1.log。没有additional_episodes，没有重跑已封口的开门单元。后续仍需核对新unit_start/restore/reset及三单元终态。
 
 10:19：修复后开门冒烟有效0/1、858步stage_timeout；858次模型预测与实际动作一致，open始终false，恢复门禁通过。eval004首记录/视频/trace SHA已封存，pause202后等待抓袋恢复安全退出，再原入口补完3单元。三次render已执行，但RGB摘要因嵌套观测未展开而为空，不能宣称摘要通过；当前源码绑定不变，待lifecycle完成后修正证据采集。真实Firefox验证eval004 checkpoint/8068/858步/视频关联，readyState4、672×448/28.6秒、实际播放0.579秒、零POST。8765仅HTTP安全重载至PID1566672，两评估PID/start/output不变；阶段备注线上200，两条弃用尝试已标明工程排除且旧成绩保留。共用浏览器通过；独立推理表单旧夹具仍有异步时序失败，未改生产UI，详见19报告。
