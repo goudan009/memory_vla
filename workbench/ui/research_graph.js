@@ -14,7 +14,7 @@ const short=(s,n=17)=>Array.from(String(s||'')).length>n?Array.from(String(s)).s
 const statuses=['待整理','待验证','验证中','已有结果','暂时结束'];
 const depthFor={research:0,engineering:0,family:1,version:2,topic:3,scheme:4,unassigned:4,train:5,engineering_run:5,checkpoint:6,task:7,eval:8,group:5,document:5};
 const levelNames=['实验类别','版本系列','代码版本','研究主题','实验方案','训练 / 工程记录','Checkpoint','任务','评估'];
-const widths=[122,104,112,154,142,194,106,120,110];
+const widths=[122,104,112,154,142,194,106,120,144];
 const trainingKind=n=>['train','engineering_run'].includes(n?.kind);
 const empty=()=>({revision:0,items:[],links:[],styles:[]});
 function create(host, callbacks) {
@@ -24,7 +24,7 @@ function create(host, callbacks) {
  const noteDrafts=new Map();
  const shell=host.closest('.shell'), center=host.closest('.center');
  center.classList.add('rg-center');
- host.innerHTML='<section class="rg"><div class="rg-toolbar"><div class="rg-seg" role="group" aria-label="展开粒度"><button data-depth="0">研究总览</button><button data-depth="1">实验方案</button><button data-depth="2">完整谱系</button></div><button data-cmd="add">＋ 新建</button><button data-cmd="focus">聚焦分支</button><div class="rg-spacer"></div><button data-cmd="fit" title="适应画布">适应</button><button class="rg-quiet" data-cmd="left" title="切换实验目录">目录</button><button class="rg-quiet" data-cmd="right" title="切换节点详情">详情</button><button class="rg-quiet" data-cmd="refresh" title="同步研究图谱">↻</button></div><div class="rg-canvas"><svg aria-label="研究图谱"><g class="rg-world"></g></svg><div class="rg-zoom"><button data-cmd="minus">−</button><span>100%</span><button data-cmd="plus">＋</button><button data-cmd="fit">适应</button></div><div class="rg-legend">彩色：研究组织　　灰色箭头：真实谱系</div></div><div class="rg-menu" hidden></div><div class="rg-save" role="status" style="padding:5px 10px"></div></section>';
+ host.innerHTML='<section class="rg"><div class="rg-toolbar"><div class="rg-seg" role="group" aria-label="展开粒度"><button data-depth="0">研究总览</button><button data-depth="1">实验方案</button><button data-depth="2">完整谱系</button></div><button data-cmd="add">＋ 新建</button><button data-cmd="focus">聚焦分支</button><div class="rg-spacer"></div><button data-cmd="fit" title="适应画布">适应</button><button class="rg-quiet" data-cmd="left" title="切换实验目录">目录</button><button class="rg-quiet" data-cmd="right" title="切换节点详情">详情</button><button class="rg-quiet" data-cmd="refresh" title="同步研究图谱">↻</button></div><div class="rg-canvas"><svg aria-label="研究图谱"><g class="rg-world"></g></svg><div class="rg-zoom"><button data-cmd="minus">−</button><span>100%</span><button data-cmd="plus">＋</button><button data-cmd="fit">适应</button></div><div class="rg-legend">灰色箭头：真实谱系　浅紫：阶段评估　虚线评估框：未完成</div></div><div class="rg-menu" hidden></div><div class="rg-save" role="status" style="padding:5px 10px"></div></section>';
  const q=s=>host.querySelector(s), svg=q('svg'), world=q('.rg-world'), menu=q('.rg-menu');
  const rootVersion=n=>{for(let x=n;x;x=ctx.nodes.get(x.parent))if(x.kind==='version'||x.kind==='engineering')return x.id;return null};
  const scopedItems=()=>data.items.filter(x=>x.scope===scope);
@@ -42,6 +42,7 @@ function create(host, callbacks) {
    if(research)add({id:research.id,kind:'research',title:research.title,raw:research,kids:[],color:0},null);
   if(family&&!dual)add({id:family.id,kind:'family',title:family.title,raw:family,kids:[],style:styleFor(family.id)},null);
   const items=scopedItems(), links=data.links.filter(x=>x.scope===scope);
+  const schemeFor=id=>links.find(l=>l.record===id)?.scheme||links.find(l=>l.record===ctx.nodes.get(id)?.sourceTrainId)?.scheme;
   function real(n,parent){add({id:n.id,kind:n.kind,title:n.title,raw:n,kids:[],style:styleFor(n.id)},parent);for(const id of n.children.filter(visible))real(ctx.nodes.get(id),n.id);}
   for(const version of vers){
    const actualFamily=dual&&version.kind==='version'?ctx.nodes.get(version.parent):null;
@@ -54,8 +55,8 @@ function create(host, callbacks) {
     add({...t,kids:[]},version.id);
     for(const s of items.filter(i=>i.kind==='scheme'&&i.parent===t.id)){
      add({...s,kids:[]},t.id);
-     for(const l of links.filter(x=>x.scheme===s.id&&runIds.includes(x.record))){
-      if(!placed.has(l.record)){real(ctx.nodes.get(l.record),s.id);placed.add(l.record);}
+     for(const id of runIds.filter(id=>schemeFor(id)===s.id)){
+      if(!placed.has(id)){real(ctx.nodes.get(id),s.id);placed.add(id);}
      }
     }
    }
@@ -84,20 +85,14 @@ function create(host, callbacks) {
   positions=new Map();let cursor=30,maxX=0;
   const visibleRoots=focus?[focus]:roots, minRank=Math.min(...visibleRoots.map(id=>depthFor[graph.get(id)?.kind]??0));
   // Keep all actual node types in aligned columns; when focusing, omit unused columns.
-  const visibleRanks=new Map();
-  function scan(id,rank){const n=graph.get(id);const next=Math.max(rank,depthFor[n.kind]??rank);if(!visibleRanks.has(next))visibleRanks.set(next,new Set());visibleRanks.get(next).add(n.kind==='train'&&n.raw?.continuation?'continuation':n.kind);if(isOpen(n))n.kids.forEach(k=>scan(k,next+1));}
+  const visibleRanks=new Set();
+  function scan(id,rank){const n=graph.get(id);const next=Math.max(rank,depthFor[n.kind]??rank);visibleRanks.add(next);if(isOpen(n))n.kids.forEach(k=>scan(k,next+1));}
   visibleRoots.forEach(id=>scan(id,Number.isFinite(minRank)?minRank:0));
   const columns=new Map();let columnX=0;
-  for(const rank of [...visibleRanks.keys()].sort((a,b)=>a-b)){
-   const kinds=visibleRanks.get(rank), names={continuation:'续训',train:'训练',checkpoint:'Checkpoint',task:'任务',eval:'评估'};
-   const shifted=kinds.has('continuation')||[...kinds].some(k=>depthFor[k]!==undefined&&depthFor[k]!==rank);
-   const label=shifted?[...kinds].map(k=>names[k]||levelNames[depthFor[k]]||'记录').filter((x,i,a)=>a.indexOf(x)===i).join(' / '):levelNames[rank];
-   const w=kinds.has('train')||kinds.has('continuation')?Math.max(widths[rank]||112,194):widths[rank]||112;
-   columns.set(rank,{x:columnX,w,label});columnX+=w+38;
-  }
+  for(const rank of [...visibleRanks].sort((a,b)=>a-b)){const w=widths[rank]||112;columns.set(rank,{x:columnX,w});columnX+=w+38;}
   function place(id,rank){
    const n=graph.get(id), actualRank=Math.max(rank,depthFor[n.kind]??rank), kids=isOpen(n)?n.kids:[], col=columns.get(actualRank);
-   const h=trainingKind(n)?(hasPurpose(n)?54:40):n.kind==='topic'?32:n.kind==='version'?32:n.kind==='scheme'||n.kind==='unassigned'?30:25;
+   const h=trainingKind(n)?(hasPurpose(n)?54:40):n.kind==='topic'?32:n.kind==='version'?32:n.kind==='scheme'||n.kind==='unassigned'?30:n.kind==='eval'?48:25;
    const w=col.w, x=col.x;let y;
    if(trainingKind(n))cursor+=10;
    if(kids.length){const top=cursor;const ys=kids.map(k=>place(k,actualRank+1));y=(ys[0]+ys[ys.length-1])/2;if(cursor-top<h+16){cursor=top+h+16;y=top+h/2;}}
@@ -113,7 +108,7 @@ function create(host, callbacks) {
   let edges='', nodes='', guides='', bands='';
   const activeTrain=owner(selected);
   // Headers are small and move with the graph rather than taking up a separate panel.
-  for(const [rank,col] of bounds.columns){guides+='<text class="rg-level" x="'+(col.x+4)+'" y="12">'+esc(col.label||'记录')+'</text><path d="M'+col.x+' 20 H'+(col.x+col.w)+'" stroke="#e1e7ef" stroke-width="1"/>';}
+  for(const [rank,col] of bounds.columns){guides+='<text class="rg-level" x="'+(col.x+4)+'" y="12">'+esc(levelNames[rank]||'记录')+'</text><path d="M'+col.x+' 20 H'+(col.x+col.w)+'" stroke="#e1e7ef" stroke-width="1"/>';}
   for(const [id,p] of positions){
    const n=graph.get(id), c=color(n), parent=positions.get(parents.get(id)), pn=graph.get(parents.get(id));
    const train=trainingKind(n), current=activeTrain&&owner(id)===activeTrain;
@@ -126,14 +121,22 @@ function create(host, callbacks) {
    }
    const record=n.raw?.raw, state=record?.status||record?.state;
    const running=['train','eval'].includes(n.kind)&&['running','training'].includes(state);
-   const active=id===selected, synthetic=!n.raw||['version','family','research','engineering'].includes(n.kind), fill=synthetic||active||train?c.bg:'#fff', stroke=active||train&&current?'#7098cd':synthetic||train?c.line:'#dce3ec';
-   const titleY=train?p.y+15:p.mid+4;
+   const evaluation=n.raw?.evaluationPresentation, active=id===selected, synthetic=!n.raw||['version','family','research','engineering'].includes(n.kind), fill=evaluation?.stage?'#f0edf8':synthetic||active||train?c.bg:'#fff', stroke=active||train&&current?'#7098cd':evaluation?.stage?'#a598bf':synthetic||train?c.line:'#dce3ec';
+   const titleY=train||evaluation?p.y+15:p.mid+4;
    const titleText=train?short(n.title,23):short(n.title,n.kind==='topic'?17:14);
    const detailText=hasPurpose(n)?'<text x="'+(p.x+12)+'" y="'+(p.y+30)+'" font-size="10.5" fill="#5f728b">'+esc(short(purpose(n),17))+'</text>':'';
-   const meta=train?'<text x="'+(p.x+12)+'" y="'+(p.y+p.h-7)+'" font-size="10" fill="#78899d">'+esc(short(runMeta(n),30))+'</text>':'';
-   nodes+='<g class="rg-node'+(running?' rg-running':'')+(train?' rg-train':'')+(train&&current?' rg-train-current':'')+'" role="button" tabindex="0" aria-label="'+esc(n.title+(running?' · 运行中':''))+'" aria-pressed="'+active+'" data-rg-node="'+esc(id)+'" data-rg-kind="'+esc(n.kind)+'" data-rg-parent="'+esc(parents.get(id)||'')+'" data-rg-level="'+p.rank+'"><title>'+esc([n.title,purpose(n)||n.raw?.description,train?runMeta(n):''].filter(Boolean).join(' · '))+'</title><rect class="rg-box" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active||train&&current?2:train?1.4:1)+'"/><circle cx="'+(p.x+10)+'" cy="'+(train?p.y+11:p.mid)+'" r="3" fill="'+c.line+'"/><text x="'+(p.x+19)+'" y="'+titleY+'" font-size="'+(train?13:12)+'" font-weight="'+(train?'650':'400')+'" fill="'+(synthetic||train?c.fg:'#52647b')+'">'+esc(titleText)+'</text>'+detailText+meta+'</g>';
+   const meta=evaluation?'<text x="'+(p.x+12)+'" y="'+(p.y+28)+'" font-size="10" fill="'+(evaluation.stage?'#77638e':'#64748b')+'">'+esc(short(evaluation.title,16))+'</text><text x="'+(p.x+12)+'" y="'+(p.y+41)+'" font-size="10" fill="#64748b">'+esc(short(evaluation.progress,19))+'</text>':train?'<text x="'+(p.x+12)+'" y="'+(p.y+p.h-7)+'" font-size="10" fill="#78899d">'+esc(short(runMeta(n),30))+'</text>':'';
+   nodes+='<g class="rg-node'+(running?' rg-running':'')+(train?' rg-train':'')+(train&&current?' rg-train-current':'')+(evaluation?.stage?' rg-stage-eval':'')+(evaluation?.incomplete?' rg-incomplete-eval':'')+'" role="button" tabindex="0" aria-label="'+esc(n.title+(running?' · 运行中':''))+'" aria-pressed="'+active+'" data-rg-node="'+esc(id)+'" data-rg-kind="'+esc(n.kind)+'" data-rg-parent="'+esc(parents.get(id)||'')+'" data-rg-level="'+p.rank+'"><title>'+esc([n.title,purpose(n)||n.raw?.description,train?runMeta(n):''].filter(Boolean).join(' · '))+'</title><rect class="rg-box" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active||train&&current?2:train?1.4:1)+'"/><circle cx="'+(p.x+10)+'" cy="'+(train||evaluation?p.y+11:p.mid)+'" r="3" fill="'+c.line+'"/><text x="'+(p.x+19)+'" y="'+titleY+'" font-size="'+(train?13:12)+'" font-weight="'+(train?'650':'400')+'" fill="'+(synthetic||train?c.fg:'#52647b')+'">'+esc(titleText)+'</text>'+detailText+meta+'</g>';
    if(expandable(n)){const x=p.x+p.w+11;nodes+='<g class="rg-toggle" role="button" tabindex="0" data-rg-toggle="'+esc(id)+'" aria-label="'+(isOpen(n)?'收起':'展开')+esc(n.title)+'" aria-expanded="'+isOpen(n)+'"><circle cx="'+x+'" cy="'+p.mid+'" r="8" fill="white" stroke="'+c.line+'"/><text x="'+x+'" y="'+(p.mid+4)+'" text-anchor="middle" font-size="12" fill="'+c.fg+'">'+(isOpen(n)?'−':'+')+'</text></g>';}
    if(n.kind==='topic'&&!isOpen(n)&&n.conclusion){const x=p.x+p.w+26;nodes+='<path d="M'+(x-7)+' '+p.mid+' H'+x+'" stroke="'+c.line+'" fill="none"/><rect x="'+x+'" y="'+(p.mid-16)+'" width="150" height="32" rx="5" fill="#fff" stroke="#dce3ec"/><text x="'+(x+8)+'" y="'+(p.mid-1)+'" font-size="11" fill="#596a80">'+esc(short(n.conclusion,16))+'</text><text x="'+(x+8)+'" y="'+(p.mid+11)+'" font-size="9" fill="#8796a9">'+esc(n.status)+'</text>';}
+  }
+  for(const [id,p] of positions){
+   const raw=graph.get(id)?.raw, source=raw?.sourceTrainId, path=raw?.continuation?.parent_checkpoint;
+   if(!source||!path)continue;
+   const from=positions.get(JSON.stringify(['checkpoint',source,path]));
+   if(!from)continue;
+   const x=from.x+from.w/2,y=from.y+from.h,tx=p.x+p.w/2,ty=p.y,mid=(y+ty)/2;
+   edges+='<path class="rg-wire rg-initialization" d="M'+x+' '+y+' C'+x+' '+mid+' '+tx+' '+mid+' '+tx+' '+ty+'" fill="none" stroke="#7395c1" stroke-width="1.2" stroke-dasharray="5 3" marker-end="url(#rg-arrow)"><title>继承训练权重</title></path>';
   }
   world.innerHTML='<defs><marker id="rg-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0 L5 2.5 L0 5" fill="#91a0b4"/></marker></defs>'+guides+bands+edges+nodes;
   q('.rg-toolbar [data-cmd="focus"]').textContent=focus?'退出聚焦':activeTrain?'聚焦训练':'聚焦分支';
@@ -173,7 +176,6 @@ function create(host, callbacks) {
    const identity=box.querySelector('.identity');if(identity)identity.after(membership);else box.prepend(membership);
   }
   if(editable)el.innerHTML+='<button data-edit="remove">移除研究节点（保留真实记录）</button>';
-  if(n.raw?.continuation&&ctx.nodes.get(n.raw.parent)?.kind==='train')el.innerHTML+='<p>续训自动继承原训练的研究归属。</p>';
   if(n.kind==='unassigned')el.innerHTML='<p>新训练默认在此显示。选中真实记录后可调整研究归属。</p>'+el.innerHTML;
   const noteField=el.querySelector('[data-field="note"]');
   if(n.kind==='checkpoint')noteField?.closest('label').remove();

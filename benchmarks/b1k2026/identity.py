@@ -53,6 +53,15 @@ def allocate_train_number(version_root: str | Path) -> int:
     root = Path(version_root)
     used = {int(path.name[5:]) for path in root.glob("train*")
             if path.is_dir() and re.fullmatch(r"train\d{3,}", path.name)}
+    # A distinct experiment number can be reserved by a changed append phase.
+    import json
+    for marker in root.glob('train*/continuations/append*/job.json'):
+        try:
+            number = json.loads(marker.read_text()).get('experiment_training_number')
+            if type(number) is int and number > 0:
+                used.add(number)
+        except (OSError, ValueError):
+            continue
     number = 1
     while number in used:
         number += 1
