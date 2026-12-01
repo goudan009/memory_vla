@@ -11,7 +11,7 @@
   <title>4090 工作台</title>
   <script src="/workbench_install.js" defer></script>
   <link rel="stylesheet" href="/stage_selector.css?ui=1">
-  <script src="/stage_selector.js?ui=1"></script>
+  <script src="/stage_selector.js?ui=2"></script>
   <script src="/stage_scope.js?ui=1"></script>
   <style>
     :root { color-scheme:light; --ink:var(--wb-ink); --muted:var(--wb-muted); --line:var(--wb-border); --green:var(--wb-accent); --red:var(--wb-danger); --amber:var(--wb-warning); --paper:var(--wb-background); --white:var(--wb-surface); --soft:var(--wb-selected); --panel-pad:20px; }
@@ -1060,6 +1060,34 @@
     }
     @media(max-width:760px){#page-launch .launch-content{padding:10px}#page-launch #launch-unified-detail .detail-heading,#page-launch #launch-unified-detail .detail-tabs,#page-launch .launch-detail-body{padding-inline:12px}}
 
+
+    /* Evaluation scope: compact and progressively disclosed, training UI unchanged. */
+    #page-launch #launch-stage-selector{min-width:0;margin:0}
+    #page-launch #launch-stage-selector>.stage-selector-summary:empty{display:none}
+    #page-launch .stage-selector-compact{display:grid;gap:7px;padding:0;border:0;background:none;font-size:12px}
+    #page-launch .stage-compact-head{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px}
+    #page-launch .stage-compact-label{color:var(--wb-muted);font-size:12px;white-space:nowrap}
+    #page-launch .stage-compact-row{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+    #page-launch .stage-compact-row button,#page-launch .stage-compact-grid button{min-width:0;min-height:30px;border:0;background:var(--wb-subtle);color:var(--wb-secondary);box-shadow:none;border-radius:5px;font-size:12px;line-height:1.35;padding:5px 8px;white-space:normal;text-align:left}
+    #page-launch .stage-compact-row button{flex:0 1 auto;min-width:78px;text-align:center}
+    #page-launch .stage-compact-row button[aria-pressed=true],#page-launch .stage-compact-grid button[aria-pressed=true]{background:var(--wb-selected);color:var(--wb-accent);font-weight:600}
+    #page-launch .stage-compact-row button:active:not(:disabled),#page-launch .stage-compact-grid button:active:not(:disabled){background:#285fc6;color:#fff}
+    #page-launch .stage-compact-row button:disabled,#page-launch .stage-compact-grid button:disabled{opacity:.43;cursor:not-allowed}
+    #page-launch .stage-compact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,114px),1fr));gap:5px}
+    #page-launch .stage-compact-grid button{display:flex;align-items:baseline;gap:6px}
+    #page-launch .stage-compact-index{font-size:10px;font-variant-numeric:tabular-nums;opacity:.75;flex:none}
+    #page-launch .stage-compact-name{overflow-wrap:anywhere;min-width:0}
+    #page-launch .stage-compact-meta{display:flex;justify-content:space-between;align-items:center;color:var(--wb-muted);font-size:11px}
+    #page-launch .stage-compact-meta button{padding:2px 6px;min-height:24px;border:0;background:transparent;color:var(--wb-accent);box-shadow:none}
+    #page-launch .stage-compact-note,#page-launch .stage-selector-compact .stage-selector-summary{font-size:11px;padding:0;color:var(--wb-muted);opacity:1;line-height:1.45}
+    #page-launch .stage-selector-compact .stage-selector-summary[data-state=error]{color:var(--wb-warning)}
+    #page-launch .launch-gpu-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));gap:6px}
+    #page-launch .launch-gpu-choices button{display:grid;gap:2px;align-content:start;text-align:left;min-height:46px;padding:7px 9px}
+    #page-launch .launch-gpu-choices button strong{font-size:12px}
+    #page-launch .launch-gpu-choices button small{font-size:10px;line-height:1.35;font-weight:400;color:inherit;opacity:.85}
+    #page-launch .launch-choice-empty{grid-column:1/-1;color:var(--wb-muted);font-size:12px;padding:8px 0}
+    #page-launch .launch-gpu-choices[aria-invalid=true]{outline:1px solid var(--wb-warning);outline-offset:3px;border-radius:5px}
+
 </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
 </head>
@@ -1518,8 +1546,8 @@
   var evaluationStages=null;
   function syncEvaluationStages(){
     if(!window.workbenchStageScope)return;
-    if(!evaluationStages)evaluationStages=window.workbenchStageScope.create($('launch-stage-selector'),'eval',()=>{pipelineDraft=null;});
-    if(window.benchmarkWorkbench?.current()!=='b1k2026'||$('launch-kind').value!=='new'){evaluationStages.dispose();return;}
+    if(!evaluationStages)evaluationStages=window.workbenchStageScope.create($('launch-stage-selector'),'eval',()=>{pipelineDraft=null;updateLaunchWizard();});
+    if(!wizardEnabled()||window.benchmarkWorkbench?.current()!=='b1k2026'||$('launch-kind').value!=='new'){evaluationStages.dispose();return;}
     const taskName=launchWizardMode==='new'&&wizardEnabled()?$('inference-native-task').value:selectedNativePolicy()?.task_name;
     const task=({turning_on_radio:0,make_microwave_popcorn:40})[taskName];
     if(task===undefined){evaluationStages.dispose();return;}
@@ -1546,10 +1574,12 @@
         row.setAttribute('role','group');row.setAttribute('aria-label',label);
         select.after(row);select._launchChoiceRow=row;
       }
-      // Keep the native picker when an option list is not ready, unusually long,
-      // or a required GPU has not yet been chosen (native required validation).
-      const active=options.length>0&&options.length<=6&&(!select.required||select.value!=='');
+      // GPU selection always uses the same surface, even while loading or unselected.
+      const gpuField=id==='inference-gpu'||id==='launch-gpu';
+      const active=gpuField||(options.length>0&&options.length<=6);
+      row.classList.toggle('launch-gpu-choices',gpuField);
       row.hidden=!active||select.hidden;
+      if(select.value)row.removeAttribute('aria-invalid');
       if(active){
         select.setAttribute('data-launch-choice-active','');
         select.setAttribute('aria-hidden','true');select.tabIndex=-1;
@@ -1559,12 +1589,18 @@
       }
       if(!active)continue;
       const disabled=select.matches(':disabled');
-      const signature=JSON.stringify(options.map(o=>[o.value,o.textContent,o.disabled||o.closest('optgroup')?.disabled||false]));
+      const loading=gpuField&&(id==='inference-gpu'?inferenceLoading:launchDeviceLoading);
+      const emptyText=loading?'正在读取 GPU…':'暂无可选 GPU，请刷新设备';
+      const signature=JSON.stringify([options.map(o=>[o.value,o.textContent,o.disabled||o.closest('optgroup')?.disabled||false]),options.length?'':emptyText]);
       if(row._signature!==signature){
         row.replaceChildren();
+        if(!options.length){const empty=document.createElement('span');empty.className='launch-choice-empty';empty.setAttribute('role','status');empty.textContent=emptyText;row.append(empty);}
         for(const option of options){
           const button=document.createElement('button');button.type='button';
-          button.dataset.value=option.value;button.textContent=option.textContent.trim();
+          button.dataset.value=option.value;
+          const labelText=option.textContent.trim();
+          if(gpuField){const [name,...facts]=labelText.split(' · ');const title=document.createElement('strong');title.textContent=name;button.append(title);if(facts.length){const detail=document.createElement('small');detail.textContent=facts.join(' · ');button.append(detail);}}
+          else button.textContent=labelText;
           button.addEventListener('click',()=>{
             const current=[...select.options].find(o=>o.value===button.dataset.value);
             if(select.matches(':disabled')||!current||current.disabled||current.hidden||current.closest('optgroup')?.disabled)return;
@@ -1578,9 +1614,9 @@
         }
         row._signature=signature;
       }
-      for(const button of row.children){
+      for(const button of row.querySelectorAll('button')){
         const option=options.find(o=>o.value===button.dataset.value);
-        button.disabled=disabled||option.disabled||Boolean(option.closest('optgroup')?.disabled);
+        button.disabled=disabled||loading||option.disabled||Boolean(option.closest('optgroup')?.disabled);
         button.setAttribute('aria-pressed',String(select.value===button.dataset.value));
       }
     }
@@ -1602,6 +1638,7 @@
     for(const id of Object.keys(launchChoiceFields)){
       $(id)?.addEventListener('change',scheduleLaunchChoiceSync);
       $(id)?.addEventListener('input',scheduleLaunchChoiceSync);
+      $(id)?.addEventListener('invalid',event=>{const select=event.currentTarget,row=select._launchChoiceRow;if(!select.hasAttribute('data-launch-choice-active')||!row||row.hidden)return;event.preventDefault();const first=row.querySelector('button:not(:disabled)');if(first)first.focus();row.setAttribute('aria-invalid','true');});
     }
     syncLaunchChoices();
   }
@@ -1634,7 +1671,9 @@
     const budget=native?val('launch-total-episodes')+' 回合':val('launch-repetitions')+' 轮';
     const mode=val('launch-mode'),env=({single1:1,single2:2,dual1:2,dual2:4})[mode]||1;
     const inferenceGPU=isNew?(val('inference-gpu')===''?'待选择':launchDeviceLabel(val('inference-device'))+' · GPU '+val('inference-gpu')):(p?launchDeviceLabel(p._device)+' · GPU '+p.gpu_index:'待选择');
-    const rows=[['推理',[['权重',weight],['任务',task.split(' · ')[0]],['资源',inferenceGPU]]],['评估',[['资源',launchDeviceLabel(val('launch-device'))+' · GPU '+(mode?.startsWith('dual')?'0、1':val('launch-gpu')||'—')],['环境',env+' 个'],['回合',budget],['Seed',val('launch-seed')],['录像',$('launch-video').checked?'开启':'关闭']]]];
+    let stageBrief='完整任务';
+    if(native&&evaluationStages){try{const stage=evaluationStages.request();if(stage)stageBrief=stage.stage_ids.length+' 个阶段 · '+(stage.execution==='independent'?'独立':'连续');}catch{stageBrief='待确认';}}
+    const rows=[['推理',[['权重',weight],['任务',task.split(' · ')[0]],['资源',inferenceGPU]]],['评估',[['资源',launchDeviceLabel(val('launch-device'))+' · GPU '+(mode?.startsWith('dual')?'0、1':val('launch-gpu')||'—')],['环境',env+' 个'],...(native?[['范围',stageBrief]]:[]),['回合',budget],['Seed',val('launch-seed')],['录像',$('launch-video').checked?'开启':'关闭']]]];
     const review=$('launch-wizard-review-body'),html=rows.map(([name,facts])=>'<section class="launch-review-group"><h4>'+esc(name)+'</h4><dl>'+facts.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd title="'+esc(v)+'">'+esc(v)+'</dd></div>').join('')+'</dl></section>').join('');
     if(review._html!==html){review.innerHTML=html;review._html=html;}
     $('launch-review-state').textContent='';
@@ -1649,6 +1688,9 @@
     if(pipelineBusy||inferenceBusy||launchBusy)return '正在处理提交，请稍候…';
     if(launchDeviceLoading)return '正在读取评估设备…';
     if(inferenceLoading&&launchWizardMode==='new')return '正在读取推理设备与权重…';
+    if(launchWizardMode==='new'&&!$('inference-gpu').value)return '请选择推理 GPU';
+    if(!$('launch-mode').value.startsWith('dual')&&!$('launch-gpu').value)return '请选择评估 GPU';
+    if(window.benchmarkWorkbench?.current()==='b1k2026'&&evaluationStages){try{evaluationStages.request();}catch(error){return error.message;}}
     if(unifiedStatus.phase==='unknown')return '正在核对上次提交，请重新检查提交记录。';
     if(pipelineCapability?.benchmark===window.benchmarkWorkbench?.current()&&pipelineCapability.available===false)return '启动接口暂不可用，请点击「重新检查接口」。';
     return '';
