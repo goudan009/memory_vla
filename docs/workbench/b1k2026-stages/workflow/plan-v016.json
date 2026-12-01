@@ -1,0 +1,21 @@
+{
+  "version": "v016",
+  "parent_plan": "v015",
+  "created_at": "2026-12-01",
+  "author": "Codex /root baseline action fault diagnosis",
+  "goal": "定位Train007右臂4/6关节越限在网络输出还是动作转换产生",
+  "reason": "用户明确要求原生动作链审计及五权重同示教观测离线前向；不修改模型、训练方式或科学配置。",
+  "category": "engineering",
+  "topic": {"id": "rg-eng-eval", "name": "评估链路验收"},
+  "scheme": {"id": "rg-eng-lifecycle", "name": "闭环与暂停恢复", "basis": "定位已有闭环的动作正确性故障"},
+  "models": ["official-radio-150000", "train005/step006000", "train007/step002000", "train007/step004000", "train007/step006000"],
+  "budget": {"training_steps": 0, "simulator_episodes": 0, "gpu_smoke_jobs": 0, "offline_forward_only": true, "sample_seed": 42, "max_episodes_per_split": 20, "anchors_per_episode": 5},
+  "comparison": "Task40成功示教开机阶段，同一episode/frame/图像/状态/语言/seed。训练与验证分开。官方现有150k为Radio专项，其Task40结果标记跨任务参考；不得据此归因训练优劣。各模型仅在原生解码后的同一物理表示与示教比较。",
+  "mainline": ["inventory", "conversion", "forward", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "锁定五权重和示教样本", "after": [], "parallel_branches": [], "acceptance": "核对精确checkpoint/hash、现有服务、资源与split；保留无关共享修改和活动作业"},
+    {"id": "conversion", "title": "训练推理转换链审计", "after": ["inventory"], "parallel_branches": [], "acceptance": "保存原processor/statistics及有效参数、映射、归一化公式和chunk参考状态依据；核对训练快照与推理源码"},
+    {"id": "forward", "title": "同观测原生离线动作分层采集", "after": ["conversion"], "parallel_branches": [], "acceptance": "复用工作台Benchmark生命周期，preview/start必要离线前向；固定样本与seed，保存完整原始chunk、反归一化、绝对目标、示教、输入摘要和逐关节统计；验证解码往返与公式一致"},
+    {"id": "report", "title": "越限来源与训练趋势结论", "after": ["forward"], "parallel_branches": [], "acceptance": "逐split回答网络/转换、官方、步数趋势与下一步；保存对应实验diagnostics和简短报告；证据不足明确限制，不实施修复"}
+  ]
+}
