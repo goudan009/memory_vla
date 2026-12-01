@@ -384,7 +384,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-gpus').querySelectorAll('input').forEach(node=>node.checked=(reservation.gpus||[]).includes(Number(node.value)));
     }
     el('train-sampling-order').disabled=locked;
-    if(el('train-sampling-order').value==='global_random'){el('train-steps').value='20000';el('train-native-save').value='5000';el('train-observation-stride').value='1';}
+    const globalRandom=el('train-sampling-order').value==='global_random';
+    el('train-steps').value=globalRandom?'20000':String(reservation?.finetune?.max_steps||6000);
+    el('train-native-save').value=globalRandom?'5000':String(reservation?.finetune?.save_steps||2000);
+    if(globalRandom)el('train-observation-stride').value='1';
     const lr=Number(el('train-lr').value);
     const lrChoice=el('train-n17-lr-choice');
     lrChoice.value=String([1e-4,3e-5,1e-5].includes(lr)?lr:1e-4);
@@ -397,16 +400,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el(id).disabled=locked;
     el('train-gpus').querySelectorAll('input').forEach(node=>node.disabled=locked);
     const count=selectedGPUs().length,micro=Number(el('train-microbatch').value);
-    if(adjustAccum&&!locked&&[2,4].includes(count)&&micro>0&&Number.isInteger(64/(count*micro)))
+    if(adjustAccum&&!locked&&[1,2,4].includes(count)&&micro>0&&Number.isInteger(64/(count*micro)))
       el('train-native-accum').value=64/(count*micro);
     const accum=Number(el('train-native-accum').value),batch=count*micro*accum;
-    const valid=[2,4].includes(count)&&Number.isInteger(micro)&&micro>0&&Number.isInteger(accum)&&accum>0&&batch===64;
+    const valid=[1,2,4].includes(count)&&Number.isInteger(micro)&&micro>0&&Number.isInteger(accum)&&accum>0&&batch===64;
     const check=el('train-batch-check');
     check.dataset.invalid=String(!valid);
     check.textContent=locked?'正式训练继承本批次预检的 GPU、采样和 Batch，不可改动。':
-      ![2,4].includes(count)?'请选择两张或四张 A100。':valid?'有效 Batch：'+count+' 卡 × '+micro+' 样本 × '+accum+' 次累积 = 64。显存与吞吐仍需实测。':'有效 Batch 必须为 64；请调整每卡样本数或累积次数。';
+      ![1,2,4].includes(count)?'请选择一张、两张或四张 A100。':valid?'有效 Batch：'+count+' 卡 × '+micro+' 样本 × '+accum+' 次累积 = 64。显存与吞吐仍需实测。':'有效 Batch 必须为 64；请调整每卡样本数或累积次数。';
     const presets=el('train-batch-presets');
-    const candidates=[8,16,32].filter(m=>[2,4].includes(count)&&Number.isInteger(64/(count*m)));
+    const candidates=(count===1?[8,64]:[8,16,32]).filter(m=>[1,2,4].includes(count)&&Number.isInteger(64/(count*m)));
     presets.innerHTML=locked?'':candidates.map(m=>'<button type="button" data-micro="'+m+'" aria-pressed="'+(micro===m&&accum===64/(count*m))+'">每卡 '+m+' · 累积 '+64/(count*m)+'</button>').join('');
     presets.querySelectorAll('button').forEach(b=>b.onclick=()=>{
       el('train-microbatch').value=b.dataset.micro;el('train-native-accum').value=64/(count*Number(b.dataset.micro));
@@ -517,7 +520,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function nativeParameters(runId) {
     if(n17Mode()){
-      if(trainingDevice!=='a100'||![2,4].includes(selectedGPUs().length))throw Error('N1.7 Task40需要两张或四张A100');
+      if(trainingDevice!=='a100'||![1,2,4].includes(selectedGPUs().length))throw Error('N1.7 Task40需要一张、两张或四张A100');
       const p=structuredClone(options.request_template),preflight=el('train-native-phase').value==='preflight';
       if(!p?.finetune||!p?.training||!p.data_manifest||!p.base_sha256)throw Error('A100 未返回完整的 N1.7 原生训练模板');
       if(!options.datasets?.some(d=>d.task===40&&d.ready))throw Error('N1.7 Task40 数据清单尚未就绪');
@@ -541,6 +544,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       p.gradient_checkpointing=el('train-n17-gradient-checkpointing').checked;
       p.finetune.learning_rate=Number(el('train-n17-lr-choice').value);
       p.training.lr_scheduler_type=el('train-native-scheduler').value;
+      p.training.use_ddp=p.gpus.length>1;
+      if(p.gpus.length===1){
+        if(p.sampling_mode==='global_random')throw Error('Train009 全量随机目前只支持双 A100');
+        if(stageSelection){if(p.microbatch!==8||p.observation_stride!==1)throw Error('单卡专项配方要求 Stride1 / Microbatch8');}
+        else{if(p.microbatch!==64||p.observation_stride!==8)throw Error('单卡完整任务仅开放已验收的 Stride8 / Microbatch64 配方');p.data_preparation_workers=2;p.data_prefetch_shards=2;p.video_decode_threads=1;p.minimum_free_mib=70000;}
+      }
       p.finetune.global_batch_size=p.gpus.length*p.microbatch;
       p.finetune.gradient_accumulation_steps=Number(el('train-native-accum').value);
       p.effective_batch=p.finetune.global_batch_size*p.finetune.gradient_accumulation_steps;
@@ -722,7 +731,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     ];
     el('train-review').innerHTML=groups.map(([title,rows],i)=>'<section class="train-review-group" data-review-step="'+i+'" data-current="'+(i===setupStep)+'"><h4>'+esc(title)+'</h4><dl>'+rows.map(([label,value,full])=>'<div><dt>'+esc(label)+'</dt><dd'+(full?' title="'+esc(full)+'"':'')+'>'+esc(value)+'</dd></div>').join('')+'</dl></section>').join('');
     el('train-data-context').textContent=deviceLabel()+' · '+(n17Mode()?'配方已指定任务':'选择需要用于训练的任务');
-    el('train-resource-context').textContent=deviceLabel()+' · '+(n17Mode()?(n17FormalLocked()?'继承已提交预检的 GPU':'选择两张或四张 A100'):'选择训练 GPU');
+    el('train-resource-context').textContent=deviceLabel()+' · '+(n17Mode()?(n17FormalLocked()?'继承已提交预检的 GPU':'选择一张、两张或四张 A100'):'选择训练 GPU');
     el('train-parameter-context').textContent=n17Mode()?(n17FormalLocked()?'正式训练继承预检配方。':'可选采样间隔、已登记学习率和硬件批量。'):'设置训练预算与优化策略。';
     el('train-task-shortcuts-slot').hidden=n17Mode();
     el('train-native-attempt').closest('label').hidden=el('train-native-phase').value!=='preflight';
@@ -779,8 +788,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         el(selectedDatasets().length ? 'train-prepare-data' : 'train-task-list').focus();
         return false;
       }
-      if(index===2&&n17Mode()&&![2,4].includes(selectedGPUs().length)){
-        showSetupStep(2);message('N1.7 需要两张或四张 A100。',true);return false;
+      if(index===2&&n17Mode()&&![1,2,4].includes(selectedGPUs().length)){
+        showSetupStep(2);message('N1.7 需要一张、两张或四张 A100。',true);return false;
       }
       if (index === 2 && !selectedGPUs().length) {
         showSetupStep(2); message('请至少选择一张训练 GPU。', true);

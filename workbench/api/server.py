@@ -781,6 +781,8 @@ class Handler(BaseHTTPRequestHandler):
         inference = list({id(m):m for m in inference if m is not None}.values())
         matching = [m for m in inference if m is not None and m.bind_host == host]
         checkpoint = request.get('checkpoint', '')
+        if self.auto_evaluation is not None and self.auto_evaluation.protected(request.get('run'), None if delete_run else checkpoint):
+            raise ValueError('该权重仍有待执行或待核对的自动评估；暂不可删除')
         output = manager.detail(request)['job'].get('output') if delete_run else None
         def uses(path):
             if isinstance(path,dict):
@@ -1004,7 +1006,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.headers.get('Content-Type', '').split(';')[0] != 'application/json' or not 0 < length <= 16384:
                     raise ValueError('请提交有效 JSON')
                 request = json.loads(self.rfile.read(length))
-                self._json(self.auto_evaluation.register(request['run'], request['config']), 202)
+                with RESOURCE_START_LOCK:
+                    self._json(self.auto_evaluation.register(request['run'], request['config']), 202)
             except (ValueError, OSError, KeyError, TypeError) as error:
                 self._json({'error': str(error)}, 400)
             return
@@ -1987,7 +1990,7 @@ def main() -> int:
     Handler.service_monitor = ServiceMonitor(args.policy_monitor_host,
         additional_hosts={key:device['host'] for key,device in devices.items() if key!='a100'})
     Handler.service_monitor.start()
-    if Handler.b1k2026_training is not None:
+    if Handler.b1k2026_training is not None and 'a100' in Handler.native_inference_devices:
         from workbench.jobs.auto_evaluation import AutoEvaluation
         from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
         Handler.auto_evaluation = AutoEvaluation(

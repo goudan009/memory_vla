@@ -81,8 +81,12 @@ class AutoEvaluation:
         job = jobs[0]
         if isinstance(job.get("max_steps"), int) and max(config["steps"]) > job["max_steps"]:
             raise ValueError("计划步数超过训练预算")
-        if job.get("training_scope", {}).get("kind") == "stage" and config["scope"] == "full":
-            raise ValueError("专项训练不能安排完整评估")
+        from benchmarks.b1k2026.training_scope import enforce_scope
+        scope = job.get('training_scope')
+        if not scope or scope.get('kind') == 'unknown':
+            raise ValueError('训练数据范围待核实')
+        if config['scope'] != 'training':
+            enforce_scope(scope, config.get('stage_selection'), 40)
         key = hashlib.sha256(run.encode()).hexdigest()[:24]
         with self.lock:
             if key in self.plans:
@@ -106,6 +110,19 @@ class AutoEvaluation:
             plan["items"][step].update(changes, updated_at=time.time())
             self._save(plan)
 
+    def protected(self, run, checkpoint=None):
+        with self.lock:
+            for plan in self.plans.values():
+                base = plan['run'].split('__append')[0]
+                if run not in (base, plan['run']):
+                    continue
+                for step, item in plan['items'].items():
+                    if item['state'] in ('complete', 'existing', 'cancelled', 'failed'):
+                        continue
+                    if not checkpoint or Path(checkpoint).parent.name == f'step{int(step):06d}':
+                        return True
+        return False
+
     def start(self):
         threading.Thread(target=self._loop, name="checkpoint-auto-evaluation", daemon=True).start()
 
@@ -127,7 +144,6 @@ class AutoEvaluation:
             return
         pipelines = {p["id"]: p for p in self.pipeline.snapshot("b1k2026")}
         evaluations = self.adapter.evaluations()
-        busy = False
         # Reconcile durable receipts before attempting any new submission.
         for plan in plans:
             for step, item in plan["items"].items():
@@ -138,7 +154,6 @@ class AutoEvaluation:
                     self._update(plan["id"], step, state="review", message="启动收据缺失，人工核对；不重复启动")
                     continue
                 if p["state"] in ACTIVE:
-                    busy = True
                     continue
                 eid = p.get("evaluation_id")
                 e = next((j for j in evaluations if eid and j.get("id") == eid), None)
@@ -156,14 +171,20 @@ class AutoEvaluation:
                             self.adapter.release(p)
                         except Exception as error:
                             self._update(plan["id"], step, cleanup_error=str(error)[:500])
-                else:
-                    busy = True
+                elif p['state'] == 'submitted' and (not e or e.get('state') in ('paused', 'interrupted')):
+                    self._update(plan['id'], step, state='review', evaluation_id=eid,
+                                 message='评估已暂停或收据暂不可见，请核对；不阻塞其他作业')
+                elif item.get('state') != 'evaluating' or item.get('evaluation_id') != eid:
                     self._update(plan["id"], step, state="evaluating", evaluation_id=eid)
-        if busy or any(p["state"] in ACTIVE for p in pipelines.values()):
+        # Serialize startup only (port/remote process record), not running evaluation.
+        if any(p["state"] in ACTIVE for p in pipelines.values()):
             return
         jobs = self.adapter.training_jobs()
         catalog = self.adapter.catalog()
         for plan in self.snapshot()["plans"]:
+            # Preserve per-training checkpoint order but allow other plans on the other GPU.
+            if any(i.get('pipeline_id') and i['state'] not in TERMINAL for i in plan['items'].values()):
+                continue
             job = next((j for j in jobs if j.get("id") == plan["run"] or j.get("run") == plan["run"]), None)
             if not job:
                 continue
@@ -173,15 +194,15 @@ class AutoEvaluation:
                     continue
                 ckpt = next((c for c in catalog["checkpoints"] if c.get("published") is True and c.get("job_id") == plan["run"] and c.get("optimizer_step") == int(step)), None)
                 if not ckpt:
-                    continue
+                    break
                 try:
                     with self.resource_lock:
                         request = self.adapter.request(plan, job, ckpt, catalog, self.adapter.evaluations())
                         if request is None:
                             self._update(plan["id"], step, state="waiting_resources", message="等待可用 GPU")
-                            continue
+                            break
                         if "existing" in request:
-                            self._update(plan["id"], step, state="existing", message="发现已有同权重评估，避免重复；请核对范围和回合", evaluation_id=request["existing"])
+                            self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
                             continue
                         self._update(plan["id"], step, state="submitting", pipeline_id=request["id"], checkpoint_sha256=ckpt["checkpoint_sha256"])
                         receipt = self.pipeline.submit(request)
@@ -190,5 +211,5 @@ class AutoEvaluation:
                 except ValueError as error:
                     self._update(plan["id"], step, state="review", message=str(error)[:1000])
                 except Exception as error:
-                    self.last_error = str(error)[:1000]
-                    return
+                    # Keep an unknown submission receipt for reconciliation, not replay.
+                    raise RuntimeError(str(error)[:1000]) from error

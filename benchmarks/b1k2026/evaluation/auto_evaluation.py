@@ -24,6 +24,25 @@ def choose_sim(gpus, reserved, episodes):
     return None
 
 
+def matching_result(e, sha, selection, episodes, seed, instance):
+    if (e.get("state") != "complete" or e.get("checkpoint_sha256") != sha
+            or e.get("task_id") != 40 or e.get("seed") != seed
+            or e.get("instance") != instance or e.get("engineering_smoke")):
+        return False
+    if selection:
+        plan = e.get("stage_plan") or {}
+        previous = plan.get("selection") or {}
+        if previous.get("stage_ids") != selection["stage_ids"] or previous.get("execution") != selection["execution"] or previous.get("language") != selection["language"] or plan.get("registry_sha256") != selection["registry_sha256"]:
+            return False
+        summary = e.get("stage_summary") or {}
+        valid = {row["stage_id"]: row.get("valid", 0) for row in summary.get("stages", [])}
+        return summary.get("remaining_units") == 0 and all(valid.get(i) == episodes for i in selection["stage_ids"])
+    # For full evaluations do not reuse a different instance allocation merely
+    # because it has the same weight and total number of results.
+    return (not e.get("stage_protocol") and not e.get("parallel_environments")
+            and e.get("rollouts") == episodes and len(e.get("native_metrics") or []) == episodes)
+
+
 def local_gpus():
     result = subprocess.check_output(["nvidia-smi", "--query-gpu=index,memory.total,memory.used", "--format=csv,noheader,nounits"], text=True, timeout=10)
     return [dict(index=int(i), total_mb=float(t), used_mb=float(u))
@@ -77,11 +96,9 @@ class B1K2026AutoAdapter:
                 raise ValueError("认证场景不在验证集")
             instance = heldout.index(stage_options["certified_source_episode_id"])
         sha = checkpoint["checkpoint_sha256"]
-        # Historical results are not silently called complete. If any same-weight job
-        # exists, surface it for comparison rather than wasting an evaluation.
         for e in evaluations:
-            if e.get("checkpoint_sha256") == sha and e.get("state") not in ("failed", "cancelled"):
-                return dict(existing=e.get("id"))
+            if matching_result(e, sha, selection, c['episodes'], c['seed'], instance):
+                return dict(existing=e.get('id'))
         reserved = set()
         for e in evaluations:
             if e.get("state") in ("queued", "starting", "running", "stopping"):
@@ -90,11 +107,18 @@ class B1K2026AutoAdapter:
         if sim is None:
             return None
         policy_jobs = rows(self.inference.snapshot())
-        loading = {j.get("gpu_index") for j in policy_jobs if j.get("state") in ("loading", "starting")}
-        candidates = [g for g in catalog["gpus"] if free_mib(g) > 8 * 1024 and g["index"] not in loading]
+        occupied_gpus = {j.get('gpu_index') for j in policy_jobs if j.get('state') not in ('failed','stopped','exited','complete')}
+        # Do not start a second model on the same GPU; never use another live
+        # training run's GPU implicitly. The owning run's GPUs are eligible.
+        own = set(job.get('gpus', [])) if job.get('worker_alive') else set()
+        unrelated = {g for peer in self.training_jobs() if peer.get('id') != job.get('id')
+                     and (peer.get('worker_alive') or peer.get('state') in ('queued','waiting_for_gpus','starting','running'))
+                     for g in peer.get('gpus', [])}
+        candidates = [g for g in catalog['gpus'] if free_mib(g) > 8 * 1024
+                      and g['index'] not in occupied_gpus and (g['index'] not in unrelated or g['index'] in own)]
         if "inference_gpu" in c:
             candidates = [g for g in candidates if g["index"] == c["inference_gpu"]]
-        training_gpus = job.get("gpus", [])
+        training_gpus = own
         candidates.sort(key=lambda g: (g["index"] not in training_gpus, -free_mib(g), g["index"]))
         if not candidates:
             return None

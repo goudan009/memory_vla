@@ -3,27 +3,7 @@ import numpy as np
 from gr00t.data.dataset.sharded_single_step_dataset import ShardedSingleStepDataset
 
 
-def global_anchor_shards(lengths, stride, shard_size, seed):
-    """Shuffle all valid (episode, anchor) pairs before creating I/O shards.
-
-    Each anchor occurs exactly once in the fixed seeded partition. Native
-    cursor then shuffles shard order and members, preserving strict resume.
-    Group within a shard only for video I/O; this is not episode-local sharding.
-    """
-    anchors = [np.arange(0, int(n), stride, dtype=np.int64) for n in lengths]
-    counts = np.array([len(a) for a in anchors], dtype=np.int64)
-    total = int(counts.sum())
-    if total <= 0 or shard_size <= 0:
-        raise ValueError('global sampling requires nonempty anchors and positive shard size')
-    episode = np.repeat(np.arange(len(anchors), dtype=np.int64), counts)
-    step = np.concatenate(anchors)
-    order = np.random.default_rng(seed).permutation(total)
-    shards, sizes = [], []
-    for indices in np.array_split(order, (total + shard_size - 1) // shard_size):
-        e, t = episode[indices], step[indices]
-        shards.append([(int(i), t[e == i]) for i in np.unique(e)])
-        sizes.append(len(indices))
-    return shards, np.asarray(sizes, dtype=np.int64)
+from .global_sampling import global_anchor_shards
 
 
 def validate_sampling(request):
@@ -65,10 +45,7 @@ class ObservationStrideDataset(ShardedSingleStepDataset):
 
     def shard_dataset(self):
         if self.sampling_mode == 'global_random':
-            lengths = [super(ObservationStrideDataset, self).get_effective_episode_length(i)
-                       for i in range(len(self.episode_loader.episode_lengths))]
-            self.sharded_episodes, self.shard_lengths = global_anchor_shards(
-                lengths, self.observation_stride, self.shard_size, self.seed)
+            self.set_global_epoch(0, 0, 1)
             return
         self._building_anchors = True
         try:
@@ -78,6 +55,19 @@ class ObservationStrideDataset(ShardedSingleStepDataset):
         if self.observation_stride != 1:
             self.sharded_episodes = [[(episode, indices * self.observation_stride)
                 for episode, indices in shard] for shard in self.sharded_episodes]
+
+    def set_global_epoch(self, epoch, rank, world):
+        lengths = [super(ObservationStrideDataset, self).get_effective_episode_length(i)
+                   for i in range(len(self.episode_loader.episode_lengths))]
+        self.sharded_episodes, self.shard_lengths, self._restore_order = global_anchor_shards(
+            lengths, self.observation_stride, self.shard_size, self.seed,
+            epoch=epoch, rank=rank, world=world)
+
+    def get_shard(self, idx):
+        samples = super().get_shard(idx)
+        if self.sampling_mode == 'global_random':
+            return [samples[int(i)] for i in self._restore_order[idx]]
+        return samples
 
     def sampling_summary(self):
         lengths = [self.episode_loader.get_episode_length(i)

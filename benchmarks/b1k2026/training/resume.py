@@ -122,10 +122,21 @@ def resumable_type(native_type, *, prefetch=False, preparation_workers=1, prefet
             self._fill_prefetch(position + 1)
             return pickle.loads(payload)
 
+        def _global_mode(self):
+            return bool(getattr(self, 'training', True)) and any(getattr(d, 'sampling_mode', None) == 'global_random' for d in self.datasets)
+
         def _schedule(self):
             if self._cursor_schedule is None:
-                self.shard_sampling_schedule = self.generate_shard_sampling_schedule()
-                self._cursor_schedule = self.filter_shard_sample_schedule()
+                if self._global_mode():
+                    if len(self.datasets) != 1 or self.datasets[0].sampling_mode != 'global_random':
+                        raise ValueError('global random currently requires a single native dataset')
+                    self._close_prefetch()
+                    dataset = self.datasets[0]
+                    dataset.set_global_epoch(self.epoch, self.rank, self.world_size)
+                    self._cursor_schedule = [(0, i) for i in range(len(dataset))]
+                else:
+                    self.shard_sampling_schedule = self.generate_shard_sampling_schedule()
+                    self._cursor_schedule = self.filter_shard_sample_schedule()
             return self._cursor_schedule
 
         def state_dict(self):
@@ -133,6 +144,8 @@ def resumable_type(native_type, *, prefetch=False, preparation_workers=1, prefet
                          cursor=copy.deepcopy(self.cursor), rng=copy.deepcopy(self.cursor_rng.bit_generator.state))
             sampling = [dict(observation_stride=getattr(d, 'observation_stride', 1),
                              sampling_phase=getattr(d, 'sampling_phase', 0)) for d in self.datasets]
+            if self._global_mode():
+                state['sampling_protocol'] = 'global-permutation-rank-v2'
             if any(s['observation_stride'] != 1 for s in sampling):
                 state['sampling'] = sampling
             return state
@@ -142,6 +155,8 @@ def resumable_type(native_type, *, prefetch=False, preparation_workers=1, prefet
                     'b1k2026-cursor-v1', self.seed, self.rank, self.world_size):
                 raise ValueError('sampler identity changed on resume')
             current = self.state_dict().get('sampling')
+            if state.get('sampling_protocol') != self.state_dict().get('sampling_protocol'):
+                raise ValueError('global sampling protocol changed on resume')
             if state.get('sampling') != current:
                 raise ValueError('observation anchor identity changed on resume')
             self._close_prefetch()
@@ -167,7 +182,8 @@ def resumable_type(native_type, *, prefetch=False, preparation_workers=1, prefet
                 if self._cursor_shard is None:
                     self._cursor_shard = self._load_shard()
                     if self.cursor['order'] is None:
-                        self.cursor['order'] = self.cursor_rng.permutation(len(self._cursor_shard)).tolist()
+                        self.cursor['order'] = (list(range(len(self._cursor_shard))) if self._global_mode()
+                                                else self.cursor_rng.permutation(len(self._cursor_shard)).tolist())
                 if not self.cursor['order']:
                     raise ValueError('empty native shard')
                 item = self._cursor_shard[self.cursor['order'][self.cursor['offset']]]
