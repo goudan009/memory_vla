@@ -6,6 +6,8 @@
 
 ## 已完成回归
 
+11:20真实8765四段冒烟媒体验收：Firefox调用生产`selectRun(37f2a230b455)`后逐个选择episode1–4，实际currentSrc依次对应开门780、抓袋1377、关门2640、开机3033的原MP4，全部readyState4、672×448，duration28.6/30.866992/16/17.8秒；最后一段实际播放currentTime0.37706。读操作全程0写请求，无mock模型/媒体。eval005首个开门初评已封存858步stage_timeout，抓袋恢复中；其余初评仍未终态。
+
 11:18第二组初评start202：job `da7c36740382` / GPU0 / eval006，PID1635100，实际启动11:18:06，日志`/nvme3/tmp/memory_vla/web_launch/da7c36740382.log`；关门/开机各5轮、seed42–46，8068同checkpoint，10单元。与GPU1 `2d6edd39bc03`互不抢占，保持单环境/每连接独立策略状态；两组均绑定backend SHA `0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb`。20个初评单元已实际提交，成绩仍待真实封存。
 
 11:17未认证四阶段诊断终态：`20261201-104720-55181692` complete，1752.279365秒；子报告SHA `4265fa047949f1ff0f3f14efff6d3f1db79411d1d2a4f19aad80a1228634d3f3`。`passed=true`仅表示定向测量完整执行，无新增认证；execution_verified/restore_verified仍false，catalog四项保持不变。
