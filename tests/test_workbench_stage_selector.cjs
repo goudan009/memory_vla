@@ -26,3 +26,26 @@ assert.equal(api.inspect(blocked).ok,false);
 assert.throws(()=>api.init({...options,registry_sha256:"bad"},"train"));
 assert.throws(()=>api.change(state,{type:"toggle",id:"unknown"}));
 console.log("stage selector contract tests passed");
+
+/* Explicit evaluation scope: no automatic partial route or uncertified stage. */
+const certified={...options,stage_routes:{eval:true},certified_stage_ids:["a","c"]};
+let compact=api.change(api.init(certified,"eval"),{type:"scope",value:"full"});
+assert.equal(api.inspect(compact).selection,null);
+compact=api.change(compact,{type:"scope",value:"partial"});
+assert.equal(api.inspect(compact).ok,false);
+compact=api.change(compact,{type:"toggle",id:"a"});
+assert.deepEqual(api.inspect(compact).selection.stage_ids,["a"]);
+assert.equal(api.inspect(compact).selection.execution,"independent");
+compact=api.change(compact,{type:"toggle",id:"c"});
+assert.equal(api.inspect(compact).selection.execution,"independent");
+compact=api.change(compact,{type:"toggle",id:"b"});
+assert.equal(api.inspect(compact).ok,false);
+compact=api.change(compact,{type:"scope",value:"full"});
+assert.equal(api.inspect(compact).route,"native_full");
+let allPartial=api.change(api.init(options,"eval"),{type:"scope",value:"partial"});
+allPartial=api.change(allPartial,{type:"all"});
+allPartial=api.change(allPartial,{type:"execution",value:"continuous"});
+assert.equal(api.inspect(allPartial).ok,false);
+allPartial=api.change(allPartial,{type:"execution",value:"independent"});
+assert.equal(api.inspect(allPartial).route,"stage");
+console.log("compact evaluation scope contract tests passed");
