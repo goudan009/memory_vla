@@ -56,3 +56,17 @@ class IsaacBackendContractTests(unittest.TestCase):
         result = run_stage_unit(unit(), backend, execution='continuous', budgets={'a': 4, 'b': 4})
         self.assertFalse(result['valid'])
         self.assertIn('unverified', result['invalid_reason'])
+
+    def test_evidence_records_reset_and_actual_model_control(self):
+        backend, calls = self.backend()
+        events = []
+        backend.record_event = lambda event, **data: events.append((event, data))
+        result = run_stage_unit(unit(), backend, execution='continuous', budgets={'a': 4, 'b': 4})
+        self.assertTrue(result['sequence_success'])
+        self.assertEqual([e for e, _ in events[:3]], ['restored', 'policy_reset', 'model_action'])
+        predictions = [data['action'] for event, data in events if event == 'model_action']
+        actual = [data['action'] for event, data in events if event == 'step']
+        self.assertEqual(predictions, actual)
+        self.assertEqual(len(actual), result['steps'])
+        self.assertEqual(sum(event == 'restored' for event, _ in events), 1)
+        self.assertEqual(sum(event == 'policy_reset' for event, _ in events), 1)

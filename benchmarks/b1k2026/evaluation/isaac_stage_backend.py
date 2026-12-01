@@ -9,12 +9,13 @@ from .stage_runner import InvalidStageState
 
 class IsaacStageBackend:
     def __init__(self, evaluator, store, snapshots, predicates, *, task_prompt,
-                 cancelled=lambda: False):
+                 cancelled=lambda: False, record_event=lambda event, **data: None):
         if evaluator.num_envs != 1 or not task_prompt:
             raise InvalidStageState('stage restore currently requires one isolated native environment')
         self.evaluator, self.store = evaluator, store
         self.snapshots, self.predicates = snapshots, predicates
         self.task_prompt, self.cancelled = task_prompt, cancelled
+        self.record_event = record_event
 
     def _call(self, function, *args, **kwargs):
         if self.cancelled():
@@ -24,6 +25,7 @@ class IsaacStageBackend:
         except InvalidStageState:
             raise
         except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            self.record_event('backend_error', error=str(exc))
             raise InvalidStageState('native stage backend: '+str(exc)) from exc
 
     def restore(self, state_ref):
@@ -34,7 +36,7 @@ class IsaacStageBackend:
             # Public env.reset clears task termination/counters only at a unit
             # boundary. The complete native physical state is restored after it.
             self.evaluator.env.reset()
-            self.store.restore(entry)
+            receipt = self.store.restore(entry)
             if hasattr(self.store,'refresh_predicates'):
                 self.predicates=self.store.refresh_predicates(self.predicates)
             state = self.evaluator.instance_eval_states[0]
@@ -42,12 +44,17 @@ class IsaacStageBackend:
                 metric.reset()
             obs, _ = self.evaluator.env.get_obs()
             state.obs = self.evaluator._preprocess_obs(obs[0], state)
+            self.record_event('restored', state_ref=state_ref, receipt=receipt)
         return self._call(restore)
 
     def reset_policy(self, prompt):
         if prompt != self.task_prompt:
             raise InvalidStageState('only the frozen original task prompt is verified')
-        return self._call(self.evaluator.policy.reset)
+        def reset():
+            result = self.evaluator.policy.reset()
+            self.record_event('policy_reset', prompt=prompt)
+            return result
+        return self._call(reset)
 
     def change_prompt(self, prompt):
         raise InvalidStageState('native skill language/buffer switching not verified')
@@ -66,6 +73,7 @@ class IsaacStageBackend:
             if (not isinstance(actions, torch.Tensor) or tuple(actions.shape) != (1, 23)
                     or not torch.isfinite(actions).all()):
                 raise InvalidStageState('expected one finite native R1Pro control action')
+            self.record_event('model_action', action=actions[0].detach().cpu().tolist())
             # Query on each control tick; the official policy owns temporal
             # ensembling/history. Never replay an inferred chunk as extra ticks.
             return [actions[0]]
@@ -80,7 +88,10 @@ class IsaacStageBackend:
             state = self.evaluator.instance_eval_states[0]
             if state.video_writer is not None:
                 self.evaluator._write_video(state)
-            return bool(terminated[0] or truncated[0])
+            done = bool(terminated[0] or truncated[0])
+            self.record_event('step', action=action.detach().cpu().tolist(),
+                              terminated=bool(terminated[0]), truncated=bool(truncated[0]))
+            return done
         return self._call(step)
 
     def goal(self, goal_ref):

@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import signal
+import time
 
 ROOT=Path(__file__).resolve().parents[3]
 
@@ -77,11 +78,39 @@ def run(spec,output):
     with RawEvaluator(cfg) as evaluator:
         signal.signal(signal.SIGINT,stop)
         signal.signal(signal.SIGTERM,stop)
+        from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
+        trace=None
+        control_tick=0
+        def record_event(event,**data):
+            nonlocal control_tick
+            if event=='step':
+                control_tick+=1
+            row=dict(event=event,control_tick=control_tick,monotonic_s=time.monotonic(),**data)
+            if event in ('restored','step'):
+                row['physical_state']=physical_observation(env,control_tick)
+            trace.write(json.dumps(row,allow_nan=False)+'\n')
+            trace.flush()
         backend=IsaacStageBackend(evaluator,store,snapshots,predicates,
-            task_prompt=plan['task_prompt'],cancelled=lambda:stopped)
+            task_prompt=plan['task_prompt'],cancelled=lambda:stopped,record_event=record_event)
         state=evaluator.instance_eval_states[0]
         def initialize(unit):
+            nonlocal trace,control_tick
             seed_everything(unit['seed'])
+            control_tick=0
+            progress=output/'progress'
+            progress.mkdir(exist_ok=True)
+            # Preserve an interrupted attempt separately; it is not a terminal
+            # unit and resume begins from its certified snapshot, with reset policy.
+            trace_path=progress/(unit['unit_id']+'.jsonl')
+            if trace_path.exists():
+                import uuid
+                interrupted=output/'interrupted'
+                interrupted.mkdir(exist_ok=True)
+                trace_path.rename(interrupted/(trace_path.stem+'-'+uuid.uuid4().hex+'.jsonl'))
+            trace=trace_path.open('x',encoding='utf-8')
+            record_event('unit_start',unit_id=unit['unit_id'],seed=unit['seed'],
+                checkpoint_sha256=plan['checkpoint_sha256'],policy_host=spec['host'],
+                policy_port=spec['port'],action_source='model_prediction')
             state.instance_id=unit['source_episode_id']
             state.active=True
             if unit.get('video_ref'):
@@ -97,7 +126,14 @@ def run(spec,output):
                 evaluator._set_video_writer(state,create_video_writer(
                     fpath=str(path),resolution=(448,672),rate=30))
         def finalize(unit):
-            evaluator._set_video_writer(state,None)
+            nonlocal trace
+            try:
+                evaluator._set_video_writer(state,None)
+            finally:
+                if trace is not None:
+                    record_event('unit_stop',paused=stopped)
+                    trace.close()
+                    trace=None
         try:
             summary=execute_stage_plan(output,plan,backend,initialize_unit=initialize,
                         finalize_unit=finalize,cancelled=lambda:stopped)
