@@ -15,9 +15,17 @@ def resolve(scope, root, launch_manager, benchmark_manager):
         if job is None:
             raise ValueError('找不到评估记录')
         directory = Path(job['output']).resolve()
-        rows = [dict(m,episode_index=i+1,key='native:'+key,
-                     task_id={'make_microwave_popcorn':40,'turning_on_radio':0}.get(job.get('task_id')))
-                for i,(key,m) in enumerate(zip(job.get('native_episode_keys',[]),job.get('native_metrics',[])))]
+        task_id = {'make_microwave_popcorn':40,'turning_on_radio':0}.get(job.get('task_id'))
+        if job.get('stage_protocol') == 'diagnostic-stage-v1':
+            # snapshot() already validates terminal records against the frozen
+            # stage plan. Match the shared result adapter's stable unit keys.
+            rows = [dict(m,episode_index=i+1,key='native:'+m['unit_id'],
+                         task_id=task_id,instance_id=m['source_episode_id'],
+                         video_file=m.get('video_ref'))
+                    for i,m in enumerate(job.get('stage_records',[]))]
+        else:
+            rows = [dict(m,episode_index=i+1,key='native:'+key,task_id=task_id)
+                    for i,(key,m) in enumerate(zip(job.get('native_episode_keys',[]),job.get('native_metrics',[])))]
     else:
         detail = benchmark_manager.detail({'run':run})
         job = detail['job']

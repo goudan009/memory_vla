@@ -246,6 +246,36 @@ def test_shared_http_notes_review_and_preview_resolve_native_episode_without_vid
         http.shutdown();http.server_close();thread.join(3)
 
 
+def test_stage_unit_notes_use_terminal_unit_identity_and_video(tmp_path):
+    out=tmp_path/'stage-evaluation';out.mkdir()
+    first=dict(unit_id='ep8180-f780-f1209-r001-a02',source_episode_id=8180,
+        seed=42,valid=True,sequence_success=False,video_ref='videos/first.mp4')
+    job=dict(id='stage',kind='b1k2026_websocket',output=str(out),task_id='make_microwave_popcorn',
+        stage_protocol='diagnostic-stage-v1',stage_records=[first],native_metrics=[],native_episode_keys=[])
+    launch=SimpleNamespace(root=tmp_path,snapshot=lambda:[job])
+    class Handler(server.Handler):
+        root=tmp_path
+        launch_manager=launch
+        benchmark_manager=None
+    http=server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    thread=threading.Thread(target=http.serve_forever,daemon=True);thread.start()
+    base=f'http://127.0.0.1:{http.server_port}'
+    request=dict(run='b1k2026/stage',episode_index=1,episode_key='native:'+first['unit_id'])
+    try:
+        with urlopen(Request(base+'/api/episode-notes',data=json.dumps(dict(request,
+                notes='首观测失配，排除验收统计')).encode(),headers={'Content-Type':'application/json'})) as response:
+            saved=json.load(response)
+        assert saved['notes']=='首观测失配，排除验收统计'
+        job['stage_records'].insert(0,dict(first,unit_id='earlier',video_ref='videos/earlier.mp4'))
+        directory,rows=episodes.resolve(request['run'],tmp_path,launch,None)
+        identity=episodes.target(rows,1,request['episode_key'])
+        assert identity['episode_index']==2 and identity['video_file']==first['video_ref']
+        assert identity['instance_id']==8180 and identity['task_id']==40
+        assert server.episode_notes.read(directory,2,identity)['notes']==saved['notes']
+    finally:
+        http.shutdown();http.server_close();thread.join(3)
+
+
 def test_libero_review_reuses_shared_api_but_separates_task_taxonomy_by_suite(tmp_path,monkeypatch):
     monkeypatch.setattr(server.human_review,'STAGE_OPTIONS_PATH',tmp_path/'taxonomy.json')
     output=tmp_path/'libero-evaluation';output.mkdir()

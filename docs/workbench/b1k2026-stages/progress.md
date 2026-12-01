@@ -1,10 +1,16 @@
 # Task40 阶段工程进展
 
-> 当前动作：18号补充闭环验收进行中。开门模型冒烟已完成（有效0/1，858步超时，基础设施正常）；抓袋/关门/开机冒烟作业c76ce70ed9fe正在GPU1运行。4/8阶段认证保持，连续三阶段仍受认证集合不足阻塞。
-> 当前计划：`workflow/plan-v010.json`；实时锁定当前baseline train005/step6000/8068，纠正v009遗留身份；四阶段各1+5轮预算，正式训练0步。训练验收沿用14报告。
+> 当前动作：18号补充闭环验收进行中。发现恢复后首观测相机缓冲未刷新，已修复917a576；原两条超时保留但从验收分母排除，原作业c76ce70ed9fe安全暂停。修复后四阶段冒烟37f2a230b455在GPU1运行；4/8认证不变，连续三阶段仍阻塞。
+> 当前计划：`workflow/plan-v012.json`；实时baseline train005/step6000/8068，四阶段各1+5轮有效预算不变，另保留2条首观测失配的工程弃用尝试。正式训练0步；训练验收沿用14报告。
 > 原始78ab5c5已包含在main；本次直接main协作，保留其他会话改动，不改旧冻结快照或工作台UI，不启动正式实验。
 
 ## 18 官方快照认证与诊断（执行中）
+
+10:12接续：8765及8068服务在线，GPU0原评估77823d6fe972保留（6个原生回合），GPU1新冒烟37f2a230b455首个恢复尚未完成。CPU侧定位阶段备注400为公共解析器未接终态stage_records，已补最小映射和真实临时HTTP失败/修复回归；不改UI与冻结执行源码。广回归218通过/7跳过/6subtests，阶段native unittest88通过，共用备注回归22通过，Node selector及adapters27通过。备注修复待安全重载后线上验证。
+
+10:00更新（v012）：抽查抓袋MP4首帧仍是env.reset后的旧视角，第2帧才变为1377起点；对照官方1377 head PNG及VisionSensor.get_data/Environment.get_obs/Simulator.restore确认，physics-only恢复未刷新相机annotator。先加回归得到camera0!=1失败，再仅在IsaacStageBackend加官方评估器使用的3次纯render，读取新观测后才reset/infer；不增加物理步或控制步、不改冻结物理源码。新增前后RGB SHA实测证据。源码917a576，阶段+snapshot回归82通过/7跳过/6subtests；相机/动作backend4项通过。
+
+旧e041099486c7和c76ce70ed9fe抓袋单元的raw valid=true记录、858/926步超时、完整MP4和日志原样保留，但有首观测失配，不能继续列为有效模型失败，验收分母排除。c76在抓袋封口后pause202，安全退出至paused；关门恢复回执通过、0控制步、unit_stop paused=true，开机未执行；原计划剩2单元。未迁移或改写旧源码绑定作业。修复后新作业37f2a230b455 / train005 eval004，attempt2、seed42、四阶段各1轮，preview200/start202，实际启动10:00:53、GPU1；待其首单元封口后做真正的剩余单元恢复验收，再开始初评。下面v010表格是发现该问题前的历史记录，以本段最新验收状态为准。
 
 补充验收（2026-12-01上午）：main已包含051fad7/491d950，v009与v010计划已提交。不重复任何快照采集或认证；复用bundle `20261201-020825-0ea0060c`、SHA `bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8`。实际baseline为`train005/step006000`，checkpoint SHA `7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b`，A100现有服务8068/PID3433784，temporal_ensemble/RTC off/inference_steps4/valid_action_steps16。GPU0原评估77823d6fe972保留，GPU1经原互斥入口可启动，不改锁、不重启8765。
 

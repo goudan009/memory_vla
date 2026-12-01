@@ -1,6 +1,6 @@
 # 19 官方八阶段本地验收实测
 
-状态：PARTIAL / 补充闭环RUNNING。2026-12-01，接续18号任务书和用户补充验收。原v008完整八阶段快照、双次恢复测量和原动作认证已完成，4/8通过并发布到8765；上午按v010继续真实GR00T闭环，开门冒烟已完成，另外三项冒烟运行中。连续三阶段受认证集合不足阻塞。正式训练0步，不重复16号下载/visual，不使用15号旧状态迁移，不修改旧冻结快照。其他会话改动保留。补充闭环证据见文末，前文保留原认证实测。
+状态：PARTIAL / 补充闭环RUNNING。2026-12-01，接续18号任务书和用户补充验收。原v008完整八阶段快照、双次恢复测量和原动作认证已完成，4/8通过并发布到8765；上午真实GR00T闭环发现首观测相机未刷新，已修复917a576，按v012重跑工程冒烟。两条旧超时记录保留、从验收分母排除。连续三阶段受认证集合不足阻塞。正式训练0步，不重复16号下载/visual，不使用15号旧状态迁移，不修改旧冻结快照。其他会话改动保留。补充闭环证据见文末，前文保留原认证实测。
 
 控制端server-4090 / 8765，仿真GPU0 UUID GPU-49fbbb98-a702-2adb-f148-a55b95f77252，49140MiB。启动preview free47462MiB，required16000MiB。外部VR进程1493945、A100其他进程保留。本轮开始时8765仍为旧HTTP源码；按手册使用同一BenchmarkManager.prepare/start，原worker及持久作业目录，可由8765查询。
 
@@ -175,7 +175,9 @@
 
 原生run.log、worker.log、物理报告、完整scene JSON、33张原始边界PNG及认证bundle保留在实际作业目录。没有为尚未启动的真实闭环编造视频、暂停/恢复记录或成功率；16号开门smoke不替代本轮GR00T模型评估。本轮适用范围仅8180单示教单环境诊断，不宣布20场景泛化或官方public-test完成。
 
-## 18号补充：四阶段真实GR00T闭环（v010，运行中）
+## 18号补充：四阶段真实GR00T闭环（v012，运行中）
+
+最新修正（10:00）：首批两条raw记录虽标valid=true且正常退出，但存在首观测视觉/物理失配，验收审计排除，不作为模型成功率的有效分母。修复后作业37f2a230b455正在运行，尚无可报告的修复后成绩。以下v010首批日志保留作为问题证据。
 
 本节更新上午的实际执行，前节“未提交”是03:19时的历史状态。GPU1已可通过原LaunchManager整卡互斥；GPU0完整任务作业`77823d6fe972`继续运行，未停止或抢占。A100 GPU0现有推理服务`172.28.62.17:8068`、PID3433784/start_ticks1442557038复用，不新增服务、不重启8765。A100 GPU1/2虽空闲，当前评估设备能力只支持local/Ada；Ada实时离线，未绕过设备能力与锁。
 
@@ -185,8 +187,10 @@
 
 | 阶段/批次 | job / 目录 | 成功/有效 | 控制步数 | 终止原因/基础设施 |
 | --- | --- | --- | --- | --- |
-| 开门冒烟 | e041099486c7 / train005/step006000/eval/task040/eval002 | 0/1 | 858 | stage_timeout；complete/returncode0 |
-| 抓袋/关门/开机冒烟 | c76ce70ed9fe / 同checkpoint eval003 | 运行中 | 尚未终态 | preview200/start202，GPU1 |
+| 开门旧冒烟 | e041099486c7 / train005/step006000/eval/task040/eval002 | 排除（raw为0/1） | 858 | 首观测失配；原stage_timeout/complete/returncode0保留 |
+| 抓袋旧冒烟 | c76ce70ed9fe / 同checkpoint eval003 | 排除（raw为0/1） | 926 | 首观测失配；原stage_timeout保留；作业paused |
+| 关门/开机旧计划 | c76ce70ed9fe / 同checkpoint eval003 | 未执行 | 0 | 关门restore后收到暂停，未reset/infer；剩2单元 |
+| 修复后四阶段冒烟 | 37f2a230b455 / 同checkpoint eval004 | 运行中 | 尚未终态 | attempt2，preview200/start202，GPU1 |
 | 四阶段各5轮初评 | 尚未提交 | 尚无成绩 | — | 对应阶段冒烟基础设施正常后执行 |
 
 开门冒烟`stage_diagnostics.json`记录valid=true、sequence_success=false、0 invalid。快照为`native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa`，初态绑定原认证状态。首轮使用原代码，没有逐步机器人日志，不能回填；后续作业复用`progress/*.jsonl`入口记录原生恢复回执、真实初态/逐步物理状态、policy reset、模型预测动作与实际控制动作。不是官方示教动作回放。
@@ -210,4 +214,20 @@
 
 官方旧raw缺`_AG_MAGIC`序列化尾块，恢复后的AG为空；这是官方资源不携带抓取约束的已知限制。skill_3动态抓取成功不证明1840/2190两个起点含有可恢复约束。原候选、bundle和四项门禁不修改，不放宽阈值。现有`official_stage_failure_trace`只测量、不认证；本节尚无该模式的真实job，不能将新增诊断源码当作根因已测量。通过集合没有连续三项，不启动跨未认证阶段的连续验证，也不以逐阶段重新加载快照冒充连续状态传递。
 
-本轮回归：阶段+snapshot pytest80通过/7跳过/6subtests；failure_trace unittest2通过；额外相关pytest8通过；Node selector通过、adapters27通过；官方wrapper CPU隔离3通过。新增两单元暂停恢复回归结果后续补入。完整验收仍在运行，尚未宣布四阶段初评或真实暂停恢复完成。
+本轮回归：阶段+snapshot pytest80通过/7跳过/6subtests；failure_trace unittest2通过；额外相关pytest8通过；Node selector通过、adapters27通过；官方wrapper CPU隔离3通过；新增两单元暂停恢复与backend证据回归7通过。最终广回归`test_b1k2026*.py + test_workbench_shared_controls.py + test_task_stage_api.py`为217通过/7跳过/6subtests，73.39秒，1项torch弃用warning。
+
+额外仿真Python检查第一次命令只设置仓库/OmniGibson的PYTHONPATH，遗漏原worker的依赖路径，出现numpy/torch缺失，87项中4错误/15跳过。这是测试命令环境错误，未安装依赖或修改环境。按systematic-debugging核对runner和真实worker环境，使用其原PYTHONPATH/LD_LIBRARY_PATH后，87项全部通过、0跳过；numpy/torch来自原worker已使用的b1k2025-policy site-packages，并非切换仿真资源或协议。完整验收仍在运行，尚未宣布四阶段初评或真实暂停恢复完成。
+
+### 首观测失配定位及修复（917a576）
+
+抓袋MP4第0帧是恢复前的微波炉视角，第1帧才切到袋子/灶台，对照原官方capture的`frame001377-robot_r1-robot_r1-zed_link-Camera-0-rgb.png`可辨认。初始物理记录却已经是1377快照：base位置`[6.917990684509277,0.17316074669361115,0.005307093262672424]`、28关节、open=true/on_bar=true/held=false，原生roundtrip/stability均passed。926步中held真值0次，预测与实际动作逐步926/926完全相同、reset1次；因此动作来源确实是模型，但首输入图像不符合恢复物理状态，不能将这次超时完全归因于模型。
+
+根因链：Simulator.restore只恢复场景、probe_restore只做physics-only传播；Environment.get_obs直接调用VisionSensor annotator.get_data，不触发render；原adapter在此直接预处理并infer。先增加带延迟视觉缓冲的回归，旧实现明确失败camera0!=1。复用原BatchedEvaluator视觉刷新方式，adapter现在先执行3次`og.sim.render()`再读观测，并记录三路RGB的刷新前后SHA。Simulator.render只调用render，不执行step；认证物理源码、快照、阈值、seed和动作预算未改变。修复后backend4项通过，阶段+snapshot82通过/7跳过/6subtests；GPU真验证仍以eval004实测为准。
+
+旧作业c76ce70ed9fe的pause202已安全落到paused，原抓袋记录SHA `8ee6565f5c1e59a33d19932fe8e46f5b55508110b97b7b4a8b5c93fe28e395dd`、MP4 SHA `9c24e968989bd8ead1a1ea921f7c73d5f358c5d1d37d31167542de0ac8e00902`、trace SHA `ab7382d3dc9a4ae96a7f95b17bf914593a2ce395ff047df4cf38acf254fa55f4`保存。关门单元完成restore/stability，未执行模型控制，unit_stop paused=true/control_tick0；开机未执行。未对这个旧源码绑定计划做执行源码迁移。修复后eval004四阶段冒烟于10:00:53启动，job37f2a230b455，attempt2、seed42，各阶段858/926/480/534步预算；完成首单元后在该新计划中验收真正resume。旧2次工程弃用另记，不扩充24个有效模型单元预算。
+
+10:12接续检查：8765在线；GPU0原作业77823d6fe972保持running，已有6个原生回合；GPU1作业37f2a230b455仍在首个单元恢复中（只有unit_start，尚无restored/模型动作），不能把启动计为冒烟通过。共享8068服务保留，Ada离线不使用。
+
+发现阶段备注GET/POST返回400：前端已用`native:<unit_id>`稳定标识阶段单元，公共`workbench/artifacts/episodes.py`却只枚举完整任务`native_metrics`，导致已结束阶段无可匹配目标。先用临时HTTP回归复现400，再复用管理器已经验证的`stage_records`，映射unit_id、video_ref和source_episode_id；不读取未结束单元、不修改成绩或UI。回归覆盖备注保存、终态记录排序变化后身份与录像仍一致。此修复尚待8765安全重载及真实旧作业备注验证。
+
+本轮实际回归：广回归`tests/test_b1k2026*.py`、shared_controls及task_stage_api共218 passed、7 skipped、6 subtests passed（72.37秒，一项torch弃用warning）；新增备注后shared_controls与episode_notes共22 passed（3.44秒）。复用当前真实worker1551148的PYTHONPATH/LD_LIBRARY_PATH运行sim Python阶段unittest，88项全部通过（0.249秒）；没有安装或更换依赖。Node阶段选择器通过、adapters 27/27通过。
