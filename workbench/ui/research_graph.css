@@ -1,0 +1,39 @@
+/* Research graph: compact horizontal nodes, prototype V2 palette. */
+.shell.rg-hide-left{grid-template-columns:0 minmax(0,1fr) 320px}
+.shell.rg-hide-right{grid-template-columns:235px minmax(0,1fr) 0}
+.shell.rg-hide-left.rg-hide-right{grid-template-columns:0 minmax(0,1fr) 0}
+.shell.rg-hide-left>.sidebar,.shell.rg-hide-right>.inspector{display:none}
+.shell.rg-hide-left>.center{grid-column:2}.shell.rg-hide-right>.center{grid-column:2}
+.center.rg-center{display:flex;flex-direction:column;min-height:calc(100vh - 100px)}
+.center.rg-center .center-head{display:none}
+.center.rg-center #content{padding:0;display:flex;flex:1;flex-direction:column;min-height:0}
+.rg{display:flex;flex-direction:column;flex:1;min-width:0;font-size:12px}
+.rg-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-height:48px;padding:7px 10px;border-bottom:1px solid #e2e8f0}
+.rg-toolbar button,.rg-zoom button,.rg-menu button{font:inherit;border:1px solid #e2e8f0;border-radius:5px;background:white;color:#526781;padding:5px 8px;white-space:nowrap;cursor:pointer}
+.rg-toolbar button:hover,.rg-zoom button:hover,.rg-menu button:hover{background:#edf2f9}
+.rg-seg{display:flex;gap:2px;padding:3px;border:1px solid #e8edf3;background:#f0f3f8;border-radius:7px}
+.rg-seg button{border:0;background:transparent;color:#718198}
+.rg-seg button[aria-pressed=true]{background:white;color:#3e6699;box-shadow:0 1px 3px #253e6515}
+.rg-toolbar .rg-spacer{flex:1}.rg-toolbar .rg-quiet{border:0;background:transparent}
+.rg-canvas{position:relative;flex:1;min-height:500px;height:calc(100vh - 165px);overflow:hidden;background-color:#fcfdff;background-image:radial-gradient(#dce4ef .8px,transparent .8px);background-size:18px 18px;touch-action:none}
+.rg-canvas svg{display:block;width:100%;height:100%;user-select:none;touch-action:none}
+.rg-hint{position:absolute;top:12px;left:14px;font-size:11px;color:#8796a9;pointer-events:none}
+.rg-zoom{position:absolute;bottom:16px;left:16px;display:flex;align-items:center;gap:3px;background:white;border:1px solid #e2e8f0;border-radius:7px;padding:3px}
+.rg-zoom button{border:0}.rg-zoom span{min-width:45px;text-align:center;color:#708098}
+.rg-legend{position:absolute;bottom:18px;right:12px;font-size:10px;color:#8390a2;background:#fcfdffed;padding:4px}
+.rg-node,.rg-toggle{cursor:pointer;outline:none}.rg-node:focus-visible .rg-box,.rg-node:hover .rg-box{stroke-width:2}
+.rg-node .rg-box,.rg-toggle circle,.rg-wire{vector-effect:non-scaling-stroke}
+.rg-menu{position:fixed;z-index:1000;background:white;border:1px solid #dce4ee;box-shadow:0 8px 25px #25426822;padding:5px;border-radius:7px;min-width:155px}
+.rg-menu[hidden]{display:none}.rg-menu button{display:block;width:100%;text-align:left;border:0}
+.rg-editor{border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px;display:grid;gap:7px}
+.rg-editor label{font-size:11px;color:#7c8ca0}.rg-editor input,.rg-editor textarea,.rg-editor select{width:100%;border:1px solid #dfe6ef;border-radius:5px;padding:7px;background:#fbfcfe;color:#334155;font:inherit}
+.rg-editor textarea{resize:vertical;min-height:60px}.rg-editor button{font:inherit;color:#4d6e98;background:white;border:1px solid #dce6f1;border-radius:5px;padding:7px;cursor:pointer}
+.rg-colors{display:flex;gap:8px;align-items:center}.rg-colors button{width:23px;height:23px;padding:0;border-radius:50%;line-height:1}
+.rg-colors button[aria-pressed=true]{outline:2px solid #8199b7;outline-offset:2px}
+.rg-save{font-size:11px;color:#8796a9}.rg-save.error{color:#a65f5f}.rg-conclusion{color:#738095}
+.rg-editor :disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:1250px){.shell.rg-hide-left{grid-template-columns:0 minmax(0,1fr) 280px}.shell.rg-hide-right{grid-template-columns:205px minmax(0,1fr) 0}.rg-legend{display:none}}
+@media(max-width:960px){.shell.rg-hide-left,.shell.rg-hide-right,.shell.rg-hide-left.rg-hide-right{grid-template-columns:0 minmax(0,1fr)}.shell.rg-hide-right:not(.rg-hide-left){grid-template-columns:200px minmax(0,1fr)}.rg-canvas{min-height:420px;height:60vh}}
+@media(max-width:620px){.center.rg-center{min-height:0}.rg-canvas{min-height:360px;height:58vh}.rg-toolbar{gap:3px}.rg-toolbar button{padding:5px}.rg-hint{font-size:10px}}
+
+.rg-node[data-rg-kind=family] .rg-box{stroke-dasharray:3 2}.rg-canvas{min-width:0}.rg-canvas svg{overflow:hidden}.rg-editor label{display:grid;gap:4px}.rg-editor .rg-colors{flex-wrap:wrap}
