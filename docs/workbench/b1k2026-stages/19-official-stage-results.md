@@ -1,31 +1,68 @@
 # 19 官方八阶段本地验收实测
 
-状态：PARTIAL / 补充闭环RUNNING。2026-12-01，接续18号任务书和用户补充验收。原v008完整八阶段快照、双次恢复测量和原动作认证已完成，4/8通过并发布到8765；首观测刷新及摘要已修复，v013四阶段冒烟完成，两组初评运行中。两条旧超时记录保留、从验收分母排除。连续三阶段受认证集合不足阻塞。正式训练0步，不重复16号下载/visual，不使用15号旧状态迁移，不修改旧冻结快照。其他会话改动保留。
+状态：**PARTIAL / 四阶段独立闭环已完成**。2026-12-01 13:20，计划v013。四阶段各1轮冒烟及5轮初评全部结束，共24有效、0无效、0成功；全部为模型stage_timeout，不是基础设施运行失败。两条首观测失配的旧尝试排除。4/8认证不变，中步严格恢复、768px完整表单及连续三阶段仍未通过或阻塞，不能宣布全部验收通过。正式训练0步，不重复16号下载/visual、不使用15号旧迁移、不修改旧冻结快照；其他会话改动保留。
 
-## 当前验收总表（12:25，初评尚未完成）
+## 当前验收总表（13:20，闭环终态）
 
 本表是当前状态，下方带时间的段落和旧表均是历史记录；旧表的“未提交”“未执行”不覆盖本表。
 
 | 验收项 | 当前结果 |
 | --- | --- |
 | 四阶段冒烟 | eval004 / `37f2a230b455` complete、退出0；4有效、0无效，各阶段0/1，均模型stage_timeout |
-| 开门、抓袋各五轮 | eval005 / `2d6edd39bc03` running，6/10封存；两阶段seed42–44均有效失败 |
-| 关门、开机各五轮 | eval006 / `da7c36740382` running，6/10封存；两阶段seed42–44均有效失败 |
-| 已封存初评的证据核验 | 12/12通过身份、restore两门禁、一次policy reset、三相机摘要、逐值预测/实际动作一致、完整MP4帧数及30fps时长核对；0基础设施无效 |
-| 8765初评结果与录像 | 真实Firefox逐项选择上述5单元，currentSrc正确、readyState4、672×448，全部实际播放超过0.17秒，0写请求 |
+| 开门、抓袋各五轮 | eval005 / `2d6edd39bc03` **complete、退出0、10/10**；两阶段seed42–46各0/5 |
+| 关门、开机各五轮 | eval006 / `da7c36740382` **complete、退出0、10/10**；两阶段seed42–46各0/5 |
+| 初评证据核验 | 20/20通过身份、restore两门禁、一次policy reset、三相机摘要、逐值预测/实际动作一致、完整MP4帧数及30fps时长；0基础设施无效。冒烟另4项，保留其原空RGB摘要缺口 |
+| 8765初评结果与录像 | 真实Firefox逐项选择并实际播放全部20单元，currentSrc正确、readyState4、672×448；最短推进0.166079秒，无播放错误、0写请求。24份MP4全程解码通过 |
 | 暂停恢复 | 已完成单元记录及录像SHA不变，原作业仅补剩余单元；未完成单元从认证快照和新策略状态重跑。**不支持中步物理/动作队列/ensemble历史严格续接** |
 | 四个未认证阶段 | 定向诊断job `20261201-104720-55181692` complete；原门禁不变，派生状态仍未认证、不发布 |
 | 连续三个阶段 | 认证集合不足，未执行；不跳过中间阶段、不用snapshot重载替代状态传递 |
 | 自动回归 | 2026及共用相关pytest220通过/7跳过/6subtests；native阶段89通过；Node selector及adapters27通过；阶段和共用浏览器通过 |
 | 完整推理表单浏览器 | **未通过**：768px表单宽172px低于200px原验收线；后续未到达的检查未验收。UI未修改，失败截图保留 |
 
-两初评组继续原预算，不把运行中单元计入分母。全部为8180单场景独立阶段诊断，不能解释为跨实例泛化。当前baseline固定train005/step6000，SHA `7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b`；共享服务8068/PID3433784/start_ticks1442557038。11:48原API再次核验ready及相同checkpoint；8765和A100可达，Ada离线。未停止归属不明或有依赖的服务。
+全部为8180单场景独立阶段诊断，不能解释为跨实例泛化。baseline固定train005/step6000，SHA `7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b`；共享服务8068/PID3433784/start_ticks1442557038，temporal_ensemble、RTC off、inference_steps4、valid_action_steps16、23维模型动作及原task语言不变。13:19原API再次核验ready及相同checkpoint；8765和A100可达，Ada离线。该服务为复用的既有共享服务，本轮未创建、归属非本轮，不擅自停止。没有修改其他会话或训练作业。
+
+## 最终模型成绩、初态与录像
+
+各阶段冒烟单独统计0/1，Wilson 95%区间[0,79.35%]；初评各0/5，Wilson 95%区间[0,43.45%]。同一场景五个seed只说明本场景五次尝试，不能据此宣称总体成功率为零。模型权重、输入任务语言、推理参数、动作与物理判据保持一致，无官方示教动作替代模型动作。
+
+| 阶段 | 冒烟成功/有效 | 初评成功/有效（seed42–46） | 每轮实际步数 | 初评总步数 | 终止原因及逐步物理证据 |
+| --- | --- | --- | ---: | ---: | --- |
+| 开门 skill_1 | 0/1 | 0/5 | 858、858、858、858、858 | 4290 | stage_timeout；open=true为0步 |
+| 抓袋 skill_3 | 0/1 | 0/5 | 926、926、926、926、926 | 4630 | stage_timeout；held=true为0步，on_bar始终true |
+| 关门 skill_6 | 0/1 | 0/5 | 480、480、480、480、480 | 2400 | stage_timeout；open始终true、inside始终true |
+| 开机 skill_7 | 0/1 | 0/5 | 534、534、534、534、534 | 2670 | stage_timeout；toggled_on=true为0步 |
+
+初评13990步，冒烟2798步，共16788真实模型控制步；逐步预测与实际执行动作逐值相等。初评每阶段五轮完整初始physical_state逐字段相等，均恢复指定快照后各自policy reset，无前一单元末态或动作队列继承。具名28关节位置/速度、物体pose、AG及truth保存在原trace和下方清单，不能将该证据扩展为中步严格续接。
+
+| 阶段 | 机器人初始世界位置(m) | 初态关键条件 |
+| --- | --- | --- |
+| 开门 | [6.14576483, 0.43475586, 0.00532784] | open=false，inside=false，on_bar=true |
+| 抓袋 | [6.91799068, 0.17316075, 0.00530709] | open=true，held=false，on_bar=true |
+| 关门 | [6.40772009, 0.43727675, 0.00533272] | open=true，inside=true，held=false |
+| 开机 | [6.30564547, 0.34775087, 0.00533946] | open=false，inside=true，toggled_on=false |
+
+[24单元完整证据清单](workflow/stage18-closed-loop-evidence.json) 保存每个unit/seed、初始机器人pose及28关节、物体/AG、恢复回执、物理truth计数、trace/MP4路径和SHA、视频metadata/URL及20段真实播放回执。清单SHA `03d5d66c0ac5354a9d571fae2881d285cb80a68dce1b41325b3a0ea6e3a3fcdb`。原日志在各eval目录的evaluator.log及progress/*.jsonl；工作台启动日志在`/nvme3/tmp/memory_vla/web_launch/2d6edd39bc03.log`、`da7c36740382.log`，冒烟续跑日志`37f2a230b455-resume1.log`。不提交大视频或更改原始成绩。
+
+| 阶段 | 冒烟录像 | 初评录像（seed42–46） |
+| --- | --- | --- |
+| 开门 | [seed42](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval004&path=videos%2Fep8180-f780-f1209-r001-a02.mp4) | [42](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f780-f1209-r001-a01.mp4)、[43](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f780-f1209-r002-a01.mp4)、[44](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f780-f1209-r003-a01.mp4)、[45](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f780-f1209-r004-a01.mp4)、[46](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f780-f1209-r005-a01.mp4) |
+| 抓袋 | [seed42](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval004&path=videos%2Fep8180-f1377-f1840-r001-a02.mp4) | [42](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f1377-f1840-r001-a01.mp4)、[43](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f1377-f1840-r002-a01.mp4)、[44](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f1377-f1840-r003-a01.mp4)、[45](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f1377-f1840-r004-a01.mp4)、[46](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8180-f1377-f1840-r005-a01.mp4) |
+| 关门 | [seed42](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval004&path=videos%2Fep8180-f2640-f2880-r001-a02.mp4) | [42](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f2640-f2880-r001-a01.mp4)、[43](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f2640-f2880-r002-a01.mp4)、[44](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f2640-f2880-r003-a01.mp4)、[45](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f2640-f2880-r004-a01.mp4)、[46](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f2640-f2880-r005-a01.mp4) |
+| 开机 | [seed42](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval004&path=videos%2Fep8180-f3033-f3300-r001-a02.mp4) | [42](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f3033-f3300-r001-a01.mp4)、[43](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f3033-f3300-r002-a01.mp4)、[44](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f3033-f3300-r003-a01.mp4)、[45](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f3033-f3300-r004-a01.mp4)、[46](http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain005%2Fstep006000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8180-f3033-f3300-r005-a01.mp4) |
+
+冒烟暂停/恢复前后，首开门record canonical SHA仍为`0093035c49fbc4d57895ca4ed16bea4294f4466b56f5af4f783d86b1246b0330`，MP4仍为`f71882b13d2df6bfcf961dfcd20105668a2a7ae7a5cd94af2e336ecb23681378`。最后三单元从剩余计划恢复，未重复已封存单元；真实并发两组各独立trace/恢复/策略reset，结合既有2/4连接CPU隔离集成3项通过，未见跨作业状态污染。
+
+两个初评分别11:03:40–13:17左右、11:18:06–13:08左右，完整恢复耗时418.91–518.84秒/单元；实际模型控制合计约4427秒，控制期间约3.16步/秒，其余时间主要是场景加载/恢复和门禁。按两组并发的11:03至13:17墙钟估算约9有效单元/小时。遵守原逐GPU互斥，每卡一个阶段环境，未绕过锁凑双环境。未采集每进程显存连续高水位或P95服务延迟，不能声称已完成GPU利用目标验收。13:19两阶段worker结束后，两卡剩余15361/29058MiB占用来自保留的其他进程，不能算本轮用量；8765 active。
+
+四阶段seed46首末三相机图已查看并保存为`outputs/benchmarks/stage18-final-{open,grasp,close,on}.png`。画面中开门末态门仍关、抓袋末态袋仍在台面、关门末态门仍开，与物理truth一致；开机判据以toggled_on为准，不凭颜色代替状态。四图SHA依次`a480d6dd395fc0fb0184882cd37630eb151060425fc82f7fe0a0cdd032a3bcd2`、`8b46a91e982e49b0421d7778092bae183c4c57bedafd5e2fc4e9781898c6d8af`、`cebdba7fc5a76c2badbe910b6040c9d9de35818ad822a5dfc1a864ba02459321`、`4de6c1490c030c5a4e807b5b99390438081a3ab7396b7b055460ed85065c1364`。
+
+未完成项保持明确：768px完整推理表单回归失败；中步严格物理/动作队列/推理历史续接未支持；四项未认证、无连续三阶段，所以连续阶段闭环未执行。四个未认证原因的实测表见下方11:17记录，不放宽阈值、不重复认证或发布。整体为PARTIAL，已完成的是原预算的独立阶段模型闭环及证据归档。
 
 11:50初评媒体验收实际播放时间：eval005开门seed42 0.172215秒、抓袋seed42 0.174847秒、开门seed43 0.171953秒；eval006关门seed42 0.178073秒、开机seed42 0.173781秒，全部无播放错误。对应时长28.6/30.866992/28.6/16/17.8秒，动作步858/926/858/480/534。汇总核验读取终态job.policy_identity.external_process作为服务进程身份；runner终态不保留server_pid是既有记录格式，不是服务进程变化。
 
 控制端server-4090 / 8765，仿真GPU0 UUID GPU-49fbbb98-a702-2adb-f148-a55b95f77252，49140MiB。启动preview free47462MiB，required16000MiB。外部VR进程1493945、A100其他进程保留。本轮开始时8765仍为旧HTTP源码；按手册使用同一BenchmarkManager.prepare/start，原worker及持久作业目录，可由8765查询。
 
-## 已完成回归
+## 历史执行与回归记录
 
 11:33初评检查点（尚未完成）：3/20有效、0无效、0成功。eval005开门858/抓袋926，eval006关门480，均stage_timeout；三单元预测/实际动作逐值相同、restore门禁通过、三相机摘要非空。抓袋held全程false，关门open全程true。抓袋MP4 SHA `096680fb6261e94503c9c73268af14fb365c1bfea381d260222d802d7020c1fb`、trace SHA `bc3d5429bfb6b0f598412839556ab45d0adb5accf3308aadfcffa77540b22dc8`；关门MP4 SHA `fd341f0efd98ae532df97d7d5a44aebad46e886966d7024a13a4b069035995dc`、trace SHA `91885c9969cfaf418595717b524f8494b22166147e2c8ce67dc249caeee519d3`。11:27真实启动页读到两初评job均关联原checkpoint SHA和8068/PID3433784；通过生产阶段控件收集“仅开门”请求，ID/registry/hash/端点完全匹配、0写请求。一次脚本保留旧DOM节点导致未取消其他阶段而被门禁正确拒绝；重新读取每次渲染后的控件后通过，未修改生产UI或发送start。
 
@@ -223,7 +260,7 @@
 
 此前浏览器探针的失败日志也保留：初始就绪条件返回组件对象、经JSON序列化为{}被Python当作未就绪；随后过早选择尚未加载的服务、以及误以为清空后选择相邻阶段会自动从independent改回continuous，分别导致探针断言失败。最终按真实加载状态和显式执行方式核验通过；未为测试修改生产UI。逐步恢复、结果页真实诊断视频及暂停续跑仍须实际模型作业支持。
 
-## 剩余验收
+## 03:19历史验收状态（当前结果见顶部）
 
 | 关卡 | 实际状态 | 尚缺证据 |
 | --- | --- | --- |
@@ -237,7 +274,7 @@
 
 原生run.log、worker.log、物理报告、完整scene JSON、33张原始边界PNG及认证bundle保留在实际作业目录。没有为尚未启动的真实闭环编造视频、暂停/恢复记录或成功率；16号开门smoke不替代本轮GR00T模型评估。本轮适用范围仅8180单示教单环境诊断，不宣布20场景泛化或官方public-test完成。
 
-## 18号补充：四阶段真实GR00T闭环（v012，运行中）
+## 18号补充：四阶段真实GR00T闭环（v012历史执行记录）
 
 最新修正（10:00）：首批两条raw记录虽标valid=true且正常退出，但存在首观测视觉/物理失配，验收审计排除，不作为模型成功率的有效分母。修复后作业37f2a230b455正在运行，尚无可报告的修复后成绩。以下v010首批日志保留作为问题证据。
 
