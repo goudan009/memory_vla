@@ -985,6 +985,50 @@
     @media(max-width:780px){#page-results{grid-template-columns:minmax(0,1fr);gap:10px}#page-results>.run-browser{position:static;max-height:340px;grid-column:1;grid-row:1}#page-results .result-detail,#page-results #result-compare-panel[open]{grid-column:1;grid-row:2}#page-results .result-detail>.detail-heading,#page-results #summary,#page-results .media-grid,#page-results .episode-picker,#page-results .details{padding-inline:12px}#page-results .episode-picker{grid-template-columns:minmax(0,1fr)}#page-results .result-review-fold{margin-inline:12px}#page-results .result-toolbar{padding-inline:10px}#page-results #detail-title{font-size:18px}#page-results #summary .metric{padding:9px}#page-results #summary .metric strong{font-size:21px}}
     @media(max-width:520px){#page-results #summary .result-metric-row,#page-results #summary .result-skill-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:390px){#page-results .result-detail>.detail-heading{grid-template-columns:minmax(0,1fr)}#page-results .heading-status{flex-direction:row;align-items:center;justify-content:flex-start}#page-results .result-record{margin-left:min(var(--result-indent,0px),28px);width:calc(100% - min(var(--result-indent,0px),28px))}}
+
+    /* Launch management: direct service controls, visible blockers, consistent compact navigation. */
+    #page-launch .launch-sidebar>.section-head{padding:14px 14px 0}
+    #page-launch .launch-nav{padding:10px 12px 8px}
+    #page-launch #launch-tree{padding:0 10px 14px;max-height:calc(100dvh - 190px)}
+    #page-launch .launch-list-section{padding:10px 5px 5px}
+    #page-launch .launch-list-section-wrap{border-top:1px solid #e7ecf3}
+    #page-launch .launch-list-section-wrap:first-child{border-top:0}
+    #page-launch .launch-version-runs{padding-left:4px}
+    #page-launch .launch-version-group>summary{padding:5px 4px;min-height:28px}
+    #page-launch .launch-record.run-card{border:1px solid #e6ebf2;padding:8px;margin:3px 0}
+    #page-launch .launch-record .run-card-top strong{white-space:normal;overflow-wrap:anywhere}
+    #page-launch .launch-service-leaf{border:1px solid #e0e6ef;border-radius:7px;margin:4px 0 7px;padding:8px;background:#fff;min-width:0}
+    #page-launch .launch-service-leaf.selected{background:#f0f5fc;border-color:#b8cbe5}
+    #page-launch .launch-service-select{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;align-items:start;width:100%;padding:0;border:0;background:transparent;text-align:left;min-height:0}
+    #page-launch .launch-service-select strong{min-width:0;font-size:12px;color:#405b7e;overflow-wrap:anywhere}
+    #page-launch .launch-service-select small{grid-column:1/-1;color:#71839b;font-size:11px}
+    #page-launch .launch-service-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+    #page-launch .launch-service-actions button{font-size:11px;min-height:27px;padding:4px 6px;border-radius:5px;color:#536b89}
+    #page-launch .launch-service-actions .launch-stop-button:not(:disabled),#page-launch [data-launch-action=stop]:not(:disabled){color:#a65e56;border-color:#dfbbb6;background:#fff}
+    #page-launch button:disabled{opacity:.55;cursor:not-allowed}
+    #page-launch .launch-block-reason{font-size:11px;color:#8c6a46;margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere}
+    #page-launch #launch-overview-message:not(:empty){padding:10px 16px;background:#edf3fb;color:#496787;border-bottom:1px solid #dae4f0;line-height:1.5;overflow-wrap:anywhere}
+    #page-launch #launch-overview-message[data-tone=error]:not(:empty){background:#fbf0ef;color:#a34e43}
+    #page-launch #launch-device-status{white-space:normal;line-height:1.6;overflow-wrap:anywhere;padding:10px 16px}
+    #page-launch #launch-health-actions{padding:0 16px 8px;background:#fff9f0}
+    #page-launch #launch-health-actions button{font-size:12px}
+    #page-launch .launch-error-detail{background:#fcf5f3;border:1px solid #ead0cc;border-radius:7px;padding:12px 14px;margin:0 0 14px;color:#8c514a;overflow-wrap:anywhere}
+    #page-launch .launch-error-detail strong{font-size:14px}
+    #page-launch .launch-error-detail p{margin:6px 0;font-size:13px;white-space:pre-wrap}
+    #page-launch .launch-error-detail small{display:block;color:#725f5a;font-size:12px;line-height:1.55}
+    #page-launch .launch-error-detail>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+    #page-launch .launch-error-detail button{font-size:12px}
+    #page-launch .launch-service-info{padding:12px 14px;border:1px solid #e0e6ef;border-radius:7px;margin:0 0 14px}
+    #page-launch .launch-service-info h3{font-size:14px;margin:0 0 10px}
+    #page-launch #launch-start-status[data-severity=error]{padding:10px;background:#fcf4f2;border:1px solid #e9cfca;border-radius:6px;color:#a34e43}
+    #page-launch #launch-start-message{overflow-wrap:anywhere;white-space:pre-wrap}
+    #page-launch #launch-wizard-footer{position:sticky;bottom:0;z-index:2;padding:12px 0;background:#fff;border-top:1px solid #dce4ee}
+    #page-launch #launch-unified-message{white-space:normal;line-height:1.5;overflow-wrap:anywhere}
+    #page-launch .launch-chain{min-width:0}
+    #page-launch .launch-chain-line{flex-wrap:wrap}
+    #page-launch .launch-chain-line>div{flex:1 1 120px}
+    @media(max-width:760px){#page-launch #launch-tree{max-height:340px}#page-launch .launch-detail-body{padding:12px}#page-launch #launch-wizard-footer{position:static}}
+
 </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
 </head>
@@ -1026,9 +1070,9 @@
     <div id="page-launch" role="tabpanel" aria-labelledby="page-tab-launch" hidden>
       <div class="layout launch-workspace">
         <section class="run-browser launch-sidebar" aria-label="推理评估导航">
-          <div class="section-head"><h2>推理评估记录</h2><span id="launch-tree-count" class="subtle"></span></div>
+          <div class="section-head"><h2>推理评估</h2><span id="launch-tree-count" class="subtle"></span></div>
           <div class="launch-nav"><button type="button" id="launch-new-tab" aria-pressed="false">＋ 新建推理评估</button><div class="launch-secondary-nav"><button type="button" id="launch-overview-tab" aria-pressed="true">运行记录</button><button type="button" id="launch-inference-tab" aria-pressed="false">独立推理</button></div></div>
-          <div id="launch-tree" aria-label="当前服务与评估，以及按版本、训练、权重和任务归档的评估历史"></div>
+          <div id="launch-tree" aria-label="推理服务、当前评估、启动异常和历史评估"></div>
         </section>
         <div class="launch-content">
           <section id="inference-status-bar" class="inference-status-bar" hidden aria-label="当前推理状态">
@@ -1036,7 +1080,7 @@
             <div class="inline-actions"><button type="button" id="inference-status-open">状态与日志</button><button type="button" id="inference-status-evaluate" hidden>配置评估</button></div>
           </section>
           <section id="launch-overview">
-            <div id="launch-device-status" class="inline-notice" role="status"></div>
+            <div id="launch-device-status" class="inline-notice" role="status"></div><div id="launch-health-actions" hidden><button type="button" id="launch-health-refresh">重新检查状态</button></div><div id="launch-overview-message" role="status" aria-live="polite" class="launch-operation-message"></div>
             <div id="launch-unified-detail" aria-label="推理评估详情"><p class="empty">选择左侧记录。</p></div>
             <div id="launch-legacy-overview" hidden>
             <div id="launch-overview-counts" class="workbench-counts"></div>
@@ -1050,7 +1094,7 @@
                 <details id="launch-history" class="compact-fold"><summary>历史评估 <small id="launch-history-count"></small></summary><div id="launch-jobs" class="launch-jobs-list"></div></details>
               </div>
             </div>
-            </div><div id="launch-overview-message" role="status" class="subtle"></div>
+            </div>
           </section>
         <div class="start-config" id="launch-create" hidden>
           <div id="launch-wizard-header" hidden><div class="launch-wizard-heading"><h2>新建推理评估</h2><p>选择模型与资源，配置评估回合；提交后可在运行记录中查看进度。</p></div></div>
@@ -1243,7 +1287,7 @@
   <ol id="inference-status-steps" aria-label="推理启动流程"></ol>
   <p id="inference-status-detail"></p>
   <details open><summary>设备日志 · 自动更新</summary><pre id="inference-status-log" class="log">尚未创建推理进程。</pre></details>
-  <div class="inline-actions"><span class="subtle">关闭窗口不会停止服务，可从“状态与日志”重新打开。</span><button type="button" id="inference-status-refresh">刷新状态</button><button type="button" id="inference-status-next" hidden>使用此服务配置评估</button></div>
+  <div class="inline-actions"><span class="subtle">关闭窗口不会停止服务。</span><button type="button" id="inference-status-refresh">刷新状态</button><button type="button" id="inference-status-stop" hidden>关闭推理服务</button><span id="inference-status-stop-reason" class="subtle"></span><span id="inference-status-operation" role="status" class="subtle"></span><button type="button" id="inference-status-next" hidden>使用此服务配置评估</button></div>
 </dialog>
 <link rel="stylesheet" href="/workbench_embed.css?ui=6">
 <link rel="stylesheet" href="/workbench_theme.css?ui=1">
@@ -1424,6 +1468,8 @@
   }
   $('launch-overview-tab').onclick=()=>{selectLaunchView('overview');void refreshLaunchJobs();void refreshAllInference();};
   $('launch-new-tab').onclick=()=>{
+    if(pipelineBusy){launchMessage('提交正在进行，请先查看启动状态');return;}
+    if(unifiedStatus.phase==='unknown'){selectLaunchView('new');void checkPipelineCapability(true);return;}
     launchWizardStep=0;launchWizardMode=managedPolicies().some(j=>j.state==='ready'&&!j.task40_diagnostics)?'reuse':'new';
     $('launch-kind').value='new';$('launch-unified-message').textContent='';pipelineDraft=null;unifiedStatus={phase:'idle',message:''};
     if(launchWizardMode==='new'){clearUnifiedPolicy();$('inference-task40').checked=false;$('inference-panel').open=true;void loadInferenceOptions();}
@@ -1482,7 +1528,7 @@
     const waitReason=unifiedWaitReason();
     $('launch-unified-submit').disabled=Boolean(waitReason);
     $('launch-unified-submit').title=waitReason;
-    $('launch-unified-message').textContent=waitReason||'提交前自动检查配置与资源';
+    $('launch-unified-message').textContent=unifiedStatus.phase==='failed'||unifiedStatus.phase==='unknown'||unifiedStatus.phase==='unavailable'?unifiedStatus.message:waitReason||'提交前自动检查配置与资源';
     $('launch-unified-submit').textContent=pipelineBusy?'正在提交…':'启动推理评估';
   }
   function unifiedWaitReason(){
@@ -1510,19 +1556,21 @@
     }
     let value;
     try{value=await response.json();}catch{throw Error('统一启动接口响应格式错误（HTTP '+response.status+'）');}
-    if(!response.ok)throw Error(value.error||'统一启动接口请求失败（HTTP '+response.status+'）');
+    if(!value||typeof value!=='object'||Array.isArray(value))throw Error('统一启动接口返回空或无效记录（HTTP '+response.status+'）');
+    if(!response.ok||value.error)throw Error(value.error||'统一启动接口请求失败（HTTP '+response.status+'）');
     return value;
   }
   function renderUnifiedStartStatus(){
     const current=window.benchmarkWorkbench?.current()||'b1k';
     const capability=pipelineCapability?.benchmark===current?pipelineCapability:null;
-    const phase=unifiedStatus.phase==='idle'?(unifiedWaitReason()?'loading':capability?.available?'ready':capability?'unavailable':'checking'):unifiedStatus.phase;
+    const phase=unifiedStatus.phase==='idle'?(capability?.available===false?'unavailable':unifiedWaitReason()?'loading':capability?.available?'ready':'checking'):unifiedStatus.phase;
     const labels={ready:'待启动',loading:'读取资源',checking:'检查接口',unavailable:'接口不可用',submitting:'正在提交',failed:'未提交',unknown:'提交待确认',accepted:'已接收'};
-    const fallback=phase==='loading'?unifiedWaitReason():phase==='ready'?'配置完成后即可启动。':phase==='checking'?'正在确认后端接口…':capability?.message||'';
+    const fallback=phase==='loading'?unifiedWaitReason():phase==='ready'?'接口正常；配置完成后可提交，提交后仍需等待实际启动。':phase==='checking'?'正在确认后端接口…':capability?.message||'';
     $('launch-start-status').dataset.phase=phase;
     $('launch-start-phase').textContent=labels[phase]||phase;
     $('launch-start-message').textContent=unifiedStatus.message||fallback;
     $('launch-api-recheck').hidden=!['unavailable','unknown'].includes(phase);
+    $('launch-start-status').dataset.severity=['failed','unknown','unavailable'].includes(phase)?'error':'normal';
   }
   async function checkPipelineCapability(force=false){
     const benchmark=window.benchmarkWorkbench?.current()||'b1k';
@@ -1585,7 +1633,7 @@
     return {id:pipelineDraft.id,...payload};
   }
   async function submitUnifiedEvaluation(){
-    if(pipelineBusy||!wizardEnabled())return;
+    if(pipelineBusy||!wizardEnabled()||unifiedStatus.phase==='unknown')return;
     pipelineBusy=true;let sent=false;let request=null;
     unifiedStatus={phase:'checking',message:'检查后端启动接口…'};updateLaunchWizard();
     try{
@@ -1732,6 +1780,7 @@
     const log=$('inference-status-log'),text=job?.log_tail||activity?.error||(job?'等待该设备输出日志…':'尚未创建推理进程；设备返回后将在此显示日志。');
     if(log.textContent!==text){const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<40;log.textContent=text;if(atEnd)log.scrollTop=log.scrollHeight;}
     for(const id of ['inference-status-evaluate','inference-status-next'])$(id).hidden=phase!=='ready';
+    const stop=$('inference-status-stop');stop.hidden=!job||!inferenceActiveStates.has(job.state);const why=job?serviceStopReason(job):'';stop.disabled=!!why;stop.title=why;$('inference-status-stop-reason').textContent=!stop.hidden?why:'';
     if(activity?.job&&job&&activity.notifiedState!==phase&&['ready','failed','stopped'].includes(phase)){
       activity.notifiedState=phase;
       $('inference-message').textContent=labels[phase]+(phase==='ready'?'，可继续配置评估。':'，请查看状态窗口中的日志。');
@@ -1744,6 +1793,7 @@
   }
   $('inference-status-open').onclick=()=>showInferenceStatus();
   $('inference-status-close').onclick=()=>$('inference-status-dialog').close();
+  $('inference-status-stop').onclick=async()=>{const j=inferenceStatusJob();if(j){await stopExactService(j);renderInferenceStatus();}};
   $('inference-status-refresh').onclick=async()=>{
     $('inference-status-refresh').disabled=true;
     try{await refreshAllInference();renderInferenceStatus();}finally{$('inference-status-refresh').disabled=false;}
@@ -1826,14 +1876,21 @@
       kind==='restore'?'启动检查点恢复':collect?'启动轨迹采集':forward?'启动冻结前向':kind==='resume'?'开始本次评估':'启动评估';
   }
   const inferenceReads=new Map();
+  async function launchResponse(response,label){
+    const type=response.headers.get('content-type')||'';
+    if(!/\bjson\b/i.test(type))throw Error(label+' 返回非 JSON（HTTP '+response.status+'），请检查工作台后端或代理路由');
+    let data;try{data=await response.json();}catch{throw Error(label+' 返回无效 JSON（HTTP '+response.status+'）');}
+    if(!data||typeof data!=='object'||Array.isArray(data))throw Error(label+' 返回空或无效记录（HTTP '+response.status+'）');
+    if(!response.ok||data.error)throw Error(typeof data.error==='string'?data.error:label+' 请求失败（HTTP '+response.status+'）');
+    return data;
+  }
   async function inferenceAPI(path,payload,device=$('inference-device').value||'a100') {
     const benchmark=window.benchmarkWorkbench?.current()==='b1k2026'?'b1k2026':'b1k';
     const url='/api/inference/'+path+'?'+new URLSearchParams({device,benchmark});
     if(payload===undefined&&path==='jobs'&&inferenceReads.has(url))return inferenceReads.get(url);
     const request=(async()=>{const response=await fetch(url,payload===undefined?{cache:'no-store'}:
       {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,device,benchmark})});
-    const result=await response.json();
-    if(!response.ok) throw Error(result.error||'推理服务请求失败');
+    const result=await launchResponse(response,'推理服务接口 · '+device+' / '+path);
     return result;})();
     if(payload===undefined&&path==='jobs')inferenceReads.set(url,request);
     try{return await request;}finally{if(inferenceReads.get(url)===request)inferenceReads.delete(url);}
@@ -2063,6 +2120,62 @@
       train:train||get('official')||get('group')||'未关联记录',step:step||'权重未登记',task:get('task'),
       label:kind==='service'?'推理 · '+launchDeviceLabel(record._device||record.device)+' GPU '+(record.gpu_index??'—'):get('eval')||String(record.id||record.folder||'未登记评估')};
   }
+  let launchActionMessage='',launchActionTone='',launchServiceBusy=new Set(),launchHealthReady=false,launchStatusAt=0,launchHealthScope=null;
+  const launchStateText=s=>statusLabels[s]||s||'未知';
+  function launchMessage(text,tone='info'){launchActionMessage=String(text||'');launchActionTone=tone;const el=$('launch-overview-message');el.textContent=launchActionMessage;el.dataset.tone=tone;const modal=$('inference-status-operation');if(modal)modal.textContent=launchActionMessage;}
+  function renderLaunchHealth(){
+    const errors=[...Object.entries(launchDeviceErrors).map(([d,e])=>launchDeviceLabel(d)+' 评估：'+(typeof e==='string'?e:JSON.stringify(e))),...Object.entries(allInferenceErrors).map(([d,e])=>launchDeviceLabel(d)+' 推理：'+String(e)),...(pipelineStatusError?['统一启动：'+pipelineStatusError]:[])];
+    $('launch-device-status').textContent=errors.length?'部分状态未确认，暂不允许危险操作。'+errors.join('；'):'';
+    $('launch-health-actions').hidden=!errors.length;
+  }
+  function serviceStopReason(j){
+    if(!j||!inferenceActiveStates.has(j.state))return '服务不在可关闭状态';
+    if(j.state==='stopping'||launchServiceBusy.has(launchServiceKey(j))||inferenceStopping.has(j.pid))return '正在关闭，请等待设备确认';
+    if(!j.start_ticks||!j.pid||!j.port||!j.checkpoint)return '缺少进程身份，不能安全关闭';
+    if(Object.keys(launchDeviceErrors).length||pipelineStatusError)return '评估或启动状态不可查，请先重新检查状态';
+    if(!launchHealthReady||launchHealthScope!==window.benchmarkWorkbench?.current()||Date.now()-launchStatusAt>30000)return '评估状态尚未更新，请重新检查状态';
+    if(allInferenceErrors[j._device||j.device])return '该设备推理状态不可查';
+    const linked=linkedEvaluations(j.host,j.port);
+    return linked.length?'仍有 '+linked.length+' 个关联作业，请先暂停或结束评估':'';
+  }
+  async function stopExactService(j){
+    if(activePage!=='launch')return;
+    const key=launchServiceKey(j),device=j._device||j.device,scope=window.benchmarkWorkbench?.current();
+    const reason=serviceStopReason(j);if(reason){launchMessage(reason,'error');return;}
+    if(!confirm('关闭推理服务？\n'+(j.label||shortModel(j.checkpoint))+'\n'+launchDeviceLabel(device)+' · GPU '+j.gpu_index+' · '+j.host+':'+j.port+'\n只关闭此进程，不删除评估或权重。'))return;
+    launchServiceBusy.add(key);launchMessage('正在核对并关闭 '+launchDeviceLabel(device)+' 端口 '+j.port+'…');renderUnifiedLaunch();
+    try{
+      // The backend also verifies identity and linked jobs. Never stop an unmatched/reused PID.
+      if(!launchOverviewBusy)await refreshLaunchJobs();
+      if(scope!==window.benchmarkWorkbench?.current()||activePage!=='launch'||!launchHealthReady||launchHealthScope!==scope||Date.now()-launchStatusAt>30000)throw Error('评估状态尚未确认，未发送关闭请求');
+      const current=await inferenceAPI('jobs',undefined,device);
+      if(!Array.isArray(current.jobs))throw Error('设备未返回服务列表');
+      const actual=current.jobs.map(q=>({...q,_device:device})).find(q=>launchServiceKey(q)===key);
+      if(!actual)throw Error('服务身份已变化，未发送关闭请求');
+      if(scope!==window.benchmarkWorkbench?.current()||activePage!=='launch'||Object.keys(launchDeviceErrors).length||pipelineStatusError||linkedEvaluations(actual.host,actual.port).length)throw Error('关联评估状态变化，未发送关闭请求');
+      if(!['ready','loading'].includes(actual.state))throw Error('服务状态已变化，未发送关闭请求');
+      const result=await inferenceAPI('stop',{pid:actual.pid,port:Number(actual.port),checkpoint:actual.checkpoint,start_ticks:actual.start_ticks},device);
+      launchMessage(result.state==='stopped'?'服务 '+actual.port+' 已关闭':'已发送关闭请求，等待设备确认端口 '+actual.port+' 退出','info');
+      await refreshAllInference();void refreshServices();
+    }catch(e){launchMessage('关闭失败：'+e.message,'error');}
+    finally{launchServiceBusy.delete(key);renderUnifiedLaunch();}
+  }
+  function launchFailure(j){
+    const direct=j.message||j.error?.message||(typeof j.error==='string'?j.error:'')||j.failure_reason?.message;
+    const lines=String(j.log_tail||j.sim_log_tail||'').trim().split('\n').filter(Boolean);
+    const last=[...lines].reverse().find(l=>/error|exception|traceback|failed|oom|out of memory|错误|失败/i.test(l))||lines.at(-1);
+    return direct||last||'设备未返回具体原因，请检查日志与接口状态';
+  }
+  function launchNextStep(reason,state){
+    const t=String(reason||'');
+    if(state==='interrupted'||/待核对|提交状态|重启|重复启动/.test(t))return '先刷新启动记录并核对推理服务、评估作业；确认未创建前不要重复启动。';
+    if(/同步.*源码|源码.*同步|source.*sync/i.test(t))return '在独立推理配置中执行现有源码同步流程，然后重新校验权重与端口。';
+    if(/out of memory|oom|显存/i.test(t))return '检查设备显存，关闭确认无关联的服务，或更换空闲 GPU 后重新提交。';
+    if(/端口|address already in use|port.*use/i.test(t))return '检查现有推理服务端口，优先复用已就绪服务或选择未占用端口。';
+    if(/非 JSON|HTTP |接口|proxy/i.test(t))return '重新检查接口；若仍失败，检查本地工作台后端和代理路由。';
+    return '展开日志核对具体错误，修正配置后再提交。不要盲目重复启动。';
+  }
+  $('launch-health-refresh').onclick=async()=>{launchMessage('正在重新检查设备、评估与启动记录…');await Promise.all([refreshLaunchJobs(),refreshAllInference()]);renderLaunchHealth();launchMessage(Object.keys(launchDeviceErrors).length||Object.keys(allInferenceErrors).length||pipelineStatusError?'仍有部分接口不可查，请查看上方原因。':'状态已刷新','info');renderUnifiedLaunch();};
   function launchRows(){
     const benchmark=window.benchmarkWorkbench?.current()||'b1k';
     const serviceMap=new Map();
@@ -2082,7 +2195,7 @@
       if(pipe.state==='submitted'&&actual){if(launchSelectedKey==='pipeline:'+pipe.id)launchSelectedKey='eval:'+pipe.evaluation_id;continue;}
       const e=pipe.request?.evaluation||{},i=pipe.request?.inference||{},service=policyAt(e.policy_host,e.policy_port);
       const j={...pipe,device:pipe.request?.device,version:e.version,task_id:e.task,checkpoint:i.checkpoint||e.checkpoint||service?.checkpoint,policy_identity:{checkpoint:i.checkpoint||e.checkpoint||service?.checkpoint,checkpoint_sha256:e.checkpoint_sha256||service?.checkpoint_sha256,training_identity:service?.serve_spec?.training_identity},policy_host:e.policy_host,policy_port:e.policy_port};
-      rows.push({key:'pipeline:'+pipe.id,j,kind:'pipeline',section:pipe.state==='queued'?'queue':['starting','loading','initializing','submitted'].includes(pipe.state)?'active':'history'});
+      rows.push({key:'pipeline:'+pipe.id,j,kind:'pipeline',section:pipe.state==='queued'?'queue':['starting','loading','initializing','submitted'].includes(pipe.state)?'active':['failed','interrupted'].includes(pipe.state)?'issues':'history'});
     }
     return rows.map(row=>({...row,path:row.kind==='pipeline'?{...launchTreePath(row.j,'eval'),label:'推理评估 · '+String(row.j.id).slice(-6)}:launchTreePath(row.j,row.kind)}));
   }
@@ -2100,57 +2213,61 @@
     }
     launchCheckpointRows=[...checkpoints.values()];
     // Keep service metadata for evaluation details, but only evaluations belong in history.
-    const rows=launchTreeRows.filter(r=>r.section!=='history'||r.kind==='eval');
+    const rows=launchTreeRows.filter(r=>r.section!=='history'||r.kind==='eval'||r.kind==='pipeline'||r.kind==='service'&&r.j.state==='failed');
     if(![...launchTreeRows,...launchCheckpointRows].some(r=>r.key===launchSelectedKey)){
       if(!launchSelectedKey||!rows.length)launchSelectedKey=(rows.find(r=>r.section==='active'&&r.kind==='eval')||rows.find(r=>r.section==='active')||rows.find(r=>r.section==='queue')||rows[0])?.key||null;
       // Keep the explicit selection when the device is temporarily unreachable.
       else if(!Object.keys(launchDeviceErrors).length&&!Object.keys(allInferenceErrors).length)launchSelectedKey=(rows.find(r=>r.section==='active'&&r.kind==='eval')||rows[0])?.key||null;
-      const selected=rows.find(r=>r.key===launchSelectedKey);if(selected?.kind==='service')launchSelectedKey=launchCheckpointKey(selected)||selected.key;
+      // Select a concrete service, never hide it behind its checkpoint.
     }
     $('launch-tree-count').textContent=rows.filter(r=>r.kind==='eval').length+' 次评估';
     function rowHTML(r){
       const j=r.j,p=launchRecordProgress(j),active=r.section==='active'&&r.kind==='eval';
       const percent=p.n!=null&&p.total?Math.max(0,Math.min(100,p.n/p.total*100)):null;
-      const subtitle=r.kind==='pipeline'?j.message||'统一启动':r.kind==='service'?([linkedEvaluations(j.host,j.port).length+' 个运行评估',j.state==='ready'?'可用于评估':'端口 '+(j.port??'—')].join(' · ')):[launchDeviceLabel(j.device),p.total!=null?(p.n??'—')+' / '+p.total+' 回合':''].filter(Boolean).join(' · ');
+      const subtitle=r.kind==='pipeline'?([r.path.train,r.path.step,j.message||(['failed','interrupted'].includes(j.state)?launchFailure(j):'正在等待启动状态')].filter(Boolean).join(' · ')):r.kind==='service'?([linkedEvaluations(j.host,j.port).length+' 个运行评估',j.state==='ready'?'可用于评估':'端口 '+(j.port??'—')].join(' · ')):[launchDeviceLabel(j.device),p.total!=null?(p.n??'—')+' / '+p.total+' 回合':''].filter(Boolean).join(' · ');
       return '<button type="button" class="launch-record run-card'+(r.key===launchSelectedKey?' selected':'')+'" data-launch-key="'+esc(r.key)+'" aria-pressed="'+(r.key===launchSelectedKey)+'" title="'+esc([...r.path.nodes.map(n=>n.label),r.path.label].join(' / '))+'"><div class="run-card-top"><strong>'+esc(r.path.label)+'</strong>'+statusBadge(j.state)+'</div><div class="subtle">'+esc(subtitle)+'</div>'+(active&&percent!=null?'<div class="progress-track"><span style="width:'+percent+'%"></span></div>':'')+'</button>';
     }
     function groups(items,level,parents){
       const leaves=[],map=new Map();
       for(const item of items){
-        const node=item.path.nodes[level];if(!node){leaves.push(item);continue;}
+        const node=item.path.nodes.filter(n=>n.kind!=='family'&&n.kind!=='task')[level];if(!node){leaves.push(item);continue;}
         const key=node.kind+':'+node.label;
         if(!map.has(key))map.set(key,{node,children:[]});map.get(key).children.push(item);
       }
-      const records=leaves.filter(r=>r.kind!=='service'||!launchCheckpointKey(r)).sort((a,b)=>a.path.label.localeCompare(b.path.label,undefined,{numeric:true})||a.key.localeCompare(b.key)).map(rowHTML).join('');
+      const records=leaves.sort((a,b)=>a.path.label.localeCompare(b.path.label,undefined,{numeric:true})||a.key.localeCompare(b.key)).map(rowHTML).join('');
       return records+[...map.values()].sort((a,b)=>a.node.label.localeCompare(b.node.label,undefined,{numeric:true})).map(({node,children})=>{
         const key=node.kind+':'+node.label,id=JSON.stringify([...parents,key]);
         const checkpointKey=node.kind==='step'?launchCheckpointKey(children[0]):null;
         const selected=checkpointKey===launchSelectedKey;
-        const open=launchTreeOpen.get(id)??(parents[0]!=='history'||children.some(r=>r.key===launchSelectedKey||launchCheckpointKey(r)===launchSelectedKey));
+        const open=launchTreeOpen.get(id)??children.some(r=>r.key===launchSelectedKey||launchCheckpointKey(r)===launchSelectedKey);
         const count=children.filter(r=>r.kind==='eval').length,live=children.filter(r=>r.kind==='service'&&inferenceActiveStates.has(r.j.state)).length;
         return '<details class="launch-version-group level-'+level+(selected?' selected':'')+'" data-launch-group="'+esc(id)+'" data-directory-kind="'+esc(node.kind)+'"'+(open?' open':'')+'><summary'+(checkpointKey?' data-open-checkpoint="'+esc(checkpointKey)+'"':'')+'><span title="'+esc(node.label)+'">'+esc(node.label)+'</span><small>'+count+' 评估'+(node.kind==='step'&&live?' · '+live+' 服务':'')+'</small></summary><div class="launch-version-runs">'+groups(children,level+1,[...parents,key])+'</div></details>';
       }).join('');
     }
-    const html=[['active','正在运行'],['queue','排队中'],['history','评估历史']].map(([key,title])=>{
-      const items=rows.filter(r=>r.section===key);
-      const evaluations=items.filter(r=>r.kind==='eval').length,services=items.filter(r=>r.kind==='service').length,pending=items.filter(r=>r.kind==='pipeline').length;
-      const count=[evaluations+' 评估',...(services?[services+' 服务']:[]),...(pending?[pending+' 启动中']:[])].join(' · ');
-      return '<section class="launch-list-section-wrap" data-launch-section="'+key+'"><div class="launch-list-section">'+title+'<small>'+count+'</small></div>'+(items.length?groups(items,0,[key]):'<div class="launch-list-empty">暂无记录</div>')+'</section>';
-    }).join('');
+    const liveServices=rows.filter(r=>r.kind==='service'&&r.section==='active'),issues=rows.filter(r=>r.section==='issues'||r.kind==='service'&&r.j.state==='failed'||r.kind==='pipeline'&&r.section==='history'),active=rows.filter(r=>r.section==='active'&&r.kind!=='service'),queued=rows.filter(r=>r.section==='queue'),history=rows.filter(r=>r.section==='history'&&r.kind==='eval');
+    function serviceRow(r){
+      const j=r.j,why=serviceStopReason(j),label=[r.path.train,r.path.step].filter(Boolean).join(' / ');
+      return '<article class="launch-service-leaf'+(r.key===launchSelectedKey?' selected':'')+'"><button type="button" class="launch-service-select" data-launch-key="'+esc(r.key)+'" aria-pressed="'+(r.key===launchSelectedKey)+'"><strong>'+esc(label)+'</strong>'+statusBadge(j.state)+'<small>'+esc(launchDeviceLabel(j._device||j.device)+' · GPU '+j.gpu_index+' · 端口 '+j.port)+'</small></button><div class="launch-service-actions"><button type="button" data-direct-service-log="'+esc(r.key)+'">详情 / 日志</button>'+(j.state==='ready'?'<button type="button" data-direct-use="'+esc(r.key)+'">用于评估</button>':'')+'<button type="button" class="launch-stop-button" data-direct-stop="'+esc(r.key)+'" '+(why?'disabled':'')+' title="'+esc(why)+'">关闭服务</button></div>'+(why?'<p class="launch-block-reason">'+esc(why)+'</p>':'')+'</article>';
+    }
+    const sections=[['services','推理服务',liveServices,liveServices.map(serviceRow).join('')],['active','正在执行',active,active.map(rowHTML).join('')],['queue','等待启动',queued,queued.map(rowHTML).join('')],['issues','启动异常 / 待核对',issues,issues.map(rowHTML).join('')],['history','评估历史',history,groups(history,0,['history'])]];
+    const html=sections.map(([key,title,items,body])=>'<section class="launch-list-section-wrap" data-launch-section="'+key+'"><div class="launch-list-section">'+title+'<small>'+items.length+' 条</small></div>'+(items.length?body:'<div class="launch-list-empty">暂无记录</div>')+'</section>').join('');
     if(target._rendered!==html){target.innerHTML=html;target._rendered=html;target.scrollTop=scroll;}
     target.querySelectorAll('[data-launch-key]').forEach(b=>b.onclick=()=>{launchSelectedKey=b.dataset.launchKey;launchDetailTab='overview';selectLaunchView('overview');renderUnifiedLaunch();});
     target.querySelectorAll('[data-open-checkpoint]').forEach(b=>b.onclick=()=>{launchSelectedKey=b.dataset.openCheckpoint;launchDetailTab='overview';target.querySelectorAll('.launch-version-group.selected,.launch-record.selected').forEach(d=>d.classList.remove('selected'));b.parentElement.classList.add('selected');selectLaunchView('overview');renderUnifiedLaunchDetail();});
+    target.querySelectorAll('[data-direct-stop]').forEach(b=>b.onclick=()=>{const r=launchTreeRows.find(x=>x.key===b.dataset.directStop);if(r)void stopExactService(r.j);});
+    target.querySelectorAll('[data-direct-service-log]').forEach(b=>b.onclick=()=>{launchSelectedKey=b.dataset.directServiceLog;launchDetailTab='logs';selectLaunchView('overview');renderUnifiedLaunch();});
+    target.querySelectorAll('[data-direct-use]').forEach(b=>b.onclick=()=>{const r=launchTreeRows.find(x=>x.key===b.dataset.directUse);if(r?.j.state==='ready')useInferenceService(r.j.host,Number(r.j.port));});
     if(launchView==='overview')renderUnifiedLaunchDetail();
   }
   function renderPipelineDetail(host,row,services){
     const j=row.j,request=j.request||{},e=request.evaluation||{},i=request.inference||{},service=services.find(r=>r.j.host===e.policy_host&&Number(r.j.port)===Number(e.policy_port)&&(!j.service?.pid||r.j.pid===j.service.pid));
     const state=j.state==='failed'?'未启动评估':j.state==='interrupted'?'待核对':j.state==='submitted'?'评估已提交':j.message||'等待配置检查';
-    const phase=j.state==='submitted'?'已提交':j.state==='failed'||j.state==='interrupted'?'未确认':j.state==='initializing'?'提交中':'等待推理';
-    const steps=[['检查配置',['starting']],['加载推理',['loading']],['提交评估',['initializing']],['启动完成',['submitted']]],failed=['failed','interrupted'].includes(j.state),idx=steps.findIndex(x=>x[1].includes(failed?j.stage||'starting':j.state));
-    const stepHTML='<div class="launch-status-flow" aria-label="启动状态">'+steps.map(([label],n)=>'<div data-phase="'+(idx>n?'done':idx===n?(failed?'failed':'current'):'pending')+'"><span>'+String(n+1)+'</span>'+label+'</div>').join('')+'</div>';
-    const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.family+' / '+row.path.version+' / '+row.path.train+' / '+row.path.step)+'</div><h2>推理评估</h2></div>'+statusBadge(j.state)+'</div><div class="launch-detail-body">'+stepHTML+'<section class="launch-chain"><div class="launch-chain-module"><h3>推理服务</h3><div class="launch-chain-line"><div><strong>'+esc(service?launchDeviceLabel(service.j._device)+' · GPU '+service.j.gpu_index:request.inference?launchDeviceLabel(request.inference_device)+' · GPU '+i.gpu_index:'复用已有服务')+'</strong><small>'+esc(e.policy_host+':'+e.policy_port)+'</small></div>'+(service?statusBadge(service.j.state):'')+'</div>'+(service?'<button type="button" data-pipeline-service="'+esc(service.key)+'">服务详情</button>':'')+'</div><div class="launch-chain-arrow">→</div><div class="launch-chain-module"><h3>评估作业</h3><strong>'+esc(phase)+'</strong><p class="subtle">'+esc(launchDeviceLabel(request.device)+' · '+String(e.task??'任务未记录'))+'</p></div></section><p class="launch-message '+(['failed','interrupted'].includes(j.state)?'error':'')+'">'+esc(state)+'</p>'+(j.message&&state!==j.message?'<p class="subtle">'+esc(j.message)+'</p>':'')+'<details data-pipeline-config><summary>本次提交配置</summary><pre class="log">'+esc(JSON.stringify(request,null,2))+'</pre></details></div>';
-    if(host._key!==row.key||host._rendered!==html){const open=host._key===row.key&&host.querySelector('[data-pipeline-config]')?.open;host.innerHTML=html;host._key=row.key;host._rendered=html;if(open)host.querySelector('[data-pipeline-config]').open=true;}
-    const b=host.querySelector('[data-pipeline-service]');if(b)b.onclick=()=>{launchSelectedKey=b.dataset.pipelineService;renderUnifiedLaunch();};
+    const phase=j.state==='submitted'?'已提交':j.state==='failed'?'未启动':j.state==='interrupted'?'待核对':j.state==='initializing'?'提交中':'等待推理';
+    const steps=[['检查配置',['queued','starting']],['加载推理',['loading']],['提交评估',['initializing']],['提交完成',['submitted']]],failed=['failed','interrupted'].includes(j.state),idx=steps.findIndex(x=>x[1].includes(failed?j.stage||'starting':j.state));
+    const stepHTML='<div class="launch-status-flow" aria-label="启动状态">'+steps.map(([label],n)=>'<div data-phase="'+(j.state==='submitted'?'done':idx>n?'done':idx===n?(failed?'failed':'current'):'pending')+'"><span>'+String(n+1)+'</span>'+label+'</div>').join('')+'</div>';
+    const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.version+' / '+row.path.train+' / '+row.path.step)+'</div><h2>启动记录 · '+esc(String(j.id).slice(-6))+'</h2></div>'+statusBadge(j.state)+'</div><div class="launch-detail-body">'+(failed?'<div class="launch-error-detail"><strong>'+(j.state==='interrupted'?'提交状态待核对':'启动失败')+'</strong><p>'+esc(launchFailure(j))+'</p><small>'+esc(launchNextStep(launchFailure(j),j.state))+'</small><div><button type="button" data-pipeline-refresh>重新核对状态</button>'+(service?'<button type="button" data-pipeline-service="'+esc(service.key)+'">查看关联推理服务</button>':'')+'</div></div>':'')+stepHTML+'<section class="launch-chain"><div class="launch-chain-module"><h3>推理服务</h3><div class="launch-chain-line"><div><strong>'+esc(service?launchDeviceLabel(service.j._device)+' · GPU '+service.j.gpu_index:request.inference?launchDeviceLabel(request.inference_device)+' · GPU '+i.gpu_index:'复用已有服务')+'</strong><small>'+esc(e.policy_host+':'+e.policy_port)+'</small></div>'+(service?statusBadge(service.j.state):'')+'</div>'+(service?'<button type="button" data-pipeline-service="'+esc(service.key)+'">服务详情</button>':'')+'</div><div class="launch-chain-arrow">→</div><div class="launch-chain-module"><h3>评估作业</h3><strong>'+esc(phase)+'</strong><p class="subtle">'+esc(launchDeviceLabel(request.device)+' · '+String(e.task??'任务未记录'))+'</p></div></section><p class="launch-message '+(['failed','interrupted'].includes(j.state)?'error':'')+'">'+esc(state)+'</p>'+(j.message&&state!==j.message?'<p class="subtle">'+esc(j.message)+'</p>':'')+'<details data-pipeline-log><summary>启动日志 / 后端返回信息</summary><pre class="log">'+esc([j.message,j.error?.message,j.log_tail,j.sim_log_tail,service?.j.log_tail].filter(Boolean).join('\n\n')||'暂无日志')+'</pre></details><details data-pipeline-config><summary>本次提交配置</summary><pre class="log">'+esc(JSON.stringify(request,null,2))+'</pre></details></div>';
+    if(host._key!==row.key||host._rendered!==html){const same=host._key===row.key,config=same&&host.querySelector('[data-pipeline-config]')?.open,logOpen=same?host.querySelector('[data-pipeline-log]')?.open:failed;host.innerHTML=html;host._key=row.key;host._rendered=html;if(config)host.querySelector('[data-pipeline-config]').open=true;if(logOpen)host.querySelector('[data-pipeline-log]').open=true;}
+    host.querySelectorAll('[data-pipeline-service]').forEach(b=>b.onclick=()=>{launchSelectedKey=b.dataset.pipelineService;launchDetailTab='overview';renderUnifiedLaunch();});const recheck=host.querySelector('[data-pipeline-refresh]');if(recheck)recheck.onclick=()=> $('launch-health-refresh').click();
   }
   function renderUnifiedLaunchDetail(){
     const host=$('launch-unified-detail'),row=[...launchTreeRows,...launchCheckpointRows].find(r=>r.key===launchSelectedKey);
@@ -2172,7 +2289,7 @@
     for(const r of linked){const task=r.path.task||'任务未记录';if(!tasks.has(task))tasks.set(task,[]);tasks.get(task).push(r);}
     const evalBlock=isOverview?([...tasks].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})).map(([task,records])=>'<section data-checkpoint-task="'+esc(task)+'"><h4>'+esc(task)+' <small>· '+records.length+' 次评估</small></h4>'+records.sort((a,b)=>a.path.label.localeCompare(b.path.label,undefined,{numeric:true})).map(r=>{const e=launchRecordProgress(r.j);return '<button type="button" class="launch-linked-record" data-linked-key="'+esc(r.key)+'"><strong>'+esc(r.path.label)+'</strong><span class="subtle">'+esc(e.total!=null?(e.n??'—')+' / '+e.total+' 回合':launchDeviceLabel(r.j.device))+'</span>'+statusBadge(r.j.state)+'</button>';}).join('')+'</section>').join('')||'<p class="subtle">该权重尚无评估记录</p>'):'<div class="launch-chain-line"><div><strong>'+esc(progress)+'</strong><small>'+esc(launchDeviceLabel(j.device)+' · GPU '+(j.gpus||[]).join('、'))+'</small>'+progressBar+'</div>'+statusBadge(j.state)+'</div>'+(envs.length?'<details data-detail-fold="envs"><summary>环境详情 · '+envs.length+' 个</summary><table><thead><tr><th>环境</th><th>状态</th><th>动作步</th></tr></thead><tbody>'+envs.map(e=>'<tr><td>'+esc('GPU '+e.gpu_index+' / env '+e.env_idx)+'</td><td>'+esc(e.status||'未记录')+'</td><td>'+esc(e.action_steps??'—')+'</td></tr>').join('')+'</tbody></table></details>':'');
     let actions='';
-    if(isService){if(j.state==='ready')actions+=btn('use','用于评估');if(['ready','loading','stopping'].includes(j.state))actions+=btn('stop','关闭服务',!j.start_ticks||j.state==='stopping'||linkedEvaluations(j.host,j.port).length>0||Object.keys(launchDeviceErrors).length>0);}
+    if(isService){if(j.state==='ready')actions+=btn('use','用于评估');if(inferenceActiveStates.has(j.state))actions+=btn('stop','关闭推理服务',!!serviceStopReason(j));}
     else if(!isCheckpoint){
       if(native||j.result_ready)actions+=btn('result','结果分析 →');
       if(!j._benchmark&&!['task40_collect','task40_forward','task40_restore'].includes(j.kind)&&j.folder&&(j.result_ready||native)){
@@ -2186,11 +2303,14 @@
     const logs=recordedPolicies.map(r=>log('推理日志 · '+launchDeviceLabel(r.j._device||r.j.device)+' :'+r.j.port,r.j.log_tail)).join('')+(!isOverview?log('评估日志',j.log_tail||j.sim_log_tail):'')||(isCheckpoint?'<p class="subtle">暂无推理日志，评估日志请打开对应评估查看。</p>':'');
     const diagnostic=['task40_collect','task40_forward','task40_restore'].includes(j.kind);
     const startup=!isOverview?launchPipelineJobs.find(p=>p.state==='submitted'&&p.evaluation_id===j.id):null;
-    const startupStatus=startup?'<div class="launch-run-status"><span>启动状态</span><strong>已完成</strong><span>评估状态</span>'+statusBadge(j.state)+'</div>':'';
+    const startupStatus=startup?'<div class="launch-run-status"><span>启动提交</span><strong>已接收</strong><span>评估状态</span>'+statusBadge(j.state)+'</div>':'';
     const ownership=!isCheckpoint?'<div class="launch-checkpoint-owner"><span>所属权重</span>'+(checkpointKey?'<button type="button" data-open-checkpoint="'+esc(checkpointKey)+'">'+esc(row.path.train+' / '+row.path.step)+'</button>':'<strong>未登记</strong>')+'</div>':'';
     const runtime='<details data-detail-fold="runtime"><summary>推理运行信息'+(policies.length?' · '+policies.length+' 个服务':'')+'</summary>'+(!isOverview&&evalEndpoint(j)?'<p class="subtle">评估时连接 · '+esc(evalEndpoint(j))+'</p>':'')+'<h4>当前'+(isService?'所选服务':'权重服务')+'</h4>'+policyBlock+'</details>';
-    const overview=startupStatus+ownership+'<section class="launch-checkpoint-evaluations"><h3>'+(isOverview?'权重评估 · '+linked.length+' 次':'评估进度')+'</h3>'+evalBlock+'</section>'+runtime+(diagnostic?'<details data-detail-fold="diagnostic"><summary>专项诊断产物</summary>'+renderTask40Job(j,(key,label,tail)=>log(label,tail))+'</details>':'');
-    const title=isCheckpoint?row.path.step:isService?row.path.step+' · 推理运行详情':row.path.version+' · '+row.path.label;
+    const problem=['failed','interrupted'].includes(j.state)?'<div class="launch-error-detail"><strong>'+esc(j.state==='failed'?'运行异常':'运行中断')+'</strong><p>'+esc(launchFailure(j))+'</p><small>'+esc(launchNextStep(launchFailure(j),j.state))+'</small></div>':'';
+    const stopReason=isService&&inferenceActiveStates.has(j.state)?serviceStopReason(j):'';
+    const serviceInfo=isService?'<section class="launch-service-info"><h3>当前推理服务</h3><div class="launch-config-facts">'+cell('设备 / GPU',launchDeviceLabel(j._device||j.device)+' · GPU '+j.gpu_index)+cell('端口',j.host+':'+j.port)+cell('进程 PID',j.pid)+cell('关联运行评估',linkedEvaluations(j.host,j.port).length)+'</div>'+(stopReason?'<p class="launch-block-reason">'+esc(stopReason)+'</p>':'')+'</section>':'';
+    const overview=problem+serviceInfo+startupStatus+ownership+'<section class="launch-checkpoint-evaluations"><h3>'+(isOverview?'权重评估 · '+linked.length+' 次':'评估进度')+'</h3>'+evalBlock+'</section>'+runtime+(diagnostic?'<details data-detail-fold="diagnostic"><summary>专项诊断产物</summary>'+renderTask40Job(j,(key,label,tail)=>log(label,tail))+'</details>':'');
+    const title=isCheckpoint?row.path.step:isService?row.path.train+' / '+row.path.step+' · 推理服务':row.path.train+' / '+row.path.step+' · '+row.path.label;
     const html='<div class="detail-heading"><div><div class="subtle">'+esc(row.path.nodes.map(n=>n.label).join(' / '))+'</div><h2>'+esc(title)+'</h2></div><div class="launch-detail-actions">'+(isCheckpoint?'':statusBadge(j.state))+actions+'</div></div><nav class="detail-tabs" aria-label="作业详情">'+tabs.map(([id,label])=>'<button type="button" data-launch-detail-tab="'+id+'" aria-selected="'+(launchDetailTab===id)+'">'+label+'</button>').join('')+'</nav><div class="launch-detail-body">'+(launchDetailTab==='config'?config:launchDetailTab==='logs'?logs:overview)+'</div>';
     const same=host._key===row.key&&host._tab===launchDetailTab;
     if(!same||host._rendered!==html){
@@ -2212,8 +2332,7 @@
         else await openLaunchResult(j.folder);
       }else if(action==='use'){if(j.state!=='ready')return;useInferenceService(j.host,Number(j.port));}
       else if(action==='stop'){
-        if(linkedEvaluations(j.host,j.port).length||Object.keys(launchDeviceErrors).length)return;
-        b.disabled=true;try{if($('inference-device').value!==j._device)await selectInferenceDevice(j._device);await refreshInferenceJobs();const actual=inferenceJobs.find(p=>launchServiceKey(p)===row.key);if(actual&&$('inference-device').value===j._device)await stopInference(actual.pid);await refreshAllInference();}catch(e){$('launch-overview-message').textContent=e.message;}finally{renderUnifiedLaunch();}
+        await stopExactService(j);
       }else if(action==='restore-stop'){b.disabled=true;try{await launchAPI('restore-stop',{job:j.id});await refreshLaunchJobs();}catch(e){$('launch-overview-message').textContent=e.message;b.disabled=false;}}
     });
   }
@@ -2229,8 +2348,7 @@
     $('launch-overview-counts').innerHTML=[['推理服务',ready.length],['评估运行',active.length-queued.length+external.length],['评估排队',queued.length],['历史评估',launchJobSnapshot.length-active.length]].map(([k,v])=>'<div><small>'+k+'</small><strong>' +v+'</strong></div>').join('');
     $('launch-active-count').textContent=String(active.length+external.length);
     $('launch-history-count').textContent=String(launchJobSnapshot.length-active.length);
-    const names={local:'4090',a100:'A100',a6000:'RTX 6000 Ada',all:'全部设备'};
-    $('launch-device-status').textContent=[...new Set([...Object.keys(launchDeviceErrors),...Object.keys(allInferenceErrors)])].map(d=>(names[d]||d)+' 部分状态不可查').concat(pipelineStatusError?['统一启动状态不可查']:[]).join(' · ');
+    renderLaunchHealth();
     $('all-inference-jobs').innerHTML=visible.map((job,i)=>{
       const linked=linkedEvaluations(job.host,job.port);
       return '<article class="workbench-live-row"><div class="workbench-live-head"><strong>'+esc(job.label||shortModel(job.checkpoint))+'</strong>'+statusBadge(job.state)+'</div><div class="subtle">'+esc(({local:'4090',a100:'A100',a6000:'RTX 6000 Ada'})[job._device])+' · GPU '+esc(job.gpu_index)+' · '+esc(job.host+':'+job.port)+'</div><div class="subtle" title="'+esc(linked.join('\n'))+'">'+(linked.length?'关联评估 '+linked.length+' 个':'未匹配到运行评估')+'</div><div class="workbench-live-foot">'+(job.state==='ready'?'<button type="button" data-use-live="'+i+'">用于评估</button>':'')+'<button type="button" data-status-live="'+i+'">状态与日志</button><button type="button" data-manage-live="'+i+'">管理</button></div></article>';
@@ -2255,7 +2373,7 @@
       const replies=await Promise.allSettled(devices.map(device=>inferenceAPI('jobs',undefined,device)));
       if(benchmark!==window.benchmarkWorkbench?.current())return;
       allInferenceJobs=[];allInferenceErrors={};
-      replies.forEach((r,i)=>{if(r.status==='fulfilled'&&Array.isArray(r.value.jobs))allInferenceJobs.push(...r.value.jobs.map(j=>({...j,_device:devices[i]})));else allInferenceErrors[devices[i]]=true;});
+      replies.forEach((r,i)=>{if(r.status==='fulfilled'&&Array.isArray(r.value?.jobs))allInferenceJobs.push(...r.value.jobs.map(j=>({...j,_device:devices[i]})));else allInferenceErrors[devices[i]]=r.status==='rejected'?String(r.reason?.message||r.reason):'服务接口未返回作业列表';});
       syncPendingPolicy();renderLaunchServices(serviceSnapshot);renderLaunchOverview();
     }finally{inferenceOverviewBusy=false;}
   }
@@ -2353,9 +2471,7 @@
     const device=payload?.benchmark==='b1k2026'||payload?.version==='V_1_2'||payload?.task40_restore||payload?.task40_forward?'local':$('launch-device').value;
     const response=await fetch('/api/launch/'+path+(path==='options'?'?device='+encodeURIComponent(device):''),payload===undefined?{cache:'no-store'}:
       {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,device})});
-    const result=await response.json();
-    if(!response.ok) throw Error(result.error||'启动服务请求失败');
-    return result;
+    return await launchResponse(response,'评估接口 · '+path);
   }
   let launchOptionsRequest=0;
   async function loadLaunchOptions() {
@@ -2977,8 +3093,8 @@
       const benchmark=window.benchmarkWorkbench?.current();
       const launchAdapter=window.workbenchBenchmarks?.get(benchmark||'b1k').launch;
       if(benchmark==='b1k'||benchmark==='b1k2026')await checkPipelineCapability(true);
-      const response=await fetch(launchAdapter?.api||'/api/launch/jobs',{cache:'no-store'}),data=await response.json();
-      if(!response.ok||data.error)throw Error(data.error||'评估记录不可查');
+      const response=await fetch(launchAdapter?.api||'/api/launch/jobs',{cache:'no-store'}),data=await launchResponse(response,'评估记录接口');
+      if(!Array.isArray(data.jobs))throw Error('评估记录接口未返回作业列表');
       if(launchAdapter?.normalize){
         const details=await Promise.all(data.jobs.filter(j=>j.kind?.startsWith('libero')).map(async j=>{try{const r=await fetch('/api/benchmarks/detail?run='+encodeURIComponent(j.id),{cache:'no-store'});if(!r.ok)throw Error('日志不可查');return await r.json();}catch(e){return {job:j,log:e.message};}}));
         data.jobs=details.map(launchAdapter.normalize);
@@ -2986,7 +3102,7 @@
       if(benchmark!==window.benchmarkWorkbench?.current())return;
       if(!Array.isArray(data.jobs))throw Error('评估记录不可查');
       const jobs=data.jobs.filter(job=>benchmark==='b1k2026'?job.kind==='b1k2026_websocket':benchmark==='b1k'?job.kind!=='b1k2026_websocket':true), list=$('launch-jobs'), live=$('launch-active-jobs');
-      launchJobSnapshot=jobs;launchDeviceErrors=data.device_errors||{};
+      launchJobSnapshot=jobs;launchDeviceErrors=data.device_errors||{};launchHealthReady=true;launchStatusAt=Date.now();launchHealthScope=benchmark;
       if(benchmark==='b1k2026'&&activePage==='launch'){
         runs=jobs.filter(j=>j.version!=='V_1_2').map(window.workbenchBenchmarks.get(benchmark).results.normalize);
         renderLaunchTemplates();
@@ -3037,17 +3153,17 @@
         actions.innerHTML=evaluationButtons(job.kind==='b1k2026_websocket'?window.workbenchBenchmarks.get('b1k2026').results.normalize(job):runs.find(r=>r._folder===job.folder)||{_folder:job.folder,status:job.state,evaluation_mode:'official-eval'});
         panel.appendChild(actions);bindEvaluationButtons(actions);
       }
-    }catch(error){launchDeviceErrors={all:error.message};launchJobSnapshot=[];$('launch-active-jobs').textContent='评估状态不可查';$('launch-jobs').textContent='历史状态不可查';renderLaunchOverview();}
+    }catch(error){launchDeviceErrors={all:error.message};launchHealthReady=false;$('launch-active-jobs').textContent='评估状态不可查';$('launch-jobs').textContent='历史状态不可查';renderLaunchOverview();}
     finally{launchOverviewBusy=false;}
   }
   function evaluationButtons(r) {
     if(!r||r._capabilities?.manage===false) return '';
-    const running=r.status==='running', stopping=evaluationStopping.has(r._folder);
+    const running=r.status==='running', stopping=evaluationStopping.has(r._folder),active=launchActiveStates.has(r.status);
     const button=(action,label,disabled=false)=>`<button type="button" data-evaluation-action="${action}" data-evaluation-run="${esc(r._folder)}"${disabled||evaluationActionBusy?' disabled':''}>${label}</button>`;
     const resumable=['failed','interrupted','paused','stopped','cancelled','complete'].includes(r.status)&&(r.evaluation_mode==='official-eval'||r._capabilities?.resume);
     return (running?(r._capabilities?.pause===false?'':button('pause',stopping?'暂停中…':'暂停评估',stopping)):
       (resumable?button('resume',r.status==='complete'?'追加回合':'继续评估…'):''))+
-      button('delete','删除评估',running||stopping);
+      button('delete','删除评估',active||stopping||Object.keys(launchDeviceErrors).length>0);
   }
   function bindEvaluationButtons(node) {
     node.querySelectorAll('[data-evaluation-action]').forEach(button=>button.onclick=()=>void evaluationAction(button.dataset.evaluationAction,button.dataset.evaluationRun));
@@ -3062,6 +3178,7 @@
   async function evaluationAction(action,folder) {
     if(evaluationActionBusy) return;
     if(activePage!=='launch')return;
+    if(Object.keys(launchDeviceErrors).length){launchMessage('评估状态不完整，请重新检查后操作','error');return;}
     if(action==='resume'){
       selectPage('launch');selectLaunchView('new');renderLaunchTemplates();$('launch-kind').value='resume';
       $('launch-resume-run').value=folder;$('launch-resume-budget').value=runs.find(r=>r._folder===folder)?.evaluation_mode==='diagnostic-stage'?'remaining':'additional';updateLaunchForm();
@@ -3071,7 +3188,7 @@
       action==='finish'?'保持暂停？之后仍可继续并设置本次回合数。':
       '永久删除此评估？将直接删除该次评估的结果、录像和备注，无法恢复。';
     if(!window.confirm(prompt+'\n'+folder)) return;
-    evaluationActionBusy=true;renderEvaluationActions();
+    evaluationActionBusy=true;launchMessage(action==='pause'?'正在请求暂停评估…':'正在请求删除评估…');renderEvaluationActions();renderUnifiedLaunchDetail();
     try{
       const record=runs.find(r=>r._folder===folder)||launchJobSnapshot.filter(j=>j.kind==='b1k2026_websocket').map(window.workbenchBenchmarks.get('b1k2026').results.normalize).find(r=>r._folder===folder);
       const adapter=record?._benchmark?window.workbenchBenchmarks.get(record._benchmark).results:null;
@@ -3083,10 +3200,10 @@
       const result=await launchAPI(action,request);
       if(result.state==='stopping') evaluationStopping.add(folder);
       $('evaluation-action-message').textContent=result.message;
-      $('launch-message').textContent=result.message;$('launch-overview-message').textContent=result.message;
+      $('launch-message').textContent=result.message;launchMessage(result.message||'后端已接收操作请求，等待状态确认');
       await refresh();await refreshLaunchJobs();
     }catch(error){
-      $('evaluation-action-message').textContent=error.message;$('launch-message').textContent=error.message;$('launch-overview-message').textContent=error.message;
+      $('evaluation-action-message').textContent=error.message;$('launch-message').textContent=error.message;launchMessage('操作失败：'+error.message,'error');
     }finally{evaluationActionBusy=false;renderEvaluationActions();}
   }
   async function openLaunchResult(folder) {
