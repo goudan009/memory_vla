@@ -52,7 +52,7 @@ def test_validation_binds_hash_and_has_preview_before_start(tmp_path,monkeypatch
 def test_unvalidated_and_stage_models_do_not_get_closed_loop(tmp_path,monkeypatch):
     p=patrol(tmp_path,monkeypatch)
     p.launches=[]
-    p.details={7:{'checkpoints':[{'path':'/stage','sha':'stage','step':2000}]}}
+    p.details={n:{'checkpoints':[{'path':'/stage','sha':'stage','step':2000}]} for n in (7,8)}
     p.new_closed_loop()
     p.details={5:{'checkpoints':[{'path':'/full','sha':'full','step':2000}]}}
     p.new_closed_loop()
@@ -74,7 +74,7 @@ def test_patrol_only_finishes_after_valid_rounds_and_service_release(tmp_path,mo
     p=patrol(tmp_path,monkeypatch)
     p.inference=[]
     p.details={}
-    for n in (5,7):
+    for n in (5,7,8):
         cps=[{'path':f'/{n}/{s}','sha':f'{n}-{s}','step':s} for s in (2000,4000,6000)]
         p.details[n]={'job':{'state':'complete'},'checkpoints':cps,'validation':[
             {'passed':True,'checkpoint':c['path'],'checkpoint_sha256':c['sha']} for c in cps]}
@@ -88,3 +88,11 @@ def test_patrol_only_finishes_after_valid_rounds_and_service_release(tmp_path,mo
     p.launches[1]['native_metrics']=list(metrics)
     p.inference=[{'port':8062,'state':'ready'}]
     assert not p.all_done()
+
+
+def test_bag_validation_waits_for_assigned_gpu(tmp_path,monkeypatch):
+    p=patrol(tmp_path,monkeypatch)
+    p.resources={'gpus':[{'index':0,'free_mib':1000},{'index':2,'free_mib':70000}]}
+    cp={'path':'/bag','sha':'abc','step':2000}
+    assert not p.validate(M.RUNS[8],{},cp)
+    assert not p.w.calls

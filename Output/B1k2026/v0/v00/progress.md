@@ -2,17 +2,19 @@
 
 ## Plan v050 — 用户指定train008 / A100 GPU0（2026-12-01）
 
-> 当前动作：按用户明确指令清理008旧工程记录、释放GPU0推理、修正单卡阶段配方校验并准备匹配预检。
+> 当前动作：匹配预检已提交并在A100 GPU0加载模型/数据；通过后经现有巡检客户端执行阶段验证及正式6000步提交。
 > 身份：V_0_0 / b1k2026__v0__v00__train008；GPU0 UUID GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70；seed沿用实际train007的42，不引入新种子。
 > 配置：workflow/bag-grasp-preflight.json、bag-grasp-training.json；6000步、1×micro8×accum8=64，抓袋task040_1967bff4ce71、原任务语言、stride1，其余原科学条件保留。
 
 | 阶段 | 状态 | 记录 |
 | --- | --- | --- |
 | 抓袋编号资源与统一种子锁定 | 已完成 | 用户已指定008与GPU0；随机种子继承train007/后端原配方42。上次将“统一seed未冻结”作为额外审批条件造成等待，本次更正并明确记录；以后改变seed才属新科学选择。 |
-| 抓袋历史工程清理与单卡入口验收 | 进行中 | 旧008__preflight001只有120步工程性能记录、无checkpoint、worker已退出。原delete preview仅列出train008/preflight001，摘要a12e5628...；14:37:59确认永久删除，无法恢复目录，保留审计证据ZIP和workflow/bag-grasp-legacy008-cleanup.json回执。GPU0/8068原推理PID3433784经原stop发出SIGTERM，等待最终释放核对。失败回归确认单卡正式校验仅容许stride8；最小修正B1K2026单卡阶段配方准入及预检一致校验，不改训练worker/模型/采样器/公共框架。42项通过、1依赖跳过、3subtests通过。 |
-| 抓袋实际配方与严格恢复预检 | 待开始 | 正式008下使用preflight002，避免覆盖被删除历史001的审计身份；4步、pause2完整恢复到4，保持6000步scheduler，同一单卡配方、固定阶段验证。 |
+| 抓袋历史工程清理与单卡入口验收 | 已完成 | 旧008__preflight001只有120步工程性能记录、无checkpoint、worker已退出。原delete preview仅列出train008/preflight001，摘要a12e5628...；14:37:59确认永久删除，无法恢复目录，保留审计证据ZIP和workflow/bag-grasp-legacy008-cleanup.json回执。GPU0/8068原推理PID3433784经原stop停止，实际GPU0降至35MiB。失败回归确认单卡正式校验仅容许stride8；最小修正B1K2026单卡阶段配方准入及预检一致校验，不改训练worker/模型/采样器/公共框架。42项通过、1依赖跳过、3subtests通过。原sync发布digest e2628b484ab649764b6467f348bf84322d3fa95f81465d80823492f17cc36c49。 |
+| 抓袋实际配方与严格恢复预检 | 已提交，GPU0 worker存活 | 14:42:53实际job b1k2026__v0__v00__train008__preflight002，原队列PID646489、supervisor_alive=true，输出train008/preflight002。preview同配方batch1×8×8=64，recipe_sha256 81e983492166ec6b8dc9593649ae324535538129b1a283ee0937cef40f7f6306；实际数据初始化68665窗口、68分片。4步、pause2完整恢复到4，保持6000步scheduler；尚未完成时不称验收通过。 |
 | 抓袋专项六千步训练 | 待开始 · 0/6000 | 必须先原Workbench预览、匹配严格恢复和阶段held-out门禁，再正式提交；保留2000/4000/6000及必要恢复权重。不自行启动闭环。 |
 | 抓袋检查点归档与统一评估交接 | 待开始 | 沿用原验收和统一评估交接要求。 |
+
+长期监管沿用已有memory-vla-b1k2026-night-20261201.timer（每120秒，已核对active），只将008纳入现有客户端的进度、固定验证及交接清单；预检通过后原preview/start提交正式训练，不自行闭环。008固定验证只用用户指定GPU0，容量不足等待；2000/4000/6000全部保留，workflow/bag-grasp-handoff.json持续记录实际ID/路径/SHA与报告位置。7项巡检回归通过，包括抓袋阶段不进入闭环、严格绑定checkpoint SHA、验证等待GPU0及终态不漏掉008；无额外GPU测试。下一次检查由既有两分钟timer触发，队列自动监管暂停/恢复；失败按原科学配置留证报告。
 
 ## Plan v048 — 抓袋专项训练（2026-12-01 14:26 CST）
 
