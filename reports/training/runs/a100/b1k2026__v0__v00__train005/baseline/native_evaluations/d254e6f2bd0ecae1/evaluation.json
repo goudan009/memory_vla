@@ -1,0 +1,85 @@
+{
+  "schema": "b1k2026-evaluation-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train005",
+  "checkpoint_id": "b1k2026__v0__v00__train005__step006000",
+  "checkpoint_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+  "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+  "task_id": 40,
+  "task": "make_microwave_popcorn",
+  "protocol": "b1k2026_websocket",
+  "training_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "evaluation_data": {
+    "protocol": "task040-official-playback-native-v1",
+    "source_episode_id": 8180,
+    "bundle_sha256": "bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8",
+    "legacy_equivalence_verified": false
+  },
+  "instance": 0,
+  "attempt": 1,
+  "seed": 42,
+  "workbench_job_id": "e041099486c7",
+  "state": "complete",
+  "metrics": [],
+  "artifacts": [
+    "stage_diagnostics.json",
+    "videos/ep8180-f780-f1209-r001-a01.mp4"
+  ],
+  "resume_history": [],
+  "native_episode_keys": [],
+  "returncode": 0,
+  "stage_protocol": "diagnostic-stage-v1",
+  "stage_summary": {
+    "protocol": "diagnostic-stage-v1",
+    "units": [
+      {
+        "execution": "independent",
+        "planned": 1,
+        "invalid": 0,
+        "valid": 1,
+        "success": 0,
+        "success_rate": 0.0
+      }
+    ],
+    "stages": [
+      {
+        "execution": "independent",
+        "stage_id": "task040_8f4e844fcf43",
+        "valid": 1,
+        "invalid": 0,
+        "success": 0,
+        "failed": 1,
+        "not_reached": 0,
+        "attempted": 1,
+        "planned_success_rate": 0.0,
+        "attempted_success_rate": 0.0
+      }
+    ],
+    "transitions": [],
+    "planned_units": 1,
+    "recorded_units": 1,
+    "remaining_units": 0
+  },
+  "stage_records": [
+    {
+      "unit_id": "ep8180-f780-f1209-r001-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_8f4e844fcf43",
+          "occurrence_id": "skill_1",
+          "status": "failed",
+          "steps": 858,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 858,
+      "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+      "sequence_success": false,
+      "video_ref": "videos/ep8180-f780-f1209-r001-a01.mp4"
+    }
+  ],
+  "completed_at": "2026-12-01 09:35:28"
+}
