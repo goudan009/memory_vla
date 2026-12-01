@@ -14,7 +14,7 @@ const short=(s,n=17)=>Array.from(String(s||'')).length>n?Array.from(String(s)).s
 const statuses=['待整理','待验证','验证中','已有结果','暂时结束'];
 const depthFor={research:0,engineering:0,family:1,version:2,topic:3,scheme:4,unassigned:4,train:5,engineering_run:5,checkpoint:6,task:7,eval:8,group:5,document:5};
 const levelNames=['实验类别','版本系列','代码版本','研究主题','实验方案','训练 / 工程记录','Checkpoint','任务','评估'];
-const widths=[122,104,112,154,142,194,106,120,144];
+const widths=[122,104,112,154,142,194,106,120,110];
 const trainingKind=n=>['train','engineering_run'].includes(n?.kind);
 const empty=()=>({revision:0,items:[],links:[],styles:[]});
 function create(host, callbacks) {
@@ -92,7 +92,7 @@ function create(host, callbacks) {
   for(const rank of [...visibleRanks].sort((a,b)=>a-b)){const w=widths[rank]||112;columns.set(rank,{x:columnX,w});columnX+=w+38;}
   function place(id,rank){
    const n=graph.get(id), actualRank=Math.max(rank,depthFor[n.kind]??rank), kids=isOpen(n)?n.kids:[], col=columns.get(actualRank);
-   const h=trainingKind(n)?(hasPurpose(n)?54:40):n.kind==='topic'?32:n.kind==='version'?32:n.kind==='scheme'||n.kind==='unassigned'?30:n.kind==='eval'?48:25;
+   const h=trainingKind(n)?(hasPurpose(n)?54:40):n.kind==='topic'?32:n.kind==='version'?32:n.kind==='scheme'||n.kind==='unassigned'?30:n.kind==='eval'?24:25;
    const w=col.w, x=col.x;let y;
    if(trainingKind(n))cursor+=10;
    if(kids.length){const top=cursor;const ys=kids.map(k=>place(k,actualRank+1));y=(ys[0]+ys[ys.length-1])/2;if(cursor-top<h+16){cursor=top+h+16;y=top+h/2;}}
@@ -122,11 +122,11 @@ function create(host, callbacks) {
    const record=n.raw?.raw, state=record?.status||record?.state;
    const running=['train','eval'].includes(n.kind)&&['running','training'].includes(state);
    const evaluation=n.raw?.evaluationPresentation, active=id===selected, synthetic=!n.raw||['version','family','research','engineering'].includes(n.kind), fill=evaluation?.stage?'#f0edf8':synthetic||active||train?c.bg:'#fff', stroke=active||train&&current?'#7098cd':evaluation?.stage?'#a598bf':synthetic||train?c.line:'#dce3ec';
-   const titleY=train||evaluation?p.y+15:p.mid+4;
+   const titleY=train?p.y+15:p.mid+4;
    const titleText=train?short(n.title,23):short(n.title,n.kind==='topic'?17:14);
    const detailText=hasPurpose(n)?'<text x="'+(p.x+12)+'" y="'+(p.y+30)+'" font-size="10.5" fill="#5f728b">'+esc(short(purpose(n),17))+'</text>':'';
-   const meta=evaluation?'<text x="'+(p.x+12)+'" y="'+(p.y+28)+'" font-size="10" fill="'+(evaluation.stage?'#77638e':'#64748b')+'">'+esc(short(evaluation.title,16))+'</text><text x="'+(p.x+12)+'" y="'+(p.y+41)+'" font-size="10" fill="#64748b">'+esc(short(evaluation.progress,19))+'</text>':train?'<text x="'+(p.x+12)+'" y="'+(p.y+p.h-7)+'" font-size="10" fill="#78899d">'+esc(short(runMeta(n),30))+'</text>':'';
-   nodes+='<g class="rg-node'+(running?' rg-running':'')+(train?' rg-train':'')+(train&&current?' rg-train-current':'')+(evaluation?.stage?' rg-stage-eval':'')+(evaluation?.incomplete?' rg-incomplete-eval':'')+'" role="button" tabindex="0" aria-label="'+esc(n.title+(running?' · 运行中':''))+'" aria-pressed="'+active+'" data-rg-node="'+esc(id)+'" data-rg-kind="'+esc(n.kind)+'" data-rg-parent="'+esc(parents.get(id)||'')+'" data-rg-level="'+p.rank+'"><title>'+esc([n.title,purpose(n)||n.raw?.description,train?runMeta(n):''].filter(Boolean).join(' · '))+'</title><rect class="rg-box" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active||train&&current?2:train?1.4:1)+'"/><circle cx="'+(p.x+10)+'" cy="'+(train||evaluation?p.y+11:p.mid)+'" r="3" fill="'+c.line+'"/><text x="'+(p.x+19)+'" y="'+titleY+'" font-size="'+(train?13:12)+'" font-weight="'+(train?'650':'400')+'" fill="'+(synthetic||train?c.fg:'#52647b')+'">'+esc(titleText)+'</text>'+detailText+meta+'</g>';
+   const meta=train?'<text x="'+(p.x+12)+'" y="'+(p.y+p.h-7)+'" font-size="10" fill="#78899d">'+esc(short(runMeta(n),30))+'</text>':'';
+   nodes+='<g class="rg-node'+(running?' rg-running':'')+(train?' rg-train':'')+(train&&current?' rg-train-current':'')+(evaluation?.stage?' rg-stage-eval':'')+(evaluation?.incomplete?' rg-incomplete-eval':'')+'" role="button" tabindex="0" aria-label="'+esc([n.title,evaluation?.title,evaluation?.progress,running?'运行中':null].filter(Boolean).join(' · '))+'" aria-pressed="'+active+'" data-rg-node="'+esc(id)+'" data-rg-kind="'+esc(n.kind)+'" data-rg-parent="'+esc(parents.get(id)||'')+'" data-rg-level="'+p.rank+'"><title>'+esc([n.title,evaluation?.title,evaluation?.progress,purpose(n)||n.raw?.description,train?runMeta(n):''].filter(Boolean).join(' · '))+'</title><rect class="rg-box" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active||train&&current?2:train?1.4:1)+'"/><circle cx="'+(p.x+10)+'" cy="'+(train?p.y+11:p.mid)+'" r="3" fill="'+c.line+'"/><text x="'+(p.x+19)+'" y="'+titleY+'" font-size="'+(train?13:12)+'" font-weight="'+(train?'650':'400')+'" fill="'+(synthetic||train?c.fg:'#52647b')+'">'+esc(titleText)+'</text>'+detailText+meta+'</g>';
    if(expandable(n)){const x=p.x+p.w+11;nodes+='<g class="rg-toggle" role="button" tabindex="0" data-rg-toggle="'+esc(id)+'" aria-label="'+(isOpen(n)?'收起':'展开')+esc(n.title)+'" aria-expanded="'+isOpen(n)+'"><circle cx="'+x+'" cy="'+p.mid+'" r="8" fill="white" stroke="'+c.line+'"/><text x="'+x+'" y="'+(p.mid+4)+'" text-anchor="middle" font-size="12" fill="'+c.fg+'">'+(isOpen(n)?'−':'+')+'</text></g>';}
    if(n.kind==='topic'&&!isOpen(n)&&n.conclusion){const x=p.x+p.w+26;nodes+='<path d="M'+(x-7)+' '+p.mid+' H'+x+'" stroke="'+c.line+'" fill="none"/><rect x="'+x+'" y="'+(p.mid-16)+'" width="150" height="32" rx="5" fill="#fff" stroke="#dce3ec"/><text x="'+(x+8)+'" y="'+(p.mid-1)+'" font-size="11" fill="#596a80">'+esc(short(n.conclusion,16))+'</text><text x="'+(x+8)+'" y="'+(p.mid+11)+'" font-size="9" fill="#8796a9">'+esc(n.status)+'</text>';}
   }
