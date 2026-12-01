@@ -1,0 +1,25 @@
+{
+  "version": "v010",
+  "created_at": "2026-12-01",
+  "goal": "完成18号补充阶段闭环、录像、生命周期和失败原因验收",
+  "reason": "接续v009，实时核对当前baseline为train005/step6000；复用已就绪8068服务和GPU1，纠正v009遗留的train004身份。预算、推理参数、物理认证和阶段集合不变。",
+  "budget": {"training_steps": 0, "source_episode": 8180, "smoke_per_stage": 1, "preliminary_per_stage": 5, "maximum_valid_units": 24},
+  "identity": {
+    "benchmark": "b1k2026", "version": "V_0_0",
+    "run_id": "b1k2026__v0__v00__train005", "checkpoint_step": 6000,
+    "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+    "policy_host": "172.28.62.17", "policy_port": 8068,
+    "language_mode": "task_description", "control_mode": "temporal_ensemble", "rtc": false,
+    "bundle_job": "20261201-020825-0ea0060c",
+    "stage_ids": ["task040_8f4e844fcf43", "task040_1967bff4ce71", "task040_ffd654eaff30", "task040_b57d225aa65a"]
+  },
+  "mainline": ["inventory", "smoke", "preliminary", "lifecycle", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "资源与baseline身份锁定", "after": [], "parallel": ["failure_audit"], "acceptance": "实时GPU及原逐GPU互斥、服务进程和确切checkpoint核对；不抢占其他作业"},
+    {"id": "smoke", "title": "四阶段各一轮模型冒烟", "after": ["inventory"], "parallel": ["failure_audit"], "acceptance": "真实模型控制、有效/无效及模型失败分开，真实步数、终止原因、初态与完整录像可追溯"},
+    {"id": "preliminary", "title": "四阶段各五轮初评", "after": ["smoke"], "parallel": ["failure_audit"], "acceptance": "只在对应阶段冒烟基础设施通过后执行；保持正式推理参数，报告成功分子与有效分母"},
+    {"id": "lifecycle", "title": "暂停恢复与隔离", "after": ["preliminary"], "parallel": [], "acceptance": "在已授权24单元内暂停恢复，已完成单元不重复；未完成单元恢复快照并重置策略，不冒充中步严格续接"},
+    {"id": "failure_audit", "title": "剩余四阶段原因审计", "after": [], "parallel": ["inventory", "smoke", "preliminary"], "acceptance": "复用既有认证和官方资源，逐项区分恢复、前置、切分、判据、控制接口；证据不足不猜结论"},
+    {"id": "report", "title": "回归、8765与真实报告交付", "after": ["lifecycle", "failure_audit"], "parallel": [], "acceptance": "回归通过、8765在线、结果与视频正确关联；报告实际完成与阻塞，锁内提交推送main"}
+  ]
+}
