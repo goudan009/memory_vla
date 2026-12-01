@@ -40,7 +40,7 @@ class ResearchGraph:
             try:
                 p = json.loads(v)
                 return isinstance(p, list) and len(p) >= 2 and p[0] in (
-                    'family', 'version', 'train', 'checkpoint', 'task', 'eval', 'job', 'unlinked', 'document')
+                    'family', 'version', 'train', 'checkpoint', 'task', 'eval', 'job', 'unlinked', 'document', 'research', 'engineering', 'engineering_run')
             except (ValueError, TypeError):
                 return False
         def scope(v):
@@ -63,8 +63,8 @@ class ResearchGraph:
         for item in items.values():
             p = item['parent']
             if item['kind'] == 'topic':
-                if not record(p) or json.loads(p)[0] != 'version':
-                    raise ValueError('研究主题必须属于真实小版本')
+                if not record(p) or json.loads(p)[0] not in ('version', 'engineering'):
+                    raise ValueError('研究主题必须属于真实小版本或工程实验')
             elif not isinstance(p, str) or p not in items or items[p]['kind'] != 'topic' or items[p]['scope'] != item['scope']:
                 raise ValueError('实验方案必须属于同一 Benchmark 的研究主题')
         seen = set()
@@ -72,7 +72,7 @@ class ResearchGraph:
             if not isinstance(link, dict) or set(link) != {'scope','record','scheme'}:
                 raise ValueError('实验归属格式不正确')
             p = link['scheme']
-            if (not scope(link['scope']) or not record(link['record']) or json.loads(link['record'])[0] not in ('train','checkpoint','unlinked')
+            if (not scope(link['scope']) or not record(link['record']) or json.loads(link['record'])[0] not in ('train','checkpoint','unlinked','engineering_run')
                     or not isinstance(p, str) or p not in items or items[p]['kind'] != 'scheme' or items[p]['scope'] != link['scope']):
                 raise ValueError('实验归属不正确')
             key = (link['scope'], link['record'])

@@ -1,0 +1,106 @@
+{
+  "schema": "b1k2026-engineering-registry-v1",
+  "records": [
+    {
+      "eng_id": "eng001",
+      "legacy_run_id": "b1k2026__v0__v00__train005__preflight001",
+      "kind": "training_performance",
+      "purpose": "测试单卡小批次16的训练速度",
+      "tested_version": "V0.0",
+      "source_sha256": "a5b88f51cc9baa6b0afb9aa66cebddad7e04efe64fe49bd193ebdd12255eb5c5",
+      "status": "complete",
+      "step": 100,
+      "device": "a100",
+      "report": "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight001/baseline/training_report.md"
+    },
+    {
+      "eng_id": "eng002",
+      "legacy_run_id": "b1k2026__v0__v00__train005__preflight002",
+      "kind": "training_performance",
+      "purpose": "测试单卡小批次32的训练速度",
+      "tested_version": "V0.0",
+      "source_sha256": "fefaf90b1d2e6d971e74dedee301b9a1687c7b0dce57424896cbc60f03a1de01",
+      "status": "complete",
+      "step": 100,
+      "device": "a100",
+      "report": "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight002/baseline/training_report.md"
+    },
+    {
+      "eng_id": "eng003",
+      "legacy_run_id": "b1k2026__v0__v00__train005__preflight003",
+      "kind": "training_performance",
+      "purpose": "测试单卡小批次64的训练速度",
+      "tested_version": "V0.0",
+      "source_sha256": "62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+      "status": "complete",
+      "step": 100,
+      "device": "a100",
+      "report": "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight003/baseline/training_report.md"
+    },
+    {
+      "eng_id": "eng004",
+      "legacy_run_id": "b1k2026__v0__v00__train005__preflight004",
+      "kind": "training_performance",
+      "purpose": "检查关闭梯度重算能否提速",
+      "tested_version": "V0.0",
+      "source_sha256": "62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+      "status": "complete",
+      "step": 60,
+      "device": "a100",
+      "report": "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight004/baseline/training_report.md"
+    },
+    {
+      "eng_id": "eng005",
+      "legacy_run_id": "b1k2026__v0__v00__train005__preflight005",
+      "kind": "training_performance",
+      "purpose": "测试双卡小批次16的训练速度",
+      "tested_version": "V0.0",
+      "source_sha256": "62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+      "status": "complete",
+      "step": 60,
+      "device": "a100",
+      "report": "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight005/baseline/training_report.md"
+    },
+    {
+      "eng_id": "eng006",
+      "legacy_run_id": "b1k2026__v0__v00__train005__preflight006",
+      "kind": "training_performance",
+      "purpose": "测试双卡小批次32的训练速度",
+      "tested_version": "V0.0",
+      "source_sha256": "62182b8b48e29661153f4ed747f788a28ee59cf557d693f51d04abeece8392e1",
+      "status": "complete",
+      "step": 60,
+      "device": "a100",
+      "report": "reports/training/runs/a100/b1k2026__v0__v00__train005__preflight006/baseline/training_report.md"
+    },
+    {
+      "eng_id": "eng007",
+      "legacy_run_id": "b1k2026__v0__v00__train006__preflight001",
+      "kind": "training_performance",
+      "purpose": "验证双进程数据准备能否减少等待",
+      "tested_version": "V0.0",
+      "source_sha256": "ebd0cde0a4affb7afd49395d1c7ae40baba0e01520c67f689d038be7c78651ee",
+      "status": "complete",
+      "step": 80,
+      "device": "a100",
+      "report": "reports/training/runs/a100/b1k2026__v0__v00__train006__preflight001/baseline/training_report.md"
+    },
+    {
+      "eng_id": "eng008",
+      "kind": "evaluation_acceptance",
+      "purpose": "验证八个任务阶段能否恢复并正确执行",
+      "tested_version": "V0.0",
+      "status": "partial",
+      "report": "docs/workbench/b1k2026-stages/19-official-stage-results.md"
+    },
+    {
+      "eng_id": "eng009",
+      "kind": "evaluation_acceptance",
+      "purpose": "检查阶段评估能否正确录像、暂停和恢复",
+      "tested_version": "V0.0",
+      "status": "recorded",
+      "report": "docs/workbench/b1k2026-stages/progress.md",
+      "target_train_id": "b1k2026__v0__v00__train005"
+    }
+  ]
+}
