@@ -1,0 +1,19 @@
+{
+  "version": "v014",
+  "created_at": "2026-12-01",
+  "author": "Codex engineering task 2",
+  "baseline": "42c3753",
+  "goal": "剩余四阶段证据审计、真实抓持派生候选认证准备及连续物理判据交接",
+  "reason": "用户授权工程2；不重复八阶段采集或四阶段认证。工程1独立负责调度、报告、Skill及双环境入口。",
+  "budget": {"training_steps": 0, "new_research_episodes": 0, "gpu_jobs_before_coordinator_slot": 0},
+  "identity": {"benchmark": "b1k2026", "capture_job": "20261201-001920-c8eb0e81", "certification_job": "20261201-020825-0ea0060c", "failure_trace_job": "20261201-104720-55181692", "source_episode_id": 8180, "engineering_identity": "沿用源工程作业；新物理作业须由工程1经工作台分配，不猜编号"},
+  "scope": {"owned": ["snapshot certification", "continuous physical predicates", "CPU regression", "technical handoff evidence"], "engineering1": ["scheduling", "reports", "Skill", "dual environment integration"], "excluded": ["UI", "model architecture", "training strategy", "mid-step strict resume", "old bundles"]},
+  "mainline": ["audit", "candidate_gate", "regression", "physical", "handoff"],
+  "nodes": [
+    {"id": "audit", "title": "离线失败根因与验证集来源核查", "after": [], "parallel": [], "acceptance": "核对原候选、failure_trace、真实AG及原动作余段真值；导航XY/yaw联合门禁不变；其他验证场景仅列可追溯候选，不宣称认证"},
+    {"id": "candidate_gate", "title": "派生候选认证侧复用", "after": ["audit"], "parallel": [], "acceptance": "来源、摘要、帧、AG、前置核验；复用原生恢复及原动作余段门禁；未经物理认证不发布；共享入口变更先交工程1"},
+    {"id": "regression", "title": "认证与连续判据CPU回归", "after": ["candidate_gate"], "parallel": [], "acceptance": "验证篡改或缺失AG被拒绝；稳定性和余段失败不得认证；连续组合不跳未认证阶段、不用快照补间隙"},
+    {"id": "physical", "title": "待统一评估Agent空档的派生候选物理认证", "after": ["regression"], "parallel": [], "acceptance": "仅统一评估Agent确认空档且工程1接好原工作台入口后preview/start；保留其他作业，优先科研及双环境验收；无回执则BLOCKED，不直接启动脚本"},
+    {"id": "handoff", "title": "认证集合与连续评估技术交接", "after": ["physical"], "parallel": [], "acceptance": "保存真实CPU结果及源日志摘要，区分候选/认证/连续物理证明；报告工程1更新；科研仅工程1单卡双环境10有效回合，工程冒烟单独归档；锁内提交推送main"}
+  ]
+}
