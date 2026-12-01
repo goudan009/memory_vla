@@ -1,0 +1,24 @@
+{
+  "version": "v015",
+  "parent_plan": "v014",
+  "created_at": "2026-12-01",
+  "author": "Codex /root (action curve analysis session)",
+  "goal": "复用Train007/6000与Train005/6000已有开机阶段逐步日志，核对2026映射并归档动作与跟踪诊断",
+  "reason": "用户明确要求离线动作分析；不启动训练、评估、GPU冒烟或诊断回合。v014其他工程工作保持原状。",
+  "category": "engineering",
+  "topic": {"id": "rg-eng-eval", "name": "评估链路验收"},
+  "scheme": {"id": "rg-eng-lifecycle", "name": "闭环与暂停恢复", "basis": "复用现有闭环记录核对动作/物理状态正确性，不新建GPU运行记录"},
+  "baseline": "1f22a985526a8227f369a68cc27c4db37554e07c",
+  "sources": [
+    {"run_id": "b1k2026__v0__v00__train007", "step": 6000, "eval": "Output/B1k2026/v0/v00/train007/step006000/eval/task040/eval001", "job_id": "571fe58ece30", "seeds": [42,43,44,45,46,47,48,49,50,51]},
+    {"run_id": "b1k2026__v0__v00__train005", "step": 6000, "eval": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval006", "job_id": "da7c36740382", "seeds": [42,43,44,45,46]}
+  ],
+  "budget": {"training_steps": 0, "new_evaluation_episodes": 0, "gpu_jobs": 0},
+  "mainline": ["inventory", "mapping", "curves", "report"],
+  "nodes": [
+    {"id": "inventory", "title": "同步与既有开机证据核对", "after": [], "parallel_branches": [], "acceptance": "main正常同步并保留其他会话改动；核对真实eval/job/checkpoint、完成回合与原日志身份"},
+    {"id": "mapping", "title": "2026控制器与关节映射核验", "after": ["inventory"], "parallel_branches": [], "acceptance": "锁定2026源码、实际robot/controller配置及28维关节顺序，保存23动作通道映射和依据；不套用2025状态schema"},
+    {"id": "curves", "title": "已有回合曲线与分关节误差", "after": ["mapping"], "parallel_branches": [], "acceptance": "执行既有脚本，按冻结计划兼容历史身份缺字段，保存原jsonl、CSV、NPZ、双臂/躯干三线叠图、逐关节及逐seed统计、异常时间点与摘要清单；不混入开门/关门回合"},
+    {"id": "report", "title": "动作诊断归档与正式评估记录交接", "after": ["curves"], "parallel_branches": [], "acceptance": "对应eval/diagnostics/action_curves保存报告、映射及全部原数据；共同seed42–46单列，不把不同策略轨迹作真值；后续正式回合继续保留逐步数据且不追加诊断回合"}
+  ]
+}
