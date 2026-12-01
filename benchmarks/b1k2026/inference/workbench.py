@@ -61,16 +61,20 @@ class NativeInferenceManager:
                     language_mode=item['language_mode'],
                     run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
                     label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item['optimizer_step']}"))
+        return dict(benchmark='b1k2026', host=self.bind_host, gpus=self._gpus(),
+            source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
+            session_isolation='connection-v1', max_envs_per_service=4,
+            checkpoints=[dict(c, version='V_0_0', method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
+
+    @staticmethod
+    def _gpus():
         output = subprocess.check_output(['nvidia-smi', '--query-gpu=index,name,memory.total,memory.used',
                                           '--format=csv,noheader,nounits'], text=True, timeout=10)
         gpus = []
         for line in output.strip().splitlines():
             index, name, total, used = (s.strip() for s in line.split(','))
             gpus.append(dict(index=int(index), name=name, total_mb=float(total), used_mb=float(used)))
-        return dict(benchmark='b1k2026', host=self.bind_host, gpus=gpus,
-            source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
-            session_isolation='connection-v1', max_envs_per_service=4,
-            checkpoints=[dict(c, version='V_0_0', method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
+        return gpus
 
     def prepare(self, request):
         allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode'}
@@ -87,12 +91,12 @@ class NativeInferenceManager:
             task=request.get('task', 'turning_on_radio'), language_mode=request.get('language_mode', 'task_description'),
             gpu_index=request.get('gpu_index'), policy_host=self.bind_host, policy_port=request.get('port'))
         if not official:
-            from benchmarks.b1k2026.contracts import inspect_training_checkpoint
-            identity = inspect_training_checkpoint(checkpoint)
+            from benchmarks.b1k2026.contracts import inspect_inference_checkpoint
+            identity = inspect_inference_checkpoint(checkpoint)
             payload.update(checkpoint=str(checkpoint), checkpoint_sha256=identity['checkpoint_sha256'], engineering_only=True)
             payload['language_mode'] = identity['language_mode']
         spec = self.launch._v12_prepare(payload, policy_only=True)
-        gpus = self.options()['gpus']
+        gpus = self._gpus()
         if not any(g['index'] == spec['gpu_index'] for g in gpus):
             raise ValueError('所选推理 GPU 不存在')
         with socket.socket() as probe:
@@ -102,9 +106,20 @@ class NativeInferenceManager:
                     port=spec['port'], checkpoint=str(checkpoint), gpu_index=spec['gpu_index'],
                     log=str(self.record.parent / f"native-policy-{spec['port']}.log"))
 
-    def start(self, request):
+    def start_for_evaluation(self, payload):
+        return self.start(payload['request'], evaluation=payload['evaluation'])
+
+    def start(self, request, *, evaluation=None):
         with self.lock:
             prepared = self.prepare(request)
+            if evaluation is not None:
+                spec = prepared['serve_spec']
+                if spec['task_name'] != evaluation['task'] or spec['method'] != evaluation.get('model_role'):
+                    raise ValueError('推理与评估任务或模型身份不匹配')
+                if spec.get('language', {}).get('mode') != evaluation.get('language_mode'):
+                    raise ValueError('推理与评估指令模式不匹配')
+                if evaluation.get('checkpoint_sha256') and spec['checkpoint_sha256'] != evaluation['checkpoint_sha256']:
+                    raise ValueError('权重身份已变化')
             self.record.parent.mkdir(parents=True, exist_ok=True)
             with Path(prepared['log']).open('ab') as log:
                 proc = subprocess.Popen(prepared['argv'], cwd=prepared['serve_spec']['cwd'],

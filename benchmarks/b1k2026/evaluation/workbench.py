@@ -423,7 +423,9 @@ class B1K2026EvaluationMixin:
                         or training.get('checkpoint_sha256') != request['checkpoint_sha256']):
                     raise ValueError('远端 checkpoint 必须与所选已就绪服务完全一致')
             else:
-                training = v12_contracts.inspect_training_checkpoint(checkpoint)
+                training = v12_contracts.inspect_inference_checkpoint(checkpoint)
+                if training['checkpoint_sha256'] != request['checkpoint_sha256']:
+                    raise ValueError('published checkpoint identity mismatch')
             task_index = next(i for i, name in TASKS.items() if name == task)
             if task_index not in training['tasks']:
                 raise ValueError('requested task was not in this training manifest')

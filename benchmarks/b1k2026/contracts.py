@@ -190,12 +190,11 @@ def _native_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
         raise ValueError("invalid workbench port/GPU")
     source = inspect_upstream(upstream)
     identity = inspect_checkpoint(checkpoint,role=role)
-    actual=checkpoint_digest(checkpoint)
-    # A local Agent must establish this digest from the actual official
-    # download and archive its provenance. Matching modality alone cannot
-    # distinguish a radio checkpoint from any other R1Pro task.
-    if actual!=verified_sha256:
-        raise ValueError("checkpoint download identity mismatch")
+    # The digest is established at checkpoint publication/registration.
+    # Starting a policy must not stream multi-GB model files again.
+    if not isinstance(verified_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", verified_sha256):
+        raise ValueError("missing published checkpoint identity")
+    actual = verified_sha256
     argv = [str(python),"-u",str(upstream/"scripts/b1k/serve_b1k.py"),
             "--model-path",str(checkpoint),"--modality-config-path",str(upstream/"examples/b1k/r1pro.py"),
             "--embodiment-tag","NEW_EMBODIMENT","--device","cuda","--control-mode","temporal_ensemble",
@@ -264,8 +263,12 @@ def file_sha256(path):
     return value.hexdigest()
 
 
-def inspect_training_checkpoint(checkpoint):
-    """Validate a published checkpoint, including optimizer/data state integrity."""
+def inspect_inference_checkpoint(checkpoint):
+    """Check published identity and model/processor metadata, not training state.
+
+    Full file integrity is established on publication and strict training resume.
+    Inference trusts the published digest; it never reads optimizer tensors.
+    """
     checkpoint = absolute(checkpoint)
     identity = read(checkpoint / 'b1k2026_training.json')
     run_id = identity.get('run_id', '')
@@ -284,7 +287,16 @@ def inspect_training_checkpoint(checkpoint):
         raise ValueError('incomplete or inconsistent self-trained checkpoint identity: ' + ','.join(invalid_identity))
     if not identity.get('tasks') or not set(identity['tasks']) <= {0,40}:
         raise ValueError('self-trained task whitelist missing or unsupported')
+    if not isinstance(identity.get('checkpoint_sha256'), str) or not re.fullmatch(r'[0-9a-f]{64}', identity['checkpoint_sha256']):
+        raise ValueError('missing published checkpoint digest')
     inspect_checkpoint(checkpoint, role='trained_2026')
+    return identity
+
+
+def inspect_training_checkpoint(checkpoint):
+    """Strict training recovery: verify actual model and optimizer/data state bytes."""
+    checkpoint = absolute(checkpoint)
+    identity = inspect_inference_checkpoint(checkpoint)
     if checkpoint_digest(checkpoint) != identity.get('checkpoint_sha256'):
         raise ValueError('self-trained checkpoint hash mismatch')
     world = identity.get('world_size', 1)
@@ -305,7 +317,9 @@ def inspect_training_checkpoint(checkpoint):
 def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
                        task_index, verified_sha256):
     from benchmarks.b1k2026.data.audit import TASKS
-    identity = inspect_training_checkpoint(checkpoint)
+    identity = inspect_inference_checkpoint(checkpoint)
+    if identity['checkpoint_sha256'] != verified_sha256:
+        raise ValueError('published checkpoint identity mismatch')
     if task_index not in identity['tasks']:
         raise ValueError('requested task was not in this training manifest')
     spec = _native_serve_spec(python=python,upstream=upstream,checkpoint=checkpoint,

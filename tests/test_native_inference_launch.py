@@ -117,7 +117,8 @@ def test_shared_policy_lifecycle_persists_and_recovers_without_restarting(setup,
     request = dict(checkpoint=str(config['checkpoint']), gpu_index=1, port=port,
                    source_dir=str(config['upstream']), python_path=str(config['python']),
                    task='turning_on_radio', language_mode='official_default')
-    monkeypatch.setattr(manager, 'options', lambda: {'gpus': [{'index': 1}]})
+    monkeypatch.setattr(manager, '_gpus', lambda: [{'index': 1}])
+    monkeypatch.setattr(manager, 'options', lambda: pytest.fail('start must not scan all checkpoints'))
     calls = []
     def popen(argv, **kwargs):
         calls.append((argv, kwargs))
@@ -128,7 +129,20 @@ def test_shared_policy_lifecycle_persists_and_recovers_without_restarting(setup,
         def __enter__(self): return self
         def __exit__(self, *args): pass
     monkeypatch.setattr(native, 'urlopen', lambda *args, **kwargs: Health())
-    job = manager.start(request)
+    prepare = manager.prepare
+    prepared = []
+    def counted(request):
+        prepared.append(request)
+        return prepare(request)
+    monkeypatch.setattr(manager, 'prepare', counted)
+    evaluation = dict(task='turning_on_radio', model_role='official', language_mode='official_default',
+                      checkpoint_sha256=config['checkpoint_sha256'])
+    with pytest.raises(ValueError, match='权重身份'):
+        manager.start_for_evaluation(dict(request=request, evaluation=dict(evaluation, checkpoint_sha256='wrong')))
+    assert not calls
+    prepared.clear()
+    job = manager.start_for_evaluation(dict(request=request, evaluation=evaluation))
+    assert len(prepared) == 1
     assert job['state'] == 'loading'
     assert calls[0][1]['env']['CUDA_VISIBLE_DEVICES'] == '1'
     assert calls[0][1]['start_new_session'] is True
