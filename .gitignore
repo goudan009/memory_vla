@@ -78,6 +78,9 @@ references/upstream/
 !/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/
 /Output/B1k2026/v[0-9]*/v[0-9]*/workflow/*
 !/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/*.json
+# Patrol rewrites these live status caches every two minutes; plans remain published.
+/Output/B1k2026/v0/v00/workflow/bag-grasp-handoff.json
+/Output/B1k2026/v0/v00/workflow/open-door-handoff.json
 
 # Reviewed text evidence for online diagnosis; keep weights/videos/runtime data ignored.
 !/Output/test_01/experiment_13/diagnostics/
