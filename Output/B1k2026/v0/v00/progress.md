@@ -384,3 +384,23 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 仍运行的训练不在清晨截断、不缩短scheduler。所有其他活动任务、冻结源码及正式权重保留；新主线仍为v047，无新方法版本、Git分支或worktree。
 
+# Plan v049 — Task40开门专项（2026-12-01）
+
+> 当前动作：研究配置、真实阶段ID及目标设备已有采样审计核对完成；等待总调度冻结训练编号、A100-A与seed。
+> 完成量：只读核对完成；GPU预检0/4、正式训练0/6000；本任务新增GPU作业/推理/闭环均0。
+> Agent Session：Codex /root，2026-12-01开门专项；机器：4090控制端，目标A100-A尚未映射到UUID。
+> 代码版本：读取时main HEAD a093b81b6cd5ead0ec5f62c91034d633fbe30f22；控制面live摘要c7dab3a2bfe2281eb9de5615c0a32ce226d99cc8fa7ef9e04d60e7f301d11f79。共享工作区其他修改保留；本次只新增任务记录，未同步或重载服务。
+> 配置：workflow/open-door-recipe-draft.json；依据：workflow/open-door-evidence-20261201.json（14:24:15 +08:00）。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| 开门专项身份与调度冻结 | 受阻 | 本任务run_id、A100-A host/index/UUID与统一seed尚未由总调度冻结；006只有历史工程映射，无已核实的受保护释放回执；010亦有历史预检。工作台建议train021仅是候选，不占号、不创建正式目录。 |
+| 开门阶段与目标设备数据审计 | 只读核对完成；最终配方待复核 | 实际train007绑定registry中200条skill_1全为open door，稳定ID task040_8f4e844fcf43。A100只读preview训练89882窗口/180条、验证8708窗口/20条，示教覆盖100%；stride1、原16动作域，manifest与registry摘要记录。execution_verified=false，不能当工程验收通过。 |
+| 开门单卡配方与严格恢复预检 | 待开始 | train007原2×8×4=64；单卡草案1×8×8=64，继承实际冻结/优化器/dropout等，需最终配方暂停2恢复4及阶段验证，不复用双卡凭证。 |
+| 开门专项6000步正式训练 | 待开始 | 6000步、LR1e-4 cosine5%warmup、独立通用基座、保存2000/4000/6000；身份/资源冻结及匹配预检前不提交。无job ID。 |
+| 开门固定验证集结果 | 待开始 | 沿用20条阶段固定验证协议，对实际保存点验证；专项loss单列。 |
+| 开门训练权重与报告归档 | 待开始 | 尚无本任务checkpoint或训练报告；保留所有计划内权重及必要严格恢复状态。 |
+| 交接统一评估 | 待开始 | 完成后交2000/4000/6000实际ID/路径/SHA和报告，优先6000；本Agent不启动闭环。 |
+
+下次检查触发：总调度发布编号/A100-A/seed冻结记录后，重读最新计划、实际jobs、GPU UUID及资源，执行原工作台同配方预检。当前不安装watcher、不自动选卡或选号，所有其他活动作业与原train007保持原状。
+

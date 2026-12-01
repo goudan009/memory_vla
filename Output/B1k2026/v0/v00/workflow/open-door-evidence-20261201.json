@@ -1,0 +1,341 @@
+{
+  "checked_at": "2026-12-01T14:24:15.081489+08:00",
+  "options": {
+    "next_training_identity": {
+      "run_id": "b1k2026__v0__v00__train021",
+      "preflight_run_id": "b1k2026__v0__v00__train021__preflight001",
+      "formal_training_number": 21
+    },
+    "gpus": [
+      {
+        "index": 0,
+        "uuid": "GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70",
+        "total_mb": 81920,
+        "used_mb": 6777
+      },
+      {
+        "index": 1,
+        "uuid": "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936",
+        "total_mb": 81920,
+        "used_mb": 9613
+      },
+      {
+        "index": 2,
+        "uuid": "GPU-996ed9bb-ef43-12e7-2d63-be949b64988b",
+        "total_mb": 81920,
+        "used_mb": 9613
+      },
+      {
+        "index": 3,
+        "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82",
+        "total_mb": 81920,
+        "used_mb": 69479
+      }
+    ],
+    "sync": {
+      "enabled": false,
+      "state": "synced",
+      "host": "172.28.62.17",
+      "live_source": "/nvme3/projects/memory_vla/deployments/b1k2026_live",
+      "digest": "c7dab3a2bfe2281eb9de5615c0a32ce226d99cc8fa7ef9e04d60e7f301d11f79",
+      "error": null,
+      "last_synced": "2026-12-01T08:45:35.366848",
+      "file_count": 189
+    },
+    "model_versions": {
+      "V_0_0": {
+        "prefix": "v0_0",
+        "backend": "b1k2026",
+        "benchmark": "b1k2026",
+        "display_name": "V0_0",
+        "family": "V0",
+        "description": "B1K-2026 / V0_0：GR00T N1.7 原生无记忆基线；V0 系列允许代码及训练参数小版本对照",
+        "launch_ready": true
+      }
+    }
+  },
+  "stage_options": {
+    "schema_version": 1,
+    "task_id": 40,
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+    "stages": [
+      {
+        "stage_id": "task040_a0a78df61be3",
+        "label": "move to · microwave_hjjxmi_0 → open door",
+        "episode_count": 200
+      },
+      {
+        "stage_id": "task040_8f4e844fcf43",
+        "label": "open door · microwave_hjjxmi_0",
+        "episode_count": 200
+      },
+      {
+        "stage_id": "task040_ab4451098817",
+        "label": "move to · popcorn_bag_73",
+        "episode_count": 200
+      },
+      {
+        "stage_id": "task040_1967bff4ce71",
+        "label": "pick up from · popcorn_bag_73, bar_byvbuc_0",
+        "episode_count": 199
+      },
+      {
+        "stage_id": "task040_614082a26265",
+        "label": "move to · microwave_hjjxmi_0 → place in",
+        "episode_count": 198
+      },
+      {
+        "stage_id": "task040_188a33b94c78",
+        "label": "place in · popcorn_bag_73, microwave_hjjxmi_0",
+        "episode_count": 200
+      },
+      {
+        "stage_id": "task040_ffd654eaff30",
+        "label": "close door · microwave_hjjxmi_0",
+        "episode_count": 200
+      },
+      {
+        "stage_id": "task040_b57d225aa65a",
+        "label": "turn on switch · microwave_hjjxmi_0",
+        "episode_count": 200
+      }
+    ],
+    "available": true,
+    "device": "a100",
+    "stage_routes": {
+      "train": true,
+      "eval": false
+    },
+    "certified_stage_ids": [],
+    "certified_source_episode_id": null,
+    "stage_capabilities": {
+      "train": false,
+      "eval": false,
+      "train_skill_language": false,
+      "eval_skill_language": false
+    }
+  },
+  "stage_preview": {
+    "available": true,
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "stage_ids": [
+      "task040_8f4e844fcf43"
+    ],
+    "observation_stride": 1,
+    "splits": {
+      "train": {
+        "episodes": 180,
+        "selected_episodes": 180,
+        "effective_anchors": 89882,
+        "native_anchors": 580495
+      },
+      "validation": {
+        "episodes": 20,
+        "selected_episodes": 20,
+        "effective_anchors": 8708,
+        "native_anchors": 64060
+      }
+    },
+    "execution_verified": false
+  },
+  "stage_resolution": {
+    "derived_from": "train007 actual configuration.stage_binding.registry_payload; all occurrence_id=skill_1 raw skill_description=open door",
+    "stage_id": "task040_8f4e844fcf43",
+    "occurrences": 200,
+    "task_prompt": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+  },
+  "train007": {
+    "job": {
+      "id": "b1k2026__v0__v00__train007",
+      "run": "b1k2026__v0__v00__train007",
+      "training_run_id": "b1k2026__v0__v00__train007",
+      "benchmark": "b1k2026",
+      "version": "V_0_0",
+      "display_version": "V0_0",
+      "method_family": "V0",
+      "arm": "baseline",
+      "tasks": [
+        40
+      ],
+      "max_steps": 6000,
+      "initiator": "agent",
+      "parameter_summary": {
+        "learning_rate": 0.0001,
+        "global_decisions": 64,
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+      },
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
+      "gpu_index": null,
+      "gpus": [
+        0,
+        2
+      ],
+      "notes": "Task40末技能专项操作能力对照",
+      "validation_revision": "0f4ab5f0d1a937f3744841b343c423b75eb020ff7249b7799d0d15efcc6ac44b",
+      "worker_alive": false,
+      "category": "formal_training",
+      "formal_training_number": 7,
+      "can_stop": false,
+      "can_cancel": false,
+      "queue": {
+        "status": "completed",
+        "created_at": "2026-12-01T01:22:54.394320",
+        "previous_state": {},
+        "jobs": [
+          {
+            "run": "b1k2026__v0__v00__train007",
+            "arm": "baseline"
+          }
+        ],
+        "checked_at": 1796075815.340963,
+        "affected_runs": [
+          "b1k2026__v0__v00__train007"
+        ],
+        "supervisor_alive": false
+      },
+      "stop_step_editable": true,
+      "stop_boundary": "checkpoint",
+      "stop_after_step": null,
+      "can_delete_files": true,
+      "can_delete_checkpoint": true,
+      "delete_requires_preview": true,
+      "checkpoint_interval": 2000,
+      "can_delete": true,
+      "state": "complete",
+      "step": 6000,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step006000/checkpoint",
+      "pid": 2345591,
+      "resume": {
+        "available": false,
+        "reason": "只从已退出的暂停作业及其最新完整断点严格恢复"
+      },
+      "additional_training": {
+        "available": true,
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step006000/checkpoint",
+        "parent_step": 6000,
+        "default_additional_steps": null,
+        "learning_rate": null,
+        "scheduler": null,
+        "reason": "追加阶段保留模型、Optimizer、RNG及采样游标；必须显式选择新阶段学习率与调度器"
+      }
+    },
+    "request": {
+      "benchmark": "b1k2026",
+      "version": "V_0_0",
+      "run_id": "b1k2026__v0__v00__train007",
+      "initiator": "agent",
+      "notes": "Task40末技能专项操作能力对照",
+      "engineering_only": false,
+      "preflight_only": false,
+      "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+      "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+      "gpus": [
+        0,
+        2
+      ],
+      "microbatch": 8,
+      "effective_batch": 64,
+      "video_backend": "torchcodec",
+      "decode_only_used_frames": true,
+      "seed": 42,
+      "gradient_checkpointing": true,
+      "minimum_free_mib": 44000,
+      "finetune": {
+        "tune_llm": false,
+        "tune_visual": false,
+        "tune_projector": true,
+        "tune_diffusion_model": true,
+        "state_dropout_prob": 0.2,
+        "global_batch_size": 16,
+        "gradient_accumulation_steps": 4,
+        "dataloader_num_workers": 0,
+        "learning_rate": 0.0001,
+        "weight_decay": 0.00001,
+        "warmup_ratio": 0.05,
+        "max_steps": 6000,
+        "save_steps": 2000,
+        "shard_size": 1024,
+        "episode_sampling_rate": 0.1,
+        "num_shards_per_epoch": 100000
+      },
+      "training": {
+        "optim": "adamw_torch_fused",
+        "lr_scheduler_type": "cosine",
+        "max_grad_norm": 1,
+        "bf16": true,
+        "tf32": true,
+        "fp16": false,
+        "logging_steps": 10,
+        "save_total_limit": 5,
+        "save_only_model": false,
+        "eval_strategy": "no",
+        "use_ddp": true
+      },
+      "observation_stride": 1,
+      "stage_selection": {
+        "stage_ids": [
+          "task040_b57d225aa65a"
+        ],
+        "execution": "continuous",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+      },
+      "accept_preflight": "b1k2026__v0__v00__train007__preflight002",
+      "formal_training_number": 7,
+      "enqueue": true,
+      "cleanup_preflight": false,
+      "depends_on": [
+        "b1k2026__v0__v00__train004"
+      ]
+    },
+    "batch": {
+      "world_size": 2,
+      "microbatch": 8,
+      "accumulation": 4,
+      "effective": 64
+    },
+    "recipe_sha256": "6cebe91315e153dba548d3ecbc499985ec1a4308e53e14c25ab1e15cbd75fc6e",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "adapter_source_sha256": {
+      "benchmarks/b1k2026/training/worker.py": "d24eff7ece2123c4db1340b87d2f5c4b0784ccea585f87f89e7f88c49d09ff24",
+      "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+      "benchmarks/b1k2026/training/sampling.py": "488f708c7c2709dc02a4f9dc4432cdf4d4b58667d9b620f797396e082d658f13",
+      "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+      "benchmarks/b1k2026/training/continuation.py": "fb83270cbe96423d7dc99d4b56fb15a435a2da19e7cacc5a838067f995b45d31",
+      "benchmarks/b1k2026/training/resume.py": "3e867a37e8573543c1c27a17f1cb679cb27efad2b323d006475d2c43591d9ff4",
+      "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+      "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+      "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+      "benchmarks/b1k2026/capabilities.py": "cfe3e0fff7abccbef97dbdc611bb07b342582de47a9b933e304c09f6fa5cadce",
+      "benchmarks/b1k2026/contracts.py": "4c252cefd8746c88977b64e4c8f5402b95a41d862989bebcfd8a324d4d06a773",
+      "benchmarks/b1k2026/training/config.py": "ce251f768130a115297cb0861a7bcbb254a2671ef682d111fc30c858c282f4aa",
+      "benchmarks/b1k2026/training/workbench.py": "f5772f9eac0633d643b3defe4078f6fbcdfaa4cd25b2287cbda1ede2a58a5c1d",
+      "benchmarks/b1k2026/training/remote_workbench.py": "ac09e11e5807193bdcdf740763e1594f94e2c9eddb0d54e4f02ce6f0a7295daf",
+      "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+      "benchmarks/b1k2026/identity.py": "7961d585d71544dcac7c6f41b94a026b11572ae78d361c10d8ff11313c4be9c6",
+      "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+      "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452",
+      "benchmarks/b1k2026/training/acceptance.py": "bfddb4ff7cd56f7d0e60b16e8d525a55a8eb30fac0687cf6db2bd7e23ab034cc",
+      "benchmarks/b1k2026/training/stage_acceptance.py": "c58f14618ad5412d3dd8922c56840ecb997cb7969059c2099c9195d53b57348a",
+      "benchmarks/b1k2026/training/stage_worker.py": "23baaef86b1568c873e7ed95918a3faf185642e6a7ae2eeb3f7e44a8b52933af",
+      "benchmarks/b1k2026/training/stage_binding.py": "ca9cdec3d566d33c89b47b789b0f5a5bd8393edc82efc25b994cb67aab7cbc3c",
+      "benchmarks/b1k2026/training/stage_sampling.py": "ad7bec3cc95df04dd582811fed76b70371164cf97f1197969574db1c08832429",
+      "benchmarks/b1k2026/training/stage_resume.py": "78fec38da17cdb3fd8868549d8b2c2467e4e0cd8f30d9d647ac5fa42f41fdd3d",
+      "benchmarks/b1k2026/training/stage_submission.py": "425dbb00fbaf407f2e89cfc8736528d7160e36e026172b6ff22e81b9907278c1",
+      "benchmarks/b1k2026/training/stage_validation.py": "7ada7063ddac3c9a490848aab9f67d1d50463fdb6d913b6c28f0c0272bccf351",
+      "benchmarks/b1k2026/training/validation.py": "cbafe59712981083ece792ee8563d146ad1a6de5104112f444aec63c3241e71b",
+      "benchmarks/b1k2026/training/validation_workbench.py": "e5859df0a83693e0af961cb9ac63ccd16bc2c3d790d8d95987f02929414a379a",
+      "benchmarks/b1k2026/stages/registry.py": "e441810585ebc641bd61b07c7415838161ed1446598c8d1d98fa37e8bd79f898",
+      "benchmarks/b1k2026/stages/request.py": "7056c087a3e13fb1664e3217f90d5d7c173470f23f1fe08eb4fe951ebb456ca4",
+      "benchmarks/b1k2026/stages/planning.py": "a6224a819f8061d826d1fb09871beeacffbf32db95f979c2f325afc9ee2a6eaa"
+    }
+  },
+  "allocation_status": {
+    "run_id": null,
+    "gpu_uuid": null,
+    "seed": null,
+    "reason": "No coordinator allocation record found; A100-A mapping and specialty seed not frozen. Advertised train021 is a suggestion, not a reservation. Historical006/010 not safe to reuse."
+  }
+}

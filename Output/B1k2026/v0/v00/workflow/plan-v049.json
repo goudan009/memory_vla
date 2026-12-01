@@ -1,0 +1,276 @@
+{
+  "version": "v049",
+  "parent_plan": "v048",
+  "created_at": "2026-12-01T14:24:15.081489+08:00",
+  "author": "Codex /root",
+  "goal": "验证独立通用GR00T N1.7基座仅训练Task40已标注开门阶段后能否学会精准开门",
+  "reason": "用户授权新的单卡开门专项6000步训练及必要匹配预检；总调度编号/设备/seed尚未冻结。保留v047全部已有作业及产物，不改公共训练框架，不自行闭环。 另一会话同时创建抓袋v048，保留其节点并将开门主线顺延至v049，避免覆盖。",
+  "mainline": [
+    "door-allocation",
+    "door-preflight",
+    "door-train",
+    "door-archive",
+    "door-handoff"
+  ],
+  "nodes": [
+    {
+      "id": "resource-audit",
+      "title": "夜间资源与重复实验核对",
+      "after": [],
+      "parallel_branches": [
+        "stride8-training",
+        "last-skill-training",
+        "fixed-validation"
+      ],
+      "acceptance": "Latest main and all Train005..latest requests checked; real UUID/free VRAM/processes and disk checked; retain unrelated jobs/frozen sources."
+    },
+    {
+      "id": "stride8-training",
+      "title": "Task40 Stride8正式训练",
+      "after": [
+        "resource-audit"
+      ],
+      "parallel_branches": [
+        "last-skill-training",
+        "fixed-validation"
+      ],
+      "acceptance": "Train005 reservation if valid; 1 A100 micro64 accum1 Batch64, stride8 phase0, GC on, pipeline2/2/1 workers0; original Train001 scientific recipe, LR1e-4 cosine warmup5%, seed42, 6000 steps, complete saves2000/4000/6000. Exact strict-resume preflight gate; persistent queue launches formal automatically. Real finite optimizer updates and shard switch."
+    },
+    {
+      "id": "last-skill-training",
+      "title": "Task40末技能专项正式训练",
+      "after": [
+        "resource-audit"
+      ],
+      "parallel_branches": [
+        "stride8-training",
+        "fixed-validation"
+      ],
+      "acceptance": "Reuse Train007 formal reservation and exact accepted stage recipe where matching; otherwise only necessary same-recipe preflight including final stage validation. task040_b57d225aa65a continuous original language/actions, stride1, 2 A100 micro8 accum4 Batch64, LR1e-4 cosine warmup5% seed42 6000 steps full saves2000/4000/6000. Keep training beyond morning if unfinished."
+    },
+    {
+      "id": "fixed-validation",
+      "title": "固定验证集对照",
+      "after": [
+        "resource-audit"
+      ],
+      "parallel_branches": [
+        "stride8-training",
+        "last-skill-training"
+      ],
+      "acceptance": "Reuse exact n17-heldout-five-anchors-v1 results; priority Train001/002/004 step6000 then missing2000/4000, Train003 effective2000 and new checkpoints. Same20x5 samples/seed/noise/time/stats protocol; record FM and normalized/physical MAE/MSE and hashes. Stage metrics separately."
+    },
+    {
+      "id": "full-task-evaluation",
+      "title": "完整任务配对闭环",
+      "after": [
+        "fixed-validation"
+      ],
+      "parallel_branches": [
+        "stride8-training",
+        "last-skill-training"
+      ],
+      "acceptance": "Reuse valid rounds; Train001/002/004 step6000 target10 matched instance/seed pairs each with existing native full-task protocol TE on RTC off unchanged chunk/language/timeout, video and failure stage. New checkpoints as capacity permits. Never use uncertified stages."
+    },
+    {
+      "id": "night-report",
+      "title": "夜间运行报告",
+      "after": [
+        "stride8-training",
+        "last-skill-training",
+        "fixed-validation",
+        "full-task-evaluation"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Actual run/job/GPU/steps/checkpoint/validation summary; per1000 loss/group error, real and sample-equivalent epochs, throughput/VRAM/data wait, paired success separate task progress and blockers; running jobs allowed at morning handoff."
+    },
+    {
+      "id": "bag-identity",
+      "title": "抓袋编号资源与统一种子锁定",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "总调度与现有受保护分配器解决008历史性能预检冲突并返回唯一预留run_id；确认单张A100-B的宿主机/index/UUID及与开门、开机对照统一的seed。仅GET核对；未满足不提交GPU预检。"
+    },
+    {
+      "id": "bag-preflight",
+      "title": "抓袋实际配方与严格恢复预检",
+      "after": [
+        "bag-identity"
+      ],
+      "parallel_branches": [],
+      "acceptance": "在同一正式预留身份下绑定必要预检子编号，不另占正式号；使用task040_1967bff4ce71、原任务语言、180/20、stride1、全部16真实动作在阶段内。单卡8x8=64候选与实际目标数据、源码及配方完全匹配；6000步scheduler，最多100步必要预检，按train007优先4步pause2严格恢复到4、验证真实更新/保存重载及固定阶段验证集。原Workbench preview/start/jobs核对通过，不修改公共框架或科学配置。"
+    },
+    {
+      "id": "bag-train",
+      "title": "抓袋专项六千步训练",
+      "after": [
+        "bag-preflight"
+      ],
+      "parallel_branches": [],
+      "acceptance": "展示锁定V_0_0、完整run_id、统一seed、A100-B UUID、6000步预算及同配置Workbench preview后提交initiator=agent、notes与最新agent_plan；核对真实job/output和实跑更新。通用N1.7独立初始化，保留原网络/冻结/dropout/optimizer/LR/180-20，完整保存2000/4000/6000及必要严格恢复权重。现有持久队列/supervisor巡检不超过30分钟，故障原配方留证报告阻塞。"
+    },
+    {
+      "id": "bag-archive-handoff",
+      "title": "抓袋检查点归档与统一评估交接",
+      "after": [
+        "bag-train"
+      ],
+      "parallel_branches": [],
+      "acceptance": "核对6000终态、自动training_report、实际完整配方、有效窗口/覆盖率、分部件loss/梯度(左右臂/夹爪)、速度/显存、同一固定验证样本结果。交付2000/4000/6000的真实checkpoint ID/绝对路径/SHA与报告，优先6000给统一评估Agent；保留全部计划内/恢复权重；不启动闭环。训练完成不得记作精准抓取成功；单卡双环境10有效回合由统一评估验收。"
+    },
+    {
+      "id": "door-allocation",
+      "title": "开门专项身份与调度冻结",
+      "after": [],
+      "parallel_branches": [
+        "door-data-audit",
+        "bag-identity"
+      ],
+      "acceptance": "总调度提供规范正式run_id、seed和A100-A宿主机/index/UUID；006仅凭受保护迁移、依赖核对、释放与编号门禁回执复用，否则协调确认空闲正式编号。核对实时jobs/容量，不猜编号、不换卡抢占。"
+    },
+    {
+      "id": "door-data-audit",
+      "title": "开门阶段与目标设备数据审计",
+      "after": [],
+      "parallel_branches": [
+        "door-allocation"
+      ],
+      "acceptance": "从真实registry及200条skill_1/open door原始标注解析稳定stage_id；A100实际180/20 split、stride1、全部16有效动作落在阶段内、完整任务原文。记录有效帧/窗口、覆盖率、manifest/registry/源码摘要。只读预览89882/8708窗口、execution_verified=false；启动前按最终实际配方复核。"
+    },
+    {
+      "id": "door-preflight",
+      "title": "开门单卡配方与严格恢复预检",
+      "after": [
+        "door-allocation",
+        "door-data-audit"
+      ],
+      "parallel_branches": [],
+      "acceptance": "工作台同配方preview/start，1卡Batch64，继承train007实际网络/优化器/标签/数据；拟micro8×accum8。真实前后向、模块梯度/参数更新、完整保存重载、暂停2恢复至4及阶段固定验证通过，scheduler horizon6000。匹配最终配方/源码门禁；失败报告阻塞。"
+    },
+    {
+      "id": "door-train",
+      "title": "开门专项6000步正式训练",
+      "after": [
+        "door-preflight"
+      ],
+      "parallel_branches": [
+        "door-fixed-validation"
+      ],
+      "acceptance": "原工作台同配方preview→资源核对→start；initiator=agent、notes、规范run_id、最新agent_plan，核实真实job ID/UUID/输出。独立通用N1.7基座，LR1e-4 cosine warmup5%，Batch64，6000 optimizer steps，完整保存2000/4000/6000。接现有持久队列/监督，保留严格恢复权重，记录分组loss/梯度、更新、速度和错误。"
+    },
+    {
+      "id": "door-fixed-validation",
+      "title": "开门固定验证集结果",
+      "after": [
+        "door-preflight"
+      ],
+      "parallel_branches": [
+        "door-train"
+      ],
+      "acceptance": "沿用train007阶段固定验证协议与原20条验证示教，限定开门有效锚点；对实际2000/4000/6000权重经工作台验证。锁定样本、seed、噪声/时间及训练统计量，记录分部件结果与摘要；缺失如实报告，不与完整任务loss直接比较。"
+    },
+    {
+      "id": "door-archive",
+      "title": "开门训练权重与报告归档",
+      "after": [
+        "door-train",
+        "door-fixed-validation"
+      ],
+      "parallel_branches": [],
+      "acceptance": "核实累计6000完成、2000/4000/6000实际Checkpoint ID/绝对路径/SHA、清单和必要严格恢复状态；核对工作台training_report.md、完整实际配方及备注，保留所有计划内权重。"
+    },
+    {
+      "id": "door-handoff",
+      "title": "交接统一评估",
+      "after": [
+        "door-archive"
+      ],
+      "parallel_branches": [],
+      "acceptance": "生成统一评估Agent可消费的三权重清单和报告，优先6000，其他留作学习曲线；不自行启动闭环，不自行清理。操作能力等待统一评估单卡双环境10有效回合结果。"
+    }
+  ],
+  "locked_identity": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "display_version": "V0.0",
+    "test_id": null,
+    "experiment_id": null,
+    "run_id": null,
+    "train_id": null
+  },
+  "locked_recipe": {
+    "task": 40,
+    "initialization": "independent generic GR00T N1.7; never Train005 fine-tuned weights",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "stage_selection": {
+      "stage_ids": [
+        "task040_8f4e844fcf43"
+      ],
+      "execution": "continuous",
+      "language": "task",
+      "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+    },
+    "split": [
+      180,
+      20
+    ],
+    "observation_stride": 1,
+    "action_offsets": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "effective_batch": 64,
+    "optimizer_steps": 6000,
+    "learning_rate": 0.0001,
+    "scheduler": "cosine",
+    "warmup_ratio": 0.05,
+    "checkpoint_steps": [
+      2000,
+      4000,
+      6000
+    ],
+    "seed": null,
+    "inherit": "actual Train007 request in workflow/open-door-evidence-20261201.json",
+    "single_gpu_candidate": {
+      "world_size": 1,
+      "microbatch": 8,
+      "accumulation": 8,
+      "rationale": "保留train007实际microbatch8，单卡累积8维持Batch64；须重新匹配预检。"
+    }
+  },
+  "budget": {
+    "formal_runs": 1,
+    "formal_optimizer_steps": 6000,
+    "matching_preflight_optimizer_steps": 4,
+    "matching_preflight_pause_step": 2,
+    "autonomous_closed_loop_jobs": 0,
+    "expected_hours": "4–6 historical estimate only"
+  },
+  "current_blockers": [
+    "总调度尚未预留正式训练编号；工作台仅建议train021，006/010未获可复用回执",
+    "A100-A的host/index/UUID映射与调度尚未冻结",
+    "专项统一seed未由总调度冻结；train007历史42仅作证据"
+  ],
+  "preserved_work": {
+    "previous_plan": "v047",
+    "train007": "complete6000; reference recipe only",
+    "other_jobs": "preserve all unrelated jobs and immutable snapshots",
+    "framework_changes": false,
+    "branch": "main",
+    "bag_grasp_plan": "v048; preserve its research choices, nodes and independent blockers"
+  }
+}

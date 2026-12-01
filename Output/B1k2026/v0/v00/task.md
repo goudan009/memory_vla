@@ -1,5 +1,9 @@
 # B1K2026 / V0 / V00
 
+## Task40 开门专项（2026-12-01，plan v049）
+
+用户授权独立通用N1.7基座、仅开门skill_1、原始完整任务语言、180/20、stride1且16动作全部位于阶段内的单A100-A训练：6000步、Batch64、LR1e-4 cosine5%warmup、完整保存2000/4000/6000，沿用train007实际网络与阶段采样配方。真实registry解析为task040_8f4e844fcf43。总调度须先冻结正式编号、A100-A的UUID及seed；006仅经受保护迁移/依赖核对/编号门禁释放后可用，不手工复用，也不重编号007。尚无本任务作业。完整任务、阻塞证据与配方草案见[workflow/open-door-task.md](workflow/open-door-task.md)。不改公共训练框架、不停止其他作业、不自行闭环或清理权重；最终交接统一评估Agent，等待单卡双环境10有效回合。
+
 ## Task40 stage local acceptance (2026-11-30, plan v044)
 
 User requests all acceptance in docs/workbench/b1k2026-stages/13-ready-for-local-run.md. After target-device stage audit, use a newly allocated engineering identity for only the last actual Task40 stage, stride1 and original task language, generic V0_0 initialization, unchanged 180/20 split and two-A100 Batch64 recipe (2×micro8×accum4). Execute4 optimizer steps with complete pause2/resume and final held-out validation. Formal6000-step training is preview-only, not authorized to start. Preserve independent v042 work and every existing/frozen job; physical tolerance parameters require measured calibration and user approval. Detailed acceptance plan: docs/workbench/b1k2026-stages/workflow/plan-v004.json.
