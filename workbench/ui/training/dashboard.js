@@ -1688,21 +1688,31 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const epoch=detail.epoch_progress;
     const epochValue=epoch?.current!=null?'第 '+epoch.current+' 轮':detail.epochs?.length?'第 '+detail.epochs.at(-1).epoch+' 轮':'未记录';
     const epochHint=epoch?.completed!=null?'已完成 '+epoch.completed+' 个完整 Epoch':'按实际数据遍历统计';
+    const timing = detail.timing || {}, lastSeconds = timing.last_step_seconds ?? job?.last?.seconds;
+    const trainingEnded = ['completed','complete','validating'].includes(job?.status) ||
+      (Number.isFinite(job?.step) && Number.isFinite(job?.max_steps) && job.max_steps > 0 && job.step >= job.max_steps);
+    const trainingActive = ['training','running'].includes(job?.status);
+    const etaValue = trainingEnded ? '已结束' : trainingActive && Number.isFinite(timing.eta_seconds) && timing.eta_seconds > 0 ? timeSpan(timing.eta_seconds) : '—';
+    const etaHint = trainingEnded ? '独立验证另计' : trainingActive ? '按近期步耗时估算' : '非训练中';
+    const startTime = typeof job?.started_at === 'string' && job.started_at.trim() ? job.started_at.replace('T',' ').slice(0,16) : '—';
     const metrics = [['训练步数', (job?.step ?? '—') + ' / ' + (job?.max_steps ?? '—'), '优化器更新次数'],
       ['Epoch',epochValue,epochHint],
       ['训练 Loss', fmt(job?.last?.loss), job?.last?.loss_step!=null?'step '+job.last.loss_step+' · 日志记录值':'最近已记录的训练损失'],
-      ['验证 Loss',latestValidation?fmt(latestValidation.validation_loss):'未验证',latestValidation?'checkpoint step '+latestValidation.step:'尚无有效验证结果']];
+      ['验证 Loss',latestValidation?fmt(latestValidation.validation_loss):'未验证',latestValidation?'checkpoint step '+latestValidation.step:'尚无有效验证结果'],
+      ['累计训练耗时',timeSpan(timing.elapsed_seconds),timing.scope==='recorded_training_intervals'?'日志区间计时':'优化循环计时'],
+      ['预计剩余时间',etaValue,etaHint],
+      ['近期平均步耗时',Number.isFinite(timing.recent_mean_step_seconds)?timing.recent_mean_step_seconds.toFixed(2)+' s/步':'—','按近期训练记录统计'],
+      ['开始时间',startTime,'作业记录时间']];
     const runtimeValues=[['训练吞吐',job?.last?.decisions_per_second_end_to_end,job?.last?.throughput_unit||'决策 / 秒'],['峰值显存',job?.last?.peak_allocated_gib,'GiB']].filter(([,v])=>Number.isFinite(v));
     el('train-extra-runtime-metrics').innerHTML=runtimeValues.map(([label,v,unit])=>'<div><label>'+esc(label)+'</label><strong>'+esc(fmt(v))+' '+esc(unit)+'</strong></div>').join('');
     el('train-extra-runtime-metrics').hidden=!runtimeValues.length;
     el('train-metrics').innerHTML = metrics.map(([label,value,hint]) => '<div class="metric"><label>' + label + '</label><strong>' + esc(value) + '</strong><small>' + esc(hint) + '</small></div>').join('');
-    const timing = detail.timing || {}, lastSeconds = timing.last_step_seconds ?? job?.last?.seconds;
     el('train-runtime-details').hidden=!runtimeValues.length&&![timing.elapsed_seconds,timing.recent_mean_step_seconds].some(Number.isFinite);
     el('train-runtime-summary').textContent=[Number.isFinite(timing.elapsed_seconds)?'已用 '+timeSpan(timing.elapsed_seconds):'',Number.isFinite(timing.recent_mean_step_seconds)?timing.recent_mean_step_seconds.toFixed(2)+' s/步':''].filter(Boolean).join(' · ');
     el('train-elapsed-note').textContent=timing.scope==='recorded_training_intervals'?'日志区间计时':'优化循环计时';
     el('train-elapsed').textContent = timeSpan(timing.elapsed_seconds);
-    el('train-eta').textContent = timing.eta_seconds === 0 ? '训练已结束' : timeSpan(timing.eta_seconds);
-    el('train-eta-note').textContent = timing.eta_seconds === 0 ? '训练优化已结束；独立验证状态另计' :
+    el('train-eta').textContent = etaValue;
+    el('train-eta-note').textContent = trainingEnded ? '训练优化已结束；独立验证状态另计' : !trainingActive ? '非训练中，不估算剩余时间' :
       timing.eta_seconds == null ? '等待运行中的计时记录；不含排队时间' :
       '剩余 ' + timing.remaining_steps + ' 步 × 最近 ' + timing.recent_samples + ' 步均值；' +
         (timing.scope === 'recorded_training_intervals' ? '按日志区间估算，包含区间内保存和验证耗时' : '不含保存和验证');
