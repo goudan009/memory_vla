@@ -22,7 +22,7 @@ function create(host, callbacks) {
  center.classList.add('rg-center');
  host.innerHTML='<section class="rg"><div class="rg-toolbar"><div class="rg-seg" role="group" aria-label="展开粒度"><button data-depth="0">研究总览</button><button data-depth="1">实验方案</button><button data-depth="2">完整谱系</button></div><button data-cmd="add">＋ 新建</button><button data-cmd="focus">聚焦分支</button><div class="rg-spacer"></div><button data-cmd="fit" title="适应画布">适应</button><button class="rg-quiet" data-cmd="left" title="切换实验目录">目录</button><button class="rg-quiet" data-cmd="right" title="切换节点详情">详情</button><button class="rg-quiet" data-cmd="refresh" title="同步研究图谱">↻</button></div><div class="rg-canvas"><svg aria-label="研究图谱"><g class="rg-world"></g></svg><div class="rg-hint">单击查看 · ＋ 展开 · 滚轮缩放 · 拖动画布</div><div class="rg-zoom"><button data-cmd="minus">−</button><span>100%</span><button data-cmd="plus">＋</button><button data-cmd="fit">适应</button></div><div class="rg-legend">彩色：研究组织　　灰色箭头：真实谱系</div></div><div class="rg-menu" hidden></div><div class="rg-save" role="status" style="padding:5px 10px"></div></section>';
  const q=s=>host.querySelector(s), svg=q('svg'), world=q('.rg-world'), menu=q('.rg-menu');
- const rootVersion=n=>{for(let x=n;x;x=ctx.nodes.get(x.parent))if(x.kind==='version')return x.id;return null};
+ const rootVersion=n=>{for(let x=n;x;x=ctx.nodes.get(x.parent))if(x.kind==='version'||x.kind==='engineering')return x.id;return null};
  const scopedItems=()=>data.items.filter(x=>x.scope===scope);
  const styleFor=id=>data.styles.find(x=>x.scope===scope&&x.record===id);
  function add(n,parent){if(graph.has(n.id))return;graph.set(n.id,n);parents.set(n.id,parent||null);if(parent)graph.get(parent).kids.push(n.id);else roots.push(n.id);}
@@ -32,12 +32,15 @@ function create(host, callbacks) {
   const actual=ctx.nodes.get(ctx.selected), vid=rootVersion(actual);
   const v=vid?ctx.nodes.get(vid):null;
   const family=actual?.kind==='family'?actual:null;
-  const vers=v?[v]:family?family.children.filter(visible).map(id=>ctx.nodes.get(id)):[...ctx.nodes.values()].filter(n=>n.kind==='version'&&visible(n.id));
-  if(family)add({id:family.id,kind:'family',title:family.title,raw:family,kids:[],style:styleFor(family.id)},null);
+  const dual=scope==='b1k2026';
+   const vers=dual?[...ctx.nodes.values()].filter(n=>['version','engineering'].includes(n.kind)&&visible(n.id)):v?[v]:family?family.children.filter(visible).map(id=>ctx.nodes.get(id)):[...ctx.nodes.values()].filter(n=>['version','engineering'].includes(n.kind)&&visible(n.id));
+   const research=dual?[...ctx.nodes.values()].find(n=>n.kind==='research'&&visible(n.id)):null;
+   if(research)add({id:research.id,kind:'research',title:research.title,raw:research,kids:[],color:0},null);
+  if(family&&!dual)add({id:family.id,kind:'family',title:family.title,raw:family,kids:[],style:styleFor(family.id)},null);
   const items=scopedItems(), links=data.links.filter(x=>x.scope===scope);
   function real(n,parent){add({id:n.id,kind:n.kind,title:n.title,raw:n,kids:[],style:styleFor(n.id)},parent);for(const id of n.children.filter(visible))real(ctx.nodes.get(id),n.id);}
   for(const version of vers){
-   add({id:version.id,kind:'version',title:version.title,raw:version,kids:[],style:styleFor(version.id)},family?.id||null);
+   add({id:version.id,kind:version.kind,title:version.title,raw:version,kids:[],color:version.kind==='engineering'?2:0,style:styleFor(version.id)},dual?(version.kind==='engineering'?null:research?.id||null):family?.id||null);
    const topics=items.filter(i=>i.kind==='topic'&&i.parent===version.id);
    const runIds=version.children.filter(visible);
    const placed=new Set();
@@ -57,20 +60,20 @@ function create(host, callbacks) {
     rest.forEach(id2=>real(ctx.nodes.get(id2),id));
    }
   }
-  if(!v&&!family&&actual&&visible(actual.id)&&!graph.has(actual.id))real(actual,null);
+  if(!dual&&!v&&!family&&actual&&visible(actual.id)&&!graph.has(actual.id))real(actual,null);
   if(focus&&!graph.has(focus))focus=null;
  }
  function chain(id){const a=[];for(let x=id;x&&graph.has(x);x=parents.get(x))a.unshift(x);return a;}
  function topic(id){return chain(id).find(x=>graph.get(x).kind==='topic')||chain(id).find(x=>graph.get(x).kind==='unassigned')||null;}
  function color(n){for(let x=n;x;x=graph.get(parents.get(x.id))){const c=x.style?.color??x.color;if(Number.isInteger(c)&&colors[c])return colors[c];}return colors[0];}
  const expandable=n=>n.kids.length>0||n.kind==='train';
- function isOpen(n){if(closed.has(n.id))return false;if(open.has(n.id))return true;if(n.kind==='version'||n.kind==='family')return true;if(n.kind==='topic'||n.kind==='unassigned')return mode>=1;if(n.kind==='scheme')return mode>=2;return mode>=2;}
+ function isOpen(n){if(closed.has(n.id))return false;if(open.has(n.id))return true;if(['version','family','research','engineering'].includes(n.kind))return true;if(n.kind==='topic'||n.kind==='unassigned')return mode>=1;if(n.kind==='scheme')return mode>=1;return mode>=2;}
  function reveal(id){if(!graph.has(id))return;const path=chain(id);if(focus&&!path.includes(focus))focus=null;path.slice(0,-1).forEach(p=>{open.add(p);closed.delete(p);});selected=id;}
  function layout(){
   positions=new Map();let cursor=0,maxX=0;
   function place(id,x,level){
    const n=graph.get(id), kids=isOpen(n)?n.kids:[], h=n.kind==='version'?40:n.kind==='topic'?32:n.kind==='scheme'||n.kind==='unassigned'?30:25;
-   const w=n.kind==='version'||n.kind==='family'?126:n.kind==='topic'?150:n.kind==='scheme'||n.kind==='unassigned'?142:n.kind==='train'?112:n.kind==='checkpoint'?102:n.kind==='task'?118:112;
+   const w=['version','family','research','engineering'].includes(n.kind)?126:n.kind==='topic'?150:n.kind==='scheme'||n.kind==='unassigned'?142:n.kind==='train'?112:n.kind==='checkpoint'?102:n.kind==='task'?118:112;
    let y;
    if(kids.length){const ys=kids.map(k=>place(k,x+w+42,level+1));y=(ys[0]+ys[ys.length-1])/2;}
    else {y=cursor+h/2;cursor+=h+16;}
@@ -90,8 +93,8 @@ function create(host, callbacks) {
    }
    const record=n.raw?.raw, state=n.kind==='train'?(record?.status||record?.state):(record?.state||record?.status);
    const running=['train','eval'].includes(n.kind)&&['running','training'].includes(state);
-   const active=id===selected, synthetic=!n.raw||n.kind==='version'||n.kind==='family', fill=synthetic||active?c.bg:'#fff', stroke=active?'#7098cd':synthetic?c.line:'#dce3ec';
-   nodes+='<g class="rg-node'+(running?' rg-running':'')+'" role="button" tabindex="0" aria-label="'+esc(n.title+(running?' · 运行中':''))+'" aria-pressed="'+active+'" data-rg-node="'+esc(id)+'" data-rg-kind="'+esc(n.kind)+'"><title>'+esc((n.raw?.description||n.title)+(running?' · 运行中':''))+'</title><rect class="rg-box" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active?2:1)+'"/><circle cx="'+(p.x+10)+'" cy="'+p.mid+'" r="3" fill="'+c.line+'"/><text x="'+(p.x+19)+'" y="'+(p.mid+4)+'" font-size="12" fill="'+(synthetic?c.fg:'#52647b')+'">'+esc(short(n.title,n.kind==='topic'?17:14))+'</text></g>';
+   const active=id===selected, synthetic=!n.raw||['version','family','research','engineering'].includes(n.kind), fill=synthetic||active?c.bg:'#fff', stroke=active?'#7098cd':synthetic?c.line:'#dce3ec';
+   nodes+='<g class="rg-node'+(running?' rg-running':'')+'" role="button" tabindex="0" aria-label="'+esc(n.title+(running?' · 运行中':''))+'" aria-pressed="'+active+'" data-rg-node="'+esc(id)+'" data-rg-kind="'+esc(n.kind)+'"><title>'+esc((n.style?.note||n.note||n.raw?.engEntry?.purpose||n.raw?.raw?.notes||n.raw?.description||n.title)+(running?' · 运行中':''))+'</title><rect class="rg-box" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="5" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(active?2:1)+'"/><circle cx="'+(p.x+10)+'" cy="'+p.mid+'" r="3" fill="'+c.line+'"/><text x="'+(p.x+19)+'" y="'+(p.mid+4)+'" font-size="12" fill="'+(synthetic?c.fg:'#52647b')+'">'+esc(short(n.title,n.kind==='topic'?17:14))+'</text></g>';
    if(expandable(n)){const x=p.x+p.w+11;nodes+='<g class="rg-toggle" role="button" tabindex="0" data-rg-toggle="'+esc(id)+'" aria-label="'+(isOpen(n)?'收起':'展开')+esc(n.title)+'" aria-expanded="'+isOpen(n)+'"><circle cx="'+x+'" cy="'+p.mid+'" r="8" fill="white" stroke="'+c.line+'"/><text x="'+x+'" y="'+(p.mid+4)+'" text-anchor="middle" font-size="12" fill="'+c.fg+'">'+(isOpen(n)?'−':'+')+'</text></g>';}
    if(n.kind==='topic'&&!isOpen(n)&&n.conclusion){const x=p.x+p.w+30;nodes+='<path d="M'+(x-11)+' '+p.mid+' H'+x+'" stroke="'+c.line+'" fill="none"/><rect x="'+x+'" y="'+(p.mid-16)+'" width="150" height="32" rx="5" fill="#fff" stroke="#dce3ec"/><text x="'+(x+8)+'" y="'+(p.mid-1)+'" font-size="11" fill="#596a80">'+esc(short(n.conclusion,16))+'</text><text x="'+(x+8)+'" y="'+(p.mid+11)+'" font-size="9" fill="#8796a9">'+esc(n.status)+'</text>';}
   }
@@ -110,7 +113,7 @@ function create(host, callbacks) {
  function report(msg,error=false){message=msg;failed=error;q('.rg-save').textContent=msg;q('.rg-save').classList.toggle('error',error);}
  async function read(force=false){if(reading||busy||(!force&&Date.now()-loadedAt<40000))return;reading=true;try{const r=await fetch('/api/research-graph',{cache:'no-store'});const value=await r.json();if(!r.ok||value.error)throw Error(value.error||'HTTP '+r.status);if(!value||!Array.isArray(value.items)||!Array.isArray(value.links)||!Array.isArray(value.styles))throw Error('图谱响应格式不正确');const changed=!ready||data.revision!==value.revision;data=value;ready=true;loadedAt=Date.now();report('研究图谱已同步');if(changed&&ctx){build();if(!graph.has(selected))selected=ctx.selected;reveal(selected);if(graph.get(selected)?.raw&&selected!==ctx.selected){lastReal=selected;callbacks.choose(selected);}else{draw();detail(true);}}}catch(e){ready=false;report('研究图谱不可写：'+e.message,true);}finally{reading=false;}}
  async function change(fn){if(!ready||busy||reading||callbacks.blocked()){report('图谱正在同步、保存或有其他操作，请重试',true);return;}busy=true;const priorSelected=selected;const draft=JSON.parse(JSON.stringify(data));try{fn(draft);const r=await fetch('/api/research-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(draft)});const value=await r.json();if(!r.ok||value.error)throw Error(value.error||'HTTP '+r.status);data=value;loadedAt=Date.now();report('已保存研究图谱');build();if(!graph.has(selected))selected=ctx.selected;reveal(selected);if(graph.get(selected)?.raw&&selected!==ctx.selected){lastReal=selected;callbacks.choose(selected);}else{draw();detail();ensure(selected);}}catch(e){selected=priorSelected;report('未保存：'+e.message+'；请点 ↻ 核对',true);ready=false;draw();detail();}finally{busy=false;}}
- function addNode(){const n=graph.get(selected);if(!n)return;const version=chain(n.id).find(id=>graph.get(id).kind==='version');const parent=n.kind==='topic'?n.id:n.kind==='version'?n.id:topic(n.id);const t=graph.get(parent);const isTopic=!t||t.kind!=='topic';if(!version)return;const id='rg-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+(++serial)+'-'+Math.random().toString(36).slice(2));void change(d=>{d.items.push({id,kind:isTopic?'topic':'scheme',parent:isTopic?version:parent,scope,title:isTopic?'新研究主题':'新实验方案',note:'',conclusion:'',status:'待验证',color:isTopic?d.items.filter(i=>i.parent===version).length%5:null});selected=id;open.add(parent||version);closed.delete(parent||version);});}
+ function addNode(){const n=graph.get(selected);if(!n)return;const version=chain(n.id).find(id=>['version','engineering'].includes(graph.get(id).kind));const parent=n.kind==='topic'?n.id:['version','engineering'].includes(n.kind)?n.id:topic(n.id);const t=graph.get(parent);const isTopic=!t||t.kind!=='topic';if(!version)return;const id='rg-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+(++serial)+'-'+Math.random().toString(36).slice(2));void change(d=>{d.items.push({id,kind:isTopic?'topic':'scheme',parent:isTopic?version:parent,scope,title:isTopic?'新研究主题':'新实验方案',note:'',conclusion:'',status:'待验证',color:isTopic?d.items.filter(i=>i.parent===version).length%5:null});selected=id;open.add(parent||version);closed.delete(parent||version);});}
  function patch(n,field,value){void change(d=>{if(!n.raw){const item=d.items.find(i=>i.id===n.id);if(item)item[field]=value;}else{let s=d.styles.find(i=>i.scope===scope&&i.record===n.id);if(!s){s={scope,record:n.id,color:null,note:''};d.styles.push(s);}s[field]=value;}});}
  function detail(preserve=false){
   const n=graph.get(selected);if(!n)return;const box=callbacks.inspector(), old=box.querySelector('.rg-editor');if(preserve&&old?.contains(document.activeElement)&&old.dataset.id===n.id)return;
@@ -118,15 +121,15 @@ function create(host, callbacks) {
   const el=document.createElement('section');el.className='rg-editor';el.dataset.id=n.id;
   const editable=!n.raw&&n.kind!=='unassigned', p=parents.get(n.id), style=n.style||{}, col=color(n);
   const field=(label,key,value,multi=false)=>'<label>'+label+(multi?'<textarea data-field="'+key+'" maxlength="4000">'+esc(value)+'</textarea>':'<input data-field="'+key+'" maxlength="'+(key==='title'?120:4000)+'" value="'+esc(value)+'">')+'</label>';
-  el.innerHTML=(editable?field('节点名称','title',n.title):'')+(n.kind==='topic'?field('研究结论','conclusion',n.conclusion)+'<label>研究状态<select data-field="status">'+statuses.map(s=>'<option '+(n.status===s?'selected':'')+'>'+s+'</option>').join('')+'</select></label>':'')+'<label>图谱颜色</label><div class="rg-colors">'+colors.map((c,i)=>'<button data-color="'+i+'" title="'+c.name+'" aria-label="'+c.name+'" aria-pressed="'+(c===col)+'" style="background:'+c.bg+';border-color:'+c.line+';color:'+c.fg+'">'+(c===col?'✓':'')+'</button>').join('')+'</div>'+(editable||n.raw&&n.id!=='documents'?field(n.raw?'图谱备注':'研究备注','note',n.raw?style.note:n.note,true):'')+(expandable(n)?'<button data-edit="toggle">'+(isOpen(n)?'− 收起下级':'＋ 展开下级')+'</button>':'')+(['version','topic'].includes(n.kind)?'<button data-edit="add">＋ 新建子节点</button>':'')+'<button data-edit="focus">'+(focus?'退出聚焦':'聚焦所属分支')+'</button>';
-  if(n.kind==='version'&&!n.kids.some(id=>graph.get(id).kind==='topic'))el.innerHTML+='<button data-edit="starter">建立初始研究主题</button>';
+  el.innerHTML=(editable?field('节点名称','title',n.title):'')+(n.kind==='topic'?field('研究结论','conclusion',n.conclusion)+'<label>研究状态<select data-field="status">'+statuses.map(s=>'<option '+(n.status===s?'selected':'')+'>'+s+'</option>').join('')+'</select></label>':'')+'<label>图谱颜色</label><div class="rg-colors">'+colors.map((c,i)=>'<button data-color="'+i+'" title="'+c.name+'" aria-label="'+c.name+'" aria-pressed="'+(c===col)+'" style="background:'+c.bg+';border-color:'+c.line+';color:'+c.fg+'">'+(c===col?'✓':'')+'</button>').join('')+'</div>'+(editable||n.raw&&n.id!=='documents'?field('用途（一句话）','note',n.raw?(style.note??n.raw.engEntry?.purpose??n.raw.raw?.notes??''):n.note,true):'')+(expandable(n)?'<button data-edit="toggle">'+(isOpen(n)?'− 收起下级':'＋ 展开下级')+'</button>':'')+(['version','engineering','topic'].includes(n.kind)?'<button data-edit="add">＋ 新建子节点</button>':'')+'<button data-edit="focus">'+(focus?'退出聚焦':'聚焦所属分支')+'</button>';
+  if(['version','engineering'].includes(n.kind)&&!n.kids.some(id=>graph.get(id).kind==='topic'))el.innerHTML+='<button data-edit="starter">建立初始研究主题</button>';
   if(n.kind==='scheme'){
-   el.innerHTML+='<button data-edit="newtrain">新建训练 ↗</button>';
+   if(!chain(n.id).some(id=>graph.get(id).kind==='engineering'))el.innerHTML+='<button data-edit="newtrain">新建训练 ↗</button>';
    const ver=chain(n.id).find(id=>graph.get(id).kind==='version');const options=scopedItems().filter(x=>x.kind==='topic'&&x.parent===ver&&x.id!==p);if(options.length)el.innerHTML+='<label>调整研究分组<select data-move-topic><option value="">选择主题</option>'+options.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+'</option>').join('')+'</select></label>';
-   const version=ctx.nodes.get(ver), avail=(version?.children||[]).map(id=>ctx.nodes.get(id)).filter(x=>x&&ctx.scope(x.id)&&['train','checkpoint','group'].includes(x.kind)&&parents.get(x.id)!==n.id);
+   const version=ctx.nodes.get(ver), avail=(version?.children||[]).map(id=>ctx.nodes.get(id)).filter(x=>x&&ctx.scope(x.id)&&['train','checkpoint','group','engineering_run'].includes(x.kind)&&parents.get(x.id)!==n.id);
    if(avail.length)el.innerHTML+='<label>关联已有实验<select data-attach><option value="">选择真实记录</option>'+avail.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title+' · '+(x.description||x.raw?.notes||''))+'</option>').join('')+'</select></label>';
   }
-  if(n.raw&&['train','checkpoint','group'].includes(n.kind)&&ctx.nodes.get(n.raw.parent)?.kind==='version'){
+  if(n.raw&&['train','checkpoint','group','engineering_run'].includes(n.kind)&&['version','engineering'].includes(ctx.nodes.get(n.raw.parent)?.kind)){
    const ver=rootVersion(n.raw), options=scopedItems().filter(x=>x.kind==='scheme'&&scopedItems().some(t=>t.id===x.parent&&t.parent===ver));
    el.innerHTML+='<label>研究归属<select data-move-run><option value="">未归类</option>'+options.map(x=>'<option value="'+esc(x.id)+'" '+(p===x.id?'selected':'')+'>'+esc(scopedItems().find(t=>t.id===x.parent)?.title+' / '+x.title)+'</option>').join('')+'</select></label>';
   }
@@ -139,7 +142,7 @@ function create(host, callbacks) {
   const mv=el.querySelector('[data-move-run]');if(mv){mv.disabled=!ready;mv.onchange=()=>relink(n.id,mv.value);}
   const at=el.querySelector('[data-attach]');if(at){at.disabled=!ready;at.onchange=()=>{if(at.value)relink(at.value,n.id);};}
   const mt=el.querySelector('[data-move-topic]');if(mt){mt.disabled=!ready;mt.onchange=()=>{if(mt.value)patch(n,'parent',mt.value);};}
-  el.querySelectorAll('[data-edit]').forEach(b=>{b.disabled=['add','remove','starter'].includes(b.dataset.edit)&&!ready;b.onclick=()=>{const a=b.dataset.edit;if(a==='toggle')toggle(n.id);if(a==='focus')doFocus();if(a==='add')addNode();if(a==='newtrain')callbacks.newTraining(n.id);if(a==='starter'){void change(d=>{for(const [i,title] of ['学习率优化','数据采样策略','阶段任务拆解','Batch Size 优化','多任务训练','记忆增强架构'].entries()){const id='rg-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+(++serial)+'-'+Math.random().toString(36).slice(2));d.items.push({id,kind:'topic',parent:n.id,scope,title,note:'',conclusion:'',status:'待整理',color:i%5});}});}if(a==='remove'&&confirm('移除研究节点？真实训练、权重与评估不会删除。')){void change(d=>{const ids=new Set([n.id,...d.items.filter(x=>x.parent===n.id).map(x=>x.id)]);d.items=d.items.filter(x=>!ids.has(x.id));d.links=d.links.filter(x=>!ids.has(x.scheme));selected=parents.get(n.id);});}};});
+  el.querySelectorAll('[data-edit]').forEach(b=>{b.disabled=['add','remove','starter'].includes(b.dataset.edit)&&!ready;b.onclick=()=>{const a=b.dataset.edit;if(a==='toggle')toggle(n.id);if(a==='focus')doFocus();if(a==='add')addNode();if(a==='newtrain')callbacks.newTraining(n.id);if(a==='starter'){void change(d=>{for(const [i,title] of (n.kind==='engineering'?['训练性能优化','训练链路验收','评估链路验收']:['基线与学习率','采样与训练预算','阶段任务拆解']).entries()){const id='rg-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+(++serial)+'-'+Math.random().toString(36).slice(2));d.items.push({id,kind:'topic',parent:n.id,scope,title,note:'',conclusion:'',status:'待整理',color:i%5});}});}if(a==='remove'&&confirm('移除研究节点？真实训练、权重与评估不会删除。')){void change(d=>{const ids=new Set([n.id,...d.items.filter(x=>x.parent===n.id).map(x=>x.id)]);d.items=d.items.filter(x=>!ids.has(x.id));d.links=d.links.filter(x=>!ids.has(x.scheme));selected=parents.get(n.id);});}};});
  }
  function doFocus(){if(focus)focus=null;else focus=topic(selected)||selected;if(!focus)return;open.add(focus);closed.delete(focus);draw();fit();detail();}
  function setMode(v){if(callbacks.blocked())return;mode=v;open.clear();closed.clear();focus=null;if(selected&&!graph.get(selected)?.raw&&v===0)selected=chain(selected).find(id=>graph.get(id).kind==='topic')||roots[0];if(v===0)selected=roots[0]||selected;draw();if(!positions.has(selected))selected=chain(selected).reverse().find(id=>positions.has(id))||roots[0];const n=graph.get(selected);if(n?.raw){lastReal=n.id;callbacks.choose(n.id);}else{callbacks.virtual();detail();}if(v===2)report('完整谱系显示已读取记录；点击训练节点的 ＋ 可核对全部权重。');fit();}
@@ -153,7 +156,7 @@ function create(host, callbacks) {
  svg.addEventListener('pointermove',e=>{if(drag){tx=drag.tx+e.clientX-drag.x;ty=drag.ty+e.clientY-drag.y;transform();}});for(const evt of ['pointerup','pointercancel'])svg.addEventListener(evt,()=>{drag=null;svg.style.cursor='';});
  svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomTo(zoom*Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
  return {update(next,{revealReal=false}={}){
-   ctx=next;const version=rootVersion(ctx.nodes.get(ctx.selected));const changedScope=scope!==ctx.benchmark,changedVersion=version!==lastVersion;scope=ctx.benchmark;lastVersion=version;
+   ctx=next;const version=next.benchmark==='b1k2026'?'b1k2026-dual':rootVersion(ctx.nodes.get(ctx.selected));const changedScope=scope!==ctx.benchmark,changedVersion=version!==lastVersion;scope=ctx.benchmark;lastVersion=version;
    if(changedScope||changedVersion){focus=null;mode=0;open.clear();closed.clear();selected=null;lastReal=null;}
    build();
    if(revealReal||ctx.selected!==lastReal&&initialized){lastReal=ctx.selected;reveal(ctx.selected);}
