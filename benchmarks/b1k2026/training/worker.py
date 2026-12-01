@@ -190,6 +190,7 @@ def train(job, resume_checkpoint=None):
     manifest = verify_manifest(request['data_manifest'])
     if digest(request['data_manifest']) != plan['data_manifest_sha256']:
         raise ValueError('training data manifest changed')
+    starting_phase = False
     if resume_checkpoint:
         identity = inspect_training_checkpoint(resume_checkpoint)
         phase = plan.get('continuation')
@@ -227,6 +228,12 @@ def train(job, resume_checkpoint=None):
         observation_stride=stride, sampling_phase=phase, video_decode_threads=decode_threads(request))
     factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True,
         **preparation_options(request))
+    continuation = plan.get('continuation', {})
+    parent_world = len(continuation.get('parent_gpus', request.get('gpus', [0])))
+    elastic = bool(continuation and parent_world != world)
+    if elastic:
+        from benchmarks.b1k2026.training.continuation import elastic_cursor_type
+        factory.ShardedMixtureDataset = elastic_cursor_type(factory.ShardedMixtureDataset, parent_world)
     if rank == 0:
         write_json(job / 'runtime_environment.json', dict(python=sys.version, executable=sys.executable, world_size=world,
         torch=torch.__version__, cuda=torch.version.cuda,
@@ -365,6 +372,9 @@ def train(job, resume_checkpoint=None):
                 write_json(job / 'status.json', dict(state='running', step=state.global_step, pid=os.getpid()))
                 if state.global_step % 1000 == 0:
                     archive_training_metrics(job, metrics)
+            if plan.get('continuation', {}).get('checkpoint_policy'):
+                from benchmarks.b1k2026.training.continuation import checkpoint_due
+                control.should_save = checkpoint_due(plan['continuation'], state.global_step)
             pause = pause_requested(job, state.global_step) or (not resume_checkpoint and request.get('pause_after_steps') == state.global_step)
             if any(gather(pause)):
                 paused = True
@@ -418,21 +428,38 @@ def train(job, resume_checkpoint=None):
         def _load_optimizer_and_scheduler(self, checkpoint):
             super()._load_optimizer_and_scheduler(checkpoint)
             phase = plan.get('continuation')
-            if phase and str(Path(checkpoint).resolve()) == phase['parent_checkpoint']:
+            if phase and starting_phase:
                 from benchmarks.b1k2026.training.continuation import phase_scheduler
                 # Parent moments/step counters remain loaded. Its exhausted
                 # scheduler is replaced only at the explicit phase boundary.
                 self.lr_scheduler = phase_scheduler(self.optimizer, phase)
 
+        def _load_rng_state(self, checkpoint):
+            if elastic and starting_phase:
+                from benchmarks.b1k2026.training.continuation import restore_phase_rng
+                restore_phase_rng(checkpoint, parent_world, rank)
+                return
+            return super()._load_rng_state(checkpoint)
+
         def train(self, resume_from_checkpoint=None, **kwargs):
-            return super().train(resume_from_checkpoint=resume_target(resume_from_checkpoint,resume_checkpoint), **kwargs)
+            checkpoint = resume_checkpoint
+            if plan.get('continuation') and starting_phase:
+                from benchmarks.b1k2026.training.continuation import phase_resume_view
+                if rank == 0:
+                    phase_resume_view(job, resume_checkpoint, plan['batch']['microbatch'])
+                barrier()
+                checkpoint = job / 'phase_resume'
+            return super().train(resume_from_checkpoint=resume_target(resume_from_checkpoint,checkpoint), **kwargs)
 
         def get_train_dataloader(self):
             # Exact cursor restore replaces the upstream reseed-on-resume path.
             self.args.ignore_data_skip = True
             if resume_checkpoint:
-                name = f'dataset_state_rank{rank}.json' if world > 1 else 'dataset_state.json'
-                self.train_dataset.load_state_dict(json.loads((resume_checkpoint / name).read_text()))
+                if elastic and starting_phase:
+                    self.train_dataset.load_parent_checkpoint(resume_checkpoint)
+                else:
+                    name = f'dataset_state_rank{rank}.json' if world > 1 else 'dataset_state.json'
+                    self.train_dataset.load_state_dict(json.loads((resume_checkpoint / name).read_text()))
                 previous['samples'] = self.train_dataset.cursor['samples']
             generator = torch.Generator().manual_seed(request['seed'])
             dataloader = torch.utils.data.DataLoader(self.train_dataset, batch_size=self._train_batch_size,

@@ -62,6 +62,11 @@ references/upstream/
 # Native Benchmark experiment records: reopen every parent, not training artifacts.
 !/Output/B1k2026/
 /Output/B1k2026/*
+# Published engineering catalog and research organization; no runtime artifacts.
+!/Output/B1k2026/engineering/
+/Output/B1k2026/engineering/*
+!/Output/B1k2026/engineering/registry.json
+!/Output/B1k2026/engineering/graph_defaults.json
 !/Output/B1k2026/v[0-9]*/
 /Output/B1k2026/v[0-9]*/*
 !/Output/B1k2026/v[0-9]*/v[0-9]*/

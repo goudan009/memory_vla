@@ -32,15 +32,23 @@ def traversal_epochs(rows, log, world_size, schedule_size):
         if len(ranks) != world_size or {r.get('rank') for r in ranks} != set(range(world_size)):
             return None
         out = []
+        virtual = {}
         for rank in ranks:
             cursor = rank.get('dataset_cursor', {})
+            topology = cursor.get('topology')
+            if topology:
+                old_world = topology['parent_world']
+                for lane in topology['lanes']:
+                    position = lane['epoch'] * (schedule_size // shards) + (lane['shard'] * old_world + lane['rank']) // shards
+                    virtual[lane['rank']] = min(virtual.get(lane['rank'], position), position)
+                continue
             if not all(type(cursor.get(k)) is int for k in ('epoch','shard','offset')):
                 return None
             # Single-dataset native schedule shuffles all shard IDs before
             # cycling. Global position k belongs to rank k % world_size.
             out.append(cursor['epoch'] * (schedule_size // shards) +
                 (cursor['shard'] * world_size + rank['rank']) // shards)
-        return out
+        return list(virtual.values()) if virtual else out
     groups, previous, last_loss_position = {}, [0] * world_size, [0] * world_size
     for row in rows:
         current = positions(row)

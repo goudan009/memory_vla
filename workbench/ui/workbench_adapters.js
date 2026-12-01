@@ -41,6 +41,25 @@
   function evaluationLabels(records){
     return new Map(records.map(r=>[r._folder,directory(r).at(-1).label]));
   }
+  // A result inherits its exact training membership, never a similar ordinal/path.
+  function researchMembership(record,graph,{inherit=true}={}){
+    const raw=record?._raw||record||{},scope=record?._benchmark||raw.benchmark||'b1k';
+    const pi=record?.policy_identity||record?.configuration?.policy_identity||raw.policy_identity||{},ti=pi.training_identity||{};
+    const ids=[raw.id,raw.folder,record?._folder].filter(Boolean),run=ti.run_id||pi.training_id;
+    const links=(graph?.links||[]).filter(x=>x.scope===scope);
+    const matches=type=>links.filter(x=>{try{const p=JSON.parse(x.record);return type==='eval'?p[0]==='eval'&&p[1]===scope&&ids.includes(p[2]):p[0]==='train'&&p[2]===run&&(!ti.device||p[1]===ti.device)&&(!pi.method||pi.method==='self_trained'||p[3]===pi.method);}catch{return false;}});
+    const direct=matches('eval'),candidates=direct.length?direct:inherit&&run?matches('train'):[];
+    if(candidates.length!==1)return null;
+    const link=candidates[0],items=new Map((graph?.items||[]).filter(x=>x.scope===scope).map(x=>[x.id,x])),seen=new Set(),titles=[];
+    let id=link.scheme;
+    while(id&&!seen.has(id)){
+      seen.add(id);const item=items.get(id);
+      if(item){titles.unshift(item.title);id=item.parent;continue;}
+      try{const root=JSON.parse(id);if(root[0]==='version'||root[0]==='engineering'&&root[1]===scope)return {...link,source:direct.length?'eval':'train',nature:root[0]==='version'?'research':'engineering',root:id,label:titles.join(' / ')};}catch{}
+      break;
+    }
+    return null;
+  }
   function liberoPoints(d){
     const report=d?.reports?.find(r=>r.data?.type==='libero_train')?.data;
     if(report?.training)return report.training;
@@ -76,7 +95,8 @@
         remaining_steps:remaining,eta_seconds:live.has(d.job?.state)&&remaining!=null&&average!=null?remaining*average:null,scope:'recorded_training_intervals'},
       training_parameters:{values:{steps:c.optimizer_steps,learning_rate:f.learning_rate,warmup_ratio:f.warmup_ratio,weight_decay:f.weight_decay,
         accumulation:f.gradient_accumulation_steps,microbatch:c.batch?.microbatch,global_decisions:c.batch?.effective,seed:q.seed,gpus:q.gpus||[q.gpu_index],
-        tasks:c.tasks,checkpoint_interval:f.save_steps,dataset:q.data_manifest,gradient_checkpointing:q.gradient_checkpointing,
+        tasks:c.tasks,checkpoint_interval:c.continuation?.checkpoint_policy?.mode==='steps'?null:f.save_steps,
+        checkpoint_policy:c.continuation?.checkpoint_policy,dataset:q.data_manifest,gradient_checkpointing:q.gradient_checkpointing,
         observation_stride:q.observation_stride??1,sampling_phase:q.sampling_phase??0,
         raw_frames:d.sampling?.raw_frames,stride1_anchors:d.sampling?.stride1_anchors,effective_anchors:d.sampling?.effective_anchors,
         consumed_decisions:d.sampling?.consumed_decisions,sampling_equivalent_epoch:d.sampling?.sampling_equivalent_epoch,
@@ -198,6 +218,64 @@
     }));
     return {...job,native_metrics:metrics};
   }
+  // Read only the selected evaluation's registered artifacts. An unreadable log
+  // is an observation error, never evidence that the evaluation itself failed.
+  async function nativeRuntime(job,read=async url=>{
+    const response=await root.fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error('日志暂不可读（'+response.status+'）');
+    const limit=2*1024*1024;
+    if(Number(response.headers.get('Content-Length'))>limit){await response.body?.cancel();throw Error('日志较大，请打开完整日志');}
+    const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,text='';
+    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit)throw Error('日志较大，请打开完整日志');text+=decoder.decode(value,{stream:true});}return text+decoder.decode();}
+    finally{await reader.cancel();}
+  }){
+    const artifacts=(job.artifacts||[]).filter(a=>{
+      if(!/^(?:env\d+\/)?evaluator(?:-parent)?\.log$/.test(a.path||''))return false;
+      try{const base=root.location?.origin||'http://workbench.invalid',url=new URL(a.url,base);return url.origin===base&&url.pathname==='/api/launch/artifact';}catch{return false;}
+    }).sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true}));
+    return Promise.all(artifacts.map(async a=>{
+      const env=a.path.match(/^(env(\d+))\//),parent=a.path.endsWith('evaluator-parent.log');
+      const row={label:env?'环境 '+env[2]+(parent?' · 启动日志':''):'评估主进程',env:env?.[1],parent,url:a.url};
+      try{
+        const text=(await read(a.url)).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,'');
+        const phase=/Loaded \d+ policy instance/.test(text)?'策略已载入，等待回合记录':/Imported scene/.test(text)?'场景已载入，正在准备机器人':/Welcome to OmniGibson/.test(text)?'正在加载仿真场景':/Starting OmniGibson/.test(text)?'正在启动仿真器':text.trim()?'进程已输出日志':'等待进程输出';
+        return {...row,text,phase};
+      }catch(error){return {...row,error:error.message};}
+    }));
+  }
+  // Selected running stage only. Telemetry is not a completed result or a success score.
+  async function observeNativeStage(job,read=async url=>{
+    const response=await root.fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error('环境记录暂不可读');
+    const limit=2*1024*1024;
+    if(Number(response.headers.get('Content-Length'))>limit){await response.body?.cancel();throw Error('记录较大，请打开原始记录查看');}
+    const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,text='';
+    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit)throw Error('记录较大，请打开原始记录查看');text+=decoder.decode(value,{stream:true});}return text+decoder.decode();}
+    finally{await reader.cancel();}
+  }){
+    if(job.stage_protocol!=='diagnostic-stage-v1'||!live.has(job.state))return [];
+    const completed=new Set((job.stage_records||[]).map(x=>x.unit_id)),environments=new Map();
+    for(const unit of job.stage_plan?.units||[]){
+      if(completed.has(unit.unit_id))continue;
+      const filename=(unit.attempt_artifact_id||unit.unit_id)+'.jsonl';
+      const artifact=(job.artifacts||[]).find(a=>a.path?.endsWith('/progress/'+filename)||a.path==='progress/'+filename);
+      if(!artifact)continue;
+      const env=artifact.path.match(/^(env\d+)\//)?.[1]||'env01';
+      if(environments.has(env))continue;
+      try{const base=root.location?.origin||'http://workbench.invalid',url=new URL(artifact.url,base);if(url.origin!==base||url.pathname!=='/api/launch/artifact')continue;}catch{continue;}
+      environments.set(env,{unit,artifact});
+    }
+    return Promise.all([...environments].map(async([env,{unit,artifact}])=>{
+      const stages=unit.stages||[],budgets=stages.map(s=>unit.budgets?.[s.occurrence_id]);
+      const row={env,unit_id:unit.unit_id,seed:unit.seed,stage_id:stages.length===1?stages[0].stage_id:null,stage_ids:stages.map(s=>s.stage_id),max_steps:budgets.length&&budgets.every(finite)?budgets.reduce((a,b)=>a+b,0):null,url:artifact.url};
+      try{
+        const text=await read(artifact.url);let last=null;
+        // Ignore an unfinished last line while the evaluator is appending it.
+        for(const line of text.split('\n')){try{const p=JSON.parse(line);if(Number.isFinite(p.control_tick))last=p;}catch{}}
+        return {...row,action_steps:last?.control_tick??null,observed_at:Date.now()};
+      }catch(error){return {...row,error:error.message};}
+    }));
+  }
   function liberoResult(d){
     const j=d.job,r=d.reports?.find(r=>r.data?.type==='libero_eval')?.data||{};
     const episodes=(r.episodes||[]).map((e,i)=>({...e,episode_index:i+1,instance_id:e.initial_state_index,sim_steps:e.steps,video_file:e.video,
@@ -297,7 +375,7 @@
   const native={id:'b1k2026',label:'BEHAVIOR-1K 2026',training:{devices:['a100','local'],summaryDetails:j=>live.has(j.state),api:(a,d)=>endpoint('/api/training/',a,d,'b1k2026'),job:nativeJob,detail:nativeDetail,
     jobs:rows=>rows.filter(j=>j.benchmark==='b1k2026'&&j.category!=='engineering_test'&&j.version!=='V_1_2'),options:o=>({...o,model_versions:o.registered_model_versions||o.model_versions,
       datasets:(o.datasets||[]).flatMap(d=>(d.tasks||[d.task??d.task_id]).filter(Number.isInteger).map(task=>({...d,task,task_name:d.task_name||d.name||({0:'turning_on_radio',40:'make_microwave_popcorn'})[task]||'未记录任务',can_prepare:false}))),
-      checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:true,normalize:nativeResult,enrich:enrichNativeResult,controlRequest:r=>({benchmark:'b1k2026',run:r._raw.folder||r._folder})},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,resumeRequest:nativeResumeRequest,
+      checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:true,normalize:nativeResult,enrich:enrichNativeResult,observe:observeNativeStage,runtime:nativeRuntime,controlRequest:r=>({benchmark:'b1k2026',run:r._raw.folder||r._folder})},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,resumeRequest:nativeResumeRequest,
         matchingServices:matchingNativeServices,serviceCapacity:nativeServiceCapacity,environmentCount:nativeEnvironmentCount,
         form:{modes:['single1','single2','dual1','dual2'],presets:['official-eval'],devices:['local'],episodesPerEnvironment:5,
           hidden:['launch-template','launch-instances0','launch-instances1','launch-seed-mode','launch-wait','launch-diagnostics'],lockIdentity:true}}};
@@ -315,7 +393,7 @@
       e.human_reviewed=Boolean(e.human_reviewed);}
     return record;
   }
-  const api={register,annotate,display:{version:versionLabel,training:trainingLabel,evaluations:evaluationLabels,directory,directoryLabel},get:id=>{if(!registry.has(id))throw Error('Benchmark 尚未接入：'+id);return registry.get(id);},list:()=>[...registry.values()],live};
+  const api={register,annotate,display:{version:versionLabel,training:trainingLabel,evaluations:evaluationLabels,directory,directoryLabel,researchMembership},get:id=>{if(!registry.has(id))throw Error('Benchmark 尚未接入：'+id);return registry.get(id);},list:()=>[...registry.values()],live};
   if(typeof module!=='undefined')module.exports=api;
   root.workbenchBenchmarks=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -895,7 +895,7 @@
   <p id="train-verification" class="inline-notice" role="status" hidden></p>
   <section id="train-overview" aria-label="训练记录空状态"><div id="train-overview-list" class="empty">读取训练记录…</div></section>
   <section id="train-config" aria-label="训练配置" hidden>
-   <div class="detail-heading train-new-heading"><div><h2>新建训练</h2><div class="train-wizard-subtitle" id="train-wizard-subtitle"></div></div><button id="train-return-detail" type="button">返回训练详情</button><span id="train-device-label" class="chip gpu" hidden>A100</span></div>
+   <div class="detail-heading train-new-heading"><div><h2 id="train-config-title">新建训练</h2><div class="train-wizard-subtitle" id="train-wizard-subtitle"></div></div><button id="train-return-detail" type="button">返回训练详情</button><span id="train-device-label" class="chip gpu" hidden>A100</span></div>
    <form id="train-form" novalidate>
     <nav class="train-steps" aria-label="新建训练步骤">
      <button type="button" data-train-setup-step="0" aria-current="step" aria-controls="train-setup-0"><span class="train-step-number">1</span><span><strong>实验与模型</strong><small id="train-step-summary-0">模型 / 权重</small></span></button>
@@ -1096,7 +1096,19 @@
      <label>新阶段学习率<input id="train-additional-lr" type="number" min="0.000000001" step="any" required></label>
      <label>新阶段调度器<select id="train-additional-scheduler" required><option value="">请选择</option><option value="constant">Constant</option><option value="constant_with_warmup">Constant + Warmup</option><option value="cosine">Cosine</option></select></label>
      <label>新阶段 Warmup 比例（0–0.99）<input id="train-additional-warmup" type="number" min="0" max="0.99" step="any" required><span class="train-hint">例如 0.05 = 5%；恒定学习率不使用 Warmup</span></label>
-    </div><div class="train-actions"><button type="submit">预检并追加训练</button><button id="train-additional-close" type="button">收起</button></div><p id="train-additional-message" role="status"></p>
+    </div>
+    <div id="train-additional-gpu-fields" hidden><p id="train-additional-gpu-note" class="train-hint"></p><div class="train-config-fields"><label id="train-additional-card-count-field" hidden>训练卡数<select id="train-additional-card-count"><option value="1">单卡</option><option value="2">双卡</option><option value="4">四卡</option></select></label></div><div id="train-additional-gpus" class="train-config-fields"></div></div>
+    <div id="train-additional-batch-fields" class="train-config-fields" hidden>
+     <label>Microbatch / GPU<input id="train-additional-microbatch" type="number" min="1" step="1"><span class="train-hint">每张 GPU 每次前向的样本数</span></label>
+     <label>梯度累积次数<input id="train-additional-accumulation" type="number" min="1" step="1"></label>
+     <p id="train-additional-batch-equation" class="train-info train-wide" role="status"></p>
+    </div>
+    <div id="train-additional-checkpoint-fields" class="train-config-fields" hidden>
+     <label>Checkpoint 保存策略<select id="train-additional-save-mode"><option value="interval">按累计步数间隔保存</option><option value="steps">指定累计保存步数</option></select></label>
+     <label id="train-additional-save-interval-field">保存间隔（步）<input id="train-additional-save-interval" type="number" min="1" step="1"></label>
+     <label id="train-additional-save-steps-field" hidden>累计保存步数<input id="train-additional-save-steps" type="text" placeholder="例如 8000, 10000, 12000"><span class="train-hint">用逗号或空格分隔；留空则仅在结束时保存。</span></label>
+    </div><p id="train-additional-checkpoint-note" class="train-hint" hidden>保存完整模型、Adam、随机数和采样状态，保留所选断点、不自动清理。阶段结束及安全暂停时始终保存；原训练的权重和结果保持不变。</p>
+    <div class="train-actions"><button type="submit">检查配置并追加训练</button><button id="train-additional-close" type="button">收起</button></div><p id="train-additional-message" role="status"></p>
    </form>
 
    <form id="train-resume-panel" class="details" hidden>

@@ -101,8 +101,12 @@ def validate_stage_training_plan(plan, manifest):
         raise ValueError('frozen stage-specific execution/source plan required')
     request = plan['request']
     if request.get('engineering_only') is False:
-        from .stage_acceptance import verify_stage_acceptance
-        verify_stage_acceptance(plan)
+        if plan.get('continuation'):
+            from .continuation import validate_stage_continuation
+            validate_stage_continuation(plan, manifest)
+        else:
+            from .stage_acceptance import verify_stage_acceptance
+            verify_stage_acceptance(plan)
     elif request.get('engineering_only') is not True or request.get('preflight_only') is not True:
         raise ValueError('stage production execution has not been accepted')
     registry = _validate_binding(request, manifest, plan['data_manifest_sha256'], plan.get('stage_binding'))

@@ -149,6 +149,7 @@ function nodeSummary(n){
  if(n.kind==='checkpoint')return [n.official?'官方底座':lossText(n),descendants(n,'eval').length+' 次评估'];
  if(n.kind==='eval'){
    const s=summary(n),adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(r):r;
+   if(record._stage_summary){const d=record._stage_summary;return [stateLabel(s.state),'已记录 '+(d.recorded_units??record.recorded_episodes)+' / '+(d.planned_units??record.requested_episodes)+' 回合','阶段诊断 · 剩余 '+(d.remaining_units??'未记录')+' 回合'+(r.environment_count?' · '+r.environment_count+' 个环境':'')];}
    const total=record.requested_episodes??r.requested_episodes??r.rollouts,episodes=s.episodes??record.completed_episodes;
    const progress=record.mean_task_progress,coverage=record.task_progress_episodes;
    const points=(record._episodes||[]).filter(x=>x.valid!==false),steps=points.map(x=>x.sim_steps).filter(finite);
@@ -227,7 +228,7 @@ function folderView(n){
  if(!n)return '<div class="empty">暂无实验记录</div>';
  const children=n.children.filter(scope).map(id=>nodes.get(id)),parent=nodes.get(n.parent);
  const heading='<div class="folder-heading"><div><h2>'+esc(n.title)+'</h2><small>'+esc(nodeTypes[n.kind]+' · '+nodeMeta(n))+'</small></div>'+(parent?'<button data-node="'+esc(parent.id)+'">↑ 上一级</button>':'')+'</div>';
- const hint=n.kind==='train'?'<p class="folder-hint">'+(detailRequests.has(n.id)?'正在读取全部权重…':'权重按累计 optimizer step 排序；评估保留目录中的真实序号。')+'</p>':'';
+ const hint=n.kind==='train'?'<p class="folder-hint">'+(detailRequests.has(n.id)&&!checkpointByTraining.has(n.id)?'正在加载权重列表…':'权重按累计 optimizer step 排序；评估保留目录中的真实序号。')+'</p>':'';
  const list=children.length?'<div class="folder-list" role="list">'+children.map(x=>'<button class="folder-entry" role="listitem" data-node="'+esc(x.id)+'" data-kind="'+x.kind+'"><span class="entry-icon" aria-hidden="true">'+(x.children.length||['family','version','train','group'].includes(x.kind)?'▸':'·')+'</span><span class="entry-main"><b>'+esc(x.title)+'</b><small>'+esc(nodeMeta(x))+'</small></span><span class="entry-state">'+esc(nodeStatus(x))+'</span><span class="entry-type">'+esc(nodeTypes[x.kind])+'</span></button>').join('')+'</div>':'<div class="empty">'+(n.kind==='eval'?'此节点为单次评估，详情和操作见节点详情。':n.kind==='checkpoint'?'此权重暂无评估记录。':n.kind==='train'?'尚未读取到已发布权重。':'暂无下级记录。')+'</div>';
  return heading+hint+list;
 }
@@ -284,6 +285,7 @@ function details(n){
    const progress=record.mean_task_progress,coverage=record.task_progress_episodes,episodes=s.episodes??record.completed_episodes;
    const progressText=finite(progress)?progress.toFixed(1)+'%'+(finite(coverage)&&coverage<episodes?'（'+coverage+' / '+episodes+' 回合有记录）':''):'未记录';
    rows=[['状态',stateLabel(s.state)],['任务',taskName(r.task_id??r.task)],['已完成回合',s.episodes],['计划回合',r.requested_episodes??r.rollouts],['成功率',s.rate==null?'尚无成绩':pct(s.rate)+(successes!=null?'（'+successes+' / '+s.episodes+'）':'')],['平均累计任务进度',progressText],['运行备注',r.notes||r.configuration?.run_tag],['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
+   if(record._stage_summary){const d=record._stage_summary;rows=[['状态',stateLabel(s.state)],['评估方式','阶段诊断（非完整任务成绩）'],['任务',taskName(r.task_id??r.task)],['已记录 / 计划回合',(d.recorded_units??record.recorded_episodes)+' / '+(d.planned_units??record.requested_episodes)],['剩余回合',d.remaining_units],['并行环境',r.environment_count],['无效尝试',d.invalid_attempts],['运行备注',r.notes],['开始时间',r.started_at||r.created_at]];}
    main.push([n.pending?'launch':'result',n.pending?'查看运行情况':'查看成绩与录像',true]);
    more.push(['export','导出评估记录']);
    management.push(['delete','删除此评估…',false,deleteReason(n)]);
@@ -293,13 +295,13 @@ function details(n){
  const source=n.kind==='train'?{job:r,configuration:d.configuration,checkpoint_index:d.checkpoint_index}:n.raw;
  const reason=['checkpoint','eval'].includes(n.kind)?deleteReason(n):null;
  $('inspector').innerHTML='<div class="identity"><h3>'+esc(n.title)+'</h3></div>'+section('概况',rows)+'<div class="node-actions">'+actionButtons(main)+'</div>';
- if(n.kind==='checkpoint'&&tr&&window.checkpointNotes){$('inspector').append(checkpointNoteEditor);window.checkpointNotes.bind(checkpointNoteEditor.id,tr.device,w.path);}
+ if(n.kind==='checkpoint'&&tr&&window.checkpointNotes){$('inspector').append(checkpointNoteEditor);window.checkpointNotes.bind(checkpointNoteEditor.id,tr.device,w.path);const fold=checkpointNoteEditor.querySelector('details');if(fold)fold.open=true;}
  if(settings.some(([,v])=>v!=null))$('inspector').insertAdjacentHTML('beforeend','<details class="raw-record"><summary>训练设置</summary>'+section('训练设置',settings)+'</details>');
  if(more.length)$('inspector').insertAdjacentHTML('beforeend','<details class="additional-actions raw-record"><summary>更多操作</summary><div class="node-actions">'+actionButtons(more)+'</div></details>');
  if(source)$('inspector').insertAdjacentHTML('beforeend','<details class="technical-record raw-record"><summary>技术信息</summary>'+section('标识与存储',technical)+'<button data-action="copy">复制路径 / 编号</button><details><summary>原始记录</summary><pre>'+esc(JSON.stringify(source,null,2))+'</pre></details></details>');
  if(management.length)$('inspector').insertAdjacentHTML('beforeend','<div class="node-management"><div class="node-actions">'+actionButtons(management)+'</div>'+(reason?'<p class="folder-hint">'+esc(reason)+'</p>':'')+'</div>');
 }
-function checkpointNotice(n){const tr=getTrain(n);if(!tr){status('');return;}const error=checkpointErrors.get(tr.id);status(error?tr.title+' · '+error+(checkpointByTraining.has(tr.id)?' 已保留上次读取的权重列表，操作前请重新读取核验。':' 可点击“重新读取权重”重试。'):detailRequests.has(tr.id)?'正在从 '+(({a100:'A100',a6000:'RTX 6000 Ada',local:'4090'})[tr.device]||tr.device)+' 读取 '+tr.title+' 的权重与训练指标…':'',!!error);}
+function checkpointNotice(n){const tr=getTrain(n);if(!tr){status('');return;}const error=checkpointErrors.get(tr.id);status(error?tr.title+' · '+error+(checkpointByTraining.has(tr.id)?' 已保留上次读取的权重列表，操作前请重新读取核验。':' 可点击“重新读取权重”重试。'):'',!!error);}
 function render(){nav();drawTree();const n=nodes.get(selected);$('crumb').innerHTML=n?ancestors(n).map(x=>'<button data-node="'+esc(x.id)+'">'+esc(x.title)+'</button>').join('<span> / </span>'):'';
  if(window.ResearchGraph&&params.get('view')!=='legacy'){
    if(!researchGraph)researchGraph=window.ResearchGraph.create($('content'),{choose,load:loadCheckpoints,inspector:()=>$('inspector'),virtual:()=>{invalidateDeletion();},blocked:()=>mutationBusy||$('delete-dialog').open,newTraining:scheme=>navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(nodes.get(selected)),research_scheme:scheme},nodes.get(selected))});
@@ -393,8 +395,7 @@ async function confirmDelete(event){
 async function undoCheckpoint(){const target=checkpointUndo;if(!target||mutationBusy)return;mutationBusy=true;$('undo-checkpoint').disabled=true;
  try{await post('/api/registry/storage',{action:'restore',host:({a100:'A100',a6000:'A6000',local:'4090'})[target.device],path:target.checkpoint,token:target.token});checkpointUndo=null;$('operation-result').textContent='已恢复权重：'+target.checkpoint;mutationBusy=false;await refresh();}
  catch(e){$('operation-result').textContent='恢复失败：'+e.message;}finally{mutationBusy=false;$('undo-checkpoint').disabled=false;$('undo-checkpoint').hidden=!checkpointUndo;}}
-async function devices(){const el=$('device-content');el.textContent='读取设备…';try{const d=await api('/api/services');el.innerHTML=[['remote','A100'],['local','4090'],['a6000','RTX 6000 Ada']].map(([k,label])=>{const h=d[k]||{},g=Array.isArray(h.gpus)?h.gpus:[];return '<section class="gpu-group"><strong>'+label+'</strong><div class="gpu-grid">'+(h.ok!==false&&g.length?g.map(x=>{const total=Number(x.total_mb),used=Number(x.used_mb),has=Number.isFinite(total)&&total>0&&Number.isFinite(used);return '<div class="gpu-cell"><b>GPU '+esc(x.index)+'</b><div>'+esc(x.name)+'</div><div>'+ (has?(used/1024).toFixed(1)+' / '+(total/1024).toFixed(1)+' GiB':'显存未记录')+'</div>'+(has?'<progress max="'+total+'" value="'+Math.max(0,Math.min(used,total))+'"></progress>':'')+'<div>利用率 '+(finite(x.utilization)?x.utilization+'%':'—')+'</div></div>';}).join(''):'<span class="muted">'+esc(h.error||'设备状态不可查')+'</span>')+'</div></section>';}).join('');}catch(e){el.textContent='设备读取失败：'+e.message;}}
-$('open-device-dialog').onclick=()=>{$('device-dialog').showModal();void devices();};$('close-device-dialog').onclick=()=>$('device-dialog').close();
+$('open-device-dialog').onclick=()=>{$('device-dialog').showModal();void window.workbenchShell.devices.refresh();};$('close-device-dialog').onclick=()=>$('device-dialog').close();
 $('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&b.dataset.page!=='experiment')navigate(b.dataset.page);};
 $('benchmark-choice').onchange=e=>{invalidateDeletion();benchmark=e.target.value;revealResearch=true;if(selected&&!scope(selected))selected=null;rebuild();if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();void refresh();};
 $('tree').onclick=e=>{const exp=e.target.closest('[data-expand]');if(exp){const id=exp.dataset.expand,n=nodes.get(id);if(expanded.has(id))expanded.delete(id);else{expanded.add(id);if(n?.kind==='train')void loadCheckpoints(n);}drawTree();return;}const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
@@ -422,5 +423,6 @@ $('inspector').onclick=async e=>{const button=e.target.closest('[data-action]'),
  if(a==='weights')navigate('registry',null,n);
  if(a==='new-training')navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(n)},n);
 };
+window.addEventListener('checkpoint-notes-updated',()=>{if(researchGraph)render();});
 render();void refresh();setInterval(()=>void refresh({automatic:true}),45000);
 })();

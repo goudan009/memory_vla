@@ -978,7 +978,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
-        if route == '/api/launch/pipeline':
+        if route in ('/api/launch/pipeline', '/api/launch/pipeline/delete'):
             try:
                 if self.evaluation_pipeline is None:
                     self._json({'error': '统一启动服务未初始化'}, 503)
@@ -992,7 +992,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < length <= 16384:
                     raise ValueError('统一启动参数长度不正确')
                 request = json.loads(self.rfile.read(length))
-                self._json({'job': self.evaluation_pipeline.submit(request)}, 202)
+                if route.endswith('/delete'):
+                    self._json(self.evaluation_pipeline.delete(request))
+                else:
+                    self._json({'job': self.evaluation_pipeline.submit(request)}, 202)
             except (ValueError, OSError) as error:
                 self._json({'error': str(error)}, 400)
             return
@@ -1268,7 +1271,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.evaluation_pipeline is None:
                 self._json({'api_version': 1, 'available': False, 'error': '统一启动服务未初始化'}, 503)
                 return
-            self._json({'api_version': 1, 'available': True, 'jobs': self.evaluation_pipeline.snapshot(benchmark)})
+            self._json({'api_version': 1, 'available': True, 'management': {'delete': True},
+                        'jobs': self.evaluation_pipeline.snapshot(benchmark)})
             return
         if route in ('/api/vlm/service', '/api/vlm/service/logs'):
             try:

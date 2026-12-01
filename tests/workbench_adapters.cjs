@@ -4,6 +4,56 @@ const adapters=require('../workbench/ui/workbench_adapters.js');
 const nativePolicy={benchmark:'b1k2026',state:'ready',host:'172.28.62.17',port:8033,method:'self_trained',task_name:'make_microwave_popcorn',checkpoint:'/canonical/step006000/checkpoint',checkpoint_sha256:'exact-hash',language:{mode:'task_description'}};
 const nativeIdentity={checkpoint:nativePolicy.checkpoint,checkpoint_sha256:'exact-hash',tasks:[40],language_mode:'task_description'};
 const sharedLaunch={task:40,mode:'single1',gpu_index:0,seed:'42',notes:'V0.0 Task40',record_video:true,instance:0,second_instance:1,attempt:1};
+test('native runtime reads separate environment logs and preserves initialization evidence',async()=>{
+ const job={state:'running',artifacts:[
+  {path:'evaluator-parent.log',url:'/api/launch/artifact?path=parent'},
+  {path:'env01/evaluator.log',url:'/api/launch/artifact?path=env01'},
+  {path:'env02/evaluator.log',url:'/api/launch/artifact?path=env02'},
+  {path:'env03/evaluator.log',url:'https://elsewhere.invalid/api/launch/artifact'},
+  {path:'env01/progress/unit.jsonl',url:'/api/launch/artifact?path=progress'}]};
+ const reads=[];
+ const logs=await adapters.get('b1k2026').results.runtime(job,async url=>{
+  reads.push(url);if(url.endsWith('env02'))throw Error('读取超时');
+  return url.endsWith('env01')?'\u001b[0mImported scene 0.\u001b[0m\nWARNING: fixture warning':'';
+ });
+ assert.equal(reads.length,3,'only registered evaluator logs, never unrelated artifacts');
+ const first=logs.find(x=>x.env==='env01'),second=logs.find(x=>x.env==='env02');
+ assert.equal(first.label,'环境 01');assert.equal(first.phase,'场景已载入，正在准备机器人');
+ assert.doesNotMatch(first.text,/\u001b/);assert.equal(second.error,'读取超时');
+ assert.equal(job.state,'running','warnings and log-read failures must not turn into job failure');
+ assert.equal((await adapters.get('b1k2026').results.runtime({artifacts:[]},()=>assert.fail())).length,0);
+});
+test('research membership inherits an exact scoped training, with direct evaluation override',()=>{
+ const scope='b1k2026',train='b1k2026__v0__v00__train007';
+ const graph={items:[{id:'topic',kind:'topic',scope,parent:'["version","V0.0"]',title:'阶段拆解'},
+   {id:'scheme',kind:'scheme',scope,parent:'topic',title:'启动微波炉'},
+   {id:'eng',kind:'scheme',scope,parent:'["engineering","b1k2026"]',title:'链路验收'}],
+   links:[{scope,record:JSON.stringify(['train','a100',train,'baseline']),scheme:'scheme'}]};
+ const r={_benchmark:scope,_raw:{id:'job'},policy_identity:{training_id:train}};
+ const resolve=adapters.display.researchMembership;
+ assert.equal(resolve(r,graph).source,'train');assert.equal(resolve(r,graph).nature,'research');
+ assert.equal(resolve(r,graph).label,'阶段拆解 / 启动微波炉');
+ assert.equal(resolve({...r,_benchmark:'b1k'},graph),null);
+ assert.equal(resolve({...r,policy_identity:{training_id:train+'__preflight001'}},graph),null);
+ graph.links.push({scope,record:JSON.stringify(['eval',scope,'job']),scheme:'eng'});
+ assert.equal(resolve(r,graph).nature,'engineering');assert.equal(resolve(r,graph).source,'eval');
+ graph.links.pop();graph.links.push({scope,record:JSON.stringify(['train','local',train,'baseline']),scheme:'eng'});
+ assert.equal(resolve(r,graph),null,'ambiguous device identity is not guessed');
+ assert.equal(resolve({...r,policy_identity:{training_identity:{run_id:train,device:'a100'}}},graph).scheme,'scheme');
+});
+test('stage observation reads only current units and retains complete telemetry, never scoring it',async()=>{
+ const adapter=adapters.get('b1k2026').results;
+ const job={id:'live-stage',state:'running',stage_protocol:'diagnostic-stage-v1',gpus:[0],
+   stage_plan:{units:[{unit_id:'env01-first',seed:42,stages:[{stage_id:'switch',occurrence_id:'skill_7'}],budgets:{skill_7:534}},
+                     {unit_id:'env01-next',seed:44}]},stage_records:[],
+   artifacts:[{path:'env01/progress/env01-first.jsonl',url:'/api/launch/artifact?run=fixture&path=env01/progress/env01-first.jsonl'},
+              {path:'env01/progress/env01-next.jsonl',url:'https://not-workbench.invalid/api/launch/artifact'}]};
+ let reads=0;
+ const data=await adapter.observe(job,async()=>{reads++;return '{"event":"step","control_tick":116}\n{"event":"model_action","control_tick":116}\n{"event":"step","control_tick":117';});
+ assert.equal(reads,1);assert.equal(data[0].action_steps,116);assert.equal(data[0].max_steps,534);
+ assert.equal(data[0].stage_id,'switch');assert.equal(data[0].seed,42);
+ assert.equal(job.stage_records.length,0);assert.equal(adapter.normalize(job).success_rate,null);
+});
 test('stage dual environments share the certified scene and preserve a ten-unit budget',()=>{
  const policy={...nativePolicy,serve_spec:{session_isolation:'connection-v1',max_envs_per_service:4}};
  const selection={stage_ids:['door'],execution:'independent'};

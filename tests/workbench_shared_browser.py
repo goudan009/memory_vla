@@ -106,7 +106,7 @@ def main():
             assert not annotation_gate.is_set(), 'list must render before slow review hydration'
             browser.js("""
               const names=[...document.querySelectorAll('#runs details > summary')].map(n=>n.textContent);
-              if(JSON.stringify(names)!==JSON.stringify(['V_0','V_0_0','train_001','step_006000','task_040']))throw Error('Directory hierarchy: '+names);
+              if(JSON.stringify(names)!==JSON.stringify(['未分类记录','V_0','V_0_0','train_001','step_006000','task_040','完整任务评估']))throw Error('Directory hierarchy: '+names);
               if(!$('detail-path').textContent.endsWith('task_040 / eval_003'))throw Error('Canonical breadcrumb missing');
             """)
             assert not any(route=='/api/results' for route,_ in reads), 'native initialization must not fetch legacy results'
@@ -142,9 +142,9 @@ def main():
             """)
             browser.wait("return $('review-message').textContent.includes('标注已保存')")
             browser.js("$('result-compare-open').click();")
-            browser.wait("return $('result-compare-frame')?.contentDocument?.querySelector('#ledger-count')?.textContent==='1 条'")
+            browser.wait("return document.querySelectorAll('#result-compare-content [data-stat-run]').length===1")
             browser.js("""
-              if(!$('result-compare-frame').contentDocument.querySelector('#experiment-detail').textContent.includes('Task 40'))throw Error('Native data missing from shared comparison');
+              if(!$('result-compare-content').textContent.includes('Task40'))throw Error('Native data missing from shared comparison');
               $('result-compare-panel').open=false;
               $('benchmark-choice').value='b1k';$('benchmark-choice').dispatchEvent(new Event('change'));
             """)

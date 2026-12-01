@@ -29,7 +29,22 @@ B1K-2026 使用共用 `/api/training`、训练四步表单及 `workbench/jobs/tr
 
 完成的正式训练通过原 `/api/training/resume` 显式传 `mode:"additional"`，区别于严格恢复。先 `preview:true`，核对后同请求去掉preview：`run`为父训练，`expected_checkpoint`为完成时确切断点，`additional_steps`为正整数，`learning_rate`、`scheduler`、`warmup_ratio`都需明确填写。调度器支持constant/constant_with_warmup/cosine，constant要求warmup0。保留模型、Adam、RNG及采样进度，仅在父断点边界启动新的阶段调度；阶段中断后的严格恢复加载阶段自身状态。
 
-追加结果保存在父训练 `continuations/append001/`，工作台ID追加 `__append001`，训练run ID和累计step不变。父配方/结果不覆盖，父checkpoint与状态摘要纳入谱系校验和依赖保护。本次实现一个父训练的一次追加阶段；已有阶段从其记录严格恢复，不重复创建。追加阶段暂不支持排队，要求父配方GPU可立即使用。Train001仅预留6000+9000→15000，LR/scheduler未决定；当前用户要求所有GPU预检和训练暂停，不得因接口就绪自动启动。
+追加结果保存在父训练 `continuations/append001/`，工作台ID追加 `__append001`，训练run ID和累计step不变。父配方/结果不覆盖，父checkpoint与状态摘要纳入谱系校验和依赖保护。本次实现一个父训练的一次追加阶段；已有阶段从其记录严格恢复，不重复创建。追加阶段暂不支持排队，要求所选GPU可立即使用。历史Train001仅预留6000+9000→15000，LR/scheduler未决定；该记录不构成自动启动授权。
+
+### 追加训练控件修复（工程）
+
+用户确认修复阶段追加、选卡及checkpoint保存配置，仅做隔离测试，不启动真实训练。主线为「复现并补失败测试 → 后端完整状态与阶段谱系 → 共用界面 → CPU/浏览器验收」。界面和后端都依赖明确的字段契约；最终验收要求预检不创建输出、确认后请求不变、取消/切换不提交、旧作业及父结果保持原状。本维护不申请训练号或创建GPU作业。
+
+- 已完成正式阶段训练可追加。仍核验父训练真实预检与held-out证据、完成断点及阶段绑定；追加计划冻结父`job.json`摘要，保留全部阶段执行源码。派发和严格恢复继续走`stage_worker.py`，不回落完整任务，不拿新的LR指纹冒充旧凭证。
+- `gpus`支持同设备1/2/4卡；`microbatch`、`gradient_accumulation_steps`和`effective_batch`可显式设置，满足「卡数 × 每卡样本 × 累积 = 有效Batch」。默认原配置，检查/提交继续核对GPU占用和容量。追加表单复用新建训练的配置区域。
+- 卡数变化时保留全部父Rank数据游标：缩卡交错合并，扩卡按样本位置拆分；阶段断点保存各原始数据流和待跳过位置，可严格恢复。模型RNG以新rank模父卡数映射原状态，计算顺序随卡数变化，不承诺位级一致；模型、Adam状态和累计优化步保留。上游Trainer的旧microbatch通过独立元数据视图更新，不改父断点。
+- 保存策略二选一：`checkpoint_interval`为正整数，按累计步数整数倍保存；`checkpoint_steps`为不重复的累计整数步列表，必须在父步数之后且不超过新预算。允许空列表表示只保留终点；终点自动补入，安全暂停也始终完整保存。追加阶段不自动轮转删除这些权重，更多保存点会占用更多磁盘。未指定策略沿用原间隔。
+- 保存策略由追加worker在每次更新结束时执行，覆盖父`TrainerState`的旧保存间隔；阶段严格恢复保留本阶段LR/scheduler、GPU映射和保存策略。父模型、Adam、各rank RNG与已消费采样位置仍按原完整状态路径载入。
+- 用户明确：GPU训练预检仅用于大版本迭代或网络架构大改；追加预算、学习率、同卡数选卡与保存策略不重复跑GPU预检。界面按钮称为「检查配置并追加训练」，只做轻量配置、已有凭证和资源校验。父预检已受保护清理时，从原清理证据ZIP读取原始配方、各rank恢复、checkpoint身份和held-out报告，逐项匹配父正式记录冻结的摘要，不恢复张量、不新建预检。
+
+验证入口：`tests/test_n17_additional_controls.py`、`tests/test_n17_continuation.py`、`tests/additional_training_adapters.cjs`、`tests/n17_training_browser.py`及共用`tests/workbench_shared_browser.py`。隔离CPU/浏览器检查不等于新增真实GPU执行凭证。部署须通过原工作台代码同步；有活动冻结训练时不擅自重启8765，不修改旧源码快照。
+
+2026-12-01已通过原工作台同步发布；Train008在线`preview:true`接受6000→12000、LR1e-5、constant/warmup0、GPU0及累计8000/10000/12000保存点，并复用已清理预检的原始证据ZIP。只检查配置，未提交追加训练、未创建追加作业；前端覆盖选卡/保存策略、确认取消、Benchmark切换及320–1440宽度。
 
 ## 自动预检和清理
 
@@ -71,4 +86,4 @@ N1.7 单训练集的原生调度先打乱全部分片，再循环下一遍。仅
 - `python3 tests/n17_training_browser.py`：系统 Firefox 加载共用页面，所有 API 写请求被隔离夹具拦截；覆盖身份、50/100、待验收正式队列、续跑和取消恢复。
 - `PYTHONPATH=.:evaluation/scripts:train python3 tests/workbench_shared_browser.py`：三 Benchmark 切换、草稿/确认隔离及五种屏宽。
 
-上述测试不等于新队列的真实 GPU 验收。当前 8765 的远端管理类与同步 manifest 在进程启动时载入；只刷新页面不足以发布后端功能。按现行架构规则，活动快照训练期间不得重启 8765。应等待训练结束，或取得用户对仅 HTTP 控制进程重载的明确授权，再按现有同步入口发布、只读核对既有 worker，并使用获批训练执行真实队列验收；不得绕开入口自建排队任务。
+上述测试不等于新队列的真实 GPU 验收。8765本机管理类在进程启动时载入，但B1K-2026远端RPC每次从live目录重新导入管理实现；本次仅修改既有远端模块，可通过原`/api/training/sync`发布，无需重启8765。前端静态资源强制刷新后生效；既有worker的冻结快照不替换。若后续改动确需HTTP进程重载，活动冻结训练期间仍须先获明确授权，不绕开原入口。

@@ -226,7 +226,9 @@ class V12TrainingManager:
             native_parameter_contract=dict(finetune=sorted(FINETUNE_REQUIRED), training=sorted(NATIVE_TRAINING_FIELDS),
                 sampling=dict(observation_stride=[1,2,4,8],default=1,sampling_phase=0,training_only=True),
                 additional_training=dict(mode='additional',schedulers=['constant','constant_with_warmup','cosine'],
-                    explicit_learning_rate=True,strict_budget=False,enqueue=False),
+                    explicit_learning_rate=True,strict_budget=False,enqueue=False,
+                    gpu_selection='phase-topology',world_sizes=[1,2,4],batch_editable=True,
+                    checkpoint_policies=['interval','steps'],stage_training=True),
                 hardware=['gpus','microbatch','effective_batch','video_backend','decode_only_used_frames',
                           'gradient_checkpointing','minimum_free_mib','seed',
                           'data_preparation_workers','data_prefetch_shards','video_decode_threads',
@@ -850,13 +852,19 @@ class V12TrainingManager:
                         reason='Recover failed run from its last complete optimizer-boundary checkpoint')
                         if state['state'] == 'failed' else {}))
         state['resume'] = resume
-        state['additional_training'] = dict(available=(state['state']=='complete' and not state.get('worker_alive',False)
+        stage = plan.get('stage_binding') is not None or 'stage_selection' in plan['request']
+        stage_accepted = not stage or bool(plan.get('stage_acceptance'))
+        state['additional_training'] = dict(available=(stage_accepted and state['state']=='complete' and not state.get('worker_alive',False)
             and bool(plan.get('formal_training')) and latest is not None
             and not any((job/'continuations').glob('append*/job.json'))),
             checkpoint=(latest or {}).get('path'), parent_step=(latest or {}).get('step'),
             default_additional_steps=9000 if plan['run_id'].endswith('train001') else None,
             learning_rate=None, scheduler=None,
-            reason='追加阶段保留模型、Optimizer、RNG及采样游标；必须显式选择新阶段学习率与调度器')
+            gpus=self._gpus(plan['request']),gpu_selection='phase-topology',world_sizes=[1,2,4],
+            batch_editable=True,batch=plan.get('batch'),
+            checkpoint_interval=plan['request'].get('finetune',{}).get('save_steps'),checkpoint_policies=['interval','steps'],
+            reason=('追加阶段保留模型、Optimizer、RNG及采样游标；必须显式选择新阶段学习率与调度器'
+                    if stage_accepted else '阶段训练缺少已通过的父训练验收凭证，不能追加'))
         queue = state.get('queue')
         if (queue and not queue['supervisor_alive'] and not state['worker_alive']
                 and state['state'] in ('queued','waiting_for_gpus','cancelled')):
@@ -985,9 +993,6 @@ class V12TrainingManager:
     def resume(self, request):
         with self.lock, self._dispatch_lock():
             if request.get('mode') == 'additional':
-                _, parent = self._job(request)
-                if parent.get('stage_binding') is not None or 'stage_selection' in parent['request']:
-                    raise ValueError('stage additive training has not been accepted')
                 from benchmarks.b1k2026.training.continuation import prepare, start
                 if request.get('preview') is True:
                     return dict(state='preview', configuration=prepare(self, request))

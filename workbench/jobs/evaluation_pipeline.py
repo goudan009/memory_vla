@@ -4,6 +4,7 @@ A browser disconnect does not interrupt submission. After a workbench restart,
 unfinished submissions are marked interrupted, never replayed automatically.
 """
 import copy
+import hashlib
 import json
 import re
 import threading
@@ -91,6 +92,8 @@ class EvaluationPipeline:
             if old:
                 if old["request"] != request:
                     raise ValueError("提交标识已用于其他配置")
+                if old.get("state") == "deleted":
+                    raise ValueError("启动记录已删除，请使用新的提交标识")
                 return copy.deepcopy(old)
             # Reject a second in-flight copy even if a browser generated another ID.
             for job in self.records.values():
@@ -106,7 +109,39 @@ class EvaluationPipeline:
 
     def snapshot(self, benchmark):
         with self.lock:
-            return [copy.deepcopy(j) for j in reversed(list(self.records.values())) if j["benchmark"] == benchmark]
+            return [copy.deepcopy(j) for j in reversed(list(self.records.values()))
+                    if j["benchmark"] == benchmark and j["state"] != "deleted"]
+
+    def delete(self, request):
+        """Delete a terminal startup receipt, retaining an idempotency tombstone.
+
+        This never stops a process or removes evaluation/checkpoint artifacts.
+        """
+        allowed = {"id", "benchmark", "preview", "confirm", "expected_revision"}
+        if not isinstance(request, dict) or set(request) - allowed:
+            raise ValueError("启动记录删除参数不正确")
+        key, benchmark = request.get("id"), request.get("benchmark")
+        if not isinstance(key, str) or benchmark not in ("b1k", "b1k2026"):
+            raise ValueError("请选择明确的启动记录与 Benchmark")
+        if type(request.get("preview", False)) is not bool or type(request.get("confirm", False)) is not bool:
+            raise ValueError("删除预览与确认必须是开关")
+        with self.lock:
+            job = self.records.get(key)
+            if not job or job["benchmark"] != benchmark:
+                raise ValueError("找不到该 Benchmark 的启动记录")
+            if job["state"] not in ("failed", "interrupted") or job.get("evaluation_id"):
+                raise ValueError("仅可删除失败或中断且未登记评估编号的启动记录")
+            revision = hashlib.sha256(json.dumps(job, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            if request.get("preview") is True:
+                return dict(id=key, benchmark=benchmark, state=job["state"], expected_revision=revision,
+                            message="仅删除此启动记录，保留推理服务、权重及评估结果")
+            if request.get("confirm") is not True or request.get("expected_revision") != revision:
+                raise ValueError("启动记录已变化或尚未确认，请重新预览删除")
+            deleted = dict(job, state="deleted", previous_state=job["state"],
+                           deleted_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+            self._save(deleted)
+            self.records[key] = deleted
+            return dict(id=key, benchmark=benchmark, deleted=True, message="启动记录已删除")
 
     def _run(self, key, request):
         inference, evaluation = request["inference"], request["evaluation"]

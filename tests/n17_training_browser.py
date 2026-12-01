@@ -66,6 +66,7 @@ def main():
             elif route == '/api/benchmarks/options': data = {'suites':[],'gpus':[]}
             elif route == '/api/launch/options': data = {'ready':False,'tasks':[],'gpus':[],'model_versions':{}}
             elif route == '/api/preview': data = {'supported':False,'environments':[]}
+            elif route == '/api/b1k2026/stages/options': data = {'available':False}
             self._json(data)
         def do_POST(self):
             route = urlparse(self.path).path
@@ -149,13 +150,41 @@ def main():
             browser.wait("return $('train-message').textContent.includes('已取消排队')")
             assert writes[-1][0]=='/api/training/cancel'
             train.update(state='complete',step=6000,additional_training=dict(available=True,
-                checkpoint='/fixture/step006000/checkpoint',parent_step=6000,default_additional_steps=9000))
+                checkpoint='/fixture/step006000/checkpoint',parent_step=6000,default_additional_steps=9000,
+                gpus=[0,1],gpu_selection='phase-topology',world_sizes=[1,2,4],batch_editable=True,
+                batch=dict(world_size=2,microbatch=8,accumulation=4,effective=64),checkpoint_interval=2000,
+                checkpoint_policies=['interval','steps']))
             browser.js("$('train-refresh').click();")
             browser.wait("return !$('train-additional-open').hidden")
             browser.js("""
                 $('train-additional-open').click();
+                if($('train-config').hidden||!$('train-form').hidden||$('train-additional-panel').parentElement!==$('train-config'))throw Error('Additive did not use training configuration area');
                 if($('train-additional-steps').value!=='9000'||$('train-additional-lr').value||$('train-additional-scheduler').value||$('train-additional-warmup').value)throw Error('Continuation research choices guessed');
+            """)
+            for width in (1440,1024,768,390,320):
+                browser.command('WebDriver:SetWindowRect',{'width':width,'height':1050})
+                browser.js("""
+                    if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Additive panel horizontal overflow at '+innerWidth);
+                    for(const node of $('train-additional-panel').querySelectorAll('input,select')){
+                        if(!node.getClientRects().length)continue;
+                        const rect=node.getBoundingClientRect();
+                        if(rect.width<=0||rect.right>innerWidth+1)throw Error('Additive control outside viewport: '+node.id);
+                    }
+                """)
+            browser.command('WebDriver:SetWindowRect',{'width':1440,'height':1050})
+            browser.js("""
                 $('train-additional-lr').value='0.00001';$('train-additional-scheduler').value='constant';$('train-additional-warmup').value='0';
+                const ranks=$('train-additional-gpus').querySelectorAll('select');
+                if(ranks.length!==2||ranks[0].value!=='0'||ranks[1].value!=='1')throw Error('Rank GPU mapping not inherited');
+                $('train-additional-card-count').value='1';$('train-additional-card-count').dispatchEvent(new Event('change'));
+                if($('train-additional-gpus').querySelectorAll('select').length!==1)throw Error('Single GPU unavailable');
+                $('train-additional-card-count').value='4';$('train-additional-card-count').dispatchEvent(new Event('change'));
+                if($('train-additional-gpus').querySelectorAll('select').length!==4)throw Error('Four GPUs unavailable');
+                $('train-additional-microbatch').value='4';$('train-additional-accumulation').value='4';
+                $('train-additional-microbatch').dispatchEvent(new Event('input'));
+                if(!$('train-additional-batch-equation').textContent.includes('= 64'))throw Error('Wrong effective batch');
+                $('train-additional-save-mode').value='steps';$('train-additional-save-mode').dispatchEvent(new Event('change'));
+                $('train-additional-save-steps').value='8000, 10000, 14000';
                 $('train-additional-panel').requestSubmit();
             """)
             browser.wait("return $('train-action-dialog').open")
@@ -163,11 +192,48 @@ def main():
             assert len(additional)==1 and additional[0]['preview']
             assert additional[0]['additional_steps']==9000 and additional[0]['learning_rate']==1e-5
             assert additional[0]['expected_checkpoint']=='/fixture/step006000/checkpoint'
+            assert additional[0]['gpus']==[0,1,2,3]
+            assert additional[0]['microbatch']==4 and additional[0]['gradient_accumulation_steps']==4
+            assert additional[0]['effective_batch']==64
+            assert additional[0]['checkpoint_steps']==[8000,10000,14000]
+            assert 'checkpoint_interval' not in additional[0]
+            browser.js("if(!$('train-action-text').textContent.includes('GPU：0,1,2,3')||!$('train-action-text').textContent.includes('15000'))throw Error('Missing GPU/save summary');")
             browser.js("$('train-action-confirm').click();")
             browser.wait("return $('train-additional-panel').hidden")
             additional=[v for p,v in writes if p=='/api/training/resume' and v.get('mode')=='additional']
             assert len(additional)==2 and 'preview' not in additional[1]
+            assert {k:v for k,v in additional[0].items() if k!='preview'}==additional[1]
             print('PASS: stride/hardware survive refresh; explicit additive preview and independent submit (mocked)',flush=True)
+            before=len(writes)
+            browser.js("""
+                $('train-additional-open').click();
+                $('train-additional-lr').value='0.00001';$('train-additional-scheduler').value='constant';$('train-additional-warmup').value='0';
+                const ranks=$('train-additional-gpus').querySelectorAll('select');ranks[1].value=ranks[0].value;
+                $('train-additional-panel').requestSubmit();
+                if(!$('train-additional-message').textContent.includes('不同'))throw Error('Duplicate GPU accepted');
+                ranks[1].value='1';
+                $('train-additional-save-mode').value='steps';$('train-additional-save-mode').dispatchEvent(new Event('change'));
+                $('train-additional-save-steps').value='6000';$('train-additional-panel').requestSubmit();
+                if(!$('train-additional-message').textContent.includes('累计整数步'))throw Error('Parent step accepted as new save');
+            """)
+            assert len(writes)==before
+            browser.js("""
+                $('train-additional-save-mode').value='interval';$('train-additional-save-mode').dispatchEvent(new Event('change'));
+                $('train-additional-save-interval').value='500';$('train-additional-panel').requestSubmit();
+            """)
+            browser.wait("return $('train-action-dialog').open")
+            assert writes[-1][1]['checkpoint_interval']==500 and 'checkpoint_steps' not in writes[-1][1]
+            browser.js("$('train-action-cancel').click();")
+            browser.wait("return !$('train-additional-lr').disabled")
+            assert len(writes)==before+1
+            browser.js("$('train-additional-panel').requestSubmit();")
+            browser.wait("return $('train-action-dialog').open")
+            browser.js("$('benchmark-choice').value='b1k';$('benchmark-choice').dispatchEvent(new Event('change'));")
+            browser.wait("return !$('train-action-dialog').open&&$('benchmark-choice').value==='b1k'")
+            assert len(writes)==before+2, 'scope switch must not submit an additive phase'
+            browser.js("$('benchmark-choice').value='b1k2026';$('benchmark-choice').dispatchEvent(new Event('change'));")
+            browser.wait("return !$('train-additional-open').hidden")
+            browser.js("if(!$('train-additional-panel').hidden)throw Error('Old additive draft survived scope switch');")
             browser.js("window.fixtureDetailReady=false;window.trainingDashboard.selectRun({device:'a100',run:'"+train['run']+"',arm:'baseline'}).then(()=>window.fixtureDetailReady=true).catch(e=>window.fixtureDetailError=String(e));")
             browser.wait("if(window.fixtureDetailError)throw Error(window.fixtureDetailError);return window.fixtureDetailReady===true")
             browser.js("if($('train-resume-open').disabled)throw Error('Cancelled queue cannot be recovered');")

@@ -163,7 +163,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     invalidateValidation();
     applyFormValues(formDefaults);restoreDraft=true;
     deleteTarget=null;checkpointDeleteTarget=null;checkpointUndo=null;
-    for(const id of ['train-delete-dialog','train-checkpoint-delete-dialog','train-checkpoint-detail-dialog'])if(el(id).open)el(id).close();
+    for(const id of ['train-delete-dialog','train-checkpoint-delete-dialog','train-checkpoint-detail-dialog','train-action-dialog'])if(el(id).open)el(id).close();
     el('train-checkpoint-undo').hidden=true;
     invalidatePlan();
   }
@@ -224,12 +224,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   const methodOrder = method => ({baseline:0,memory:1,official:2}[method] ?? 3);
   function selectView(next) {
     view = next;
+    const configuration=next==='new'||next==='additional';
     el('train-overview').hidden = next !== 'overview';
-    el('train-config').hidden = next !== 'new';
-    (next==='new'?el('train-wizard-message-slot'):el('train-global-message-slot')).append(el('train-message'));
+    el('train-config').hidden = !configuration;
+    el('train-form').hidden=next==='additional';
+    el('train-config-title').textContent=next==='additional'?'追加训练':'新建训练';
+    if(next!=='additional')el('train-additional-panel').hidden=true;
+    (configuration?el('train-wizard-message-slot'):el('train-global-message-slot')).append(el('train-message'));
     el('train-wizard-subtitle').textContent=(is2026()?'B1K-2026 · GR00T N1.7':isLibero()?'LIBERO · GR00T N1.6':'B1K-2025 · GR00T N1.6');
     el('train-base-model-label').value=is2026()?'GR00T N1.7':'GR00T N1.6';
-    (next==='new'?el('train-config-device-slot'):el('train-history-device-slot')).append(el('train-device-tools'));
+    (configuration?el('train-config-device-slot'):el('train-history-device-slot')).append(el('train-device-tools'));
     el('train-monitor').hidden = next !== 'detail';
     el('train-new').setAttribute('aria-pressed', String(next === 'new'));
     renderJobs();renderOverview();
@@ -421,6 +425,60 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const constant=el('train-additional-scheduler').value==='constant';
     if(constant)el('train-additional-warmup').value='0';
     el('train-additional-warmup').readOnly=constant;
+  }
+  function updateAdditionalCheckpointFields(){
+    const explicit=el('train-additional-save-mode').value==='steps';
+    el('train-additional-save-interval-field').hidden=explicit;
+    el('train-additional-save-steps-field').hidden=!explicit;
+    el('train-additional-save-interval').disabled=explicit;
+    el('train-additional-save-interval').required=!explicit&&!el('train-additional-checkpoint-fields').hidden;
+    el('train-additional-save-steps').disabled=!explicit;
+  }
+  function updateAdditionalBatch(){
+    const count=el('train-additional-gpus').querySelectorAll('select').length;
+    const micro=Number(el('train-additional-microbatch').value),accum=Number(el('train-additional-accumulation').value);
+    el('train-additional-batch-equation').textContent='有效 Batch = '+count+' 卡 × '+micro+' 每卡样本 × '+accum+' 次累积 = '+count*micro*accum;
+  }
+  function renderAdditionalGPUs(gpus){
+    const choices=options?.gpus||[],count=Number(el('train-additional-card-count').value);
+    const selected=gpus||[...el('train-additional-gpus').querySelectorAll('select')].map(node=>Number(node.value));
+    const used=new Set();
+    const ranks=Array.from({length:count},(_,rank)=>{
+      const gpu=selected[rank]!=null&&!used.has(selected[rank])?selected[rank]:choices.find(row=>!used.has(row.index))?.index;
+      used.add(gpu);return gpu;
+    });
+    el('train-additional-gpus').innerHTML=ranks.map((gpu,rank)=>'<label>Rank '+rank+' · GPU<select data-additional-rank="'+rank+'">'+choices.map(row=>'<option value="'+row.index+'"'+(row.index===gpu?' selected':'')+'>GPU '+row.index+' · 空闲 '+Math.max(0,((row.total_mb-row.used_mb)/1024)).toFixed(1)+' GiB</option>').join('')+'</select></label>').join('');
+    updateAdditionalBatch();
+  }
+  function openAdditionalTraining(){
+    const job=currentJob(),cap=job?.additional_training;
+    if(!cap?.available||jobActionBusy)return;
+    el('train-config').append(el('train-additional-panel'));
+    selectView('additional');
+    el('train-additional-panel').hidden=false;
+    el('train-additional-message').textContent='';
+    el('train-additional-steps').value=cap.default_additional_steps??'';
+    for(const id of ['lr','scheduler','warmup'])el('train-additional-'+id).value='';
+    const gpus=cap.gpus||detail?.config?.request?.gpus||String(job.gpus??'').split(',').filter(Boolean).map(Number);
+    const flexible=cap.gpu_selection==='phase-topology',selectable=flexible||cap.gpu_selection==='same-world-size';
+    el('train-additional-gpu-fields').hidden=!selectable;
+    el('train-additional-card-count-field').hidden=!flexible;
+    el('train-additional-card-count').value=String(gpus.length);
+    el('train-additional-gpu-note').textContent=flexible?'可选择单卡、双卡或四卡。保留模型和 Adam；原 Rank 的采样流按新卡数合并或拆分。换卡数会改变随机数分配和计算顺序。':'沿用 '+gpus.length+' 张卡，可更换 GPU 编号。';
+    const batch=cap.batch||detail?.config?.batch||{},ft=detail?.config?.request?.finetune||{};
+    el('train-additional-batch-fields').hidden=!cap.batch_editable;
+    el('train-additional-microbatch').value=batch.microbatch??detail?.config?.request?.microbatch??'';
+    el('train-additional-accumulation').value=batch.accumulation??ft.gradient_accumulation_steps??'';
+    for(const id of ['train-additional-microbatch','train-additional-accumulation'])el(id).required=!!cap.batch_editable;
+    if(selectable)renderAdditionalGPUs(gpus);
+    const policies=cap.checkpoint_policies||[];
+    el('train-additional-checkpoint-fields').hidden=!policies.length;
+    el('train-additional-checkpoint-note').hidden=!policies.length;
+    el('train-additional-save-mode').value='interval';
+    el('train-additional-save-interval').value=cap.checkpoint_interval??detail?.config?.request?.finetune?.save_steps??'';
+    el('train-additional-save-steps').value='';
+    updateAdditionalCheckpointFields();updateAdditionalBudget();
+    el('train-config').scrollIntoView({block:'start',behavior:'instant'});
   }
   function updateNativePreview() {
     if(!nativeMode())return;
@@ -1149,7 +1207,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if(!el('train-additional-open')){
       const button=document.createElement('button');button.id='train-additional-open';button.type='button';button.textContent='追加训练';
       el('train-resume-open').after(button);
-      button.onclick=()=>{el('train-additional-panel').hidden=false;el('train-additional-steps').value=currentJob()?.additional_training?.default_additional_steps??'';el('train-additional-lr').value='';el('train-additional-scheduler').value='';el('train-additional-warmup').value='';updateAdditionalBudget();};
+      button.onclick=openAdditionalTraining;
     }
     el('train-additional-open').hidden=!is2026()||!job?.additional_training?.available;
     el('train-additional-open').disabled=jobActionBusy;
@@ -1507,7 +1565,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         ['原始训练帧数',p.raw_frames],['Stride1有效观测',p.stride1_anchors],['有效观测锚点',p.effective_anchors],
         ['累计决策样本',p.consumed_decisions],['采样等效Epoch',p.sampling_equivalent_epoch],
         ...(p.validation_enabled ? [['验证 GPU',p.validation_gpu],['验证间隔',steps(p.validation_interval)]] : []),
-        ['保存间隔',steps(p.checkpoint_interval)],['数据集路径',p.dataset,true]]]
+        ...(p.checkpoint_policy?.mode==='steps'?[['累计保存步数',p.checkpoint_policy.steps.join('、')]]:[['保存间隔',steps(p.checkpoint_interval)]]),['数据集路径',p.dataset,true]]]
     ]);
     const components = {llm:'LLM',vision:'视觉编码器',vision_projector:'视觉投影',action_dit:'动作 DiT',
       action_projector:'状态 / 动作投影',action_vlln:'动作输入 LayerNorm',memory:'记忆模块'};
@@ -2025,22 +2083,52 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-resume-close').onclick = () => { el('train-resume-panel').hidden = true; };
     el('train-resume-steps').oninput = updateResumeBudget;
     el('train-resume-panel').onsubmit = event => void resumeTraining(event);
-    el('train-additional-close').onclick=()=>{el('train-additional-panel').hidden=true;};
+    el('train-additional-close').onclick=()=>{el('train-additional-panel').hidden=true;selectView('detail');};
     el('train-additional-steps').oninput=updateAdditionalBudget;
     el('train-additional-scheduler').onchange=updateAdditionalBudget;
+    el('train-additional-save-mode').onchange=updateAdditionalCheckpointFields;
+    el('train-additional-card-count').onchange=()=>renderAdditionalGPUs();
+    el('train-additional-microbatch').oninput=updateAdditionalBatch;
+    el('train-additional-accumulation').oninput=updateAdditionalBatch;
     el('train-additional-panel').onsubmit=async event=>{
       event.preventDefault();const job=currentJob();
       if(jobActionBusy||!job?.additional_training?.available||!event.target.reportValidity())return;
       const request={...chosen,mode:'additional',expected_checkpoint:job.additional_training.checkpoint,
         additional_steps:Number(el('train-additional-steps').value),learning_rate:Number(el('train-additional-lr').value),
         scheduler:el('train-additional-scheduler').value,warmup_ratio:Number(el('train-additional-warmup').value)};
+      const cap=job.additional_training,scope=JSON.stringify([dashboardBenchmark,trainingDevice,chosen?.run,chosen?.arm,scopeGeneration]);
+      const sameScope=()=>scope===JSON.stringify([dashboardBenchmark,trainingDevice,chosen?.run,chosen?.arm,scopeGeneration]);
+      if(cap.gpu_selection==='same-world-size'||cap.gpu_selection==='phase-topology'){
+        request.gpus=[...el('train-additional-gpus').querySelectorAll('select')].map(node=>Number(node.value));
+        if(!request.gpus.length||new Set(request.gpus).size!==request.gpus.length){el('train-additional-message').textContent='请为每个 Rank 选择不同的 GPU。';return;}
+      }
+      if(cap.batch_editable){
+        request.microbatch=Number(el('train-additional-microbatch').value);
+        request.gradient_accumulation_steps=Number(el('train-additional-accumulation').value);
+        request.effective_batch=request.gpus.length*request.microbatch*request.gradient_accumulation_steps;
+      }
+      if(cap.checkpoint_policies?.length){
+        if(el('train-additional-save-mode').value==='steps'){
+          const tokens=el('train-additional-save-steps').value.trim().split(/[\s,，;；]+/).filter(Boolean);
+          const steps=tokens.map(Number),parent=cap.parent_step,target=parent+request.additional_steps;
+          if(tokens.some(t=>!/^\d+$/.test(t))||steps.some(s=>!Number.isSafeInteger(s)||s<=parent||s>target)||new Set(steps).size!==steps.length){
+            el('train-additional-message').textContent='保存步数须为 '+parent+' 之后且不超过 '+target+' 的不重复累计整数步。';return;
+          }
+          request.checkpoint_steps=steps;
+        }else request.checkpoint_interval=Number(el('train-additional-save-interval').value);
+      }
+      const controls=[...event.target.elements].map(node=>[node,node.disabled]);
+      controls.forEach(([node])=>node.disabled=true);
       jobActionBusy=true;updateJobActions();
       try{
         const preview=await api('resume',{...request,preview:true});
-        if(!await confirmTrainingAction('追加训练','从 '+job.additional_training.parent_step+' 步追加 '+request.additional_steps+' 步，累计 '+preview.configuration.optimizer_steps+' 步；保留优化器及采样进度，新阶段 '+request.scheduler+' / LR '+request.learning_rate+'。','启动追加阶段'))return;
-        const result=await api('resume',request);message('追加阶段已提交：'+result.job_id);el('train-additional-panel').hidden=true;await refresh();
-      }catch(error){el('train-additional-message').textContent=error.message;}
-      finally{jobActionBusy=false;updateJobActions();}
+        if(!sameScope())return;
+        const saves=request.checkpoint_steps?'指定累计步数 '+[...new Set([...request.checkpoint_steps,preview.configuration.optimizer_steps])].sort((a,b)=>a-b).join('、'):request.checkpoint_interval?'每 '+request.checkpoint_interval+' 累计步保存':'沿用原保存策略';
+        const batch=preview.configuration.batch;
+        if(!await confirmTrainingAction('追加训练','从 '+job.additional_training.parent_step+' 步追加 '+request.additional_steps+' 步，累计 '+preview.configuration.optimizer_steps+' 步；保留优化器及采样进度，新阶段 '+request.scheduler+' / LR '+request.learning_rate+'。\nGPU：'+(request.gpus||cap.gpus||job.gpus)+(batch?'；Batch '+batch.world_size+' × '+batch.microbatch+' × '+batch.accumulation+' = '+batch.effective:'')+'；'+saves+'；结束及安全暂停时保存完整断点。','启动追加阶段')||!sameScope())return;
+        const result=await api('resume',request);message('追加阶段已提交：'+result.job_id);el('train-additional-panel').hidden=true;selectView('detail');await refresh();
+      }catch(error){if(sameScope())el('train-additional-message').textContent=error.message;}
+      finally{controls.forEach(([node,disabled])=>node.disabled=disabled);jobActionBusy=false;updateJobActions();}
     };
     el('train-delete').onclick = openDeleteDialog;
     el('train-delete-files').onchange = updateDeleteDescription;

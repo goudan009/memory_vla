@@ -51,7 +51,7 @@ test('zero loss and legacy shared curves remain valid',()=>{
 
 test('evaluation nodes show completed budgets and measured progress with coverage, not SR',()=>{
  const h=harness();
- const n={kind:'eval',benchmark:'b1k2026',raw:{state:'running',rollouts:5,native_metrics:[{success:false,task_progress:0},{success:false,steps:10},{valid:false,success:false,task_progress:100}]}};
+ const n={kind:'eval',benchmark:'b1k2026',raw:{state:'running',rollouts:5,native_metrics:[{success:false,legacy_task_progress:0},{success:false,steps:10},{valid:false,success:false,legacy_task_progress:100}]}};
  const text=h.nodeSummary(n).join(' ');
  assert.match(text,/2 \/ 5 回合/);assert.match(text,/任务进度 0\.0%/);assert.match(text,/1 \/ 2/);assert.doesNotMatch(text,/SR/);
  const failed=h.nodeSummary({...n,raw:{state:'failed',rollouts:5,native_metrics:[]}}).join(' ');
@@ -59,6 +59,16 @@ test('evaluation nodes show completed budgets and measured progress with coverag
  const old=h.nodeSummary({...n,raw:{state:'complete',rollouts:2,native_metrics:[{success:false,steps:4000},{success:false,steps:5000}]}}).join(' ');
  assert.match(old,/平均 4500 步/);assert.doesNotMatch(old,/进度 0/);
  assert.match(old,/任务进度未记录/);
+ const goalsOnly=h.nodeSummary({...n,raw:{state:'complete',rollouts:1,native_metrics:[{success:false,task_progress:80}]}}).join(' ');
+ assert.match(goalsOnly,/任务进度未记录/);assert.doesNotMatch(goalsOnly,/任务进度 80/);
+});
+test('running stage evaluation nodes use stage records and show the real remaining budget',()=>{
+ const h=harness(),n={kind:'eval',benchmark:'b1k2026',raw:{state:'running',rollouts:10,environment_count:2,
+   stage_protocol:'diagnostic-stage-v1',stage_summary:{protocol:'diagnostic-stage-v1',planned_units:10,recorded_units:2,remaining_units:8,invalid_attempts:0},
+   stage_records:[{valid:true,sequence_success:false},{valid:true,sequence_success:false}],native_metrics:[]}};
+ const text=h.nodeSummary(n).join(' ');
+ assert.match(text,/2 \/ 10/);assert.match(text,/剩余 8/);assert.match(text,/2 个环境/);
+ assert.doesNotMatch(text,/未产生成绩|任务进度未记录/);
 });
 
 test('automatic refresh leaves delete confirmation open; explicit refresh invalidates it',async()=>{
@@ -76,6 +86,22 @@ test('quick node navigation reuses detail and explicit reload still requests fre
  let reads=0;const h=harness(async()=>{reads++;return {ok:true,json:async()=>({checkpoints:[],metrics:[]})};}),n=h.setup(train());
  await h.loadCheckpoints(n);await h.loadCheckpoints(n);assert.equal(reads,1);
  await h.loadCheckpoints(n,{force:true});assert.equal(reads,2);
+});
+
+test('routine checkpoint reads stay out of the page notice and retain loaded data during refresh',async()=>{
+ let resolve;const h=harness(()=>new Promise(r=>resolve=r)),n=h.setup(train());
+ const first=h.loadCheckpoints(n);
+ assert.equal(h.elements.get('message').textContent,'');
+ resolve({ok:true,json:async()=>({checkpoints:[{path:'/saved',step:2000}],metrics:[{step:2000,loss:.3}]})});
+ await first;
+ const refresh=h.loadCheckpoints(n,{force:true});
+ assert.equal(h.elements.get('message').textContent,'');
+ assert.equal(h.checkpointByTraining.get(n.id)[0].path,'/saved');
+ assert.equal(h.detailCache.get(n.id).metrics[0].loss,.3);
+ resolve({ok:true,json:async()=>({checkpoints:[{path:'/saved',step:2000}],metrics:[{step:2000,loss:.2}]})});
+ await refresh;
+ assert.equal(h.elements.get('message').textContent,'');
+ assert.equal(h.detailCache.get(n.id).metrics[0].loss,.2);
 });
 
 test('late errors stay with their training and cannot overwrite another benchmark notice',async()=>{

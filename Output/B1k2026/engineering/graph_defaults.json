@@ -7,10 +7,10 @@
       "parent": "[\"version\",\"V0.0\"]",
       "scope": "b1k2026",
       "title": "基线与学习率",
-      "note": "比较不同学习率和调度方式",
+      "note": "比较不同学习率和调度方式；证据：docs/workbench/research-graph-acceptance.md",
       "color": 0,
       "status": "已有结果",
-      "conclusion": "1e-4验证损失更低，完整任务仍未成功"
+      "conclusion": "同一固定验证中，6000步LR1e-4损失0.01435，LR1e-5为0.02723；完整任务尚无成功。不同GPU数及单次seed限制因果解释。"
     },
     {
       "id": "rg-v00-lr-values",
@@ -18,10 +18,10 @@
       "parent": "rg-v00-lr",
       "scope": "b1k2026",
       "title": "学习率对照",
-      "note": "检查学习率是否影响训练效果",
+      "note": "检查学习率是否影响训练效果；证据：docs/workbench/research-graph-acceptance.md",
       "color": null,
-      "status": "待验证",
-      "conclusion": ""
+      "status": "已有结果",
+      "conclusion": "Train001/002的6000步固定验证支持1e-4损失更低；Train003仅2000步，3e-5完整预算及闭环效果待验证。"
     },
     {
       "id": "rg-v00-lr-scheduler",
@@ -29,21 +29,21 @@
       "parent": "rg-v00-lr",
       "scope": "b1k2026",
       "title": "调度器对照",
-      "note": "比较恒定与余弦学习率",
+      "note": "比较恒定与余弦学习率；证据：docs/workbench/research-graph-acceptance.md",
       "color": null,
-      "status": "待验证",
-      "conclusion": ""
+      "status": "已有结果",
+      "conclusion": "同为LR1e-5，恒定调度6000步损失0.02674，余弦0.02723；两者现有完整任务评估均未成功，不能据此认定恒定调度改善任务能力。"
     },
     {
       "id": "rg-v00-data",
       "kind": "topic",
       "parent": "[\"version\",\"V0.0\"]",
       "scope": "b1k2026",
-      "title": "采样与训练预算",
-      "note": "检查数据采样与训练时间的影响",
+      "title": "稀疏采样对照",
+      "note": "检查每八帧取样对学习效果的影响；证据：docs/workbench/research-graph-acceptance.md",
       "color": 3,
       "status": "已有结果",
-      "conclusion": "Stride8验证损失略低，续训待验证"
+      "conclusion": "Train005固定验证损失0.01354，原基线0.01435；现有完整任务仍未成功。硬件与流水线同时变化，不作单因素因果结论。"
     },
     {
       "id": "rg-v00-stride",
@@ -51,10 +51,10 @@
       "parent": "rg-v00-data",
       "scope": "b1k2026",
       "title": "Stride8采样对照",
-      "note": "检查减少观察采样间隔的影响",
+      "note": "每八帧取样一次，比较稀疏采样效果；证据：docs/workbench/research-graph-acceptance.md",
       "color": null,
-      "status": "待验证",
-      "conclusion": ""
+      "status": "已有结果",
+      "conclusion": "相同100锚点验证损失略低，完整任务未成功；追加训练预算尚未执行。"
     },
     {
       "id": "rg-v00-stage",
@@ -62,21 +62,21 @@
       "parent": "[\"version\",\"V0.0\"]",
       "scope": "b1k2026",
       "title": "阶段任务拆解",
-      "note": "检查机器人能否独立完成基本操作",
+      "note": "检查机器人能否独立完成基本操作；证据：docs/workbench/research-graph-acceptance.md",
       "color": 1,
-      "status": "验证中",
-      "conclusion": "单阶段专项能力待验证"
+      "status": "待验证",
+      "conclusion": "Train007已完成6000步末技能专项训练和阶段固定验证；尚无该权重的真实闭环评估，操作能力待验证。"
     },
     {
       "id": "rg-v00-stage-single",
       "kind": "scheme",
       "parent": "rg-v00-stage",
       "scope": "b1k2026",
-      "title": "单阶段专项训练",
-      "note": "分别训练开门、抓袋和开机能力",
+      "title": "末技能专项训练",
+      "note": "只训练Task40最后一个实际技能；证据：docs/workbench/research-graph-acceptance.md",
       "color": null,
       "status": "待验证",
-      "conclusion": ""
+      "conclusion": "唯一stage_id为task040_b57d225aa65a；阶段验证损失0.01669，不能直接与完整任务损失比较，闭环效果待验证。"
     },
     {
       "id": "rg-eng-speed",
@@ -84,21 +84,21 @@
       "parent": "[\"engineering\",\"b1k2026\"]",
       "scope": "b1k2026",
       "title": "训练性能优化",
-      "note": "减少训练等待时间，提高计算效率",
+      "note": "减少训练等待时间，提高计算效率；证据：docs/workbench/research-graph-acceptance.md",
       "color": 2,
       "status": "已有结果",
-      "conclusion": "已记录单卡、双卡与流水线测试"
+      "conclusion": "相同Batch64/stride8的已记录窗口中，双进程数据准备由18.28提升至37.20 decisions/s；新批次短测仅说明该设备配方的工程表现。"
     },
     {
       "id": "rg-eng-batch",
       "kind": "scheme",
       "parent": "rg-eng-speed",
       "scope": "b1k2026",
-      "title": "批次与计算效率",
-      "note": "比较不同批次和计算方式的速度",
+      "title": "等效批次吞吐对照",
+      "note": "比较不同批次和计算方式的速度；证据：docs/workbench/research-graph-acceptance.md",
       "color": null,
-      "status": "待验证",
-      "conclusion": ""
+      "status": "已有结果",
+      "conclusion": "统一step3–34窗口：单卡micro64/acc1为18.283 decisions/s；双卡micro32/acc1为32.290。关闭重算未显示明确收益，不外推科研效果。"
     },
     {
       "id": "rg-eng-pipeline",
@@ -106,10 +106,10 @@
       "parent": "rg-eng-speed",
       "scope": "b1k2026",
       "title": "数据流水线",
-      "note": "减少读取数据时的等待",
+      "note": "减少读取数据时的等待；证据：docs/workbench/research-graph-acceptance.md",
       "color": null,
-      "status": "待验证",
-      "conclusion": ""
+      "status": "已有结果",
+      "conclusion": "原流水线3.5006秒/步，新流水线1.7203秒/步；样本、游标和RNG一致，step50→80严格恢复通过。"
     },
     {
       "id": "rg-eng-eval",
@@ -117,10 +117,10 @@
       "parent": "[\"engineering\",\"b1k2026\"]",
       "scope": "b1k2026",
       "title": "评估链路验收",
-      "note": "检查阶段评估是否真实可靠",
+      "note": "检查阶段评估是否真实可靠；证据：docs/workbench/research-graph-acceptance.md",
       "color": 3,
       "status": "验证中",
-      "conclusion": "已完成四阶段认证，继续核验其他阶段"
+      "conclusion": "官方8180原动作余段认证4/8通过；train005四阶段冒烟0/4成功。截至2026-12-01 13:09，初评19/20有效且0成功；eval006已正常完成，eval005剩余1单元运行中；首观测失配旧尝试排除，不代表模型能力通过。"
     },
     {
       "id": "rg-eng-stage",
@@ -128,10 +128,10 @@
       "parent": "rg-eng-eval",
       "scope": "b1k2026",
       "title": "阶段快照与认证",
-      "note": "检查阶段起点是否可以恢复",
+      "note": "检查阶段起点是否可以恢复；证据：docs/workbench/research-graph-acceptance.md",
       "color": null,
-      "status": "待验证",
-      "conclusion": ""
+      "status": "已有结果",
+      "conclusion": "开门、抓袋、关门、开机4阶段认证通过；两导航及携袋、放袋未通过。仅单个官方demo8180，不代表模型闭环成功。"
     },
     {
       "id": "rg-eng-lifecycle",
@@ -139,7 +139,139 @@
       "parent": "rg-eng-eval",
       "scope": "b1k2026",
       "title": "闭环与暂停恢复",
-      "note": "检查评估过程能否记录和续跑",
+      "note": "检查评估过程能否记录和续跑；证据：docs/workbench/research-graph-acceptance.md",
+      "color": null,
+      "status": "已有结果",
+      "conclusion": "eval004四阶段录像及暂停后剩余单元恢复已验证，0/4成功；不支持中步严格续接。eval002/003首观测失配，保留原记录但排除模型成绩。"
+    },
+    {
+      "id": "rg-eng-throughput",
+      "kind": "scheme",
+      "parent": "rg-eng-speed",
+      "scope": "b1k2026",
+      "title": "批次与显存边界",
+      "note": "比较批次、独立并发和重算开关；原工程run_id保留",
+      "color": null,
+      "status": "已有结果",
+      "conclusion": "train008–019各完成120步且未保存权重；train020批次192在step4显存不足。相同窗口吞吐最优项待汇总，不把不同Batch当科研对照。"
+    },
+    {
+      "id": "rg-eng-resume",
+      "kind": "topic",
+      "parent": "[\"engineering\",\"b1k2026\"]",
+      "scope": "b1k2026",
+      "title": "训练恢复验收",
+      "note": "检查正式训练前的断点恢复是否可靠",
+      "color": 4,
+      "status": "已有结果",
+      "conclusion": "三次已完成工程预检；原始预检编号和checkpoint保留。"
+    },
+    {
+      "id": "rg-eng-resume-stride",
+      "kind": "scheme",
+      "parent": "rg-eng-resume",
+      "scope": "b1k2026",
+      "title": "稀疏采样恢复",
+      "note": "验证Stride8训练保存后能否继续更新",
+      "color": null,
+      "status": "已有结果",
+      "conclusion": "train005 preflight007完成60步，保留50/60保存点；为Train005配方准入，不是独立科研结论。"
+    },
+    {
+      "id": "rg-eng-resume-stage",
+      "kind": "scheme",
+      "parent": "rg-eng-resume",
+      "scope": "b1k2026",
+      "title": "末技能恢复",
+      "note": "验证末技能双卡训练暂停后能否恢复",
+      "color": null,
+      "status": "已有结果",
+      "conclusion": "train007两次预检均完成4步并保留2/4保存点；preflight001的两rank恢复与held-out证据见14-local-run-results.md。"
+    },
+    {
+      "id": "rg-v1-baseline",
+      "kind": "topic",
+      "parent": "[\"version\",\"V1\"]",
+      "scope": "b1k",
+      "title": "历史基线与记忆机制",
+      "note": "检查单任务、多任务和记忆模块的效果",
+      "color": 0,
+      "status": "待验证",
+      "conclusion": "训练完成不等于闭环有效；本次未形成可核对的统一评估对照。"
+    },
+    {
+      "id": "rg-v1-single",
+      "kind": "scheme",
+      "parent": "rg-v1-baseline",
+      "scope": "b1k",
+      "title": "单任务基线",
+      "note": "记录四个任务各自训练的基线",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-v1-multi",
+      "kind": "scheme",
+      "parent": "rg-v1-baseline",
+      "scope": "b1k",
+      "title": "三任务记忆对照",
+      "note": "比较相同三任务的基线与记忆训练",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-v1-memory",
+      "kind": "scheme",
+      "parent": "rg-v1-baseline",
+      "scope": "b1k",
+      "title": "记忆模型扩展",
+      "note": "检查Task40及五十任务的记忆训练",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-v1-attempts",
+      "kind": "scheme",
+      "parent": "rg-v1-baseline",
+      "scope": "b1k",
+      "title": "历史启动与恢复尝试",
+      "note": "保留取消和零步尝试，不计入有效对照",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-v21",
+      "kind": "topic",
+      "parent": "[\"version\",\"V2.1\"]",
+      "scope": "b1k",
+      "title": "原生Stage1训练",
+      "note": "核对原专家与原生随机采样的训练",
+      "color": 3,
+      "status": "待验证",
+      "conclusion": "原专家训练完成6000步；native_random_v2暂停于5000步，完整预算与相同口径闭环对照待验证。"
+    },
+    {
+      "id": "rg-v21-stage1",
+      "kind": "scheme",
+      "parent": "rg-v21",
+      "scope": "b1k",
+      "title": "原专家训练",
+      "note": "建立通用底座的原专家Stage1对照",
+      "color": null,
+      "status": "待验证",
+      "conclusion": ""
+    },
+    {
+      "id": "rg-v21-native",
+      "kind": "scheme",
+      "parent": "rg-v21",
+      "scope": "b1k",
+      "title": "原生随机采样",
+      "note": "检查原生随机采样的Stage1训练",
       "color": null,
       "status": "待验证",
       "conclusion": ""
@@ -220,6 +352,166 @@
       "scope": "b1k2026",
       "record": "[\"engineering_run\",\"b1k2026\",\"eng009\"]",
       "scheme": "rg-eng-lifecycle"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng010\"]",
+      "scheme": "rg-eng-resume-stride"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng011\"]",
+      "scheme": "rg-eng-resume-stage"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng012\"]",
+      "scheme": "rg-eng-resume-stage"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng013\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng014\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng015\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng016\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng017\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng018\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng019\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng020\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng021\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng022\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng023\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng024\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng025\"]",
+      "scheme": "rg-eng-throughput"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v1__test01__exp13__run001\",\"memory_v1\"]",
+      "scheme": "rg-v1-memory"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v1__test01__exp12__run005\",\"memory_v1\"]",
+      "scheme": "rg-v1-memory"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v1__test01__exp12__run001\",\"memory_v1\"]",
+      "scheme": "rg-v1-attempts"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_memory_task40_train02\",\"memory_v1\"]",
+      "scheme": "rg-v1-attempts"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_memory_task0_34_40_train02\",\"memory_v1\"]",
+      "scheme": "rg-v1-multi"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_memory_task0_34_40_train01\",\"memory_v1\"]",
+      "scheme": "rg-v1-attempts"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_baseline_task0_34_40_train02\",\"baseline\"]",
+      "scheme": "rg-v1-multi"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_baseline_task0_34_40_train01\",\"baseline\"]",
+      "scheme": "rg-v1-attempts"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_bas_task40\",\"baseline\"]",
+      "scheme": "rg-v1-single"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_bas_task34\",\"baseline\"]",
+      "scheme": "rg-v1-single"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_bas_task21\",\"baseline\"]",
+      "scheme": "rg-v1-single"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_bas_task0\",\"baseline\"]",
+      "scheme": "rg-v1-single"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_12_memory_task40_train02\",\"memory_v1\"]",
+      "scheme": "rg-v1-attempts"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_12_memory_task40_train01\",\"memory_v1\"]",
+      "scheme": "rg-v1-attempts"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v2_1__test02__exp01__run003\",\"baseline\"]",
+      "scheme": "rg-v21-native"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v2.1__test01__exp14__run001\",\"baseline\"]",
+      "scheme": "rg-v21-stage1"
     }
   ],
   "styles": [
@@ -227,37 +519,481 @@
       "scope": "b1k2026",
       "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train001\",\"baseline\"]",
       "color": null,
-      "note": "原始基线，学习率1e-4"
+      "note": "建立Task40完整任务训练基线"
     },
     {
       "scope": "b1k2026",
       "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train002\",\"baseline\"]",
       "color": null,
-      "note": "比较降低学习率是否有效"
+      "note": "检查降低学习率能否改善训练效果"
     },
     {
       "scope": "b1k2026",
       "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train003\",\"baseline\"]",
       "color": null,
-      "note": "比较中间学习率，训练异常终止"
+      "note": "检查中间学习率的训练效果"
     },
     {
       "scope": "b1k2026",
       "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train004\",\"baseline\"]",
       "color": null,
-      "note": "比较恒定学习率是否有效"
+      "note": "比较恒定与余弦学习率的效果"
     },
     {
       "scope": "b1k2026",
       "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train005\",\"baseline\"]",
       "color": null,
-      "note": "检查每8帧取样能否改善训练"
+      "note": "比较每八帧取样一次的训练效果"
     },
     {
       "scope": "b1k2026",
       "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train007\",\"baseline\"]",
       "color": null,
-      "note": "检查机器人能否独立启动微波炉"
+      "note": "检验只训练末技能能否学会操作"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train001\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint\"]",
+      "color": null,
+      "note": "保存第6000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train001\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step004000/checkpoint\"]",
+      "color": null,
+      "note": "保存第4000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train001\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/checkpoint\"]",
+      "color": null,
+      "note": "保存第2000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train002\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint\"]",
+      "color": null,
+      "note": "保存第6000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train002\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/checkpoint\"]",
+      "color": null,
+      "note": "保存第4000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train002\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/checkpoint\"]",
+      "color": null,
+      "note": "保存第2000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train003\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train003/step002000/checkpoint\"]",
+      "color": null,
+      "note": "保存第2000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train004\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint\"]",
+      "color": null,
+      "note": "保存第6000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train004\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step004000/checkpoint\"]",
+      "color": null,
+      "note": "保存第4000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train004\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step002000/checkpoint\"]",
+      "color": null,
+      "note": "保存第2000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train005\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint\"]",
+      "color": null,
+      "note": "保存第6000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train005\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step004000/checkpoint\"]",
+      "color": null,
+      "note": "保存第4000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train005\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint\"]",
+      "color": null,
+      "note": "保存第2000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train007\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step006000/checkpoint\"]",
+      "color": null,
+      "note": "保存第6000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train007\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step004000/checkpoint\"]",
+      "color": null,
+      "note": "保存第4000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"checkpoint\",\"[\\\"train\\\",\\\"a100\\\",\\\"b1k2026__v0__v00__train007\\\",\\\"baseline\\\"]\",\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step002000/checkpoint\"]",
+      "color": null,
+      "note": "保存第2000步训练状态供验证和恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng010\"]",
+      "color": null,
+      "note": "检验稀疏采样训练的断点恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng011\"]",
+      "color": null,
+      "note": "检验末技能双卡训练的暂停恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng012\"]",
+      "color": null,
+      "note": "检验末技能双卡训练的暂停恢复"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng013\"]",
+      "color": null,
+      "note": "检查单卡批次64的训练速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng014\"]",
+      "color": null,
+      "note": "检查单卡批次32的训练速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng015\"]",
+      "color": null,
+      "note": "检查单卡批次16的训练速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng016\"]",
+      "color": null,
+      "note": "检查双独立进程批次32的训练速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng017\"]",
+      "color": null,
+      "note": "检查双独立进程批次32的训练速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng018\"]",
+      "color": null,
+      "note": "检查双独立进程批次16的训练速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng019\"]",
+      "color": null,
+      "note": "检查双独立进程批次16的训练速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng020\"]",
+      "color": null,
+      "note": "检查单卡批次32关闭重算的速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng021\"]",
+      "color": null,
+      "note": "检查单卡批次64关闭重算的速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng022\"]",
+      "color": null,
+      "note": "检查单卡批次96关闭重算的速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng023\"]",
+      "color": null,
+      "note": "检查单卡批次128关闭重算的速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng024\"]",
+      "color": null,
+      "note": "检查单卡批次160关闭重算的速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"engineering_run\",\"b1k2026\",\"eng025\"]",
+      "color": null,
+      "note": "检查单卡批次192关闭重算的速度"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train005\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"da7c36740382\"]",
+      "color": null,
+      "note": "诊断阶段操作及录像和恢复链路"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"2d6edd39bc03\"]",
+      "color": null,
+      "note": "诊断阶段操作及录像和恢复链路"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"37f2a230b455\"]",
+      "color": null,
+      "note": "诊断阶段操作及录像和恢复链路"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"c76ce70ed9fe\"]",
+      "color": null,
+      "note": "诊断阶段操作及录像和恢复链路"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"e041099486c7\"]",
+      "color": null,
+      "note": "诊断阶段操作及录像和恢复链路"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"77823d6fe972\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train005\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step004000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"057f2aa69d70\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train005\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"a1eadc3edb32\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train004\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"aa3048f2f69f\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train002\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"9b74a2809c8f\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train002\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"9f7a14a5b521\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train002\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"a3cd77aba2bb\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train001\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"35dd9da32a61\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"56ac5af61a60\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train001\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step004000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"f7518606c5f6\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"task\",\"[\\\"checkpoint\\\",\\\"[\\\\\\\"train\\\\\\\",\\\\\\\"a100\\\\\\\",\\\\\\\"b1k2026__v0__v00__train001\\\\\\\",\\\\\\\"baseline\\\\\\\"]\\\",\\\"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/checkpoint\\\"]\",\"task_040\"]",
+      "color": null,
+      "note": "用该保存点验证微波炉爆米花任务"
+    },
+    {
+      "scope": "b1k2026",
+      "record": "[\"eval\",\"b1k2026\",\"90aaff8721b3\"]",
+      "color": null,
+      "note": "检查该保存点能否完成完整任务"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v1__test01__exp13__run001\",\"memory_v1\"]",
+      "color": null,
+      "note": "检查记忆模型能否扩展到五十任务"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v1__test01__exp12__run005\",\"memory_v1\"]",
+      "color": null,
+      "note": "检查记忆模型在Task40上的训练效果"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v1__test01__exp12__run001\",\"memory_v1\"]",
+      "color": null,
+      "note": "检查记忆模型启动与严格恢复链路"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_memory_task40_train02\",\"memory_v1\"]",
+      "color": null,
+      "note": "检查记忆模型启动与严格恢复链路"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_memory_task0_34_40_train02\",\"memory_v1\"]",
+      "color": null,
+      "note": "检查记忆模块对三任务训练的影响"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_memory_task0_34_40_train01\",\"memory_v1\"]",
+      "color": null,
+      "note": "保留三任务训练的取消启动记录"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_baseline_task0_34_40_train02\",\"baseline\"]",
+      "color": null,
+      "note": "建立三个任务联合训练的基线"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_baseline_task0_34_40_train01\",\"baseline\"]",
+      "color": null,
+      "note": "保留三任务训练的取消启动记录"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_bas_task40\",\"baseline\"]",
+      "color": null,
+      "note": "建立Task40的单任务训练基线"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_bas_task34\",\"baseline\"]",
+      "color": null,
+      "note": "建立Task34的单任务训练基线"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_bas_task21\",\"baseline\"]",
+      "color": null,
+      "note": "建立Task21的单任务训练基线"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_1_bas_task0\",\"baseline\"]",
+      "color": null,
+      "note": "建立Task0的单任务训练基线"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_12_memory_task40_train02\",\"memory_v1\"]",
+      "color": null,
+      "note": "检查记忆模型启动与严格恢复链路"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"V_12_memory_task40_train01\",\"memory_v1\"]",
+      "color": null,
+      "note": "检查记忆模型启动与严格恢复链路"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v2_1__test02__exp01__run003\",\"baseline\"]",
+      "color": null,
+      "note": "检查原生随机采样的Stage1效果"
+    },
+    {
+      "scope": "b1k",
+      "record": "[\"train\",\"a100\",\"v2.1__test01__exp14__run001\",\"baseline\"]",
+      "color": null,
+      "note": "建立原专家Stage1训练对照"
     }
   ]
 }

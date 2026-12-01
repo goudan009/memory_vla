@@ -18,13 +18,12 @@
 .rg-canvas{position:relative;flex:1;min-height:500px;height:calc(100vh - 165px);overflow:hidden;background-color:#fcfdff;background-image:radial-gradient(#dce4ef .8px,transparent .8px);background-size:18px 18px;touch-action:none}
 /* Fill the flex-sized canvas instead of falling back to SVG's 150px intrinsic height. */
 .rg-canvas svg{position:absolute;inset:0;display:block;width:100%;height:100%;user-select:none;touch-action:none}
-.rg-hint{position:absolute;top:12px;left:14px;font-size:11px;color:#8796a9;pointer-events:none}
 .rg-zoom{position:absolute;bottom:16px;left:16px;display:flex;align-items:center;gap:3px;background:white;border:1px solid #e2e8f0;border-radius:7px;padding:3px}
 .rg-zoom button{border:0}.rg-zoom span{min-width:45px;text-align:center;color:#708098}
 .rg-legend{position:absolute;bottom:18px;right:12px;font-size:10px;color:#8390a2;background:#fcfdffed;padding:4px}
 .rg-node,.rg-toggle{cursor:pointer;outline:none}.rg-node:focus-visible .rg-box,.rg-node:hover .rg-box{stroke-width:2}
-.rg-node .rg-box{vector-effect:none}
-.rg-toggle circle,.rg-wire{vector-effect:non-scaling-stroke}
+/* Keep borders, connections and expand controls in the same graph scale. */
+.rg-node .rg-box,.rg-toggle circle,.rg-wire{vector-effect:none}
 .rg-node.rg-running .rg-box{stroke:#16a34a;stroke-width:1.25}
 .rg-node.rg-running[aria-pressed=true] .rg-box{stroke-width:1.75}
 .rg-node.rg-running>circle{fill:#16a34a}
@@ -40,7 +39,7 @@
 .rg-membership{margin:12px 0;min-width:0}.rg-membership label{display:grid;gap:4px;font-size:11px;color:#7c8ca0}.rg-membership select{width:100%;min-width:0;border:1px solid #dfe6ef;border-radius:5px;padding:7px;background:#fbfcfe;color:#334155;font:inherit}.rg-membership :disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:1250px){.shell.rg-hide-left{grid-template-columns:0 minmax(0,1fr) 280px}.shell.rg-hide-right{grid-template-columns:205px minmax(0,1fr) 0}.rg-legend{display:none}}
 @media(max-width:960px){.shell.rg-hide-left,.shell.rg-hide-right,.shell.rg-hide-left.rg-hide-right{grid-template-columns:0 minmax(0,1fr)}.shell.rg-hide-right:not(.rg-hide-left){grid-template-columns:200px minmax(0,1fr)}.rg-canvas{min-height:420px;height:60vh}}
-@media(max-width:620px){.center.rg-center{min-height:0}.rg-canvas{min-height:360px;height:58vh}.rg-toolbar{gap:3px}.rg-toolbar button{padding:5px}.rg-hint{font-size:10px}}
+@media(max-width:620px){.center.rg-center{min-height:0}.rg-canvas{min-height:360px;height:58vh}.rg-toolbar{gap:3px}.rg-toolbar button{padding:5px}}
 
 .rg-node[data-rg-kind=family] .rg-box{stroke-dasharray:3 2}.rg-canvas{min-width:0}.rg-canvas svg{overflow:hidden}.rg-editor label{display:grid;gap:4px}.rg-editor .rg-colors{flex-wrap:wrap}
 
@@ -48,3 +47,9 @@
 
 /* Fixed graph columns and subtle training grouping. */
 .rg-level{font-size:10px;fill:#8191a7;font-weight:500;letter-spacing:.15px;pointer-events:none}.rg-train-band{fill:#f3f6fa;fill-opacity:.7;stroke:none;pointer-events:none}.rg-train-band-current{fill:#e7effb;fill-opacity:.65}.rg-train-current .rg-box{stroke-width:2}.rg-train.rg-running .rg-box{stroke:#16a34a;stroke-width:1.25}.rg-train.rg-running[aria-pressed=true] .rg-box{stroke-width:1.75}.rg-train-current.rg-running .rg-box{stroke-width:1.75}.rg-node[data-rg-kind=checkpoint] .rg-box{stroke-dasharray:3 2}.rg-node[data-rg-kind=eval] .rg-box{rx:4px}
+.rg-note-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:8px 0 12px; }
+.rg-note-actions small { color:var(--wb-muted); font-size:12px; }
+.rg-training-annotation { padding:12px; border:1px solid var(--wb-border); border-radius:8px; background:var(--wb-subtle); }
+.rg-training-annotation label { font-size:13px; font-weight:600; }
+.rg-training-annotation textarea { margin-top:8px; min-height:76px; box-sizing:border-box; width:100%; }
+.rg-appearance { margin-top:12px; }.rg-appearance>summary { cursor:pointer; font-size:12px; color:var(--wb-muted); margin-bottom:10px; }

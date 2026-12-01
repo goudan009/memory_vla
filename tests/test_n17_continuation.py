@@ -24,10 +24,12 @@ def fixture(tmp_path):
     request = json.loads((ROOT/'configs/b1k2026_task40_two_gpu.example.json').read_text())
     request.update(run_id=RUN, data_manifest=str(manifest), engineering_only=False,
                    formal_training_number=1)
-    original = dict(run_id=RUN, optimizer_steps=6000, formal_training=True, request=request,
+    original = dict(run_id=RUN, version=request['version'], optimizer_steps=6000, formal_training=True, request=request,
+        batch=dict(world_size=2, microbatch=8, accumulation=4, effective=64),
+        gpus=[0, 1], gpu=0,
         recipe_sha256='parent-recipe', data_manifest_sha256=hashlib.sha256(b'{}').hexdigest(),
         artifact_path='Output/B1k2026/v0/v00/train001')
-    identity = dict(run_id=RUN, optimizer_step=6000, recipe_sha256='parent-recipe',
+    identity = dict(run_id=RUN, optimizer_step=6000, world_size=2, recipe_sha256='parent-recipe',
         data_manifest_sha256=original['data_manifest_sha256'], checkpoint_sha256='weights-hash',
         training_state_sha256={'optimizer.pt':'optimizer-hash','dataset_state_rank0.json':'cursor-hash'})
     (parent/'checkpoint_index.json').write_text(json.dumps({'checkpoint':str(checkpoint)}))

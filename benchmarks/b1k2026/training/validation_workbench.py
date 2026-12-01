@@ -70,6 +70,9 @@ def prepare(manager, request):
             ('training_protocol', 'stage_binding', 'adapter_source_sha256', 'request', 'data_manifest_sha256', 'source_revision')})
         if stage_plan.get('stage_acceptance') is not None:
             spec['stage_training_plan']['stage_acceptance'] = stage_plan['stage_acceptance']
+        if stage_plan.get('continuation'):
+            for key in ('continuation','run_id','version','batch','optimizer_steps','recipe_sha256'):
+                spec['stage_training_plan'][key] = stage_plan[key]
         source_files = sorted(set(SOURCES) | set(STAGE_SOURCE_FILES))
     config=dict(kind='n17_validation',benchmark='b1k2026',gpu=gpu,notes=notes,
         training_run=plan.get('workbench_job_id',plan['run_id']),checkpoint=checkpoint['path'],checkpoint_sha256=checkpoint['sha'],

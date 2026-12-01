@@ -118,3 +118,111 @@ def test_rejects_wrong_endpoint(tmp_path):
     req['evaluation']['policy_port'] = 8034
     with pytest.raises(ValueError):
         pipe.submit(req)
+
+
+def saved_pipeline(tmp_path, state='failed', **values):
+    req = request()
+    row = dict(id=req['id'], benchmark=req['benchmark'], state=state, request=req, **values)
+    (tmp_path / (req['id'] + '.json')).write_text(json.dumps(row))
+    return build(tmp_path, Policy(), Evaluation()), row
+
+
+@pytest.mark.parametrize('state', ['failed', 'interrupted'])
+def test_delete_receipt_persists_without_touching_artifacts_or_replaying(tmp_path, state):
+    pipe, row = saved_pipeline(tmp_path, state)
+    artifact = tmp_path / 'checkpoint-and-evaluation-evidence.txt'
+    artifact.write_text('preserved')
+    target = dict(id=row['id'], benchmark=row['benchmark'])
+    preview = pipe.delete(dict(target, preview=True))
+    assert pipe.snapshot(row['benchmark']) == [row]
+    result = pipe.delete(dict(target, confirm=True, expected_revision=preview['expected_revision']))
+    assert result['deleted'] is True
+    assert pipe.snapshot(row['benchmark']) == []
+    restored = build(tmp_path, Policy(), Evaluation())
+    assert restored.snapshot(row['benchmark']) == []
+    assert artifact.read_text() == 'preserved'
+    assert restored.records[row['id']]['previous_state'] == state
+    with pytest.raises(ValueError, match='已删除'):
+        restored.submit(row['request'])
+
+
+@pytest.mark.parametrize('state,evaluation_id', [
+    ('queued', None), ('loading', None), ('submitted', 'eval123'),
+    ('failed', 'eval123'), ('interrupted', 'eval123'),
+])
+def test_delete_rejects_live_or_evaluation_linked_receipts(tmp_path, state, evaluation_id):
+    pipe, row = saved_pipeline(tmp_path, 'failed', evaluation_id=evaluation_id)
+    # Set the current state after loading to avoid restart recovery changing it.
+    pipe._update(row['id'], state=state)
+    before = pipe.snapshot(row['benchmark'])
+    with pytest.raises(ValueError, match='仅可删除'):
+        pipe.delete(dict(id=row['id'], benchmark=row['benchmark'], preview=True))
+    assert pipe.snapshot(row['benchmark']) == before
+
+
+def test_delete_requires_current_preview_confirmation_and_benchmark(tmp_path):
+    pipe, row = saved_pipeline(tmp_path)
+    target = dict(id=row['id'], benchmark=row['benchmark'])
+    with pytest.raises(ValueError, match='找不到'):
+        pipe.delete(dict(target, benchmark='b1k', preview=True))
+    with pytest.raises(ValueError, match='尚未确认'):
+        pipe.delete(target)
+    preview = pipe.delete(dict(target, preview=True))
+    with pytest.raises(ValueError, match='尚未确认'):
+        pipe.delete(dict(target, expected_revision=preview['expected_revision']))
+    pipe._update(row['id'], message='new status evidence')
+    with pytest.raises(ValueError, match='已变化'):
+        pipe.delete(dict(target, confirm=True, expected_revision=preview['expected_revision']))
+    assert pipe.snapshot(row['benchmark'])[0]['state'] == 'failed'
+
+
+def test_delete_save_failure_keeps_visible_record(tmp_path, monkeypatch):
+    pipe, row = saved_pipeline(tmp_path)
+    target = dict(id=row['id'], benchmark=row['benchmark'])
+    preview = pipe.delete(dict(target, preview=True))
+    def fail_save(_):
+        raise OSError('disk unavailable')
+    monkeypatch.setattr(pipe, '_save', fail_save)
+    with pytest.raises(OSError):
+        pipe.delete(dict(target, confirm=True, expected_revision=preview['expected_revision']))
+    assert pipe.snapshot(row['benchmark']) == [row]
+    assert build(tmp_path, Policy(), Evaluation()).snapshot(row['benchmark']) == [row]
+
+
+def test_delete_http_contract(tmp_path):
+    from http.client import HTTPConnection
+    from http.server import ThreadingHTTPServer
+    from workbench.api.server import Handler
+
+    pipe, row = saved_pipeline(tmp_path)
+    class IsolatedHandler(Handler):
+        evaluation_pipeline = pipe
+        def log_message(self, *_):
+            pass
+    http = ThreadingHTTPServer(('127.0.0.1', 0), IsolatedHandler)
+    thread = threading.Thread(target=http.serve_forever, daemon=True)
+    thread.start()
+    def call(method, path, payload=None, **headers):
+        conn = HTTPConnection('127.0.0.1', http.server_port, timeout=5)
+        try:
+            conn.request(method, path, json.dumps(payload) if payload is not None else None,
+                         headers={'Content-Type': 'application/json', **headers})
+            response = conn.getresponse()
+            return response.status, json.loads(response.read())
+        finally:
+            conn.close()
+    try:
+        status, value = call('GET', '/api/launch/pipeline?benchmark=b1k2026')
+        assert status == 200 and value['management']['delete'] is True
+        target = dict(id=row['id'], benchmark=row['benchmark'])
+        status, _ = call('POST', '/api/launch/pipeline/delete', dict(target, preview=True), Origin='https://foreign.test')
+        assert status == 400
+        status, preview = call('POST', '/api/launch/pipeline/delete', dict(target, preview=True))
+        assert status == 200 and preview['id'] == row['id']
+        status, value = call('POST', '/api/launch/pipeline/delete', dict(target, confirm=True, expected_revision=preview['expected_revision']))
+        assert status == 200 and value['deleted'] is True
+        assert call('GET', '/api/launch/pipeline?benchmark=b1k2026')[1]['jobs'] == []
+    finally:
+        http.shutdown()
+        http.server_close()
+        thread.join(timeout=5)
