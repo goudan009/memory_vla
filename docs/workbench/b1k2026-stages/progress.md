@@ -6,6 +6,8 @@
 
 ## 18 官方快照认证与诊断（执行中）
 
+11:04：开门/抓袋各5轮初评经原preview200/start202已提交，job `2d6edd39bc03`、GPU1、train005/step6000/eval005、父PID1616206、实际启动11:03:40，冻结10单元、seed42–46、checkpoint及bundle摘要不变。已核对job.json、输出和新backend源码SHA `0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb`。GPU0仍跑原官方失败诊断，未抢占；关门/开机各5轮待其正常释放。广回归220 passed/7 skipped/6 subtests（76.29秒，一项torch弃用warning）。
+
 11:02：eval004开机有效0/1、534步stage_timeout；四冒烟全部封存并正常退出，0基础设施无效。预测/实际动作逐值一致，toggled_on全程false，初态及首末图、MP4/trace SHA入19。开门record/MP4 SHA仍不变，暂停恢复验收完成（不支持中步严格续接）。新增v013记录证据修复与初评依赖：终态后复用官方预处理修复嵌套RGB摘要，先失败后修复，相关11测试通过。两组各2阶段×5轮请求已准备，原preview等待返回；GPU0官方诊断继续，首导航最小XY误差0.674m、连续达标0tick，不放宽门禁。
 
 10:56：eval004关门封存为有效0/1，480步stage_timeout；预测/实际动作480次逐值一致，门全程open=true，恢复门禁通过。首末录像已查看，MP4/trace SHA写入19报告。当前3/4冒烟封存，开机恢复中；GPU0官方failure_trace仍在执行，未重复认证。RGB摘要嵌套输入回归复现1失败/4通过，等冒烟终态再修执行源码，避免破坏原resume绑定。

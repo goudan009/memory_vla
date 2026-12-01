@@ -6,6 +6,10 @@
 
 ## 已完成回归
 
+11:04初评派发：原`/api/launch/preview`200核对10单元、seeds `[42,42,43,43,44,44,45,45,46,46]`、GPU1和原checkpoint/bundle；原start202，真实job `2d6edd39bc03`，启动11:03:40，父PID1616206，输出`Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval005`，日志`/nvme3/tmp/memory_vla/web_launch/2d6edd39bc03.log`。开门/抓袋各5轮，源码b4d8558，backend SHA `0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb`；未修改旧eval004。此时加载中，无初评终态成绩。GPU0仍跑官方失败诊断，关门/开机组待该卡按原锁正常释放。实时其他2025仿真与推理进程、VR全部保留。
+
+摘要修复后广回归：`python3 -m pytest -q tests/test_b1k2026*.py tests/test_workbench_shared_controls.py tests/test_task_stage_api.py --tb=short`，**220 passed、7 skipped、6 subtests passed**，76.29秒，1项torch弃用warning。
+
 11:02最新状态：修复后四阶段冒烟eval004 / `37f2a230b455` **complete / returncode0，4有效、0无效、0成功**。开门/抓袋/关门/开机分别858/926/480/534步，均stage_timeout；这四项已通过基础设施冒烟，模型操作失败。各阶段单轮0/1，Wilson 95%区间约[0,79.3%]，样本极少，不代表跨场景性能。各五轮初评尚待提交，后续另表统计，不与单轮或两条工程弃用混算。
 
 开机 `ep8180-f3033-f3300-r001-a02`：534次预测与实际动作逐值相同，物理open=false、inside=true、toggled_on=false全程不变。初始位置`[6.30564546585,0.34775087237,0.00533945858]`、四元数`[0.0000979621,-0.0000992413,-0.7003479004,0.7138017416]`，恢复两门禁通过。MP4 H264、672×448、30fps、534帧/17.8秒，1034274 bytes，SHA `10e3612c8a0eeb2eefc59930bfdc2eab407fee5d864b8663ccd2db022a9c2809`；trace1817591 bytes，SHA `8b4bf08cdf47275ecf1887d6dc842ba069abfd484ce4774cac14ca2cfba09578`。已查看第0/533帧，未用任务进度替代物理判据。
