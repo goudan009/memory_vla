@@ -1,0 +1,191 @@
+"""Persistent checkpoint evaluation plans; submission uses EvaluationPipeline."""
+import copy
+import hashlib
+import json
+import threading
+import time
+from pathlib import Path
+
+TERMINAL = {"complete", "failed", "review", "cancelled", "existing"}
+ACTIVE = {"queued", "starting", "loading", "initializing"}
+
+
+def validate_config(config, training=None):
+    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu"}:
+        raise ValueError("自动评估配置不正确")
+    steps = config.get("steps")
+    if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
+        raise ValueError("请指定不同的正整数 Checkpoint 步数")
+    episodes = config.get("episodes", 10)
+    seed = config.get("seed", 42)
+    scope = config.get("scope", "training")
+    gpu = config.get("inference_gpu")
+    if type(episodes) is not int or not 1 <= episodes <= 100 or type(seed) is not int or not 0 <= seed < 2**32 or scope not in ("training", "full", "stage"):
+        raise ValueError("自动评估回合、种子或范围不正确")
+    if gpu is not None and (type(gpu) is not int or gpu < 0):
+        raise ValueError("推理 GPU 不正确")
+    selection = config.get("stage_selection")
+    if (scope == "stage") != isinstance(selection, dict):
+        raise ValueError("分阶段评估需要明确阶段选择")
+    if training is not None:
+        if training.get("benchmark") != "b1k2026" or training.get("preflight_only") or training.get("engineering_only"):
+            raise ValueError("自动评估只绑定 B1K-2026 正式训练")
+        ft = training.get("finetune", {})
+        total, interval = ft.get("max_steps"), ft.get("save_steps")
+        if type(total) is not int or type(interval) is not int or interval < 1 or any(s > total or (s % interval and s != total) for s in steps):
+            raise ValueError("评估步数必须是正式训练保存点")
+        if training.get("stage_selection") and scope == "full":
+            raise ValueError("专项训练不能安排完整评估")
+    result = dict(steps=sorted(steps), episodes=episodes, scope=scope, seed=seed)
+    if selection is not None:
+        result["stage_selection"] = copy.deepcopy(selection)
+    if gpu is not None:
+        result["inference_gpu"] = gpu
+    return result
+
+
+def rows(value):
+    return value.get("jobs", []) if isinstance(value, dict) else value
+
+
+class AutoEvaluation:
+    def __init__(self, directory, pipeline, adapter, resource_lock, interval=15):
+        self.directory = Path(directory)
+        self.pipeline, self.adapter, self.resource_lock = pipeline, adapter, resource_lock
+        self.interval = interval
+        self.lock = threading.RLock()
+        self.stop_event = threading.Event()
+        self.plans = {}
+        self.last_error = None
+        for path in self.directory.glob("*.json"):
+            value = json.loads(path.read_text())
+            if value["id"] != path.stem:
+                raise ValueError("自动评估计划身份不一致")
+            self.plans[value["id"]] = value
+
+    def _save(self, plan):
+        self.directory.mkdir(parents=True, exist_ok=True)
+        path = self.directory / (plan["id"] + ".json")
+        tmp = path.with_suffix(".pending")
+        tmp.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+
+    def register(self, run, config):
+        config = validate_config(config)
+        jobs = [j for j in self.adapter.training_jobs() if j.get("id") == run or j.get("run") == run]
+        if len(jobs) != 1 or jobs[0].get("category") not in ("formal_training", "additive_training"):
+            raise ValueError("必须绑定唯一的正式训练或追加训练作业")
+        job = jobs[0]
+        if isinstance(job.get("max_steps"), int) and max(config["steps"]) > job["max_steps"]:
+            raise ValueError("计划步数超过训练预算")
+        if job.get("training_scope", {}).get("kind") == "stage" and config["scope"] == "full":
+            raise ValueError("专项训练不能安排完整评估")
+        key = hashlib.sha256(run.encode()).hexdigest()[:24]
+        with self.lock:
+            if key in self.plans:
+                old = self.plans[key]
+                if old["config"] != config:
+                    raise ValueError("该训练已有自动评估计划；不能静默覆盖")
+                return copy.deepcopy(old)
+            plan = dict(id=key, run=run, config=config, created_at=time.time(),
+                        items={str(s): dict(step=s, state="waiting_checkpoint") for s in config["steps"]})
+            self._save(plan)
+            self.plans[key] = plan
+            return copy.deepcopy(plan)
+
+    def snapshot(self):
+        with self.lock:
+            return dict(available=True, last_error=self.last_error, plans=copy.deepcopy(list(self.plans.values())))
+
+    def _update(self, key, step, **changes):
+        with self.lock:
+            plan = self.plans[key]
+            plan["items"][step].update(changes, updated_at=time.time())
+            self._save(plan)
+
+    def start(self):
+        threading.Thread(target=self._loop, name="checkpoint-auto-evaluation", daemon=True).start()
+
+    def close(self):
+        self.stop_event.set()
+
+    def _loop(self):
+        while not self.stop_event.is_set():
+            try:
+                self.tick()
+                self.last_error = None
+            except Exception as error:
+                self.last_error = str(error)[:1000]
+            self.stop_event.wait(self.interval)
+
+    def tick(self):
+        plans = self.snapshot()["plans"]
+        if not any(i["state"] not in TERMINAL for p in plans for i in p["items"].values()):
+            return
+        pipelines = {p["id"]: p for p in self.pipeline.snapshot("b1k2026")}
+        evaluations = self.adapter.evaluations()
+        busy = False
+        # Reconcile durable receipts before attempting any new submission.
+        for plan in plans:
+            for step, item in plan["items"].items():
+                if item["state"] in TERMINAL or not item.get("pipeline_id"):
+                    continue
+                p = pipelines.get(item["pipeline_id"])
+                if p is None:
+                    self._update(plan["id"], step, state="review", message="启动收据缺失，人工核对；不重复启动")
+                    continue
+                if p["state"] in ACTIVE:
+                    busy = True
+                    continue
+                eid = p.get("evaluation_id")
+                e = next((j for j in evaluations if eid and j.get("id") == eid), None)
+                if p["state"] == "submitted" and e and e.get("state") in ("complete", "failed", "cancelled"):
+                    self._update(plan["id"], step, state=e["state"], evaluation_id=eid, message="评估进程已结束，查看原始结果")
+                    try:
+                        self.adapter.release(p)
+                    except Exception as error:
+                        self._update(plan["id"], step, cleanup_error=str(error)[:500])
+                elif p["state"] in ("failed", "interrupted"):
+                    self._update(plan["id"], step, state="review", message=p.get("message", "提交状态待核对"))
+                    # Interrupted starts can have unrecorded side effects; never replay or kill.
+                    if p["state"] == "failed":
+                        try:
+                            self.adapter.release(p)
+                        except Exception as error:
+                            self._update(plan["id"], step, cleanup_error=str(error)[:500])
+                else:
+                    busy = True
+                    self._update(plan["id"], step, state="evaluating", evaluation_id=eid)
+        if busy or any(p["state"] in ACTIVE for p in pipelines.values()):
+            return
+        jobs = self.adapter.training_jobs()
+        catalog = self.adapter.catalog()
+        for plan in self.snapshot()["plans"]:
+            job = next((j for j in jobs if j.get("id") == plan["run"] or j.get("run") == plan["run"]), None)
+            if not job:
+                continue
+            for step in sorted(plan["items"], key=int):
+                item = plan["items"][step]
+                if item["state"] in TERMINAL or item.get("pipeline_id"):
+                    continue
+                ckpt = next((c for c in catalog["checkpoints"] if c.get("published") is True and c.get("job_id") == plan["run"] and c.get("optimizer_step") == int(step)), None)
+                if not ckpt:
+                    continue
+                try:
+                    with self.resource_lock:
+                        request = self.adapter.request(plan, job, ckpt, catalog, self.adapter.evaluations())
+                        if request is None:
+                            self._update(plan["id"], step, state="waiting_resources", message="等待可用 GPU")
+                            continue
+                        if "existing" in request:
+                            self._update(plan["id"], step, state="existing", message="发现已有同权重评估，避免重复；请核对范围和回合", evaluation_id=request["existing"])
+                            continue
+                        self._update(plan["id"], step, state="submitting", pipeline_id=request["id"], checkpoint_sha256=ckpt["checkpoint_sha256"])
+                        receipt = self.pipeline.submit(request)
+                        self._update(plan["id"], step, state="evaluating", pipeline_id=receipt["id"])
+                        return
+                except ValueError as error:
+                    self._update(plan["id"], step, state="review", message=str(error)[:1000])
+                except Exception as error:
+                    self.last_error = str(error)[:1000]
+                    return

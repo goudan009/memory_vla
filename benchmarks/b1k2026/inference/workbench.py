@@ -51,14 +51,29 @@ class NativeInferenceManager:
             checkpoint_indexes.extend(artifact_root.glob('train*/step*/checkpoint/b1k2026_training.json'))
             checkpoint_indexes.extend(artifact_root.glob('train*/continuations/append*/step*/checkpoint/b1k2026_training.json'))
         for path in sorted(set(checkpoint_indexes)):
-            item = json.loads(path.read_text())
-            if path.name=='b1k2026_training.json':
-                plan=json.loads((path.parents[2]/'job.json').read_text())
-                if path.parent.is_symlink() or path.parent.parent.is_symlink() or item.get('run_id')!=plan.get('run_id'):
-                    continue
-                item=dict(item,checkpoint=str(path.parent))
+            try:
+                item = json.loads(path.read_text())
+                if path.name=='b1k2026_training.json':
+                    plan=json.loads((path.parents[2]/'job.json').read_text())
+                    if path.parent.is_symlink() or path.parent.parent.is_symlink() or item.get('run_id')!=plan.get('run_id'):
+                        continue
+                    item=dict(item,checkpoint=str(path.parent))
+            except (OSError, ValueError, KeyError):
+                continue
             if item.get('complete') is True and Path(item.get('checkpoint', '')).is_dir():
-                entries.append(dict(path=item['checkpoint'], model_role='self_trained',
+                published, job_id = False, None
+                try:
+                    ck = Path(item['checkpoint']).resolve()
+                    manifest = json.loads((ck / 'checkpoint_manifest.json').read_text())
+                    plan = json.loads((ck.parent.parent / 'job.json').read_text())
+                    job_id = plan.get('workbench_job_id', plan['run_id'])
+                    published = (manifest.get('checkpoint_sha256') == item['checkpoint_sha256']
+                                 and manifest.get('optimizer_step') == item['optimizer_step']
+                                 and manifest.get('full_training_state') is True
+                                 and plan.get('run_id') == item.get('run_id'))
+                except (OSError, ValueError, KeyError):
+                    pass
+                entries.append(dict(path=item['checkpoint'], model_role='self_trained', published=published, job_id=job_id,
                     checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],
                     language_mode=item['language_mode'],
                     run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
@@ -107,8 +122,11 @@ class NativeInferenceManager:
             from benchmarks.b1k2026.training_scope import checkpoint_scope
             spec['training_scope'] = checkpoint_scope(checkpoint, identity)
         gpus = self._gpus()
-        if not any(g['index'] == spec['gpu_index'] for g in gpus):
+        gpu = next((g for g in gpus if g['index'] == spec['gpu_index']), None)
+        if gpu is None:
             raise ValueError('所选推理 GPU 不存在')
+        if gpu['total_mb'] - gpu['used_mb'] <= 8 * 1024:
+            raise ValueError('推理 GPU 剩余显存须大于 8 GiB')
         with socket.socket() as probe:
             probe.bind((self.bind_host, spec['port']))
         argv = policy_command(spec)

@@ -981,7 +981,7 @@
     <section id="train-observation-stride-field" class="train-form-section train-sampling-panel" hidden>
       <h3 class="train-form-heading">数据采样</h3>
       <div class="train-config-fields">
-        <label>样本读取顺序<select id="train-sampling-order" disabled><option>随机分片（已支持）</option><option>示范内顺序（尚未接入）</option></select></label>
+        <label>样本读取顺序<select id="train-sampling-order"><option value="native">随机分片</option><option value="global_random">全量锚点随机 · Train009</option></select></label>
         <label>观测采样间隔（Stride）<select id="train-observation-stride"><option value="1">1 · 每帧（默认）</option><option value="2">2 · 每隔 2 帧</option><option value="4">4 · 每隔 4 帧</option><option value="8">8 · 每隔 8 帧</option></select></label>
         <div class="train-wide"><div id="train-sampling-strip" class="train-sampling-strip" aria-hidden="true"></div><p class="train-hint">蓝色：候选观测帧。选出的锚点仍随机读取；每个锚点监督连续 16 帧动作。</p></div>
         <div class="train-wide train-sampling-stats"><div><small>观测锚点（审计参考）</small><strong id="train-anchor-preview">—</strong></div><div><small>预计等效 Epoch（正式预算）</small><strong id="train-epoch-preview">—</strong></div></div>
@@ -1074,6 +1074,11 @@
     <div class="train-sync-state train-hint">启动时固定源码快照；自动同步仅传代码。</div>
    </details>
     </div>
+    <section id="train-auto-evaluation-panel" class="train-form-section" hidden>
+      <h3 class="train-form-heading">自动评估</h3><label class="train-check"><input type="checkbox" id="train-auto-evaluation-enable">每个选定权重发布后自动评估</label>
+      <div class="train-config-fields"><label>Checkpoint 步数（逗号分隔）<input id="train-auto-evaluation-steps" type="text" value="5000,10000,15000,20000"></label><label>总回合数<input id="train-auto-evaluation-episodes" type="number" min="1" max="100" value="10"></label><label>评估范围<select id="train-auto-evaluation-scope"><option value="training">匹配训练数据范围（推荐）</option><option value="full">完整任务</option></select></label></div>
+      <p class="train-hint">专项权重只评对应阶段。优先复用训练卡推理；4090 自动排队。预检不会创建评估。</p><button type="button" id="train-auto-evaluation-refresh">查看自动评估队列</button><pre id="train-auto-evaluation-status" class="log" hidden></pre>
+    </section>
     <section id="train-preview-panel" class="train-preview-panel" hidden><div id="train-preview-result" class="train-preview-result" role="status" hidden></div><details id="train-plan-details" class="compact-fold" hidden><summary>查看完整预检记录</summary><pre id="train-plan" class="log" hidden></pre></details></section>
     </div>
     <aside id="train-review-details" class="train-summary-card" aria-label="本次训练摘要"><div class="train-review-head"><h3>配置概览</h3><span id="train-summary-state"></span></div><div id="train-review" class="train-review"></div></aside>

@@ -360,6 +360,7 @@ class Handler(BaseHTTPRequestHandler):
     benchmark_manager = None
     evaluation_record = None
     evaluation_pipeline = None
+    auto_evaluation = None
     agent_experiment_root = EVALUATION_ROOT.parent / 'Output'
     storage_service = None
     task40_launch_lock = threading.Lock()
@@ -682,6 +683,12 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(self.rfile.read(length))
             if not isinstance(request,dict):
                 raise ValueError('启动参数必须是 JSON 对象')
+            auto_config = None
+            if 'auto_evaluation' in request:
+                if route not in ('/api/training/preview', '/api/training/start') or self.auto_evaluation is None:
+                    raise ValueError('自动评估当前仅支持 B1K-2026 正式训练')
+                from workbench.jobs.auto_evaluation import validate_config
+                auto_config = validate_config(request.pop('auto_evaluation'), request)
             binding = self._agent_training_binding(request) if route in ('/api/training/preview','/api/training/start') else None
             if route.startswith('/api/training/'):
                 device = request.pop('device', 'a100')
@@ -752,6 +759,14 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if start_lock is not None:
                 start_lock.release()
+        if auto_config is not None and isinstance(value, dict):
+            if route.endswith('/preview'):
+                value = {**value, 'auto_evaluation': auto_config}
+            else:
+                try:
+                    value = {**value, 'auto_evaluation': self.auto_evaluation.register(request['run_id'], auto_config)}
+                except Exception as error:
+                    value = {**value, 'auto_evaluation_error': str(error), 'auto_evaluation_config': auto_config}
         self._json(value, 200 if route.endswith("/preview") else 202)
 
     def _delete_training_checkpoint(self, manager, request, delete_run=False):
@@ -978,6 +993,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
+        if route == '/api/training/auto-evaluation':
+            try:
+                if self.auto_evaluation is None:
+                    raise ValueError('自动评估未初始化')
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从工作台提交')
+                length = int(self.headers.get('Content-Length', '0'))
+                if self.headers.get('Content-Type', '').split(';')[0] != 'application/json' or not 0 < length <= 16384:
+                    raise ValueError('请提交有效 JSON')
+                request = json.loads(self.rfile.read(length))
+                self._json(self.auto_evaluation.register(request['run'], request['config']), 202)
+            except (ValueError, OSError, KeyError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
         if route in ('/api/launch/pipeline', '/api/launch/pipeline/delete'):
             try:
                 if self.evaluation_pipeline is None:
@@ -1251,6 +1281,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path).path
+        if route == '/api/training/auto-evaluation':
+            self._json(self.auto_evaluation.snapshot() if self.auto_evaluation else {'available': False, 'plans': []})
+            return
         if route in ('/api/b1k2026/stages/options', '/api/b1k2026/stages/preview'):
             from benchmarks.b1k2026.stages.catalog import registry_options, sampling_preview
             try:
@@ -1954,6 +1987,15 @@ def main() -> int:
     Handler.service_monitor = ServiceMonitor(args.policy_monitor_host,
         additional_hosts={key:device['host'] for key,device in devices.items() if key!='a100'})
     Handler.service_monitor.start()
+    if Handler.b1k2026_training is not None:
+        from workbench.jobs.auto_evaluation import AutoEvaluation
+        from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
+        Handler.auto_evaluation = AutoEvaluation(
+            EVALUATION_ROOT.parent / 'outputs/shared/web_launch/auto_evaluation',
+            Handler.evaluation_pipeline,
+            B1K2026AutoAdapter(PROJECT_ROOT, Handler.b1k2026_training, Handler.native_inference_devices['a100'], Handler.launch_manager),
+            RESOURCE_START_LOCK)
+        Handler.auto_evaluation.start()
     url = f"http://{args.host}:{server.server_address[1]}/"
     print(f"GR00T 评估结果面板: {url}", flush=True)
     print(f"扫描目录: {root}", flush=True)
@@ -1973,6 +2015,8 @@ def main() -> int:
         inference_record.parent.mkdir(parents=True,exist_ok=True)
         inference_record.write_text(json.dumps(dict(host=args.policy_monitor_host,jobs=Handler.inference_manager.jobs),ensure_ascii=False))
         server.server_close()
+        if Handler.auto_evaluation:
+            Handler.auto_evaluation.close()
         Handler.service_monitor.close()
         for manager in Handler.training_devices.values():
             manager.close()

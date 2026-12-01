@@ -6,7 +6,7 @@ from pathlib import Path
 def plan_scope(plan):
     binding = plan.get('stage_binding')
     if binding is None:
-        if plan.get('request', {}).get('stage_selection') or plan.get('training_protocol', '').startswith('n17-stage'):
+        if plan.get('request', {}).get('stage_selection') or str(plan.get('training_protocol', '')).startswith('n17-stage'):
             return {'kind': 'unknown', 'label': '阶段待核实'}
         return {'kind': 'full', 'label': '完整任务'}
     try:

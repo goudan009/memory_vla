@@ -362,6 +362,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   function updateN17Controls({applyReservation=false,adjustAccum=false}={}){
     const active=n17Mode(),locked=n17FormalLocked();
     el('train-observation-stride-field').hidden=!active;
+    el('train-auto-evaluation-panel').hidden=!active;
+    const autoEnabled=el('train-auto-evaluation-enable');
+    autoEnabled.disabled=!active||el('train-native-phase').value==='preflight';
     el('train-batch-assist').hidden=!active;
     el('train-n17-lr-field').hidden=!active;
     el('train-lr').closest('label').hidden=active;
@@ -377,8 +380,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         'train-native-scheduler':reservation.training.lr_scheduler_type};
       for(const [id,v] of Object.entries(fields))el(id).value=v;
       el('train-n17-gradient-checkpointing').checked=reservation.gradient_checkpointing===true;
+      el('train-sampling-order').value=reservation.sampling_mode==='global_random'?'global_random':'native';
       el('train-gpus').querySelectorAll('input').forEach(node=>node.checked=(reservation.gpus||[]).includes(Number(node.value)));
     }
+    el('train-sampling-order').disabled=locked;
+    if(el('train-sampling-order').value==='global_random'){el('train-steps').value='20000';el('train-native-save').value='5000';el('train-observation-stride').value='1';}
     const lr=Number(el('train-lr').value);
     const lrChoice=el('train-n17-lr-choice');
     lrChoice.value=String([1e-4,3e-5,1e-5].includes(lr)?lr:1e-4);
@@ -526,6 +532,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         engineering_only:preflight,preflight_only:preflight,base_checkpoint:el('train-checkpoint').value,
         enqueue:el('train-enqueue').checked});
       p.observation_stride=Number(el('train-observation-stride').value);p.sampling_phase=0;
+      if(el('train-sampling-order').value==='global_random'){
+        if(!parent.endsWith('train009'))throw Error('全量锚点随机仅开放 Train009，请核对正式训练号');
+        p.sampling_mode='global_random';p.observation_stride=1;p.finetune.max_steps=20000;p.finetune.save_steps=5000;
+      }else delete p.sampling_mode;
       const stageSelection=trainingStages?.request();
       if(stageSelection)p.stage_selection=stageSelection;else delete p.stage_selection;
       p.gradient_checkpointing=el('train-n17-gradient-checkpointing').checked;
@@ -537,6 +547,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(p.effective_batch!==64)throw Error('有效Batch必须为64，请核对GPU、Microbatch和梯度累积');
       if(preflight){p.stop_after_steps=stageSelection?4:100;p.pause_after_steps=stageSelection?2:50;p.auto_resume_preflight=p.enqueue;delete p.formal_training_number;delete p.accept_preflight;}
       else{p.formal_training_number=Number(parent.match(/train(\d+)$/)[1]);p.accept_preflight=proof;p.cleanup_preflight=!stageSelection;delete p.auto_resume_preflight;delete p.stop_after_steps;delete p.pause_after_steps;}
+      if(!preflight&&el('train-auto-evaluation-enable').checked){
+        const scope=el('train-auto-evaluation-scope').value;
+        if(stageSelection&&scope==='full')throw Error('专项训练只能评估训练阶段');
+        const steps=el('train-auto-evaluation-steps').value.split(',').map(s=>Number(s.trim()));
+        if(steps.some(s=>!Number.isInteger(s)||s<=0||s>p.finetune.max_steps||s%p.finetune.save_steps))throw Error('评估步数须为已保存的 Checkpoint');
+        p.auto_evaluation={steps,episodes:Number(el('train-auto-evaluation-episodes').value),scope,seed:42};
+      }
       return p;
     }
     const data=selectedDatasets(), point=nativePoint(), context=nativeContext();
@@ -2051,12 +2068,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(await confirmTrainingAction('启动训练','确认提交当前已检查配置？')&&key===checkedTrainingKey)void submit(true);
     };
     el('train-check').onclick = () => void submit(false);
+    el('train-auto-evaluation-refresh').onclick=async()=>{
+      const status=el('train-auto-evaluation-status');status.hidden=false;
+      try{const r=await fetch('/api/training/auto-evaluation',{cache:'no-store'});const d=await r.json();if(!r.ok||!d.available)throw Error(d.error||'自动评估未初始化');
+        status.textContent=(d.plans||[]).map(p=>p.run+'\n'+Object.values(p.items).map(i=>'Step '+i.step+' · '+i.state+(i.message?' · '+i.message:'')).join('\n')).join('\n\n')||'暂无计划';
+      }catch(e){status.textContent=e.message;}
+    };
     el('train-form').oninput = event => {
       invalidatePlan();
       if(event.target.id==='train-observation-stride')void trainingStages?.preview();
       if(nativeMode()&&['train-native-llm','train-native-top','train-native-vision','train-native-dit','train-native-projector','train-native-vlln'].includes(event.target.id))el('train-fine-tuning').value='custom';
       if(n17Mode()&&event.target.id==='train-n17-lr-choice')el('train-lr').value=el('train-n17-lr-choice').value;
       if(n17Mode()&&event.target.id==='train-native-phase')updateN17Controls({applyReservation:true});
+      if(n17Mode()&&event.target.id==='train-sampling-order')updateN17Controls();
       if(n17Mode()&&event.target.id==='train-microbatch')updateN17Controls({adjustAccum:true});
       if (Object.values(recommendedFields).includes(event.target.id)) {
         el('train-auto-recommend').checked = false;
