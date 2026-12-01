@@ -1,0 +1,2013 @@
+{
+  "protocol": "n17-native-startup-action-boundaries-v1",
+  "seed": 42,
+  "samples": [
+    {
+      "split": "train",
+      "episode": 8000,
+      "frame": 3456,
+      "seed": 183455436
+    },
+    {
+      "split": "train",
+      "episode": 8000,
+      "frame": 3540,
+      "seed": 2295407949
+    },
+    {
+      "split": "train",
+      "episode": 8000,
+      "frame": 3623,
+      "seed": 3415389876
+    },
+    {
+      "split": "train",
+      "episode": 8000,
+      "frame": 3706,
+      "seed": 3239071213
+    },
+    {
+      "split": "train",
+      "episode": 8000,
+      "frame": 3790,
+      "seed": 3528911650
+    },
+    {
+      "split": "train",
+      "episode": 8009,
+      "frame": 4626,
+      "seed": 189934059
+    },
+    {
+      "split": "train",
+      "episode": 8009,
+      "frame": 4679,
+      "seed": 2308557934
+    },
+    {
+      "split": "train",
+      "episode": 8009,
+      "frame": 4732,
+      "seed": 724962668
+    },
+    {
+      "split": "train",
+      "episode": 8009,
+      "frame": 4784,
+      "seed": 1713827936
+    },
+    {
+      "split": "train",
+      "episode": 8009,
+      "frame": 4837,
+      "seed": 2131687530
+    },
+    {
+      "split": "train",
+      "episode": 8019,
+      "frame": 2406,
+      "seed": 3589595748
+    },
+    {
+      "split": "train",
+      "episode": 8019,
+      "frame": 2480,
+      "seed": 2421034338
+    },
+    {
+      "split": "train",
+      "episode": 8019,
+      "frame": 2553,
+      "seed": 2918690907
+    },
+    {
+      "split": "train",
+      "episode": 8019,
+      "frame": 2626,
+      "seed": 2332230222
+    },
+    {
+      "split": "train",
+      "episode": 8019,
+      "frame": 2700,
+      "seed": 3425179805
+    },
+    {
+      "split": "train",
+      "episode": 8028,
+      "frame": 3391,
+      "seed": 1732526533
+    },
+    {
+      "split": "train",
+      "episode": 8028,
+      "frame": 3477,
+      "seed": 700917836
+    },
+    {
+      "split": "train",
+      "episode": 8028,
+      "frame": 3563,
+      "seed": 355069205
+    },
+    {
+      "split": "train",
+      "episode": 8028,
+      "frame": 3648,
+      "seed": 1886435647
+    },
+    {
+      "split": "train",
+      "episode": 8028,
+      "frame": 3734,
+      "seed": 3810397415
+    },
+    {
+      "split": "train",
+      "episode": 8038,
+      "frame": 3789,
+      "seed": 4183170009
+    },
+    {
+      "split": "train",
+      "episode": 8038,
+      "frame": 3855,
+      "seed": 1782084942
+    },
+    {
+      "split": "train",
+      "episode": 8038,
+      "frame": 3921,
+      "seed": 1986589744
+    },
+    {
+      "split": "train",
+      "episode": 8038,
+      "frame": 3988,
+      "seed": 1699542054
+    },
+    {
+      "split": "train",
+      "episode": 8038,
+      "frame": 4054,
+      "seed": 1743369959
+    },
+    {
+      "split": "train",
+      "episode": 8047,
+      "frame": 3211,
+      "seed": 1886296813
+    },
+    {
+      "split": "train",
+      "episode": 8047,
+      "frame": 3271,
+      "seed": 3909638218
+    },
+    {
+      "split": "train",
+      "episode": 8047,
+      "frame": 3331,
+      "seed": 2972010840
+    },
+    {
+      "split": "train",
+      "episode": 8047,
+      "frame": 3391,
+      "seed": 849010928
+    },
+    {
+      "split": "train",
+      "episode": 8047,
+      "frame": 3451,
+      "seed": 3275995237
+    },
+    {
+      "split": "train",
+      "episode": 8057,
+      "frame": 2794,
+      "seed": 2636458815
+    },
+    {
+      "split": "train",
+      "episode": 8057,
+      "frame": 2902,
+      "seed": 315365504
+    },
+    {
+      "split": "train",
+      "episode": 8057,
+      "frame": 3010,
+      "seed": 2489175085
+    },
+    {
+      "split": "train",
+      "episode": 8057,
+      "frame": 3119,
+      "seed": 1502405066
+    },
+    {
+      "split": "train",
+      "episode": 8057,
+      "frame": 3227,
+      "seed": 4042754798
+    },
+    {
+      "split": "train",
+      "episode": 8066,
+      "frame": 2754,
+      "seed": 2182644334
+    },
+    {
+      "split": "train",
+      "episode": 8066,
+      "frame": 2808,
+      "seed": 1268265569
+    },
+    {
+      "split": "train",
+      "episode": 8066,
+      "frame": 2862,
+      "seed": 1858738439
+    },
+    {
+      "split": "train",
+      "episode": 8066,
+      "frame": 2915,
+      "seed": 2602976044
+    },
+    {
+      "split": "train",
+      "episode": 8066,
+      "frame": 2969,
+      "seed": 4271474333
+    },
+    {
+      "split": "train",
+      "episode": 8075,
+      "frame": 2661,
+      "seed": 3516936889
+    },
+    {
+      "split": "train",
+      "episode": 8075,
+      "frame": 2727,
+      "seed": 3172199956
+    },
+    {
+      "split": "train",
+      "episode": 8075,
+      "frame": 2794,
+      "seed": 510512826
+    },
+    {
+      "split": "train",
+      "episode": 8075,
+      "frame": 2861,
+      "seed": 3605052481
+    },
+    {
+      "split": "train",
+      "episode": 8075,
+      "frame": 2927,
+      "seed": 3325883064
+    },
+    {
+      "split": "train",
+      "episode": 8085,
+      "frame": 2610,
+      "seed": 1426161060
+    },
+    {
+      "split": "train",
+      "episode": 8085,
+      "frame": 2673,
+      "seed": 635651689
+    },
+    {
+      "split": "train",
+      "episode": 8085,
+      "frame": 2736,
+      "seed": 460548488
+    },
+    {
+      "split": "train",
+      "episode": 8085,
+      "frame": 2799,
+      "seed": 1353710157
+    },
+    {
+      "split": "train",
+      "episode": 8085,
+      "frame": 2862,
+      "seed": 1665475171
+    },
+    {
+      "split": "train",
+      "episode": 8094,
+      "frame": 2885,
+      "seed": 2848467997
+    },
+    {
+      "split": "train",
+      "episode": 8094,
+      "frame": 2939,
+      "seed": 4170919996
+    },
+    {
+      "split": "train",
+      "episode": 8094,
+      "frame": 2994,
+      "seed": 238073131
+    },
+    {
+      "split": "train",
+      "episode": 8094,
+      "frame": 3049,
+      "seed": 456345886
+    },
+    {
+      "split": "train",
+      "episode": 8094,
+      "frame": 3103,
+      "seed": 1043459123
+    },
+    {
+      "split": "train",
+      "episode": 8104,
+      "frame": 2685,
+      "seed": 2220983695
+    },
+    {
+      "split": "train",
+      "episode": 8104,
+      "frame": 2738,
+      "seed": 4077787417
+    },
+    {
+      "split": "train",
+      "episode": 8104,
+      "frame": 2791,
+      "seed": 937047183
+    },
+    {
+      "split": "train",
+      "episode": 8104,
+      "frame": 2844,
+      "seed": 2443950888
+    },
+    {
+      "split": "train",
+      "episode": 8104,
+      "frame": 2897,
+      "seed": 2068885654
+    },
+    {
+      "split": "train",
+      "episode": 8113,
+      "frame": 3846,
+      "seed": 287437725
+    },
+    {
+      "split": "train",
+      "episode": 8113,
+      "frame": 3908,
+      "seed": 3179464464
+    },
+    {
+      "split": "train",
+      "episode": 8113,
+      "frame": 3971,
+      "seed": 3280893652
+    },
+    {
+      "split": "train",
+      "episode": 8113,
+      "frame": 4034,
+      "seed": 1496742928
+    },
+    {
+      "split": "train",
+      "episode": 8113,
+      "frame": 4096,
+      "seed": 3203824006
+    },
+    {
+      "split": "train",
+      "episode": 8122,
+      "frame": 2211,
+      "seed": 3696476776
+    },
+    {
+      "split": "train",
+      "episode": 8122,
+      "frame": 2274,
+      "seed": 4208296739
+    },
+    {
+      "split": "train",
+      "episode": 8122,
+      "frame": 2337,
+      "seed": 2269546734
+    },
+    {
+      "split": "train",
+      "episode": 8122,
+      "frame": 2399,
+      "seed": 973131644
+    },
+    {
+      "split": "train",
+      "episode": 8122,
+      "frame": 2462,
+      "seed": 1744256131
+    },
+    {
+      "split": "train",
+      "episode": 8132,
+      "frame": 3029,
+      "seed": 2957328356
+    },
+    {
+      "split": "train",
+      "episode": 8132,
+      "frame": 3093,
+      "seed": 1174850049
+    },
+    {
+      "split": "train",
+      "episode": 8132,
+      "frame": 3157,
+      "seed": 610112985
+    },
+    {
+      "split": "train",
+      "episode": 8132,
+      "frame": 3220,
+      "seed": 2309217487
+    },
+    {
+      "split": "train",
+      "episode": 8132,
+      "frame": 3284,
+      "seed": 3310761219
+    },
+    {
+      "split": "train",
+      "episode": 8141,
+      "frame": 1963,
+      "seed": 4226657436
+    },
+    {
+      "split": "train",
+      "episode": 8141,
+      "frame": 2017,
+      "seed": 1252050518
+    },
+    {
+      "split": "train",
+      "episode": 8141,
+      "frame": 2071,
+      "seed": 1603456248
+    },
+    {
+      "split": "train",
+      "episode": 8141,
+      "frame": 2125,
+      "seed": 407112656
+    },
+    {
+      "split": "train",
+      "episode": 8141,
+      "frame": 2179,
+      "seed": 2325996369
+    },
+    {
+      "split": "train",
+      "episode": 8151,
+      "frame": 2136,
+      "seed": 476811094
+    },
+    {
+      "split": "train",
+      "episode": 8151,
+      "frame": 2180,
+      "seed": 4185296823
+    },
+    {
+      "split": "train",
+      "episode": 8151,
+      "frame": 2224,
+      "seed": 3051079816
+    },
+    {
+      "split": "train",
+      "episode": 8151,
+      "frame": 2268,
+      "seed": 3109721892
+    },
+    {
+      "split": "train",
+      "episode": 8151,
+      "frame": 2312,
+      "seed": 94554276
+    },
+    {
+      "split": "train",
+      "episode": 8160,
+      "frame": 3300,
+      "seed": 3401134295
+    },
+    {
+      "split": "train",
+      "episode": 8160,
+      "frame": 3357,
+      "seed": 229752271
+    },
+    {
+      "split": "train",
+      "episode": 8160,
+      "frame": 3414,
+      "seed": 499297591
+    },
+    {
+      "split": "train",
+      "episode": 8160,
+      "frame": 3470,
+      "seed": 370619708
+    },
+    {
+      "split": "train",
+      "episode": 8160,
+      "frame": 3527,
+      "seed": 1156373399
+    },
+    {
+      "split": "train",
+      "episode": 8170,
+      "frame": 4335,
+      "seed": 821024068
+    },
+    {
+      "split": "train",
+      "episode": 8170,
+      "frame": 4422,
+      "seed": 2560048171
+    },
+    {
+      "split": "train",
+      "episode": 8170,
+      "frame": 4509,
+      "seed": 2563408262
+    },
+    {
+      "split": "train",
+      "episode": 8170,
+      "frame": 4595,
+      "seed": 2949276587
+    },
+    {
+      "split": "train",
+      "episode": 8170,
+      "frame": 4682,
+      "seed": 2863840190
+    },
+    {
+      "split": "train",
+      "episode": 8179,
+      "frame": 2780,
+      "seed": 1121857145
+    },
+    {
+      "split": "train",
+      "episode": 8179,
+      "frame": 2848,
+      "seed": 2655302149
+    },
+    {
+      "split": "train",
+      "episode": 8179,
+      "frame": 2915,
+      "seed": 2623095060
+    },
+    {
+      "split": "train",
+      "episode": 8179,
+      "frame": 2982,
+      "seed": 2883806884
+    },
+    {
+      "split": "train",
+      "episode": 8179,
+      "frame": 3050,
+      "seed": 2975174292
+    },
+    {
+      "split": "validation",
+      "episode": 8180,
+      "frame": 3033,
+      "seed": 2911991313
+    },
+    {
+      "split": "validation",
+      "episode": 8180,
+      "frame": 3096,
+      "seed": 2820516408
+    },
+    {
+      "split": "validation",
+      "episode": 8180,
+      "frame": 3159,
+      "seed": 4251909129
+    },
+    {
+      "split": "validation",
+      "episode": 8180,
+      "frame": 3221,
+      "seed": 1023575145
+    },
+    {
+      "split": "validation",
+      "episode": 8180,
+      "frame": 3284,
+      "seed": 354378829
+    },
+    {
+      "split": "validation",
+      "episode": 8181,
+      "frame": 3157,
+      "seed": 3594080990
+    },
+    {
+      "split": "validation",
+      "episode": 8181,
+      "frame": 3209,
+      "seed": 1933863669
+    },
+    {
+      "split": "validation",
+      "episode": 8181,
+      "frame": 3260,
+      "seed": 3825052095
+    },
+    {
+      "split": "validation",
+      "episode": 8181,
+      "frame": 3311,
+      "seed": 2461813597
+    },
+    {
+      "split": "validation",
+      "episode": 8181,
+      "frame": 3363,
+      "seed": 936685190
+    },
+    {
+      "split": "validation",
+      "episode": 8182,
+      "frame": 3438,
+      "seed": 2913545428
+    },
+    {
+      "split": "validation",
+      "episode": 8182,
+      "frame": 3488,
+      "seed": 632081306
+    },
+    {
+      "split": "validation",
+      "episode": 8182,
+      "frame": 3538,
+      "seed": 1908306492
+    },
+    {
+      "split": "validation",
+      "episode": 8182,
+      "frame": 3588,
+      "seed": 3416407433
+    },
+    {
+      "split": "validation",
+      "episode": 8182,
+      "frame": 3638,
+      "seed": 491077803
+    },
+    {
+      "split": "validation",
+      "episode": 8183,
+      "frame": 2944,
+      "seed": 2410096734
+    },
+    {
+      "split": "validation",
+      "episode": 8183,
+      "frame": 2998,
+      "seed": 2479281241
+    },
+    {
+      "split": "validation",
+      "episode": 8183,
+      "frame": 3052,
+      "seed": 1574998830
+    },
+    {
+      "split": "validation",
+      "episode": 8183,
+      "frame": 3107,
+      "seed": 3964957363
+    },
+    {
+      "split": "validation",
+      "episode": 8183,
+      "frame": 3161,
+      "seed": 3975854672
+    },
+    {
+      "split": "validation",
+      "episode": 8184,
+      "frame": 3217,
+      "seed": 3147565748
+    },
+    {
+      "split": "validation",
+      "episode": 8184,
+      "frame": 3277,
+      "seed": 2913467974
+    },
+    {
+      "split": "validation",
+      "episode": 8184,
+      "frame": 3336,
+      "seed": 417095958
+    },
+    {
+      "split": "validation",
+      "episode": 8184,
+      "frame": 3395,
+      "seed": 4025334814
+    },
+    {
+      "split": "validation",
+      "episode": 8184,
+      "frame": 3455,
+      "seed": 2299911636
+    },
+    {
+      "split": "validation",
+      "episode": 8185,
+      "frame": 3308,
+      "seed": 2935719386
+    },
+    {
+      "split": "validation",
+      "episode": 8185,
+      "frame": 3378,
+      "seed": 2231718157
+    },
+    {
+      "split": "validation",
+      "episode": 8185,
+      "frame": 3448,
+      "seed": 2960568818
+    },
+    {
+      "split": "validation",
+      "episode": 8185,
+      "frame": 3517,
+      "seed": 2341454791
+    },
+    {
+      "split": "validation",
+      "episode": 8185,
+      "frame": 3587,
+      "seed": 18580380
+    },
+    {
+      "split": "validation",
+      "episode": 8186,
+      "frame": 3161,
+      "seed": 3726864190
+    },
+    {
+      "split": "validation",
+      "episode": 8186,
+      "frame": 3205,
+      "seed": 2975154401
+    },
+    {
+      "split": "validation",
+      "episode": 8186,
+      "frame": 3249,
+      "seed": 3466722996
+    },
+    {
+      "split": "validation",
+      "episode": 8186,
+      "frame": 3294,
+      "seed": 2426320868
+    },
+    {
+      "split": "validation",
+      "episode": 8186,
+      "frame": 3338,
+      "seed": 1765926676
+    },
+    {
+      "split": "validation",
+      "episode": 8187,
+      "frame": 3226,
+      "seed": 1547401293
+    },
+    {
+      "split": "validation",
+      "episode": 8187,
+      "frame": 3283,
+      "seed": 1384537808
+    },
+    {
+      "split": "validation",
+      "episode": 8187,
+      "frame": 3340,
+      "seed": 649742298
+    },
+    {
+      "split": "validation",
+      "episode": 8187,
+      "frame": 3397,
+      "seed": 3877063547
+    },
+    {
+      "split": "validation",
+      "episode": 8187,
+      "frame": 3454,
+      "seed": 2350633874
+    },
+    {
+      "split": "validation",
+      "episode": 8188,
+      "frame": 2112,
+      "seed": 3427832538
+    },
+    {
+      "split": "validation",
+      "episode": 8188,
+      "frame": 2162,
+      "seed": 2802933965
+    },
+    {
+      "split": "validation",
+      "episode": 8188,
+      "frame": 2212,
+      "seed": 824931955
+    },
+    {
+      "split": "validation",
+      "episode": 8188,
+      "frame": 2262,
+      "seed": 1698813380
+    },
+    {
+      "split": "validation",
+      "episode": 8188,
+      "frame": 2312,
+      "seed": 1470299275
+    },
+    {
+      "split": "validation",
+      "episode": 8189,
+      "frame": 3035,
+      "seed": 1605390071
+    },
+    {
+      "split": "validation",
+      "episode": 8189,
+      "frame": 3106,
+      "seed": 1804751227
+    },
+    {
+      "split": "validation",
+      "episode": 8189,
+      "frame": 3177,
+      "seed": 3384445929
+    },
+    {
+      "split": "validation",
+      "episode": 8189,
+      "frame": 3248,
+      "seed": 4014867405
+    },
+    {
+      "split": "validation",
+      "episode": 8189,
+      "frame": 3319,
+      "seed": 3656637685
+    },
+    {
+      "split": "validation",
+      "episode": 8190,
+      "frame": 3021,
+      "seed": 2849155110
+    },
+    {
+      "split": "validation",
+      "episode": 8190,
+      "frame": 3071,
+      "seed": 3937777759
+    },
+    {
+      "split": "validation",
+      "episode": 8190,
+      "frame": 3121,
+      "seed": 302044322
+    },
+    {
+      "split": "validation",
+      "episode": 8190,
+      "frame": 3170,
+      "seed": 1871492707
+    },
+    {
+      "split": "validation",
+      "episode": 8190,
+      "frame": 3220,
+      "seed": 1953580069
+    },
+    {
+      "split": "validation",
+      "episode": 8191,
+      "frame": 3030,
+      "seed": 3804577278
+    },
+    {
+      "split": "validation",
+      "episode": 8191,
+      "frame": 3078,
+      "seed": 765174156
+    },
+    {
+      "split": "validation",
+      "episode": 8191,
+      "frame": 3125,
+      "seed": 3897418861
+    },
+    {
+      "split": "validation",
+      "episode": 8191,
+      "frame": 3172,
+      "seed": 2790492740
+    },
+    {
+      "split": "validation",
+      "episode": 8191,
+      "frame": 3220,
+      "seed": 4215686879
+    },
+    {
+      "split": "validation",
+      "episode": 8192,
+      "frame": 2731,
+      "seed": 722519798
+    },
+    {
+      "split": "validation",
+      "episode": 8192,
+      "frame": 2789,
+      "seed": 3736775466
+    },
+    {
+      "split": "validation",
+      "episode": 8192,
+      "frame": 2847,
+      "seed": 1441858662
+    },
+    {
+      "split": "validation",
+      "episode": 8192,
+      "frame": 2905,
+      "seed": 2843097779
+    },
+    {
+      "split": "validation",
+      "episode": 8192,
+      "frame": 2963,
+      "seed": 3139962498
+    },
+    {
+      "split": "validation",
+      "episode": 8193,
+      "frame": 2573,
+      "seed": 2621523367
+    },
+    {
+      "split": "validation",
+      "episode": 8193,
+      "frame": 2617,
+      "seed": 3577638333
+    },
+    {
+      "split": "validation",
+      "episode": 8193,
+      "frame": 2662,
+      "seed": 3762425089
+    },
+    {
+      "split": "validation",
+      "episode": 8193,
+      "frame": 2707,
+      "seed": 1365012265
+    },
+    {
+      "split": "validation",
+      "episode": 8193,
+      "frame": 2751,
+      "seed": 2071029477
+    },
+    {
+      "split": "validation",
+      "episode": 8194,
+      "frame": 2753,
+      "seed": 3733210498
+    },
+    {
+      "split": "validation",
+      "episode": 8194,
+      "frame": 2793,
+      "seed": 3838178048
+    },
+    {
+      "split": "validation",
+      "episode": 8194,
+      "frame": 2833,
+      "seed": 4011814504
+    },
+    {
+      "split": "validation",
+      "episode": 8194,
+      "frame": 2873,
+      "seed": 573291321
+    },
+    {
+      "split": "validation",
+      "episode": 8194,
+      "frame": 2913,
+      "seed": 3617207152
+    },
+    {
+      "split": "validation",
+      "episode": 8195,
+      "frame": 2337,
+      "seed": 1103685282
+    },
+    {
+      "split": "validation",
+      "episode": 8195,
+      "frame": 2381,
+      "seed": 2174483442
+    },
+    {
+      "split": "validation",
+      "episode": 8195,
+      "frame": 2424,
+      "seed": 2488255183
+    },
+    {
+      "split": "validation",
+      "episode": 8195,
+      "frame": 2467,
+      "seed": 2075265749
+    },
+    {
+      "split": "validation",
+      "episode": 8195,
+      "frame": 2511,
+      "seed": 1789453538
+    },
+    {
+      "split": "validation",
+      "episode": 8196,
+      "frame": 2555,
+      "seed": 1577714082
+    },
+    {
+      "split": "validation",
+      "episode": 8196,
+      "frame": 2603,
+      "seed": 1936104781
+    },
+    {
+      "split": "validation",
+      "episode": 8196,
+      "frame": 2651,
+      "seed": 1146420008
+    },
+    {
+      "split": "validation",
+      "episode": 8196,
+      "frame": 2698,
+      "seed": 3789075548
+    },
+    {
+      "split": "validation",
+      "episode": 8196,
+      "frame": 2746,
+      "seed": 2927019088
+    },
+    {
+      "split": "validation",
+      "episode": 8197,
+      "frame": 2823,
+      "seed": 575509051
+    },
+    {
+      "split": "validation",
+      "episode": 8197,
+      "frame": 2867,
+      "seed": 1754701291
+    },
+    {
+      "split": "validation",
+      "episode": 8197,
+      "frame": 2910,
+      "seed": 3149860859
+    },
+    {
+      "split": "validation",
+      "episode": 8197,
+      "frame": 2953,
+      "seed": 2758236116
+    },
+    {
+      "split": "validation",
+      "episode": 8197,
+      "frame": 2997,
+      "seed": 198477676
+    },
+    {
+      "split": "validation",
+      "episode": 8198,
+      "frame": 3314,
+      "seed": 1057065518
+    },
+    {
+      "split": "validation",
+      "episode": 8198,
+      "frame": 3378,
+      "seed": 2050415518
+    },
+    {
+      "split": "validation",
+      "episode": 8198,
+      "frame": 3443,
+      "seed": 450071117
+    },
+    {
+      "split": "validation",
+      "episode": 8198,
+      "frame": 3508,
+      "seed": 666858184
+    },
+    {
+      "split": "validation",
+      "episode": 8198,
+      "frame": 3572,
+      "seed": 3372225077
+    },
+    {
+      "split": "validation",
+      "episode": 8199,
+      "frame": 2892,
+      "seed": 3789542264
+    },
+    {
+      "split": "validation",
+      "episode": 8199,
+      "frame": 2944,
+      "seed": 2117084038
+    },
+    {
+      "split": "validation",
+      "episode": 8199,
+      "frame": 2996,
+      "seed": 2222630770
+    },
+    {
+      "split": "validation",
+      "episode": 8199,
+      "frame": 3048,
+      "seed": 1051043414
+    },
+    {
+      "split": "validation",
+      "episode": 8199,
+      "frame": 3100,
+      "seed": 2127420548
+    }
+  ],
+  "models": [
+    {
+      "label": "official-radio-150000",
+      "checkpoint": "/nvme3/checkpoints/memory_vla/official-n17-radio/turning_on_radio_GR00T-checkpoint-150000",
+      "checkpoint_sha256": "cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/official/step000000/diagnostics/action_prediction",
+      "host": "4090"
+    },
+    {
+      "label": "train005-6000",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+      "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/diagnostics/action_prediction",
+      "host": "A100"
+    },
+    {
+      "label": "train007-2000",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step002000/checkpoint",
+      "checkpoint_sha256": "fee9977c69eb065a75f5f5d948df90aa7860215ab745d7bf16bfa5a937fd2a5c",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step002000/diagnostics/action_prediction",
+      "host": "A100"
+    },
+    {
+      "label": "train007-4000",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step004000/checkpoint",
+      "checkpoint_sha256": "77d103851d08e06deb3351918567a32a1cb5222b79dbde61820ae0e909f53f42",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step004000/diagnostics/action_prediction",
+      "host": "A100"
+    },
+    {
+      "label": "train007-6000",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step006000/checkpoint",
+      "checkpoint_sha256": "81c32471c0d8ac90148dddea01672c8e802ec44f51603ea063142240e38830aa",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step006000/diagnostics/action_prediction",
+      "host": "A100"
+    }
+  ],
+  "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+  "views": {
+    "train": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train",
+    "validation": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/validation"
+  },
+  "limits": {
+    "3": [
+      -1.1344999675789054,
+      1.8325999033842508
+    ],
+    "4": [
+      -2.7924999251204463,
+      2.5306996646566713
+    ],
+    "5": [
+      -1.8325999033842508,
+      1.570799922173156
+    ],
+    "6": [
+      -3.054299836518372,
+      3.054299836518372
+    ],
+    "7": [
+      -4.450600064561052,
+      1.308999993321938
+    ],
+    "8": [
+      -0.17450000828974033,
+      3.141599809439726
+    ],
+    "9": [
+      -2.3561958864557466,
+      2.3561958864557466
+    ],
+    "10": [
+      -2.0943998147821756,
+      0.34909997158574235
+    ],
+    "11": [
+      -2.3561958864557466,
+      2.3561958864557466
+    ],
+    "12": [
+      -1.0471980224354958,
+      1.0471980224354958
+    ],
+    "13": [
+      -1.570799922173156,
+      1.570799922173156
+    ],
+    "15": [
+      -4.450600064561052,
+      1.308999993321938
+    ],
+    "16": [
+      -3.141599809439726,
+      0.17450000828974033
+    ],
+    "17": [
+      -2.3561958864557466,
+      2.3561958864557466
+    ],
+    "18": [
+      -2.0943998147821756,
+      0.34909997158574235
+    ],
+    "19": [
+      -2.3561958864557466,
+      2.3561958864557466
+    ],
+    "20": [
+      -1.0471980224354958,
+      1.0471980224354958
+    ],
+    "21": [
+      -1.570799922173156,
+      1.570799922173156
+    ]
+  },
+  "mapping": {
+    "schema": "b1k2026-action23-qpos28",
+    "behavior_revision": "a8247a8cc1633fe1ca0cc66aa07243d46c64f155",
+    "verification": "USD joint graph breadth-first order, corroborated by saved startup controller targets; no simulator launched",
+    "simulation_joint_names": [
+      "base_footprint_x_joint",
+      "base_footprint_y_joint",
+      "base_footprint_z_joint",
+      "base_footprint_rx_joint",
+      "base_footprint_ry_joint",
+      "base_footprint_rz_joint",
+      "torso_joint1",
+      "torso_joint2",
+      "torso_joint3",
+      "torso_joint4",
+      "left_arm_joint1",
+      "right_arm_joint1",
+      "left_arm_joint2",
+      "right_arm_joint2",
+      "left_arm_joint3",
+      "right_arm_joint3",
+      "left_arm_joint4",
+      "right_arm_joint4",
+      "left_arm_joint5",
+      "right_arm_joint5",
+      "left_arm_joint6",
+      "right_arm_joint6",
+      "left_arm_joint7",
+      "right_arm_joint7",
+      "left_gripper_finger_joint1",
+      "left_gripper_finger_joint2",
+      "right_gripper_finger_joint1",
+      "right_gripper_finger_joint2"
+    ],
+    "action_channels": [
+      {
+        "action_index": 0,
+        "group": "base",
+        "simulation_qpos_indices": [
+          0
+        ],
+        "physical_joints": [
+          "base_footprint_x_joint"
+        ],
+        "physical_unit": "normalized_velocity",
+        "joint_position_limits_rad": null,
+        "sim_control": "base velocity input [-1,1], scaled to x/y +/-0.75m/s and yaw +/-1rad/s"
+      },
+      {
+        "action_index": 1,
+        "group": "base",
+        "simulation_qpos_indices": [
+          1
+        ],
+        "physical_joints": [
+          "base_footprint_y_joint"
+        ],
+        "physical_unit": "normalized_velocity",
+        "joint_position_limits_rad": null,
+        "sim_control": "base velocity input [-1,1], scaled to x/y +/-0.75m/s and yaw +/-1rad/s"
+      },
+      {
+        "action_index": 2,
+        "group": "base",
+        "simulation_qpos_indices": [
+          5
+        ],
+        "physical_joints": [
+          "base_footprint_rz_joint"
+        ],
+        "physical_unit": "normalized_velocity",
+        "joint_position_limits_rad": null,
+        "sim_control": "base velocity input [-1,1], scaled to x/y +/-0.75m/s and yaw +/-1rad/s"
+      },
+      {
+        "action_index": 3,
+        "group": "torso",
+        "simulation_qpos_indices": [
+          6
+        ],
+        "physical_joints": [
+          "torso_joint1"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -1.1344999675789054,
+          1.8325999033842508
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 4,
+        "group": "torso",
+        "simulation_qpos_indices": [
+          7
+        ],
+        "physical_joints": [
+          "torso_joint2"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -2.7924999251204463,
+          2.5306996646566713
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 5,
+        "group": "torso",
+        "simulation_qpos_indices": [
+          8
+        ],
+        "physical_joints": [
+          "torso_joint3"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -1.8325999033842508,
+          1.570799922173156
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 6,
+        "group": "torso",
+        "simulation_qpos_indices": [
+          9
+        ],
+        "physical_joints": [
+          "torso_joint4"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -3.054299836518372,
+          3.054299836518372
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 7,
+        "group": "left_arm",
+        "simulation_qpos_indices": [
+          10
+        ],
+        "physical_joints": [
+          "left_arm_joint1"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -4.450600064561052,
+          1.308999993321938
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 8,
+        "group": "left_arm",
+        "simulation_qpos_indices": [
+          12
+        ],
+        "physical_joints": [
+          "left_arm_joint2"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -0.17450000828974033,
+          3.141599809439726
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 9,
+        "group": "left_arm",
+        "simulation_qpos_indices": [
+          14
+        ],
+        "physical_joints": [
+          "left_arm_joint3"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -2.3561958864557466,
+          2.3561958864557466
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 10,
+        "group": "left_arm",
+        "simulation_qpos_indices": [
+          16
+        ],
+        "physical_joints": [
+          "left_arm_joint4"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -2.0943998147821756,
+          0.34909997158574235
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 11,
+        "group": "left_arm",
+        "simulation_qpos_indices": [
+          18
+        ],
+        "physical_joints": [
+          "left_arm_joint5"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -2.3561958864557466,
+          2.3561958864557466
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 12,
+        "group": "left_arm",
+        "simulation_qpos_indices": [
+          20
+        ],
+        "physical_joints": [
+          "left_arm_joint6"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -1.0471980224354958,
+          1.0471980224354958
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 13,
+        "group": "left_arm",
+        "simulation_qpos_indices": [
+          22
+        ],
+        "physical_joints": [
+          "left_arm_joint7"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -1.570799922173156,
+          1.570799922173156
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 14,
+        "group": "left_gripper",
+        "simulation_qpos_indices": [
+          24,
+          25
+        ],
+        "physical_joints": [
+          "left_gripper_finger_joint1",
+          "left_gripper_finger_joint2"
+        ],
+        "physical_unit": "normalized",
+        "joint_position_limits_rad": null,
+        "sim_control": "normalized gripper command"
+      },
+      {
+        "action_index": 15,
+        "group": "right_arm",
+        "simulation_qpos_indices": [
+          11
+        ],
+        "physical_joints": [
+          "right_arm_joint1"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -4.450600064561052,
+          1.308999993321938
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 16,
+        "group": "right_arm",
+        "simulation_qpos_indices": [
+          13
+        ],
+        "physical_joints": [
+          "right_arm_joint2"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -3.141599809439726,
+          0.17450000828974033
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 17,
+        "group": "right_arm",
+        "simulation_qpos_indices": [
+          15
+        ],
+        "physical_joints": [
+          "right_arm_joint3"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -2.3561958864557466,
+          2.3561958864557466
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 18,
+        "group": "right_arm",
+        "simulation_qpos_indices": [
+          17
+        ],
+        "physical_joints": [
+          "right_arm_joint4"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -2.0943998147821756,
+          0.34909997158574235
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 19,
+        "group": "right_arm",
+        "simulation_qpos_indices": [
+          19
+        ],
+        "physical_joints": [
+          "right_arm_joint5"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -2.3561958864557466,
+          2.3561958864557466
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 20,
+        "group": "right_arm",
+        "simulation_qpos_indices": [
+          21
+        ],
+        "physical_joints": [
+          "right_arm_joint6"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -1.0471980224354958,
+          1.0471980224354958
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 21,
+        "group": "right_arm",
+        "simulation_qpos_indices": [
+          23
+        ],
+        "physical_joints": [
+          "right_arm_joint7"
+        ],
+        "physical_unit": "rad",
+        "joint_position_limits_rad": [
+          -1.570799922173156,
+          1.570799922173156
+        ],
+        "sim_control": "absolute joint position"
+      },
+      {
+        "action_index": 22,
+        "group": "right_gripper",
+        "simulation_qpos_indices": [
+          26,
+          27
+        ],
+        "physical_joints": [
+          "right_gripper_finger_joint1",
+          "right_gripper_finger_joint2"
+        ],
+        "physical_unit": "normalized",
+        "joint_position_limits_rad": null,
+        "sim_control": "normalized gripper command"
+      }
+    ],
+    "action_normalize": false,
+    "snapshot_controller_config": {
+      "arm_left": {
+        "name": "JointController",
+        "motor_type": "position",
+        "pos_kp": 150,
+        "command_input_limits": null,
+        "command_output_limits": null,
+        "use_impedances": false,
+        "use_delta_commands": false
+      },
+      "arm_right": {
+        "name": "JointController",
+        "motor_type": "position",
+        "pos_kp": 150,
+        "command_input_limits": null,
+        "command_output_limits": null,
+        "use_impedances": false,
+        "use_delta_commands": false
+      },
+      "gripper_left": {
+        "name": "MultiFingerGripperController",
+        "mode": "smooth",
+        "command_input_limits": "default",
+        "command_output_limits": "default"
+      },
+      "gripper_right": {
+        "name": "MultiFingerGripperController",
+        "mode": "smooth",
+        "command_input_limits": "default",
+        "command_output_limits": "default"
+      },
+      "base": {
+        "name": "HolonomicBaseJointController",
+        "motor_type": "velocity",
+        "vel_kp": 150,
+        "command_input_limits": [
+          [
+            -1.0,
+            -1.0,
+            -1.0
+          ],
+          [
+            1.0,
+            1.0,
+            1.0
+          ]
+        ],
+        "command_output_limits": [
+          [
+            -0.75,
+            -0.75,
+            -1.0
+          ],
+          [
+            0.75,
+            0.75,
+            1.0
+          ]
+        ],
+        "use_impedances": false
+      },
+      "trunk": {
+        "name": "JointController",
+        "motor_type": "position",
+        "pos_kp": 150,
+        "command_input_limits": null,
+        "command_output_limits": null,
+        "use_impedances": false,
+        "use_delta_commands": false
+      },
+      "camera": {
+        "name": "NullJointController"
+      }
+    },
+    "snapshot_checks": [
+      {
+        "group": "torso",
+        "qpos_indices": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "controller_target": [
+          0.7642850875854492,
+          -0.9739118814468384,
+          -0.20888671278953552,
+          0.0
+        ],
+        "snapshot_qpos": [
+          0.7642858028411865,
+          -0.9739077687263489,
+          -0.20888417959213257,
+          -1.2381082115098252e-06
+        ],
+        "max_abs_difference_rad": 4.112720489501953e-06
+      },
+      {
+        "group": "left_arm",
+        "qpos_indices": [
+          10,
+          12,
+          14,
+          16,
+          18,
+          20,
+          22
+        ],
+        "controller_target": [
+          -0.1902136206626892,
+          -0.08096172660589218,
+          -0.3803406357765198,
+          -2.8408580874383915e-06,
+          0.7010291814804077,
+          -0.05368932709097862,
+          -0.0015339808305725455
+        ],
+        "snapshot_qpos": [
+          -0.190214142203331,
+          -0.08095736056566238,
+          -0.3803432285785675,
+          -5.4219813137024175e-06,
+          0.7010214328765869,
+          -0.05368582531809807,
+          -0.0015360434772446752
+        ],
+        "max_abs_difference_rad": 7.748603820800781e-06
+      },
+      {
+        "group": "right_arm",
+        "qpos_indices": [
+          11,
+          13,
+          15,
+          17,
+          19,
+          21,
+          23
+        ],
+        "controller_target": [
+          -0.15493206679821014,
+          -0.1507391780614853,
+          -0.4744063913822174,
+          0.03130952641367912,
+          0.44950219988822937,
+          -0.10600225627422333,
+          0.1227378323674202
+        ],
+        "snapshot_qpos": [
+          -0.15493309497833252,
+          -0.15074880421161652,
+          -0.4744499921798706,
+          0.03132227063179016,
+          0.4494691789150238,
+          -0.10602152347564697,
+          0.12272308766841888
+        ],
+        "max_abs_difference_rad": 4.360079765319824e-05
+      }
+    ],
+    "source_evidence": [
+      {
+        "source": "/nvme3/datasets/b1k2026-assets/data/omnigibson-robot-assets/models/r1pro/usd/r1pro.usda",
+        "copy": "mapping_source_00_r1pro.usda",
+        "sha256": "6029617cdd3aefce981428058a1c82cffe6af20ae61dc5be1da7334342c3bc52"
+      },
+      {
+        "source": "/nvme3/datasets/b1k2026-assets/data/omnigibson-robot-assets/models/r1pro/r1pro.yaml",
+        "copy": "mapping_source_01_r1pro.yaml",
+        "sha256": "63f841cffd5c499102416a797a22fa5b4cbaf146539df7dde8a4a1053e2326f1"
+      },
+      {
+        "source": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/examples/b1k/r1pro.json",
+        "copy": "mapping_source_02_r1pro.json",
+        "sha256": "ca3a2e406472650bee9439ed81a3f4a1531b6fe689cdc1b348d0f260a208e641"
+      },
+      {
+        "source": "/nvme3/projects/memory_vla/outputs/benchmarks/web/20261201-020825-0ea0060c/snapshots/91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9.scene.json",
+        "copy": "mapping_source_03_91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9.scene.json",
+        "sha256": "91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9"
+      },
+      {
+        "source": "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/r1pro.yaml",
+        "copy": "mapping_source_04_r1pro.yaml",
+        "sha256": "a98fa8a81472adfecfb642778d4d7a01e20131be7f70824e0ae095d665cdbb93"
+      },
+      {
+        "source": "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/utils/eval_utils.py",
+        "copy": "mapping_source_05_eval_utils.py",
+        "sha256": "3240c6ca879f812210249e01747ce2013ca9664a9d426c0f8196e3c511d7c1cb"
+      },
+      {
+        "source": "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/robots/robot.py",
+        "copy": "mapping_source_06_robot.py",
+        "sha256": "d30f98b0c4688899d1a6e767f6c4894576860aa66075c2a17c77af5a7b906297"
+      },
+      {
+        "source": "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/prims/entity_prim.py",
+        "copy": "mapping_source_07_entity_prim.py",
+        "sha256": "66dc777d0b8e00e0b88a203ed94d145863b8d08166da7d1d5a388f3192998c50"
+      },
+      {
+        "source": "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/controllers/joint_controller.py",
+        "copy": "mapping_source_08_joint_controller.py",
+        "sha256": "071564563090ac602f4e9c9051d3f1de8b44f14a9fc9c93e583157c792086242"
+      },
+      {
+        "source": "/nvme3/projects/memory_vla/benchmarks/b1k2026/simulation/semantic_trace.py",
+        "copy": "mapping_source_09_semantic_trace.py",
+        "sha256": "a914accc1e5493387910e9f16e149e096cd4bdaed8516cbdc9d208dffd97b275"
+      },
+      {
+        "source": "/nvme3/projects/memory_vla/benchmarks/b1k2026/evaluation/isaac_stage_backend.py",
+        "copy": "mapping_source_10_isaac_stage_backend.py",
+        "sha256": "0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb"
+      },
+      {
+        "source": "/nvme3/projects/memory_vla/benchmarks/b1k2026/evaluation/stage_native.py",
+        "copy": "mapping_source_11_stage_native.py",
+        "sha256": "defbd9dc3e12ccfb347b66ca4f1fc4fb0f4e64d37e38697b6c4bf640d6cb649d"
+      }
+    ],
+    "model_proprioception_mapping": {
+      "state": {
+        "base_qvel": {
+          "start": 0,
+          "end": 3
+        },
+        "torso": {
+          "start": 53,
+          "end": 57
+        },
+        "left_arm": {
+          "start": 3,
+          "end": 10
+        },
+        "left_gripper": {
+          "start": 24,
+          "end": 26
+        },
+        "right_arm": {
+          "start": 28,
+          "end": 35
+        },
+        "right_gripper": {
+          "start": 49,
+          "end": 51
+        }
+      },
+      "action": {
+        "base": {
+          "start": 0,
+          "end": 3
+        },
+        "torso": {
+          "start": 3,
+          "end": 7
+        },
+        "left_arm": {
+          "start": 7,
+          "end": 14
+        },
+        "left_gripper": {
+          "start": 14,
+          "end": 15
+        },
+        "right_arm": {
+          "start": 15,
+          "end": 22
+        },
+        "right_gripper": {
+          "start": 22,
+          "end": 23
+        }
+      },
+      "video": {
+        "head": {
+          "original_key": "observation.rgb.zed_link_camera_0"
+        },
+        "left_wrist": {
+          "original_key": "observation.rgb.left_realsense_link_camera_0"
+        },
+        "right_wrist": {
+          "original_key": "observation.rgb.right_realsense_link_camera_0"
+        }
+      },
+      "annotation": {
+        "human.task_description": {
+          "original_key": "task_index"
+        }
+      }
+    },
+    "limitations": [
+      "USD traversal and saved controller targets corroborate qpos order without a live DOF query.",
+      "Base velocity and normalized gripper targets cannot be subtracted from qpos."
+    ]
+  }
+}

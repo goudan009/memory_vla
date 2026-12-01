@@ -130,6 +130,9 @@ class BenchmarkManager:
                     checkpoint=str(self.root/'checkpoints/groot_n1d6_base'))
 
     def prepare(self, request):
+        if isinstance(request,dict) and request.get('kind') == 'b1k2026_action_diagnostic':
+            from benchmarks.b1k2026.diagnostics.action_prediction import prepare
+            return prepare(self,request)
         if isinstance(request,dict) and request.get('kind') == 'b1k2026_stage_restore':
             from benchmarks.b1k2026.simulation.restore_workbench import prepare
             return prepare(self,request)
@@ -346,7 +349,7 @@ class BenchmarkManager:
                 files.extend(Path(current)/name for name in names if name.endswith('.py'))
             if plan['config']['kind'] in ('v2_training_smoke','v2_train','v2_evaluate'):
                 files.extend((self.root/'src/v2_groot_memoryvla').rglob('*.py'))
-            if plan['config']['kind'] != 'n17_validation':
+            if plan['config']['kind'] not in ('n17_validation', 'b1k2026_action_diagnostic'):
                 from benchmarks.libero import workbench as libero_dashboard
                 files += [self.root/'scripts/libero_smoke.py', self.root/'scripts/libero_rollout.py',
                           Path(__file__), REPOSITORY/'workbench/jobs/benchmark_worker.py', Path(libero_dashboard.__file__)]
@@ -386,7 +389,7 @@ class BenchmarkManager:
             env.update(plan.get('environment',{}))
             try:
                 with (directory/'worker.log').open('ab') as log:
-                    worker_root=self.root if plan['config']['kind']=='n17_validation' else REPOSITORY
+                    worker_root=self.root if plan['config']['kind'] in ('n17_validation', 'b1k2026_action_diagnostic') else REPOSITORY
                     process = subprocess.Popen([sys.executable, str(worker_root/'workbench/jobs/benchmark_worker.py'),
                         '--root', str(self.root), '--run', str(directory)], cwd=self.root, env=env,
                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)

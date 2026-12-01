@@ -1,5 +1,21 @@
 # Task40 阶段工程进展
 
+## v016 Baseline右臂动作预测异常排查（2026-12-01完成）
+
+> 当前动作：已完成五权重1000次必要离线前向与CPU分析；新增训练0步、仿真评估0回合、GPU冒烟0次，不修改模型/科学配置。Agent Session：Codex `/root`（无显式session ID）。计划提交98c5fc1，同步基线8b5be18；其他会话改动保留。
+> 类别：工程；主题/方案：评估链路验收 / 闭环与暂停恢复（rg-eng-eval / rg-eng-lifecycle）。当前图谱后端不支持绑定该类Benchmark诊断job，真实ID与证据保存在本计划/记录，未创建虚假工程运行。
+
+| 计划节点 | 状态 | 实际完成量与证据 |
+|---|---|---|
+| inventory 锁定五权重和示教样本 | 完成 | Task40成功示教训练20/180、验证20/20，每轨迹5起点；权重/数据/阶段SHA及200个起点锁定于action-prediction-protocol-20261201.json；官方150k明确为Radio跨任务参考 |
+| conversion 训练推理转换链审计 | 完成 | 训练不可变快照、native processor、dataset统计、实际serve_spec及N1.7源码核对；无重复累加/参考状态/统计错配证据；全部公式误差≤5.96e-8rad |
+| forward 同观测原生离线动作分层采集 | 完成 | 4090 GPU0 job20261201-194445-967c4e34官方200次；A100 GPU2 job20261201-194711-579db531其余800次，均complete、worker释放GPU；全部模型200/200输入与噪声摘要相同；原始40×132及解码16×23完整保留 |
+| report 越限来源与训练趋势结论 | 完成 | 五目录actions.npz/200输入sample NPZ/73600行CSV/逐关节及horizon统计/10张PNG/processor与SHA；Train007示教误差改善，闭环漂移与高频越限另列；实际执行前5步与全16步分别统计 |
+
+最终[诊断报告](action-prediction-results-20261201.md)、[机器可读证据](action-prediction-evidence-20261201.json)及[任务书](task.md)。原eval/action_curves保持不变；后续正式评估保留记录，不加诊断回合。语法检查通过；相关pytest38通过，旧V2两测试因缺历史evaluation_protocol-v003.json失败，未修改无关数据。
+
+归档验收：五目录MANIFEST重新生成后逐文件字节/SHA通过；官方231文件，其余各232文件，各含200输入sample和73600行解码CSV。全部数据约323MB，保留在对应4090/A100实体目录；完整清单摘要及资源ID见报告。
+
 ## v015 已有开机动作曲线诊断（2026-12-01完成）
 
 > 当前动作：离线动作分析已完成；新增训练0步、评估0回合、GPU作业0。Agent Session：本轮Codex `/root`（无显式session ID）；机器4090，CPU绘图环境N1.7现有venv。
