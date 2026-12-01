@@ -1353,7 +1353,7 @@
 <script>
   let runs = [], selected = null, refreshInFlight = false;
   let activePage='results', launchOptions=null, launchBusy=false, launchServices=[];
-  let nativeCheckpointIdentity=null;
+  let nativeCheckpointIdentity=null, lineageCheckpointError='';
   let launchDeviceReady=true, launchDeviceLoading=false;
   let inferenceOptions=null, inferenceLoading=false, inferenceBusy=false, launchServiceChoice=null;
   let inferenceDraftRevision=0;
@@ -1541,7 +1541,7 @@
   }
   function wizardEnabled(){return launchView==='new'&&window.benchmarkWorkbench?.current()!=='libero'&&$('launch-kind').value==='new';}
   function clearUnifiedPolicy(){
-    pendingInference=null;launchServiceChoice='';$('launch-host').value='';$('launch-port').value='';$('launch-service').value='';nativeCheckpointIdentity=null;
+    pendingInference=null;launchServiceChoice='';$('launch-host').value='';$('launch-port').value='';$('launch-service').value='';nativeCheckpointIdentity=null;lineageCheckpointError='';
   }
   var evaluationStages=null;
   function syncEvaluationStages(){
@@ -1688,6 +1688,7 @@
     if(pipelineBusy||inferenceBusy||launchBusy)return '正在处理提交，请稍候…';
     if(launchDeviceLoading)return '正在读取评估设备…';
     if(inferenceLoading&&launchWizardMode==='new')return '正在读取推理设备与权重…';
+    if(launchWizardMode==='new'&&lineageCheckpointError)return lineageCheckpointError;
     if(launchWizardMode==='new'&&!$('inference-checkpoint').value.trim())return '请选择模型权重';
     if(launchWizardMode==='new'&&!$('inference-gpu').value)return '请选择推理 GPU';
     if(!$('launch-mode').value.startsWith('dual')&&!$('launch-gpu').value)return '请选择评估 GPU';
@@ -2082,7 +2083,7 @@
       if(data.gpus.length===1) $('inference-gpu').value=String(data.gpus[0].index);
       if(!$('inference-source').value) $('inference-source').value=data.source_dir;
       if(!$('inference-python').value) $('inference-python').value=data.python_path;
-      if(!$('inference-checkpoint').value) $('inference-checkpoint').value=data.checkpoints[0]?.path||'';
+      if(!$('inference-checkpoint').value&&!lineageCheckpointError) $('inference-checkpoint').value=data.checkpoints[0]?.path||'';
       const oldVersion=$('inference-version').value;
       const versions=[...new Set(data.checkpoints.map(c=>policyVersion(c.path)))].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
       $('inference-version').innerHTML='<option value="">全部版本</option>'+versions.map(v=>'<option value="'+esc(v)+'">'+esc(policyVersionLabel(v))+'</option>').join('');
@@ -2097,6 +2098,7 @@
     }finally{if(current()){inferenceLoading=false;$('inference-reload').disabled=false;updateLaunchWizard();}}
   }
   function collectInferenceRequest() {
+    if(lineageCheckpointError)throw Error(lineageCheckpointError);
     if($('inference-gpu').value==='') throw Error('请选择推理 GPU');
     const result={checkpoint:$('inference-checkpoint').value.trim(),gpu_index:Number($('inference-gpu').value),
       port:Number($('inference-port').value),source_dir:$('inference-source').value.trim(),
@@ -4377,7 +4379,7 @@
     $('launch-plan').hidden=true;updateLaunchForm();void loadLaunchOptions();
   };
   async function selectInferenceDevice(device) {
-    inferenceDraftRevision++;
+    lineageCheckpointError='';inferenceDraftRevision++;
     $('inference-device').value=device;
     inferenceOptions=null;inferenceJobs=[];
     for(const id of ['inference-checkpoint','inference-source','inference-python']) $(id).value='';
@@ -4407,14 +4409,15 @@
   };
   $('inference-panel').querySelector('summary').addEventListener('click',event=>{if(wizardEnabled())event.preventDefault();});
   $('inference-panel').ontoggle=()=>{if($('inference-panel').open) void loadInferenceOptions();};
-  $('inference-version').onchange=()=>{renderInferenceWeights(true);};
+  $('inference-version').onchange=()=>{lineageCheckpointError='';renderInferenceWeights(true);};
   $('inference-weight').onchange=()=>{
     if($('inference-weight').value){
+      lineageCheckpointError='';
       $('inference-checkpoint').value=$('inference-weight').value;applyInferenceCheckpoint();
     }else $('inference-weight-path').open=true;
   };
   $('inference-checkpoint').oninput=()=>{
-    $('inference-version').value='';renderInferenceWeights();
+    lineageCheckpointError='';$('inference-version').value='';renderInferenceWeights();
     applyInferenceCheckpoint();
     if(!$('inference-weight').value) $('inference-weight-path').open=true;
   };
@@ -4520,7 +4523,7 @@
           if(!known||known.checkpoint_sha256!==target.checkpoint_sha256){
             $('inference-checkpoint').value='';$('inference-version').value='';renderInferenceWeights();applyInferenceCheckpoint();
             const message='指定 Checkpoint 不在所选设备的已登记权重目录中，或 SHA256 不匹配。请刷新权重目录后重新选择。';
-            unifiedStatus={phase:'failed',message};updateLaunchWizard();throw Error(message);
+            lineageCheckpointError=message;unifiedStatus={phase:'failed',message};updateLaunchWizard();throw Error(message);
           }
           nativeCheckpointIdentity={checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,
             tasks:known.tasks,language_mode:known.language_mode||target.language_mode||'task_description',run:target.run};
