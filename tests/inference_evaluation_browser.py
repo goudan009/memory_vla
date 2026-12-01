@@ -92,7 +92,11 @@ def main():
                 if(u.pathname==='/api/inference/options')return new Response(JSON.stringify({host:'policy.test',gpus:[{index:0,used_mb:0,total_mb:81920}],
                   checkpoints:[{path:fixturePolicy.checkpoint,label:fixturePolicy.label,version:'V_0_0',method:'self_trained',tasks:[40],model_role:'self_trained'}],
                   sources:['/fixture/source'],source_dir:'/fixture/source',python_path:'/fixture/python'}));
-                if(u.pathname==='/api/launch/jobs')return new Response(JSON.stringify({jobs:[]}));
+                if(u.pathname==='/api/launch/jobs')return new Response(JSON.stringify({jobs:
+                  window.benchmarkWorkbench?.current()==='b1k2026'&&window.fixtureResumeRecord?[fixtureResumeRecord._raw]:[]}));
+                // This fixture exercises full-task service selection. Stage
+                // selection has its own browser suite; do not fetch live data.
+                if(u.pathname==='/api/b1k2026/stages/options')return new Response(JSON.stringify({available:false}));
                 if(u.pathname==='/api/benchmarks/jobs')return new Response(JSON.stringify({jobs:[]}));
                 if(u.pathname==='/api/benchmarks/options')return new Response(JSON.stringify({gpus:[{index:0,free_mb:40000,total_mb:48000,used_mb:8000}],
                   catalog:[{id:'libero_eval',available:true}],suites:[{id:'libero_spatial',title:'Spatial',tasks:[{id:0,name:'pick bowl'}]}],
@@ -118,6 +122,7 @@ def main():
               prepareSecondPolicy().finally(()=>window.preparingSecond=false);
             """)
             browser.wait('return !window.preparingSecond')
+            browser.wait("try { evaluationStages?.request(); return true; } catch(e) { return false; }")
             browser.js("""
               const request=collectInferenceRequest();
               if(request.checkpoint!==fixturePolicy.checkpoint||request.task!==fixturePolicy.task_name||request.language_mode!=='task_description'||request.gpu_index!==0||request.port!==8034)throw Error('Second service was not prefilled with the same identity');
@@ -148,6 +153,7 @@ def main():
               useInferenceService(fixturePolicy.host,fixturePolicy.port);
               const record=window.workbenchBenchmarks.get('b1k2026').results.normalize({id:'fixture-eval',folder:'fixture-eval',kind:'b1k2026_websocket',state:'complete',
                 environment_count:2,task_id:fixturePolicy.task_name,checkpoint_sha256:fixturePolicy.checkpoint_sha256,language:fixturePolicy.language,management:{append:true}});
+              window.fixtureResumeRecord=record;
               runs=[record];renderLaunchTemplates();$('launch-kind').value='resume';$('launch-resume-run').value=record._folder;updateLaunchForm();
               $('launch-second-service').value='policy.test:8035';
               const resume=collectLaunchRequest();
@@ -156,17 +162,35 @@ def main():
               // A new server shares one model and needs no second-service UI.
               fixturePolicy.serve_spec.session_isolation='connection-v1';
               fixturePolicy.serve_spec.max_envs_per_service=4;
-              allInferenceJobs=[fixturePolicy];inferenceJobs=[fixturePolicy];
+              fixtureServices=[fixturePolicy];
+            """)
+            browser.wait('return !inferenceOverviewBusy')
+            browser.js("""
+              // Update the fixture API as well as the displayed snapshot;
+              // periodic refresh must see the same shared-service capability.
+              window.refreshingSharedFixture=true;
+              Promise.all([refreshAllInference(),refreshInferenceJobs()]).finally(()=>window.refreshingSharedFixture=false);
+            """)
+            browser.wait('return !window.refreshingSharedFixture')
+            browser.js("""
               useInferenceService(fixturePolicy.host,fixturePolicy.port);
               $('launch-mode').value='dual2';$('launch-total-episodes').value='40';updateLaunchForm();
+            """)
+            browser.wait("try { evaluationStages?.request(); return true; } catch(e) { return false; }")
+            browser.js("""
+              const record=window.fixtureResumeRecord;
               if(!$('launch-second-service-field').hidden)throw Error('Shared service still demands another process');
               if($('launch-instance3-field').hidden||$('launch-instance4-field').hidden)throw Error('Four environment controls are missing');
               const four=collectLaunchRequest();
               if(four.policy_endpoints.length!==4||new Set(four.policy_endpoints.map(e=>e.host+':'+e.port)).size!==1||four.environment_gpus.join(',')!=='0,0,1,1'||four.rollouts!==10)throw Error('Four environments do not share one service or total episode budget changed');
               record._raw.environment_count=4;
+              runs=[record];renderLaunchTemplates();
               $('launch-kind').value='resume';$('launch-resume-run').value=record._folder;updateLaunchForm();
               if(collectLaunchRequest().policy_endpoints.length!==4||!$('launch-second-service-field').hidden)throw Error('Four environment resume requires another inference process');
               $('launch-kind').value='new';$('launch-mode').value='single2';updateLaunchForm();
+            """)
+            browser.wait("try { evaluationStages?.request(); return true; } catch(e) { return false; }")
+            browser.js("""
               if(collectLaunchRequest().policy_endpoints.some(e=>e.port!==fixturePolicy.port))throw Error('Two environments failed to share the selected service');
               $('inference-panel').open=true;
             """)
@@ -175,10 +199,10 @@ def main():
                 browser.js("""
                   if(document.documentElement.scrollWidth>innerWidth+1)throw Error('Page overflows at '+innerWidth);
                   const form=$('eval-config').getBoundingClientRect();
-                  if(form.right>innerWidth+1||form.width<200)throw Error('Evaluation form is clipped at '+innerWidth);
+                  if(form.right>innerWidth+1||form.width<200)throw Error('Evaluation form is clipped at '+innerWidth+' '+JSON.stringify({left:form.left,right:form.right,width:form.width,view:launchView,hidden:$('eval-config').hidden,workspace:getComputedStyle(document.querySelector('.launch-workspace')).gridTemplateColumns}));
                   selectLaunchView('overview');
-                  const columns=[...document.querySelector('.launch-live-grid').children],a=columns[0].getBoundingClientRect(),b=columns[1].getBoundingClientRect();
-                  if(innerWidth>780){if(a.x>=b.x||getComputedStyle(columns[1]).borderLeftWidth==='0px')throw Error('Overview lost its left/right separation');}
+                  const columns=[...document.querySelector('.launch-workspace').children],a=columns[0].getBoundingClientRect(),b=columns[1].getBoundingClientRect();
+                  if(innerWidth>760){if(a.right>b.x+1||getComputedStyle(columns[0]).borderRightWidth==='0px')throw Error('Overview lost its left/right separation');}
                   else if(a.bottom>b.top+1)throw Error('Overview does not stack on narrow screens');
                   selectLaunchView('new');
                 """)

@@ -6,6 +6,8 @@
 
 ## 已完成回归
 
+11:11浏览器排错结论：仅更新`tests/inference_evaluation_browser.py`夹具，原阶段索引异步读取须等待；共享服务能力和续跑记录必须同时更新mock API，否则页面正常刷新会用旧夹具覆盖手工赋值。修复这些夹具问题后，真实生产页面通过双服务选择/预览、四环境共享服务及续跑检查，随后**仍失败**于768px布局：`eval-config` left325/right497/width172，workspace为`280px 452px`。截图`outputs/benchmarks/stage18-browser-768-failure.png`已保存并查看；实际表单被固定侧栏和配置预览挤窄，尚未满足原有最小200px验收。仅更新测试使用当前`.launch-workspace`布局，未放宽断言、未修改UI。全套推理表单浏览器回归不能报通过；其余未到达的后续检查仍未验收。此前该套所有写请求均为mock，不影响真实作业。Node selector通过、adapters27/27通过。
+
 11:04初评派发：原`/api/launch/preview`200核对10单元、seeds `[42,42,43,43,44,44,45,45,46,46]`、GPU1和原checkpoint/bundle；原start202，真实job `2d6edd39bc03`，启动11:03:40，父PID1616206，输出`Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval005`，日志`/nvme3/tmp/memory_vla/web_launch/2d6edd39bc03.log`。开门/抓袋各5轮，源码b4d8558，backend SHA `0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb`；未修改旧eval004。此时加载中，无初评终态成绩。GPU0仍跑官方失败诊断，关门/开机组待该卡按原锁正常释放。实时其他2025仿真与推理进程、VR全部保留。
 
 摘要修复后广回归：`python3 -m pytest -q tests/test_b1k2026*.py tests/test_workbench_shared_controls.py tests/test_task_stage_api.py --tb=short`，**220 passed、7 skipped、6 subtests passed**，76.29秒，1项torch弃用warning。
