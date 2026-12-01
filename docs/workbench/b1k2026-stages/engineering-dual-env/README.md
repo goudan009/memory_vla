@@ -1,6 +1,6 @@
 # 阶段单卡双环境交接
 
-核心功能已提交e54f45e。用户最新授权4090 GPU0/1完成剩余真实验证、后续推理仅A100，并要求随后评估train007/step006000。原job1fe7757ed01c已完成2个有效单元，真实同卡动作重叠、独立恢复/reset通过；暂停后以同job只续剩余2个，当前仍在运行。全部终态前仍为PARTIAL。现有回归与归档结果见progress.md，交接字段见handoff.json。
+核心功能已提交e54f45e。用户最新授权4090 GPU0/1完成剩余真实验证、后续推理仅A100，并要求随后评估train007/step006000。工程原job1fe7757ed01c已complete，4/4有效、0无效；真实同卡动作重叠、独立恢复/reset、暂停后只补剩余及归档通过。train007的开机阶段10有效回合作业571fe58ece30正在GPU0双环境运行，推理在A100 GPU2；整体10回合验收仍待终态。现有回归与归档结果见progress.md，交接字段见handoff.json。
 
 工作台沿用 `POST /api/launch/preview`、`POST /api/launch/start` 与原 `jobs/pause/artifact` 接口，不新增入口。smoke-request.json是原工程请求，不能直接重提为科研评估；train007-step006000-request.json是后续开机专项10有效回合配置，须选择当时的就绪服务再预览提交。
 

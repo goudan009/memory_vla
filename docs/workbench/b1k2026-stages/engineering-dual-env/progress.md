@@ -1,7 +1,7 @@
 # 工程任务1进度
 
-> 当前动作：15:38用户重新授权GPU0/1真实测试及后续train007/step006000评估。推理只用A100，沿用原工程job及CPU证据。
-> 完成量：真实新GPU单元0；正式训练0步。
+> 当前动作：工程4/4有效单元已完成并归档；train007/step006000开机阶段10回合正在4090 GPU0双环境运行，推理只用A100 GPU2。
+> 完成量：工程真实GPU单元4/4，0无效；train007评估运行中；正式训练0步。
 > Agent Session：当前Codex会话（未提供ID）。
 > 机器：server-4090；main@42c3753。
 > 配置：最新workflow/plan-v004.json覆盖停止安排。原job续剩余4个工程单元，完成后train007开机10有效单元。
@@ -11,8 +11,9 @@
 | 身份、资源与接口核对 | 已完成 | main共享修改保留；登记eng026。旧8068在14:36后被其他会话释放，SSH确认PID/端口消失；经原推理preview恢复同权重服务到空闲A100 GPU2。不停止其他进程 |
 | 阶段双环境与统一协议接入 | CPU通过 | 复用parallel父子执行、GPU锁、共享服务容量；2×5有效单元、seed42–51、同一认证场景；无效attempt保留及去重；stage_summary归档修复 |
 | CPU、native与浏览器回归 | 部分通过 | 广pytest242 passed/7 skipped/15 subtests（68.51s）；后加双环境剩余续跑/显存门禁4项通过。sim Python unittest101项、6 skipped。官方wrapper/真实WS隔离3项通过（预期异常注入）；Node28项通过；阶段浏览器及shared browser通过。完整推理评估浏览器768px旧裁切失败，按任务边界暂缓 |
-| 空闲4090真实双环境冒烟 | 用户叫停 · 0有效/4计划 | 原job1fe7757ed01c，已通过pause202进入paused/returncode130；未产生有效模型单元，不列真实恢复/reset/动作验收PASS。GPU1两worker1820132/1820136曾同时加载，各输出独立；仅证明进程同卡启动，不能代替完整运行验收。原始日志和显存CSV保留 |
-| 验收与统一评估交接 | 核心交付完成 · 真实运行PARTIAL | e54f45e核心提交、378bab8独立工程登记。请求/能力/谱系见handoff.json；无可直达统一评估Agent会话，未声称收到确认。正式10回合作业仍由统一评估Agent验收，后续队列不发布 |
+| 4090真实双环境验证 | PASS · 4有效/4计划 | 用户重新授权后原job1fe7757ed01c完成；GPU1同卡动作重叠785.916秒，独立恢复/reset/seed/动作/录像核验通过；暂停后只补2个剩余单元，完成证据SHA未变；0无效、剩余0。详情及显存CSV见下文 |
+| train007六千步开机评估 | RUNNING · 10计划 | job571fe58ece30，GPU0双环境各5回合，seed42–51；A100 GPU2共享服务2111026:8069；准确权重摘要与原语言锁定 |
+| 验收与统一评估交接 | 核心和工程运行PASS · 10回合待终态 | e54f45e核心提交、378bab8独立工程登记。请求/能力/谱系见handoff.json；无可直达统一评估Agent会话，未声称收到确认。10回合完成前后续队列不发布 |
 
 14:36 HTTP-only安全重载：原main PID1693074→1811784，KillMode=process；重载前确认2026所有训练终态，其他GPU进程保持。共享服务旧PID3433784/start1442557038已由其他会话释放，不将历史ready当作当前可用。14:40原工作台training sync成功，仅部署源码，不启动训练；新推理preview200核对train005/step006000、原任务prompt、temporal_ensemble/RTC off、connection-v1/max4及GPU2。
 
@@ -31,3 +32,7 @@
 16:15 两环境首单元均有效、0/2开门成功（858步stage_timeout）；每环境`model_action=step=858`且全部动作向量完全相同、reset各1次、open真值始终false。真实恢复耗时env01=391.607s/env02=392.354s，实际动作段分别789.430s/789.012s，二者重叠785.916s。两视频均H264 672×448、858帧/28.6秒，原artifact接口Range返回206 video/mp4。工作台pause后状态paused/130，2有效/2剩余；第二单元中断trace只有start/refresh/restored/stop、0实际控制步，没有记入终态分母。恢复调用自身为同步物理操作，pause等其返回后退出，未声称中步严格恢复。再经原preview/start，仍job1fe7757ed01c/原eval007，父PID1960751/start346135758，仅补原计划剩余2个有效单元。
 
 暂停前后已完成证据SHA不变：env01录像44dc9f3307b1293dd90d22fca82e3486e836953080c0064318477d98a771f23f、trace7519e3c2ed4339968446f606cdd81dc16702dc1c8392b4af91255f9e135dc285；env02录像7bd4e931b82f2f3c0905adf0d249e85162d08f9e7695240c524cdb74a7624dd8、tracec94d8ad328cb3b01b80ff9e703a8e64c974b7840ac4799e103d3f86f8c31cc88。后续还须核对恢复没有重新执行这些单元。16:02后采样续写独立runtime-gpu-*-continued.csv，原CSV保留。
+
+16:41 工程原job终态complete/0，stage_summary=4有效/4计划、0成功、0无效、0未到达、剩余0。seed42/44与43/45四条记录各858步，模型预测/实际动作逐条一致、reset各1次、恢复roundtrip/stability均true。暂停后首轮录像与trace四个SHA仍与封存值完全一致，首轮未重跑；中断attempt独立留在env*/interrupted。工程2×2全程用户重新授权后约58分（含启动、刻意暂停和恢复）；从首个unit_start到最后unit_stop 3235.250s，按该口径4.451有效回合/小时（含暂停，不作为持续吞吐）。原归档refresh-run成功errors={}，train005报告确切job行显示4有效、0成功、Q不适用且工程不入科研分母。录像首末帧已抽看；接口206/ffprobe帧数与858控制步相符。额外只读浏览器播放检查在Marionette握手阶段卡住，已结束本次自建浏览器，不报告通过；之前阶段/共享浏览器回归沿用旧证据。
+
+16:42 train007开机10有效回合已start202，job571fe58ece30、父PID1998949/start346288652，输出train007/step006000/eval/task040/eval001；GPU0双环境、seed42–51奇偶分配、每环境5。A100 GPU2服务PID2111026/start1445274582/8069已ready，摘要81c32471c0d8ac90148dddea01672c8e802ec44f51603ea063142240e38830aa。工程train005服务904962/8068在无活动依赖后经原stop202释放，其他服务不动。train007-GPU采样独立train007-gpu-*.csv，当前0有效/10计划，正式10回合调度验收仍RUNNING；后续队列不发布。

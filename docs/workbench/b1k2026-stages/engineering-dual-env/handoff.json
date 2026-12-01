@@ -25,6 +25,25 @@
   "engineering2_contract": "不改stage_bundle认证快照/物理判据，不消费未认证阶段。双方共用既有catalog/selection/summary接口；本任务未编辑认证器及工程2报告。",
   "first_formal_ten_episode_acceptance": "PENDING_UNIFIED_EVALUATION_AGENT",
   "release_followup_queue": false,
-  "runtime_result": {"state":"running","valid_units":2,"remaining_units":2,"reason":"两个环境各完成1有效单元；真实独立恢复/reset、同GPU动作重叠785.916秒；暂停后同job只续剩余2单元。原证据SHA不变，最终终态仍待核对。"},
+  "runtime_result": {
+    "state": "complete", "acceptance": "PASS", "valid_units": 4,
+    "success_units": 0, "remaining_units": 0, "invalid_attempts": 0,
+    "reason": "两个环境各完成2有效单元；真实独立恢复/reset、同GPU动作重叠785.916秒；暂停后同job只续剩余2单元。已完成证据SHA不变，归档显示4有效，工程不入科研分母。",
+    "simulation_gpu": 1,
+    "simulation_gpu_uuid": "GPU-5c0dd939-b099-8f50-60a4-48f1bab85bb0",
+    "inference_identity": {"host":"172.28.62.17","gpu_index":2,"pid":904962,"start_ticks":1445039085,"port":8068,"state":"stopped_after_completion","session_isolation":"connection-v1","max_envs_per_service":4},
+    "gpu_peak_mib": 40955,
+    "gpu_peak_scope": "GPU1整卡峰值，包含原有外部进程，不全归属于本作业",
+    "own_process_peak_mib": {"1900854":13741,"1900986":13722,"1961406":13391,"1961497":13684},
+    "first_unit_start_to_last_unit_stop_s": 3235.249547,
+    "valid_units_per_hour": 4.45097,
+    "timing_scope": "包含刻意暂停、同步恢复等待与重启；不是持续吞吐基准",
+    "telemetry": ["runtime-gpu-device.csv","runtime-gpu-processes.csv","runtime-gpu-device-continued.csv","runtime-gpu-processes-continued.csv"],
+    "training_report": "reports/training/runs/a100/b1k2026__v0__v00__train005/baseline/training_report.md",
+    "video_directory": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval007/env01/videos",
+    "video_verification": "四条录像存在；首轮两条ffprobe及首末帧已核对，artifact Range206；额外真实浏览器播放检查握手卡住，未报PASS",
+    "invalid_retry_dedup_scope": "复用已通过CPU回归；本轮真实运行未产生无效回合，未注入额外GPU故障"
+  },
+  "train007_evaluation": {"state":"running","job_id":"571fe58ece30","output":"Output/B1k2026/v0/v00/train007/step006000/eval/task040/eval001","request":"docs/workbench/b1k2026-stages/engineering-dual-env/train007-step006000-request.json","planned_valid_units":10,"simulation_gpu":0,"inference_host":"172.28.62.17","inference_gpu":2,"inference_port":8069},
   "delivery": "共享main交接文件。当前团队工具只可见/root，无统一评估Agent可直达会话；未声称发送或收到确认。"
 }
