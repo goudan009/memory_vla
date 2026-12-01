@@ -2,6 +2,15 @@
   "schema": "b1k2026-engineering-registry-v1",
   "records": [
     {
+      "eng_id": "eng026",
+      "kind": "stage_dual_environment",
+      "purpose": "验证阶段同卡双环境与有效回合归档",
+      "tested_version": "V0.0",
+      "status": "running",
+      "device": "local",
+      "report": "docs/workbench/b1k2026-stages/engineering-dual-env/progress.md"
+    },
+    {
       "eng_id": "eng001",
       "legacy_run_id": "b1k2026__v0__v00__train005__preflight001",
       "kind": "training_performance",
