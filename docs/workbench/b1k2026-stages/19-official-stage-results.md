@@ -231,3 +231,17 @@
 发现阶段备注GET/POST返回400：前端已用`native:<unit_id>`稳定标识阶段单元，公共`workbench/artifacts/episodes.py`却只枚举完整任务`native_metrics`，导致已结束阶段无可匹配目标。先用临时HTTP回归复现400，再复用管理器已经验证的`stage_records`，映射unit_id、video_ref和source_episode_id；不读取未结束单元、不修改成绩或UI。回归覆盖备注保存、终态记录排序变化后身份与录像仍一致。此修复尚待8765安全重载及真实旧作业备注验证。
 
 本轮实际回归：广回归`tests/test_b1k2026*.py`、shared_controls及task_stage_api共218 passed、7 skipped、6 subtests passed（72.37秒，一项torch弃用warning）；新增备注后shared_controls与episode_notes共22 passed（3.44秒）。复用当前真实worker1551148的PYTHONPATH/LD_LIBRARY_PATH运行sim Python阶段unittest，88项全部通过（0.249秒）；没有安装或更换依赖。Node阶段选择器通过、adapters 27/27通过。
+
+### v012首单元及工作台实测（10:19，仍在验收中）
+
+修复后开门单元`ep8180-f780-f1209-r001-a02`：有效0/1、858步`stage_timeout`；858次模型预测与858次实际23维动作逐值一致，所有858步物理`open=false`，未出现抓持/开机。这是模型操作失败，恢复roundtrip/stability均通过；初态机器人位置`[6.1457648277,0.4347558618,0.0053278357]`，四元数`[0.0000872565,-0.0000654791,-0.7064079642,0.7078048587]`，完整28关节及物体状态在trace中。不能用FUR或任务进度替代此阶段物理判据。
+
+原生恢复后确实执行3次纯render，但RGB摘要为空：`get_obs`返回嵌套观测，而摘要函数只匹配平铺键。此项是证据采集缺口，不能称三相机摘要核验通过。已人工查看新MP4第0/428/857帧及官方780边界head PNG；首帧为恢复后的微波炉视角，末帧门仍关闭。当前不改变该冻结作业的执行源码；剩余单元恢复验收后再修正嵌套摘要，后续初评记录实际摘要。
+
+暂停前封存摘要：terminal record（排序紧凑JSON）`0093035c49fbc4d57895ca4ed16bea4294f4466b56f5af4f783d86b1246b0330`；MP4（1730035 bytes）`f71882b13d2df6bfcf961dfcd20105668a2a7ae7a5cd94af2e336ecb23681378`；trace（2900155 bytes）`2c9251f05934234e64932d2b96c24aa3b15ce03d707bf85341933b94098b81f7`。pause返回202，抓袋单元正在原生恢复中，需等待安全退出后才能resume；未执行完的单元不计有效成绩。
+
+仅重载8765 HTTP服务，MainPID1354482→1566672、ActiveState=active。重载前用原`restore_evaluation_jobs`只读确认恢复识别，重载后37f2a230b455/PID1550661/start343880149和77823d6fe972/PID1502359/start343446350身份、输出不变，未停模型服务或仿真worker。实际旧作业备注GET200，原备注为空后添加工程排除说明；原始分数/日志/录像不改。提交a01dc37。
+
+真实Firefox在8765选择eval004已结束第1单元，核对checkpoint SHA、8068、858步和MP4关联；H264/672×448/30fps/858帧/28.6秒，HTML video readyState4、play成功且currentTime到0.578913秒，零写请求。运行中默认选择实时回合，需要点已结束回合看封存录像；首次只选运行未选回合的检查超时，不是视频生成或播放失败。
+
+共用浏览器`workbench_shared_browser.py`通过（3 Benchmark、5屏宽、所有写请求mock）。`inference_evaluation_browser.py`旧夹具测试未通过：先遇同步收集请求早于阶段索引异步完成；隔离夹具后又确认异步服务刷新覆盖了旧夹具的共享能力字段。未为此修改生产UI或服务能力，也未保留尝试性夹具修改；其失败不能写成通过。实际eval004选择/关联/播放另有上述真实浏览器证据。

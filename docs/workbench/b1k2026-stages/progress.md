@@ -6,6 +6,8 @@
 
 ## 18 官方快照认证与诊断（执行中）
 
+10:19：修复后开门冒烟有效0/1、858步stage_timeout；858次模型预测与实际动作一致，open始终false，恢复门禁通过。eval004首记录/视频/trace SHA已封存，pause202后等待抓袋恢复安全退出，再原入口补完3单元。三次render已执行，但RGB摘要因嵌套观测未展开而为空，不能宣称摘要通过；当前源码绑定不变，待lifecycle完成后修正证据采集。真实Firefox验证eval004 checkpoint/8068/858步/视频关联，readyState4、672×448/28.6秒、实际播放0.579秒、零POST。8765仅HTTP安全重载至PID1566672，两评估PID/start/output不变；阶段备注线上200，两条弃用尝试已标明工程排除且旧成绩保留。共用浏览器通过；独立推理表单旧夹具仍有异步时序失败，未改生产UI，详见19报告。
+
 10:12接续：8765及8068服务在线，GPU0原评估77823d6fe972保留（6个原生回合），GPU1新冒烟37f2a230b455首个恢复尚未完成。CPU侧定位阶段备注400为公共解析器未接终态stage_records，已补最小映射和真实临时HTTP失败/修复回归；不改UI与冻结执行源码。广回归218通过/7跳过/6subtests，阶段native unittest88通过，共用备注回归22通过，Node selector及adapters27通过。备注修复待安全重载后线上验证。
 
 10:00更新（v012）：抽查抓袋MP4首帧仍是env.reset后的旧视角，第2帧才变为1377起点；对照官方1377 head PNG及VisionSensor.get_data/Environment.get_obs/Simulator.restore确认，physics-only恢复未刷新相机annotator。先加回归得到camera0!=1失败，再仅在IsaacStageBackend加官方评估器使用的3次纯render，读取新观测后才reset/infer；不增加物理步或控制步、不改冻结物理源码。新增前后RGB SHA实测证据。源码917a576，阶段+snapshot回归82通过/7跳过/6subtests；相机/动作backend4项通过。
