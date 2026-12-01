@@ -1,0 +1,18 @@
+{
+  "goal": "工程任务1：四个已认证阶段复用单卡双环境调度，每配置10有效单元并接入统一归档",
+  "created_at": "2026-12-01",
+  "author": "Codex engineering task 1",
+  "reason": "用户明确授权工程接入及真实双环境冒烟；不启动正式训练或旧24段重评",
+  "engineering_id": "eng026",
+  "baseline": "42c3753",
+  "identity": {"benchmark": "b1k2026", "version": "V_0_0", "checkpoint_id": "b1k2026__v0__v00__train005__step006000", "checkpoint_sha256": "7840580fb240f8a5b041b4e5c0d9b4f465c0222dfc7cc382579078225983342b", "bundle_job": "20261201-020825-0ea0060c"},
+  "budget": {"formal_training_steps": 0, "default_valid_units_per_configuration": 10, "environments_per_gpu": 2, "rounds_per_environment": 5, "smoke_valid_units_per_environment": 1, "engineering_smoke_in_research_denominator": false, "scheduling_hours": "2-4"},
+  "mainline": ["inventory", "integration", "regression", "smoke", "handoff"],
+  "nodes": [
+    {"id": "inventory", "title": "身份、资源与接口核对", "after": [], "parallel": [], "acceptance": "核对四阶段认证、checkpoint和共享服务、逐GPU实际占用；保留其他Agent改动及进程"},
+    {"id": "integration", "title": "阶段双环境与统一协议接入", "after": ["inventory"], "parallel": [], "acceptance": "复用父作业、容量和GPU锁；独立恢复/reset/seed/视频/动作/游标；10有效单元、无效重试去重；阶段有效计数进入既有归档且不伪装官方Q"},
+    {"id": "regression", "title": "CPU、native与浏览器回归", "after": ["integration"], "parallel": [], "acceptance": "覆盖单卡双环境10单元、剩余续跑、有效无效重试、完整任务接口每环境5语义和既有Benchmark隔离"},
+    {"id": "smoke", "title": "空闲4090真实双环境冒烟", "after": ["regression"], "parallel": [], "acceptance": "原preview/start和锁；同GPU双环境重叠各至少1有效单元；真实物理、reset、录像动作、seed、服务身份、显存、耗时与归档证据"},
+    {"id": "handoff", "title": "验收与统一评估交接", "after": ["smoke"], "parallel": [], "acceptance": "明确PASS/PARTIAL/BLOCKED；启动示例及门禁；不足以证明正式10回合调度时交接首个10回合作业验收并锁住后续队列；main锁内提交"}
+  ]
+}
