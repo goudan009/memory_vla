@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T04:14:14+08:00",
+  "observed_at": "2026-12-03T04:24:04+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0414.json",
+    "evidence": "reports/training/night-20261203/patrol-0424.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,9 +29,10 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T04:19:14+08:00",
+    "next_check_at": "2026-12-03T04:29:04+08:00",
     "inference_state": [
       {
+        "id": null,
         "state": "stopped",
         "pid": 2661336,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
@@ -40,6 +41,7 @@
         "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
       },
       {
+        "id": null,
         "state": "ready",
         "pid": 2620795,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
@@ -231,6 +233,7 @@
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
       "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+      "stage_summary": null,
       "environment_count": 2
     }
   ],
@@ -241,7 +244,7 @@
         "id": "b1k2026__v0__v00__train008",
         "run": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 8241,
+        "step": 8405,
         "pid": 2887761,
         "worker_alive": true,
         "gpus": [
@@ -249,8 +252,7 @@
         ],
         "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
-        "max_steps": 12000,
-        "gpu_index": null
+        "max_steps": 12000
       },
       "batch": {
         "world_size": 1,
@@ -335,16 +337,16 @@
         "formal_training_number"
       ],
       "last_metrics": {
-        "step": 8241,
+        "step": 8405,
         "rank": 0,
-        "elapsed_seconds": 27930.729079961777,
+        "elapsed_seconds": 28484.666527032852,
         "lr_used": 0.00001,
         "lr": 0.00001,
-        "samples": 527424,
-        "step_seconds": 2.471554756164551,
-        "data_wait_seconds": 0.184481643140316,
+        "samples": 537920,
+        "step_seconds": 2.5527944564819336,
+        "data_wait_seconds": 0.2564294636249542,
         "batches": 8,
-        "samples_per_second": 25.894631644462347,
+        "samples_per_second": 25.070565253498675,
         "cuda_peak_bytes": 36921530368,
         "cuda_allocated_bytes": 25559610880,
         "cuda_reserved_bytes": 37469814784,
@@ -353,23 +355,23 @@
         "effective_anchors": 68665,
         "dataset_cursor": {
           "epoch": 0,
-          "shard": 522,
-          "offset": 346,
-          "samples": 527424
+          "shard": 532,
+          "offset": 749,
+          "samples": 537920
         },
-        "global_gradient_norm": 0.2580453157424927,
-        "compute_seconds": 2.2870731130242348,
-        "sampling_equivalent_epoch": 7.681118473749363,
+        "global_gradient_norm": 0.3076418936252594,
+        "compute_seconds": 2.2963649928569794,
+        "sampling_equivalent_epoch": 7.833976552828952,
         "gradient_clipped": false,
-        "gradient_clipping_ratio": 0.02827326780730494,
+        "gradient_clipping_ratio": 0.027721594289113624,
         "flow_loss": {
-          "total": 0.015322625637054443,
-          "base": 0.0426841676235199,
-          "torso": 0.014305004850029945,
-          "left_arm": 0.005217647978237697,
-          "left_gripper": 0.005560616031289101,
-          "right_arm": 0.01469263540846961,
-          "right_gripper": 0.02221527323126793
+          "total": 0.012816309928894043,
+          "base": 0.0557472954193751,
+          "torso": 0.010333539918065071,
+          "left_arm": 0.003130153353725161,
+          "left_gripper": 0.0026659518480300903,
+          "right_arm": 0.0073218947010380885,
+          "right_gripper": 0.010368778370320797
         },
         "loss": null
       },
