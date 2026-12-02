@@ -6,20 +6,20 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T06:22:55.448342+08:00",
+  "observed_at": "2026-12-03T06:26:39.693133+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0622.json",
+    "evidence": "reports/training/night-20261203/patrol-0626.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
     "train008_first50": {
       "count": 50,
-      "lr_used_unique": [
-        0.00001
-      ],
       "step_range": [
         6001,
         6050
+      ],
+      "lr_used_unique": [
+        0.00001
       ],
       "accepted": true
     },
@@ -29,23 +29,23 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T06:27:55.448342+08:00",
+    "next_check_at": "2026-12-03T06:31:39.693133+08:00",
     "inference_state": [
       {
         "state": "stopped",
         "pid": 2661336,
-        "gpu_index": 3,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
         "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-        "port": 8033
+        "port": 8033,
+        "gpu_index": 3
       },
       {
         "state": "ready",
         "pid": 2620795,
-        "gpu_index": 3,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
         "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
-        "port": 8034
+        "port": 8034,
+        "gpu_index": 3
       }
     ],
     "train008_checkpoint": {
@@ -257,7 +257,8 @@
         2
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint",
+      "gpu_index": null
     },
     {
       "id": "b1k2026__v0__v00__train007",
@@ -272,13 +273,14 @@
         2
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint",
+      "gpu_index": null
     },
     {
       "id": "b1k2026__v0__v00__train008",
       "run": "b1k2026__v0__v00__train008",
       "state": "running",
-      "step": 10538,
+      "step": 10603,
       "max_steps": 12000,
       "pid": 2887761,
       "worker_alive": true,
@@ -286,7 +288,8 @@
         0
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
+      "gpu_index": null
     },
     {
       "id": "b1k2026__v0__v00__train009__append001",
@@ -301,7 +304,8 @@
         1
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint",
+      "gpu_index": null
     },
     {
       "id": "b1k2026__v0__v00__train009",
@@ -316,7 +320,8 @@
         1
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+      "gpu_index": null
     }
   ],
   "coordinator": {
