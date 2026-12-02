@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T03:56:11+08:00",
+  "observed_at": "2026-12-03T04:00:30+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0356.json",
+    "evidence": "reports/training/night-20261203/patrol-0400.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,14 +29,15 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T04:01:11+08:00",
+    "next_check_at": "2026-12-03T04:05:30+08:00",
     "inference_state": [
       {
         "port": 8033,
         "pid": 2661336,
         "state": "stopped",
         "gpu_index": 3,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+        "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
       },
       {
         "port": 8034,
@@ -44,7 +45,7 @@
         "state": "ready",
         "gpu_index": 3,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
-        "action": "preserved; outside this patrol node"
+        "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a"
       }
     ]
   },
@@ -55,11 +56,7 @@
       "pid": 3762784,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-      "stage_protocol": "diagnostic-stage-v1",
-      "environment_count": 2,
-      "research_denominator_eligible": true,
-      "engineering_smoke": false,
-      "stage_counts": {
+      "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
           {
@@ -91,19 +88,7 @@
         "remaining_units": 0,
         "invalid_attempts": 0
       },
-      "videos": 10,
-      "recorded_video_refs": [
-        "env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4",
-        "env01/videos/env01-ep8180-f3033-f3300-r002-a01.mp4",
-        "env01/videos/env01-ep8180-f3033-f3300-r003-a01.mp4",
-        "env01/videos/env01-ep8180-f3033-f3300-r004-a01.mp4",
-        "env01/videos/env01-ep8180-f3033-f3300-r005-a01.mp4",
-        "env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4",
-        "env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4",
-        "env02/videos/env02-ep8180-f3033-f3300-r003-a01.mp4",
-        "env02/videos/env02-ep8180-f3033-f3300-r004-a01.mp4",
-        "env02/videos/env02-ep8180-f3033-f3300-r005-a01.mp4"
-      ]
+      "environment_count": 2
     },
     {
       "id": "7e25517e0311",
@@ -111,11 +96,7 @@
       "pid": 3709688,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-      "stage_protocol": "diagnostic-stage-v1",
-      "environment_count": 2,
-      "research_denominator_eligible": true,
-      "engineering_smoke": false,
-      "stage_counts": {
+      "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
           {
@@ -147,19 +128,7 @@
         "remaining_units": 0,
         "invalid_attempts": 0
       },
-      "videos": 10,
-      "recorded_video_refs": [
-        "env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
-        "env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
-        "env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4",
-        "env01/videos/env01-ep8180-f2640-f2880-r004-a01.mp4",
-        "env01/videos/env01-ep8180-f2640-f2880-r005-a01.mp4",
-        "env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
-        "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
-        "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
-        "env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4",
-        "env02/videos/env02-ep8180-f2640-f2880-r005-a01.mp4"
-      ]
+      "environment_count": 2
     },
     {
       "id": "ce825e6e0099",
@@ -167,11 +136,7 @@
       "pid": 3709502,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-      "stage_protocol": "diagnostic-stage-v1",
-      "environment_count": 2,
-      "research_denominator_eligible": true,
-      "engineering_smoke": false,
-      "stage_counts": {
+      "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
           {
@@ -203,19 +168,7 @@
         "remaining_units": 0,
         "invalid_attempts": 0
       },
-      "videos": 10,
-      "recorded_video_refs": [
-        "env01/videos/env01-ep8180-f780-f1209-r001-a01.mp4",
-        "env01/videos/env01-ep8180-f780-f1209-r002-a01.mp4",
-        "env01/videos/env01-ep8180-f780-f1209-r003-a01.mp4",
-        "env01/videos/env01-ep8180-f780-f1209-r004-a01.mp4",
-        "env01/videos/env01-ep8180-f780-f1209-r005-a01.mp4",
-        "env02/videos/env02-ep8180-f780-f1209-r001-a01.mp4",
-        "env02/videos/env02-ep8180-f780-f1209-r002-a01.mp4",
-        "env02/videos/env02-ep8180-f780-f1209-r003-a01.mp4",
-        "env02/videos/env02-ep8180-f780-f1209-r004-a01.mp4",
-        "env02/videos/env02-ep8180-f780-f1209-r005-a01.mp4"
-      ]
+      "environment_count": 2
     },
     {
       "id": "b0ded3c75cd8",
@@ -223,11 +176,7 @@
       "pid": 3566491,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-      "stage_protocol": "diagnostic-stage-v1",
-      "environment_count": 2,
-      "research_denominator_eligible": true,
-      "engineering_smoke": false,
-      "stage_counts": {
+      "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
           {
@@ -259,19 +208,15 @@
         "remaining_units": 0,
         "invalid_attempts": 0
       },
-      "videos": 10,
-      "recorded_video_refs": [
-        "env01/videos/env01-ep8180-f1377-f1840-r001-a01.mp4",
-        "env01/videos/env01-ep8180-f1377-f1840-r002-a01.mp4",
-        "env01/videos/env01-ep8180-f1377-f1840-r003-a01.mp4",
-        "env01/videos/env01-ep8180-f1377-f1840-r004-a01.mp4",
-        "env01/videos/env01-ep8180-f1377-f1840-r005-a01.mp4",
-        "env02/videos/env02-ep8180-f1377-f1840-r001-a01.mp4",
-        "env02/videos/env02-ep8180-f1377-f1840-r002-a01.mp4",
-        "env02/videos/env02-ep8180-f1377-f1840-r003-a01.mp4",
-        "env02/videos/env02-ep8180-f1377-f1840-r004-a01.mp4",
-        "env02/videos/env02-ep8180-f1377-f1840-r005-a01.mp4"
-      ]
+      "environment_count": 2
+    },
+    {
+      "id": "f16ea76cebe4",
+      "state": "complete",
+      "pid": 3541398,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+      "environment_count": 2
     }
   ],
   "training": [
@@ -280,15 +225,14 @@
       "job": {
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 7925,
+        "step": 8000,
         "pid": 2887761,
         "worker_alive": true,
         "gpus": [
           0
         ],
         "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-        "max_steps": 12000,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
+        "max_steps": 12000
       },
       "batch": {
         "world_size": 1,
@@ -373,16 +317,16 @@
         "formal_training_number"
       ],
       "last_metrics": {
-        "step": 7925,
+        "step": 8000,
         "rank": 0,
-        "elapsed_seconds": 26864.93179655075,
+        "elapsed_seconds": 27121.765753746033,
         "lr_used": 0.00001,
         "lr": 0.00001,
-        "samples": 507200,
-        "step_seconds": 2.491642951965332,
-        "data_wait_seconds": 0.2250497154891491,
+        "samples": 512000,
+        "step_seconds": 2.4828364849090576,
+        "data_wait_seconds": 0.22705621086061,
         "batches": 8,
-        "samples_per_second": 25.68586319701976,
+        "samples_per_second": 25.776969361050863,
         "cuda_peak_bytes": 36921530368,
         "cuda_allocated_bytes": 25559610880,
         "cuda_reserved_bytes": 37469814784,
@@ -391,25 +335,25 @@
         "effective_anchors": 68665,
         "dataset_cursor": {
           "epoch": 0,
-          "shard": 502,
-          "offset": 337,
-          "samples": 507200
+          "shard": 507,
+          "offset": 67,
+          "samples": 512000
         },
-        "global_gradient_norm": 0.2518402338027954,
-        "compute_seconds": 2.266593236476183,
-        "sampling_equivalent_epoch": 7.3865870530838125,
+        "global_gradient_norm": 0.28062474727630615,
+        "compute_seconds": 2.2557802740484476,
+        "sampling_equivalent_epoch": 7.4564916624189905,
         "gradient_clipped": false,
-        "gradient_clipping_ratio": 0.0294006309148265,
+        "gradient_clipping_ratio": 0.029125,
         "flow_loss": {
-          "total": 0.012301302474478016,
-          "base": 0.035544042785962425,
-          "torso": 0.017191153019666672,
-          "left_arm": 0.0029276968645198004,
-          "left_gripper": 0.002534981817007065,
-          "right_arm": 0.006871647068432399,
-          "right_gripper": 0.036402828991413116
+          "total": 0.01696886446165002,
+          "base": 0.06793175141016643,
+          "torso": 0.011364787817001343,
+          "left_arm": 0.004677581467798778,
+          "left_gripper": 0.004241803660988808,
+          "right_arm": 0.012562142951147897,
+          "right_gripper": 0.016109555959701538
         },
-        "loss": null
+        "loss": 0.0138
       },
       "first50_count": 50,
       "first50_lr_used": [
