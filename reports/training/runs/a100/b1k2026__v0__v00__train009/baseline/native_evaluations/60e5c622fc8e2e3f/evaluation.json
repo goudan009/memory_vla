@@ -1,0 +1,40 @@
+{
+  "schema": "b1k2026-evaluation-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train009",
+  "checkpoint_id": "b1k2026__v0__v00__train009__step010000",
+  "checkpoint_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/checkpoint",
+  "checkpoint_sha256": "35d91f4701a3edc20a399828d492a7af10ae8d4cddcaa7c958961ddf3a054c94",
+  "task_id": 40,
+  "task": "make_microwave_popcorn",
+  "protocol": "b1k2026_websocket",
+  "training_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "evaluation_data": {
+    "benchmark": "b1k2026",
+    "protocol": "public_test",
+    "assets_root": "/nvme3/datasets/b1k2026-assets/data",
+    "task_id": 40,
+    "task": "make_microwave_popcorn",
+    "instance_index": 0,
+    "behavior_source_revision": "a8247a8cc1633fe1ca0cc66aa07243d46c64f155",
+    "asset_versions": {
+      "behavior-1k-assets": "3.9.0",
+      "omnigibson-robot-assets": "3.8.2"
+    },
+    "sha256": "f633d641543d45209b388fb6ae22c010ccf138129084b9c7b84554baa2c49a07"
+  },
+  "instance": 0,
+  "attempt": 1,
+  "seed": 42,
+  "workbench_job_id": "292e45aef146",
+  "state": "paused",
+  "metrics": [],
+  "artifacts": [
+    "env01/videos/make_microwave_popcorn_301_0.mp4",
+    "env02/videos/make_microwave_popcorn_302_0.mp4"
+  ],
+  "resume_history": [],
+  "native_episode_keys": [],
+  "returncode": 130,
+  "completed_at": "2026-12-02 10:53:29"
+}

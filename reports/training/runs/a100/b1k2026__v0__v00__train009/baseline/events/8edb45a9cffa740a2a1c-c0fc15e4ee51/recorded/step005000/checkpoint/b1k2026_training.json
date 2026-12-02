@@ -1,0 +1,66 @@
+{
+  "benchmark": "b1k2026",
+  "version": "V_0_0",
+  "display_version": "V0_0",
+  "method_family": "V0",
+  "run_id": "b1k2026__v0__v00__train009",
+  "test_id": null,
+  "experiment_id": null,
+  "artifact_path": "Output/B1k2026/v0/v00/train009",
+  "optimizer_step": 5000,
+  "tasks": [
+    40
+  ],
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+  "adapter_source_sha256": {
+    "benchmarks/b1k2026/training/worker.py": "e814bf09b1aad0ecf958bc7351f28300b6a2b9d44f13567257877cd97dc94498",
+    "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+    "benchmarks/b1k2026/training/sampling.py": "22b2aab27822d353f08602d94d0e4f799f8a02c340ccc8f3ef1e01d9eb4f3837",
+    "benchmarks/b1k2026/training/global_sampling.py": "0a51febd93636f9eaf7319880ada1710f6dca55514a403f5e96c285721439ed1",
+    "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+    "benchmarks/b1k2026/training/continuation.py": "4dcedebd67373e00de9165e6ddf006e1b23b2368ad857251746711a43b4e60a8",
+    "benchmarks/b1k2026/training/resume.py": "a589b884ef33d60f46afdbf56311e060412f418f6c94be5c6f73d7ddbb2d2708",
+    "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+    "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+    "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+    "benchmarks/b1k2026/capabilities.py": "89fbe2836de9d1dc17f1dd991f69e8d3c23f93de74e50ae2ebb1ab63dd7f79a5",
+    "benchmarks/b1k2026/contracts.py": "c4239bd8fd95dc3f6bb98ad1759a6e89089d4b6ecf6d5616bcc19bfba2e2dc4d",
+    "benchmarks/b1k2026/training/config.py": "3526b03ec133eca0e8dfb62d3cde9b56463ae13f1b9bb053dd2348880c7bddc2",
+    "benchmarks/b1k2026/training/workbench.py": "987d474511d46491875b3d6bb85a488958708cb8b4ef8c7aca95553860bed39a",
+    "benchmarks/b1k2026/training/remote_workbench.py": "1d4265198c5197744f4f7a2f1267bf4add3180093ebc1adf532b1e76dd77f494",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "27d8c575321c4beb49e23c6cff1ea74dd8fac43365a890578acf3c41d734ca66",
+    "benchmarks/b1k2026/artifact_paths.py": "a9649e25f00cb1fe6dfb82c0ea2843163f7a88227f377f1403ec9fa7e90cabad",
+    "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+  },
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "recipe_sha256": "e575fd7b28e88676224b3a91fd697fea0e14eefdb449b7d2be8c802038d6ce7b",
+  "language_mode": "task_description",
+  "task_prompts": {
+    "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+  },
+  "training_state_sha256": {
+    "optimizer.pt": "a2bfdf83dae44aa7dc19dd1c6e02f9386b51b53050945b40ca872e856e965b75",
+    "scheduler.pt": "c2d94e1221aa5717566b659356025bece283dfa2f5bbe499dc038368d2fca671",
+    "trainer_state.json": "88bd6995ce71d48196e069496022ab8dd1fb8d38667190ab91924fb66e85de78",
+    "rng_state_0.pth": "bf023c5a02bbd7eed6c28576d8be691251a3e4522f37021aa229b4f8a434b242",
+    "dataset_state_rank0.json": "30c6fc6fabd373b01de8866e3a9736f385c2283cb5c1555a2a5035807925f2b6",
+    "rng_state_1.pth": "3e6e6e60f023d4affbb70db23f35f5f95d4f323cff7d735151bac5939c870d23",
+    "dataset_state_rank1.json": "0efc5012e78b3d4787425b05fce63a7ce19464e3c2c237e4bdb04018fbcbfe5a"
+  },
+  "checkpoint_sha256": "b3b74b8c5e70bd8fa2e4e6a3bdac8476abbacee4b77b16a3efda4a33d8254f7c",
+  "complete": true,
+  "world_size": 2,
+  "batch": {
+    "world_size": 2,
+    "microbatch": 8,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "rank_update_verified": [
+    0,
+    1
+  ],
+  "parameter_update_verified": true
+}

@@ -1,0 +1,6 @@
+{
+  "state": "complete",
+  "step": 20000,
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+  "pid": 19816
+}

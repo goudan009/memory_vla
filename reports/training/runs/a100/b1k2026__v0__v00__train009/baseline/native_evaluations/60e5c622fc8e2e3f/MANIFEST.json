@@ -1,0 +1,43 @@
+{
+  "checkpoint_id": "b1k2026__v0__v00__train009__step010000",
+  "checkpoint_sha256": "35d91f4701a3edc20a399828d492a7af10ae8d4cddcaa7c958961ddf3a054c94",
+  "files": {
+    "env01/progress/301_0.jsonl": {
+      "bytes": 2951,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/eval/task040/eval001/env01/progress/301_0.jsonl",
+      "sha256": "0c75cdef3f6d0e8f5e47defb5728dcc094b3bff118b994c75fecc7e8f270760e"
+    },
+    "env01/runner.json": {
+      "bytes": 2423,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/eval/task040/eval001/env01/runner.json",
+      "sha256": "2d663769379b74e41c4e063e6b0915590684b96f8d0c0d751a9f421d41f71075"
+    },
+    "env02/progress/302_0.jsonl": {
+      "bytes": 2951,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/eval/task040/eval001/env02/progress/302_0.jsonl",
+      "sha256": "0fafd80c1b01e6612cd7adfac0fb739c8434ca8e9eef0d90368b1ce3ee69888c"
+    },
+    "env02/runner.json": {
+      "bytes": 2422,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/eval/task040/eval001/env02/runner.json",
+      "sha256": "13079a837e9efc2b88d8e2b38efba5388e8930e831eed94aba36bdba2932b8d7"
+    },
+    "evaluation.json": {
+      "bytes": 1413,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/eval/task040/eval001/evaluation.json",
+      "sha256": "0918d8e4b73b59f192dadb19c4505cb88366b06eaa5c36799d1de05d41168cb0"
+    },
+    "job.json": {
+      "bytes": 102999,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/eval/task040/eval001/job.json",
+      "sha256": "d7bada7f2eed3679d042278afa57e6c07f51bd26671828d99b4d1444e3635c4f"
+    },
+    "runner.json": {
+      "bytes": 47960,
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/eval/task040/eval001/runner.json",
+      "sha256": "92a191735aad95dfc2677530037e43814d4f46f65e96a266e40c97509a5da18f"
+    }
+  },
+  "run_id": "b1k2026__v0__v00__train009",
+  "workbench_job_id": "292e45aef146"
+}

@@ -1,0 +1,24 @@
+{
+  "schema": "b1k2026-checkpoint-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train009",
+  "checkpoint_id": "b1k2026__v0__v00__train009__step015000",
+  "optimizer_step": 15000,
+  "tasks": [
+    40
+  ],
+  "checkpoint_sha256": "8ee87d1ad4c0a1f9d5c23a96bf2ac8550a3726010c751397a7acae0df6eb60d5",
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "full_training_state": true,
+  "training_state_sha256": {
+    "optimizer.pt": "00ba0ca7f81d735a817961f029ff7116e49224661ea580369c2425904499aff4",
+    "scheduler.pt": "ee0ce25fd589eb0fbcffab63bcc2e2a86e5fb56630601b06b6bc1e425539b706",
+    "trainer_state.json": "26ada021079df97c3a77e9a6153481da1c5458f2db278fbb541c91978de63b62",
+    "rng_state_0.pth": "3a9ef0ef90367b5341b1fa5dd65c7906d419abb27c2a13d742d76334f99acc93",
+    "dataset_state_rank0.json": "78c28d3fd2083e4b1d1514f2edf1b59a13631dae48fdfc07f92bd1a9df7f6682",
+    "rng_state_1.pth": "d2b720fe7e6b7b3aad5e8bdcaab0cae1532e6abca08bd8726e3839223222d340",
+    "dataset_state_rank1.json": "8317a1f2ce3ea48b2d613f452047a8d0c8ee288e16f5442ffb6a8709cbcefc06"
+  },
+  "workbench_job_id": "b1k2026__v0__v00__train009"
+}
