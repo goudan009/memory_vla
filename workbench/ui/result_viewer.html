@@ -974,9 +974,36 @@
     #page-results .result-inspector-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;gap:8px;background:var(--wb-subtle)}
     #page-results .result-inspector-head h3{margin:0;font-size:13px}
     #page-results .result-inspector-head button{font-size:12px;padding:3px 8px;min-height:26px}
-    #page-results .episode-picker{padding:10px 12px}
-    #page-results #episode-select{width:100%;min-width:0}
-    #page-results .episode-summary{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;font-size:11px}
+    /* Episode selection lives in the results table, not the inspector. */
+    #page-results .episode-summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:6px 12px;font-size:11px;background:transparent;border:0}
+    #page-results .episode-summary .status{font-size:11px}
+    #page-results #pane-media .result-inspector-head{background:transparent;padding:10px 12px 2px;border:0}
+    #page-results #pane-media .result-inspector-head button{border:0;background:transparent;color:var(--muted)}
+    #page-results #pane-media .result-inspector-head button:hover{background:var(--wb-subtle)}
+    #page-results #pane-media .media-grid>.video-panel{border:0;padding:6px 12px 8px}
+    #page-results #pane-media #video-player{display:block;width:100%;margin:0;border-radius:5px;max-height:420px}
+    #page-results #pane-media #video-empty{font-size:12px;padding:10px 0}
+    #page-results #pane-media #preview-panel{border:0;padding:0 12px 10px}
+    #page-results #pane-media .preview-head{margin:0;justify-content:flex-start;gap:6px}
+    #page-results #pane-media .preview-switch{font-size:11px}
+    #page-results #pane-media #preview-status{font-size:11px;margin-top:4px}
+    #page-results #pane-media .result-fold{margin:0 12px;border:0;border-top:1px solid var(--line);padding:0;background:transparent;border-radius:0}
+    #page-results #pane-media .result-fold>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:10px 0;font-size:12px;color:var(--ink);font-weight:600}
+    #page-results #pane-media .result-fold>summary::-webkit-details-marker{display:none}
+    #page-results #pane-media .result-fold>summary::before{content:'›';font-size:15px;color:var(--muted);font-weight:400}
+    #page-results #pane-media .result-fold[open]>summary::before{transform:rotate(90deg)}
+    #page-results #pane-media .result-fold>summary .review-status{margin-left:auto;font-size:10px}
+    #page-results #pane-media .result-fold-body{padding:0 0 10px}
+    #page-results #pane-media .review-fields select{height:32px;padding:5px 7px}
+    #page-results #pane-media .review-manage{font-size:10px}
+    #page-results #pane-media .review-actions{margin-top:8px;gap:6px;flex-wrap:wrap}
+    #page-results #pane-media .review-actions button{min-height:28px;padding:5px 8px;font-size:11px}
+    #page-results #pane-media #episode-note-text{margin-top:0!important;font-size:12px}
+    #page-results .result-unlinked{margin:8px 0;color:var(--muted);font-size:11px}
+    #page-results .result-unlinked>summary{cursor:pointer;padding:5px 0}
+    #page-results .result-unlinked button{display:block;text-align:left;overflow-wrap:anywhere;max-width:100%;margin:4px 0}
+    #page-results .result-unlinked button[aria-pressed=true]{background:var(--soft)}
+
     #page-results .media-grid{display:block}
     #page-results #preview-panel{border-left:0;border-top:1px solid var(--line)}
     #page-results .video-panel,#page-results .review-box{padding:12px;min-width:0}
@@ -1381,28 +1408,29 @@
           <div id="pane-episodes" aria-label="回合记录"><div class="details" id="details"></div></div>
           <div id="pane-media" aria-label="回合详情" hidden>
           <div class="result-inspector-head"><h3 id="result-inspector-title">回合详情</h3><button type="button" id="result-close-inspector">关闭</button></div>
-          <div class="video-panel episode-picker"><label for="episode-select" class="subtle">切换回合</label><select id="episode-select" aria-label="选择回合，联动录像与相机"></select></div>
         <div class="episode-summary" id="episode-summary" aria-live="polite"></div>
         <div class="media-grid">
-        <div class="video-panel"><h2>回合录像</h2><div id="video-empty" class="subtle">选择运行后检查录像文件</div><select id="video-select" aria-label="选择回合录像" hidden></select><video id="video-player" controls preload="metadata" playsinline hidden></video><div id="video-location" class="subtle video-location"></div></div>
-        <div class="video-panel" id="preview-panel"><div class="preview-head"><h2 id="preview-title">实时相机预览</h2><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">开启预览</span></label></div><div id="preview-status" class="subtle" role="status">默认关闭；打开后约每秒更新三路策略相机画面。</div><div id="preview-environments" hidden></div></div>
+        <div class="video-panel"><div id="video-empty" class="subtle">暂无录像</div><video id="video-player" aria-label="回合录像" controls preload="metadata" playsinline hidden></video></div>
+        <div class="video-panel" id="preview-panel" hidden><div class="preview-head"><span id="preview-title" hidden>相机回放</span><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">三路相机</span></label></div><div id="preview-status" class="subtle" role="status" hidden></div><div id="preview-environments" hidden></div></div>
         </div>
-        <div class="review-box" id="episode-note-panel">
-          <div class="review-head"><h2>回合备注</h2><span id="episode-note-identity" class="review-identity"></span></div>
-          <label for="episode-note-text" class="subtle">记录本回合的观察、问题或比较结论，可单独保存。</label>
-          <textarea id="episode-note-text" rows="3" maxlength="2000" placeholder="例如：第 3 次抓取后滑落；与上一权重相比转向更稳定" style="box-sizing:border-box;width:100%;min-width:0;resize:vertical;margin-top:8px"></textarea>
-          <div class="review-actions"><button id="episode-note-save" type="button">保存回合备注</button><button id="episode-note-clear" type="button">清空备注</button><span id="episode-note-message" class="subtle" role="status"></span></div>
-        </div>
-        <div class="review-box" id="review-box">
-          <div class="review-head"><h2>失败原因标注</h2><div class="review-head-meta"><span class="review-identity" id="review-identity">选择已结束回合</span><span class="review-status pending" id="review-status">待标注</span></div></div>
-          <div class="review-fields">
+        <details class="result-fold" id="episode-note-panel" hidden>
+          <summary>回合备注 <span id="episode-note-state" class="subtle"></span></summary>
+          <div class="result-fold-body">
+          <textarea id="episode-note-text" aria-label="回合备注" rows="2" maxlength="2000" placeholder="记录本回合的观察…" style="box-sizing:border-box;width:100%;min-width:0;resize:vertical"></textarea>
+          <div class="review-actions"><button id="episode-note-save" type="button">保存</button><button id="episode-note-clear" type="button">清空</button><span id="episode-note-message" class="subtle" role="status"></span></div>
+          </div>
+        </details>
+        <details class="result-fold" id="review-box" hidden>
+          <summary>人工标注 <span class="review-status pending" id="review-status">待标注</span></summary>
+          <div class="result-fold-body"><div class="review-fields">
             <div class="review-field"><label for="review-stage" class="review-field-label"><span class="review-step-title"><b>1</b>失败阶段</span></label><select id="review-stage"><option value="">选择任务阶段</option></select><details class="review-manage"><summary>管理阶段选项</summary><div class="review-stage-tools"><input id="review-stage-new" maxlength="80" placeholder="新增阶段名称"><select id="review-stage-position" aria-label="插入阶段位置"><option value="">插到末尾</option></select><button type="button" id="review-stage-add">插入</button><button type="button" id="review-stage-edit">修改名称</button><button type="button" id="review-stage-delete">删除所选</button></div></details></div>
             <div class="review-field"><label for="review-cause" class="review-field-label"><span class="review-step-title"><b>2</b>主要根因</span></label><select id="review-cause"><option value="">先选择失败阶段</option></select><details class="review-manage"><summary>管理根因选项</summary><div class="review-stage-tools"><input id="review-cause-new" maxlength="80" placeholder="新增根因名称"><button type="button" id="review-cause-add">添加</button><button type="button" id="review-cause-edit">修改名称</button><button type="button" id="review-cause-delete">删除所选</button></div></details></div>
             <div class="review-field"><label for="review-specific" class="review-field-label"><span class="review-step-title"><b>3</b>根因分类</span></label><select id="review-specific"><option value="">先选择主要根因</option></select><details class="review-manage"><summary>管理根因分类选项</summary><div class="review-stage-tools"><input id="review-specific-new" maxlength="160" placeholder="新增根因分类"><button type="button" id="review-specific-add">添加</button><button type="button" id="review-specific-edit">修改名称</button><button type="button" id="review-specific-delete">删除所选</button></div></details></div>
             <div class="review-field full-row"><label for="review-secondary-specific" class="review-field-label">补充原因 <span class="subtle">可选</span></label><select id="review-secondary-specific"><option value="">不添加补充原因</option></select><details class="review-manage"><summary>管理本阶段补充原因</summary><div class="review-stage-tools"><input id="review-secondary-new" maxlength="160" placeholder="新增本阶段补充原因"><button type="button" id="review-secondary-add">添加</button><button type="button" id="review-secondary-edit">修改名称</button><button type="button" id="review-secondary-delete">删除所选</button></div></details></div>
           </div>
-          <div class="review-actions"><button type="button" id="review-save">保存标注</button><button type="button" id="review-clear">清除标注</button><span class="review-progress" id="review-progress">已选择 0/3 项</span></div><div class="review-message" id="review-message" role="status"></div>
-        </div>
+          <div class="review-actions"><button type="button" id="review-save">保存</button><button type="button" id="review-clear">清除</button><span class="review-progress" id="review-progress">已选择 0/3 项</span></div><div class="review-message" id="review-message" role="status"></div>
+          </div>
+        </details>
         </div>
         </div>
         <details class="result-info" id="pane-info"><summary>评估配置、权重备注与日志</summary>
@@ -1462,7 +1490,7 @@
   const resultMethodOrder = name => ({baseline:0,memory:1,official:2}[name] ?? 3);
   let detailTab = 'episodes', detailRun = null, episodeScrollRun = null;
   let videoRun = null, videoFile = null;
-  let mediaRun = null, mediaChoice = null, previewMedia = null;
+  let mediaRun = null, mediaChoice = null, mediaEpisodeIdentity = null, previewMedia = null, inspectorIdentity = null;
   let replayEnabled = false, replayReady = false, replayTimer = null;
   let previewRun = null, previewEnabled = false, previewTimer = null, previewGeneration = 0;
   const previewClient = `preview_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
@@ -3600,30 +3628,34 @@
         label:`未关联回合 · ${file.replace(/^videos\//,'').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi,s=>s.slice(0,8))}`}))];
   }
   function syncMedia(r) {
-    const options=mediaOptions(r), run=r?._folder??null;
-    if(mediaRun!==run || !options.some(o=>o.key===mediaChoice)) mediaChoice=options[0]?.key??null;
-    mediaRun=run;
+    const options=mediaOptions(r),run=r?._folder??null;
+    if(mediaRun!==run){mediaRun=run;mediaChoice=null;mediaEpisodeIdentity=null;}
+    if(mediaEpisodeIdentity!==null){
+      const exact=options.find(o=>o.episode?._annotation_key===mediaEpisodeIdentity);
+      // Parallel environments may insert records before the selected ordinal.
+      // Never replace an explicitly selected episode with a different recording.
+      mediaChoice=exact?.key??null;
+      return exact;
+    }
+    if(!options.some(o=>o.key===mediaChoice))mediaChoice=options[0]?.key??null;
     return options.find(o=>o.key===mediaChoice);
   }
   function renderEpisodeSelection(r) {
     const stageOptions=resultStageOptions(r),stageSelect=$('result-stage-select');
     $('result-stage-picker').hidden=!stageOptions.length;
     if(resultStage&&!stageOptions.includes(resultStage))resultStage='';
-    stageSelect.innerHTML='<option value="">全部阶段</option>'+stageOptions.map(id=>'<option value="'+esc(id)+'">'+esc(resultStageName(r,id))+'</option>').join('');stageSelect.value=resultStage;stageSelect.onchange=()=>chooseResultStage(stageSelect.value);
-    const choice=syncMedia(r);
-    const select=$('episode-select'), options=mediaOptions(r);
-    select.innerHTML=options.map(o=>`<option value="${esc(o.key)}">${esc(o.label)}</option>`).join('');
-    select.value=mediaChoice??'';select.disabled=!options.length;
-    const completed=r?.completed_episodes??r?.recorded_episodes??0,successes=r?.successful_episodes??0;
-    const episode=choice?.episode,episodes=mediaEpisodes(r),reviewed=episodes.filter(item=>item.human_reviewed).length,needsUpdate=episodes.filter(item=>item.human_review_needs_update).length;
-    $('result-inspector-title').textContent=episode?(resultIsStage(r)?'阶段单元 ':'第 ')+episode.episode_index+(resultIsStage(r)?' 详情':' 回合详情'):'录像详情';
-    if(resultIsStage(r)){$('episode-summary').innerHTML='<span>阶段单元 <strong>'+esc(episode?episodeStageIds(episode).map(id=>resultStageName(r,id)).join(' → '):'—')+'</strong></span><span>本单元结果 <strong>'+esc(episode?episodeOutcome(r,episode):'—')+'</strong></span><span>动作步 <strong>'+esc(episode?.sim_steps??'—')+'</strong></span><span>实际耗时 <strong>'+esc(resultTime(episode?.duration_s))+'</strong></span><span>终止原因 <strong>'+esc(episode?.termination_label||episode?.termination_reason||episode?.reason||'—')+'</strong></span>';select.onchange=()=>{mediaChoice=select.value;render();};return;}
-    $('episode-summary').innerHTML=`<span>实际耗时 <strong>${esc(resultTime(episode?.duration_s))}</strong></span>`+
-      `<span>本集结果 <strong>${episode?esc(episodeOutcome(r,episode)):'—'}</strong></span>`+
-      `<span>Q 分数 <strong>${episode?esc(qnum(episode.q_score)):'—'}</strong></span>`+
-      `<span>任务进度 <strong>${episode&&episode.task_progress!=null?`${num(episode.task_progress)}%`:'—'}</strong></span>`+
-      `<span>动作步 <strong>${episode?Number(episode.sim_steps||episode.episode_length||0).toLocaleString():'—'}</strong></span>`;
-    select.onchange=()=>{mediaChoice=select.value;render();};
+    stageSelect.innerHTML='<option value="">全部阶段</option>'+stageOptions.map(id=>'<option value="'+esc(id)+'">'+esc(resultStageName(r,id))+'</option>').join('');
+    stageSelect.value=resultStage;stageSelect.onchange=()=>chooseResultStage(stageSelect.value);
+    const choice=syncMedia(r),episode=choice?.episode,stage=resultIsStage(r);
+    const identity=JSON.stringify([r?._folder,episode?._annotation_key??choice?.key]);
+    if(inspectorIdentity!==identity){inspectorIdentity=identity;$('review-box').open=false;$('episode-note-panel').open=false;}
+    $('result-inspector-title').textContent=episode?(stage?'阶段单元 ':'回合 ')+episode.episode_index:choice?.file?'未关联录像':'回合详情';
+    const out=episode?episodeOutcome(r,episode):null;
+    const reason=episode?.termination_label||episode?.termination_reason||episode?.reason;
+    const state=out==='成功'?'complete':out==='失败'?'failed':'interrupted';
+    $('episode-summary').hidden=!episode;
+    $('episode-summary').innerHTML=episode?'<span class="status '+state+'">'+esc(out)+'</span>'+(reason&&reason!==out?'<span>'+esc(reason)+'</span>':'')+'<span>'+esc(resultTime(episode.duration_s))+'</span>':'';
+    $('episode-summary').title='实际评估耗时；— 表示未记录';
   }
   function episodeOutcome(r,e){
     if(e?.valid===false)return '无效';
@@ -3632,13 +3664,17 @@
     if(e?.success===false)return '失败';
     return '未判定';
   }
-  function chooseEpisode(index) {
-    const e=mediaEpisodes(selected).find(x=>Number(x.episode_index)===Number(index));if(resultStage&&e&&!episodeStageIds(e).includes(resultStage))resultStage='';mediaChoice=`episode:${index}`;detailRun=selected?._folder??null;detailTab='media';render();if(window.innerWidth<1200)$('pane-media').scrollIntoView({block:'start',behavior:'smooth'});
+  function chooseEpisode(index,scroll=true) {
+    const e=mediaEpisodes(selected).find(x=>Number(x.episode_index)===Number(index));
+    if(!e||!selected)return;
+    if(resultStage&&!episodeStageIds(e).includes(resultStage))resultStage='';
+    mediaRun=selected._folder;mediaEpisodeIdentity=e._annotation_key??null;mediaChoice=`episode:${index}`;detailRun=selected._folder;detailTab='media';render();
+    if(scroll&&window.innerWidth<1200)$('pane-media').scrollIntoView({block:'start',behavior:'smooth'});
   }
   function chooseEpisodeNote(index) {
-    chooseEpisode(index);
-    $('episode-note-panel').scrollIntoView({block:'center',behavior:'smooth'});
-    $('episode-note-text').focus({preventScroll:true});
+    chooseEpisode(index,false);
+    if(!$('review-box').hidden){$('review-box').open=true;$('review-box').scrollIntoView({block:'nearest',behavior:'smooth'});}
+    else if(!$('episode-note-panel').hidden){$('episode-note-panel').open=true;$('episode-note-text').focus({preventScroll:true});}
   }
   const episodeNoteDrafts=new Map(), episodeNoteMessages=new Map(), episodeNoteSaving=new Set();
   function episodeTarget(r,episode){
@@ -3654,16 +3690,16 @@
     episodeNoteTarget=target?{...target,key}:null;
     $('episode-note-panel').hidden=!target;
     if(!target) return;
-    $('episode-note-identity').textContent='第 '+episode.episode_index+' 集 · 实例 '+safe(episode.instance_id)+' · seed '+safe(episode.seed);
     if(changed) $('episode-note-text').value=episodeNoteDrafts.get(key)??episode.notes??'';
     $('episode-note-save').disabled=$('episode-note-clear').disabled=episodeNoteSaving.has(key);
     $('episode-note-message').textContent=episodeNoteMessages.get(key)||'';
+    $('episode-note-state').textContent=episodeNoteDrafts.has(key)?'未保存':episode.notes?'已记录':'';
   }
   $('episode-note-text').oninput=()=>{
     if(!episodeNoteTarget) return;
     episodeNoteDrafts.set(episodeNoteTarget.key,$('episode-note-text').value);
     episodeNoteMessages.set(episodeNoteTarget.key,'未保存');
-    $('episode-note-message').textContent='未保存';
+    $('episode-note-message').textContent='未保存';$('episode-note-state').textContent='未保存';
   };
   async function saveEpisodeNote(clear=false) {
     const target=episodeNoteTarget;
@@ -3830,7 +3866,13 @@
     $("details").innerHTML=`<div class="result-episode-heading"><h2 class="block-title">${stage?'阶段回合记录':'回合记录'} <small>${eps.length} 条 · 已标注 ${reviewed}/${eps.length}${needsUpdate?` · ${needsUpdate} 需更新`:''}</small></h2></div>${failureNotice}<div class="table-wrap episode-table" id="episode-table"><table class="table-small"><thead><tr>${header}</tr></thead><tbody>${rows||"<tr><td colspan='"+(stage?7:8)+"' class='empty'>暂无已结束回合</td></tr>"}</tbody></table></div>${notice?`<p class="notice">${esc(notice)}</p>`:""}`;
     $('episode-table').scrollTop=scroll;$('episode-table').scrollLeft=left;
     $('episode-table').querySelectorAll('tr[data-episode-index]').forEach(tr=>tr.onclick=event=>{if(!event.target.closest('button,a,input,select'))chooseEpisode(Number(tr.dataset.episodeIndex));});
-    if(!resultStage&&mediaOptions(r).some(o=>o.file)){const button=document.createElement('button');button.type='button';button.className='episode-button';button.textContent='查看未关联录像';button.onclick=()=>{const first=mediaOptions(r).find(o=>o.file);if(!first)return;mediaChoice=first.key;mediaRun=r._folder;detailRun=r._folder;detailTab='media';render();};$('details').querySelector('.result-episode-heading').append(button);}
+    const orphanVideos=mediaOptions(r).filter(o=>o.file);
+    if(orphanVideos.length){
+      const fold=document.createElement('details');fold.className='result-unlinked';fold.dataset.metricPanel='orphan-videos';
+      const title=document.createElement('summary');title.textContent='未关联录像 ('+orphanVideos.length+')';fold.append(title);
+      for(const option of orphanVideos){const button=document.createElement('button');button.type='button';button.className='episode-button';button.textContent=option.label.replace(/^未关联回合 · /,'');button.title=option.file;button.setAttribute('aria-pressed',String(detailTab==='media'&&mediaChoice===option.key));button.onclick=()=>{mediaEpisodeIdentity=null;mediaChoice=option.key;mediaRun=r._folder;detailRun=r._folder;detailTab='media';render();if(window.innerWidth<1200)$('pane-media').scrollIntoView({block:'start',behavior:'smooth'});};fold.append(button);}
+      $('episode-table').after(fold);
+    }
     if(!r._stage_summary&&(r._task_progress||r.mean_cumulative_goal_progress!=null||r.mean_final_goal_progress!=null)){
       $('details').insertAdjacentHTML('beforeend',`<details class="result-analysis-group" data-metric-panel="goals"><summary>目标达成明细</summary><div class="facts"><div class="fact"><label>平均累计目标达成率</label><strong>${progressPercent(r.mean_cumulative_goal_progress)}</strong></div><div class="fact"><label>平均最终目标达成率</label><strong>${progressPercent(r.mean_final_goal_progress)}</strong></div></div></details>`);
     }
@@ -4035,7 +4077,7 @@
   function resetResultFilters(){resultKind='all';resultNature='all';}
   function resultStageOptions(r){return resultIsStage(r)?[...new Set([...resultStageIds(r),...mediaEpisodes(r).flatMap(episodeStageIds)])]:[];}
   function filteredResultEpisodes(r){const eps=mediaEpisodes(r);return resultIsStage(r)&&resultStage?eps.filter(e=>episodeStageIds(e).includes(resultStage)):eps;}
-  function chooseResultStage(id){resultStage=id;resultStageRun=selected?._folder;mediaChoice=null;detailRun=selected?._folder;detailTab='episodes';stopPreview();$('video-player').pause();render();}
+  function chooseResultStage(id){resultStage=id;resultStageRun=selected?._folder;mediaChoice=null;mediaEpisodeIdentity=null;detailRun=selected?._folder;detailTab='episodes';stopPreview();$('video-player').pause();render();}
 
 
   function visibleRuns() {
@@ -4098,34 +4140,24 @@
     const old=previewRun, wasEnabled=previewEnabled;
     previewEnabled=false; previewGeneration++;
     if(previewTimer!==null){clearTimeout(previewTimer);previewTimer=null;}
-    $('preview-toggle').checked=false;
+    $('preview-toggle').checked=false;$('preview-status').hidden=true;
     $('preview-environments').innerHTML=''; $('preview-environments').hidden=true;
     if(wasEnabled && old) void previewRequest(old,false).catch(()=>{});
     replayEnabled=false;
     if(replayTimer!==null){cancelAnimationFrame(replayTimer);replayTimer=null;}
   }
   function renderPreviewControl(r) {
-    $('preview-panel').hidden=r?._capabilities?.preview===false;
-    if(r?._capabilities?.preview===false){stopPreview();return;}
-    const choice=syncMedia(r), key=`${r?._folder??''}:${mediaChoice}`;
-    const keepReplay=previewMedia!==key && previewRun===r?._folder && replayEnabled;
-    if(previewMedia!==key){stopPreview();previewMedia=key;}
-    const run=r?._folder??null;
-    if(previewRun!==run || (previewEnabled && r?.status!=='running')){
-      stopPreview();previewRun=run;
-    }
-    if(mediaChoice!=='live' && choice){
-      const episode=choice.episode, file=episode?.video_file??choice.file;
-      const available=(r._videos||[]).includes(file);
-      $('preview-title').textContent=episode?`第 ${episode.episode_index} 集相机回放`:'录像相机回放';
-      $('preview-toggle-label').textContent='显示三路相机';
-      $('preview-toggle').disabled=!available;
-      if(!replayEnabled) $('preview-status').textContent=available?
-        '打开后从本集录像同步展示三路相机；播放、暂停和拖动进度均跟随下方录像。':'本集没有可播放录像，无法回放相机画面。';
-      if(keepReplay && available){$('preview-toggle').checked=true;togglePreview();}
-      return;
-    }
-    stopPreview();$('preview-title').textContent='录像相机回放';$('preview-toggle-label').textContent='显示三路相机';$('preview-toggle').disabled=true;$('preview-status').textContent='选择已封存的回合查看相机录像。实时运行状态请在推理评估页查看。';
+    const choice=syncMedia(r),file=choice?.episode?.video_file??choice?.file,run=r?._folder??null;
+    const available=!!r&&r._capabilities?.preview!==false&&(r._videos||[]).includes(file);
+    const key=JSON.stringify([run,file]);
+    const keepReplay=previewMedia!==key&&previewRun===run&&replayEnabled;
+    if(previewMedia!==key||previewRun!==run||!available){stopPreview();previewMedia=key;previewRun=run;}
+    $('preview-panel').hidden=!available;
+    $('preview-toggle').disabled=!available;
+    if(!available)return;
+    $('preview-title').textContent='相机回放';$('preview-toggle-label').textContent='三路相机';
+    if(keepReplay){$('preview-toggle').checked=true;togglePreview();}
+    $('preview-status').hidden=!replayEnabled;
   }
   function renderPreviewFrames(data) {
     const environments=data.environments||[], body=$('preview-environments');
@@ -4168,7 +4200,7 @@
   function togglePreview() {
     if(mediaChoice!=='live'){
       if(!$('preview-toggle').checked){stopPreview();renderPreviewControl(selected);return;}
-      replayEnabled=true;
+      replayEnabled=true;$('preview-status').hidden=false;
       $('preview-environments').innerHTML='<div class="preview-cameras">'+
         [['head','头部'],['left_wrist','左腕'],['right_wrist','右腕']].map(([name,label])=>
           `<figure><canvas id="replay-${name}" width="256" height="256" aria-label="${label}相机回放"></canvas><figcaption>${label}</figcaption></figure>`).join('')+'</div>';
@@ -4189,7 +4221,7 @@
     const layout=selected?._camera_layout;
     if(!layout&&(!Number.isInteger(width) || player.videoHeight<width || player.videoHeight>width+64)){
       $('preview-environments').hidden=true;
-      $('preview-status').textContent='此录像不是标准三路相机布局，请直接查看下方原录像。';return;
+      $('preview-status').textContent='此录像不支持三路拆分，请查看原录像。';return;
     }
     // BEHAVIOR preprocess_obs inserts video keys in left-wrist, right-wrist, head order.
     for(const [name,index] of [['head',2],['left_wrist',0],['right_wrist',1]]){
@@ -4200,52 +4232,24 @@
       canvas.getContext('2d').drawImage(player,x*player.videoWidth,y*player.videoHeight,sw,sh,0,0,sw,sh);
     }
     $('preview-environments').hidden=false;
-    $('preview-status').textContent='本集录像相机回放 · 与下方播放进度同步（沿用录像采样频率）';
+    $('preview-status').textContent='与录像同步';
     if(!player.paused && !player.ended) replayTimer=requestAnimationFrame(drawReplayFrames);
   }
   function renderVideos(r) {
-    const choice=syncMedia(r);
-    const files = r?._videos||[], empty=$("video-empty"), select=$("video-select"), player=$("video-player");
-    $("video-location").textContent=r?`归档位置：${r._folder}/videos/${r.status==="running"?" · 运行中直接读取已封存录像":""}` : "";
-    const selectedFile=choice?.episode?.video_file??choice?.file;
-    const unavailable=!choice || mediaChoice==='live' || (choice?.episode && !files.includes(selectedFile));
-    if(!files.length || unavailable){
-      if(player.getAttribute("src")){player.pause(); player.removeAttribute("src"); player.load();}
-      videoRun=null; videoFile=null; select.innerHTML="";
-      replayReady=false;
-      if(mediaChoice==='live') empty.textContent='当前回合尚在运行，录像结束后封存；可在上方开启实时相机，或选择已结束回合查看对应录像。';
-      else if(choice?.episode) empty.textContent=`第 ${choice.episode.episode_index} 集没有可播放录像。`;
-      else if(resultStage) empty.textContent='所选阶段暂无已归档回合录像。';
-      else if(!r) empty.textContent="选择一次运行查看回合录像";
-      else if(r.configuration?.record_video===false) empty.textContent="本次未开启录像。";
-      else if(r.status==="running") empty.textContent="等待首个回合录像封存；每集结束、下一集 reset 后自动显示，无需等整次评估结束。";
-      else if(r.evaluation_mode==="fast-debug") empty.textContent="暂无已归档录像；新版会保留截断回合已录制的视频，旧版可能未保留。";
-      else empty.textContent="没有已归档录像；旧版运行可能未保留视频，提前退出也可能尚未归档。";
-      select.hidden=true; player.hidden=true; renderHumanReview(r,choice); return;
+    const choice=syncMedia(r),files=r?._videos||[],empty=$('video-empty'),player=$('video-player');
+    const file=choice?.episode?.video_file??choice?.file;
+    if(!file||!files.includes(file)){
+      if(player.getAttribute('src')){player.pause();player.removeAttribute('src');player.load();}
+      videoRun=null;videoFile=null;replayReady=false;player.hidden=true;empty.hidden=false;
+      empty.textContent=choice?.episode?'本回合无可播放录像':mediaEpisodeIdentity!==null?'所选回合暂不可用':'暂无录像';
+      renderHumanReview(r,choice);return;
     }
-    const previous=videoRun===r._folder?videoFile:null;
-    const chosen=files.includes(selectedFile)?selectedFile:files.includes(previous)?previous:files[0];
-    empty.textContent=`${files.length} 个可播放录像${r.status==="running"?" · 每集封存后自动更新":""}`;
-    const videoLabel=file=>{
-      const e=r._video_episodes?.[file];
-      if(e) return `第 ${safe(e.episode_index)} 集 · 实例 ${safe(e.instance_id)} · seed ${safe(e.seed)} · GPU ${safe(e.gpu_index)} / env ${safe(e.env_idx)} · ${e.valid===false?"无效":r.evaluation_mode==="fast-debug"?"调试":e.success?"成功":"未成功"}`;
-      const short=file.replace(/^videos\//,"").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi,match=>match.slice(0,8));
-      return `未关联回合 · ${short}`;
-    };
-    select.innerHTML=files.map((file,index)=>`<option value="${index}">${esc(videoLabel(file))}</option>`).join("");
-    select.hidden=true; player.hidden=false; // The shared episode selector controls both media panels.
-    const setVideo=()=>{
-      const file=files[Number(select.value)];
-      if(videoRun===r._folder && videoFile===file) return;
-      replayReady=false;
-      player.pause(); player.src=r._video_urls?.[file]||"/video?run="+encodeURIComponent(r._folder)+"&path="+encodeURIComponent(file); player.load();
-      videoRun=r._folder; videoFile=file;
-    };
-    select.onchange=()=>{
-      const file=files[Number(select.value)], episode=r._video_episodes?.[file];
-      mediaChoice=episode?`episode:${episode.episode_index}`:`video:${file}`;
-      setVideo();renderEpisodeSelection(r);renderPreviewControl(r);renderDetails(r);
-    }; select.value=String(files.indexOf(chosen)); setVideo(); renderHumanReview(r,choice);
+    empty.hidden=true;player.hidden=false;
+    if(videoRun!==r._folder||videoFile!==file){
+      replayReady=false;player.pause();player.src=r._video_urls?.[file]||'/video?run='+encodeURIComponent(r._folder)+'&path='+encodeURIComponent(file);player.load();
+      videoRun=r._folder;videoFile=file;
+    }
+    renderHumanReview(r,choice);
   }
   const reviewWrites=new Set();
   let reviewKey='', reviewRequest=0, reviewStageTask=null, reviewStageOptions=[], reviewCauseWanted='', reviewSpecificWanted='',reviewSecondaryWanted='',reviewHasRecord=false;
@@ -4345,12 +4349,12 @@
   }
   function renderHumanReview(r,choice){
     renderEpisodeNote(r,choice);
-    if(r?._capabilities?.review===false){$('review-box').hidden=true;return;}
+    const episode=choice?.episode;
+    if(r?._capabilities?.review===false||!episode){$('review-box').hidden=true;reviewKey='';reviewRequest++;return;}
     $('review-box').hidden=false;
-    const episode=choice?.episode, key=episode?`${r?._folder}:${episode._annotation_key??episode.episode_index}`:'';
+    const key=`${r?._folder}:${episode._annotation_key??episode.episode_index}`;
     const fields=['review-stage','review-stage-position','review-stage-new','review-stage-add','review-stage-edit','review-stage-delete','review-cause','review-cause-new','review-cause-add','review-cause-edit','review-cause-delete','review-specific','review-specific-new','review-specific-add','review-specific-edit','review-specific-delete','review-secondary-specific','review-secondary-new','review-secondary-add','review-secondary-edit','review-secondary-delete','review-save','review-clear'];
     const enabled=!!episode;for(const id of fields)$(id).disabled=!enabled;
-    $('review-identity').textContent=episode?`第 ${episode.episode_index} 集 · 实例 ${safe(episode.instance_id)} · seed ${safe(episode.seed)}`:'选择已结束回合';
     if(!enabled){reviewHasRecord=false;setReviewStatus('pending','待标注');syncReviewActions();}
     if(key===reviewKey){syncReviewActions();return;}
     reviewKey=key;const request=++reviewRequest;
@@ -4360,7 +4364,7 @@
     else setReviewStatus('pending','待标注');
     $('review-message').textContent='';reviewCauseWanted='';reviewSpecificWanted='';reviewSecondaryWanted='';
     if(!enabled){reviewStageOptions=[];renderReviewStageList();return;}
-    const taskId=Number(episode.task_id??episode.task??resultTask(r));reviewStageTask=taskId;$('review-stage').innerHTML='<option value="">正在读取阶段…</option>';
+    const taskId=Number(episode.task_id??episode.task??resultTask(r));reviewStageTask=taskId;reviewStageOptions=[];renderReviewStageList();$('review-stage').innerHTML='<option value="">正在读取阶段…</option>';
     Promise.all([
       fetch('/api/human-review/stages?'+new URLSearchParams({task_id:taskId,...(r._review_scope?{task_scope:r._review_scope}:{})}),{cache:'no-store'}).then(response=>response.json()),
       fetch(`/api/human-review?${new URLSearchParams(episodeTarget(r,episode))}`,{cache:'no-store'}).then(response=>response.json())
