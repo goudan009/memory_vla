@@ -3160,6 +3160,7 @@ Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N
 
 | Checkpoint | 作业 | 状态 | 有效回合 | 成功 | 平均 Q |
 | --- | --- | --- | ---: | ---: | ---: |
+| b1k2026__v0__v00__train009__step020000 | 719827d55006 | complete | 7 | 0 | 0 |
 | b1k2026__v0__v00__train009__step015000 | 0ddde8cb47b9 | paused | 2 | 0 | 0 |
 | b1k2026__v0__v00__train009__step010000 | 292e45aef146 | paused | 0 | 0 | 未记录 |
 | b1k2026__v0__v00__train009__step020000 | 92da5a9da8d5 | complete | 5 | 0 | 0 |
