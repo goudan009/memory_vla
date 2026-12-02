@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T04:09:37+08:00",
+  "observed_at": "2026-12-03T04:14:14+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0409.json",
+    "evidence": "reports/training/night-20261203/patrol-0414.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,23 +29,23 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T04:14:37+08:00",
+    "next_check_at": "2026-12-03T04:19:14+08:00",
     "inference_state": [
       {
         "state": "stopped",
         "pid": 2661336,
-        "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
         "port": 8033,
         "gpu_index": 3,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+        "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
       },
       {
         "state": "ready",
         "pid": 2620795,
-        "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
         "port": 8034,
         "gpu_index": 3,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint"
+        "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a"
       }
     ]
   },
@@ -54,9 +54,11 @@
       "id": "4f069ed91379",
       "state": "complete",
       "pid": 3762784,
+      "gpus": [
+        "1"
+      ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-      "environment_count": 2,
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -88,15 +90,18 @@
         "recorded_units": 10,
         "remaining_units": 0,
         "invalid_attempts": 0
-      }
+      },
+      "environment_count": 2
     },
     {
       "id": "7e25517e0311",
       "state": "complete",
       "pid": 3709688,
+      "gpus": [
+        "1"
+      ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-      "environment_count": 2,
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -128,15 +133,18 @@
         "recorded_units": 10,
         "remaining_units": 0,
         "invalid_attempts": 0
-      }
+      },
+      "environment_count": 2
     },
     {
       "id": "ce825e6e0099",
       "state": "complete",
       "pid": 3709502,
+      "gpus": [
+        "0"
+      ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-      "environment_count": 2,
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -168,15 +176,18 @@
         "recorded_units": 10,
         "remaining_units": 0,
         "invalid_attempts": 0
-      }
+      },
+      "environment_count": 2
     },
     {
       "id": "b0ded3c75cd8",
       "state": "complete",
       "pid": 3566491,
+      "gpus": [
+        0
+      ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-      "environment_count": 2,
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -208,12 +219,16 @@
         "recorded_units": 10,
         "remaining_units": 0,
         "invalid_attempts": 0
-      }
+      },
+      "environment_count": 2
     },
     {
       "id": "f16ea76cebe4",
       "state": "complete",
       "pid": 3541398,
+      "gpus": [
+        1
+      ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
       "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
       "environment_count": 2
@@ -224,15 +239,18 @@
       "run": "008",
       "job": {
         "id": "b1k2026__v0__v00__train008",
+        "run": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 8160,
+        "step": 8241,
         "pid": 2887761,
         "worker_alive": true,
         "gpus": [
           0
         ],
         "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-        "max_steps": 12000
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
+        "max_steps": 12000,
+        "gpu_index": null
       },
       "batch": {
         "world_size": 1,
@@ -317,16 +335,16 @@
         "formal_training_number"
       ],
       "last_metrics": {
-        "step": 8160,
+        "step": 8241,
         "rank": 0,
-        "elapsed_seconds": 27661.409608125687,
+        "elapsed_seconds": 27930.729079961777,
         "lr_used": 0.00001,
         "lr": 0.00001,
-        "samples": 522240,
-        "step_seconds": 2.514923095703125,
-        "data_wait_seconds": 0.23746421560645103,
+        "samples": 527424,
+        "step_seconds": 2.471554756164551,
+        "data_wait_seconds": 0.184481643140316,
         "batches": 8,
-        "samples_per_second": 25.4480942615491,
+        "samples_per_second": 25.894631644462347,
         "cuda_peak_bytes": 36921530368,
         "cuda_allocated_bytes": 25559610880,
         "cuda_reserved_bytes": 37469814784,
@@ -335,25 +353,25 @@
         "effective_anchors": 68665,
         "dataset_cursor": {
           "epoch": 0,
-          "shard": 517,
-          "offset": 194,
-          "samples": 522240
+          "shard": 522,
+          "offset": 346,
+          "samples": 527424
         },
-        "global_gradient_norm": 0.2690355181694031,
-        "compute_seconds": 2.277458880096674,
-        "sampling_equivalent_epoch": 7.6056214956673704,
+        "global_gradient_norm": 0.2580453157424927,
+        "compute_seconds": 2.2870731130242348,
+        "sampling_equivalent_epoch": 7.681118473749363,
         "gradient_clipped": false,
-        "gradient_clipping_ratio": 0.02855392156862745,
+        "gradient_clipping_ratio": 0.02827326780730494,
         "flow_loss": {
-          "total": 0.012712419033050537,
-          "base": 0.04304335514704386,
-          "torso": 0.017884492874145508,
-          "left_arm": 0.0031604239983218057,
-          "left_gripper": 0.0025840052403509617,
-          "right_arm": 0.007467823901346752,
-          "right_gripper": 0.014735883101820946
+          "total": 0.015322625637054443,
+          "base": 0.0426841676235199,
+          "torso": 0.014305004850029945,
+          "left_arm": 0.005217647978237697,
+          "left_gripper": 0.005560616031289101,
+          "right_arm": 0.01469263540846961,
+          "right_gripper": 0.02221527323126793
         },
-        "loss": 0.0155
+        "loss": null
       },
       "first50_count": 50,
       "first50_lr_used": [
@@ -363,12 +381,16 @@
         {
           "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
           "step": 6000,
-          "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
+          "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
+          "sha256": null,
+          "complete": null
         },
         {
           "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint",
           "step": 4000,
-          "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a"
+          "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a",
+          "sha256": null,
+          "complete": null
         }
       ],
       "checkpoint_index": {
