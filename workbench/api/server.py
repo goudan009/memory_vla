@@ -119,6 +119,16 @@ def _canonical_migrated_path(value):
         lambda match: match.group('prefix') + match.group('suffix'), value)
 
 
+def _rewrite_migrated_paths(value):
+    if isinstance(value, str):
+        return _canonical_migrated_path(value)
+    if isinstance(value, list):
+        return [_rewrite_migrated_paths(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _rewrite_migrated_paths(item) for key, item in value.items()}
+    return value
+
+
 def _normalize_migrated_evaluation(row):
     """Expose migrated evaluation records at the canonical Train path.
 
@@ -155,19 +165,11 @@ def _normalize_migrated_evaluation(row):
         if canonical != value:
             result.setdefault('legacy_' + key, value)
             result[key] = canonical
-    def rewrite(value):
-        if isinstance(value, str):
-            return _canonical_migrated_path(value)
-        if isinstance(value, list):
-            return [rewrite(item) for item in value]
-        if isinstance(value, dict):
-            return {key: rewrite(item) for key, item in value.items()}
-        return value
     for key in ('command', 'argv', 'plan', 'policy_identity', 'policy_identities',
                 'parallel_environments', 'eval_spec', 'training_identity'):
         if key in result:
             original = result[key]
-            rewritten = rewrite(original)
+            rewritten = _rewrite_migrated_paths(original)
             if rewritten != original:
                 result.setdefault('legacy_' + key, original)
                 result[key] = rewritten
@@ -1880,9 +1882,17 @@ class Handler(BaseHTTPRequestHandler):
                         query=parse_qs(urlparse(self.path).query)
                         manager=self._evaluation_for(query.get('device',['local'])[0])
                     value = manager.options() if route.endswith('/options') else manager.snapshot()
+                    benchmark = parse_qs(urlparse(self.path).query).get('benchmark', [''])[0]
+                    if inference and benchmark == 'b1k2026' and isinstance(value, dict):
+                        rows = value.get('jobs')
+                        if isinstance(rows, list):
+                            value = dict(value, jobs=[
+                                _rewrite_migrated_paths(row)
+                                if isinstance(row, dict) and row.get('state') in
+                                ('stopped', 'complete', 'failed', 'exited') else row
+                                for row in rows])
                     if not inference and route.endswith('/jobs'):
                         value=[dict(job,device=job.get('device') or 'local') for job in value]
-                        benchmark = parse_qs(urlparse(self.path).query).get('benchmark', [''])[0]
                         if benchmark == 'b1k2026':
                             self._json({'jobs': [job for job in value if job.get('kind') == 'b1k2026_websocket'],
                                         'device_errors': {}})
