@@ -2,10 +2,10 @@
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "node_id": "eval20-close",
   "state": "running",
-  "summary": "原20k关门评估仍运行，成功2/有效6、无效0，尚余4个有效回合。",
+  "summary": "原20k关门评估仍运行，成功2/有效7、无效0，尚余3个有效回合。",
   "evidence": [
     "8765 launch/jobs：PID3709688，running，4090 GPU1，2环境",
-    "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":6,\"invalid\":0,\"valid\":6,\"success\":2,\"success_rate\":0.3333333333333333}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_ffd654eaff30\",\"valid\":6,\"invalid\":0,\"success\":2,\"failed\":4,\"not_reached\":0,\"attempted\":6,\"planned_success_rate\":0.3333333333333333,\"attempted_success_rate\":0.3333333333333333}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":6,\"remaining_units\":4,\"invalid_attempts\":0}；未人工视频复核",
+    "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":7,\"invalid\":0,\"valid\":7,\"success\":2,\"success_rate\":0.2857142857142857}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_ffd654eaff30\",\"valid\":7,\"invalid\":0,\"success\":2,\"failed\":5,\"not_reached\":0,\"attempted\":7,\"planned_success_rate\":0.2857142857142857,\"attempted_success_rate\":0.2857142857142857}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":7,\"remaining_units\":3,\"invalid_attempts\":0}；未人工视频复核",
     "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
     "seed42 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
     "seed44 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
@@ -13,11 +13,12 @@
     "seed43 success 239步；env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
     "seed45 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
     "seed47 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
+    "seed49 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4",
     "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-    "reports/training/night-20261203/patrol-0237.json"
+    "reports/training/night-20261203/patrol-0242.json"
   ],
   "job_ids": [
     "7e25517e0311"
   ],
-  "observed_at": "2026-12-03T02:37:05+08:00"
+  "observed_at": "2026-12-03T02:42:13+08:00"
 }

@@ -6,13 +6,13 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T02:37:05+08:00",
+  "observed_at": "2026-12-03T02:42:13+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0237.md",
+    "evidence": "reports/training/night-20261203/patrol-0242.md",
     "new_gpu_actions": 0,
     "eval20_switch": {
       "state": "waiting",
-      "retry_at": "2026-12-03T02:41:00+08:00",
+      "retry_at": "2026-12-03T02:46:00+08:00",
       "reason": "8033全部4会话配额仍被现有双评估预留"
     },
     "train008_first50": {
@@ -49,43 +49,44 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 6,
+            "planned": 7,
             "invalid": 0,
-            "valid": 6,
+            "valid": 7,
             "success": 2,
-            "success_rate": 0.3333333333333333
+            "success_rate": 0.2857142857142857
           }
         ],
         "stages": [
           {
             "execution": "independent",
             "stage_id": "task040_ffd654eaff30",
-            "valid": 6,
+            "valid": 7,
             "invalid": 0,
             "success": 2,
-            "failed": 4,
+            "failed": 5,
             "not_reached": 0,
-            "attempted": 6,
-            "planned_success_rate": 0.3333333333333333,
-            "attempted_success_rate": 0.3333333333333333
+            "attempted": 7,
+            "planned_success_rate": 0.2857142857142857,
+            "attempted_success_rate": 0.2857142857142857
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 6,
-        "remaining_units": 4,
+        "recorded_units": 7,
+        "remaining_units": 3,
         "invalid_attempts": 0
       },
       "native_valid": 0,
       "native_success": 0,
-      "videos": 6,
+      "videos": 7,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
-        "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4"
+        "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
+        "env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4"
       ]
     },
     {
@@ -103,9 +104,9 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 4,
+            "planned": 6,
             "invalid": 0,
-            "valid": 4,
+            "valid": 6,
             "success": 0,
             "success_rate": 0
           }
@@ -114,30 +115,32 @@
           {
             "execution": "independent",
             "stage_id": "task040_8f4e844fcf43",
-            "valid": 4,
+            "valid": 6,
             "invalid": 0,
             "success": 0,
-            "failed": 4,
+            "failed": 6,
             "not_reached": 0,
-            "attempted": 4,
+            "attempted": 6,
             "planned_success_rate": 0,
             "attempted_success_rate": 0
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 4,
-        "remaining_units": 6,
+        "recorded_units": 6,
+        "remaining_units": 4,
         "invalid_attempts": 0
       },
       "native_valid": 0,
       "native_success": 0,
-      "videos": 4,
+      "videos": 6,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f780-f1209-r001-a01.mp4",
         "env01/videos/env01-ep8180-f780-f1209-r002-a01.mp4",
+        "env01/videos/env01-ep8180-f780-f1209-r003-a01.mp4",
         "env02/videos/env02-ep8180-f780-f1209-r001-a01.mp4",
-        "env02/videos/env02-ep8180-f780-f1209-r002-a01.mp4"
+        "env02/videos/env02-ep8180-f780-f1209-r002-a01.mp4",
+        "env02/videos/env02-ep8180-f780-f1209-r003-a01.mp4"
       ]
     },
     {
@@ -150,10 +153,7 @@
       "research_denominator_eligible": true,
       "engineering_smoke": false,
       "stage_counts": {
-        "planned_units": 10,
-        "recorded_units": 10,
-        "remaining_units": 0,
-        "invalid_attempts": 0,
+        "protocol": "diagnostic-stage-v1",
         "units": [
           {
             "execution": "independent",
@@ -177,11 +177,29 @@
             "planned_success_rate": 0,
             "attempted_success_rate": 0
           }
-        ]
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0
       },
       "native_valid": 0,
       "native_success": 0,
-      "videos": 10
+      "videos": 10,
+      "pid": 3566491,
+      "recorded_video_refs": [
+        "env01/videos/env01-ep8180-f1377-f1840-r001-a01.mp4",
+        "env01/videos/env01-ep8180-f1377-f1840-r002-a01.mp4",
+        "env01/videos/env01-ep8180-f1377-f1840-r003-a01.mp4",
+        "env01/videos/env01-ep8180-f1377-f1840-r004-a01.mp4",
+        "env01/videos/env01-ep8180-f1377-f1840-r005-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r001-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r002-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r003-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r004-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r005-a01.mp4"
+      ]
     },
     {
       "id": "f16ea76cebe4",
@@ -202,7 +220,8 @@
       },
       "native_valid": 10,
       "native_success": 0,
-      "videos": 10
+      "videos": 10,
+      "pid": 3541398
     }
   ],
   "training": [
@@ -210,15 +229,15 @@
       "run": "008",
       "job": {
         "id": "b1k2026__v0__v00__train008",
+        "state": "running",
+        "step": 6610,
         "max_steps": 12000,
-        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+        "pid": 2887761,
+        "worker_alive": true,
         "gpus": [
           0
         ],
-        "worker_alive": true,
-        "state": "running",
-        "step": 6520,
-        "pid": 2887761,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
       },
       "batch": {
@@ -278,16 +297,16 @@
       },
       "last_metrics": [
         {
-          "step": 6520,
+          "step": 6610,
           "rank": 0,
-          "elapsed_seconds": 22117.8792219162,
+          "elapsed_seconds": 22411.91315126419,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "samples": 417280,
-          "step_seconds": 2.5275940895080566,
-          "data_wait_seconds": 0.2582428529858589,
+          "samples": 423040,
+          "step_seconds": 2.5012288093566895,
+          "data_wait_seconds": 0.23814919777214527,
           "batches": 8,
-          "samples_per_second": 25.320521307460513,
+          "samples_per_second": 25.58742317399609,
           "cuda_peak_bytes": 36921530368,
           "cuda_allocated_bytes": 25559610880,
           "cuda_reserved_bytes": 37469814784,
@@ -296,25 +315,25 @@
           "effective_anchors": 68665,
           "dataset_cursor": {
             "epoch": 0,
-            "shard": 413,
-            "offset": 242,
-            "samples": 417280
+            "shard": 418,
+            "offset": 942,
+            "samples": 423040
           },
-          "global_gradient_norm": 0.2553291320800781,
-          "compute_seconds": 2.2693512365221977,
-          "sampling_equivalent_epoch": 6.077040704871478,
+          "global_gradient_norm": 0.24890148639678955,
+          "compute_seconds": 2.263079611584544,
+          "sampling_equivalent_epoch": 6.160926236073691,
           "gradient_clipped": false,
-          "gradient_clipping_ratio": 0.03573619631901841,
+          "gradient_clipping_ratio": 0.035249621785173976,
           "flow_loss": {
-            "total": 0.01738938559656558,
-            "base": 0.05952776471773783,
-            "torso": 0.01869622990489006,
-            "left_arm": 0.004360864205019814,
-            "left_gripper": 0.003466404275968671,
-            "right_arm": 0.013368852436542511,
-            "right_gripper": 0.01901322975754738
+            "total": 0.012304254200147547,
+            "base": 0.046690856417020164,
+            "torso": 0.0071797678247094154,
+            "left_arm": 0.0044410428298371175,
+            "left_gripper": 0.0038072678726166487,
+            "right_arm": 0.009989148804119654,
+            "right_gripper": 0.009387576952576637
           },
-          "loss": 0.0177
+          "loss": 0.016
         }
       ],
       "first50_count": 50,
@@ -325,42 +344,12 @@
         {
           "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
           "step": 6000,
-          "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
-          "tasks": [
-            40
-          ],
-          "language_mode": "task_description",
-          "training_scope": {
-            "kind": "stage",
-            "label": "pick up from · popcorn_bag_73, bar_byvbuc_0",
-            "stage_ids": [
-              "task040_1967bff4ce71"
-            ],
-            "task_id": 40,
-            "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
-            "language": "task",
-            "binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c"
-          }
+          "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
         },
         {
           "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint",
           "step": 4000,
-          "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a",
-          "tasks": [
-            40
-          ],
-          "language_mode": "task_description",
-          "training_scope": {
-            "kind": "stage",
-            "label": "pick up from · popcorn_bag_73, bar_byvbuc_0",
-            "stage_ids": [
-              "task040_1967bff4ce71"
-            ],
-            "task_id": 40,
-            "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
-            "language": "task",
-            "binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c"
-          }
+          "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a"
         }
       ],
       "checkpoint_index": {
@@ -368,7 +357,7 @@
         "checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
         "complete": true
       },
-      "new_metric_count": 520
+      "new_metric_count": 610
     },
     {
       "run": "006",
