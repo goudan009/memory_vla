@@ -6,6 +6,7 @@
 
 - 初始 main 为 `462853b`；获取 GitHub `origin/main` 的 `afd8842`，包含要求的 `d23fb9e`。
 - 为保留同步前已有的 `result_viewer.html` 视频反馈修改，先保存为 `2444534`；普通合并后的执行基线为 main `92501c4`。本报告及修复随同一个 main 交付提交保存，最终 SHA 见交付回复及本文件 Git 历史。
+- 验收修复与证据提交为 **`88e0b77`**。发布前再次 fetch，远端已推进到 `8599591`；普通合并为 **`bc7ae01`** 并已推送。新增远端内容没有修改本次已验收的 UI 或验收脚本，合并后确认这些文件差异为空；本条发布记录随后补充提交。
 - 全程使用现有 main，没有新分支、worktree、reset、stash 或强推。Git 写操作及同步使用 `workbench-ui-autosync.lock` 的 flock 独占锁。
 - 保留其他会话的后端、Benchmark、适配器测试及 `reports/training/` 改动，不纳入本次提交。没有创建科研编号、训练、推理或评估作业。
 - 顺序为：隔离 HTTP fixture 回归 → 8765 GET-only 代理截图与性能采样。代理在本地拒绝 POST/PUT/PATCH/DELETE；真实验收的写请求记录均为空。
