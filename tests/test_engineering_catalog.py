@@ -1,8 +1,9 @@
 import json
+from datetime import datetime, timezone
 import tempfile
 import unittest
 from pathlib import Path
-from workbench.experiments.engineering_catalog import engineering_catalog, REGISTRY
+from workbench.experiments.engineering_catalog import engineering_catalog, REGISTRY, agent_activity
 from workbench.experiments.research_graph import ResearchGraph
 
 
@@ -23,3 +24,13 @@ class EngineeringCatalogTest(unittest.TestCase):
         topic = dict(id="rg-eng", kind="topic", parent=json.dumps(["engineering","b1k2026"]), scope="b1k2026", title="工程验收", note="检查训练是否正常", color=2, status="待验证", conclusion="")
         scheme = dict(topic, id="rg-scheme", kind="scheme", parent="rg-eng")
         ResearchGraph.validate(dict(revision=0, items=[topic,scheme], links=[dict(scope="b1k2026", record=json.dumps(["engineering_run","b1k2026","eng001"]), scheme="rg-scheme")], styles=[]))
+
+    def test_optional_agent_activity(self):
+        now = datetime(2026, 12, 3, 1, tzinfo=timezone.utc)
+        item = dict(status='in_progress', agent_session='fixture', agent_updated_at='2026-12-03T00:45:00Z')
+        self.assertTrue(agent_activity(item, now)['fresh'])
+        for stamp in ('2026-12-03T00:00:00Z', '2026-12-03T02:00:00Z', '2026-12-03T00:45:00', 'bad', None):
+            self.assertFalse(agent_activity(dict(item, agent_updated_at=stamp), now)['fresh'])
+        for state in ('complete', 'failed', 'paused', 'blocked', 'partial'):
+            self.assertIsNone(agent_activity(dict(item, status=state), now))
+        self.assertIsNone(agent_activity(dict(status='running'), now))
