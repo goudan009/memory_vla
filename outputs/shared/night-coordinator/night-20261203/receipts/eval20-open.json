@@ -1,0 +1,14 @@
+{
+  "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
+  "node_id": "eval20-open",
+  "state": "running",
+  "summary": "原20k开门评估仍运行，已完成有效回合0/10，继续保留现有双环境作业。",
+  "observed_at": "2026-12-03T02:15:05+08:00",
+  "evidence": [
+    "8765 GET /api/launch/jobs?benchmark=b1k2026：PID3709502，running，4090 GPU0，2环境",
+    "stage_summary planned10 recorded0 remaining10 invalid0；stage_records为空；当前录像文件不能算完成回合",
+    "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+    "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
+  ],
+  "job_ids": ["ce825e6e0099"]
+}

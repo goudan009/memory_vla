@@ -533,3 +533,17 @@ eval-old30复用已完成f16ea76cebe4的10回合/10录像，不重跑。ada-chec
 
 sync-accept：archive15项、coordinator7项CPU回归通过；CLI隔离无GPU回执成功。Git-sync的2失败1错误均因Git2.34不支持规定merge-tree预检，保留局部阻塞。Git同步/归档timer已启用；新每3分钟night-coordinator unit已配置，900秒有限巡检、patrol.lock排他，接管旧v047 timer（旧服务已退出、现有GPU作业保留）。最终实际激活与首轮运行由night专用state/status续记。08:00后不派发，08:45云端汇总；本次接管不是整夜完成。
 
+### v058 02:15(+08:00)生产巡检
+
+本地唯一执行者Codex /root；8765只读核对真实jobs/services/inference及checkpoint，计划SHA256匹配6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578。沿用阶段拆解训练主题rg-v00-stage及已有方案归属；本轮未创建作业或修改科研配置，其他会话开发修改保留。
+
+| 节点 | 状态 | 本轮实际证据 |
+| --- | --- | --- |
+| train008-continue | running | a100:b1k2026__v0__v00__train008，GPU0，PID2887761，6125/12000，worker_alive=true；1×8×8=64，6001–6050共50条lr_used全1e-5，首50步验收通过。constant/warmup0、Adam/RNG/cursor retain及9k/12k保存策略保持；当前发布仍6k。 |
+| eval20-open | running | ce825e6e0099，PID3709502，4090 GPU0双环境，原20k/eval004；有效0/10、无效0；不把录像文件出现当成完成。 |
+| eval20-close | running | 7e25517e0311，PID3709688，4090 GPU1双环境，原20k/eval005；成功1/有效1、无效0、余9，物理判据结果尚未人工视频复核。 |
+| eval20-switch | waiting | 8033 ready/PID2661336，connection-v1最大4会话，现有两个双环境评估占满配额；02:18+08:00重查，余量足够后核对认证stage并沿现有preview/start，不扩回合预算。 |
+| train006-continue | blocked | 已paused12000、worker_alive=false，完整断点SHA202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed；实测Batch32，不计合规完成，不自动续跑或解锁eval006-12k。 |
+
+原20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；008父6k SHA7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9均与真实接口一致。009错误append保持paused33766、007complete12000；其他blocked不重复尝试。阶段抓袋与旧30k复用，不重跑。本轮GPU提交/修复0；状态/回执见workflow/night-20261203及reports/training/night-20261203/patrol-0215.md。退出后由现有timer继续，不等待GPU完成。
+

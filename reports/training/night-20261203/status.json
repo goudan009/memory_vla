@@ -1,5 +1,5 @@
 {
-  "coordinator": "handoff_ready_cpu_acceptance_passed",
+  "coordinator": "patrol_running_receipts_verified",
   "nodes": [
     {
       "depends_on": [],
@@ -50,9 +50,10 @@
     {
       "depends_on": [],
       "evidence": [
+        "8765 GET /api/launch/jobs?benchmark=b1k2026：PID3709502，running，4090 GPU0，2环境",
+        "stage_summary planned10 recorded0 remaining10 invalid0；stage_records为空；当前录像文件不能算完成回合",
         "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
-        "original20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-        "4090 GPU0；2环境×5；certified8180；seed42-51；原任务语言"
+        "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
       ],
       "id": "eval20-open",
       "job_ids": [
@@ -60,15 +61,16 @@
       ],
       "priority": 1,
       "state": "running",
-      "summary": "原20k开门双环境评估已提交，等待实际10有效回合。",
+      "summary": "原20k开门评估仍运行，已完成有效回合0/10，继续保留现有双环境作业。",
       "title": "009原20k · 开门"
     },
     {
       "depends_on": [],
       "evidence": [
-        "实际micro4×accum8=32；lr_used1e-5；原目标20000；checkpoint_steps10000/15000/20000",
-        "8765 stop_after_step=12000已核对；最后实测11914 running",
-        "后续巡检仍须监测12k保存/终态，不自行撤销人工暂停"
+        "8765 GET /api/training/detail?device=a100&benchmark=b1k2026&run=b1k2026__v0__v00__train006&arm=baseline：paused step12000 worker_alive=false stop_after_step12000；PID2542217为历史PID",
+        "configuration.batch world_size1×microbatch4×accumulation8=32；step12000 lr_used0.00001",
+        "Output/B1k2026/v0/v00/train006/step012000/checkpoint；checkpoint_index complete=true optimizer_step12000 SHA256 202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
+        "已停止边界监测；此保存只证明错误配方安全暂停，科研节点需人工或云端诊断后解锁"
       ],
       "id": "train006-continue",
       "job_ids": [
@@ -76,15 +78,17 @@
       ],
       "priority": 1,
       "state": "blocked",
-      "summary": "既有续训Batch32不符合v058 Batch64，保留至已设置的12k完整暂停边界；不得计为合规续训或解锁其评估。",
+      "summary": "006已在12k完整保存暂停且worker退出，但实际Batch32不符v058，保留阻塞并禁止自动续跑或解锁评估。",
       "title": "006 · 开门续训至12k"
     },
     {
       "depends_on": [],
       "evidence": [
-        "POST /api/training/resume preview后start成功；PID2887761；starting worker_alive=true",
-        "outputs/shared/night-coordinator/night-20261203/train008-resume.json",
-        "parent SHA7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9；Adam/RNG/cursor retain；9k/12k保存"
+        "8765 GET /api/training/detail?device=a100&benchmark=b1k2026&run=b1k2026__v0__v00__train008&arm=baseline：PID2887761，worker_alive=true，running，A100 GPU0",
+        "metrics step6001至6050恰50条，lr_used唯一值0.00001；step6125 lr_used0.00001 global_gradient_norm0.34701207280158997 samples_per_second25.77038680523108",
+        "configuration.batch：world_size1×microbatch8×accumulation8=64；continuation constant warmup0 optimizer/rng/dataset_cursor retain；checkpoint_policy steps9000/12000",
+        "Output/B1k2026/v0/v00/train008/step006000/checkpoint；parent SHA256 7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9；checkpoint_index complete=true step6000，尚无9k/12k发布",
+        "outputs/shared/night-coordinator/night-20261203/train008-resume.json"
       ],
       "id": "train008-continue",
       "job_ids": [
@@ -92,7 +96,7 @@
       ],
       "priority": 1,
       "state": "running",
-      "summary": "原6k完整断点低LR续训已提交，Batch64恒定1e-5至12k；等待首50个真实lr_used验收。",
+      "summary": "抓袋续训实跑6125/12000，首50步实际学习率全部1e-5且Batch64，继续等待已批准保存点。",
       "title": "008 · 抓袋续训至12k"
     },
     {
@@ -114,8 +118,10 @@
     {
       "depends_on": [],
       "evidence": [
-        "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
-        "4090 GPU1；2环境×5；certified8180；seed42-51；原任务语言"
+        "8765 GET /api/launch/jobs?benchmark=b1k2026：PID3709688，running，4090 GPU1，2环境",
+        "stage_summary planned10 recorded1 remaining9 invalid0；task040_ffd654eaff30 success1 valid1 failed0 not_reached0；结果为物理判据记录，未人工视频复核",
+        "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005；录像位于env01/videos与env02/videos",
+        "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
       ],
       "id": "eval20-close",
       "job_ids": [
@@ -123,20 +129,22 @@
       ],
       "priority": 2,
       "state": "running",
-      "summary": "原20k关门双环境评估已提交，等待实际10有效回合。",
+      "summary": "原20k关门评估仍运行，当前成功1/有效1、无效0，尚余9个有效回合。",
       "title": "009原20k · 关门"
     },
     {
       "depends_on": [],
       "evidence": [
-        "outputs/shared/night-coordinator/night-20261203/handoff.md",
-        "certified stage task040_b57d225aa65a"
+        "8765 launch/jobs：ce825e6e0099与7e25517e0311均running，各2环境，4090 GPU0/1；策略身份connection-v1 max_envs_per_service4；未把GPU利用率低视作可派发",
+        "8765 inference/jobs?benchmark=b1k2026&device=a100：172.28.62.17:8033 ready PID2661336，原20k SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "8765 services：local checked_at02:13:46，GPU0 27532/49140MiB、GPU1 30005/49140MiB；remote checked_at02:14:46",
+        "开机本轮未preview/start，无新增job；资源就绪后仍需重新GET认证task040_b57d225aa65a并沿现有请求preview/start"
       ],
       "id": "eval20-switch",
       "job_ids": [],
       "priority": 2,
       "state": "waiting",
-      "summary": "等待4090空闲及8033共享服务至少2会话余量，随后通过现有preview/start启动开机10有效回合。",
+      "summary": "开门及关门双环境仍占用8033全部4个会话配额，开机待至少2会话余量与工作台GPU门禁通过后再预览提交。",
       "title": "009原20k · 开机"
     },
     {
@@ -178,7 +186,7 @@
       "title": "008新12k · 抓袋"
     }
   ],
-  "observed_at": "2026-12-02T18:10:05.307026+00:00",
+  "observed_at": "2026-12-02T18:17:00.250619+00:00",
   "plan_id": "night-20261203",
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "schema": 1,

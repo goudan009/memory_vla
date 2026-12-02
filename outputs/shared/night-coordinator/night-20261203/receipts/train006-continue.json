@@ -1,0 +1,14 @@
+{
+  "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
+  "node_id": "train006-continue",
+  "state": "blocked",
+  "summary": "006已在12k完整保存暂停且worker退出，但实际Batch32不符v058，保留阻塞并禁止自动续跑或解锁评估。",
+  "observed_at": "2026-12-03T02:15:04+08:00",
+  "evidence": [
+    "8765 GET /api/training/detail?device=a100&benchmark=b1k2026&run=b1k2026__v0__v00__train006&arm=baseline：paused step12000 worker_alive=false stop_after_step12000；PID2542217为历史PID",
+    "configuration.batch world_size1×microbatch4×accumulation8=32；step12000 lr_used0.00001",
+    "Output/B1k2026/v0/v00/train006/step012000/checkpoint；checkpoint_index complete=true optimizer_step12000 SHA256 202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
+    "已停止边界监测；此保存只证明错误配方安全暂停，科研节点需人工或云端诊断后解锁"
+  ],
+  "job_ids": ["b1k2026__v0__v00__train006"]
+}

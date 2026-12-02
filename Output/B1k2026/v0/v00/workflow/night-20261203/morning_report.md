@@ -3,3 +3,7 @@
 首次接管记录见startup_receipt.md；实时节点见reports/training/night-20261203/status.json与本目录state.json。当前尚非晨间终态，不将截止时间等同验收完成。
 
 晨间须更新原20k四阶段的成功/有效/无效、失败类型及录像；三训练的实测步数、lr_used、完整保存点SHA；列明009安全回退、006 Batch不符、Git旧版本/Ada部署/NVMe2兼容阻塞及可执行下一步。08:00后不提交新作业，已运行作业正常完成，08:45前按真实证据归档回传。
+
+02:15(+08:00)有限巡检：008真实6125/12000，PID2887761，Batch64，6001–6050共50条lr_used全部1e-5，首50步验收通过；训练仍running，9k/12k保存未发布。原20k开门ce825e6e0099仍running、有效0/10；关门7e25517e0311仍running、成功1/有效1、无效0、余9，不作最终成功率结论，未人工视频复核。两个作业占8033全部4会话配额，开机waiting，02:18+08:00重查资源后preview/start；本轮新增GPU操作0。
+
+006已paused12000且worker_alive=false，完整checkpoint SHA256 202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed；实际Batch32，科研节点仍blocked，不触发eval006-12k。009、Ada与Git旧版预检阻塞沿用；007保持complete12000、不追加。复用抓袋0/10与旧30k归档，不重跑。具体接口、PID、计数和后续触发见reports/training/night-20261203/patrol-0215.md及本地receipts。

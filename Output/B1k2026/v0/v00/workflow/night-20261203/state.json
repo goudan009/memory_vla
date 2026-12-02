@@ -6,11 +6,19 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T02:08:32.478030+08:00",
+  "observed_at": "2026-12-03T02:15:05+08:00",
+  "latest_patrol": {
+    "evidence": "reports/training/night-20261203/patrol-0215.md",
+    "new_gpu_actions": 0,
+    "eval20_switch": {"state": "waiting", "retry_at": "2026-12-03T02:18:00+08:00", "reason": "8033全部4会话配额被现有双评估占用"},
+    "train008_first50": {"steps": [6001, 6050], "count": 50, "lr_used_unique": [0.00001], "accepted": true},
+    "train006_checkpoint": {"step": 12000, "complete": true, "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed", "scientific_state": "blocked"}
+  },
   "evaluations": [
     {
       "id": "7e25517e0311",
       "state": "running",
+      "pid": 3709688,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_protocol": "diagnostic-stage-v1",
@@ -19,11 +27,11 @@
       "engineering_smoke": false,
       "stage_counts": {
         "planned_units": 10,
-        "recorded_units": 0,
-        "remaining_units": 10,
+        "recorded_units": 1,
+        "remaining_units": 9,
         "invalid_attempts": 0,
-        "units": [],
-        "stages": []
+        "units": [{"execution": "independent", "valid": 1, "success": 1, "invalid": 0}],
+        "stages": [{"stage_id": "task040_ffd654eaff30", "valid": 1, "success": 1, "failed": 0, "not_reached": 0, "invalid": 0}]
       },
       "native_valid": 0,
       "native_success": 0,
@@ -32,6 +40,7 @@
     {
       "id": "ce825e6e0099",
       "state": "running",
+      "pid": 3709502,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_protocol": "diagnostic-stage-v1",
@@ -121,7 +130,8 @@
       "job": {
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 6011,
+        "step": 6125,
+        "pid": 2887761,
         "worker_alive": true,
         "stop_after_step": null,
         "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
@@ -149,23 +159,18 @@
           ]
         }
       },
-      "new_metric_count": 11,
+      "new_metric_count": 125,
+      "first50_count": 50,
       "first50_lr_used": [
         0.00001
       ],
       "last_metrics": [
         {
-          "step": 6010,
+          "step": 6125,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "global_gradient_norm": 0.337327241897583,
-          "loss": 0.018
-        },
-        {
-          "step": 6011,
-          "lr_used": 0.00001,
-          "lr": 0.00001,
-          "global_gradient_norm": 0.2908190190792084,
+          "global_gradient_norm": 0.34701207280158997,
+          "samples_per_second": 25.77038680523108,
           "loss": null
         }
       ]
@@ -174,9 +179,9 @@
       "run": "006",
       "job": {
         "id": "b1k2026__v0__v00__train006",
-        "state": "running",
-        "step": 11999,
-        "worker_alive": true,
+        "state": "paused",
+        "step": 12000,
+        "worker_alive": false,
         "stop_after_step": 12000,
         "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
         "gpus": [
@@ -204,23 +209,16 @@
           ]
         }
       },
-      "new_metric_count": 5999,
+      "new_metric_count": 6000,
       "first50_lr_used": [
         0.00001
       ],
       "last_metrics": [
         {
-          "step": 11998,
+          "step": 12000,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "global_gradient_norm": 0.3631254732608795,
-          "loss": null
-        },
-        {
-          "step": 11999,
-          "lr_used": 0.00001,
-          "lr": 0.00001,
-          "global_gradient_norm": 0.5701608657836914,
+          "global_gradient_norm": 0.25503239035606384,
           "loss": null
         }
       ]
@@ -232,7 +230,7 @@
     "interval": "3min",
     "timeout_seconds": 900,
     "single_executor_lock": "outputs/shared/night-coordinator/night-20261203/patrol.lock",
-    "status": "configured; root handing over after Git receipt"
+    "status": "active patrol; bounded read-only reconciliation complete; parent coordinator will publish returned status"
   },
   "blockers": [
     "009 existing continuation prevents safe original20k rollback",
