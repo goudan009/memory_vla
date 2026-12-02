@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from workbench.experiments.research_graph import ResearchGraph, GraphConflict
+from workbench.experiments.research_graph import ResearchGraph, GraphConflict, training_notes_view
 
 
 class ResearchGraphTest(unittest.TestCase):
@@ -33,3 +33,24 @@ class ResearchGraphTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.save(value)
             self.assertFalse(store.path.exists())
+
+    def test_training_note_view_is_metadata_only_and_device_scoped(self):
+        record = json.dumps(['train','a100','run','baseline'], separators=(',', ':'))
+        graph = {'styles': [dict(scope='b1k2026', record=record, color=0, note='新备注', note_set=True)]}
+        job = dict(run='run', arm='baseline', benchmark='b1k2026', notes='启动记录')
+        value = {'jobs': [job, dict(job, run='other')]}
+        view = training_notes_view(value, graph, 'a100')
+        self.assertEqual(view['jobs'][0]['experiment_note'], '新备注')
+        self.assertEqual(view['jobs'][0]['notes'], '启动记录')
+        self.assertNotIn('experiment_note', job)
+        self.assertNotIn('experiment_note', view['jobs'][1])
+        self.assertNotIn('experiment_note', training_notes_view({'job': job}, graph, 'local')['job'])
+        graph['styles'][0].update(note='', note_set=True)
+        self.assertEqual(training_notes_view({'job': job}, graph, 'a100')['job']['experiment_note'], '')
+        del graph['styles'][0]['note_set']
+        self.assertNotIn('experiment_note', training_notes_view({'job': job}, graph, 'a100')['job'])
+        with tempfile.TemporaryDirectory() as directory:
+            store = ResearchGraph(Path(directory) / 'graph.json')
+            data = store.read()
+            data['styles'] = [dict(graph['styles'][0], note_set=True)]
+            self.assertEqual(store.save(data)['styles'][0]['note_set'], True)

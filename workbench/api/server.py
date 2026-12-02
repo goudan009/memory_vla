@@ -42,7 +42,7 @@ import human_review
 import episode_notes
 from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans
 from workbench.artifacts.checkpoint_notes import CheckpointNotes
-from workbench.experiments.research_graph import ResearchGraph, GraphConflict
+from workbench.experiments.research_graph import ResearchGraph, GraphConflict, training_notes_view
 from workbench.experiments.engineering_catalog import engineering_catalog
 from workbench.artifacts.annotations import AnnotationStore
 from workbench.artifacts import episodes as episode_artifacts
@@ -1845,7 +1845,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 action = route.rsplit('/', 1)[-1]
                 query = {k: v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
-                manager=self._training_for(query.pop('device','a100'),query.pop('benchmark',None))
+                device, benchmark = query.pop('device','a100'), query.pop('benchmark',None)
+                manager=self._training_for(device, benchmark)
                 if action == 'options': value = manager.options()
                 elif action == 'jobs': value = manager.snapshot()
                 elif action == 'detail': value = manager.detail(query)
@@ -1863,6 +1864,12 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(404)
                     return
+                if action in ('jobs', 'detail'):
+                    try:
+                        value = training_notes_view(value, RESEARCH_GRAPH.read(), device, benchmark)
+                    except (ValueError, OSError, TypeError):
+                        # Annotation failure must never hide live training jobs.
+                        pass
                 self._json(value)
             except (ValueError, OSError, subprocess.SubprocessError) as error:
                 self._json({'error': str(error)}, 400)

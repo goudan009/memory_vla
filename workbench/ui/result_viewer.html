@@ -1415,159 +1415,102 @@
     @container (max-width:680px){#page-launch #launch-create[data-view=inference]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-view=inference]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"infhead" "infconfig" "infstate";padding:14px}#page-launch #inference-inline-status{position:static}}
     @media(max-width:760px){#page-launch #launch-create[data-view=inference]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-view=inference]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"infhead" "infconfig" "infstate";padding:14px}#page-launch #inference-inline-status{position:static}}
 
-    /* Compact live inference/evaluation workspace. Reuse existing controls and safety checks. */
-    #page-launch[data-live-workspace=true] .launch-workspace,
-    body.workbench-embedded #page-launch[data-live-workspace=true] .launch-workspace{display:block!important;grid-template-columns:minmax(0,1fr)!important}
-    #page-launch[data-live-workspace=true] .launch-sidebar{display:none!important}
-    #page-launch[data-live-workspace=true] .launch-content{display:flex;flex-direction:column;gap:18px;padding:12px 18px;min-width:0}
+
+    /* Unified B1K launch workspace: experiment-management sidebar and two matching panels. */
+    #page-launch[data-live-workspace=true] .launch-workspace,body.workbench-embedded #page-launch[data-live-workspace=true] .launch-workspace{display:grid!important;grid-template-columns:235px minmax(0,1fr)!important;gap:12px!important;align-items:start;padding:12px;min-width:0}
+    #page-launch[data-live-workspace=true] .launch-sidebar,body.workbench-embedded #page-launch[data-live-workspace=true] .launch-sidebar{display:flex!important;flex-direction:column;align-self:start;position:sticky;top:12px;max-height:calc(100dvh - 100px);min-height:0!important;min-width:0;padding:0!important;margin:0!important;background:var(--wb-surface)!important;border:1px solid var(--wb-border)!important;border-radius:var(--wb-radius-panel)!important;box-shadow:none!important;overflow:hidden}
+    #page-launch[data-live-workspace=true] .launch-sidebar>:is(.section-head,.launch-nav,#launch-tree){display:none!important}
+    #page-launch[data-live-workspace=true] .launch-content{display:flex;flex-direction:column;gap:12px;padding:0!important;margin:0;background:transparent;min-width:0;container-type:inline-size}
     #page-launch[data-live-workspace=true] #launch-create{order:0}
     #page-launch[data-live-workspace=true] #inference-status-bar{order:1}
-    #page-launch[data-live-workspace=true] #launch-overview{order:2;padding:0;background:transparent;border:0;box-shadow:none}
-    #page-launch[data-live-workspace=true] #launch-create:not([hidden]),
-    body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"model eval" "model foot"!important;gap:8px 28px;padding:14px 18px!important;margin:0;max-width:none;border:0!important;background:var(--wb-surface,#fff);box-shadow:none!important;align-items:start}
+    #page-launch[data-live-workspace=true] #launch-overview{order:2;padding:0;background:transparent;border:0;box-shadow:none;overflow:visible}
+    #page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"model eval"!important;gap:12px!important;align-items:stretch!important;padding:0!important;margin:0;max-width:none;border:0!important;background:transparent;box-shadow:none!important;overflow:visible;box-sizing:border-box}
     #page-launch[data-live-workspace=true] #launch-create>#model-config{grid-area:model}
-    #page-launch[data-live-workspace=true] #launch-create>#eval-config{grid-area:eval;padding:0!important;border:0!important}
-    #page-launch[data-live-workspace=true] #launch-create>#launch-wizard-footer{grid-area:foot;position:static;padding:8px 0 0;margin:0;border:0;background:transparent;box-shadow:none}
-    #page-launch[data-live-workspace=true] #launch-create>:is(#model-config,#eval-config){min-width:0;background:transparent;border:0!important;box-shadow:none!important}
-    #page-launch[data-live-workspace=true] :is(#launch-wizard-header,#launch-wizard-review,#inference-create-heading,#inference-inline-status,#launch-service-hint,#launch-legacy-overview){display:none!important}
+    #page-launch[data-live-workspace=true] #launch-create>#eval-config{grid-area:eval}
+    #page-launch[data-live-workspace=true] #launch-create>:is(#model-config,#eval-config){display:flex;flex-direction:column;align-self:stretch;position:static;gap:0;padding:14px!important;margin:0!important;min-width:0;max-width:100%;box-sizing:border-box;border:1px solid var(--wb-border)!important;border-radius:var(--wb-radius-panel)!important;background:var(--wb-surface)!important;box-shadow:none!important;overflow:visible!important}
+    #page-launch[data-live-workspace=true] #launch-create :is(#launch-policy-heading,#eval-config>.section-head){display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:38px;padding:0 0 10px!important;margin:0 0 12px!important;border:0!important;border-bottom:1px solid var(--wb-border)!important;box-shadow:none;background:transparent;box-sizing:border-box;flex-wrap:nowrap}
+    #page-launch[data-live-workspace=true] #launch-create :is(#launch-policy-heading h3,#eval-config-title){font-size:15px!important;font-weight:650;line-height:1.4;margin:0;color:var(--wb-ink);white-space:nowrap}
     #page-launch[data-live-workspace=true] #launch-policy-heading span,#page-launch[data-live-workspace=true] #eval-config-title:before{display:none!important;content:none!important}
+    #page-launch[data-live-workspace=true] :is(#launch-wizard-header,#launch-wizard-review,#inference-create-heading,#inference-inline-status,#launch-service-hint,#launch-legacy-overview){display:none!important}
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-panel,#inference-form,#launch-form,fieldset,.form-block,.save-fields,.launch-fields,.launch-preview,.compact-fold){min-width:0;max-width:100%;box-sizing:border-box;overflow:visible}
     #page-launch[data-live-workspace=true] #launch-create #inference-panel{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
     #page-launch[data-live-workspace=true] #launch-create #inference-panel>summary{display:none}
-    #page-launch[data-live-workspace=true] #launch-create #inference-form>.inline-actions{display:flex!important;justify-content:flex-end;gap:6px;padding:8px 0;margin:0;border:0;flex-wrap:wrap}
-    #page-launch[data-live-workspace=true] #inference-target-hint{display:none}
-    #page-launch[data-live-workspace=true] #launch-create #launch-kind:not([hidden]){display:block!important;max-width:150px;font-size:11px}
-    #page-launch[data-live-workspace=true] #launch-create #launch-service-mode{margin:0 0 8px;font-size:11px}
-    #page-launch[data-live-workspace=true] #launch-create #launch-policy-connection{padding:0;border:0;background:transparent}
-    #page-launch[data-live-workspace=true] #launch-create #launch-policy-connection>h3{display:none}
-    #page-launch[data-live-workspace=true] #launch-create #inference-form>.inline-heading{margin:0;padding:0}
-    #page-launch[data-live-workspace=true] #launch-create #inference-form .inference-section-label{font-size:12px;margin:8px 0 4px}
-    #page-launch[data-live-workspace=true] #launch-create #inference-port-field .inference-required{font-size:10px}
-    #page-launch[data-live-workspace=true] #launch-create .launch-fields{gap:8px 12px;padding:4px 0 8px}
-    #page-launch[data-live-workspace=true] #launch-create :is(.form-block,.save-fields,.compact-fold){border:0;box-shadow:none}
-    #page-launch[data-live-workspace=true] #launch-create #inference-native-parameters{display:none!important}
-    #page-launch[data-live-workspace=true] #launch-create #inference-message:empty,
-    #page-launch[data-live-workspace=true] #launch-overview-message:empty,
-    #page-launch[data-live-workspace=true] #launch-device-status:empty{display:none}
-    #page-launch[data-live-workspace=true] #launch-unified-detail[hidden]{display:none!important}
-    #page-launch[data-live-workspace=true] #launch-unified-detail{margin-top:12px}
-    .live-topology{padding:12px 18px 16px;border-radius:10px;background:var(--wb-surface,#fff);min-width:0}
-    .live-topology-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 14px}
-    .live-topology-heading h2{font-size:15px;margin:0;font-weight:650}
-    .live-topology-heading small,.live-topology-label{font-size:11px;color:var(--wb-secondary,#667085)}
-    .live-topology-grid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,.32fr) minmax(0,1.2fr);align-items:start;gap:0;min-width:0}
-    .live-topology-column{display:grid;gap:9px;min-width:0;position:relative;z-index:1}
-    .live-topology-label{padding:0 8px 4px}
-    .live-topology-edges{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
-    .live-topology-edges path{fill:none;stroke:#9bb2d2;stroke-width:1.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
-    .live-node{min-width:0;min-height:60px;padding:8px 10px;border:0;border-radius:7px;background:var(--wb-subtle,#f3f6fa);display:grid;gap:5px}
-    .live-node-head{display:flex;align-items:center;gap:6px;min-width:0;justify-content:space-between}
-    .live-node-head strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
-    .live-node .live-node-meta{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;font-size:11px;color:var(--wb-secondary,#667085)}
-    .live-node .live-node-meta>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .live-node-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px}
-    .live-node-actions button,.live-topology-heading button{font-size:11px;min-height:25px;padding:3px 7px;background:transparent;border:0;border-radius:5px;color:var(--wb-accent,#456a99);box-shadow:none}
-    .live-node-actions button:hover:not(:disabled){background:var(--wb-selected,#e4ebf7)}
-    .live-node-actions button:disabled{opacity:.45;cursor:not-allowed}
-    .live-node .progress-track{height:3px;margin:0}
-    .live-node .progress-track span{background:#86a3ca}
-    .live-node-status{font-size:10px;white-space:nowrap;color:var(--wb-secondary,#667085)}
-    .live-node-status::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#86a3ca;margin-right:4px;vertical-align:2px}
-    .live-node-status[data-state=failed]::before,.live-node-status[data-state=interrupted]::before{background:#c17e70}
-    .live-topology-issues{margin-top:12px}
-    .live-topology-issues summary{font-size:11px;color:var(--wb-secondary,#667085);cursor:pointer}
-    .live-topology-issues .live-node{margin-top:6px}
-    .live-topology-empty{padding:8px;font-size:11px;color:var(--wb-secondary,#667085)}
-    @media(max-width:760px){
-      #page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"model" "eval" "foot"!important;gap:12px;padding:10px!important}
-      #page-launch[data-live-workspace=true] .launch-content{padding:8px;gap:12px}
-      .live-topology{padding:10px}.live-topology-grid{grid-template-columns:minmax(0,1fr) 32px minmax(0,1.2fr)}
-      .live-node{padding:6px}.live-node-actions button{padding:3px 4px}
-    }
-
-    /* Equal-height launch panels: one grid row, separate action bars, no clipping. */
-    #page-launch[data-live-workspace=true] #launch-create:not([hidden]),
-    body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){
-      grid-template-areas:"model eval"!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
-      gap:0!important;align-items:stretch!important;padding:18px 22px!important;
-      border-radius:10px;box-sizing:border-box;overflow:visible
-    }
-    #page-launch[data-live-workspace=true] #launch-create>:is(#model-config,#eval-config){
-      display:flex;flex-direction:column;align-self:stretch;gap:0;position:relative;
-      margin:0!important;min-width:0;max-width:100%;box-sizing:border-box;overflow:visible!important;
-      border-radius:0!important
-    }
-    #page-launch[data-live-workspace=true] #launch-create>#model-config{
-      padding:0 22px 0 0!important;border-inline-end:1px solid var(--wb-border,#dce3ed)!important
-    }
-    #page-launch[data-live-workspace=true] #launch-create>#eval-config{
-      padding:0 0 0 22px!important;border:0!important
-    }
-    #page-launch[data-live-workspace=true] #launch-create :is(#launch-policy-heading,#eval-config>.section-head){
-      display:flex;align-items:center;justify-content:space-between;gap:8px;
-      min-height:36px;padding:0 0 10px!important;margin:0 0 12px!important;
-      border:0!important;box-shadow:none;background:transparent;box-sizing:border-box;flex-wrap:wrap
-    }
-    #page-launch[data-live-workspace=true] #launch-create :is(#launch-policy-heading h3,#eval-config-title){
-      font-size:16px!important;font-weight:650;line-height:1.4;margin:0;color:var(--ink)
-    }
-    #page-launch[data-live-workspace=true] #launch-create :is(#inference-panel,#inference-form,#launch-form,fieldset,.form-block,.save-fields,.launch-fields,.launch-preview,.compact-fold){
-      min-width:0;max-width:100%;box-sizing:border-box;overflow:visible
-    }
     #page-launch[data-live-workspace=true] #launch-create :is(#inference-form,#launch-form){padding:0;margin:0;width:100%}
     #page-launch[data-live-workspace=true] #launch-create #launch-form{display:flex;flex-direction:column;flex:1 0 auto}
-    #page-launch[data-live-workspace=true] #launch-create .launch-fields{
-      grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 2px 10px!important;gap:10px 12px!important;align-items:start
-    }
-    #page-launch[data-live-workspace=true] #launch-create .launch-fields label{min-width:0;max-width:100%;box-sizing:border-box}
-    #page-launch[data-live-workspace=true] #launch-create .launch-fields :is(input:not([type=checkbox]):not([type=radio]),select:not([data-launch-choice-active])){
-      width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:36px;height:36px
-    }
-    #page-launch[data-live-workspace=true] #launch-create :is(.launch-choice-row,.launch-gpu-choices,.stage-selector-compact,.stage-compact-row,.stage-compact-grid,#launch-service-mode){
-      min-width:0;max-width:100%;box-sizing:border-box;overflow:visible
-    }
-    #page-launch[data-live-workspace=true] #launch-create :is(.launch-choice-row,.stage-compact-row,.stage-compact-grid) button{
-      min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box
-    }
+    #page-launch[data-live-workspace=true] #launch-create :is(.form-block,.save-fields){padding:0!important;margin:0 0 8px!important;border:0!important;background:transparent;box-shadow:none}
+    #page-launch[data-live-workspace=true] #launch-create :is(.form-block h3,.inference-section-label){font-size:12px;font-weight:600;color:var(--wb-secondary);margin:8px 0 4px!important;padding:0;border:0;background:transparent}
+    #page-launch[data-live-workspace=true] #launch-create #inference-form>.inline-heading{display:none}
+    #page-launch[data-live-workspace=true] #launch-create #inference-reload{font-size:11px;min-height:26px;padding:3px 6px;background:transparent;color:var(--wb-accent);border:0;box-shadow:none;white-space:nowrap}
+    #page-launch[data-live-workspace=true] #launch-create .launch-fields{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 0 8px!important;gap:10px!important;align-items:start;grid-auto-rows:auto}
+    #page-launch[data-live-workspace=true] #launch-create .launch-fields .wide{grid-column:1/-1}
+    #page-launch[data-live-workspace=true] #launch-create .launch-fields label{font-size:12px;color:var(--wb-secondary);gap:5px;min-width:0;max-width:100%;box-sizing:border-box;align-content:start;line-height:1.45}
+    #page-launch[data-live-workspace=true] #launch-create .launch-fields :is(input:not([type=checkbox]):not([type=radio]),select:not([data-launch-choice-active])),#page-launch[data-live-workspace=true] #launch-create #launch-kind{width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:34px;height:34px;border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);background:var(--wb-surface);font-size:12px;padding:6px 8px;box-shadow:none}
+    #page-launch[data-live-workspace=true] #launch-create #launch-kind{width:auto;max-width:145px;font-size:11px}
     #page-launch[data-live-workspace=true] #launch-create #inference-port{max-width:none}
-    #page-launch[data-live-workspace=true] #launch-create #inference-form>.inline-heading{min-height:32px;align-items:center}
-    #page-launch[data-live-workspace=true] #launch-create #model-config>.inference-form-actions,
-    #page-launch[data-live-workspace=true] #launch-create #eval-config>#launch-wizard-footer:not([hidden]),
-    #page-launch[data-live-workspace=true] #launch-create[data-wizard=false] #launch-form>.launch-actions{
-      display:flex!important;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;
-      margin-top:auto!important;margin-bottom:0!important;padding:12px 0 0!important;min-height:46px;
-      border:0!important;box-shadow:none;background:transparent;position:static;box-sizing:border-box;flex:0 0 auto
-    }
+    #page-launch[data-live-workspace=true] #launch-create :is(.launch-choice-row,.launch-gpu-choices,.stage-selector-compact,.stage-compact-row,.stage-compact-grid,#launch-service-mode){min-width:0;max-width:100%;box-sizing:border-box;overflow:visible}
+    #page-launch[data-live-workspace=true] #launch-create .launch-choice-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,78px),1fr));gap:4px}
+    #page-launch[data-live-workspace=true] #launch-create .launch-choice-row[hidden]{display:none!important}
+    #page-launch[data-live-workspace=true] #launch-create .launch-gpu-choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,86px),1fr))}
+    #page-launch[data-live-workspace=true] #launch-create :is(.launch-choice-row,.stage-compact-row,.stage-compact-grid) button,#page-launch[data-live-workspace=true] #launch-create #launch-service-mode label{min-width:0;max-width:100%;min-height:34px;padding:5px 7px;white-space:normal;overflow-wrap:anywhere;border:0;border-radius:var(--wb-radius-control);background:var(--wb-subtle);color:var(--wb-secondary);font-size:11px;box-sizing:border-box;box-shadow:none}
+    #page-launch[data-live-workspace=true] #launch-create .launch-gpu-choices button{min-height:44px;text-align:left;align-content:center}
+    #page-launch[data-live-workspace=true] #launch-create :is(.launch-choice-row,.stage-compact-row,.stage-compact-grid) button[aria-pressed=true],#page-launch[data-live-workspace=true] #launch-create #launch-service-mode label:has(input:checked){background:var(--wb-selected);color:var(--wb-accent);font-weight:600}
+    #page-launch[data-live-workspace=true] #launch-create #launch-service-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0 0 10px}
+    #page-launch[data-live-workspace=true] #launch-create #launch-service-mode label{position:relative;justify-content:center;align-items:center;cursor:pointer}
+    #page-launch[data-live-workspace=true] #launch-create #launch-service-mode input{position:absolute;opacity:0;width:1px;height:1px}
+    #page-launch[data-live-workspace=true] #launch-create #launch-service-mode label:focus-within{outline:2px solid var(--wb-accent);outline-offset:2px}
+    #page-launch[data-live-workspace=true] #launch-create #launch-policy-connection{padding:0;margin:0 0 6px;border:0;background:transparent}
+    #page-launch[data-live-workspace=true] #launch-create #launch-policy-connection>h3{display:none}
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-catalog-hint,#inference-port-hint,#launch-policy-summary,#launch-mode-hint){color:var(--wb-muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere;padding:0;margin:0;border:0;background:transparent}
+    #page-launch[data-live-workspace=true] #launch-create #inference-port-hint[data-warning=true]{color:var(--wb-danger)}
+    #page-launch[data-live-workspace=true] #launch-create [data-routine-hint=true]{display:none!important}
+    #page-launch[data-live-workspace=true] #launch-create #inference-native-parameters{display:none!important}
+    #page-launch[data-live-workspace=true] #launch-create .compact-fold{margin:6px 0;padding:0;border:0!important;background:transparent;box-shadow:none}
+    #page-launch[data-live-workspace=true] #launch-create .compact-fold>summary{font-size:11px;padding:6px 0;color:var(--wb-muted);border:0;background:transparent}
+    #page-launch[data-live-workspace=true] :is(#inference-message,#launch-overview-message,#launch-device-status):empty{display:none}
+    #page-launch[data-live-workspace=true] #launch-create #inference-target-hint{display:none}
+    #page-launch[data-live-workspace=true] #launch-create #model-config>.inference-form-actions,#page-launch[data-live-workspace=true] #launch-create #eval-config>#launch-wizard-footer:not([hidden]),#page-launch[data-live-workspace=true] #launch-create[data-wizard=false] #launch-form>.launch-actions{display:flex!important;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-top:auto!important;margin-bottom:0!important;padding:12px 0 0!important;min-height:48px;border:0!important;border-top:1px solid var(--wb-border)!important;box-shadow:none;background:transparent;position:static;box-sizing:border-box;flex:0 0 auto}
     #page-launch[data-live-workspace=true] #launch-create #eval-config>#launch-wizard-footer[hidden]{display:none!important}
-    #page-launch[data-live-workspace=true] #launch-create #launch-unified-message{
-      flex:1 1 100%;min-width:0;max-width:100%;overflow-wrap:anywhere;font-size:11px;line-height:1.5
-    }
+    #page-launch[data-live-workspace=true] #launch-create #launch-unified-message{flex:1 1 100%;min-width:0;max-width:100%;overflow-wrap:anywhere;font-size:11px;line-height:1.45}
     #page-launch[data-live-workspace=true] #launch-create #launch-unified-message[data-routine=true]{display:none!important}
-    #page-launch[data-live-workspace=true] #launch-create :is(#inference-submit,#launch-unified-submit,#launch-submit){
-      min-height:36px;min-width:108px;width:auto;max-width:100%;padding:8px 16px!important;
-      border:0;border-radius:6px;background:var(--wb-selected,#e4ebf7);color:var(--wb-accent,#456a99);
-      box-shadow:none;font-size:12px;font-weight:600;white-space:nowrap
-    }
-    #page-launch[data-live-workspace=true] #launch-create :is(#inference-submit,#launch-unified-submit,#launch-submit):active:not(:disabled){background:#285fc6;color:#fff}
-    #page-launch[data-live-workspace=true] #launch-create :is(#inference-check,#launch-check,#launch-api-recheck){
-      min-height:36px;padding:8px 12px;border:0;border-radius:6px;background:var(--wb-subtle);color:var(--wb-secondary);box-shadow:none;font-size:12px
-    }
-    @container (max-width:820px){
-      #page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){
-        grid-template-areas:"model" "eval"!important;grid-template-columns:minmax(0,1fr)!important;gap:16px!important;padding:14px!important
-      }
-      #page-launch[data-live-workspace=true] #launch-create>#model-config{padding:0 0 16px!important;border-inline-end:0!important;border-bottom:1px solid var(--wb-border,#dce3ed)!important}
-      #page-launch[data-live-workspace=true] #launch-create>#eval-config{padding:0!important}
-    }
-    @media(max-width:760px){
-      #page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){
-        grid-template-areas:"model" "eval"!important;grid-template-columns:minmax(0,1fr)!important;gap:16px!important;padding:12px!important
-      }
-      #page-launch[data-live-workspace=true] #launch-create>#model-config{padding:0 0 16px!important;border-inline-end:0!important;border-bottom:1px solid var(--wb-border,#dce3ed)!important}
-      #page-launch[data-live-workspace=true] #launch-create>#eval-config{padding:0!important}
-    }
-    @media(max-width:540px){
-      #page-launch[data-live-workspace=true] #launch-create .launch-fields{grid-template-columns:minmax(0,1fr)!important}
-    }
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-submit,#launch-unified-submit,#launch-submit){min-height:34px;min-width:106px;width:auto;max-width:100%;padding:7px 12px!important;border:0;border-radius:var(--wb-radius-control);background:var(--wb-selected);color:var(--wb-accent);box-shadow:none;font-size:12px;font-weight:600;white-space:nowrap}
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-submit,#launch-unified-submit,#launch-submit):active:not(:disabled){background:var(--wb-accent);color:#fff}
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-check,#launch-check,#launch-api-recheck){min-height:34px;padding:7px 10px;border:0;border-radius:var(--wb-radius-control);background:var(--wb-subtle);color:var(--wb-secondary);box-shadow:none;font-size:12px}
+    #page-launch[data-live-workspace=true] #launch-unified-detail[hidden]{display:none!important}
+    #page-launch[data-live-workspace=true] #launch-unified-detail{padding:14px;background:var(--wb-surface);border:1px solid var(--wb-border);border-radius:var(--wb-radius-panel)}
+    .live-topology{display:flex;flex-direction:column;min-height:0;min-width:0;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--wb-surface)}
+    .live-topology[hidden]{display:none!important}
+    .live-topology-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 10px;border-bottom:1px solid var(--wb-border);flex:none}
+    .live-topology-heading h2{font-size:13px;margin:0;font-weight:650;white-space:nowrap}
+    .live-topology-heading small,.live-topology-label{font-size:10px;color:var(--wb-muted)}
+    .live-topology-scroll{overflow:auto;min-height:0;padding:6px;flex:1}
+    .live-topology-grid{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+    .live-topology-column{display:grid;gap:2px;min-width:0;position:relative;z-index:1}
+    .live-topology-label{padding:5px 6px}
+    .live-topology-edges{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
+    .live-topology-edges path{fill:none;stroke:#9bb2d2;stroke-width:1.15;stroke-linecap:round;vector-effect:non-scaling-stroke}
+    .live-node{min-width:0;margin:1px 0 1px 12px;padding:5px 6px;border:0;border-radius:var(--wb-radius-small);background:var(--wb-surface);display:grid;gap:2px}
+    .live-node[data-kind=eval],.live-node[data-kind=pipeline]{margin-left:26px}
+    .live-node[data-unlinked=true]{margin-left:12px}
+    .live-node[data-selected=true],.live-node:hover{background:var(--wb-selected)}
+    .live-node-head{display:flex;align-items:center;gap:4px;min-width:0;justify-content:space-between}
+    .live-node-title{min-width:0;max-width:100%;flex:1;text-align:left;border:0;padding:0!important;background:transparent!important;box-shadow:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;color:var(--wb-ink)}
+    .live-node .live-node-meta{display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;font-size:10px;color:var(--wb-muted)}
+    .live-node .live-node-meta>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .live-node-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:2px}
+    .live-node-actions button{font-size:10px;min-height:22px;padding:2px 5px;background:transparent;border:0;border-radius:4px;color:var(--wb-accent);box-shadow:none}
+    .live-node-actions button:hover:not(:disabled){background:var(--wb-selected)}
+    .live-node-actions button:disabled{opacity:.45;cursor:not-allowed}
+    .live-node .progress-track{height:3px;margin:1px 0;background:var(--wb-border)}
+    .live-node .progress-track span{background:#86a3ca}
+    .live-node-status{font-size:10px;white-space:nowrap;color:var(--wb-muted)}
+    .live-node-status::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#86a3ca;margin-right:3px;vertical-align:1px}
+    .live-node-status[data-state=failed]::before,.live-node-status[data-state=interrupted]::before{background:var(--wb-danger)}
+    .live-topology-issues{margin-top:8px;padding:0 6px}
+    .live-topology-issues summary{font-size:11px;color:var(--wb-muted);cursor:pointer}
+    .live-topology-empty{padding:6px;font-size:11px;color:var(--wb-muted)}
+    @container (max-width:660px){#page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){grid-template-areas:"model" "eval"!important;grid-template-columns:minmax(0,1fr)!important}}
+    @media(max-width:1000px){#page-launch[data-live-workspace=true] .launch-workspace,body.workbench-embedded #page-launch[data-live-workspace=true] .launch-workspace{grid-template-columns:205px minmax(0,1fr)!important;gap:8px!important;padding:8px}}
+    @media(max-width:620px){#page-launch[data-live-workspace=true] .launch-workspace,body.workbench-embedded #page-launch[data-live-workspace=true] .launch-workspace{grid-template-columns:minmax(0,1fr)!important}#page-launch[data-live-workspace=true] .launch-sidebar,body.workbench-embedded #page-launch[data-live-workspace=true] .launch-sidebar{position:static;max-height:300px}#page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){grid-template-areas:"model" "eval"!important;grid-template-columns:minmax(0,1fr)!important}}
 
 </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
@@ -1621,7 +1564,7 @@
           </section>
           <section id="launch-overview">
             <div id="launch-device-status" class="inline-notice" role="status"></div><div id="launch-health-actions" hidden><button type="button" id="launch-health-refresh">重新检查状态</button></div><div id="launch-overview-message" role="status" aria-live="polite" class="launch-operation-message"></div>
-            <section id="launch-live-topology" class="live-topology" hidden aria-label="实时运行"><div class="live-topology-heading"><h2>实时运行</h2><small id="launch-live-count"></small></div><div id="launch-live-grid" class="live-topology-grid"><div class="live-topology-column" id="launch-live-services"></div><svg id="launch-live-edges" class="live-topology-edges" aria-hidden="true"></svg><div class="live-topology-column" id="launch-live-evals" style="grid-column:3"></div></div><details id="launch-live-issues" class="live-topology-issues" hidden><summary>异常记录</summary><div id="launch-live-issue-list"></div></details></section><div id="launch-unified-detail" aria-label="推理评估详情"><p class="empty">选择左侧记录。</p></div>
+            <section id="launch-live-topology" class="live-topology" hidden aria-label="实时运行"><div class="live-topology-heading"><h2>实时运行</h2><small id="launch-live-count"></small></div><div class="live-topology-scroll"><div id="launch-live-grid" class="live-topology-grid"><div class="live-topology-column" id="launch-live-services"></div><svg id="launch-live-edges" class="live-topology-edges" aria-hidden="true"></svg><div class="live-topology-column" id="launch-live-evals"></div></div><details id="launch-live-issues" class="live-topology-issues" hidden><summary>异常记录</summary><div id="launch-live-issue-list"></div></details></div></section><div id="launch-unified-detail" aria-label="推理评估详情"><p class="empty">选择左侧记录。</p></div>
             <div id="launch-legacy-overview" hidden>
             <div id="launch-overview-counts" class="workbench-counts"></div>
             <div class="launch-live-grid">
@@ -2004,7 +1947,9 @@
   function applyLaunchView(){
     const compact=compactLaunchPage();
     $("page-launch").dataset.liveWorkspace=String(compact);
-    $("launch-live-topology").hidden=!compact;
+    const topology=$("launch-live-topology"),topologyHost=compact?document.querySelector("#page-launch .launch-sidebar"):$("launch-overview");
+    if(topology.parentNode!==topologyHost)topologyHost.prepend(topology);
+    topology.hidden=!compact;
     if(compact){if(launchView==="overview"&&unifiedStatus.phase==="accepted")launchWizardMode="reuse";launchView="new";}
     else {$("launch-unified-detail").hidden=false;}
     const libero=window.benchmarkWorkbench?.current()==='libero';
@@ -2065,7 +2010,7 @@
     'inference-native-language':'任务指令','inference-history-mode':'历史对照',
     'launch-device':'评估设备','launch-mode':'运行方式','launch-gpu':'评估 GPU',
     'launch-preset':'评估协议','launch-video-steps':'录像速度','launch-seed-mode':'种子方式',
-    'launch-resume-budget':'本次运行量'
+    'launch-resume-budget':'本次运行量','inference-native-task':'任务','inference-version':'模型版本','launch-task':'任务'
   };
   let launchChoiceSyncPending=false;
   function syncLaunchChoices(){
@@ -2080,7 +2025,7 @@
       }
       // GPU selection always uses the same surface, even while loading or unselected.
       const gpuField=id==='inference-gpu'||id==='launch-gpu';
-      const active=gpuField||(options.length>0&&options.length<=6);
+      const active=gpuField||(['inference-version','launch-task'].includes(id)?options.length>0&&options.length<=4:options.length>0&&options.length<=6);
       row.classList.toggle('launch-gpu-choices',gpuField);
       row.hidden=!active||select.hidden;
       if(select.value)row.removeAttribute('aria-invalid');
@@ -2161,6 +2106,16 @@
     if((!enabled||compact)&&connection.parentNode===slot)home.after(connection);
     $('inference-panel').hidden=!compact&&enabled&&launchWizardMode!=='new'&&!inferenceTargetSecond;
     const modeControl=$('launch-service-mode');
+    if(compact){
+      const reload=$('inference-reload'),heading=$('launch-policy-heading');if(reload.parentNode!==heading)heading.append(reload);
+      const advanced=$('launch-new').querySelector('details.compact-fold>.launch-fields');
+      for(const id of ['launch-seed','launch-tag']){const label=$(id).closest('label');if(advanced&&label.parentNode!==advanced){const marker=document.createComment(id);label.before(marker);label._compactHome=marker;advanced.prepend(label);}}
+      for(const id of ['inference-gpu','inference-device','launch-mode','launch-gpu','launch-video-steps'])$(id).closest('label').classList.add('wide');
+      for(const id of ['inference-catalog-hint','inference-port-hint']){const el=$(id);el.dataset.routineHint=String(id==='inference-catalog-hint'?/^\d+ 个可选权重$/.test(el.textContent):el.dataset.warning!=='true'&&/请选择服务监听端口|启动前由设备校验/.test(el.textContent));}
+    }else{
+      const reload=$('inference-reload'),heading=$('inference-form').querySelector('.inline-heading');if(reload.parentNode!==heading)heading.append(reload);
+      for(const id of ['launch-seed','launch-tag']){const label=$(id).closest('label');if(label._compactHome){label._compactHome.replaceWith(label);delete label._compactHome;}}
+    }
     const inferenceActions=document.querySelector('.inference-form-actions'),evaluationFooter=$('launch-wizard-footer');
     const inferenceActionHost=$(compact?'model-config':'inference-form'),evaluationFooterHost=$(compact?'eval-config':'launch-create');
     if(inferenceActions.parentNode!==inferenceActionHost)inferenceActionHost.append(inferenceActions);
@@ -3018,10 +2973,10 @@
     if(!rect.width||!rect.height)return;
     svg.setAttribute('viewBox','0 0 '+rect.width+' '+rect.height);
     const nodes=new Map([...grid.querySelectorAll('[data-live-node]')].map(n=>[n.dataset.liveNode,n.getBoundingClientRect()]));
-    const paths=liveTopologyEdges.map(([a,b])=>{
+    const paths=liveTopologyEdges.map(([a,b],index)=>{
       const s=nodes.get(a),e=nodes.get(b);if(!s||!e)return '';
-      const x=s.right-rect.left,y=s.top+s.height/2-rect.top,ex=e.left-rect.left,ey=e.top+e.height/2-rect.top,d=(ex-x)*.52;
-      return '<path d="M '+x+' '+y+' C '+(x+d)+' '+y+' '+(ex-d)+' '+ey+' '+ex+' '+ey+'"/>';
+      const x=s.left-rect.left,y=s.top+s.height/2-rect.top,ex=e.left-rect.left,ey=e.top+e.height/2-rect.top,rail=Math.max(1,Math.min(x,ex)-5-index%3*2),bend=Math.min(9,Math.abs(ey-y)/2),sign=ey>=y?1:-1;
+      return '<path d="M '+x+' '+y+' C '+rail+' '+y+' '+rail+' '+y+' '+rail+' '+(y+sign*bend)+' L '+rail+' '+(ey-sign*bend)+' C '+rail+' '+ey+' '+rail+' '+ey+' '+ex+' '+ey+'"/>';
     }).join('');
     if(svg._paths!==paths){svg.innerHTML=paths;svg._paths=paths;}
   }
@@ -3062,7 +3017,7 @@
       const meta=service?launchDeviceLabel(j._device||j.device)+' · GPU '+(j.gpu_index??'—')+' · :'+(j.port??'—'):[j.device?launchDeviceLabel(j.device):'',p.total!=null?(p.n??'—')+'/'+p.total+' 回合':'',source].filter(Boolean).join(' · ');
       const note=!service&&!matches.length&&r.section!=='issues'?(r.section==='queue'?'等待资源或服务':'未匹配运行服务'):'';
       const percent=!service&&p.n!=null&&p.total?Math.max(0,Math.min(100,100*p.n/p.total)):null;
-      let actions=button('detail',r,'详情');
+      let actions='';
       if(service&&r.section==='active'){
         if(j.state==='ready')actions+=button('use',r,'用于评估');
         const reason=serviceStopReason(j);
@@ -3076,11 +3031,16 @@
           actions+=button('pause',r,j.state==='stopping'?'停止中…':'停止',blocked,blocked?'等待状态确认':'停止评估，保留结果');
         }
       }
-      return '<article class="live-node" data-live-node="'+esc(r.key)+'"><div class="live-node-head"><strong title="'+esc(title)+'">'+esc(title)+'</strong><span class="live-node-status" data-state="'+esc(j.state)+'">'+esc(state)+'</span></div><div class="live-node-meta"><span title="'+esc(meta)+'">'+esc(meta)+'</span>'+(note?'<span title="'+esc(launchEvalEndpoints(j).join(' / '))+'">'+esc(note)+'</span>':'')+'</div>'+(percent!=null?'<div class="progress-track"><span style="width:'+percent+'%"></span></div>':'')+'<div class="live-node-actions">'+actions+'</div></article>';
+      const ports=matches.length>1?matches.map(s=>':'+s.j.port).join(' / '):'';
+      return '<article class="live-node" data-live-node="'+esc(r.key)+'" data-kind="'+r.kind+'" data-unlinked="'+(!service&&!matches.length)+'" data-selected="'+(launchSelectedKey===r.key&&Boolean($('launch-unified-detail').dataset.liveOpen))+'"><div class="live-node-head"><button type="button" class="live-node-title" data-live-action="detail" data-live-key="'+esc(r.key)+'" title="'+esc(title)+'">'+esc(title)+'</button><span class="live-node-status" data-state="'+esc(j.state)+'">'+esc(state)+'</span></div><div class="live-node-meta"><span title="'+esc(meta)+'">'+esc(meta)+'</span>'+(note?'<span title="'+esc(launchEvalEndpoints(j).join(' / '))+'">'+esc(note)+'</span>':ports?'<span title="'+esc(ports)+'">'+esc(ports)+'</span>':'')+'</div>'+(percent!=null?'<div class="progress-track"><span style="width:'+percent+'%"></span></div>':'')+'<div class="live-node-actions">'+actions+'</div></article>';
     }
     const col=(label,rs)=>'<div class="live-topology-label">'+label+'</div>'+(rs.length?rs.map(node).join(''):'<div class="live-topology-empty">暂无</div>');
     const s=$('launch-live-services'),e=$('launch-live-evals'),i=$('launch-live-issue-list');
-    updateHTML(s,col('推理服务',services));updateHTML(e,col('评估任务',evaluations));updateHTML(i,issues.map(node).join(''));
+    const linked=services.map(service=>node(service)+evaluations.filter(r=>links.get(r.key)?.[0]===service).map(node).join('')).join('');
+    const waiting=evaluations.filter(r=>!links.get(r.key)?.length);
+    updateHTML(s,'<div class="live-topology-label">推理 / 关联评估</div>'+(linked||'<div class="live-topology-empty">暂无推理服务</div>'));
+    updateHTML(e,waiting.length?col('独立 / 等待评估',waiting):'');e.hidden=!waiting.length;
+    updateHTML(i,issues.map(node).join(''));
     $('launch-live-count').textContent=services.length+' 推理 · '+evaluations.length+' 评估';
     $('launch-live-issues').hidden=!issues.length;
     $('launch-live-issues').querySelector('summary').textContent='异常 '+issues.length;
@@ -3094,8 +3054,8 @@
         if(folder)void evaluationAction('pause',folder);
       }else if(action==='detail'){
         const detail=$('launch-unified-detail');
-        if(detail.dataset.liveOpen&&launchSelectedKey===row.key){delete detail.dataset.liveOpen;detail.hidden=true;return;}
-        launchSelectedKey=row.key;launchDetailTab='overview';detail.dataset.liveOpen='1';detail.hidden=false;renderUnifiedLaunchDetail();
+        if(detail.dataset.liveOpen&&launchSelectedKey===row.key){delete detail.dataset.liveOpen;detail.hidden=true;renderLiveTopology(launchTreeRows);return;}
+        launchSelectedKey=row.key;launchDetailTab='overview';detail.dataset.liveOpen='1';detail.hidden=false;renderUnifiedLaunchDetail();renderLiveTopology(launchTreeRows);detail.scrollIntoView({block:'nearest'});
       }
     });
     if($('launch-unified-detail').dataset.liveOpen&&![...services,...evaluations,...issues,...launchCheckpointRows].some(r=>r.key===launchSelectedKey)){delete $('launch-unified-detail').dataset.liveOpen;$('launch-unified-detail').hidden=true;}

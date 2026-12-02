@@ -84,7 +84,8 @@ class ResearchGraph:
             seen.add(key)
         seen = set()
         for style in value['styles']:
-            if (not isinstance(style, dict) or set(style) != {'scope','record','color','note'}
+            if (not isinstance(style, dict) or not {'scope','record','color','note'} <= set(style) <= {'scope','record','color','note','note_set'}
+                    or ('note_set' in style and type(style['note_set']) is not bool)
                     or not scope(style['scope']) or not record(style['record']) or not color(style['color'])
                     or not isinstance(style['note'], str) or len(style['note']) > 4000):
                 raise ValueError('记录样式不正确')
@@ -115,3 +116,42 @@ class ResearchGraph:
             finally:
                 temp.unlink(missing_ok=True)
             return data
+
+
+def training_notes_view(value, graph, device, benchmark=None):
+    """Project the shared experiment annotation into read-only training responses.
+
+    Preserve launch-time notes and never mutate the manager's live objects.
+    Exact device/run/arm matching prevents cross-experiment note leakage.
+    """
+    styles = {}
+    for style in graph.get('styles', []):
+        try:
+            key = tuple(json.loads(style['record']))
+            if len(key) == 4 and key[0] == 'train' and (style.get('note_set') is True or style.get('note')):
+                styles[(style['scope'], key)] = style['note']
+        except (ValueError, TypeError, KeyError):
+            continue
+
+    def annotate(job):
+        if not isinstance(job, dict):
+            return job
+        scope = job.get('benchmark') or benchmark or 'b1k'
+        run, arm = job.get('run'), job.get('arm')
+        if not isinstance(run, str) or not isinstance(arm, str):
+            return job
+        key = (scope, ('train', device, run, arm))
+        if key not in styles:
+            return job
+        return dict(job, experiment_note=styles[key])
+
+    if isinstance(value, list):
+        return [annotate(job) for job in value]
+    if not isinstance(value, dict):
+        return value
+    result = dict(value)
+    if isinstance(value.get('jobs'), list):
+        result['jobs'] = [annotate(job) for job in value['jobs']]
+    if isinstance(value.get('job'), dict):
+        result['job'] = annotate(value['job'])
+    return result

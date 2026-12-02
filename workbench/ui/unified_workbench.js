@@ -352,7 +352,7 @@ function details(n){
  }
  if(n.kind==='train'){
    const step=r.step??r.last?.step,total=r.max_steps??d.configuration?.optimizer_steps;
-   rows=[['状态',stateLabel(r.status||r.state)],['任务',taskName(r.task??d.configuration?.tasks?.join(', '))],['训练进度',step==null?null:String(step)+(total!=null?' / '+total:'')+' 步'],['训练损失',lossText(n)],['保存的权重',checkpointByTraining.has(n.id)?checkpointByTraining.get(n.id).length+' 份':'读取中'],['备注',r.notes],['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
+   rows=[['状态',stateLabel(r.status||r.state)],['任务',taskName(r.task??d.configuration?.tasks?.join(', '))],['训练进度',step==null?null:String(step)+(total!=null?' / '+total:'')+' 步'],['训练损失',lossText(n)],['保存的权重',checkpointByTraining.has(n.id)?checkpointByTraining.get(n.id).length+' 份':'读取中'],...(params.get('view')==='legacy'?[['实验备注',r.experiment_note??r.notes]]:[]),['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
    if(n.continuation){rows.splice(1,0,['来源训练',nodes.get(n.sourceTrainId)?.title||n.continuation.run],['来源权重',n.continuation.parent_checkpoint],['参数变化',n.description]);}
    else if(n.continuations?.length){
      rows.splice(1,0,['训练阶段',n.continuations.map((phase,index)=>'追加 '+(index+1)+'：'+
@@ -361,7 +361,7 @@ function details(n){
          (phase.changed_parameters||[]).join('、')||'参数已变化':phase.same_parameters===true?'与父训练一致':'阶段参数待核验').join('；')]);
    }
    settings=[['设备',({a100:'A100',a6000:'RTX 6000 Ada',local:'4090'})[n.device]||n.device],['GPU',r.gpus],['学习率',p.learning_rate],['批次大小',p.global_decisions??p.global_decisions_max],['微调方式',p.fine_tuning_mode]];
-   main.push(['training','查看训练曲线与日志',true]);
+   main.push(['training','训练详情',true]);
    if(d.analysis_report?.text)main.push(['report','下载训练报告']);
    more.push(['reload','重新读取权重']);
    if(n.benchmark==='b1k2026'||d.analysis_report?.text)more.push(['evidence','下载训练证据']);
