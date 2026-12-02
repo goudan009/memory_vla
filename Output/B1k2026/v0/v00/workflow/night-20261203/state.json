@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T04:04:04+08:00",
+  "observed_at": "2026-12-03T04:09:37+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0404.json",
+    "evidence": "reports/training/night-20261203/patrol-0409.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,23 +29,23 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T04:09:04+08:00",
+    "next_check_at": "2026-12-03T04:14:37+08:00",
     "inference_state": [
       {
-        "port": 8033,
-        "pid": 2661336,
         "state": "stopped",
+        "pid": 2661336,
+        "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "port": 8033,
         "gpu_index": 3,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
-        "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
       },
       {
-        "port": 8034,
-        "pid": 2620795,
         "state": "ready",
+        "pid": 2620795,
+        "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+        "port": 8034,
         "gpu_index": 3,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
-        "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a"
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint"
       }
     ]
   },
@@ -225,7 +225,7 @@
       "job": {
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 8066,
+        "step": 8160,
         "pid": 2887761,
         "worker_alive": true,
         "gpus": [
@@ -317,16 +317,16 @@
         "formal_training_number"
       ],
       "last_metrics": {
-        "step": 8066,
+        "step": 8160,
         "rank": 0,
-        "elapsed_seconds": 27336.821467876434,
+        "elapsed_seconds": 27661.409608125687,
         "lr_used": 0.00001,
         "lr": 0.00001,
-        "samples": 516224,
-        "step_seconds": 2.5333950519561768,
-        "data_wait_seconds": 0.2446516640484333,
+        "samples": 522240,
+        "step_seconds": 2.514923095703125,
+        "data_wait_seconds": 0.23746421560645103,
         "batches": 8,
-        "samples_per_second": 25.262542433159805,
+        "samples_per_second": 25.4480942615491,
         "cuda_peak_bytes": 36921530368,
         "cuda_allocated_bytes": 25559610880,
         "cuda_reserved_bytes": 37469814784,
@@ -335,25 +335,25 @@
         "effective_anchors": 68665,
         "dataset_cursor": {
           "epoch": 0,
-          "shard": 511,
-          "offset": 246,
-          "samples": 516224
+          "shard": 517,
+          "offset": 194,
+          "samples": 522240
         },
-        "global_gradient_norm": 0.2826756238937378,
-        "compute_seconds": 2.2887433879077435,
-        "sampling_equivalent_epoch": 7.518007718633948,
+        "global_gradient_norm": 0.2690355181694031,
+        "compute_seconds": 2.277458880096674,
+        "sampling_equivalent_epoch": 7.6056214956673704,
         "gradient_clipped": false,
-        "gradient_clipping_ratio": 0.028886684849987604,
+        "gradient_clipping_ratio": 0.02855392156862745,
         "flow_loss": {
-          "total": 0.014365364675936491,
-          "base": 0.0479048490524292,
-          "torso": 0.009925052523612976,
-          "left_arm": 0.0042392441204616,
-          "left_gripper": 0.002979518147185445,
-          "right_arm": 0.011848777532577515,
-          "right_gripper": 0.031392958015203476
+          "total": 0.012712419033050537,
+          "base": 0.04304335514704386,
+          "torso": 0.017884492874145508,
+          "left_arm": 0.0031604239983218057,
+          "left_gripper": 0.0025840052403509617,
+          "right_arm": 0.007467823901346752,
+          "right_gripper": 0.014735883101820946
         },
-        "loss": null
+        "loss": 0.0155
       },
       "first50_count": 50,
       "first50_lr_used": [
@@ -383,7 +383,17 @@
           "effective": 64
         }
       },
-      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/068b2d31b915a1692564e65e5c074fd8424f11ca7d003359ec07580ef47ccda9"
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/068b2d31b915a1692564e65e5c074fd8424f11ca7d003359ec07580ef47ccda9",
+      "first50": {
+        "count": 50,
+        "step_range": [
+          6001,
+          6050
+        ],
+        "lr_used_unique": [
+          0.00001
+        ]
+      }
     },
     {
       "run": "006",
