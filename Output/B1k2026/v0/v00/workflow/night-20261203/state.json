@@ -6,16 +6,16 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T03:27:46.987492+08:00",
+  "observed_at": "2026-12-03T03:33:36.124401+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0327.json",
+    "evidence": "reports/training/night-20261203/patrol-0333.json",
     "new_gpu_actions": 0,
     "eval20_switch": {
       "state": "running",
       "job_id": "4f069ed91379",
       "pid": 3762784,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
-      "recorded_units": 4,
+      "recorded_units": 6,
       "planned_units": 10
     },
     "train008_first50": {
@@ -25,7 +25,7 @@
       ],
       "count": 50,
       "lr_used_unique": [
-        0.00001
+        1e-05
       ],
       "accepted": true
     },
@@ -35,7 +35,7 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T03:33:00+08:00"
+    "next_check_at": "2026-12-03T03:38:36.124401+08:00"
   },
   "evaluations": [
     {
@@ -53,39 +53,41 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 4,
+            "planned": 6,
             "invalid": 0,
-            "valid": 4,
+            "valid": 6,
             "success": 0,
-            "success_rate": 0
+            "success_rate": 0.0
           }
         ],
         "stages": [
           {
             "execution": "independent",
             "stage_id": "task040_b57d225aa65a",
-            "valid": 4,
+            "valid": 6,
             "invalid": 0,
             "success": 0,
-            "failed": 4,
+            "failed": 6,
             "not_reached": 0,
-            "attempted": 4,
-            "planned_success_rate": 0,
-            "attempted_success_rate": 0
+            "attempted": 6,
+            "planned_success_rate": 0.0,
+            "attempted_success_rate": 0.0
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 4,
-        "remaining_units": 6,
+        "recorded_units": 6,
+        "remaining_units": 4,
         "invalid_attempts": 0
       },
-      "videos": 4,
+      "videos": 6,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4",
         "env01/videos/env01-ep8180-f3033-f3300-r002-a01.mp4",
+        "env01/videos/env01-ep8180-f3033-f3300-r003-a01.mp4",
         "env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4",
-        "env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4"
+        "env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4",
+        "env02/videos/env02-ep8180-f3033-f3300-r003-a01.mp4"
       ]
     },
     {
@@ -287,7 +289,7 @@
       "job": {
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 7420,
+        "step": 7526,
         "max_steps": 12000,
         "pid": 2887761,
         "worker_alive": true,
@@ -319,7 +321,7 @@
           "dataset_state.json": "3598e8ca1b86fdcee2d20b21f748c8dde5893aef2f6a12a306ed1a23f88b44ae"
         },
         "additional_steps": 6000,
-        "learning_rate": 0.00001,
+        "learning_rate": 1e-05,
         "scheduler": "constant",
         "warmup_ratio": 0,
         "optimizer": "retain",
@@ -382,16 +384,16 @@
         "formal_training_number"
       ],
       "last_metrics": {
-        "step": 7420,
+        "step": 7526,
         "rank": 0,
-        "elapsed_seconds": 25159.64546585083,
-        "lr_used": 0.00001,
-        "lr": 0.00001,
-        "samples": 474880,
-        "step_seconds": 2.535079002380371,
-        "data_wait_seconds": 0.24279184453189373,
+        "elapsed_seconds": 25506.65887784958,
+        "lr_used": 1e-05,
+        "lr": 1e-05,
+        "samples": 481664,
+        "step_seconds": 2.541884660720825,
+        "data_wait_seconds": 0.24251924082636833,
         "batches": 8,
-        "samples_per_second": 25.24576154822225,
+        "samples_per_second": 25.178168383867952,
         "cuda_peak_bytes": 36921530368,
         "cuda_allocated_bytes": 25559610880,
         "cuda_reserved_bytes": 37469814784,
@@ -400,29 +402,29 @@
         "effective_anchors": 68665,
         "dataset_cursor": {
           "epoch": 0,
-          "shard": 470,
-          "offset": 289,
-          "samples": 474880
+          "shard": 476,
+          "offset": 1009,
+          "samples": 481664
         },
-        "global_gradient_norm": 0.3002091348171234,
-        "compute_seconds": 2.2922871578484774,
-        "sampling_equivalent_epoch": 6.915896016893614,
+        "global_gradient_norm": 0.2771662175655365,
+        "compute_seconds": 2.299365419894457,
+        "sampling_equivalent_epoch": 7.014694531420665,
         "gradient_clipped": false,
-        "gradient_clipping_ratio": 0.031401617250673856,
+        "gradient_clipping_ratio": 0.03095934095136859,
         "flow_loss": {
-          "total": 0.01998782676199208,
-          "base": 0.048770482341448464,
-          "torso": 0.026469610631465912,
-          "left_arm": 0.006701925503356116,
-          "left_gripper": 0.00807250291109085,
-          "right_arm": 0.01665750252349036,
-          "right_gripper": 0.035941608250141144
+          "total": 0.012953947419705599,
+          "base": 0.033871911466121674,
+          "torso": 0.008149580098688602,
+          "left_arm": 0.003720455403838839,
+          "left_gripper": 0.0035493234172463417,
+          "right_arm": 0.011459696505750929,
+          "right_gripper": 0.05391635000705719
         },
-        "loss": 0.0168
+        "loss": null
       },
       "first50_count": 50,
       "first50_lr_used": [
-        0.00001
+        1e-05
       ],
       "checkpoints": [
         {
@@ -568,7 +570,7 @@
       "phase": {
         "parent_step": 6000,
         "parent_checkpoint_sha256": "5ca64f6b52a5a7a47d53ca19419beb893a9f470280c78e5f45a3a67d2aa6f4e6",
-        "learning_rate": 0.00001,
+        "learning_rate": 1e-05,
         "scheduler": "constant",
         "warmup_ratio": 0,
         "checkpoint_policy": {
@@ -582,13 +584,13 @@
       },
       "new_metric_count": 6000,
       "first50_lr_used": [
-        0.00001
+        1e-05
       ],
       "last_metrics": [
         {
           "step": 12000,
-          "lr_used": 0.00001,
-          "lr": 0.00001,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
           "global_gradient_norm": 0.25503239035606384,
           "loss": null
         }
