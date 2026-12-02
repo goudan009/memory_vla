@@ -88,6 +88,8 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--parallel-specs", type=_json)
     args = parser.parse_args()
+    started_monotonic = time.monotonic()
+    started_epoch = time.time()
     if args.parallel_specs:
         output = args.output.resolve()
         output.mkdir(parents=True, exist_ok=True)
@@ -100,7 +102,7 @@ def main():
                 if process.poll() is None:
                     process.send_signal(signal.SIGINT)
         signal.signal(signal.SIGINT, pause_children)
-        summary = {'state': 'starting', 'parallel_environments': [],
+        summary = {'state': 'starting', 'started_epoch': started_epoch, 'parallel_environments': [],
                    'evaluator_argv': [sys.executable, str(Path(__file__).resolve()), '--parallel-specs',
                                       json.dumps(args.parallel_specs), '--output', str(output)]}
         _write(output / 'runner.json', summary)
@@ -138,7 +140,7 @@ def main():
                 payload = read_stage_artifact(output, job['stage_plan'], include_records=True)
                 write_stage_artifact(output, job['stage_plan'], payload['records'])
         summary.update(state='paused' if paused else 'complete' if all(r['returncode'] == 0 for r in results) else 'failed',
-                       parallel_environments=results)
+                       parallel_environments=results, elapsed_wall_s=time.monotonic() - started_monotonic)
         _write(output / 'runner.json', summary)
         return 130 if paused else 0 if all(r['returncode'] == 0 for r in results) else 1
     if not args.serve_spec or not args.eval_spec:
@@ -178,7 +180,7 @@ def main():
         "num_rollouts": evaluate.get("num_rollouts"),
         "evaluation_seed": evaluate.get("seed"),
         "evaluation_data_sha256": evaluate.get("evaluation_data", {}).get("sha256"),
-        "state": "starting",
+        "state": "starting", "started_epoch": started_epoch,
     })
 
     env = policy_environment(serve)
@@ -265,6 +267,7 @@ def main():
             "instance_indices": evaluate.get("instance_indices"), "num_rollouts": evaluate.get("num_rollouts"),
             "evaluation_seed": evaluate.get("seed"),
             "evaluation_data_sha256": evaluate.get("evaluation_data", {}).get("sha256"),
+            "started_epoch": started_epoch,
             "state": "ready", "server_pid": external['pid'] if external else server.pid, "evaluator_argv": evaluator_argv,
             "server_argv": server_argv, "language": language,
         })
@@ -290,6 +293,8 @@ def main():
             "instance_indices": evaluate.get("instance_indices"), "num_rollouts": evaluate.get("num_rollouts"),
             "evaluation_seed": evaluate.get("seed"),
             "evaluation_data_sha256": evaluate.get("evaluation_data", {}).get("sha256"),
+            "started_epoch": started_epoch,
+            "elapsed_wall_s": time.monotonic() - started_monotonic,
             "state": "complete" if completed.returncode == 0 else "failed",
             "evaluator_returncode": completed.returncode,
             "evaluator_argv": evaluator_argv,
@@ -307,6 +312,8 @@ def main():
                 evaluator.wait()
             metadata = json.loads((output / 'runner.json').read_text())
             metadata['state'] = 'paused'
+            metadata['started_epoch'] = started_epoch
+            metadata['elapsed_wall_s'] = time.monotonic() - started_monotonic
             _write(output / 'runner.json', metadata)
         _terminate(server)
         server_log.close()
