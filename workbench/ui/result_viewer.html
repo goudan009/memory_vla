@@ -4155,6 +4155,7 @@
       setVideo();renderEpisodeSelection(r);renderPreviewControl(r);renderDetails(r);
     }; select.value=String(files.indexOf(chosen)); setVideo(); renderHumanReview(r,choice);
   }
+  const reviewWrites=new Set();
   let reviewKey='', reviewRequest=0, reviewStageTask=null, reviewStageOptions=[], reviewCauseWanted='', reviewSpecificWanted='',reviewSecondaryWanted='',reviewHasRecord=false;
   function setReviewStatus(state,label){const badge=$('review-status');badge.className=`review-status ${state}`;badge.textContent=label;}
   function syncReviewActions(){
@@ -4292,10 +4293,12 @@
   async function saveHumanReview(clear=false){
     const r=selected, choice=syncMedia(r), episode=choice?.episode;
     if(!r||!episode) return;
-    const message=$('review-message');
+    const message=$('review-message'),key=reviewKey;
+    if(!key||reviewWrites.has(key))return;
     if(!clear&&(!$('review-stage').value||!$('review-cause').value||!$('review-specific').value)){
       message.textContent='请依次选择失败阶段、主要根因和根因分类';return;
     }
+    reviewWrites.add(key);$('review-save').disabled=true;$('review-clear').disabled=true;
     try{
       const response=await fetch('/api/human-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
         ...episodeTarget(r,episode),action:clear?'delete':'save',
@@ -4310,17 +4313,23 @@
       const data=await response.json();
       if(!response.ok||data.error) throw new Error(data.error||`HTTP ${response.status}`);
       window.benchmarkWorkbench?.invalidateReview(r._folder);
-      updateEpisodeAnnotationState(r,episode,clear?false:true);
+      const current=runs.find(row=>row._folder===r._folder);
+      if(current)updateEpisodeAnnotationState(current,episode,!clear);
+      if(reviewKey!==key)return;
       if(clear){$('review-stage').value='';$('review-cause').value='';$('review-specific').value='';$('review-secondary-specific').value='';reviewSecondaryWanted='';message.textContent='已清除本集标注';syncReviewActions();}
       else message.textContent='标注已保存，并自动标记为已标注';
-    }catch(error){message.textContent='保存失败：'+error.message;}
+    }catch(error){if(reviewKey===key)message.textContent='保存失败：'+error.message;}
+    finally{reviewWrites.delete(key);if(reviewKey===key)syncReviewActions();}
   }
   function updateEpisodeAnnotationState(r,episode,annotated){
-    reviewHasRecord=annotated;
-    setReviewStatus(annotated?'complete':'pending',annotated?'已标注':'待标注');
-    for(const item of r._episodes||[])if(item.episode_index===episode.episode_index){item.human_reviewed=annotated;item.human_review_needs_update=false;}
-    if(episode.video_file&&r._video_episodes?.[episode.video_file]){r._video_episodes[episode.video_file].human_reviewed=annotated;r._video_episodes[episode.video_file].human_review_needs_update=false;}
-    syncReviewActions();
+    const matches=item=>episode._annotation_key!=null?item._annotation_key===episode._annotation_key:item.episode_index===episode.episode_index;
+    for(const item of [...(r._episodes||[]),...Object.values(r._video_episodes||{})])if(matches(item)){item.human_reviewed=annotated;item.human_review_needs_update=false;}
+    if(selected?._folder!==r._folder)return;
+    if(reviewKey===r._folder+':'+(episode._annotation_key??episode.episode_index)){
+      reviewHasRecord=annotated;
+      setReviewStatus(annotated?'complete':'pending',annotated?'已标注':'待标注');
+      syncReviewActions();
+    }
     renderEpisodeSelection(r);renderDetails(r);
   }
   $('review-save').onclick=()=>void saveHumanReview();
@@ -4483,8 +4492,8 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench();});
 </script>
 <script src="/workbench_adapters.js?ui=18"></script>
-<script src="/benchmarks.js?ui=18"></script>
-<script src="/training.js?ui=18"></script>
+<script src="/benchmarks.js?ui=19"></script>
+<script src="/training.js?ui=19"></script>
 
 <script src="/agent_experiments.js"></script>
 <script>
