@@ -91,14 +91,14 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   async function humanReview(run){
     const old=reviewReads.get(run);
     if(old&&Date.now()-old.at<30000)return old.promise;
-    const promise=(async()=>{const response=await fetch('/api/human-review?'+new URLSearchParams({run}),{cache:'no-store'});
+    const promise=(async()=>{const response=await fetch('/api/human-review?'+new URLSearchParams({run}),{cache:'no-store',signal:AbortSignal.timeout(12000)});
       const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'回合标注读取失败');return data;})();
     reviewReads.set(run,{at:Date.now(),promise});
     try{return await promise;}catch(error){reviewReads.delete(run);throw error;}
   }
   const annotationRunKey=(kind,run)=>JSON.stringify([kind,run]);
   async function annotationAPI(target){
-    const response=await fetch('/api/workbench/annotations?'+new URLSearchParams(target),{cache:'no-store'});
+    const response=await fetch('/api/workbench/annotations?'+new URLSearchParams(target),{cache:'no-store',signal:AbortSignal.timeout(12000)});
     const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'历史标注读取失败');return data;
   }
   async function hydrateAnnotations(records){
@@ -283,17 +283,21 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     if(nativeRefresh)return nativeRefresh;
     nativeRefresh=(async()=>{
       try{
-        const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store'}),data=await response.json();
+        const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(20000)}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'2026 评估记录不可查');
         nativeJobs=data.jobs.filter(job=>job.kind==='b1k2026_websocket'&&job.version!=='V_1_2').sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
         const adapter=window.workbenchBenchmarks.get('b1k2026').results;
         nativeJobs=await Promise.all(nativeJobs.map(job=>adapter.enrich(job)));
         if(benchmark!=='b1k2026'||page!=='results')return;
-        nativeRecords=nativeJobs.map(adapter.normalize);
-        renderNativeResults();el('evaluation-action-message').textContent='';
+        const records=nativeJobs.map(adapter.normalize);
+        // Initial data may render immediately; later polls publish only the hydrated
+        // snapshot, avoiding a raw/hydrated pair of full result redraws.
+        if(!nativeRecords.length){nativeRecords=records;renderNativeResults();}
+        await hydrateAnnotations(records);
+        if(benchmark!=='b1k2026'||page!=='results')return;
+        nativeRecords=records;renderNativeResults();
+        el('evaluation-action-message').textContent='';
         el('caption').textContent='B1K-2026 · '+nativeJobs.filter(job=>job.native_metrics?.length).length+' 条有效回合';
-        const records=nativeRecords;
-        void hydrateAnnotations(records).then(()=>{if(benchmark==='b1k2026'&&page==='results'&&nativeRecords===records)renderNativeResults();});
       }catch(error){if(benchmark==='b1k2026'&&page==='results')el('evaluation-action-message').textContent='读取失败：'+error.message;}
     })();
     try{await nativeRefresh;}finally{nativeRefresh=null;}
