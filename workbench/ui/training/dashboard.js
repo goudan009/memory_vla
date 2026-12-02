@@ -615,7 +615,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function renderDiagnostic(key,svgId,noteId,wide){
     const points=recordedDiagnostic(key),svg=el(svgId),note=el(noteId);
-    if(!points.length){svg.innerHTML='';note.textContent='未记录';return;}
+    const signature=JSON.stringify([key,wide,points]);
+    if(svg._seriesSignature===signature)return;
+    svg._seriesSignature=signature;
+    if(!points.length){svg.innerHTML='';svg.onpointermove=svg.onpointerleave=null;note.textContent='未记录';return;}
     const maxX=points.reduce((m,p)=>Math.max(m,p[0]),1),minY=points.reduce((m,p)=>Math.min(m,p[1]),Infinity),maxY=points.reduce((m,p)=>Math.max(m,p[1]),-Infinity),W=wide?900:440,H=wide?220:158,left=62,right=W-18,top=14,bottom=H-25;
     const spread=maxY-minY,padding=Math.max(spread*.08,Math.abs(maxY)*.04,1e-12);
     // Preserve the zero baseline for LR and norms; constant curves remain visible away from the border.
@@ -1531,6 +1534,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       el('train-checkpoint-undo').disabled = false;
     }
   }
+  // Keep extrema and endpoints in the rendered polyline. Statistics, EMA and
+  // hover readouts continue to use the full recorded series.
+  function plotTrainingCurve(points,limit=900){
+    if(points.length<=limit)return points;
+    const stride=Math.ceil(points.length/limit),out=[];
+    for(let i=0;i<points.length;i+=stride){
+      const end=Math.min(i+stride,points.length);let lo=i,hi=i;
+      for(let j=i+1;j<end;j++){if(points[j][1]<points[lo][1])lo=j;if(points[j][1]>points[hi][1])hi=j;}
+      for(const j of [...new Set([i,lo,hi,end-1])].sort((a,b)=>a-b))out.push(points[j]);
+    }
+    return out;
+  }
   function drawCurve() {
     if (!detail) return;
     const mode = el('train-curve-mode').value, chart = el('train-chart');
@@ -1539,6 +1554,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const weight = Number(el('train-curve-smoothing').value), showRaw = el('train-curve-raw').checked;
     const sourceLabel = {steps:detail.curve_metadata?.steps_label || '逐步 Loss',
       blocks:detail.curve_metadata?.blocks_label || '50 步加权均值',epochs:detail.curve_metadata?.epochs_curve_label||'完整 Epoch 加权均值'}[mode];
+    const signature=JSON.stringify([dashboardBenchmark,trainingDevice,chosen?.run,chosen?.arm,mode,weight,showRaw,sourceLabel,points]);
+    if(chart._curveSignature===signature)return;
+    chart._curveSignature=signature;
     el('train-curve-smoothing-value').textContent = weight.toFixed(2);
     el('train-curve-source-label').textContent = sourceLabel;
     el('train-curve-trend-label').textContent = weight ? 'EMA 平滑趋势' : sourceLabel + ' · 未平滑';
@@ -1547,8 +1565,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     chart.onpointermove = chart.onpointerleave = null;
     if (!points.length) { chart.innerHTML = '<text x="60" y="130" fill="#777">暂无对应训练数据</text>'; return; }
     const trend = smoothTrainingCurve(points, weight);
-    const maxX = Math.max(1,...points.map(p => p[0]));
-    let low = Math.min(...points.map(p => p[1])), high = Math.max(...points.map(p => p[1]));
+    const maxX = points.reduce((m,p)=>Math.max(m,p[0]),1);
+    let low = points.reduce((m,p)=>Math.min(m,p[1]),Infinity), high = points.reduce((m,p)=>Math.max(m,p[1]),-Infinity);
     const padding = Math.max((high-low)*.12,high*.02,1e-8); low = Math.max(0,low-padding); high += padding;
     const x = value => 85 + value/maxX*780, y = value => 250 - (value-low)/(high-low)*225;
     let svg = '';
@@ -1562,7 +1580,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-curve-legend').style.setProperty('--curve-color', color);
     const line = (values, raw) => '<polyline data-loss-series="' + (raw ? 'raw' : 'trend') + '" fill="none" stroke="' + color +
       '" stroke-opacity="' + (raw ? '.22' : '1') + '" stroke-width="' + (raw ? '1' : '2') +
-      '" stroke-linejoin="round" stroke-linecap="round" points="' + values.map(p => x(p[0]).toFixed(2)+','+y(p[1]).toFixed(2)).join(' ') + '"/>';
+      '" stroke-linejoin="round" stroke-linecap="round" points="' + plotTrainingCurve(values).map(p => x(p[0]).toFixed(2)+','+y(p[1]).toFixed(2)).join(' ') + '"/>';
     if (showRaw && weight > 0) svg += line(points, true);
     svg += line(trend, false);
     if (points.length === 1) svg += '<circle cx="' + x(points[0][0]) + '" cy="' + y(points[0][1]) + '" r="3" fill="' + color + '"/>';
@@ -1712,9 +1730,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-log-feedback').textContent = '';
     renderRunLog(true);
   }
-  async function loadDetail() {
+  let lastDetailPoll=null;
+  async function loadDetail({automatic=false}={}) {
     if (!chosen) return;
     const requested = chosen;
+    const key=JSON.stringify([dashboardBenchmark,trainingDevice,requested.run,requested.arm,currentJob()]);
+    // Completed histories need not transfer the entire metrics/log payload every 10s.
+    // Explicit refresh and every mutation still take the normal fresh-detail path.
+    if(automatic&&!liveStates.has(currentJob()?.status)&&lastDetailPoll?.key===key&&Date.now()-lastDetailPoll.at<60000&&el('train-detail-loading').hidden&&!el('train-header-actions').hidden)return;
     const result = await api('detail?run=' + encodeURIComponent(requested.run) + '&arm=' + encodeURIComponent(requested.arm));
     if (chosen !== requested) return;
     detail = adapter().detail(result);
@@ -1833,6 +1856,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-monitor-body').hidden = false;
     el('train-header-actions').hidden = false;
     if (!el('train-pane-logs').hidden) renderRunLog();
+    lastDetailPoll={key,at:Date.now()};
   }
   function updateCheckpointPath() {
     el('train-checkpoint-path').textContent = el('train-saved-checkpoint').value;
@@ -1874,12 +1898,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       option.textContent=option.dataset.baseLabel+checkpointNotes.brief(trainingDevice,option.value);
     }
   });
-  function refresh(){
+  function refresh({automatic=false}={}){
     if(refreshPromise)return refreshPromise;
-    refreshPromise=refreshImpl().finally(()=>{refreshPromise=null;});
+    refreshPromise=refreshImpl(automatic).finally(()=>{refreshPromise=null;});
     return refreshPromise;
   }
-  async function refreshImpl() {
+  async function refreshImpl(automatic=false) {
     refreshing = true;
     try {
       const devices=[...jobDevices],scope=dashboardBenchmark;
@@ -1915,7 +1939,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       }
       if (view === 'new' && !busy && !(el('train-form').contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')) && Date.now() - lastOptionsAt > 30000 && !result?.error) await loadOptions();
       renderJobs();
-      if (view === 'detail' && !result?.error) await loadDetail();
+      if (view === 'detail' && !result?.error) await loadDetail({automatic});
       else if(result?.error&&view==='detail'){el('train-header-actions').hidden=true;el('train-use-checkpoint').disabled=true;el('train-checkpoint-table').querySelectorAll('[data-ck-eval]').forEach(b=>b.disabled=true);message(deviceLabel()+' 不可查；当前详情为上次记录。',true);}
     } catch (error) { reportError(error); }
     finally { refreshing = false; }
@@ -2294,5 +2318,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       else el('page-training').textContent = error.message;
     }
   }};
-  setInterval(() => { if (mounted && !el('page-training').hidden) void refresh(); },10000);
+  function pollTraining(){if(mounted&&!document.hidden&&!el('page-training').hidden)void refresh({automatic:true});}
+  setInterval(pollTraining,10000);
+  document.addEventListener('visibilitychange',pollTraining);
 })();
