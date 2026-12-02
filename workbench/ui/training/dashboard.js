@@ -1912,7 +1912,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         const response=await fetch(source.api('jobs',device),{cache:'no-store'}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'记录不可查');
         const rows=source.jobs(data.jobs),summaries=await Promise.allSettled(rows.map(async raw=>{
-          if(!source.summaryDetails?.(raw))return source.job(raw);
+          // Native job snapshots already include step, state, GPU and parameter summary.
+          // Load full metrics/checkpoints only for the selected detail panel.
+          if(scope==='b1k2026'||!source.summaryDetails?.(raw))return source.job(raw);
           const job=source.job(raw),url=source.api('detail?'+new URLSearchParams({run:job.run,arm:job.arm||'baseline'}),device);
           const detail=await readTrainingDetail(url);
           return source.job(raw,detail);
