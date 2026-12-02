@@ -305,6 +305,22 @@
       "step": 4,
       "device": "a100",
       "report": "docs/workbench/research-graph-acceptance.md"
+    },
+    {
+      "eng_id": "eng027",
+      "kind": "training_acceptance",
+      "purpose": "修复任务长期受阻与错误续训",
+      "tested_version": "V0.0",
+      "status": "partial",
+      "report": "Output/B1k2026/engineering/workbench-reliability/night-recovery.md"
+    },
+    {
+      "eng_id": "eng028",
+      "kind": "evaluation_acceptance",
+      "purpose": "用动作统计辅助少量视频复核",
+      "tested_version": "V0.0",
+      "status": "partial",
+      "report": "Output/B1k2026/engineering/workbench-reliability/action-review.md"
     }
   ]
 }
