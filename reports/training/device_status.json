@@ -11,7 +11,7 @@
       "max_steps": 12000,
       "pid": 2887761,
       "state": "running",
-      "step": 6412
+      "step": 6682
     },
     {
       "device": "local",
@@ -98,16 +98,16 @@
       "device": "local",
       "gpus": [
         {
-          "free_mib": 20205,
+          "free_mib": 20096,
           "index": 0,
           "total_mib": 49140,
-          "used_mib": 28935
+          "used_mib": 29044
         },
         {
-          "free_mib": 15067,
+          "free_mib": 15111,
           "index": 1,
           "total_mib": 49140,
-          "used_mib": 34073
+          "used_mib": 34029
         }
       ],
       "name": "4090",
@@ -127,7 +127,7 @@
       "status": "observed"
     }
   ],
-  "observed_at": "2026-12-02T18:30:57.810996+00:00",
+  "observed_at": "2026-12-02T18:46:07.300082+00:00",
   "schema": "workbench-device-status-v1",
   "source": "workbench API; periodic snapshot, not a reservation",
   "status": "ok",

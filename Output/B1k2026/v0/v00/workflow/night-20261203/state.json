@@ -6,13 +6,13 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T02:42:13+08:00",
+  "observed_at": "2026-12-03T02:47:16+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0242.md",
+    "evidence": "reports/training/night-20261203/patrol-0247.md",
     "new_gpu_actions": 0,
     "eval20_switch": {
       "state": "waiting",
-      "retry_at": "2026-12-03T02:46:00+08:00",
+      "retry_at": "2026-12-03T02:51:00+08:00",
       "reason": "8033全部4会话配额仍被现有双评估预留"
     },
     "train008_first50": {
@@ -49,40 +49,41 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 7,
+            "planned": 8,
             "invalid": 0,
-            "valid": 7,
+            "valid": 8,
             "success": 2,
-            "success_rate": 0.2857142857142857
+            "success_rate": 0.25
           }
         ],
         "stages": [
           {
             "execution": "independent",
             "stage_id": "task040_ffd654eaff30",
-            "valid": 7,
+            "valid": 8,
             "invalid": 0,
             "success": 2,
-            "failed": 5,
+            "failed": 6,
             "not_reached": 0,
-            "attempted": 7,
-            "planned_success_rate": 0.2857142857142857,
-            "attempted_success_rate": 0.2857142857142857
+            "attempted": 8,
+            "planned_success_rate": 0.25,
+            "attempted_success_rate": 0.25
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 7,
-        "remaining_units": 3,
+        "recorded_units": 8,
+        "remaining_units": 2,
         "invalid_attempts": 0
       },
       "native_valid": 0,
       "native_success": 0,
-      "videos": 7,
+      "videos": 8,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4",
+        "env01/videos/env01-ep8180-f2640-f2880-r004-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
@@ -230,15 +231,15 @@
       "job": {
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 6610,
-        "max_steps": 12000,
         "pid": 2887761,
+        "step": 6703,
+        "max_steps": 12000,
         "worker_alive": true,
         "gpus": [
           0
         ],
-        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008"
       },
       "batch": {
         "world_size": 1,
@@ -297,43 +298,13 @@
       },
       "last_metrics": [
         {
-          "step": 6610,
-          "rank": 0,
-          "elapsed_seconds": 22411.91315126419,
+          "step": 6703,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "samples": 423040,
-          "step_seconds": 2.5012288093566895,
-          "data_wait_seconds": 0.23814919777214527,
-          "batches": 8,
-          "samples_per_second": 25.58742317399609,
-          "cuda_peak_bytes": 36921530368,
-          "cuda_allocated_bytes": 25559610880,
-          "cuda_reserved_bytes": 37469814784,
-          "cuda_peak_reserved_bytes": 37469814784,
-          "observation_stride": 1,
-          "effective_anchors": 68665,
-          "dataset_cursor": {
-            "epoch": 0,
-            "shard": 418,
-            "offset": 942,
-            "samples": 423040
-          },
-          "global_gradient_norm": 0.24890148639678955,
-          "compute_seconds": 2.263079611584544,
-          "sampling_equivalent_epoch": 6.160926236073691,
-          "gradient_clipped": false,
-          "gradient_clipping_ratio": 0.035249621785173976,
-          "flow_loss": {
-            "total": 0.012304254200147547,
-            "base": 0.046690856417020164,
-            "torso": 0.0071797678247094154,
-            "left_arm": 0.0044410428298371175,
-            "left_gripper": 0.0038072678726166487,
-            "right_arm": 0.009989148804119654,
-            "right_gripper": 0.009387576952576637
-          },
-          "loss": 0.016
+          "global_gradient_norm": 0.3219583332538605,
+          "samples_per_second": 25.37374598979513,
+          "step_seconds": 2.522292137145996,
+          "loss": null
         }
       ],
       "first50_count": 50,
@@ -342,22 +313,22 @@
       ],
       "checkpoints": [
         {
-          "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
           "step": 6000,
-          "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
+          "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
+          "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
         },
         {
-          "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint",
           "step": 4000,
-          "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a"
+          "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a",
+          "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint"
         }
       ],
       "checkpoint_index": {
         "optimizer_step": 6000,
-        "checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
-        "complete": true
+        "complete": true,
+        "checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
       },
-      "new_metric_count": 610
+      "new_metric_count": 703
     },
     {
       "run": "006",
