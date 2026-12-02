@@ -63,8 +63,10 @@ def archive_evaluations(common, root, jobs):
     """Archive native terminal records and raw per-episode JSON, not videos."""
     by_output = {j.get('output'): j for j in jobs}
     artifacts = root/'Output/B1k2026/v0/v00'
-    markers = list(artifacts.glob('train*/step*/eval/task*/eval*/evaluation.json'))
-    markers += list(artifacts.glob('train*/continuations/append*/step*/eval/task*/eval*/evaluation.json'))
+    # Official checkpoints use train_official but have no training run identity.
+    # Only numbered training runs belong in the per-training evidence archive.
+    markers = list(artifacts.glob('train[0-9]*/step*/eval/task*/eval*/evaluation.json'))
+    markers += list(artifacts.glob('train[0-9]*/continuations/append*/step*/eval/task*/eval*/evaluation.json'))
     for marker in markers:
         metadata = common.load(marker)
         job = by_output.get(str(marker.parent), {})

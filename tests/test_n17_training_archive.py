@@ -141,6 +141,24 @@ class NativeArchiveTests(unittest.TestCase):
             self.assertEqual(len(archived),1)
             self.assertEqual(json.loads(archived[0].read_text())['checkpoint_sha256'],'phase-hash')
 
+    def test_official_evaluation_without_training_run_does_not_block_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            artifacts = root/'Output/B1k2026/v0/v00'
+            official = artifacts/'train_official/step150000/eval/task000/eval001/evaluation.json'
+            official_data = archive.encoded(dict(run_id=None, checkpoint_id='official-sha256:hash',
+                checkpoint_sha256='hash', state='complete', workbench_job_id='official-eval'))
+            archive.write(official, official_data)
+            run = 'b1k2026__v0__v00__train004'
+            trained = artifacts/'train004/step002000/eval/task040/eval001/evaluation.json'
+            archive.write(trained, archive.encoded(dict(run_id=run, checkpoint_id=run+'__step002000',
+                checkpoint_sha256='trained-hash', state='complete', workbench_job_id='trained-eval')))
+            archive_evaluations(SimpleNamespace(**vars(archive)), root, [])
+            archived = list((root/archive.REPORT).glob('runs/a100/*/baseline/native_evaluations/*/evaluation.json'))
+            self.assertEqual(len(archived), 1)
+            self.assertEqual(json.loads(archived[0].read_text())['run_id'], run)
+            self.assertEqual(official.read_bytes(), official_data)
+
     def test_append_archive_records_parent_state_instead_of_generic_initialization(self):
         job = dict(run='b1k2026__v0__v00__train001__append001',arm='baseline',
                    category='additive_training',benchmark='b1k2026',state='complete',step=15000)
