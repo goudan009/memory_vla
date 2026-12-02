@@ -172,9 +172,9 @@ def test_shared_policy_lifecycle_persists_and_recovers_without_restarting(setup,
     monkeypatch.setattr(native, 'urlopen', lambda *args, **kwargs: Health())
     prepare = manager.prepare
     prepared = []
-    def counted(request):
+    def counted(request, **kwargs):
         prepared.append(request)
-        return prepare(request)
+        return prepare(request, **kwargs)
     monkeypatch.setattr(manager, 'prepare', counted)
     evaluation = dict(task='turning_on_radio', model_role='official', language_mode='official_default',
                       checkpoint_sha256=config['checkpoint_sha256'])

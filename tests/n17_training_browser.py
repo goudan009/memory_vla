@@ -114,8 +114,10 @@ def main():
             assert first['microbatch']==16 and first['finetune']['gradient_accumulation_steps']==2
             assert first['finetune']['global_batch_size']==32
             assert not {'test_id','experiment_id','share_existing'} & first.keys()
-            options['training_reservations']=[dict(run_id=run,preflight_run_id=run+'__preflight001',state='queued',request=template)]
+            options['training_reservations']=[dict(run_id=run,preflight_run_id=run+'__preflight001',state='queued',request=first)]
             browser.js("$('train-refresh').click();")
+            browser.wait("return $('train-n17-reservation').options.length===2")
+            browser.js("$('train-n17-reservation').selectedIndex=1;$('train-n17-reservation').dispatchEvent(new Event('input',{bubbles:true}));")
             browser.wait("return !$('train-native-phase').querySelector('option[value=formal]').disabled")
             browser.js("""
                 if($('train-observation-stride').value!=='8'||$('train-microbatch').value!=='16'||$('train-native-accum').value!=='2')throw Error('Editable recipe reset on refresh');
@@ -187,9 +189,13 @@ def main():
                 $('train-additional-save-steps').value='8000, 10000, 14000';
                 $('train-additional-panel').requestSubmit();
             """)
-            browser.wait("return $('train-action-dialog').open")
+            browser.wait("return !$('train-additional-start').disabled")
             additional=[v for p,v in writes if p=='/api/training/resume' and v.get('mode')=='additional']
             assert len(additional)==1 and additional[0]['preview']
+            browser.js("$('train-additional-start').click();")
+            browser.wait("return $('train-additional-panel').hidden")
+            additional=[v for p,v in writes if p=='/api/training/resume' and v.get('mode')=='additional']
+            assert len(additional)==2 and additional[0]['preview']
             assert additional[0]['additional_steps']==9000 and additional[0]['learning_rate']==1e-5
             assert additional[0]['expected_checkpoint']=='/fixture/step006000/checkpoint'
             assert additional[0]['gpus']==[0,1,2,3]
@@ -197,13 +203,10 @@ def main():
             assert additional[0]['effective_batch']==64
             assert additional[0]['checkpoint_steps']==[8000,10000,14000]
             assert 'checkpoint_interval' not in additional[0]
-            browser.js("if(!$('train-action-text').textContent.includes('GPU：0,1,2,3')||!$('train-action-text').textContent.includes('15000'))throw Error('Missing GPU/save summary');")
-            browser.js("$('train-action-confirm').click();")
-            browser.wait("return $('train-additional-panel').hidden")
-            additional=[v for p,v in writes if p=='/api/training/resume' and v.get('mode')=='additional']
+            browser.js("if($('train-action-dialog').open)throw Error('Unexpected extra confirmation');")
             assert len(additional)==2 and 'preview' not in additional[1]
             assert {k:v for k,v in additional[0].items() if k!='preview'}==additional[1]
-            print('PASS: stride/hardware survive refresh; explicit additive preview and independent submit (mocked)',flush=True)
+            print('PASS: stride/hardware survive refresh; separate additive check and start (mocked)',flush=True)
             before=len(writes)
             browser.js("""
                 $('train-additional-open').click();
@@ -221,16 +224,26 @@ def main():
                 $('train-additional-save-mode').value='interval';$('train-additional-save-mode').dispatchEvent(new Event('change'));
                 $('train-additional-save-interval').value='500';$('train-additional-panel').requestSubmit();
             """)
-            browser.wait("return $('train-action-dialog').open")
-            assert writes[-1][1]['checkpoint_interval']==500 and 'checkpoint_steps' not in writes[-1][1]
-            browser.js("$('train-action-cancel').click();")
-            browser.wait("return !$('train-additional-lr').disabled")
+            browser.wait("return !$('train-additional-start').disabled")
             assert len(writes)==before+1
-            browser.js("$('train-additional-panel').requestSubmit();")
-            browser.wait("return $('train-action-dialog').open")
-            browser.js("$('benchmark-choice').value='b1k';$('benchmark-choice').dispatchEvent(new Event('change'));")
-            browser.wait("return !$('train-action-dialog').open&&$('benchmark-choice').value==='b1k'")
-            assert len(writes)==before+2, 'scope switch must not submit an additive phase'
+            browser.js("$('train-additional-start').click();")
+            browser.wait("return $('train-additional-panel').hidden")
+            assert writes[-1][1]['checkpoint_interval']==500 and 'checkpoint_steps' not in writes[-1][1]
+            assert len(writes)==before+2
+            browser.js("""
+                const originalFetch=window.fetch;
+                window.fetch=async(url,options)=>{
+                    const response=await originalFetch(url,options);
+                    if(options?.body){const request=JSON.parse(options.body);if(request.mode==='additional'&&request.preview)await new Promise(resolve=>window.releaseAdditionalPreview=resolve);}
+                    return response;
+                };
+                $('train-additional-open').click();$('train-additional-lr').value='0.00001';$('train-additional-scheduler').value='constant';$('train-additional-warmup').value='0';
+                $('train-additional-panel').requestSubmit();
+            """)
+            browser.wait("return typeof window.releaseAdditionalPreview==='function'")
+            browser.js("$('benchmark-choice').value='b1k';$('benchmark-choice').dispatchEvent(new Event('change'));releaseAdditionalPreview();")
+            browser.wait("return $('train-additional-panel').getAttribute('aria-busy')!=='true'&&$('benchmark-choice').value==='b1k'")
+            assert len(writes)==before+3, 'scope switch must not submit an additive phase'
             browser.js("$('benchmark-choice').value='b1k2026';$('benchmark-choice').dispatchEvent(new Event('change'));")
             browser.wait("return !$('train-additional-open').hidden")
             browser.js("if(!$('train-additional-panel').hidden)throw Error('Old additive draft survived scope switch');")

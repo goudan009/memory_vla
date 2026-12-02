@@ -1109,7 +1109,7 @@
    <div id="train-detail-loading" class="empty" role="status" hidden>正在读取训练详情…</div>
    <div id="train-monitor-body"><div id="train-phase-row" hidden></div>
 
-   <form id="train-additional-panel" class="details" hidden>
+   <form id="train-additional-panel" class="details" novalidate hidden>
     <h3>追加训练</h3><p id="train-additional-budget-preview" class="train-info" role="status"></p><p class="train-hint">原训练结束后增加新的预算；保留模型、Adam状态、随机数和采样位置，重新设置本阶段学习率。结果独立保存。</p>
     <div class="train-config-fields">
      <label>新增优化步<input id="train-additional-steps" type="number" min="1" step="1" required></label>
@@ -1128,7 +1128,7 @@
      <label id="train-additional-save-interval-field">保存间隔（步）<input id="train-additional-save-interval" type="number" min="1" step="1"></label>
      <label id="train-additional-save-steps-field" hidden>累计保存步数<input id="train-additional-save-steps" type="text" placeholder="例如 8000, 10000, 12000"><span class="train-hint">用逗号或空格分隔；留空则仅在结束时保存。</span></label>
     </div><p id="train-additional-checkpoint-note" class="train-hint" hidden>保存完整模型、Adam、随机数和采样状态，保留所选断点、不自动清理。阶段结束及安全暂停时始终保存；原训练的权重和结果保持不变。</p>
-    <div class="train-actions"><button type="submit">检查配置并追加训练</button><button id="train-additional-close" type="button">收起</button></div><p id="train-additional-message" role="status"></p>
+    <div class="train-actions"><button id="train-additional-check" type="submit">检查配置</button><button id="train-additional-start" type="submit" disabled>启动追加训练</button><button id="train-additional-close" type="button">收起</button></div><p id="train-additional-message" role="status"></p>
    </form>
 
    <form id="train-resume-panel" class="details" hidden>
