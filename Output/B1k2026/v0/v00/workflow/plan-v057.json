@@ -47,6 +47,10 @@
       "step012000": "8f7fd3b27c7df4683a2f9a3903b1106188c66f6a7f38cc2a4a62a670e99ae975"
     },
     "a100_sync_digest": "eabfa7c08c4c523edfdd5969cb06f5d67a34ff46d204b776b5aa7d2e61418292",
-    "tests": "85 passed"
+    "tests": "85 passed",
+    "deferred": {
+      "run_id": "b1k2026__v0__v00__train009__append001",
+      "reason": "活动追加训练/评估仍在使用，migration-preview 明确拒绝迁移；保留原目录与冻结权重"
+    }
   }
 }

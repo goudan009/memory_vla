@@ -519,3 +519,5 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 源码已经由 `/api/training/sync` 同步至 A100 live deployment，digest `eabfa7c08c4c523edfdd5969cb06f5d67a34ff46d204b776b5aa7d2e61418292`，随后安全重载 8765 服务。CPU/API 回归 `85 passed`；未启动新的 GPU 训练或评估，未迁移的其他追加记录保持原状并继续由活动/归属检查保护。
 
+补充巡检：对活动 `b1k2026__v0__v00__train009__append001` 执行只读 migration preview，工作台返回“追加训练或其评估仍在使用，暂缓迁移”；因此该记录不在本轮迁移范围，训练与评估继续保持原冻结路径。
+
