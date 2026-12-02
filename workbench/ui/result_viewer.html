@@ -4161,8 +4161,9 @@
   function syncReviewActions(){
     const selectedCount=[$('review-stage').value,$('review-cause').value,$('review-specific').value].filter(Boolean).length;
     $('review-progress').textContent=`已选择 ${selectedCount}/3 项`;
-    $('review-save').disabled=!reviewKey||selectedCount!==3;
-    $('review-clear').disabled=!reviewKey||!reviewHasRecord;
+    const saving=reviewWrites.has(reviewKey);
+    $('review-save').disabled=saving||!reviewKey||selectedCount!==3;
+    $('review-clear').disabled=saving||!reviewKey||!reviewHasRecord;
     $('review-cause-delete').disabled=!reviewKey||!selectedReviewCause()||!!selectedReviewCause()?.default_code;
     $('review-specific-delete').disabled=!reviewKey||!selectedReviewSpecific()||!!selectedReviewSpecific()?.default_code;
     const secondaryId=$('review-secondary-specific').value,secondaryOption=selectedReviewStage()?.supplements?.find(item=>item.id===secondaryId);
