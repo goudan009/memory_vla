@@ -57,12 +57,12 @@ def safe(value):
     return value
 
 
-def api(base, action, **query):
+def api(base, action, *, _timeout=90, **query):
     url = base.rstrip('/')+'/api/'+action
     if query:
         url += '?'+urlencode(query)
     try:
-        with build_opener(ProxyHandler({})).open(url, timeout=90) as response:
+        with build_opener(ProxyHandler({})).open(url, timeout=_timeout) as response:
             value = json.load(response)
     except HTTPError as error:
         body = error.read().decode(errors='replace')
@@ -410,6 +410,7 @@ def render_run_report(root, directory, record):
 def render(root):
     lines = ['# 训练与评估自动汇总', '',
         '由 `scripts/training_archive.py` 按固定规则生成，无 LLM 参与。原始数据及 SHA-256 清单见各事件链接。', '',
+        '设备占用与活动作业：[最新设备快照](device_status.md) · [同步状态](sync_status.json)（周期性更新，非实时）。', '',
         '首次安装只补录指定历史 run；随后自动记录工作台新训练及已有训练的完成、暂停、失败、取消事件。',
         '训练显示最近一次归档终态；训练恢复后，等下一个终态再更新。评估独立收录完成、中断、失败和取消的结果，不要求训练已归档。运行中的评估不计作终态。', '',
         'Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N1.7 分组 flow MSE 与 Trainer 日志区间 Loss 分列。首尾均值各取最多100条记录，'
@@ -489,20 +490,46 @@ def sync_remote_for_publish(root):
         return
     if git(root, 'rev-list', '--count', 'HEAD..' + remote) == '0':
         return
-    if git(root, 'status', '--porcelain', '--untracked-files=normal'):
-        raise RuntimeError('Remote main has new commits, but uncommitted local edits prevent automatic merge; '
-                           'commit or temporarily save those edits before pulling. Reports remain committed locally.')
-    try:
-        git(root, '-c', 'merge.autoStash=false', 'merge', '--no-edit', '--ff', remote)
-    except RuntimeError as error:
-        # We started from a clean checkout; abort only our own failed merge.
-        merge_head = Path(git(root, 'rev-parse', '--git-path', 'MERGE_HEAD'))
-        if not merge_head.is_absolute():
-            merge_head = root / merge_head
-        if merge_head.exists():
-            git(root, 'merge', '--abort')
-        raise RuntimeError('Automatic archive merge failed (possible file conflict); '
-                           'both commit histories are preserved. Resolve manually.\n' + str(error)) from error
+    from scripts.workbench_git_sync import merge_target
+    merge_target(root, remote)
+
+
+def publish_reports_without_checkout(root):
+    """Publish a report-only merge without touching live source or local HEAD.
+
+    Used when the shared sync policy defers a runtime update. The remote merge
+    includes both histories and is pushed normally, never with force. A later
+    idle sync fast-forwards the checkout. Conflicts are not silently resolved.
+    """
+    from scripts.workbench_git_sync import Deferred
+    head = git(root, 'rev-parse', 'HEAD')
+    remote = git(root, 'rev-parse', 'refs/remotes/origin/main')
+    common = git(root, 'merge-base', head, remote)
+    # Inspect every local-only commit, including files later reverted, so this
+    # path cannot incidentally publish unreviewed development commits.
+    for commit in git(root, 'rev-list', common+'..'+head).splitlines():
+        parents = git(root, 'rev-list', '--parents', '-n', '1', commit).split()
+        if len(parents) != 2:
+            raise Deferred('local_history_requires_agent')
+        paths = git(root, 'diff', '--name-only', '--no-renames', parents[1], commit).splitlines()
+        if any(not path.startswith('reports/training/') for path in paths):
+            raise Deferred('local_development_requires_agent')
+    if head == common:
+        return dict(status='deferred', reason='runtime_update_waiting_for_idle',
+                    reports='already_on_remote')
+    result = subprocess.run(['git', '-C', str(root), 'merge-tree', '--write-tree',
+                             remote, head], capture_output=True, text=True, timeout=120)
+    if result.returncode:
+        raise Deferred('report_merge_requires_agent')
+    tree = result.stdout.splitlines()[0]
+    if not re.fullmatch(r'[0-9a-f]{40,64}', tree):
+        raise Deferred('report_merge_tree_invalid')
+    commit = git(root, 'commit-tree', tree, '-p', remote, '-p', head,
+                 '-m', 'reports: publish evidence without applying runtime changes')
+    if git(root, 'rev-parse', 'HEAD') != head:
+        raise Deferred('head_changed')
+    git(root, 'push', 'origin', commit+':main')
+    return dict(status='published', checkout='deferred_runtime_update')
 
 
 def publish(root):
@@ -535,8 +562,21 @@ def publish_locked(root):
     git(root, 'add', '--', str(REPORT))
     if git(root, 'diff', '--cached', '--name-only', '--', str(REPORT)):
         git(root, 'commit', '--only', '-m', 'reports: automatically archive training evidence', '--', str(REPORT))
+    from scripts.workbench_git_sync import Deferred
     for attempt in range(2):
-        sync_remote_for_publish(root)
+        try:
+            sync_remote_for_publish(root)
+        except Deferred as error:
+            if str(error) == 'runtime_update_waiting_for_idle':
+                try:
+                    return publish_reports_without_checkout(root)
+                except Deferred as blocked:
+                    return dict(status='deferred', reason=str(blocked))
+                except RuntimeError:
+                    if attempt:
+                        raise
+                    continue  # Remote may have advanced; fetch and retry once.
+            return dict(status='deferred', reason=str(error))
         try:
             git(root, 'push', 'origin', 'HEAD:main')  # Never force, reset, stash or rebase.
             return dict(status='published')
@@ -589,6 +629,259 @@ def verify(root):
     print(json.dumps(dict(verified_payload_files=count, verified_evaluations=len(eval_origins))))
 
 
+
+# A small, mutable device snapshot rides along with normal archive publication.
+# The 5-minute training scan is not a 5-minute resource-status Git commit.
+DEVICE_STATUS = REPORT / 'device_status.json'
+DEVICE_STATUS_MD = REPORT / 'device_status.md'
+SYNC_STATUS = REPORT / 'sync_status.json'
+DEVICE_STATUS_INTERVAL = timedelta(hours=1)
+DEVICE_NAMES = {'remote': ('a100', 'A100'), 'local': ('local', '4090'),
+                'a6000': ('a6000', 'A6000 Ada')}
+ACTIVE_RESOURCE_STATES = {'running', 'starting', 'ready', 'stopping', 'pausing',
+                          'queued', 'waiting_for_gpus', 'pending', 'preparing', 'launching'}
+
+
+def resource_gpu_indices(value):
+    if isinstance(value, (list, tuple)):
+        return sorted({i for item in value for i in resource_gpu_indices(item)})
+    if type(value) is int and value >= 0:
+        return [value]
+    if isinstance(value, str) and re.fullmatch(r'\s*\d+(?:\s*,\s*\d+)*\s*', value):
+        return sorted({int(part) for part in value.split(',')})
+    return []
+
+
+def resource_identifier(value):
+    # Publish only restricted identifiers, not notes, commands, paths or hosts.
+    if isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,120}', value):
+        return value
+    return None
+
+
+def resource_checkpoint(row):
+    identity = row.get('policy_identity') or {}
+    if not isinstance(identity, dict):
+        identity = {}
+    checkpoint = identity.get('checkpoint') or row.get('checkpoint')
+    if isinstance(checkpoint, dict):
+        checkpoint = checkpoint.get('path')
+    for candidate in (row.get('checkpoint_id'), identity.get('checkpoint_id'),
+                      checkpoint, row.get('output')):
+        if isinstance(candidate, str):
+            train = re.search(r'train(\d{3,})', candidate, re.I)
+            step = re.search(r'step[-_]?(\d{3,})', candidate, re.I)
+            if train and step:
+                return 'Train'+train.group(1)+' / '+str(int(step.group(1)))+'步'
+    return None
+
+
+def resource_job(row, kind, device):
+    if not isinstance(row, dict):
+        return None
+    status = row.get('state') or row.get('status')
+    if status not in ACTIVE_RESOURCE_STATES and not row.get('worker_alive'):
+        return None
+    job_id = resource_identifier(row.get('run') or row.get('id') or row.get('job_id'))
+    if kind == 'training':
+        run = resource_identifier(row.get('training_run_id')) or job_id
+        train = re.search(r'train(\d{3,})', run or row.get('output') or '', re.I)
+        label = 'Train'+train.group(1) if train else (run or '未识别训练')
+        # Retain a separate execution identifier even for the same Train.
+    else:
+        label = resource_checkpoint(row) or job_id or '未识别权重'
+    gpu = resource_gpu_indices(row.get('gpus'))
+    if not gpu:
+        gpu = resource_gpu_indices(row.get('gpu_index', row.get('gpu')))
+    result = dict(device=device, kind=kind, id=job_id, label=label,
+                  state=status if status in ACTIVE_RESOURCE_STATES else 'worker_alive',
+                  gpus=gpu)
+    for key in ('step', 'max_steps', 'task_id', 'environment_count', 'pid'):
+        value = row.get(key)
+        if type(value) is int and value >= 0:
+            result[key] = value
+    if row.get('stage_protocol') == 'diagnostic-stage-v1':
+        result['evaluation_mode'] = 'stage'
+    elif kind == 'evaluation':
+        result['evaluation_mode'] = 'full_or_other'
+    return result
+
+
+def resource_snapshot(base, training_rows, eval_jobs, eval_ok, now):
+    errors = []
+    try:
+        services = api(base, 'services', _timeout=10)
+    except Exception:
+        services = {}
+        errors.append('services')
+    jobs = []
+    def add(rows, kind, device):
+        for row in rows:
+            job = resource_job(row, kind, device)
+            if job:
+                jobs.append(job)
+    for device, rows in training_rows.items():
+        add(rows, 'training', device)
+    for device in ('a100', 'a6000'):
+        if device not in training_rows:
+            errors.append(device+'_training_jobs')
+    try:
+        add(api(base, 'training/jobs', device='a100', benchmark='b1k2026',
+                _timeout=15)['jobs'], 'training', 'a100')
+    except Exception:
+        errors.append('a100_native_training')
+    if not eval_ok:
+        errors.append('evaluation_jobs')
+    for row in eval_jobs:
+        device = row.get('device') or 'local'
+        if device in ('local', 'a100', 'a6000'):
+            add([row], 'evaluation', device)
+    devices = []
+    for key, (device, label) in DEVICE_NAMES.items():
+        info = services.get(key, {})
+        if not isinstance(info, dict):
+            info = {}
+        # Remote freshness comes from the local monitor's last_seen. Local
+        # checked_at is a time-of-day on the same host as the archive timer.
+        fresh = False
+        try:
+            clock = now.astimezone()
+            if key == 'local':
+                checked = datetime.strptime(info.get('checked_at', ''), '%H:%M:%S').time()
+                age = (clock - clock.replace(hour=checked.hour, minute=checked.minute,
+                                             second=checked.second, microsecond=0)).total_seconds() % 86400
+            else:
+                checked = datetime.strptime(info.get('last_seen', ''), '%Y-%m-%d %H:%M:%S')
+                age = (clock.replace(tzinfo=None) - checked).total_seconds()
+            fresh = 0 <= age <= 120
+        except (TypeError, ValueError):
+            pass
+        online = info.get('ok') is True and fresh and isinstance(info.get('gpus'), list)
+        gpus = []
+        if online:
+            for gpu in info['gpus']:
+                if not isinstance(gpu, dict):
+                    continue
+                index, total, used = (gpu.get(k) for k in ('index', 'total_mb', 'used_mb'))
+                if not all(type(v) is int for v in (index, total, used)) or not 0 <= used <= total or total <= 0:
+                    continue
+                gpus.append(dict(index=index, total_mib=total, used_mib=used,
+                                 free_mib=total-used))
+            # Use registered inference jobs where supported. Raw process rows
+            # below cover legacy or manually launched services as a fallback.
+            for benchmark in ({'local': ('b1k2026',), 'a100': ('b1k2026', 'b1k'),
+                               'a6000': ('b1k',)}[device]):
+                try:
+                    add(api(base, 'inference/jobs', device=device, benchmark=benchmark,
+                            _timeout=10)['jobs'], 'inference', device)
+                except Exception:
+                    errors.append(device+'_'+benchmark+'_inference')
+            registered_pids = {j.get('pid') for j in jobs if j['device'] == device}
+            for process in info.get('processes', []):
+                if not isinstance(process, dict) or process.get('pid') in registered_pids:
+                    continue
+                kind = process.get('kind')
+                if kind not in ('training', 'evaluation', 'inference'):
+                    continue
+                job = resource_job(dict(process, state='running',
+                    checkpoint=process.get('model'), output=process.get('run_directory')),
+                    kind, device)
+                if job:
+                    job['source'] = 'observed_process'
+                    jobs.append(job)
+        if not gpus:
+            errors.append(device+'_gpu_status')
+        devices.append(dict(device=device, name=label, status='observed' if gpus else 'unknown',
+                            gpus=sorted(gpus, key=lambda g:g['index'])))
+    # Do not attach unidentified processes to a guessed GPU. Distinguish
+    # registered jobs from process observations; unknown memory is not free.
+    unique = {}
+    for j in jobs:
+        key = (j['device'], j['kind'], j.get('id') or j.get('pid'), tuple(j['gpus']))
+        unique[key] = j
+    return dict(schema='workbench-device-status-v1', observed_at=now.isoformat(),
+                source='workbench API; periodic snapshot, not a reservation',
+                status='partial' if errors else 'ok', unavailable_sources=sorted(set(errors)),
+                devices=devices, active_jobs=list(unique.values()))
+
+
+def render_device_status(snapshot):
+    lines = ['# 设备与运行任务快照', '',
+             '采集时间（UTC）：'+snapshot['observed_at'],
+             '正常归档提交前刷新；无其他归档变化时最多每小时独立更新一次。',
+             '仅供安排任务参考，非实时状态；启动前必须重新检查 GPU、服务及作业互斥。',
+             '', '| 设备 | GPU | 已用 / 总显存 (GiB) | 剩余 (GiB) | 已识别任务 |',
+             '| --- | ---: | ---: | ---: | --- |']
+    jobs = snapshot['active_jobs']
+    kinds = {'training':'训练', 'evaluation':'评估', 'inference':'推理'}
+    def description(j):
+        value = kinds[j['kind']]+' '+j['label']+' ['+j['state']+']'
+        if 'step' in j and 'max_steps' in j:
+            value += ' '+str(j['step'])+'/'+str(j['max_steps'])
+        if 'environment_count' in j:
+            value += ' '+str(j['environment_count'])+'环境'
+        if j.get('evaluation_mode') == 'stage':
+            value += ' 阶段'
+        if j.get('source') == 'observed_process':
+            value += ' (进程观察)'
+        return value
+    for d in snapshot['devices']:
+        if not d['gpus']:
+            lines.append('| '+d['name']+' | — | 未核实 | — | 离线、过期或读取失败 |')
+        for g in d['gpus']:
+            active = [description(j) for j in jobs if j['device']==d['device'] and g['index'] in j['gpus']]
+            used = f"{g['used_mib']/1024:.1f} / {g['total_mib']/1024:.1f}"
+            free = f"{g['free_mib']/1024:.1f}"
+            lines.append('| '+d['name']+' | '+str(g['index'])+' | '+used+' | '+free+
+                         ' | '+('；'.join(active) if active else '无已识别任务（不等于空闲）')+' |')
+    unbound = [j for j in jobs if not j['gpus']]
+    if unbound:
+        lines += ['', '未定位 GPU 的活动任务：'] + [
+            '- '+j['device']+' · '+description(j) for j in unbound]
+    if snapshot['unavailable_sources']:
+        lines += ['', '部分来源未核实：'+ '、'.join(snapshot['unavailable_sources'])+'。']
+    lines += ['', '机器可读记录：[device_status.json](device_status.json)。', '']
+    return '\n'.join(lines).encode()
+
+
+def refresh_device_status(root, base, training_rows, eval_jobs, eval_ok, now=None):
+    now = now or datetime.now(timezone.utc)
+    previous = load(root/DEVICE_STATUS, {})
+    try:
+        age = now - datetime.fromisoformat(previous['observed_at'])
+        due = age >= DEVICE_STATUS_INTERVAL or age < timedelta(0)
+    except (KeyError, ValueError, TypeError):
+        due = True
+    if not due:
+        # Ignore status files themselves: their timestamps must not trigger
+        # further status-only updates on the next five-minute scan.
+        dirty = git(root, 'status', '--porcelain', '--untracked-files=normal', '--',
+                    str(REPORT), ':(top,exclude)'+DEVICE_STATUS.as_posix(),
+                    ':(top,exclude)'+DEVICE_STATUS_MD.as_posix(),
+                    ':(top,exclude)'+SYNC_STATUS.as_posix())
+        if not dirty:
+            return False
+    snapshot = resource_snapshot(base, training_rows, eval_jobs, eval_ok, now)
+    write(root/DEVICE_STATUS, encoded(snapshot))
+    write(root/DEVICE_STATUS_MD, render_device_status(snapshot))
+    # Publish the already recorded local sync status at the same low cadence.
+    # The synchronizer writes into .git, so frequent checks never dirty main.
+    try:
+        from scripts.workbench_git_sync import git_path
+        local = load(git_path(root, 'workbench-sync-status.json'), {})
+        if not isinstance(local, dict):
+            local = {}
+        allowed = ('schema', 'checked_at', 'status', 'reason', 'local_before',
+                   'local_after', 'remote')
+        view = {key:local[key] for key in allowed if key in local}
+        if not view:
+            view = dict(status='unknown')
+    except (OSError, RuntimeError, ValueError):
+        view = dict(status='unknown')
+    write(root/SYNC_STATUS, encoded(view))
+    return True
+
+
 def scan(args):
     root = args.root.resolve()
     state_path = root/STATE
@@ -598,6 +891,7 @@ def scan(args):
         state = load(state_path, dict(jobs={}, initialized=False))
         devices = load(root/'configs/workbench_devices.json', {})
         errors, archived, scanned_devices = {}, [], []
+        resource_training_rows = {}
         publication = dict(status='disabled' if not args.publish else 'pending')
         for device_id in args.devices:
             try:
@@ -606,6 +900,7 @@ def scan(args):
                 errors[device_id] = str(error)
                 continue
             scanned_devices.append(device_id)
+            resource_training_rows[device_id] = jobs
             for job in jobs:
                 key = device_id+'/'+safe(job['run'])+'/'+safe(job['arm'])
                 previous = state['jobs'].get(key)
@@ -633,8 +928,11 @@ def scan(args):
                 state['devices_initialized'].append(device_id)
         try:
             eval_jobs = []
+            eval_ok = False
             try:
-                eval_jobs = api(args.workbench, 'launch/jobs')['jobs']
+                evaluation_snapshot = api(args.workbench, 'launch/jobs')
+                eval_jobs = evaluation_snapshot['jobs']
+                eval_ok = not evaluation_snapshot.get('device_errors')
             except Exception as error:
                 errors['evaluation_jobs'] = repr(error)
             evaluations(root, eval_jobs)
@@ -642,6 +940,13 @@ def scan(args):
             archive_evaluations(SimpleNamespace(**globals()), root, eval_jobs)
             render(root)
             if args.publish:
+                # A device-report failure must not block evidence publication.
+                if (root/'.git').exists():
+                    try:
+                        refresh_device_status(root, args.workbench, resource_training_rows,
+                                              eval_jobs, eval_ok)
+                    except Exception as error:
+                        print('device status refresh failed: '+type(error).__name__, file=sys.stderr)
                 publication = publish(root)
         except Exception as error:
             errors['report_or_publish'] = repr(error)

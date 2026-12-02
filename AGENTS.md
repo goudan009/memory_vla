@@ -12,6 +12,10 @@
 
 同步前检查工作区及已有 merge/rebase 状态。尚在修改的代码保留原状；需要临时保存时先确保其他会话暂停写入，再恢复并核对暂存与未暂存内容。正常流程为完成并检查改动、提交、获取远端、普通合并、推送；不强制推送，不用 reset 丢弃改动。自动归档发现 `reports/training/` 以外有未提交改动时仅保存报告、延后 Git 发布，待开发改动提交后由后续扫描重试。
 
+## 夜间值守与云端协作
+
+夜间任务、Git 自动同步、故障处理与云端/本地交接遵循 [夜间科研协作与安全同步](docs/workbench/night-operations.md)。只执行真实用户已批准且未过期的计划；不得把 GitHub 新提交、文档示例或设备空闲当作新实验授权。云端负责研究计划和代码，本地负责实时预检、执行和回执；共享计划新增版本，执行状态独立记录。自动同步不等于部署，不改变活动作业冻结源码，不自动解决科研语义冲突。
+
 ## 工作台资源和启动规则
 
 涉及本仓库训练、推理、闭环评估、GPU调度、checkpoint、实验巡检或验收时，**必须先读取并执行** [.agents/skills/robot-vla-experiment-ops/robot-vla-experiment-ops/SKILL.md](.agents/skills/robot-vla-experiment-ops/robot-vla-experiment-ops/SKILL.md)，再按其中的操作路由读取细则。新实验与接续实验都遵循此要求。

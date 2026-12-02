@@ -1,0 +1,180 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v058",
+  "parent_plan": "v057",
+  "mode": "night",
+  "plan_id": "night-20261203",
+  "created_at": "2026-12-03",
+  "author": "ChatGPT / 云端研究协作",
+  "goal": "优先回答原20k是否具备四项独立技能；验证正确低LR续训，同时试运行云端-本地协作。",
+  "reason": "用户在本轮讨论确认今晚试运行已讨论的三组训练与阶段评估，优先科学产出、禁止为局部门禁全局停摆。",
+  "approval": {
+    "status": "approved",
+    "scope": "用户当前聊天明确要求今晚尝试刚讨论方案：009低LR续训、006/008专项续训、原20k四阶段、现有30k评估交接、6000Ada有限适配与NVMe2存储预检。未授权增加实验编号/扩大预算/大规模删除。"
+  },
+  "valid_until": "2026-12-03T08:00:00+08:00",
+  "required_source_revision": "f3c94893a29a37073204053623d0ebcf39053c97",
+  "mainline": [
+    "eval20-open"
+  ],
+  "nodes": [
+    {
+      "id": "sync-accept",
+      "title": "同步与值守接入",
+      "after": [],
+      "priority": 0,
+      "acceptance": "本地在共同Git锁内安全同步main；运行同步/归档/夜间协调器CPU回归，验证原工作台在线及真实设备报告；接入已安装本地Agent CLI并以无GPU模拟巡检验证回执。不得重启活动worker。"
+    },
+    {
+      "id": "eval20-open",
+      "title": "009原20k · 开门",
+      "after": [],
+      "priority": 1,
+      "acceptance": "原20k SHA匹配，认证开门阶段，原任务语言，单卡双环境共10有效回合，记录真实成功、超时、录像；核对现有同协议结果避免重复。"
+    },
+    {
+      "id": "eval20-grasp",
+      "title": "009原20k · 抓袋",
+      "after": [],
+      "priority": 1,
+      "acceptance": "原20k SHA匹配，认证抓袋阶段，原任务语言，单卡双环境共10有效回合；真实结果和录像。"
+    },
+    {
+      "id": "eval20-close",
+      "title": "009原20k · 关门",
+      "after": [],
+      "priority": 2,
+      "acceptance": "原20k SHA匹配，认证关门阶段，原任务语言，单卡双环境共10有效回合；真实开到关事件和录像。"
+    },
+    {
+      "id": "eval20-switch",
+      "title": "009原20k · 开机",
+      "after": [],
+      "priority": 2,
+      "acceptance": "原20k SHA匹配，认证开机阶段，原任务语言，单卡双环境共10有效回合；真实结果和录像。"
+    },
+    {
+      "id": "train009-correct",
+      "title": "009 · 纠正错误续训至30k",
+      "after": [],
+      "priority": 1,
+      "acceptance": "只安全暂停错误append001（如尚在跑），保留原20k完整状态与错误续训证据；从原20k继承Adam/RNG/cursor，恒定1e-5 warmup0，累计25k/30k保存；实际lr_used前50步一致。旧同名权重不得覆盖或影响仍运行的评估，无法通过现有入口安全回退则局部阻塞并修复。完成30k并归档。"
+    },
+    {
+      "id": "train006-continue",
+      "title": "006 · 开门续训至12k",
+      "after": [],
+      "priority": 1,
+      "acceptance": "原6k完整状态，单A100、有效Batch64，原数据/seed/采样/冻结，恒定1e-5 warmup0，9k/12k保存；核对真实lr_used与完整断点。"
+    },
+    {
+      "id": "train008-continue",
+      "title": "008 · 抓袋续训至12k",
+      "after": [],
+      "priority": 1,
+      "acceptance": "原6k完整状态，单A100、有效Batch64，原数据/seed/采样/冻结，恒定1e-5 warmup0，9k/12k保存；核对真实lr_used与完整断点。"
+    },
+    {
+      "id": "eval-old30",
+      "title": "旧30k · 已启动评估交接",
+      "after": [],
+      "priority": 0,
+      "acceptance": "保留正在运行的评估并核对其checkpoint SHA，完成后归档；如果已完成只读取；不新建同配置的完整评估。"
+    },
+    {
+      "id": "ada-check",
+      "title": "6000 Ada · N1.7兼容性检查",
+      "after": [],
+      "priority": 3,
+      "acceptance": "最多20分钟诊断已安装依赖/工作台能力/已有资源，若有已支持路径执行最小真实冒烟，再验双环境；无可复用能力则记录阻塞，不装新环境或干扰4090。工程结果不算正式回合。"
+    },
+    {
+      "id": "eval006-12k",
+      "title": "006新12k · 开门",
+      "after": [
+        "train006-continue"
+      ],
+      "priority": 4,
+      "acceptance": "优先完成009原20k阶段任务，再使用空闲的已验收双环境资源；相同阶段协议10有效回合。"
+    },
+    {
+      "id": "eval008-12k",
+      "title": "008新12k · 抓袋",
+      "after": [
+        "train008-continue"
+      ],
+      "priority": 4,
+      "acceptance": "优先完成009原20k阶段任务，再使用空闲的已验收双环境资源；相同阶段协议10有效回合。"
+    }
+  ],
+  "locked_identity": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "task_id": 40,
+    "train009": {
+      "run_id": "b1k2026__v0__v00__train009",
+      "parent_step": 20000,
+      "parent_checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "target_step": 30000,
+      "save_steps": [
+        25000,
+        30000
+      ],
+      "gpu_count": 2,
+      "microbatch": 8,
+      "accumulation": 4,
+      "effective_batch": 64
+    },
+    "train006": {
+      "run_id": "b1k2026__v0__v00__train006",
+      "parent_step": 6000,
+      "target_step": 12000,
+      "save_steps": [
+        9000,
+        12000
+      ],
+      "gpu_count": 1,
+      "microbatch": 8,
+      "accumulation": 8,
+      "effective_batch": 64
+    },
+    "train008": {
+      "run_id": "b1k2026__v0__v00__train008",
+      "parent_step": 6000,
+      "target_step": 12000,
+      "save_steps": [
+        9000,
+        12000
+      ],
+      "gpu_count": 1,
+      "microbatch": 8,
+      "accumulation": 8,
+      "effective_batch": 64
+    },
+    "learning_rate": 0.00001,
+    "scheduler": "constant",
+    "warmup_ratio": 0,
+    "optimizer_policy": "retain",
+    "rng_policy": "retain",
+    "dataset_cursor_policy": "retain",
+    "seed": 42,
+    "eval": {
+      "effective_episodes": 10,
+      "environments": 2,
+      "rollouts_per_environment": 5,
+      "language": "task",
+      "seed": 42,
+      "stage_protocol": "diagnostic-stage-v1",
+      "stages": "从已认证目录解析，禁止猜ID",
+      "priority": "原20k四阶段优先，专项12k其次，新25k/30k仅当有已批准且剩余资源时另行交接，不抢占主线"
+    }
+  },
+  "guardrails": [
+    "设备只按实时8765、显存、工作台门禁与作业身份决定；4张A100用于已授权三组训练、2张4090双环境优先；6000 Ada不默认支持N1.7。不同GPU任务不互相等待；同GPU仅在工作台确认余量和兼容性时并行。",
+    "任何训练启动前核对实际配方；已有运行任务与冻结源码保护；仅暂停确认配置错误的009追加任务。不得中止其他任务。",
+    "NVMe2新增权重可用前须验证跨盘保存、路径归属、加载和续训；不安全则用容量充足的原路径或仅阻塞相关训练。今晚不批量删除；旧错误续训证据和权重不覆盖、不清理正在引用的权重，白天决定清理。",
+    "禁止自创新训练/评估脚本或绕开工作台；可对共用代码做最小工程修复和针对性测试，禁止调整科研参数。一次定位/修复尝试仍失败则记录局部阻塞并推进独立节点。",
+    "不做三环境测试、不增Train010、不训练007、不增加新的科研实验、不以旧任务进度选择权重。",
+    "结束时间为本次试运行设定08:00(+08)，不再启动新任务；已运行任务保留正常完成，不强停。所有结果记录真实job、权重SHA、有效回合、状态；失败和未完成不冒充完成。"
+  ]
+}
