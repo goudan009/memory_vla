@@ -107,7 +107,7 @@ class DetachedEvaluation:
 
 _MIGRATED_APPEND_PATH = re.compile(
     r"(?P<prefix>(?:^|/)Output/B1k2026/v0/v00/train\d{3,})/"
-    r"continuations/(?P<append>append\d+)/(?P<tail>.+)$"
+    r"continuations/(?P<append>append\d+)(?:/(?P<tail>.*))?$"
 )
 
 
@@ -118,8 +118,9 @@ def _canonical_migrated_path(value):
     match = _MIGRATED_APPEND_PATH.search(value)
     if not match:
         return value
-    return (value[:match.start('prefix')] + match.group('prefix') + '/'
-            + match.group('tail'))
+    tail = match.group('tail')
+    return (value[:match.start('prefix')] + match.group('prefix')
+            + (('/' + tail) if tail else ''))
 
 
 def _normalize_migrated_evaluation(row):
@@ -242,13 +243,19 @@ def restore_evaluation_jobs(manager, records):
         if (state not in terminal and not live) or plan.get('job_id') in known:
             continue
         job_id = plan['job_id']
+        evaluator_argv = runner.get('evaluator_argv') or []
+        canonical_argv = [_canonical_migrated_path(value) for value in evaluator_argv]
+        restored_plan = dict(plan)
+        if canonical_argv != evaluator_argv:
+            restored_plan['legacy_evaluator_argv'] = evaluator_argv
+            restored_plan['evaluator_argv'] = canonical_argv
         manager.jobs.append(dict(
             id=job_id, process=DetachedEvaluation(dict(pid=live['pid'] if live else 0,
                 process_start=live['process_start'] if live else None, output=str(path.parent),
                 kind='b1k2026_websocket', returncode=None if live else {'complete':0, 'paused':130, 'failed':1}[state])),
             gpus=set(plan['gpus']), log_path=manager.log_root / f'{job_id}.log',
-            command=live['command'] if live else shlex.join(runner['evaluator_argv']), started_at=plan['started_at'],
-            process_start=live['process_start'] if live else None, plan=plan,
+            command=live['command'] if live else shlex.join(canonical_argv), started_at=plan['started_at'],
+            process_start=live['process_start'] if live else None, plan=restored_plan,
         ))
         known.add(job_id)
 
