@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T05:20:50.853870+08:00",
+  "observed_at": "2026-12-03T05:24:39.891459+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0520.json",
+    "evidence": "reports/training/night-20261203/patrol-0524.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,7 +29,7 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T05:25:50.853870+08:00",
+    "next_check_at": "2026-12-03T05:29:39.891459+08:00",
     "inference_state": [
       {
         "state": "stopped",
@@ -63,7 +63,6 @@
         "1"
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
-      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -95,7 +94,8 @@
         "recorded_units": 10,
         "remaining_units": 0,
         "invalid_attempts": 0
-      }
+      },
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
     },
     {
       "id": "7e25517e0311",
@@ -105,7 +105,6 @@
         "1"
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
-      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -137,7 +136,8 @@
         "recorded_units": 10,
         "remaining_units": 0,
         "invalid_attempts": 0
-      }
+      },
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
     },
     {
       "id": "ce825e6e0099",
@@ -147,7 +147,6 @@
         "0"
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
-      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -179,7 +178,8 @@
         "recorded_units": 10,
         "remaining_units": 0,
         "invalid_attempts": 0
-      }
+      },
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
     },
     {
       "id": "b0ded3c75cd8",
@@ -189,7 +189,6 @@
         0
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
-      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -221,7 +220,8 @@
         "recorded_units": 10,
         "remaining_units": 0,
         "invalid_attempts": 0
-      }
+      },
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
     },
     {
       "id": "f16ea76cebe4",
@@ -236,370 +236,93 @@
   ],
   "training": [
     {
-      "run": "006",
+      "run": "b1k2026__v0__v00__train006",
       "job": {
         "id": "b1k2026__v0__v00__train006",
         "run": "b1k2026__v0__v00__train006",
-        "training_run_id": "b1k2026__v0__v00__train006",
-        "benchmark": "b1k2026",
-        "version": "V_0_0",
-        "display_version": "V0_0",
-        "method_family": "V0",
-        "arm": "baseline",
-        "tasks": [
-          40
-        ],
+        "state": "paused",
+        "step": 12000,
         "max_steps": 20000,
-        "training_scope": {
-          "kind": "stage",
-          "label": "open door · microwave_hjjxmi_0",
-          "stage_ids": [
-            "task040_8f4e844fcf43"
-          ],
-          "task_id": 40,
-          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
-          "language": "task",
-          "binding_sha256": "6a59d2b926c85f519ca3bbff056b9949bed85c63812ea16b2df8b83068bcd550"
-        },
-        "initiator": "agent",
+        "pid": 2542217,
+        "worker_alive": false,
+        "gpus": [
+          2
+        ],
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint",
         "parameter_summary": {
           "learning_rate": 0.00001,
           "global_decisions": 32,
           "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-        },
-        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
-        "gpu_index": null,
-        "gpus": [
-          2
-        ],
-        "notes": "V0.0 / N1.7：仅训练开门阶段，验证精准操作能否独立学会",
-        "validation_revision": "477498f212d3809839937d64af994e0cb8509488705798fd013ee4209405ee03",
-        "worker_alive": false,
-        "category": "formal_training",
-        "formal_training_number": 6,
-        "experiment_continuation": null,
-        "additional_training_step": 6000,
-        "can_stop": false,
-        "can_cancel": false,
-        "queue": null,
-        "stop_step_editable": true,
-        "stop_boundary": "checkpoint",
-        "stop_after_step": 12000,
-        "can_delete_files": true,
-        "can_delete_checkpoint": true,
-        "delete_requires_preview": true,
-        "checkpoint_interval": 2000,
-        "can_delete": true,
-        "state": "paused",
-        "step": 12000,
-        "pid": 2542217,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint"
+        }
       }
     },
     {
-      "run": "007",
+      "run": "b1k2026__v0__v00__train007",
       "job": {
         "id": "b1k2026__v0__v00__train007",
         "run": "b1k2026__v0__v00__train007",
-        "training_run_id": "b1k2026__v0__v00__train007",
-        "benchmark": "b1k2026",
-        "version": "V_0_0",
-        "display_version": "V0_0",
-        "method_family": "V0",
-        "arm": "baseline",
-        "tasks": [
-          40
-        ],
+        "state": "complete",
+        "step": 12000,
         "max_steps": 12000,
-        "training_scope": {
-          "kind": "stage",
-          "label": "turn on switch · microwave_hjjxmi_0",
-          "stage_ids": [
-            "task040_b57d225aa65a"
-          ],
-          "task_id": 40,
-          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
-          "language": "task",
-          "binding_sha256": "61778cbbf46af8e5dd9be1fd3d05821927111b19d8707b66ae4dee421c4b345d"
-        },
-        "initiator": "agent",
-        "parameter_summary": {
-          "learning_rate": 0.0001,
-          "global_decisions": 64,
-          "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-        },
-        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
-        "gpu_index": null,
+        "pid": 2345591,
+        "worker_alive": false,
         "gpus": [
           0,
           2
         ],
-        "notes": "Task40末技能专项操作能力对照",
-        "validation_revision": "0f4ab5f0d1a937f3744841b343c423b75eb020ff7249b7799d0d15efcc6ac44b",
-        "worker_alive": false,
-        "category": "formal_training",
-        "formal_training_number": 7,
-        "experiment_continuation": null,
-        "additional_training_step": null,
-        "can_stop": false,
-        "can_cancel": false,
-        "queue": {
-          "status": "completed",
-          "created_at": "2026-12-01T01:22:54.394320",
-          "previous_state": {},
-          "jobs": [
-            {
-              "run": "b1k2026__v0__v00__train007",
-              "arm": "baseline"
-            }
-          ],
-          "checked_at": 1796075815.340963,
-          "affected_runs": [
-            "b1k2026__v0__v00__train007"
-          ],
-          "supervisor_alive": false
-        },
-        "stop_step_editable": true,
-        "stop_boundary": "checkpoint",
-        "stop_after_step": null,
-        "can_delete_files": true,
-        "can_delete_checkpoint": true,
-        "delete_requires_preview": true,
-        "checkpoint_interval": 2000,
-        "can_delete": true,
-        "state": "complete",
-        "step": 12000,
-        "pid": 2345591,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint",
-        "experiment_note": "只训启动微波炉"
+        "parameter_summary": {
+          "learning_rate": 0.0001,
+          "global_decisions": 64,
+          "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+        }
       }
     },
     {
-      "run": "008",
+      "run": "b1k2026__v0__v00__train008",
       "job": {
         "id": "b1k2026__v0__v00__train008",
         "run": "b1k2026__v0__v00__train008",
-        "training_run_id": "b1k2026__v0__v00__train008",
-        "benchmark": "b1k2026",
-        "version": "V_0_0",
-        "display_version": "V0_0",
-        "method_family": "V0",
-        "arm": "baseline",
-        "tasks": [
-          40
-        ],
+        "state": "running",
+        "step": 9492,
         "max_steps": 12000,
-        "training_scope": {
-          "kind": "stage",
-          "label": "pick up from · popcorn_bag_73, bar_byvbuc_0",
-          "stage_ids": [
-            "task040_1967bff4ce71"
-          ],
-          "task_id": 40,
-          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
-          "language": "task",
-          "binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c"
-        },
-        "initiator": "agent",
+        "pid": 2887761,
+        "worker_alive": true,
+        "gpus": [
+          0
+        ],
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
         "parameter_summary": {
           "learning_rate": 0.00001,
           "global_decisions": 64,
           "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-        },
-        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-        "gpu_index": null,
-        "gpus": [
-          0
-        ],
-        "notes": "V0.0 / 通用N1.7：仅抓袋阶段训练，验证去除其他阶段干扰后的抓取能力",
-        "validation_revision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "worker_alive": true,
-        "category": "formal_training",
-        "formal_training_number": 8,
-        "experiment_continuation": null,
-        "additional_training_step": 6000,
-        "can_stop": true,
-        "can_cancel": false,
-        "queue": null,
-        "stop_step_editable": true,
-        "stop_boundary": "checkpoint",
-        "stop_after_step": null,
-        "can_delete_files": true,
-        "can_delete_checkpoint": true,
-        "delete_requires_preview": true,
-        "checkpoint_interval": 2000,
-        "can_delete": false,
-        "state": "running",
-        "step": 9422,
-        "pid": 2887761,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
-        "resume": {
-          "available": false,
-          "reason": "只从已退出的暂停作业及其最新完整断点严格恢复"
-        },
-        "additional_training": {
-          "available": false,
-          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
-          "parent_step": 9000,
-          "default_additional_steps": null,
-          "learning_rate": null,
-          "scheduler": null,
-          "gpus": [
-            0
-          ],
-          "gpu_selection": "phase-topology",
-          "world_sizes": [
-            1,
-            2,
-            4
-          ],
-          "batch_editable": true,
-          "batch": {
-            "world_size": 1,
-            "microbatch": 8,
-            "accumulation": 8,
-            "effective": 64
-          },
-          "checkpoint_interval": 2000,
-          "checkpoint_policies": [
-            "interval",
-            "steps"
-          ],
-          "reason": "追加阶段保留模型、Optimizer、RNG及采样游标；必须显式选择新阶段学习率与调度器"
-        },
-        "experiment_note": "仅抓袋阶段训练"
+        }
       }
     },
     {
-      "run": "009",
+      "run": "b1k2026__v0__v00__train009__append001",
       "job": {
         "id": "b1k2026__v0__v00__train009__append001",
         "run": "b1k2026__v0__v00__train009__append001",
-        "training_run_id": "b1k2026__v0__v00__train009",
-        "benchmark": "b1k2026",
-        "version": "V_0_0",
-        "display_version": "V0_0",
-        "method_family": "V0",
-        "arm": "baseline",
-        "tasks": [
-          40
-        ],
-        "max_steps": 40000,
-        "training_scope": {
-          "kind": "full",
-          "label": "完整任务"
-        },
-        "initiator": "agent",
-        "parameter_summary": {
-          "learning_rate": 0.0001,
-          "global_decisions": 64,
-          "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-        },
-        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001",
-        "gpu_index": null,
-        "gpus": [
-          0,
-          1
-        ],
-        "notes": "Train009 append001：沿用原配方，从20000追加到40000步，保留Adam/RNG/采样游标",
-        "validation_revision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "worker_alive": false,
-        "category": "additive_training",
-        "formal_training_number": null,
-        "experiment_continuation": {
-          "parent_run": "b1k2026__v0__v00__train009",
-          "parent_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
-          "parent_step": 20000,
-          "same_parameters": true,
-          "changed_parameters": [],
-          "experiment_training_number": null
-        },
-        "additional_training_step": null,
-        "can_stop": false,
-        "can_cancel": false,
-        "queue": null,
-        "stop_step_editable": true,
-        "stop_boundary": "checkpoint",
-        "stop_after_step": 33766,
-        "can_delete_files": true,
-        "can_delete_checkpoint": true,
-        "delete_requires_preview": true,
-        "checkpoint_interval": 5000,
-        "can_delete": true,
         "state": "paused",
         "step": 33766,
+        "max_steps": 40000,
         "pid": 2035639,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint"
-      }
-    },
-    {
-      "run": "009",
-      "job": {
-        "id": "b1k2026__v0__v00__train009",
-        "run": "b1k2026__v0__v00__train009",
-        "training_run_id": "b1k2026__v0__v00__train009",
-        "benchmark": "b1k2026",
-        "version": "V_0_0",
-        "display_version": "V0_0",
-        "method_family": "V0",
-        "arm": "baseline",
-        "tasks": [
-          40
-        ],
-        "max_steps": 20000,
-        "training_scope": {
-          "kind": "full",
-          "label": "完整任务"
-        },
-        "initiator": "agent",
-        "parameter_summary": {
-          "learning_rate": 0.0001,
-          "global_decisions": 64,
-          "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-        },
-        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009",
-        "gpu_index": null,
+        "worker_alive": false,
         "gpus": [
           0,
           1
         ],
-        "notes": "V0.0 / N1.7：通用GR00T N1.7独立重训，Task40全量随机采样，20000步",
-        "validation_revision": "00d2a296111f4f0c3708aa848060b35b59e27b3b552bdb6869f695f64c398830",
-        "worker_alive": false,
-        "category": "formal_training",
-        "formal_training_number": 9,
-        "experiment_continuation": null,
-        "additional_training_step": null,
-        "can_stop": false,
-        "can_cancel": false,
-        "queue": {
-          "status": "completed",
-          "created_at": "2026-12-02T03:06:23.091805",
-          "previous_state": {},
-          "jobs": [
-            {
-              "run": "b1k2026__v0__v00__train009",
-              "arm": "baseline"
-            }
-          ],
-          "checked_at": 1796195640.5507114,
-          "affected_runs": [
-            "b1k2026__v0__v00__train009"
-          ],
-          "supervisor_alive": false
-        },
-        "stop_step_editable": true,
-        "stop_boundary": "checkpoint",
-        "stop_after_step": null,
-        "can_delete_files": true,
-        "can_delete_checkpoint": true,
-        "delete_requires_preview": true,
-        "checkpoint_interval": 5000,
-        "can_delete": true,
-        "state": "complete",
-        "step": 20000,
-        "pid": 19816,
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint",
+        "parameter_summary": {
+          "learning_rate": 0.0001,
+          "global_decisions": 64,
+          "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+        }
       }
     }
   ],
