@@ -223,6 +223,7 @@
 | b1k2026__v0__v00__train009__step020000 | 92da5a9da8d5 | complete | 5 | 0 | 0 |
 | b1k2026__v0__v00__train009__step005000 | 8598f100e5ef | complete | 10 | 0 | 0 |
 | b1k2026__v0__v00__train009__step015000 | cc8ffcfea040 | complete | 10 | 0 | 0 |
+| b1k2026__v0__v00__train009__step025000 | 909d51312231 | complete | 10 | 0 | 0 |
 
 固定验证集归一化/物理动作误差、动作抖动和关键阶段：只报告真实记录；缺失时为待完成，不能用训练 Loss 或 Q 推算。
 
