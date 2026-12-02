@@ -1,4 +1,5 @@
 """N1.7 adapter for the shared workbench inference lifecycle."""
+import errno
 import json
 import os
 from pathlib import Path
@@ -81,7 +82,7 @@ class NativeInferenceManager:
             gpus.append(dict(index=int(index), name=name, total_mb=float(total), used_mb=float(used)))
         return gpus
 
-    def prepare(self, request):
+    def prepare(self, request, *, check_port=True):
         allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
@@ -104,19 +105,47 @@ class NativeInferenceManager:
         gpus = self._gpus()
         if not any(g['index'] == spec['gpu_index'] for g in gpus):
             raise ValueError('所选推理 GPU 不存在')
-        with socket.socket() as probe:
-            probe.bind((self.bind_host, spec['port']))
+        if check_port:
+            self._check_port(spec['port'])
         argv = policy_command(spec)
         return dict(command=shlex.join(argv), argv=argv, serve_spec=spec, host=self.bind_host,
                     port=spec['port'], checkpoint=str(checkpoint), gpu_index=spec['gpu_index'],
                     log=str(self.record.parent / f"native-policy-{spec['port']}.log"))
+
+    def _check_port(self, port):
+        try:
+            with socket.socket() as probe:
+                probe.bind((self.bind_host, port))
+        except OSError as error:
+            if error.errno == errno.EADDRINUSE:
+                raise ValueError(f'推理端口 {self.bind_host}:{port} 已占用；请选择匹配的现有服务或其他端口') from error
+            raise
+
+    def _reusable_service(self, prepared):
+        spec = prepared['serve_spec']
+        active = [job for job in self.snapshot()['jobs']
+                  if job.get('port') == spec['port']
+                  and job.get('state') in ('ready', 'loading', 'stopping')]
+        if not active:
+            return None
+        if len(active) != 1:
+            raise ValueError(f"端口 {spec['port']} 存在多个活动推理记录，无法确认身份")
+        job = active[0]
+        # Compare the entire immutable launch specification, including weights,
+        # task, language, environment and GPU; never reuse a different policy.
+        if (job.get('state') not in ('ready', 'loading')
+                or not job.get('start_ticks')
+                or process_ticks(job['pid']) != job['start_ticks']
+                or job.get('serve_spec') != spec):
+            raise ValueError(f"端口 {spec['port']} 已有不匹配或正在停止的推理服务，请选择其他端口")
+        return dict(job, reused=True)
 
     def start_for_evaluation(self, payload):
         return self.start(payload['request'], evaluation=payload['evaluation'])
 
     def start(self, request, *, evaluation=None):
         with self.lock:
-            prepared = self.prepare(request)
+            prepared = self.prepare(request, check_port=False) if evaluation is not None else self.prepare(request)
             if evaluation is not None:
                 spec = prepared['serve_spec']
                 if spec['task_name'] != evaluation['task'] or spec['method'] != evaluation.get('model_role'):
@@ -125,6 +154,10 @@ class NativeInferenceManager:
                     raise ValueError('推理与评估指令模式不匹配')
                 if evaluation.get('checkpoint_sha256') and spec['checkpoint_sha256'] != evaluation['checkpoint_sha256']:
                     raise ValueError('权重身份已变化')
+                existing = self._reusable_service(prepared)
+                if existing is not None:
+                    return existing
+                self._check_port(spec['port'])
             self.record.parent.mkdir(parents=True, exist_ok=True)
             with Path(prepared['log']).open('ab') as log:
                 proc = subprocess.Popen(prepared['argv'], cwd=prepared['serve_spec']['cwd'],
