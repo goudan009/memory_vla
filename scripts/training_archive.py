@@ -410,7 +410,7 @@ def render_run_report(root, directory, record):
 def render(root):
     lines = ['# 训练与评估自动汇总', '',
         '由 `scripts/training_archive.py` 按固定规则生成，无 LLM 参与。原始数据及 SHA-256 清单见各事件链接。', '',
-        '设备占用与活动作业：[最新设备快照](device_status.md)（周期性更新，非实时）。', '',
+        '设备占用与活动作业：[最新设备快照](device_status.md) · [同步状态](sync_status.json)（周期性更新，非实时）。', '',
         '首次安装只补录指定历史 run；随后自动记录工作台新训练及已有训练的完成、暂停、失败、取消事件。',
         '训练显示最近一次归档终态；训练恢复后，等下一个终态再更新。评估独立收录完成、中断、失败和取消的结果，不要求训练已归档。运行中的评估不计作终态。', '',
         'Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N1.7 分组 flow MSE 与 Trainer 日志区间 Loss 分列。首尾均值各取最多100条记录，'
@@ -490,20 +490,8 @@ def sync_remote_for_publish(root):
         return
     if git(root, 'rev-list', '--count', 'HEAD..' + remote) == '0':
         return
-    if git(root, 'status', '--porcelain', '--untracked-files=normal'):
-        raise RuntimeError('Remote main has new commits, but uncommitted local edits prevent automatic merge; '
-                           'commit or temporarily save those edits before pulling. Reports remain committed locally.')
-    try:
-        git(root, '-c', 'merge.autoStash=false', 'merge', '--no-edit', '--ff', remote)
-    except RuntimeError as error:
-        # We started from a clean checkout; abort only our own failed merge.
-        merge_head = Path(git(root, 'rev-parse', '--git-path', 'MERGE_HEAD'))
-        if not merge_head.is_absolute():
-            merge_head = root / merge_head
-        if merge_head.exists():
-            git(root, 'merge', '--abort')
-        raise RuntimeError('Automatic archive merge failed (possible file conflict); '
-                           'both commit histories are preserved. Resolve manually.\n' + str(error)) from error
+    from scripts.workbench_git_sync import merge_target
+    merge_target(root, remote)
 
 
 def publish(root):
@@ -536,8 +524,12 @@ def publish_locked(root):
     git(root, 'add', '--', str(REPORT))
     if git(root, 'diff', '--cached', '--name-only', '--', str(REPORT)):
         git(root, 'commit', '--only', '-m', 'reports: automatically archive training evidence', '--', str(REPORT))
+    from scripts.workbench_git_sync import Deferred
     for attempt in range(2):
-        sync_remote_for_publish(root)
+        try:
+            sync_remote_for_publish(root)
+        except Deferred as error:
+            return dict(status='deferred', reason=str(error))
         try:
             git(root, 'push', 'origin', 'HEAD:main')  # Never force, reset, stash or rebase.
             return dict(status='published')
@@ -595,6 +587,7 @@ def verify(root):
 # The 5-minute training scan is not a 5-minute resource-status Git commit.
 DEVICE_STATUS = REPORT / 'device_status.json'
 DEVICE_STATUS_MD = REPORT / 'device_status.md'
+SYNC_STATUS = REPORT / 'sync_status.json'
 DEVICE_STATUS_INTERVAL = timedelta(hours=1)
 DEVICE_NAMES = {'remote': ('a100', 'A100'), 'local': ('local', '4090'),
                 'a6000': ('a6000', 'A6000 Ada')}
@@ -817,12 +810,28 @@ def refresh_device_status(root, base, training_rows, eval_jobs, eval_ok, now=Non
         # further status-only updates on the next five-minute scan.
         dirty = git(root, 'status', '--porcelain', '--untracked-files=normal', '--',
                     str(REPORT), ':(top,exclude)'+DEVICE_STATUS.as_posix(),
-                    ':(top,exclude)'+DEVICE_STATUS_MD.as_posix())
+                    ':(top,exclude)'+DEVICE_STATUS_MD.as_posix(),
+                    ':(top,exclude)'+SYNC_STATUS.as_posix())
         if not dirty:
             return False
     snapshot = resource_snapshot(base, training_rows, eval_jobs, eval_ok, now)
     write(root/DEVICE_STATUS, encoded(snapshot))
     write(root/DEVICE_STATUS_MD, render_device_status(snapshot))
+    # Publish the already recorded local sync status at the same low cadence.
+    # The synchronizer writes into .git, so frequent checks never dirty main.
+    try:
+        from scripts.workbench_git_sync import git_path
+        local = load(git_path(root, 'workbench-sync-status.json'), {})
+        if not isinstance(local, dict):
+            local = {}
+        allowed = ('schema', 'checked_at', 'status', 'reason', 'local_before',
+                   'local_after', 'remote')
+        view = {key:local[key] for key in allowed if key in local}
+        if not view:
+            view = dict(status='unknown')
+    except (OSError, RuntimeError, ValueError):
+        view = dict(status='unknown')
+    write(root/SYNC_STATUS, encoded(view))
     return True
 
 
