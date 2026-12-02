@@ -6,13 +6,13 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T02:30:47+08:00",
+  "observed_at": "2026-12-03T02:37:05+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0230.md",
+    "evidence": "reports/training/night-20261203/patrol-0237.md",
     "new_gpu_actions": 0,
     "eval20_switch": {
       "state": "waiting",
-      "retry_at": "2026-12-03T02:37:00+08:00",
+      "retry_at": "2026-12-03T02:41:00+08:00",
       "reason": "8033全部4会话配额仍被现有双评估预留"
     },
     "train008_first50": {
@@ -49,36 +49,43 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 4,
+            "planned": 6,
             "invalid": 0,
-            "valid": 4,
-            "success": 1,
-            "success_rate": 0.25
+            "valid": 6,
+            "success": 2,
+            "success_rate": 0.3333333333333333
           }
         ],
         "stages": [
           {
+            "execution": "independent",
             "stage_id": "task040_ffd654eaff30",
-            "valid": 4,
-            "success": 1,
-            "failed": 3,
-            "not_reached": 0
+            "valid": 6,
+            "invalid": 0,
+            "success": 2,
+            "failed": 4,
+            "not_reached": 0,
+            "attempted": 6,
+            "planned_success_rate": 0.3333333333333333,
+            "attempted_success_rate": 0.3333333333333333
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 4,
-        "remaining_units": 6,
+        "recorded_units": 6,
+        "remaining_units": 4,
         "invalid_attempts": 0
       },
       "native_valid": 0,
       "native_success": 0,
-      "videos": 4,
+      "videos": 6,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
+        "env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
-        "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4"
+        "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
+        "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4"
       ]
     },
     {
@@ -105,11 +112,16 @@
         ],
         "stages": [
           {
+            "execution": "independent",
             "stage_id": "task040_8f4e844fcf43",
             "valid": 4,
+            "invalid": 0,
             "success": 0,
             "failed": 4,
-            "not_reached": 0
+            "not_reached": 0,
+            "attempted": 4,
+            "planned_success_rate": 0,
+            "attempted_success_rate": 0
           }
         ],
         "transitions": [],
@@ -198,15 +210,15 @@
       "run": "008",
       "job": {
         "id": "b1k2026__v0__v00__train008",
-        "state": "running",
-        "step": 6409,
         "max_steps": 12000,
-        "pid": 2887761,
-        "worker_alive": true,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
         "gpus": [
           0
         ],
-        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+        "worker_alive": true,
+        "state": "running",
+        "step": 6520,
+        "pid": 2887761,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
       },
       "batch": {
@@ -266,16 +278,16 @@
       },
       "last_metrics": [
         {
-          "step": 6409,
+          "step": 6520,
           "rank": 0,
-          "elapsed_seconds": 21746.848804950714,
+          "elapsed_seconds": 22117.8792219162,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "samples": 410176,
-          "step_seconds": 2.494274616241455,
-          "data_wait_seconds": 0.23247596994042397,
+          "samples": 417280,
+          "step_seconds": 2.5275940895080566,
+          "data_wait_seconds": 0.2582428529858589,
           "batches": 8,
-          "samples_per_second": 25.65876250484384,
+          "samples_per_second": 25.320521307460513,
           "cuda_peak_bytes": 36921530368,
           "cuda_allocated_bytes": 25559610880,
           "cuda_reserved_bytes": 37469814784,
@@ -284,25 +296,25 @@
           "effective_anchors": 68665,
           "dataset_cursor": {
             "epoch": 0,
-            "shard": 406,
-            "offset": 190,
-            "samples": 410176
+            "shard": 413,
+            "offset": 242,
+            "samples": 417280
           },
-          "global_gradient_norm": 0.26812613010406494,
-          "compute_seconds": 2.261798646301031,
-          "sampling_equivalent_epoch": 5.973581883055414,
+          "global_gradient_norm": 0.2553291320800781,
+          "compute_seconds": 2.2693512365221977,
+          "sampling_equivalent_epoch": 6.077040704871478,
           "gradient_clipped": false,
-          "gradient_clipping_ratio": 0.0363551256046185,
+          "gradient_clipping_ratio": 0.03573619631901841,
           "flow_loss": {
-            "total": 0.015576366497122723,
-            "base": 0.04405337572097778,
-            "torso": 0.012380287982523441,
-            "left_arm": 0.008271056626524245,
-            "left_gripper": 0.004585175774991512,
-            "right_arm": 0.014036153044019426,
-            "right_gripper": 0.01583951711654663
+            "total": 0.01738938559656558,
+            "base": 0.05952776471773783,
+            "torso": 0.01869622990489006,
+            "left_arm": 0.004360864205019814,
+            "left_gripper": 0.003466404275968671,
+            "right_arm": 0.013368852436542511,
+            "right_gripper": 0.01901322975754738
           },
-          "loss": null
+          "loss": 0.0177
         }
       ],
       "first50_count": 50,
@@ -352,11 +364,11 @@
         }
       ],
       "checkpoint_index": {
-        "complete": true,
         "optimizer_step": 6000,
-        "checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
+        "checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
+        "complete": true
       },
-      "new_metric_count": 409
+      "new_metric_count": 520
     },
     {
       "run": "006",
