@@ -2473,7 +2473,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const found=jobs.find(j=>j.run===target.run&&j.arm===target.arm);
     if(!found)throw Error('找不到所选训练记录');
     chosen={run:found.run,arm:found.arm};showDetailLoading();selectView('detail');selectDetailTab('curve');await loadDetail();
-  },open:async () => {
+  },open: () => openTrainingDashboard()};
+  let trainingOpenRead=null;
+  function openTrainingDashboard(){
+    const scope=window.benchmarkWorkbench?.current()||'b1k';
+    if(trainingOpenRead)return trainingOpenRead.scope===scope?trainingOpenRead.promise:trainingOpenRead.promise.then(()=>openTrainingDashboard());
+    const entry={scope,promise:null};trainingOpenRead=entry;
+    entry.promise=readTrainingDashboard().finally(()=>{if(trainingOpenRead===entry)trainingOpenRead=null;});return entry.promise;
+  }
+  async function readTrainingDashboard(){
     try {
       if (!mounted) {
         if (typeof pageHTML !== 'string') throw Error('训练页面版本不匹配，请按 Ctrl+F5 重新加载工作台');
@@ -2487,7 +2495,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if (mounted) reportError(error);
       else el('page-training').textContent = error.message;
     }
-  }};
+  }
   function pollTraining(){if(mounted&&!document.hidden&&!el('page-training').hidden)void refresh({automatic:true});}
   setInterval(pollTraining,10000);
   document.addEventListener('visibilitychange',pollTraining);
