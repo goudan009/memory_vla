@@ -1,6 +1,23 @@
 """Native N1.7 inference over the Workbench's existing SSH transport."""
 import json
 from pathlib import Path
+import re
+
+
+_APPEND_PATH = re.compile(
+    r"(?P<prefix>(?:^|(?<=[/'\"\s{]))Output/B1k2026/v0/v00/train\d{3,})/"
+    r"continuations/append\d+(?P<suffix>(?:/|(?=[\"'\s,}\]]|$)))"
+)
+
+
+def _canonicalize_migrated_paths(value):
+    if isinstance(value, str):
+        return _APPEND_PATH.sub(lambda match: match.group('prefix') + match.group('suffix'), value)
+    if isinstance(value, list):
+        return [_canonicalize_migrated_paths(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _canonicalize_migrated_paths(item) for key, item in value.items()}
+    return value
 
 
 class RemoteNativeInferenceManager:
@@ -84,7 +101,17 @@ except Exception as error:
         return result
 
     def snapshot(self):
-        return self._call('snapshot')
+        rows = self._call('snapshot')
+        # Terminal historical services may retain the pre-migration checkpoint
+        # path in their immutable receipt.  Present the canonical Train path
+        # to callers while leaving the remote receipt untouched.  Never
+        # rewrite a live service identity in place.
+        result = []
+        for row in rows:
+            if isinstance(row, dict) and row.get('state') in ('stopped', 'complete', 'failed', 'exited'):
+                row = _canonicalize_migrated_paths(row)
+            result.append(row)
+        return result
 
     def prepare(self, request):
         return self._call('prepare', request)
