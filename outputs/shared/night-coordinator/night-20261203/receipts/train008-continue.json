@@ -1,15 +1,15 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
-  "observed_at": "2026-12-03T03:41:07.760123+08:00",
   "node_id": "train008-continue",
+  "observed_at": "2026-12-03T03:45:44+08:00",
   "state": "running",
-  "summary": "抓袋续训实跑7658/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+  "summary": "抓袋续训实跑7736/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
   "evidence": [
-    "8765 training/detail：PID2887761 worker_alive=true A100 GPU0 7658/12000",
-    "末条实际指标 {\"step\":7658,\"rank\":0,\"elapsed_seconds\":25959.660849809647,\"lr_used\":0.00001,\"lr\":0.00001,\"samples\":490112,\"step_seconds\":2.5194835662841797,\"data_wait_seconds\":0.24304750747978687,\"batches\":8,\"samples_per_second\":25.402031137035507,\"cuda_peak_bytes\":36921530368,\"cuda_allocated_bytes\":25559610880,\"cuda_reserved_bytes\":37469814784,\"cuda_peak_reserved_bytes\":37469814784,\"observation_stride\":1,\"effective_anchors\":68665,\"dataset_cursor\":{\"epoch\":0,\"shard\":485,\"offset\":352,\"samples\":490112},\"global_gradient_norm\":0.2652451694011688,\"compute_seconds\":2.276436058804393,\"sampling_equivalent_epoch\":7.137726643850579,\"gradient_clipped\":false,\"gradient_clipping_ratio\":0.030425698615826585,\"flow_loss\":{\"total\":0.010343028799347256,\"base\":0.024139200647672016,\"torso\":0.007140364497900009,\"left_arm\":0.003819251699107034,\"left_gripper\":0.002925737528130412,\"right_arm\":0.0103384330868721,\"right_gripper\":0.03488107770681381},\"loss\":null}",
+    "8765 training/detail：PID2887761 worker_alive=true A100 GPU0 7736/12000",
+    "末条实际指标 {\"step\":7736,\"rank\":0,\"elapsed_seconds\":26225.779485702515,\"lr_used\":0.00001,\"lr\":0.00001,\"samples\":495104,\"step_seconds\":2.5202698707580566,\"data_wait_seconds\":0.2505723312497139,\"batches\":8,\"samples_per_second\":25.394105902138897,\"cuda_peak_bytes\":36921530368,\"cuda_allocated_bytes\":25559610880,\"cuda_reserved_bytes\":37469814784,\"cuda_peak_reserved_bytes\":37469814784,\"observation_stride\":1,\"effective_anchors\":68665,\"dataset_cursor\":{\"epoch\":0,\"shard\":490,\"offset\":320,\"samples\":495104},\"global_gradient_norm\":0.344750314950943,\"compute_seconds\":2.2696975395083427,\"sampling_equivalent_epoch\":7.210427437559164,\"gradient_clipped\":false,\"gradient_clipping_ratio\":0.03011892450879007,\"flow_loss\":{\"total\":0.017975089342697807,\"base\":0.044949317971865334,\"torso\":0.012041572481393814,\"left_arm\":0.004595380276441574,\"left_gripper\":0.00383105524815619,\"right_arm\":0.017093196511268616,\"right_gripper\":0.07476168870925903},\"loss\":null}",
     "6001–6050共50条lr_used均1e-5；constant warmup0 optimizer/rng/dataset_cursor retain；9k/12k保存策略",
     "checkpoint_index optimizer_step6000 complete=true SHA7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9；checkpoints仅6k/4k",
-    "reports/training/night-20261203/patrol-0341.json"
+    "reports/training/night-20261203/patrol-0345.json"
   ],
   "job_ids": [
     "b1k2026__v0__v00__train008"

@@ -11,20 +11,7 @@
       "max_steps": 12000,
       "pid": 2887761,
       "state": "running",
-      "step": 7403
-    },
-    {
-      "device": "local",
-      "environment_count": 2,
-      "evaluation_mode": "stage",
-      "gpus": [
-        1
-      ],
-      "id": "4f069ed91379",
-      "kind": "evaluation",
-      "label": "Train009 / 20000步",
-      "pid": 3762784,
-      "state": "running"
+      "step": 7762
     },
     {
       "device": "a100",
@@ -85,16 +72,16 @@
       "device": "local",
       "gpus": [
         {
-          "free_mib": 48033,
+          "free_mib": 48064,
           "index": 0,
           "total_mib": 49140,
-          "used_mib": 1107
+          "used_mib": 1076
         },
         {
-          "free_mib": 15147,
+          "free_mib": 42952,
           "index": 1,
           "total_mib": 49140,
-          "used_mib": 33993
+          "used_mib": 6188
         }
       ],
       "name": "4090",
@@ -114,7 +101,7 @@
       "status": "observed"
     }
   ],
-  "observed_at": "2026-12-02T19:26:46.309916+00:00",
+  "observed_at": "2026-12-02T19:47:01.406652+00:00",
   "schema": "workbench-device-status-v1",
   "source": "workbench API; periodic snapshot, not a reservation",
   "status": "ok",
