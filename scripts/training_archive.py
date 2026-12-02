@@ -494,6 +494,44 @@ def sync_remote_for_publish(root):
     merge_target(root, remote)
 
 
+def publish_reports_without_checkout(root):
+    """Publish a report-only merge without touching live source or local HEAD.
+
+    Used when the shared sync policy defers a runtime update. The remote merge
+    includes both histories and is pushed normally, never with force. A later
+    idle sync fast-forwards the checkout. Conflicts are not silently resolved.
+    """
+    from scripts.workbench_git_sync import Deferred
+    head = git(root, 'rev-parse', 'HEAD')
+    remote = git(root, 'rev-parse', 'refs/remotes/origin/main')
+    common = git(root, 'merge-base', head, remote)
+    # Inspect every local-only commit, including files later reverted, so this
+    # path cannot incidentally publish unreviewed development commits.
+    for commit in git(root, 'rev-list', common+'..'+head).splitlines():
+        parents = git(root, 'rev-list', '--parents', '-n', '1', commit).split()
+        if len(parents) != 2:
+            raise Deferred('local_history_requires_agent')
+        paths = git(root, 'diff', '--name-only', '--no-renames', parents[1], commit).splitlines()
+        if any(not path.startswith('reports/training/') for path in paths):
+            raise Deferred('local_development_requires_agent')
+    if head == common:
+        return dict(status='deferred', reason='runtime_update_waiting_for_idle',
+                    reports='already_on_remote')
+    result = subprocess.run(['git', '-C', str(root), 'merge-tree', '--write-tree',
+                             remote, head], capture_output=True, text=True, timeout=120)
+    if result.returncode:
+        raise Deferred('report_merge_requires_agent')
+    tree = result.stdout.splitlines()[0]
+    if not re.fullmatch(r'[0-9a-f]{40,64}', tree):
+        raise Deferred('report_merge_tree_invalid')
+    commit = git(root, 'commit-tree', tree, '-p', remote, '-p', head,
+                 '-m', 'reports: publish evidence without applying runtime changes')
+    if git(root, 'rev-parse', 'HEAD') != head:
+        raise Deferred('head_changed')
+    git(root, 'push', 'origin', commit+':main')
+    return dict(status='published', checkout='deferred_runtime_update')
+
+
 def publish(root):
     # Share the existing UI updater's lock, without changing its fast-forward policy.
     lock_path = Path(git(root, 'rev-parse', '--git-path', 'workbench-ui-autosync.lock'))
@@ -529,6 +567,15 @@ def publish_locked(root):
         try:
             sync_remote_for_publish(root)
         except Deferred as error:
+            if str(error) == 'runtime_update_waiting_for_idle':
+                try:
+                    return publish_reports_without_checkout(root)
+                except Deferred as blocked:
+                    return dict(status='deferred', reason=str(blocked))
+                except RuntimeError:
+                    if attempt:
+                        raise
+                    continue  # Remote may have advanced; fetch and retry once.
             return dict(status='deferred', reason=str(error))
         try:
             git(root, 'push', 'origin', 'HEAD:main')  # Never force, reset, stash or rebase.
