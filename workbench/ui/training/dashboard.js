@@ -1309,6 +1309,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(!found){message('记录不可查，请刷新。',true);return;}
       if(view==='detail'&&detail&&chosen?.run===found.run&&chosen?.arm===found.arm)return;
       chosen={run:found.run,arm:found.arm};
+      window.rememberWorkbenchTarget?.({type:'train',benchmark:dashboardBenchmark,device:trainingDevice,run:found.run,arm:found.arm});
       el('train-stop-message').textContent='';el('train-cancel-message').textContent='';
       showDetailLoading();selectView('detail');selectDetailTab('curve');await loadDetail().catch(reportError);
     });
@@ -2129,7 +2130,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(is2026()&&trainingDevice!=='a100'){el('train-device').value='a100';await el('train-device').onchange();}
       if(!options)try{await loadOptions();}catch(error){reportError(error);return;}
       if(is2026()&&!options?.request_template){message('当前设备未登记可启动的训练配方。',true);return;}
-      invalidatePlan();selectView('new');showSetupStep(0,true);updateSummary();
+      window.rememberWorkbenchTarget?.(null);invalidatePlan();selectView('new');showSetupStep(0,true);updateSummary();
     };
     el('train-return-detail').onclick=async()=>{
       const target=returnTrainingTarget;returnTrainingTarget=null;
