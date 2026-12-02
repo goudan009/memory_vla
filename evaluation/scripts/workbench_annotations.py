@@ -17,8 +17,10 @@ def episode_keys(benchmark, run, launch_manager, benchmark_manager):
     if not isinstance(run, str) or not run or len(run) > 128:
         raise ValueError('运行编号不正确')
     if benchmark == 'b1k2026':
-        job = next((job for job in launch_manager.snapshot()
-                    if job.get('id') == run and job.get('kind') == 'b1k2026_websocket'), None)
+        lookup = getattr(launch_manager, 'snapshot_for', None)
+        job = (lookup(run, kind='b1k2026_websocket') if lookup else
+               next((job for job in launch_manager.snapshot()
+                     if job.get('id') == run and job.get('kind') == 'b1k2026_websocket'), None))
         if job is None:
             raise ValueError('找不到 2026 评估')
         return set(job.get('native_episode_keys', []))

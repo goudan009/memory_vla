@@ -631,3 +631,52 @@ def test_workbench_device_config_is_optional_and_validated(tmp_path):
     config.write_text("[]")
     with pytest.raises(ValueError, match="必须是 JSON 对象"):
         viewer.load_workbench_devices(tmp_path)
+
+
+def test_result_lookup_only_reads_requested_native_job(monkeypatch):
+    from evaluation.scripts.groot_web_launch import LaunchManager
+    import threading
+    manager = LaunchManager.__new__(LaunchManager)
+    manager.lock = threading.RLock()
+    manager.jobs = [
+        {'id': 'a', 'plan': {'kind': 'b1k2026_websocket'}},
+        {'id': 'b', 'plan': {'kind': 'b1k2026_websocket'}},
+        {'id': 'legacy', 'plan': {'kind': 'legacy'}},
+    ]
+    seen = []
+    monkeypatch.setattr(manager, '_status', lambda job: seen.append(job['id']) or job)
+    assert manager.snapshot_for('b', kind='b1k2026_websocket')['id'] == 'b'
+    assert seen == ['b']
+    assert manager.snapshot_for('legacy', kind='b1k2026_websocket') is None
+    assert manager.snapshot_native() == [manager.jobs[1], manager.jobs[0]]
+    assert seen == ['b', 'b', 'a']
+
+
+def test_native_video_direct_lookup_rejects_escape(tmp_path):
+    from benchmarks.b1k2026.evaluation.workbench import native_video_path
+    output = tmp_path / 'run'
+    video = output / 'env0' / 'videos' / 'episode.mp4'
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b'mp4')
+    assert native_video_path(output, 'env0/videos/episode.mp4') == video
+    assert native_video_path(output, 'env0/videos/../videos/episode.mp4') is None
+    assert native_video_path(output, 'env0/videos/missing.mp4') is None
+    outside = tmp_path / 'outside.mp4'
+    outside.write_bytes(b'private')
+    (video.parent / 'link.mp4').symlink_to(outside)
+    assert native_video_path(output, 'env0/videos/link.mp4') is None
+
+
+def test_native_metric_cache_tracks_file_version(tmp_path):
+    from evaluation.scripts.groot_web_launch import read_native_metrics, _native_metrics_for_version
+    import json
+    path = tmp_path / 'episode.json'
+    path.write_text(json.dumps({'instance_id': 1}))
+    _native_metrics_for_version.cache_clear()
+    first = read_native_metrics(path)
+    first['instance_id'] = 99
+    assert read_native_metrics(path)['instance_id'] == 1
+    assert _native_metrics_for_version.cache_info().hits == 1
+    path.write_text(json.dumps({'instance_id': 123}))
+    assert read_native_metrics(path)['instance_id'] == 123
+    assert _native_metrics_for_version.cache_info().misses == 2

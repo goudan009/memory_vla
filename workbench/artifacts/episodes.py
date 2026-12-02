@@ -10,8 +10,10 @@ def resolve(scope, root, launch_manager, benchmark_manager):
     if not separator or benchmark not in ('b1k2026','libero') or not run or '/' in run:
         raise ValueError('评估记录身份无效')
     if benchmark == 'b1k2026':
-        job = next((j for j in launch_manager.snapshot()
-                    if j.get('id') == run and j.get('kind') == 'b1k2026_websocket'),None)
+        lookup = getattr(launch_manager, 'snapshot_for', None)
+        job = (lookup(run, kind='b1k2026_websocket') if lookup else
+               next((j for j in launch_manager.snapshot()
+                     if j.get('id') == run and j.get('kind') == 'b1k2026_websocket'), None))
         if job is None:
             raise ValueError('找不到评估记录')
         directory = Path(job['output']).resolve()

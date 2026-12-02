@@ -85,6 +85,11 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   let page=new URL(location.href).searchParams.get('page')||'results', resultMode='policy', selectedId=null, detail=null;
   let sharedLiberoResults=[];
   let nativeRecords=[], nativeJobs=[], nativeSelected=null, nativeRefresh=null, nativeVideo='', nativeEpisode=0, nativeTab='episodes';
+  let nativeRefreshedAt=0;
+  function nativePollDue(){
+    const active=nativeJobs.some(job=>['running','starting','stopping','queued'].includes(job.state));
+    return Date.now()-nativeRefreshedAt >= (active?5000:30000);
+  }
   const nativeGroupOpen=new Map();
   const runAnnotations=new Map();
   const reviewReads=new Map();
@@ -104,7 +109,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'历史标注读取失败');return data;
   }
   async function hydrateAnnotations(records){
-    return Promise.all(records.map(async record=>{
+    const hydrate=async record=>{
       const key=annotationRunKey(record._benchmark,record._raw.id);
       let entry=runAnnotations.get(key);
       if(!entry||Date.now()-entry.at>=30000){const promise=annotationAPI({benchmark:record._benchmark,run:record._raw.id}).then(d=>d.annotations||{}).catch(error=>{if(runAnnotations.get(key)?.promise===promise)runAnnotations.delete(key);throw error;});entry={at:Date.now(),promise};runAnnotations.set(key,entry);}
@@ -118,7 +123,15 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         return record;
       }
       catch(error){record._annotation_error=error.message;return record;}
+    };
+    // Bound concurrent I/O and prioritize the selected evaluation.
+    const current=window.workbenchResults?.current()?._folder;
+    const ordered=[...records].sort((a,b)=>Number(b._folder===current)-Number(a._folder===current));
+    let cursor=0;
+    await Promise.all(Array.from({length:Math.min(4,ordered.length)},async()=>{
+      while(cursor<ordered.length)await hydrate(ordered[cursor++]);
     }));
+    return records;
   }
   function exportRecord(record,kind){
     const blob=new Blob([JSON.stringify({schema:1,benchmark:kind,exported_at:new Date().toISOString(),record},null,2)],{type:'application/json;charset=utf-8'});
@@ -289,6 +302,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(20000)}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'2026 评估记录不可查');
         nativeJobs=data.jobs.filter(job=>job.kind==='b1k2026_websocket'&&job.version!=='V_1_2').sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
+        nativeRefreshedAt=Date.now();
         const adapter=window.workbenchBenchmarks.get('b1k2026').results;
         nativeJobs=await Promise.all(nativeJobs.map(job=>adapter.enrich(job)));
         if(benchmark!=='b1k2026'||page!=='results')return;
@@ -441,7 +455,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     el('benchmark-choice').value=target;
     if(target!==benchmark)changeBenchmark(false,false,workbenchPageFromURL());
     else selectPage(workbenchPageFromURL(),false);
-  },invalidateReview,route,isNative,refresh,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const slot=el('train-development-slot');if(slot){slot.append(checks);checks.open=false;}return route(page);}};
+  },invalidateReview,route,isNative,refresh,nativePollDue,current:()=>benchmark,renderNativeResults,nativeSetTab,nativeResultJob,run,loadOptions,options:()=>options,updateButtons:setButtons,trainingReady:()=>{const slot=el('train-development-slot');if(slot){slot.append(checks);checks.open=false;}return route(page);}};
   el('benchmark-choice').value=benchmark;
   if(typeof agentBoardPage==='undefined'||!agentBoardPage)changeBenchmark(true);
   setInterval(()=>{if(!document.hidden&&(!workspace.hidden||(benchmark==='b1k'&&!checks.hidden&&checks.open)))void refresh();},4000);
