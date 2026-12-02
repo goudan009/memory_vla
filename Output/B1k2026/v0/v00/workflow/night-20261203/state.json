@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T06:14:06.024968+08:00",
+  "observed_at": "2026-12-03T06:18:12.559064+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0614.json",
+    "evidence": "reports/training/night-20261203/patrol-0618.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,7 +29,7 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T06:19:06.024968+08:00",
+    "next_check_at": "2026-12-03T06:23:12.559064+08:00",
     "inference_state": [
       {
         "state": "stopped",
@@ -278,7 +278,7 @@
       "id": "b1k2026__v0__v00__train008",
       "run": "b1k2026__v0__v00__train008",
       "state": "running",
-      "step": 10382,
+      "step": 10433,
       "max_steps": 12000,
       "pid": 2887761,
       "worker_alive": true,
