@@ -1352,9 +1352,9 @@
 <script src="/checkpoint_notes.js"></script>
 <script>
   let runs = [], selected = null, refreshInFlight = false;
-  let servicesInFlight=null;
+  let servicesInFlight=null,lastRenderedResults=null,lastRenderedRuns=null;
   function updateHTML(node,html){if(node._wbHTML!==html){node.innerHTML=html;node._wbHTML=html;return true;}return false;}
-  function unchangedResults(records){return resultDirectoryScope===window.benchmarkWorkbench?.current()&&JSON.stringify(runs)===JSON.stringify(records);}
+  function unchangedResults(records){return activePage==='results'&&lastRenderedRuns===runs&&resultDirectoryScope===window.benchmarkWorkbench?.current()&&lastRenderedResults===JSON.stringify(records)&&lastRenderedResults===JSON.stringify(runs);}
   let activePage='results', launchOptions=null, launchBusy=false, launchServices=[];
   let nativeCheckpointIdentity=null, lineageCheckpointError='';
   let launchDeviceReady=true, launchDeviceLoading=false;
@@ -3994,7 +3994,7 @@
     }
     renderEvaluationActions();renderDetailTabs();renderEpisodeSelection(selected);renderSummary(selected);renderDetails(selected);renderVideos(selected);renderPreviewControl(selected);
     if($('result-compare-panel').open)openResultComparison();
-    if(activePage==='results')void loadResultGraph();
+    if(activePage==='results'){lastRenderedRuns=runs;lastRenderedResults=JSON.stringify(runs);void loadResultGraph();}
   }
   document.querySelectorAll('[data-result-kind]').forEach(b=>b.onclick=()=>setResultFilters(b.dataset.resultKind,resultNature));
   document.querySelectorAll('[data-result-nature]').forEach(b=>b.onclick=()=>setResultFilters(resultKind,b.dataset.resultNature));
@@ -4483,8 +4483,8 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench();});
 </script>
 <script src="/workbench_adapters.js?ui=18"></script>
-<script src="/benchmarks.js?ui=17"></script>
-<script src="/training.js?ui=17"></script>
+<script src="/benchmarks.js?ui=18"></script>
+<script src="/training.js?ui=18"></script>
 
 <script src="/agent_experiments.js"></script>
 <script>
