@@ -1175,6 +1175,33 @@
     #page-results .result-log-empty{padding:12px;color:var(--muted);font-size:12px}
     #page-results .result-log-read-error{padding:8px 10px;color:var(--wb-danger);font-size:11px;overflow-wrap:anywhere}
     @media(max-width:1000px){#page-results .result-config-grid{grid-template-columns:minmax(0,1fr)}#page-results .result-config-row.long{grid-template-columns:minmax(76px,38%) minmax(0,1fr)}}
+    /* Results: primary outcomes first; optional information is a single on-demand surface. */
+    #page-results .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;padding:8px 16px 5px}
+    #page-results .summary .metric{padding:8px 10px;background:transparent;border-radius:0;border-right:1px solid var(--wb-hover)}
+    #page-results .summary .metric:last-child{border:0}
+    #page-results .summary .metric.primary strong{color:var(--wb-accent)}
+    #page-results .summary .metric strong{font-size:21px;line-height:1.25;margin-top:3px}
+    #page-results .summary .metric label{font-size:11px;min-height:0}
+    #page-results .summary .metric small{margin-top:3px;font-size:10px}
+    #page-results #result-duration-brief{padding:4px 16px 6px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+    #page-results #result-live-fold{margin:0 16px 6px;border:0}
+    #page-results #result-live-fold>summary{font-size:11px;color:var(--muted);cursor:pointer;padding:5px 0}
+    #page-results #result-live-fold #result-environments{padding:6px 0}
+    #page-results #result-live-fold #result-environments>.block-title{display:none}
+    #page-results #pane-info{display:block;border-top:1px solid var(--wb-hover);padding-top:7px;margin-top:0}
+    #page-results .result-extra-nav{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+    #page-results .result-extra-nav button{min-height:27px;border:0;background:transparent;border-radius:5px;color:var(--muted);font-size:11px;padding:4px 8px;box-shadow:none}
+    #page-results .result-extra-nav button:hover{background:var(--wb-hover)}
+    #page-results .result-extra-nav button[aria-expanded=true]{background:var(--wb-selected);color:var(--wb-accent)}
+    #page-results .result-extra-panel{padding-top:12px;min-width:0}
+    #page-results .result-extra-panel>.result-analysis-group:first-child{border:0;margin-top:0}
+    #page-results #result-config-panel>#result-note-panel{margin:8px 0 0;border-top:1px solid var(--wb-hover);padding-top:8px}
+    #page-results #result-config-panel>#result-note-panel>summary{font-size:11px;color:var(--muted);cursor:pointer}
+    #page-results .result-log-options{margin:0;padding:5px 10px;border-bottom:1px solid var(--wb-hover);font-size:11px;color:var(--muted)}
+    #page-results .result-log-options>summary{cursor:pointer}
+    #page-results .result-log-options .result-log-tools{border:0;padding:5px 0 0}
+    #page-results .result-log-sources:empty{display:none}
+    @media(max-width:540px){#page-results .summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
     /* Launch management: direct service controls, visible blockers, consistent compact navigation. */
     #page-launch .launch-sidebar>.section-head{padding:14px 14px 0}
     #page-launch .launch-nav{padding:10px 12px 8px}
@@ -1540,7 +1567,7 @@
         <div class="result-membership" id="result-membership" hidden><label for="result-research-select">所属训练的研究归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存训练归属</button><a id="result-research-manage" href="/workbench">管理所属训练 ↗</a><span id="result-research-message" role="status"></span></div>
         
         <div class="summary" id="summary"></div>
-        <div id="result-environments" class="result-environments" hidden></div>
+        <div id="result-duration-brief" hidden></div><details id="result-live-fold" hidden><summary>当前环境</summary><div id="result-environments" class="result-environments" hidden></div></details>
         <div id="result-stage-picker" role="group" aria-label="阶段筛选" hidden></div>
         <div class="result-content-grid">
           <div id="pane-episodes" aria-label="回合记录"><div class="details" id="details"></div></div>
@@ -1572,9 +1599,10 @@
         </div>
         </div>
         <div class="result-info" id="pane-info">
-        <details id="result-config-panel"><summary>评估配置</summary><div class="details" id="configuration-details"></div></details>
-        <details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details>
-        <details id="result-log-panel"><summary>运行日志</summary><div id="log"></div></details>
+        <nav class="result-extra-nav" aria-label="附加信息"><button type="button" data-result-extra="metrics" aria-controls="result-metrics-panel" aria-expanded="false">详细指标</button><button type="button" data-result-extra="config" aria-controls="result-config-panel" aria-expanded="false">评估配置</button><button type="button" data-result-extra="log" aria-controls="result-log-panel" aria-expanded="false">运行日志</button></nav>
+        <div class="result-extra-panel" id="result-metrics-panel" hidden></div>
+        <div class="result-extra-panel" id="result-config-panel" hidden><div class="details" id="configuration-details"></div><details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details></div>
+        <div class="result-extra-panel" id="result-log-panel" hidden><div id="log"></div></div>
         </div>
       </section>
     </div>
@@ -2730,7 +2758,7 @@
     finally{
       current.pending=false;
       if(activePage==='launch'&&launchSelectedKey==='eval:'+j.id)renderUnifiedLaunchDetail();
-      if(activePage==='results'&&selected?._raw?.id===j.id)renderResultLogs(selected);
+      if(activePage==='results'&&resultExtra==='log'&&selected?._raw?.id===j.id)renderResultLogs(selected);
     }
   }
   const resultLogState={run:null,source:null,level:'all',query:'',rows:[],signature:null};
@@ -2752,7 +2780,7 @@
     const atBottom=view.scrollHeight-view.clientHeight-view.scrollTop<24,top=view.scrollTop;
     const html=filtered.length?filtered.map(x=>'<div class="result-log-line" data-level="'+x.level+'"><span class="ln" aria-hidden="true">'+x.index+'</span><code>'+esc(x.line||' ')+'</code></div>').join(''):'<div class="result-log-empty">'+(lines.length?'没有匹配的日志':row?.error?'日志读取失败':'暂无日志输出')+'</div>';
     if(view.innerHTML!==html){view.innerHTML=html;view.scrollTop=atBottom?view.scrollHeight:top;}
-    root.querySelector('[data-log-count]').textContent=filtered.length+'/'+lines.length+' 行 · 最近 200 行以内';
+    root.querySelector('[data-log-count]').textContent=filtered.length+'/'+lines.length+' 行';root.querySelector('[data-log-count]').title='最近 200 行以内';
     root.querySelector('[data-log-errors]').textContent='异常 '+lines.filter(x=>x.level==='error').length+' · 警告 '+lines.filter(x=>x.level==='warning').length;
     root.querySelector('[data-log-read-error]').hidden=!row?.error;
     root.querySelector('[data-log-read-error]').textContent=row?.error||'';
@@ -2771,7 +2799,7 @@
     if(!state.rows.some(x=>x.key===state.source))state.source=state.rows[0]?.key??null;
     const signature=JSON.stringify([state.run,state.rows.map(x=>[x.key,x.label])]);
     if(state.signature!==signature||!root.querySelector('.result-log-console')){
-      root.innerHTML='<div class="result-log-console"><div class="result-log-sources" role="group" aria-label="日志来源">'+state.rows.map(x=>'<button type="button" data-log-source="'+esc(x.key)+'">'+esc(x.label)+'</button>').join('')+'</div><div class="result-log-tools"><button type="button" data-log-level="all">全部</button><button type="button" data-log-level="error">异常</button><button type="button" data-log-level="warning">警告</button><input type="search" aria-label="搜索日志" placeholder="搜索当前日志…" data-log-search><span class="result-log-spacer"></span><button type="button" data-log-copy>复制原文</button><a data-log-full target="_blank" rel="noopener">完整日志 ↗</a></div><div class="result-log-read-error" data-log-read-error hidden></div><div class="result-log-view" tabindex="0" aria-label="日志内容"></div><div class="result-log-footer"><span data-log-count></span><span data-log-errors></span><span data-log-message role="status"></span></div></div>';
+      root.innerHTML='<div class="result-log-console"><div class="result-log-sources" role="group" aria-label="日志来源">'+state.rows.map(x=>'<button type="button" data-log-source="'+esc(x.key)+'">'+esc(x.label)+'</button>').join('')+'</div><div class="result-log-tools"><input type="search" aria-label="搜索日志" placeholder="搜索日志…" data-log-search><span class="result-log-spacer"></span><button type="button" data-log-copy>复制</button><a data-log-full target="_blank" rel="noopener">完整日志 ↗</a></div><details class="result-log-options"><summary>日志筛选</summary><div class="result-log-tools"><button type="button" data-log-level="all">全部</button><button type="button" data-log-level="error">异常</button><button type="button" data-log-level="warning">警告</button></div></details><div class="result-log-read-error" data-log-read-error hidden></div><div class="result-log-view" tabindex="0" aria-label="日志内容"></div><div class="result-log-footer"><span data-log-count></span><span data-log-errors></span><span data-log-message role="status"></span></div></div>';
       const search=root.querySelector('[data-log-search]');search.value=state.query;search.oninput=()=>{state.query=search.value;renderResultLogContent();};
       root.querySelectorAll('[data-log-source]').forEach(b=>b.onclick=()=>{state.source=b.dataset.logSource;root.querySelector('[data-log-message]').textContent='';renderResultLogContent();root.querySelector('.result-log-view').scrollTop=0;});
       root.querySelectorAll('[data-log-level]').forEach(b=>b.onclick=()=>{state.level=b.dataset.logLevel;renderResultLogContent();});
@@ -3916,15 +3944,18 @@
   }
   $('episode-note-save').onclick=()=>void saveEpisodeNote();
   $('episode-note-clear').onclick=()=>void saveEpisodeNote(true);
+  let resultExtra='';
+  function setResultExtra(name){resultExtra=name;for(const key of ['metrics','config','log'])$('result-'+key+'-panel').hidden=key!==name;document.querySelectorAll('[data-result-extra]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.resultExtra===name)));if(name==='log'&&selected){renderResultLogs(selected);if(selected._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(selected._raw);}}
+  document.querySelectorAll('[data-result-extra]').forEach(b=>b.onclick=()=>setResultExtra(resultExtra===b.dataset.resultExtra?'':b.dataset.resultExtra));
   function renderDetailTabs() {
     const run=selected?._folder??null;
-    if(detailRun!==run){detailRun=run;detailTab='episodes';stopPreview();$('video-player').pause();$('pane-info').querySelectorAll(':scope>details').forEach(d=>d.open=false);}
+    if(detailRun!==run){detailRun=run;detailTab='episodes';stopPreview();$('video-player').pause();setResultExtra('');$('result-live-fold').open=false;$('result-note-panel').open=false;}
     $('pane-episodes').hidden=false;
     $('pane-media').hidden=!selected||detailTab!=='media';
     $('pane-info').hidden=!selected;
   }
   function selectDetailTab(name) {
-    if(name==='info'){$('result-config-panel').open=true;$('pane-info').scrollIntoView({block:'nearest'});return;}
+    if(name==='info'){setResultExtra('config');$('pane-info').scrollIntoView({block:'nearest'});return;}
     if(detailTab===name)return;
     detailTab=name;
     if(name!=='media'){stopPreview();$('video-player').pause();}
@@ -3984,27 +4015,27 @@
       (transitions?'<h2 class="block-title">阶段衔接</h2><div class="table-wrap"><table class="table-small"><thead><tr><th>阶段转移</th><th>成功 / 尝试</th><th>条件成功率</th></tr></thead><tbody>'+transitions+'</tbody></table></div>':'');
   }
   function renderSummary(r) {
-    $('summary').classList.toggle('stage-summary',resultIsStage(r));
+    const host=$('summary'),duration=$('result-duration-brief');
+    host.classList.toggle('stage-summary',resultIsStage(r));
+    duration.hidden=!r;
+    duration.textContent=r?(r._benchmark==='b1k2026'?'本次运行耗时':'总评估耗时')+' · '+resultTime(r.elapsed_wall_s):'';
+    duration.title=r?._benchmark==='b1k2026'?'并行共用时钟，续跑单独计时':'作业实际耗时';
+    if(!r){host.innerHTML='';return;}
+    const metric=(label,value,hint='',primary=false)=>'<div class="metric'+(primary?' primary':'')+'"><label>'+esc(label)+'</label><strong>'+esc(value)+'</strong>'+(hint?'<small>'+esc(hint)+'</small>':'')+'</div>';
     if(resultIsStage(r)){
-      const units=r._stage_summary?.units||[], stages=r._stage_summary?.stages||[], counts=resultCounts(r);
-      const stageCards=stages.map(x=>'<div class="metric"><label>'+esc(resultStageName(r,x.stage_id))+'</label><strong>'+esc(countText(x.success,x.attempted))+'</strong><small>尝试成功率 '+stageRate(x.attempted_success_rate)+' · 未到达 '+esc(x.not_reached??'—')+'</small></div>').join('');
-      const raw=resultRaw(r),d=r._stage_summary,recorded=d.recorded_units??r.recorded_episodes??0,planned=d.planned_units??r.requested_episodes;
-      const plannedStages=!stages.length?resultStageIds(r).map(id=>'<div class="metric"><label>正在评估的阶段</label><strong style="font-size:16px">'+esc(resultStageName(r,id))+'</strong><small>首个回合结束后统计成绩</small></div>').join(''):'';
-      $('summary').innerHTML='<div class="metric"><label>已记录 / 计划回合</label><strong>'+esc(recorded)+' / '+esc(planned??'—')+'</strong><small>剩余 '+esc(d.remaining_units??(planned==null?'—':Math.max(0,planned-recorded)))+' 回合 · '+esc(raw.environment_count??'未记录')+' 个环境</small></div>'+(resultExecution(r)==='continuous'?units.map(u=>'<div class="metric"><label>连续序列成功率</label><strong>'+stageRate(u.success_rate)+'</strong><small>'+esc(countText(u.success,u.valid))+' 有效序列</small></div>').join(''):'')+stageCards+plannedStages+'<div class="metric"><label>有效 / 无效阶段单元</label><strong>'+esc(counts.valid??'—')+' / '+esc(counts.invalid??'—')+'</strong><small>诊断评估，非完整任务成绩</small></div>';
+      const d=r._stage_summary||{},stages=d.stages||[],units=d.units||[],recorded=d.recorded_units??r.recorded_episodes??0,planned=d.planned_units??r.requested_episodes,counts=resultCounts(r);
+      const single=resultExecution(r)==='continuous'&&units.length===1?['序列成功率',stageRate(units[0].success_rate),countText(units[0].success,units[0].valid)+' 有效序列']:resultExecution(r)!=='continuous'&&stages.length===1?['阶段尝试成功率',stageRate(stages[0].attempted_success_rate),countText(stages[0].success,stages[0].attempted)+' 次尝试']:null;
+      host.innerHTML=(single?metric(...single,true):metric('评估范围',resultStageIds(r).length+' 个阶段',resultExecution(r)==='continuous'?'连续评估':'阶段诊断'))+metric('已记录 / 计划',recorded+' / '+(planned??'—'))+metric('有效 / 无效',countText(counts.valid,counts.invalid));
       return;
     }
-    const done=r?.completed_episodes??r?.recorded_episodes??0, asked=r?.requested_episodes??0;
-    const vals=[["有效回合",r?`${done} / ${asked}`:"—",['cancelled','paused','interrupted'].includes(r?.status)?`暂停中 · ${Math.max(0,asked-(r.recorded_episodes??done+(r.invalid_episodes??0)))} 回合尚未执行`:r?`${r.invalid_episodes??0} 个无效回合`:"尚未选择评估"],["平均 Q",qmean(r),r?.evaluation_mode==="fast-debug"?"调试 · 不计正式成绩":`0–1 · ${r?.q_score_episodes??0}/${done} 回合已记录`],["任务成功率",pct(r?.success_rate),r?`${r.successful_episodes??0} 个完整成功回合`:"完整任务成功比例"],["平均任务进度",r?.mean_task_progress==null?"—":`${num(r.mean_task_progress)}%`,"与 Q 分数分别统计"]];
-    const ordered=[vals[2],vals[0],vals[1],vals[3]];
-    if(r?._task_progress){
-      vals[3][0]='平均任务进度';vals[3][1]=progressPercent(r.mean_task_progress);
-      vals[3][2]=`${r.task_progress_episodes??0}/${done} 回合已记录`;
-    }
-    $("summary").innerHTML=ordered.map(([l,v,h],i)=>`<div class="metric ${i===0?"primary":""}"><label>${l}</label><strong>${esc(v)}</strong><small>${esc(h)}</small></div>`).join("");
+    const done=r.completed_episodes??r.recorded_episodes??0,asked=r.requested_episodes??'—';
+    host.innerHTML=metric('任务成功率',pct(r.success_rate),(r.successful_episodes??0)+' 个成功',true)+metric('有效 / 计划回合',done+' / '+asked,r.invalid_episodes? r.invalid_episodes+' 个无效':'')+metric('平均 Q',qmean(r),r.evaluation_mode==='fast-debug'?'不计正式成绩':(r.q_score_episodes??0)+'/'+done+' 已记录')+metric('平均任务进度',r.mean_task_progress==null?'—':progressPercent(r.mean_task_progress),r._task_progress?(r.task_progress_episodes??0)+'/'+done+' 已记录':'');
   }
   function renderDetails(r) {
     $('result-membership').hidden=true;
-    const openMetrics=new Set([...$('details').querySelectorAll('details[open][data-metric-panel]')].map(e=>e.dataset.metricPanel));
+    const metricHost=$('result-metrics-panel'),sameMetrics=metricHost.dataset.run===r?._folder;
+    const openMetrics=new Set(sameMetrics?[...$('details').querySelectorAll('details[open][data-metric-panel]'),...metricHost.querySelectorAll('details[open][data-metric-panel]')].map(e=>e.dataset.metricPanel):[]);
+    metricHost.dataset.run=r?._folder??'';metricHost.innerHTML='';
     const checkpointIdentity=r?.policy_identity||r?.configuration?.policy_identity||{};
     checkpointNotes.bind('result-checkpoint-note',checkpointIdentity.host,checkpointIdentity.checkpoint||'');
     $('result-note-panel').hidden=!checkpointIdentity.checkpoint;
@@ -4056,14 +4087,15 @@
       for(const option of orphanVideos){const button=document.createElement('button');button.type='button';button.className='episode-button';button.textContent=option.label.replace(/^未关联回合 · /,'');button.title=option.file;button.setAttribute('aria-pressed',String(detailTab==='media'&&mediaChoice===option.key));button.onclick=()=>{mediaEpisodeIdentity=null;mediaChoice=option.key;mediaRun=r._folder;detailRun=r._folder;detailTab='media';render();if(window.innerWidth<1200)$('pane-media').scrollIntoView({block:'start',behavior:'smooth'});};fold.append(button);}
       $('episode-table').after(fold);
     }
+    metricHost.innerHTML='<div class="summary">'+resultTimingMetrics(r)+'</div>';
     if(!r._stage_summary&&(r._task_progress||r.mean_cumulative_goal_progress!=null||r.mean_final_goal_progress!=null)){
-      $('details').insertAdjacentHTML('beforeend',`<details class="result-analysis-group" data-metric-panel="goals"><summary>目标达成明细</summary><div class="facts"><div class="fact"><label>平均累计目标达成率</label><strong>${progressPercent(r.mean_cumulative_goal_progress)}</strong></div><div class="fact"><label>平均最终目标达成率</label><strong>${progressPercent(r.mean_final_goal_progress)}</strong></div></div></details>`);
+      metricHost.insertAdjacentHTML('beforeend',`<details class="result-analysis-group" data-metric-panel="goals"><summary>目标达成明细</summary><div class="facts"><div class="fact"><label>平均累计目标达成率</label><strong>${progressPercent(r.mean_cumulative_goal_progress)}</strong></div><div class="fact"><label>平均最终目标达成率</label><strong>${progressPercent(r.mean_final_goal_progress)}</strong></div></div></details>`);
     }
-    if(stage){const detail=renderStageResults(r);if(detail)$('details').insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="stage-results"><summary>阶段能力与衔接分析</summary>'+detail+'</details>');}
-    if(!r._stage_summary&&r._metric_fields)$('details').insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="metrics"><summary>耗时、移动距离与回合指标</summary>'+renderEvaluationMetrics(r)+'</details>');
-    for(const panel of $('details').querySelectorAll('details[data-metric-panel]'))panel.open=openMetrics.has(panel.dataset.metricPanel);
+    if(stage){const detail=renderStageResults(r);if(detail)metricHost.insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="stage-results"><summary>阶段能力与衔接分析</summary>'+detail+'</details>');}
+    if(!r._stage_summary&&r._metric_fields)metricHost.insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="metrics"><summary>耗时、移动距离与回合指标</summary>'+renderEvaluationMetrics(r)+'</details>');
+    for(const panel of [...$('details').querySelectorAll('details[data-metric-panel]'),...metricHost.querySelectorAll('details[data-metric-panel]')])panel.open=openMetrics.has(panel.dataset.metricPanel);
     renderResultConfiguration(r,facts);
-    renderResultLogs(r);if(r._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(r._raw);
+    if(resultExtra==='log'){renderResultLogs(r);if(r._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(r._raw);}
   }
 
   // Presentation only: original directories, result identifiers and statistics stay unchanged.
@@ -4071,8 +4103,9 @@
   function renderResultConfiguration(r,facts){
     const host=$('configuration-details'),same=host.dataset.run===r._folder;
     const names={'Policy Server':'推理连接','Checkpoint':'权重路径','权重 SHA256':'权重校验值','归档目录':'输出目录','RTC':'实时修正','运行备注':'评估用途'};
-    const groups=[['评估设置',[]],['设备与连接',[]],['模型与归档',[]],['指标说明',[]]];
+    const groups=[['评估设置',[]],['设备与连接',[]]];
     const seen=new Set(),technical=[],duplicates=new Set(['结果','诊断结果','Q 记录覆盖']);
+    const essentials=/^(评估用途|评估规模|随机种子|仿真 GPU|推理 GPU|并行环境|环境数量|指令模式|实际方法|协议|动作执行|录像|评估任务|任务|设备|评估设备|推理设备|环境数)$/;
     for(let [key,value] of [...facts,...(r._facts||[]),['评估用途',resultPurpose(r)],['场景编号',[...new Set(mediaEpisodes(r).map(e=>e.instance_id).filter(v=>v!=null))].join('、')]]){
       key=names[key]||key;if(seen.has(key)||duplicates.has(key))continue;
       if(value==null||value==='')continue;seen.add(key);
@@ -4080,11 +4113,11 @@
       if(key==='协议'&&value==='legacy-unrecorded')value='历史记录，未登记';
       if(key==='版本 / 分组')value=String(value).replace(/legacy/g,'历史').replace(/baseline/g,'基线');
       const index=/GPU|设备|连接|环境/.test(key)?1:/标识|路径|目录|哈希|校验|所属训练|实际方法|模型关联/.test(key)?2:/说明|用途|指令/.test(key)?3:0;
-      if(/哈希|校验|标识|输出目录|权重路径|源码路径/.test(key))technical.push([key,value]);else groups[index][1].push([key,value]);
+      if(!essentials.test(key)||index>1)technical.push([key,value]);else groups[index][1].push([key,value]);
     }
     const section=(title,rows)=>rows.length?'<section class="result-config-section"><h3>'+esc(title)+'</h3><dl class="result-config-grid">'+rows.map(([k,v])=>'<div class="result-config-row'+(String(v).length>75||/路径|目录|哈希|校验|标识|用途|说明/.test(k)?' long':'')+'"><dt>'+esc(k)+'</dt><dd title="'+esc(safe(v))+'">'+esc(safe(v))+'</dd></div>').join('')+'</dl></section>':'';
     const explanation=r._task_progress?'<p class="result-config-help">'+esc(r._task_progress.description||'')+' 当前进度可随条件失效下降。'+(r._evaluation_protocol?.timeout_multiplier?'超时规则：人类演示均长 × '+esc(r._evaluation_protocol.timeout_multiplier)+'。':'超时规则见原生运行配置。')+' 历史缺失进度无法从终态 Q 还原。</p>':'';
-    const html=groups.map(([title,rows])=>section(title,rows)).join('')+(technical.length?'<details class="result-config-technical"><summary>技术信息 · '+technical.length+' 项</summary>'+section('身份校验与文件路径',technical)+'</details>':'')+'<p class="result-config-help">终态 Q 与累计任务进度分别统计，缺失指标不按零计算。</p>'+explanation;
+    const html=groups.map(([title,rows])=>section(title,rows)).join('')+(technical.length?'<details class="result-config-technical"><summary>完整配置</summary>'+section('其他参数与归档信息',technical)+'<p class="result-config-help">终态 Q 与累计任务进度分别统计，缺失指标不按零计算。</p>'+explanation+'</details>':'<details class="result-config-technical"><summary>指标说明</summary><p class="result-config-help">终态 Q 与累计任务进度分别统计，缺失指标不按零计算。</p>'+explanation+'</details>');
     if(!same||host._html!==html){const opened=same&&host.querySelector('.result-config-technical')?.open;host.innerHTML=html;host.dataset.run=r._folder;host._html=html;if(opened&&host.querySelector('.result-config-technical'))host.querySelector('.result-config-technical').open=true;}
   }
   const resultIdentity=r=>r?.policy_identity||r?.configuration?.policy_identity||{};
@@ -4175,7 +4208,7 @@
   }
   function renderResultEnvironments(r){
     const host=$('result-environments'),active=r&&window.workbenchBenchmarks.live.has(r.status);
-    host.hidden=!active;if(!active){host.replaceChildren();host._markup='';return;}
+    $('result-live-fold').hidden=!active;host.hidden=!active;if(!active){host.replaceChildren();host._markup='';return;}
     const stage=resultIsStage(r),observation=resultObservations.get(r._folder);
     const rows=stage?(observation?.rows||[]):Object.entries(r.per_gpu||{}).flatMap(([gpu,data])=>Object.entries(data.environments||{}).map(([env,state])=>({gpu,env,...state})));
     const gpus=resultRaw(r).gpus||[];
@@ -4316,7 +4349,7 @@
     }
     body._treeSignature=treeSignature;body.scrollTop=scroll;
     }
-    renderEvaluationActions();renderDetailTabs();renderEpisodeSelection(selected);renderSummary(selected);$('summary').insertAdjacentHTML('beforeend',resultTimingMetrics(selected));renderDetails(selected);if(detailTab==='media'&&selected){renderVideos(selected);renderPreviewControl(selected);}
+    renderEvaluationActions();renderDetailTabs();renderEpisodeSelection(selected);renderSummary(selected);renderDetails(selected);if(detailTab==='media'&&selected){renderVideos(selected);renderPreviewControl(selected);}
     if($('result-compare-panel').open)openResultComparison();
     if(activePage==='results'){lastRenderedRuns=runs;lastRenderedResults=JSON.stringify(runs);void loadResultGraph();}
   }
