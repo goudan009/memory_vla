@@ -169,9 +169,14 @@
     }
     const diagnostic=j.stage_summary?.protocol==='diagnostic-stage-v1'?j.stage_summary:null;
     const isDiagnostic=j.stage_protocol==='diagnostic-stage-v1'||Boolean(diagnostic);
-    const resultEpisodes=isDiagnostic?(j.stage_records||[]).map((m,i)=>({...m,episode_index:i+1,sim_steps:m.steps,
-      success:m.valid===true?m.sequence_success:undefined,termination_label:m.valid===false?'无效快照或环境':m.sequence_success?'阶段成功':'阶段未成功',
-      video_file:videos.find(a=>a.path===m.video_ref)?.path,_annotation_key:m.unit_id})):episodes;
+    const resultEpisodes=isDiagnostic?(j.stage_records||[]).map((m,i)=>{
+      const reason=(m.stages||[]).find(x=>x.status==='failed')?.reason||m.termination_reason;
+      const labels={stage_timeout:'阶段超时',native_termination:'环境终止',native_termination_before_stage:'环境提前终止',stage_precondition_false:'阶段前置条件未满足'};
+      return {...m,episode_index:i+1,sim_steps:m.steps,termination_reason:reason,
+        success:m.valid===true?m.sequence_success:undefined,
+        termination_label:m.valid===false?'无效快照或环境':m.sequence_success?'阶段成功':labels[reason]||'阶段未成功',
+        video_file:videos.find(a=>a.path===m.video_ref)?.path,_annotation_key:m.unit_id};
+    }):episodes;
     return resultRecord('b1k2026',j,resultEpisodes,{evaluation_mode:isDiagnostic?'diagnostic-stage':'native-eval',policy_identity:identity,
       ...(isDiagnostic?{_stage_summary:diagnostic||{protocol:'diagnostic-stage-v1',units:[],stages:[],transitions:[]},protocol:{id:'diagnostic-stage-v1'},success_rate:null,successful_episodes:null,mean_q_score:null,q_score_episodes:0,mean_task_progress:null,task_progress_episodes:0}:{}),
       mean_cumulative_goal_progress:mean(episodes.filter(e=>e.valid!==false).map(e=>e.cumulative_goal_progress).filter(finite)),
@@ -269,10 +274,16 @@
       const stages=unit.stages||[],budgets=stages.map(s=>unit.budgets?.[s.occurrence_id]);
       const row={env,unit_id:unit.unit_id,seed:unit.seed,stage_id:stages.length===1?stages[0].stage_id:null,stage_ids:stages.map(s=>s.stage_id),max_steps:budgets.length&&budgets.every(finite)?budgets.reduce((a,b)=>a+b,0):null,url:artifact.url};
       try{
-        const text=await read(artifact.url);let last=null;
-        // Ignore an unfinished last line while the evaluator is appending it.
-        for(const line of text.split('\n')){try{const p=JSON.parse(line);if(Number.isFinite(p.control_tick))last=p;}catch{}}
-        return {...row,action_steps:last?.control_tick??null,observed_at:Date.now()};
+        const text=await read(artifact.url);let last=null,start=null;
+        // The native trace uses one monotonic clock per unit. Do not infer wall
+        // time from simulator ticks or from the browser clock.
+        for(const line of text.split('\n')){try{
+          const p=JSON.parse(line);
+          if(p.event==='unit_start'&&p.unit_id===unit.unit_id&&finite(p.monotonic_s))start=p.monotonic_s;
+          if(finite(p.control_tick))last=p;
+        }catch{}}
+        const elapsed=finite(start)&&finite(last?.monotonic_s)&&last.monotonic_s>=start?last.monotonic_s-start:null;
+        return {...row,action_steps:last?.control_tick??null,elapsed_s:elapsed,observed_at:Date.now()};
       }catch(error){return {...row,error:error.message};}
     }));
   }
