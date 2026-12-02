@@ -1,0 +1,27 @@
+{
+  "goal": "ENG028：以已有真实阶段评估验收动作统计模块，不使用VLM、不重跑评估、不要求逐回合标注",
+  "created_at": "2026-12-03T07:52:00+08:00",
+  "author": "Codex session 01a23928-9bf7-75d0-9cbf-485ebfccc74c",
+  "reason": "用户明确交接ENG028真实数据验收；沿用action-review.md的模块和数据范围",
+  "engineering_id": "eng028",
+  "category": "engineering",
+  "topic": {"id": "rg-eng-eval", "title": "评估链路验收"},
+  "scheme": {"id": "rg-eng-lifecycle", "title": "闭环与暂停恢复"},
+  "classification_basis": "验证已有日志解析、动作统计和录像候选的正确性，不改变科研方法或成功判据",
+  "budget": {"new_training_steps": 0, "new_evaluation_episodes": 0, "gpu_jobs": 0, "execution": "existing CPU environment"},
+  "sources": [
+    {"run_id": "b1k2026__v0__v00__train009", "step": 20000, "eval": "eval003", "job_id": "b0ded3c75cd8"},
+    {"run_id": "b1k2026__v0__v00__train009", "step": 20000, "eval": "eval004", "job_id": "ce825e6e0099"},
+    {"run_id": "b1k2026__v0__v00__train009", "step": 20000, "eval": "eval005", "job_id": "7e25517e0311"},
+    {"run_id": "b1k2026__v0__v00__train009", "step": 20000, "eval": "eval006", "job_id": "4f069ed91379"},
+    {"run_id": "b1k2026__v0__v00__train008", "step": 6000, "eval": "eval001", "job_id": "7001c486b01e"}
+  ],
+  "mainline": ["identity", "real_data", "acceptance"],
+  "nodes": [
+    {"id": "identity", "title": "身份与映射核对", "after": [], "acceptance": "核对工作台真实终态、checkpoint、冻结计划、BEHAVIOR revision和18关节映射证据"},
+    {"id": "real_data", "title": "真实数据与CPU回归", "after": ["identity"], "acceptance": "逐批执行已提交模块，独立核对全量trace统计/缺失/seed/attempt/分组/录像；如失败只修复模块相关问题"},
+    {"id": "acceptance", "title": "验收与工程记录", "after": ["real_data"], "acceptance": "成功报告原子保存到已有diagnostics，更新ENG028真实会话、测试结果与能力边界；不将未测试的前端/归档能力报为通过"}
+  ],
+  "parallel_branches": [],
+  "record": "action-review.md"
+}
