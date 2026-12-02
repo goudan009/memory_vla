@@ -19,6 +19,69 @@ remote = module('training_archive_remote')
 
 
 class ArchiveTests(unittest.TestCase):
+
+    def test_device_status_compact_and_stale_device_never_appears_free(self):
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 3, 0, 45, tzinfo=timezone.utc)
+        local_now = now.astimezone()
+        gpu = dict(index=0, total_mb=49152, used_mb=16384)
+        def api(base, action, **query):
+            if action == 'services':
+                return {
+                    'local': dict(ok=True, checked_at=local_now.strftime('%H:%M:%S'),
+                                  gpus=[gpu], processes=[], host='not-for-publication'),
+                    'remote': dict(ok=True, last_seen=local_now.strftime('%Y-%m-%d %H:%M:%S'),
+                                   gpus=[dict(index=1, total_mb=81920, used_mb=43000)], processes=[]),
+                    'a6000': dict(ok=False, gpus=[gpu]),
+                }
+            if action == 'training/jobs':
+                return {'jobs': [dict(run='b1k2026__v0__v00__train009', state='running',
+                                      gpus=[1], step=21000, max_steps=30000, notes='private-note')]}
+            return {'jobs': []}
+        evaluations = [dict(id='eval01', device='local', state='running', gpus=[0],
+                            output='/private/path/train009/step020000/eval/task040/eval001',
+                            environment_count=2, stage_protocol='diagnostic-stage-v1')]
+        with patch.object(archive, 'api', side_effect=api):
+            result = archive.resource_snapshot('unused', {'a100': [], 'a6000': []},
+                                               evaluations, True, now)
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(result['devices'][2]['status'], 'unknown')
+        self.assertEqual(result['devices'][2]['gpus'], [])
+        self.assertEqual(result['devices'][1]['gpus'][0]['free_mib'], 32768)
+        report = archive.render_device_status(result).decode()
+        self.assertIn('Train009', report)
+        self.assertIn('21000/30000', report)
+        self.assertIn('2环境', report)
+        self.assertIn('未核实', report)
+        self.assertNotIn('private-note', json.dumps(result))
+        self.assertNotIn('/private/path', json.dumps(result))
+        self.assertNotIn('not-for-publication', json.dumps(result))
+
+    def test_device_status_hourly_or_normal_report_changes(self):
+        from datetime import datetime, timedelta, timezone
+        now = datetime(2026, 12, 3, 0, 45, tzinfo=timezone.utc)
+        def snapshot(base, training, evaluations, ok, observed):
+            return dict(observed_at=observed.isoformat(), active_jobs=[], devices=[],
+                        unavailable_sources=[])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.object(archive, 'resource_snapshot', side_effect=snapshot) as collect, \
+                    patch.object(archive, 'git', return_value='') as git:
+                self.assertTrue(archive.refresh_device_status(root, 'unused', {}, [], True, now))
+                self.assertFalse(archive.refresh_device_status(root, 'unused', {}, [], True,
+                                                              now+timedelta(minutes=5)))
+                self.assertEqual(collect.call_count, 1)
+                self.assertIn(':(top,exclude)reports/training/device_status.json', git.call_args.args)
+                git.return_value = ' M reports/training/README.md'
+                self.assertTrue(archive.refresh_device_status(root, 'unused', {}, [], True,
+                                                             now+timedelta(minutes=10)))
+                git.return_value = ''
+                self.assertFalse(archive.refresh_device_status(root, 'unused', {}, [], True,
+                                                              now+timedelta(minutes=65)))
+                self.assertTrue(archive.refresh_device_status(root, 'unused', {}, [], True,
+                                                             now+timedelta(minutes=70)))
+                self.assertEqual(collect.call_count, 3)
+
     def test_statistics_keep_missing_gradients_and_resumed_duplicates(self):
         rows = [dict(kind='train', step=1, loss=4, component_grad_norms={'memory':0}),
                 dict(kind='train', step=2, loss=2),
