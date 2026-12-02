@@ -106,12 +106,14 @@ except Exception as error:
         # path in their immutable receipt.  Present the canonical Train path
         # to callers while leaving the remote receipt untouched.  Never
         # rewrite a live service identity in place.
-        result = []
-        for row in rows:
-            if isinstance(row, dict) and row.get('state') in ('stopped', 'complete', 'failed', 'exited'):
-                row = _canonicalize_migrated_paths(row)
-            result.append(row)
-        return result
+        envelope = rows if isinstance(rows, dict) else {'jobs': rows}
+        jobs = envelope.get('jobs')
+        if not isinstance(jobs, list) or any(not isinstance(row, dict) for row in jobs):
+            raise ValueError('远端推理状态接口返回格式错误，无法确认服务状态')
+        return dict(envelope, jobs=[
+            _canonicalize_migrated_paths(row)
+            if row.get('state') in ('stopped', 'complete', 'failed', 'exited') else row
+            for row in jobs])
 
     def prepare(self, request):
         return self._call('prepare', request)
