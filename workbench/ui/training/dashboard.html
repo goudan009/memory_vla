@@ -892,6 +892,7 @@
 #page-training #train-curve-range-error{color:#a35c54}
 #page-training #train-chart{cursor:crosshair;user-select:none}
 
+#page-training #train-phase-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0;font-size:12px;color:#71839b}#page-training #train-phase-row[hidden]{display:none!important}#page-training #train-phase-row button{border:1px solid #dce4ef;border-radius:5px;padding:5px 8px;background:white;color:#617a9b;font-size:11px}#page-training #train-phase-row button[aria-pressed=true]{background:#eaf0f9;border-color:#b9cbe3;color:#456b9d}#page-training #train-phase-row small{font-size:10px}#page-training #train-checkpoint-group-warning:empty{display:none}
 </style>
 
 <p id="train-device-hint" class="train-hint" hidden></p>
@@ -1107,7 +1108,7 @@
    <details id="train-detail-tasks" hidden><summary>查看全部训练任务</summary><p id="train-detail-task-list"></p></details>
    <p id="train-detail-notes" hidden></p>
    <div id="train-detail-loading" class="empty" role="status" hidden>正在读取训练详情…</div>
-   <div id="train-monitor-body">
+   <div id="train-monitor-body"><div id="train-phase-row" hidden></div>
 
    <form id="train-additional-panel" class="details" hidden>
     <h3>追加训练</h3><p id="train-additional-budget-preview" class="train-info" role="status"></p><p class="train-hint">原训练结束后增加新的预算；保留模型、Adam状态、随机数和采样位置，重新设置本阶段学习率。结果独立保存。</p>
@@ -1186,7 +1187,7 @@
    <div id="train-pane-controls" role="tabpanel" aria-labelledby="train-tab-controls" hidden>
     <div id="train-cancel-panel" class="details" hidden><h3 id="train-cancel-title">取消本组排队</h3><p id="train-cancel-scope" class="train-info"></p><p class="train-hint">取消等待，保留配置和日志。</p><button id="train-cancel" type="button">取消本组排队</button></div>
     <p id="train-cancel-message" class="train-info train-control-note" role="status"></p>
-    <div class="train-config-fields"><div class="train-wide"><h3>已保存权重 <small id="train-checkpoint-count"></small></h3><div id="train-checkpoint-table" class="train-table"></div><select id="train-saved-checkpoint" hidden aria-label="所选权重"></select></div><div id="train-checkpoint-path" class="train-path train-wide"></div><div id="train-saved-checkpoint-note" class="train-wide"></div><div class="train-wide train-actions"><button id="train-use-checkpoint" type="button" hidden>用于推理评估 →</button><button id="train-checkpoint-delete" type="button" disabled>删除此 checkpoint</button></div><div class="train-wide"><p id="train-checkpoint-delete-message" class="train-info" role="status"></p><button id="train-checkpoint-undo" type="button" hidden>撤销刚才的回收</button></div></div>
+    <div class="train-config-fields"><div class="train-wide"><h3>已保存权重 <small id="train-checkpoint-count"></small></h3><p id="train-checkpoint-group-warning" class="train-hint" role="status"></p><div id="train-checkpoint-table" class="train-table"></div><select id="train-saved-checkpoint" hidden aria-label="所选权重"></select></div><div id="train-checkpoint-path" class="train-path train-wide"></div><div id="train-saved-checkpoint-note" class="train-wide"></div><div class="train-wide train-actions"><button id="train-use-checkpoint" type="button" hidden>用于推理评估 →</button><button id="train-checkpoint-delete" type="button" disabled>删除此 checkpoint</button></div><div class="train-wide"><p id="train-checkpoint-delete-message" class="train-info" role="status"></p><button id="train-checkpoint-undo" type="button" hidden>撤销刚才的回收</button></div></div>
     <details id="train-stop-panel" class="compact-fold"><summary>指定保存后停止步数</summary><div class="train-config-fields train-command-fields"><label>停止步数<input id="train-stop-step" type="number" min="1" step="1" value="3000"></label><div class="train-actions"><button id="train-stop" type="button">设置停止点</button></div></div><p class="train-hint train-control-note">关闭验证或使用独立异步验证时，可指定未来任意整数步保存后停止，适合短训检查。旧同步验证模式仍需1000的整数倍。已排队验证继续完成。</p><p id="train-stop-message" class="train-info train-control-note" role="status"></p></details>
    </div>
    <div id="train-pane-info" class="train-inspect" role="tabpanel" aria-labelledby="train-tab-info" hidden>

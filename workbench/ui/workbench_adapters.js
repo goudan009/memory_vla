@@ -8,6 +8,30 @@
   const endpoint=(prefix,action,device,benchmark)=>prefix+action+(action.includes('?')?'&':'?')+new URLSearchParams({device,...(benchmark?{benchmark}:{})});
   const readonly={can_stop:false,can_cancel:false,can_delete:false,resume:{available:false}};
   const versionLabel=value=>String(value??'未登记版本').replace(/^V_?(\d+(?:_\d+)*)$/i,(_,v)=>'V'+v.replaceAll('_','.'));
+  function continuationIdentity(job){
+    if(job?.benchmark!=='b1k2026'||job.category!=='additive_training'||typeof job.training_run_id!=='string')return null;
+    const m=String(job.run||'').match(/^(b1k2026__v0__v00__train\d{3,})__append(\d{3})$/);
+    if(!m||m[1]!==job.training_run_id||job.experiment_continuation?.parent_run&&job.experiment_continuation.parent_run!==m[1])return null;
+    const suffix='/'+m[1].match(/train\d+$/)[0]+'/continuations/append'+m[2];
+    if(typeof job.output!=='string'||!job.output.replace(/\/+$/,'').endsWith(suffix))return null;
+    return {run:m[1],phase:m[2]};
+  }
+  function trainingGroups(rows){
+    const key=(device,run,arm)=>JSON.stringify([device,run,arm]);
+    const map=new Map(rows.map(row=>[key(row.device,row.job.run,row.job.arm),{...row,parent:row.job,executions:[row.job]}]));
+    for(const row of rows){
+      const c=continuationIdentity(row.job);if(!c)continue;
+      const root=map.get(key(row.device,c.run,row.job.arm));
+      if(!root||root.job.benchmark!=='b1k2026'||root.job.category!=='formal_training'||root.job.version!==row.job.version)continue;
+      if(row.job.output.replace(/\/+$/,'')!==root.job.output?.replace(/\/+$/,'')+'/continuations/append'+c.phase)continue;
+      root.executions.push(row.job);map.delete(key(row.device,row.job.run,row.job.arm));
+    }
+    return [...map.values()].map(row=>{
+      row.executions.sort((x,y)=>(Number(continuationIdentity(x)?.phase)||0)-(Number(continuationIdentity(y)?.phase)||0));
+      const active=row.executions.filter(j=>['starting','running','training','initializing','validating','submitted','resuming','stopping','queued','waiting_for_gpus'].includes(j.status||j.state)).at(-1);
+      return {...row,job:active||row.executions.at(-1)};
+    });
+  }
   const trainingLabel=job=>Number.isInteger(job?.formal_training_number??job?.train_number)?'训练'+String(job.formal_training_number??job.train_number).padStart(2,'0'):'训练记录';
   const directoryLabel=(kind,value)=>['family','version'].includes(kind)?'V_'+String(value).replace(/^V[_ ]?/i,'').replaceAll('.','_'):
     kind==='step'?'step_'+String(value).padStart(6,'0'):['train','task','eval'].includes(kind)?kind+'_'+String(value).padStart(3,'0'):String(value);
@@ -84,7 +108,7 @@
     const series=read=>(d.metrics||[]).flatMap(m=>finite(m.step)&&finite(read(m))?[[m.step,read(m)]]:[]);
     const diagnostic_series={learning_rate:series(m=>m.lr_used),gradient_norm:series(m=>m.global_gradient_norm)};
     for(const key of ['base','torso','left_arm','right_arm','left_gripper','right_gripper'])diagnostic_series[key]=series(m=>m.flow_loss?.[key]);
-    const checkpoints=d.checkpoints??(i?.complete===true&&i.run_id===d.job?.run&&typeof i.checkpoint==='string'?[{path:i.checkpoint,step:i.optimizer_step,sha:i.checkpoint_sha256,tasks:i.tasks,language_mode:i.language_mode}]:[]);
+    const checkpoints=d.checkpoints??(i?.complete===true&&i.run_id===(d.job?.training_run_id||d.job?.run)&&typeof i.checkpoint==='string'?[{path:i.checkpoint,step:i.optimizer_step,sha:i.checkpoint_sha256,tasks:i.tasks,language_mode:i.language_mode}]:[]);
     const recent=(d.metrics||[]).filter(m=>finite(m.step_seconds)&&m.step_seconds>0).slice(-20),last=d.metrics?.at(-1),average=mean(recent.map(m=>m.step_seconds));
     const remaining=finite(c.optimizer_steps)&&finite(d.job?.step)?Math.max(0,c.optimizer_steps-d.job.step):null;
     return {...d,config:c,notes:d.job?.notes,loss_series:points,curve:points,epochs:d.epochs||[],validation:d.validation||[],validation_scope:'fixed_heldout',
@@ -407,7 +431,7 @@
       e.human_reviewed=Boolean(e.human_reviewed);}
     return record;
   }
-  const api={register,annotate,display:{version:versionLabel,training:trainingLabel,evaluations:evaluationLabels,directory,directoryLabel,researchMembership},get:id=>{if(!registry.has(id))throw Error('Benchmark 尚未接入：'+id);return registry.get(id);},list:()=>[...registry.values()],live};
+  const api={register,annotate,display:{version:versionLabel,training:trainingLabel,evaluations:evaluationLabels,directory,directoryLabel,researchMembership,continuationIdentity,trainingGroups},get:id=>{if(!registry.has(id))throw Error('Benchmark 尚未接入：'+id);return registry.get(id);},list:()=>[...registry.values()],live};
   if(typeof module!=='undefined')module.exports=api;
   root.workbenchBenchmarks=api;
 })(typeof window==='undefined'?globalThis:window);

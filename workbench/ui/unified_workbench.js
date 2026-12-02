@@ -52,7 +52,8 @@ function continuationIdentity(j){
  const layoutVerified=typeof j.output==='string'&&j.output.replace(/\/+$/,'').endsWith(expectedSuffix);
  if(!layoutVerified)return null;
  const e=j.experiment_continuation;
- return {run:m[1],phase:m[2],lineage_verified:true,...(e?.parent_run===m[1]?e:{same_parameters:null})};
+ if(e?.parent_run&&e.parent_run!==m[1])return null;
+ return { ...(e?.parent_run===m[1]?e:{same_parameters:null}),run:m[1],phase:m[2],lineage_verified:true};
 }
 function executionForPath(n,path){
  const matches=(n.executions||[n.raw]).filter(j=>typeof j?.output==='string'&&
@@ -94,7 +95,7 @@ function rebuild(){
   for(const n of [...nodes.values()]){
     if(!n.continuation)continue;
     const parent=nodes.get(jsonKey('train',n.device,n.continuation.run,n.arm));
-    if(!parent||parent.benchmark!==n.benchmark||parent.version!==n.version||parent.engineering||parent.continuation)continue;
+    if(!parent||parent.benchmark!==n.benchmark||parent.version!==n.version||parent.engineering||parent.continuation||parent.raw.category!=='formal_training'||typeof parent.raw.output!=='string'||n.raw.output.replace(/\/+$/,'')!==parent.raw.output.replace(/\/+$/,'')+'/continuations/append'+n.continuation.phase)continue;
     n.sourceTrainId=parent.id;
     // An unverified lineage must remain visible as its own record; merging it
     // would invent a parent relationship from incomplete metadata.
@@ -112,7 +113,7 @@ function rebuild(){
       parameter_summary:n.raw.parameter_summary});
     parent.activeRun=n.run;
     parent.raw={...parent.raw,...n.raw,run:parent.run,training_run_id:parent.raw.training_run_id||parent.run,
-      category:parent.raw.category,notes:parent.raw.notes};
+      category:parent.raw.category,notes:parent.raw.notes,output:parent.raw.output,formal_training_number:parent.raw.formal_training_number,train_number:parent.raw.train_number,initiator:parent.raw.initiator};
     nodes.get(n.parent).children=nodes.get(n.parent).children.filter(id=>id!==n.id);
     nodes.delete(n.id);
     if(selected===n.id)selected=parent.id;

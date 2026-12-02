@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const {display}=require('../workbench/ui/workbench_adapters.js');
+const run='b1k2026__v0__v00__train007';
+const parent={run,arm:'baseline',benchmark:'b1k2026',version:'V_0_0',category:'formal_training',output:'/Output/B1k2026/v0/v00/train007',state:'complete',formal_training_number:7};
+const append={...parent,run:run+'__append001',category:'additive_training',training_run_id:run,output:parent.output+'/continuations/append001',state:'running',formal_training_number:null};
+const rows=[{device:'a100',job:parent},{device:'a100',job:append}];
+let groups=display.trainingGroups(rows);
+assert.equal(groups.length,1);
+assert.equal(groups[0].parent.run,run);
+assert.equal(groups[0].job.run,append.run);
+assert.deepEqual(groups[0].executions.map(j=>j.run),[run,append.run]);
+assert.equal(display.trainingGroups([rows[0],{device:'local',job:append}]).length,2);
+assert.equal(display.trainingGroups([rows[0],{device:'a100',job:{...append,output:'/different/train007/continuations/append001'}}]).length,2);
+assert.equal(display.trainingGroups([rows[0],{device:'a100',job:{...append,experiment_continuation:{parent_run:'wrong'}}}]).length,2);
+assert.equal(display.trainingGroups([rows[1]]).length,1);
+console.log('PASS: additive phase identity and formal Train ownership');
