@@ -11,7 +11,7 @@
       "max_steps": 12000,
       "pid": 2887761,
       "state": "running",
-      "step": 9197
+      "step": 9289
     },
     {
       "device": "a100",
@@ -90,7 +90,7 @@
       "status": "observed"
     }
   ],
-  "observed_at": "2026-12-02T21:08:11.330742+00:00",
+  "observed_at": "2026-12-02T21:13:17.615463+00:00",
   "schema": "workbench-device-status-v1",
   "source": "workbench API; periodic snapshot, not a reservation",
   "status": "ok",
