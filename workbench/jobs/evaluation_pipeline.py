@@ -9,6 +9,7 @@ import json
 import re
 import threading
 import time
+import traceback
 
 
 ACTIVE = frozenset(("queued", "starting", "loading", "initializing"))
@@ -146,6 +147,7 @@ class EvaluationPipeline:
     def _run(self, key, request):
         inference, evaluation = request["inference"], request["evaluation"]
         benchmark = request["benchmark"]
+        phase = "configuration"
         try:
             self._update(key, state="starting", message="检查配置与资源")
             manager = self.evaluation_for(request["device"])
@@ -155,7 +157,9 @@ class EvaluationPipeline:
                     raise ValueError("推理主机与评估配置不一致")
                 if benchmark == "b1k2026" and request["inference_device"] == "a100":
                     self._update(key, message="同步已登记的 N1.7 源码")
+                    phase = "source_sync"
                     self.sync_native()
+                phase = "inference_start"
                 with self.resource_lock:
                     if benchmark == "b1k2026" and hasattr(policy_manager, "start_for_evaluation"):
                         # Validate the binding inside the one authoritative start.
@@ -176,9 +180,13 @@ class EvaluationPipeline:
                              service=dict(host=started.get("host", policy_manager.bind_host), port=started["port"],
                                           pid=started["pid"], start_ticks=started.get("start_ticks"),
                                           checkpoint=started.get("checkpoint")))
+                phase = "inference_snapshot"
                 deadline = time.monotonic() + self.timeout
                 while time.monotonic() < deadline:
-                    rows = policy_manager.snapshot()["jobs"]
+                    snapshot = policy_manager.snapshot()
+                    rows = snapshot.get("jobs") if isinstance(snapshot, dict) else snapshot
+                    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+                        raise ValueError("推理状态返回格式无效，无法确认服务身份")
                     match = next((j for j in rows if j.get("pid") == started["pid"]
                                   and j.get("port") == started["port"]
                                   and j.get("start_ticks") == started.get("start_ticks")), None)
@@ -191,11 +199,16 @@ class EvaluationPipeline:
                     raise ValueError("推理服务等待超时；未启动评估，请检查服务状态")
             self._update(key, state="initializing", message="检查评估配置并提交")
             with self.resource_lock:
+                phase = "evaluation_prepare"
                 manager.prepare(evaluation)
+                phase = "evaluation_start"
                 receipt = manager.start(evaluation)
+                phase = "evaluation_receipt"
                 # Record the actual receipt before leaving the resource lock.
                 self._update(key, state="submitted", message="评估已提交",
                              evaluation_id=receipt.get("id") or (receipt.get("job") or {}).get("id"),
                              receipt=receipt)
         except Exception as error:
-            self._update(key, state="failed", message=str(error)[:2000] or type(error).__name__)
+            self._update(key, state="failed", message=str(error)[:2000] or type(error).__name__,
+                         error_phase=phase, error_type=type(error).__name__,
+                         error_traceback=traceback.format_exc()[-12000:])
