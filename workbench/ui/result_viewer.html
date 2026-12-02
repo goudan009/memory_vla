@@ -927,7 +927,7 @@
     .result-episode-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
     .result-episode-heading .block-title { margin:0; flex-wrap:wrap; }
     .result-episode-heading>label { display:flex; gap:5px; align-items:center; font-size:12px; color:var(--muted); }
-    #episode-table:not(.show-episode-technical) :is(th,td):is(:nth-child(5),:nth-child(6)),#episode-table:not(.show-episode-technical):not(.stage-result-table) :is(th,td):nth-child(3) { display:none; }
+    /* Core episode metrics are always visible. */
     .result-episode-note { max-width:180px; white-space:normal; overflow-wrap:anywhere; font-size:12px; }
     #page-results .result-analysis-group,#page-results .result-config-group { margin:14px 0 0; padding-top:12px; border-top:1px solid var(--line); }
     #page-results :is(.result-analysis-group,.result-config-group)>summary { cursor:pointer; font-size:13px; font-weight:600; padding:2px 0 10px; }
@@ -937,6 +937,78 @@
     #result-note-preview { display:inline-block; max-width:65%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
     @media(max-width:540px) { #page-results .facts { grid-template-columns:minmax(0,1fr); } #page-results .heading-status { flex:auto; } #page-results .metric { padding-inline:12px; } .result-episode-note { max-width:100%; } }
 
+
+    /* Compact analysis workspace, scoped to results only. */
+    #page-results{grid-template-columns:248px minmax(0,1fr);gap:14px}
+    #page-results>section{min-width:0}
+    #page-results [hidden]{display:none!important}
+    #page-results .result-record{border:0;border-radius:5px;padding:7px 8px}
+    #page-results .result-record.selected{background:#eaf0f9;box-shadow:inset 0 0 0 1px #c4d5e8}
+    #page-results .result-record-title{white-space:normal;line-height:1.4}
+    #page-results .result-tree-filter{margin:4px 10px 8px;color:var(--muted);font-size:12px}
+    #page-results .result-tree-filter>summary{cursor:pointer;padding:6px 0}
+    #page-results .result-tree-filter .filters{margin:4px 0;padding:0}
+    #page-results .result-tree-filter .result-kind-tabs{margin:6px 0}
+    #page-results .result-header-tools{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;padding:0 16px 8px}
+    #page-results .result-header-tools button{font-size:11px;min-height:28px;padding:4px 9px}
+    #page-results .summary{grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;padding:12px 16px}
+    #page-results .summary .metric{padding:8px 10px;border:0;border-radius:6px;background:var(--wb-subtle);text-align:left;min-width:0}
+    #page-results .summary .metric strong{font-size:20px;line-height:1.3;overflow-wrap:anywhere}
+    #page-results .summary .metric label{min-height:0}
+    #page-results .summary .metric small{font-size:10px}
+    #page-results .result-environments{padding:12px 16px 0}
+    #page-results .result-env-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+    #page-results .result-env-card{padding:10px 12px;background:var(--wb-subtle);border-radius:6px;min-width:0}
+    #page-results .result-env-top{display:flex;justify-content:space-between;align-items:start;gap:8px;font-size:12px;flex-wrap:wrap}
+    #page-results .result-env-values{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+    #page-results .result-env-values>div{flex:1 1 65px;min-width:0}
+    #page-results .result-env-values small{display:block;color:var(--muted);font-size:10px;margin-bottom:3px}
+    #page-results .result-env-values strong{font-size:12px;font-variant-numeric:tabular-nums}
+    #page-results .result-env-progress{height:4px;border-radius:3px;background:#dfe7f0;overflow:hidden;margin-top:10px}
+    #page-results .result-env-progress>div{height:100%;background:#89a5c7}
+    #page-results .result-env-note{color:var(--muted);font-size:11px;margin-top:7px;overflow-wrap:anywhere}
+    #page-results .result-content-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;padding:0 16px 12px}
+    #page-results .result-content-grid>div{min-width:0}
+    #page-results #pane-episodes .details{padding:14px 0 0}
+    #page-results #pane-media{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:14px;background:var(--wb-surface)}
+    #page-results .result-inspector-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;gap:8px;background:var(--wb-subtle)}
+    #page-results .result-inspector-head h3{margin:0;font-size:13px}
+    #page-results .result-inspector-head button{font-size:12px;padding:3px 8px;min-height:26px}
+    #page-results .episode-picker{padding:10px 12px}
+    #page-results #episode-select{width:100%;min-width:0}
+    #page-results .episode-summary{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;font-size:11px}
+    #page-results .media-grid{display:block}
+    #page-results #preview-panel{border-left:0;border-top:1px solid var(--line)}
+    #page-results .video-panel,#page-results .review-box{padding:12px;min-width:0}
+    #page-results .video-panel h2,#page-results .review-box h2{font-size:13px}
+    #page-results .review-fields{grid-template-columns:minmax(0,1fr);gap:8px}
+    #page-results .review-field{min-width:0}
+    #page-results .review-field select{max-width:100%;width:100%}
+    #page-results .review-identity{overflow-wrap:anywhere}
+    #page-results .video-location{display:none}
+    #page-results #result-stage-picker{display:flex;align-items:center;gap:8px;font-size:12px;margin:12px 16px 0}
+    #page-results #result-stage-select{width:auto;max-width:100%;margin:0}
+    #page-results .episode-table{max-height:460px;overflow:auto;scrollbar-gutter:stable}
+    #page-results .episode-table table{display:table;width:100%;min-width:580px;border-collapse:collapse}
+    #page-results .episode-table thead{display:table-header-group}
+    #page-results .episode-table tbody{display:table-row-group;padding:0}
+    #page-results .episode-table tr{display:table-row;border:0;padding:0;background:transparent}
+    #page-results .episode-table tr.episode-selected{background:#eaf0f9}
+    #page-results .episode-table :is(th,td){display:table-cell;padding:8px 7px;white-space:nowrap;vertical-align:middle;font-size:11px;border-bottom:1px solid var(--line);text-align:left}
+    #page-results .episode-table td::before{content:none}
+    #page-results .episode-table td .subtle{max-width:160px;white-space:normal;overflow-wrap:anywhere}
+    #page-results .episode-table td[data-label="耗时"]{font-variant-numeric:tabular-nums;font-weight:600}
+    #page-results .episode-table tr[data-episode-index]{cursor:pointer}
+    #page-results .episode-table tr[data-episode-index]:hover{background:var(--wb-subtle)}
+    #page-results .episode-table .episode-button{font-size:11px;padding:2px 5px;min-height:24px}
+    #page-results .result-info{margin:0 16px 16px;padding-top:8px;border-top:1px solid var(--line)}
+    #page-results .result-info>summary{cursor:pointer;color:var(--muted);font-size:12px;padding:6px 0}
+    #page-results #result-note-panel{margin:8px 0}
+    #page-results #pane-info .details{padding:8px 0}
+    @media(min-width:1450px){#page-results .result-content-grid:has(#pane-media:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(335px,36%)}}
+    @media(max-width:1050px){#page-results{grid-template-columns:220px minmax(0,1fr)}}
+    @media(max-width:780px){#page-results{grid-template-columns:minmax(0,1fr)}#page-results .run-list{max-height:250px}}
+    @media(max-width:540px){#page-results .result-content-grid{padding-inline:10px}#page-results .result-environments,#page-results .summary{padding-inline:10px}}
     /* Launch management: direct service controls, visible blockers, consistent compact navigation. */
     #page-launch .launch-sidebar>.section-head{padding:14px 14px 0}
     #page-launch .launch-nav{padding:10px 12px 8px}
@@ -1296,17 +1368,20 @@
     </div>
     <div class="layout" id="page-results" role="tabpanel" aria-labelledby="page-tab-results">
       <details id="result-compare-panel"><summary>← 返回评估记录</summary><div id="result-compare-content"></div></details>
-      <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-compare-open" type="button">统计表格</button></div><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" aria-label="按运行状态筛选"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div><div class="result-kind-tabs result-nature-tabs" role="group" aria-label="实验性质"><button data-result-nature="all" aria-pressed="true">全部性质</button><button data-result-nature="research" aria-pressed="false">科研</button><button data-result-nature="engineering" aria-pressed="false">工程</button><button data-result-nature="unknown" aria-pressed="false">未分类</button></div><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
+      <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-compare-open" type="button">统计表格</button></div><details class="result-tree-filter"><summary>查找与筛选</summary><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" aria-label="按运行状态筛选"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div></details><div class="result-kind-tabs result-nature-tabs" role="group" aria-label="实验性质"><button data-result-nature="all" aria-pressed="true">全部性质</button><button data-result-nature="research" aria-pressed="false">科研</button><button data-result-nature="engineering" aria-pressed="false">工程</button><button data-result-nature="unknown" aria-pressed="false">未分类</button></div><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
       <section aria-label="选中运行详情">
         <div class="detail-heading"><div><div id="detail-path" class="eyebrow">选择一次评估</div><h2 id="detail-title">运行详情</h2><div id="detail-subtitle" class="subtle"></div></div><div class="heading-status"><span id="detail-status"></span><span id="detail-mode" class="subtle"></span></div></div>
-        <div class="evaluation-actions"><button type="button" id="result-export-analysis">导出 JSON</button><button type="button" id="result-go-launch">前往推理评估</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div>
+        <div class="result-header-tools"><button type="button" id="result-export-analysis">导出 JSON</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div>
         <div class="result-membership" id="result-membership" hidden><label for="result-research-select">所属训练的研究归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存训练归属</button><a id="result-research-manage" href="/workbench">管理所属训练 ↗</a><span id="result-research-message" role="status"></span></div>
-        <details id="result-note-panel"><summary>Checkpoint 备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details>
+        
         <div class="summary" id="summary"></div>
-        <nav class="detail-tabs" role="tablist" aria-label="运行详情视图"><button type="button" id="tab-episodes" role="tab" aria-controls="pane-episodes" onclick="selectDetailTab('episodes')">回合成绩</button><button type="button" id="tab-media" role="tab" aria-controls="pane-media" onclick="selectDetailTab('media')">录像与相机</button><button type="button" id="tab-info" role="tab" aria-controls="pane-info" onclick="selectDetailTab('info')">日志与配置</button></nav>
-        <div id="pane-episodes" role="tabpanel" aria-labelledby="tab-episodes"><div class="details" id="details"></div></div>
-        <div id="pane-media" role="tabpanel" aria-labelledby="tab-media" hidden>
-        <div class="video-panel episode-picker"><div id="result-stage-picker" hidden><label for="result-stage-select">选择技能 / 阶段</label><select id="result-stage-select"></select></div><h2><label for="episode-select">查看回合</label></h2><select id="episode-select" aria-label="选择回合，联动录像与相机"></select></div>
+        <div id="result-environments" class="result-environments" hidden></div>
+        <div id="result-stage-picker" hidden><label for="result-stage-select">阶段</label><select id="result-stage-select"></select></div>
+        <div class="result-content-grid">
+          <div id="pane-episodes" aria-label="回合记录"><div class="details" id="details"></div></div>
+          <div id="pane-media" aria-label="回合详情" hidden>
+          <div class="result-inspector-head"><h3 id="result-inspector-title">回合详情</h3><button type="button" id="result-close-inspector">关闭</button></div>
+          <div class="video-panel episode-picker"><label for="episode-select" class="subtle">切换回合</label><select id="episode-select" aria-label="选择回合，联动录像与相机"></select></div>
         <div class="episode-summary" id="episode-summary" aria-live="polite"></div>
         <div class="media-grid">
         <div class="video-panel"><h2>回合录像</h2><div id="video-empty" class="subtle">选择运行后检查录像文件</div><select id="video-select" aria-label="选择回合录像" hidden></select><video id="video-player" controls preload="metadata" playsinline hidden></video><div id="video-location" class="subtle video-location"></div></div>
@@ -1329,10 +1404,12 @@
           <div class="review-actions"><button type="button" id="review-save">保存标注</button><button type="button" id="review-clear">清除标注</button><span class="review-progress" id="review-progress">已选择 0/3 项</span></div><div class="review-message" id="review-message" role="status"></div>
         </div>
         </div>
-        <div id="pane-info" role="tabpanel" aria-labelledby="tab-info" hidden>
+        </div>
+        <details class="result-info" id="pane-info"><summary>评估配置、权重备注与日志</summary>
+        <details id="result-note-panel"><summary>Checkpoint 备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details>
         <details class="foldout"><summary>配置与指标说明</summary><div class="details" id="configuration-details"></div></details>
         <details class="foldout"><summary>运行日志</summary><div id="log">选择一次运行查看日志</div></details>
-        </div>
+        </details>
       </section>
     </div>
     <section id="page-registry" role="tabpanel" aria-labelledby="page-tab-registry" hidden></section>
@@ -1457,7 +1534,6 @@
   }))});
   $('result-compare-panel').addEventListener('toggle',()=>{const panel=$('result-compare-panel');if(panel.open){stopPreview();$('video-player').pause();openResultComparison();}else if(activePage==='results')$('result-compare-open').focus({preventScroll:true});});
   $('result-compare-open').onclick=()=>{$('result-compare-panel').open=true;};
-  $('result-go-launch').onclick=()=>{selectPage('launch');selectLaunchView('overview');};
   const deviceDialog=$('device-dialog');
   $('open-device-dialog').onclick=()=>{if(!deviceDialog.open)deviceDialog.showModal();void refreshServices();};
   $('close-device-dialog').onclick=()=>deviceDialog.close();
@@ -3540,9 +3616,9 @@
     select.value=mediaChoice??'';select.disabled=!options.length;
     const completed=r?.completed_episodes??r?.recorded_episodes??0,successes=r?.successful_episodes??0;
     const episode=choice?.episode,episodes=mediaEpisodes(r),reviewed=episodes.filter(item=>item.human_reviewed).length,needsUpdate=episodes.filter(item=>item.human_review_needs_update).length;
-    if(resultIsStage(r)){$('episode-summary').innerHTML='<span>阶段单元 <strong>'+esc(episode?episodeStageIds(episode).map(id=>resultStageName(r,id)).join(' → '):'—')+'</strong></span><span>本单元结果 <strong>'+esc(episode?episodeOutcome(r,episode):'—')+'</strong></span><span>动作步 <strong>'+esc(episode?.sim_steps??'—')+'</strong></span><span>终止原因 <strong>'+esc(episode?.termination_reason||episode?.reason||'—')+'</strong></span>';select.onchange=()=>{mediaChoice=select.value;render();};return;}
-    $('episode-summary').innerHTML=`<span>整轮成功率 <strong>${r?`${pct(r.success_rate)} (${successes}/${completed})`:'—'}</strong></span>`+
-      `<span>标注进度 <strong>${reviewed}/${episodes.length} 已标注${needsUpdate?` · ${needsUpdate} 需更新`:''}</strong></span>`+
+    $('result-inspector-title').textContent=episode?(resultIsStage(r)?'阶段单元 ':'第 ')+episode.episode_index+(resultIsStage(r)?' 详情':' 回合详情'):'录像详情';
+    if(resultIsStage(r)){$('episode-summary').innerHTML='<span>阶段单元 <strong>'+esc(episode?episodeStageIds(episode).map(id=>resultStageName(r,id)).join(' → '):'—')+'</strong></span><span>本单元结果 <strong>'+esc(episode?episodeOutcome(r,episode):'—')+'</strong></span><span>动作步 <strong>'+esc(episode?.sim_steps??'—')+'</strong></span><span>实际耗时 <strong>'+esc(resultTime(episode?.duration_s))+'</strong></span><span>终止原因 <strong>'+esc(episode?.termination_reason||episode?.reason||'—')+'</strong></span>';select.onchange=()=>{mediaChoice=select.value;render();};return;}
+    $('episode-summary').innerHTML=`<span>实际耗时 <strong>${esc(resultTime(episode?.duration_s))}</strong></span>`+
       `<span>本集结果 <strong>${episode?esc(episodeOutcome(r,episode)):'—'}</strong></span>`+
       `<span>Q 分数 <strong>${episode?esc(qnum(episode.q_score)):'—'}</strong></span>`+
       `<span>任务进度 <strong>${episode&&episode.task_progress!=null?`${num(episode.task_progress)}%`:'—'}</strong></span>`+
@@ -3557,7 +3633,7 @@
     return '未判定';
   }
   function chooseEpisode(index) {
-    const e=mediaEpisodes(selected).find(x=>Number(x.episode_index)===Number(index));if(resultStage&&e&&!episodeStageIds(e).includes(resultStage))resultStage='';mediaChoice=`episode:${index}`;detailRun=selected?._folder??null;detailTab='media';render();
+    const e=mediaEpisodes(selected).find(x=>Number(x.episode_index)===Number(index));if(resultStage&&e&&!episodeStageIds(e).includes(resultStage))resultStage='';mediaChoice=`episode:${index}`;detailRun=selected?._folder??null;detailTab='media';render();if(window.innerWidth<1450)$('pane-media').scrollIntoView({block:'start',behavior:'smooth'});
   }
   function chooseEpisodeNote(index) {
     chooseEpisode(index);
@@ -3623,19 +3699,19 @@
   $('episode-note-clear').onclick=()=>void saveEpisodeNote(true);
   function renderDetailTabs() {
     const run=selected?._folder??null;
-    if(detailRun!==run){detailRun=run;detailTab='episodes';}
-    for(const name of ['episodes','media','info']){
-      $('pane-'+name).hidden=detailTab!==name;
-      $('tab-'+name).setAttribute('aria-selected',String(detailTab===name));
-    }
+    if(detailRun!==run){detailRun=run;detailTab='episodes';stopPreview();$('video-player').pause();$('pane-info').open=false;}
+    $('pane-episodes').hidden=false;
+    $('pane-media').hidden=!selected||detailTab!=='media';
+    $('pane-info').hidden=!selected;
   }
   function selectDetailTab(name) {
-
-    if(detailTab===name) return;
+    if(name==='info'){$('pane-info').open=true;return;}
+    if(detailTab===name)return;
     detailTab=name;
-    if(name!=='media'){stopPreview();$('video-player').pause();renderPreviewControl(selected);}
-    renderDetailTabs();
+    if(name!=='media'){stopPreview();$('video-player').pause();}
+    render();
   }
+  $('result-close-inspector').onclick=()=>selectDetailTab('episodes');
   function renderServices(data) {
     serviceSnapshot=data||{};
     window.workbenchShell.devices.update(data);
@@ -3708,13 +3784,13 @@
     $("summary").innerHTML=ordered.map(([l,v,h],i)=>`<div class="metric ${i===0?"primary":""}"><label>${l}</label><strong>${esc(v)}</strong><small>${esc(h)}</small></div>`).join("");
   }
   function renderDetails(r) {
-    renderResultMembership(r);
+    $('result-membership').hidden=true;
     const openMetrics=new Set([...$('details').querySelectorAll('details[open][data-metric-panel]')].map(e=>e.dataset.metricPanel));
     const checkpointIdentity=r?.policy_identity||r?.configuration?.policy_identity||{};
     checkpointNotes.bind('result-checkpoint-note',checkpointIdentity.host,checkpointIdentity.checkpoint||'');
     $('result-note-panel').hidden=!checkpointIdentity.checkpoint;
     $('result-note-preview').textContent=checkpointNotes.brief(checkpointIdentity.host,checkpointIdentity.checkpoint).replace(' · 备注：','')||'暂无备注 · 点击添加';
-    if(!r){$("details").innerHTML="<div class='empty'>从左侧选择一次运行，查看进度、成绩与录像</div>";$("log").textContent="";$("configuration-details").innerHTML="";$("detail-title").textContent="运行详情";$("detail-mode").textContent="";$("detail-path").textContent="选择一次评估";$("detail-subtitle").textContent="";$("detail-status").innerHTML="";return;}
+    if(!r){renderResultEnvironments(null);$("details").innerHTML="<div class='empty'>从左侧选择一次运行，查看进度、成绩与录像</div>";$("log").textContent="";$("configuration-details").innerHTML="";$("detail-title").textContent="运行详情";$("detail-mode").textContent="";$("detail-path").textContent="选择一次评估";$("detail-subtitle").textContent="";$("detail-status").innerHTML="";return;}
     const c=r.configuration||{}, debug=r.evaluation_mode==="fast-debug";
     $("detail-title").textContent=resultTitle(r);
     $("detail-title").title=r._folder;
@@ -3736,38 +3812,28 @@
     facts.push(['实际方法',r.method||identity.method||'未核对'],['所属训练',identity.training_id||'未关联 / 官方模型'],
       ['权重路径',identity.checkpoint||'未记录'],['源码哈希',identity.source_digest||'未记录'],
       ['模型关联',identity.binding==='observed_process'?'已核对推理进程':identity.binding==='user_declared'?'命令行声明':'未核对']);
-    const current=[];
-    for(const [gpu,data] of Object.entries(r.per_gpu||{})) for(const [env,state] of Object.entries(data.environments||{})) current.push({gpu,env,...state});
-    const currentRows=current.map(e=>`<tr title="seed ${esc(safe(e.seed))}"><td><span class="chip gpu">GPU ${esc(e.gpu)}</span> ${esc(e.env.replace("runtime_env","env"))}</td><td>${esc(safe(e.instance_id))}</td><td>${Number(e.action_steps||0).toLocaleString()}${e.evaluation_protocol?.max_steps?`<div class="subtle">上限 ${Number(e.evaluation_protocol.max_steps).toLocaleString()} 步</div>`:''}</td><td>${r._task_progress?taskProgressInfo(e)+taskConditions({...e,env_idx:e.gpu+':'+e.env}):progressPercent(e.task_progress)}</td><td>${e.elapsed_s==null?"—":duration({elapsed_wall_s:e.elapsed_s})}</td></tr>`).join("");
-    const eps=mediaEpisodes(r);
-    const rows=eps.map(e=>`<tr class="${mediaChoice===`episode:${e.episode_index}`?'episode-selected':''}" title="GPU ${esc(safe(e.gpu_index))} · 环境 ${esc(safe(e.env_idx))} · 种子 ${esc(safe(e.seed))}"><td data-label="回合 / 实例"><button type="button" class="episode-button" onclick="chooseEpisode(${Number(e.episode_index)})">第 ${esc(safe(e.episode_index))} 回合</button><div class="subtle">实例 ${esc(safe(e.instance_id))}</div></td><td data-label="结果">${e.valid===false?"无效":debug?"调试":e.success===true?"成功":e.success===false?"失败":"未判定"}</td><td data-label="终态评分">${qnum(e.q_score)}</td><td data-label="任务进度">${e.task_progress==null?"未记录":`${num(e.task_progress)}%`}</td><td data-label="动作步">${Number(e.sim_steps||e.episode_length||0).toLocaleString()}</td><td data-label="耗时">${e.duration_s==null?"未记录":duration({elapsed_wall_s:e.duration_s})}</td><td data-label="人工标注"><span class="status ${e.human_review_needs_update?'interrupted':e.human_reviewed?'complete':'interrupted'}">${e.human_review_needs_update?'需更新':e.human_reviewed?'已标注':'待标注'}</span></td><td data-label="回合备注"><button type="button" class="episode-button result-episode-note" title="${esc(e.notes||'')}" onclick="chooseEpisodeNote(${Number(e.episode_index)})">${e.notes?esc(resultShort(e.notes,32)):'添加备注'}</button></td></tr>`).join("");
-    const live=resultIsStage(r)?renderStageLive(r):current.length?`<div class="live-block"><h2 class="block-title">当前环境 <small>最近记录的动作与任务进度</small></h2><div class="table-wrap"><table class="table-small"><thead><tr><th>GPU / 环境</th><th>实例</th><th>动作步</th><th>任务进度</th><th>已运行</th></tr></thead><tbody>${currentRows}</tbody></table></div></div>`:"";
+    renderResultEnvironments(r);
+    const eps=filteredResultEpisodes(r), stage=resultIsStage(r);
+    const rows=eps.map(e=>{
+      const index=Number(e.episode_index), selectedRow=detailTab==='media'&&mediaChoice===`episode:${index}`, outcome=episodeOutcome(r,e);
+      const reason=e.termination_label||({success:'成功',timeout:'超时',terminated:'环境终止',stage_success:'阶段成功',stage_timeout:'阶段超时'})[e.termination_reason||e.reason]||'未记录';
+      const hasVideo=(r._videos||[]).includes(e.video_file);
+      const annotated=e.human_review_needs_update?'需更新':e.human_reviewed?'已标注':'待标注';
+      return `<tr data-episode-index="${index}" class="${selectedRow?'episode-selected':''}" title="GPU ${esc(safe(e.gpu_index))} · 环境 ${esc(safe(e.env_idx))} · seed ${esc(safe(e.seed))}"><td><button type="button" class="episode-button" onclick="chooseEpisode(${index})">${stage?'单元':'回合'} ${esc(safe(e.episode_index))}</button><div class="subtle">${stage?esc(episodeStageIds(e).map(id=>resultStageName(r,id)).join(' → ')):e.instance_id==null?'':'实例 '+esc(e.instance_id)}</div></td><td><span class="status ${outcome==='成功'?'complete':outcome==='失败'?'failed':'interrupted'}">${esc(outcome)}</span></td>${stage?`<td title="${esc(e.termination_reason||e.reason||'')}">${esc(reason)}</td>`:`<td>${qnum(e.q_score)}</td><td>${progressPercent(e.task_progress)}</td>`}<td>${e.sim_steps==null&&e.episode_length==null?'—':Number(e.sim_steps??e.episode_length).toLocaleString()}</td><td data-label="耗时">${esc(resultTime(e.duration_s))}</td><td><button type="button" class="episode-button" onclick="chooseEpisode(${index})">${hasVideo?'播放':'详情'}</button></td><td title="${esc(e.notes||'')}"><button type="button" class="episode-button" onclick="chooseEpisodeNote(${index})">${esc(annotated)}</button></td></tr>`;
+    }).join("");
     const notice=debug?"调试回合不计入正式成功率和平均 Q。":r.missing_q_score_episodes>0?`有 ${r.missing_q_score_episodes} 个有效回合未记录 Q，当前平均 Q 不代表完整成绩。`:"";
     const failure=r.failure_reason, failureNotice=failure?`<p class="notice error">评估异常：${esc(failure.message)} GPU ${esc(safe(failure.gpu_index))} / env ${esc(safe(failure.env_idx))} · 实例 ${esc(safe(failure.instance_id))} · seed ${esc(safe(failure.seed))}</p>`:"";
-    const scroll=episodeScrollRun===r._folder?($('episode-table')?.scrollTop||0):0;
+    const scroll=episodeScrollRun===r._folder?($('episode-table')?.scrollTop||0):0, left=episodeScrollRun===r._folder?($('episode-table')?.scrollLeft||0):0;
     episodeScrollRun=r._folder;
     const reviewed=eps.filter(e=>e.human_reviewed).length,needsUpdate=eps.filter(e=>e.human_review_needs_update).length;
-    const instances=[...new Set(eps.map(e=>e.instance_id).filter(v=>v!=null))];
-    const sceneSummary=instances.length?instances.length+' 个不同场景':'场景编号未记录';
-    const technicalColumns=$('episode-extra-columns')?.checked||false;
-    $("details").innerHTML=`<div class="run-meta"><span>${eps.length} 个回合</span><span>总耗时 ${esc(duration(r))}</span><span>${esc(sceneSummary)}</span></div>${failureNotice}${live}<div class="result-episode-heading"><h2 class="block-title">回合记录 <small>已标注 ${reviewed}/${eps.length}${needsUpdate?` · 需更新 ${needsUpdate}`:''}</small></h2><label><input id="episode-extra-columns" type="checkbox" ${technicalColumns?'checked':''}> 评分、步数与耗时</label></div><div class="table-wrap episode-table ${technicalColumns?'show-episode-technical':''}" id="episode-table"><table class="table-small"><thead><tr><th>回合 / 实例</th><th>结果</th><th>终态评分</th><th>任务进度</th><th>动作步</th><th>耗时</th><th>人工标注</th><th>回合备注</th></tr></thead><tbody>${rows||"<tr><td colspan='8' class='empty'>首个回合结束后显示成绩</td></tr>"}</tbody></table></div>${notice?`<p class="notice">${esc(notice)}</p>`:""}`;
-    $('episode-extra-columns').onchange=e=>$('episode-table').classList.toggle('show-episode-technical',e.target.checked);
-    if($('result-observe-refresh'))$('result-observe-refresh').onclick=()=>observeResult(r,true);
-    if(resultIsStage(r))void observeResult(r);
-    $('episode-table').scrollTop=scroll;
-    if(r._task_progress&&!resultIsStage(r)){
-      const table=$('episode-table');table.querySelectorAll('th')[3].textContent='任务进度 / 目标达成';
-      for(const [i,cell] of [...table.querySelectorAll('[data-label="任务进度"]')].entries())cell.innerHTML=taskProgressInfo(eps[i]);
-    }
+    const header='<th>回合</th><th>结果</th>'+(stage?'<th>终止原因</th>':'<th>Q-score</th><th>任务进度</th>')+'<th>动作步</th><th>实际耗时</th><th>录像</th><th>标注</th>';
+    $("details").innerHTML=`<div class="result-episode-heading"><h2 class="block-title">${stage?'阶段回合记录':'回合记录'} <small>${eps.length} 条 · 已标注 ${reviewed}/${eps.length}${needsUpdate?` · ${needsUpdate} 需更新`:''}</small></h2></div>${failureNotice}<div class="table-wrap episode-table" id="episode-table"><table class="table-small"><thead><tr>${header}</tr></thead><tbody>${rows||"<tr><td colspan='"+(stage?7:8)+"' class='empty'>暂无已结束回合</td></tr>"}</tbody></table></div>${notice?`<p class="notice">${esc(notice)}</p>`:""}`;
+    $('episode-table').scrollTop=scroll;$('episode-table').scrollLeft=left;
+    $('episode-table').querySelectorAll('tr[data-episode-index]').forEach(tr=>tr.onclick=event=>{if(!event.target.closest('button,a,input,select'))chooseEpisode(Number(tr.dataset.episodeIndex));});
     if(!r._stage_summary&&(r._task_progress||r.mean_cumulative_goal_progress!=null||r.mean_final_goal_progress!=null)){
       $('details').insertAdjacentHTML('beforeend',`<details class="result-analysis-group" data-metric-panel="goals"><summary>目标达成明细</summary><div class="facts"><div class="fact"><label>平均累计目标达成率</label><strong>${progressPercent(r.mean_cumulative_goal_progress)}</strong></div><div class="fact"><label>平均最终目标达成率</label><strong>${progressPercent(r.mean_final_goal_progress)}</strong></div></div></details>`);
     }
-    if(resultIsStage(r)){
-      const table=$('episode-table'),head=table.querySelectorAll('th');table.classList.add('stage-result-table');
-      head[0].textContent='阶段 / 单元';head[2].textContent='终止原因';head[3].textContent='阶段记录';
-      [...table.querySelectorAll('tbody tr')].forEach((tr,i)=>{const e=eps[i];if(!e)return;const cells=tr.cells;cells[0].dataset.label='阶段 / 单元';cells[2].dataset.label='终止原因';cells[3].dataset.label='阶段记录';cells[0].querySelector('.subtle').textContent=episodeStageIds(e).map(id=>resultStageName(r,id)).join(' → ')||'未记录阶段';const reason=e.termination_reason||e.reason;cells[2].title=reason||'';cells[2].textContent=e.termination_label||({success:'阶段成功',timeout:'达到时限',terminated:'环境终止',stage_success:'阶段成功',stage_timeout:'阶段超时'})[reason]||(reason?'其他终止原因':'未记录');cells[3].textContent=(e.stages||[]).map(x=>resultStageName(r,x.stage_id)+': '+(x.success===true?'成功':x.success===false?'失败':'未判定')).join(' · ')||'—';});
-    }
-    $('details').insertAdjacentHTML('beforeend',renderStageResults(r));
+    if(stage){const detail=renderStageResults(r);if(detail)$('details').insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="stage-results"><summary>阶段能力与衔接分析</summary>'+detail+'</details>');}
     if(!r._stage_summary&&r._metric_fields)$('details').insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="metrics"><summary>耗时、移动距离与回合指标</summary>'+renderEvaluationMetrics(r)+'</details>');
     for(const panel of $('details').querySelectorAll('details[data-metric-panel]'))panel.open=openMetrics.has(panel.dataset.metricPanel);
     renderResultConfiguration(r,facts);
@@ -3869,10 +3935,34 @@
       finally{resultMembershipBusy=false;if(selected?._folder!==r._folder)renderResultMembership(selected);}
     };
   }
-  function renderStageLive(r){
-    if(!window.workbenchBenchmarks.live.has(r.status))return '';
-    const observation=resultObservations.get(r._folder),rows=observation?.rows||[];
-    return '<div class="live-block"><h2 class="block-title">当前环境 <small>最近记录的仿真步数，不是成功率</small></h2><div id="result-live-observation">'+(rows.length?'<div class="table-wrap"><table class="table-small"><thead><tr><th>环境 / GPU</th><th>阶段或序列</th><th>动作步 / 上限</th><th>随机种子</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.env)+' / '+esc(resultRaw(r).gpus?.join(', ')??'未记录')+'<div class="subtle"><a href="'+esc(x.url)+'" target="_blank" rel="noopener">原始记录 ↗</a></div></td><td>'+esc((x.stage_ids||[x.stage_id]).map(id=>resultStageName(r,id)).join(' → '))+'</td><td>'+(x.action_steps==null?'未记录':esc(x.action_steps))+' / '+esc(x.max_steps??'未记录')+(x.error?'<div class="subtle">'+esc(x.error)+'</div>':'')+'</td><td>'+esc(x.seed??'未记录')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="subtle">'+(observation?.pending?'正在读取环境步进记录…':'等待环境记录；初始化或回合切换期间暂不显示步数。')+'</p>')+'</div><div class="subtle">'+(observation?.observedAt?'读取于 '+new Date(observation.observedAt).toLocaleTimeString()+' · ':'')+'<button type="button" id="result-observe-refresh">刷新环境进度</button></div></div>';
+  function resultTime(value){
+    if(typeof value!=='number'||!Number.isFinite(value)||value<0)return '—';
+    const sec=Math.floor(value),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),ss=sec%60;
+    return (h?h+'h ':'')+String(m).padStart(2,'0')+'m '+String(ss).padStart(2,'0')+'s';
+  }
+  function resultTimingMetrics(r){
+    if(!r)return '';
+    const eps=mediaEpisodes(r).filter(e=>e.valid!==false),timed=eps.filter(e=>typeof e.duration_s==='number'&&Number.isFinite(e.duration_s)&&e.duration_s>=0);
+    const mean=timed.length?timed.reduce((n,e)=>n+e.duration_s,0)/timed.length:null;
+    return '<div class="metric"><label>总评估耗时</label><strong>'+esc(resultTime(r.elapsed_wall_s))+'</strong><small>作业实际耗时</small></div><div class="metric"><label>平均回合耗时</label><strong>'+esc(resultTime(mean))+'</strong><small>'+timed.length+'/'+eps.length+' 有效回合已记录</small></div>';
+  }
+  function renderResultEnvironments(r){
+    const host=$('result-environments'),active=r&&window.workbenchBenchmarks.live.has(r.status);
+    host.hidden=!active;if(!active){host.replaceChildren();host._markup='';return;}
+    const stage=resultIsStage(r),observation=resultObservations.get(r._folder);
+    const rows=stage?(observation?.rows||[]):Object.entries(r.per_gpu||{}).flatMap(([gpu,data])=>Object.entries(data.environments||{}).map(([env,state])=>({gpu,env,...state})));
+    const gpus=resultRaw(r).gpus||[];
+    const html=rows.map(e=>{
+      const gpu=e.gpu??e.gpu_index??(stage&&gpus.length===1?gpus[0]:null),steps=e.action_steps,max=e.max_steps??e.evaluation_protocol?.max_steps;
+      const progress=Number.isFinite(steps)&&Number.isFinite(max)&&max>0?Math.max(0,Math.min(100,steps/max*100)):null;
+      const round=e.episode_index??e.episode_number,id=stage?e.unit_id:e.instance_id;
+      const name=stage?(e.stage_ids||[e.stage_id]).filter(Boolean).map(x=>resultStageName(r,x)).join(' → '):'';
+      const taskProgress=stage?'':progressPercent(e.legacy_task_progress??(r._task_progress?null:e.task_progress));
+      return '<div class="result-env-card"><div class="result-env-top"><strong>'+esc(String(e.env??'环境').replace('runtime_env','env'))+(gpu==null?'':' · GPU '+esc(gpu))+'</strong><span class="subtle">'+(round==null?(id==null?'':'实例 / 单元 '+esc(resultShort(id,24))):'回合 '+esc(round))+'</span></div>'+(name?'<div class="result-env-note">'+esc(name)+'</div>':'')+'<div class="result-env-values"><div><small>动作步数</small><strong>'+esc(steps??'—')+' / '+esc(max??'—')+'</strong></div>'+(!stage?'<div><small>任务进度</small><strong>'+esc(taskProgress)+'</strong></div>':'')+'<div><small>本回合已运行</small><strong>'+esc(resultTime(e.elapsed_s))+'</strong></div></div>'+(progress==null?'':'<div class="result-env-progress" aria-label="动作步预算使用比例"><div style="width:'+progress.toFixed(1)+'%"></div></div>')+(e.error?'<div class="result-env-note">'+esc(e.error)+'</div>':'')+'</div>';
+    }).join('');
+    const markup='<h2 class="block-title">当前环境 <small>'+rows.length+' 个已记录环境</small></h2>'+(html?'<div class="result-env-grid">'+html+'</div>':'<p class="subtle">等待环境遥测（初始化或回合切换时暂无记录）。</p>');
+    if(host._markup!==markup){host.innerHTML=markup;host._markup=markup;}
+    if(stage)void observeResult(r);
   }
   async function observeResult(r,force=false){
     const adapter=window.workbenchBenchmarks.get(r._benchmark||'b1k').results;
@@ -3881,7 +3971,8 @@
     if(previous?.pending||!force&&Date.now()-(previous?.at||0)<10000)return;
     const current={...previous,pending:true,at:Date.now()};resultObservations.set(r._folder,current);
     try{current.rows=await adapter.observe(resultRaw(r));current.observedAt=Date.now();}
-    finally{current.pending=false;if(activePage==='results'&&selected?._folder===r._folder)renderDetails(selected);}
+    catch(error){current.rows=previous?.rows||[];}
+    finally{current.pending=false;if(activePage==='results'&&selected?._folder===r._folder)renderResultEnvironments(selected);}
   }
   function resultNatureOf(r){
     const raw=resultRaw(r), c=r?.configuration||{};
@@ -3943,7 +4034,7 @@
   function resetResultFilters(){resultKind='all';resultNature='all';}
   function resultStageOptions(r){return resultIsStage(r)?[...new Set([...resultStageIds(r),...mediaEpisodes(r).flatMap(episodeStageIds)])]:[];}
   function filteredResultEpisodes(r){const eps=mediaEpisodes(r);return resultIsStage(r)&&resultStage?eps.filter(e=>episodeStageIds(e).includes(resultStage)):eps;}
-  function chooseResultStage(id){resultStage=id;resultStageRun=selected?._folder;mediaChoice=null;detailRun=selected?._folder;detailTab='media';render();}
+  function chooseResultStage(id){resultStage=id;resultStageRun=selected?._folder;mediaChoice=null;detailRun=selected?._folder;detailTab='episodes';stopPreview();$('video-player').pause();render();}
 
 
   function visibleRuns() {
@@ -3960,7 +4051,7 @@
     document.querySelectorAll('[data-result-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultKind===resultKind)));
     document.querySelectorAll('[data-result-nature]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultNature===resultNature)));
     $('run-count').textContent=visible.length+' / '+runs.length+' 条';$('empty').hidden=visible.length>0;
-    $('empty').textContent=runs.length?'没有匹配的评估记录。':'暂无评估结果，请在推理评估页启动。';
+    $('empty').textContent=runs.length?'没有匹配的评估记录。':'暂无评估结果。';
     const folders=new Map(),filtering=Boolean($('run-search').value.trim()||$('status-filter').value||resultKind!=='all'||resultNature!=='all');
     const selectedKeys=new Set(selected?resultPathKeys(resultDisplayPath(selected)):[]);
     if(resultSelectedFolder!==selected?._folder){selectedKeys.forEach(key=>versionOpen.set(key,true));resultSelectedFolder=selected?._folder;}
@@ -3987,12 +4078,12 @@
       });
       const card=document.createElement('button'),name=labels.get(r._folder)||r._folder||'未编号';
       card.type='button';card.className='run-card result-record'+(r===selected?' selected':'');card.setAttribute('aria-pressed',String(r===selected));card.title=[r._folder,resultTitle(r),resultPurpose(r)].join('\n');
-      card.innerHTML='<div class="run-card-top"><strong class="result-record-title">'+esc(resultShort(name,30))+'</strong>'+statusBadge(r.status)+'</div><div class="run-card-bottom"><span>'+esc(resultScore(r))+'</span></div>';
+      card.innerHTML='<div class="run-card-top"><strong class="result-record-title">'+esc(resultShort(name,30))+'</strong>'+statusBadge(r.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(taskLabel(r),30))+'</span></div><div class="run-card-bottom"><span>'+esc(resultScore(r))+'</span></div>';
       card.onclick=()=>{selected=runs.find(row=>row._folder===r._folder)||null;render();};parent.append(card);
     }
     body._treeSignature=treeSignature;body.scrollTop=scroll;
     }
-    renderEvaluationActions();renderDetailTabs();renderEpisodeSelection(selected);renderSummary(selected);renderDetails(selected);renderVideos(selected);renderPreviewControl(selected);
+    renderEvaluationActions();renderDetailTabs();renderEpisodeSelection(selected);renderSummary(selected);$('summary').insertAdjacentHTML('beforeend',resultTimingMetrics(selected));renderDetails(selected);if(detailTab==='media'&&selected){renderVideos(selected);renderPreviewControl(selected);}
     if($('result-compare-panel').open)openResultComparison();
     if(activePage==='results'){lastRenderedRuns=runs;lastRenderedResults=JSON.stringify(runs);void loadResultGraph();}
   }
