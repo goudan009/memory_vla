@@ -1726,7 +1726,7 @@
           <div class="result-inspector-head"><h3 id="result-inspector-title">回合详情</h3><button type="button" id="result-close-inspector">关闭</button></div>
         <div class="episode-summary" id="episode-summary" aria-live="polite"></div>
         <div class="media-grid">
-        <div class="video-panel"><div id="video-empty" class="subtle">暂无录像</div><video id="video-player" aria-label="回合录像" controls preload="metadata" playsinline hidden></video></div>
+        <div class="video-panel"><div id="video-empty" class="subtle" role="status">暂无录像</div><video id="video-player" aria-label="回合录像" controls preload="metadata" playsinline hidden></video><div id="video-feedback" class="subtle" role="status" hidden>录像加载失败。<button id="video-retry" type="button">重新加载录像</button></div></div>
         <div class="video-panel" id="preview-panel" hidden><div class="preview-head"><span id="preview-title" hidden>相机回放</span><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">三路相机</span></label></div><div id="preview-status" class="subtle" role="status" hidden></div><div id="preview-environments" hidden></div></div>
         </div>
         <details class="result-fold" id="episode-note-panel" hidden>
@@ -4356,7 +4356,8 @@
     episodeScrollRun=r._folder;
     const reviewed=eps.filter(e=>e.human_reviewed).length,needsUpdate=eps.filter(e=>e.human_review_needs_update).length;
     const header='<th>回合</th><th>结果</th>'+(stage?'<th>终止原因</th>':'<th>Q-score</th><th>任务进度</th>')+'<th>动作步</th><th title="真实墙钟时间，非仿真时长；— 表示没有记录">实际耗时</th><th>录像</th><th>标注</th>';
-    $("details").innerHTML=`<div class="result-episode-heading"><h2 class="block-title">${stage?'阶段回合记录':'回合记录'} <small>${eps.length} 条 · 已标注 ${reviewed}/${eps.length}${needsUpdate?` · ${needsUpdate} 需更新`:''}</small></h2></div>${failureNotice}<div class="table-wrap episode-table" id="episode-table"><table class="table-small"><thead><tr>${header}</tr></thead><tbody>${rows||"<tr><td colspan='"+(stage?7:8)+"' class='empty'>暂无已结束回合</td></tr>"}</tbody></table></div>${notice?`<p class="notice">${esc(notice)}</p>`:""}`;
+    const emptyEpisodes='暂无已结束回合'+(r.status==='running'?'；'+videoAvailabilityMessage(r):'');
+    $("details").innerHTML=`<div class="result-episode-heading"><h2 class="block-title">${stage?'阶段回合记录':'回合记录'} <small>${eps.length} 条 · 已标注 ${reviewed}/${eps.length}${needsUpdate?` · ${needsUpdate} 需更新`:''}</small></h2></div>${failureNotice}<div class="table-wrap episode-table" id="episode-table"><table class="table-small"><thead><tr>${header}</tr></thead><tbody>${rows||"<tr><td colspan='"+(stage?7:8)+"' class='empty'>"+esc(emptyEpisodes)+"</td></tr>"}</tbody></table></div>${notice?`<p class="notice">${esc(notice)}</p>`:""}`;
     $('episode-table').scrollTop=scroll;$('episode-table').scrollLeft=left;
     $('episode-table').querySelectorAll('tr[data-episode-index]').forEach(tr=>tr.onclick=event=>{if(!event.target.closest('button,a,input,select'))chooseEpisode(Number(tr.dataset.episodeIndex));});
     const orphanVideos=mediaOptions(r).filter(o=>o.file);
@@ -4737,17 +4738,23 @@
     $('preview-status').textContent='与录像同步';
     if(!player.paused && !player.ended) replayTimer=requestAnimationFrame(drawReplayFrames);
   }
+  function videoAvailabilityMessage(r) {
+    const recording=r?._raw?.record_video??r?.configuration?.record_video;
+    return recording===false?'本次评估未开启录像':r?.status==='running'?'当前暂无已完成录像，回合结束后自动刷新':'暂无录像';
+  }
   function renderVideos(r) {
     const choice=syncMedia(r),files=r?._videos||[],empty=$('video-empty'),player=$('video-player');
     const file=choice?.episode?.video_file??choice?.file;
     if(!file||!files.includes(file)){
       if(player.getAttribute('src')){player.pause();player.removeAttribute('src');player.load();}
       videoRun=null;videoFile=null;replayReady=false;player.hidden=true;empty.hidden=false;
-      empty.textContent=choice?.episode?'本回合无可播放录像':mediaEpisodeIdentity!==null?'所选回合暂不可用':'暂无录像';
+      $('video-feedback').hidden=true;
+      empty.textContent=choice?.episode?'本回合无可播放录像':mediaEpisodeIdentity!==null?'所选回合暂不可用':videoAvailabilityMessage(r);
       renderHumanReview(r,choice);return;
     }
     empty.hidden=true;player.hidden=false;
     if(videoRun!==r._folder||videoFile!==file){
+      $('video-feedback').hidden=true;
       replayReady=false;player.pause();player.src=r._video_urls?.[file]||'/video?run='+encodeURIComponent(r._folder)+'&path='+encodeURIComponent(file);player.load();
       videoRun=r._folder;videoFile=file;
     }
@@ -5056,9 +5063,10 @@
     if(wizardEnabled()&&launchWizardMode==='new'){embeddedPreviewKey=null;$('launch-plan').hidden=true;updateLaunchAvailability();}
     if(!inferenceBusy){$('inference-message').textContent='';$('inference-message').className='launch-message';}
   };
-  $('video-player').onloadeddata=()=>{replayReady=true;drawReplayFrames();};
+  $('video-player').onloadeddata=()=>{$('video-feedback').hidden=true;replayReady=true;drawReplayFrames();};
   for(const event of ['ontimeupdate','onseeked','onplay','onpause']) $('video-player')[event]=drawReplayFrames;
-  $('video-player').onerror=()=>{replayReady=false;$('preview-environments').hidden=true;if(replayEnabled) $('preview-status').textContent='本集录像加载失败，请检查录像文件。';};
+  $('video-player').onerror=()=>{if(!videoFile)return;replayReady=false;$('video-feedback').hidden=false;$('preview-environments').hidden=true;if(replayEnabled) $('preview-status').textContent='本集录像加载失败，可点击重新加载录像。';};
+  $('video-retry').onclick=()=>{if(!videoFile)return;$('video-feedback').hidden=true;replayReady=false;$('video-player').load();};
   if(typeof window!=='undefined') window.addEventListener('pagehide',stopPreview);
   if(agentBoardPage){
     document.body.classList.add('agent-board');
