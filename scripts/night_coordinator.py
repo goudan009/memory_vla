@@ -76,7 +76,7 @@ def receipt(directory, node, digest):
     if not path.exists():
         return None
     row = json.loads(path.read_text())
-    if (row.get('plan_sha256') != digest or row.get('node_id') != node['id']
+    if (not isinstance(row, dict) or row.get('plan_sha256') != digest or row.get('node_id') != node['id']
             or row.get('state') not in STATES or not isinstance(row.get('summary'), str)):
         raise ValueError('invalid receipt: '+node['id'])
     if row['state'] == 'complete' and not row.get('evidence'):
@@ -137,7 +137,7 @@ def publish_summary(root, plan, digest, rows, now, local_status):
     atomic(path, data)
 
 
-def prompt_for(plan_path, directory, plan, digest, rows):
+def prompt_for(plan_path, directory, plan, digest, rows, recovery=False):
     runnable = [r for r in rows if r['state'] in ('ready', 'running')]
     return (
         '你是本地科研执行 Agent。读取 AGENTS.md、实验操作 Skill、'
@@ -162,6 +162,9 @@ def prompt_for(plan_path, directory, plan, digest, rows):
         'blocked 是人工/云端诊断后才可解锁的状态，不要自行重复。'
         '如作业仍运行，写 running；不要把提交成功当完成。'
         '更新实验 progress.md 的真实节点和作业归属；遵守共用Git锁。'
+        ('\n恢复巡检：上轮Agent退出异常，先只读核对全部可能已提交的作业、回执和实际进度，'
+         '对身份仍不明确的节点写blocked并说明，不允许本轮提交任何新GPU操作。'
+         '已明确未提交的独立节点保持ready，下一轮正常推进。' if recovery else '')+
         '\n本轮节点：'+json.dumps(runnable, ensure_ascii=False)
     )
 
@@ -207,25 +210,26 @@ def tick(root, plan_path, config_path, dry_run=False):
         if (timestamp(plan['valid_until'])-now).total_seconds() < timeout:
             publish_summary(root, plan, digest, rows, now, 'deadline_near_no_new_dispatch')
             return 0
-        # Journal before invoking. If the previous invocation was interrupted,
-        # require reconciliation rather than guessing whether a GPU POST landed.
+        # Journal before invoking. Interrupted invocations get a bounded,
+        # read-only reconciliation patrol before any normal dispatch.
         journal = directory/'invocation.json'
-        if journal.exists():
-            previous = json.loads(journal.read_text())
-            if previous.get('state') == 'sending':
-                publish_summary(root, plan, digest, rows, now, 'ambiguous_agent_invocation_reconcile')
-                return 1
-            if previous.get('state') == 'failed':
-                publish_summary(root, plan, digest, rows, now, 'agent_failed_reconcile')
-                return 1
-        atomic(journal, dict(state='sending', at=now.isoformat(), plan_sha256=digest))
+        previous = json.loads(journal.read_text()) if journal.exists() else {}
+        recovery = previous.get('state') in ('sending', 'failed')
+        recovery_attempts = previous.get('recovery_attempts', 0) if recovery else 0
+        if recovery and recovery_attempts >= 2:
+            publish_summary(root, plan, digest, rows, now, 'agent_recovery_exhausted')
+            return 1
+        recovery_attempts += int(recovery)
+        atomic(journal, dict(state='sending', at=now.isoformat(), plan_sha256=digest,
+                             recovery_attempts=recovery_attempts))
         try:
-            result = subprocess.run(command, input=prompt_for(plan_path, directory, plan, digest, rows),
+            result = subprocess.run(command, input=prompt_for(plan_path, directory, plan, digest, rows, recovery),
                                     text=True, cwd=root, timeout=timeout)
             status = 'returned' if result.returncode == 0 else 'failed'
         except (OSError, subprocess.TimeoutExpired):
             status = 'failed'
-        atomic(journal, dict(state=status, at=utcnow().isoformat(), plan_sha256=digest))
+        atomic(journal, dict(state=status, at=utcnow().isoformat(), plan_sha256=digest,
+                             recovery_attempts=recovery_attempts if status == 'failed' else 0))
         rows = view(plan, digest, directory, utcnow())
         publish_summary(root, plan, digest, rows, utcnow(), 'patrol_'+status)
         return 0 if status == 'returned' else 1
