@@ -161,7 +161,7 @@ def prompt_for(plan_path, directory, plan, digest, rows, recovery=False):
         'waiting 必须含带时区 retry_at；complete 必须有真实证据。'
         'blocked 是人工/云端诊断后才可解锁的状态，不要自行重复。'
         '如作业仍运行，写 running；不要把提交成功当完成。'
-        '更新实验 progress.md 的真实节点和作业归属；遵守共用Git锁。'
+        '更新实验 progress.md 的真实节点和作业归属；遵守共用Git锁。'+
         ('\n恢复巡检：上轮Agent退出异常，先只读核对全部可能已提交的作业、回执和实际进度，'
          '对身份仍不明确的节点写blocked并说明，不允许本轮提交任何新GPU操作。'
          '已明确未提交的独立节点保持ready，下一轮正常推进。' if recovery else '')+
