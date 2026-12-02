@@ -1,0 +1,39 @@
+{
+  "parent_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step006000/checkpoint",
+  "parent_checkpoint_sha256": "81c32471c0d8ac90148dddea01672c8e802ec44f51603ea063142240e38830aa",
+  "parent_recipe_sha256": "6cebe91315e153dba548d3ecbc499985ec1a4308e53e14c25ab1e15cbd75fc6e",
+  "parent_step": 6000,
+  "training_state_sha256": {
+    "optimizer.pt": "5502d6be76fd1f6bf02f0eb7a0f0c902f9ad18d2d696b8df8474b38d60bafb1f",
+    "scheduler.pt": "2c960d31406b345d9ea0d680e904d6145dbe0fc3b960fbf26ae378848e83ec25",
+    "trainer_state.json": "476ab155a92ddc47b264d52cb814e123155faf61ede0d76b1f7c83cc54aabcc0",
+    "rng_state_0.pth": "2b386d5a72c230e9beb38173e30f79f155499cc8a57a0e1c2e4bb613db44d96e",
+    "dataset_state_rank0.json": "7b42fbaa31e0654614faccfe6958743a1dac41aabd807d1f5ce8832025768c84",
+    "rng_state_1.pth": "fb63b0f6d55e400c7a8eecf4106c3fb7a3b389e1cbed9bffa25aeb25c1758803",
+    "dataset_state_rank1.json": "71a0dcfa5bee8d00670ae4587e6680da211339036dffba7a8b06290d26f67a79"
+  },
+  "additional_steps": 6000,
+  "learning_rate": 1e-05,
+  "scheduler": "constant",
+  "warmup_ratio": 0,
+  "optimizer": "retain",
+  "rng": "retain",
+  "dataset_cursor": "retain",
+  "scheduler_policy": "explicit-new-phase",
+  "gpus": [
+    0,
+    1
+  ],
+  "parent_gpus": [
+    0,
+    2
+  ],
+  "checkpoint_policy": {
+    "mode": "steps",
+    "steps": [
+      9000,
+      12000
+    ]
+  },
+  "parent_job_sha256": "32202028e02762c050159d0a160cfeca2fbed639e99ead7a68558576e1f59951"
+}

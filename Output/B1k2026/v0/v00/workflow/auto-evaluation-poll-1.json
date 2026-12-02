@@ -1,0 +1,64 @@
+[
+  {
+    "id": "8b983ec10e76785cd9e58aab",
+    "run": "b1k2026__v0__v00__train009",
+    "config": {
+      "steps": [
+        5000,
+        10000,
+        15000,
+        20000
+      ],
+      "episodes": 10,
+      "scope": "full",
+      "seed": 42
+    },
+    "items": {
+      "5000": {
+        "step": 5000,
+        "state": "waiting_checkpoint"
+      },
+      "10000": {
+        "step": 10000,
+        "state": "waiting_checkpoint"
+      },
+      "15000": {
+        "step": 15000,
+        "state": "waiting_checkpoint"
+      },
+      "20000": {
+        "step": 20000,
+        "state": "waiting_checkpoint"
+      }
+    }
+  },
+  {
+    "id": "52da10820b9e20f325f60ba2",
+    "run": "b1k2026__v0__v00__train007__append001",
+    "config": {
+      "steps": [
+        12000
+      ],
+      "episodes": 10,
+      "scope": "stage",
+      "seed": 42,
+      "stage_selection": {
+        "stage_ids": [
+          "task040_b57d225aa65a"
+        ],
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "language": "task",
+        "execution": "independent"
+      },
+      "inference_gpu": 2
+    },
+    "items": {
+      "12000": {
+        "step": 12000,
+        "state": "review",
+        "message": "训练已结束，但未发现完整发布的该步权重",
+        "updated_at": 1796152070.1819303
+      }
+    }
+  }
+]

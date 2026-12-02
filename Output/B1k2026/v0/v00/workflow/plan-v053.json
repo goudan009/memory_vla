@@ -1,0 +1,92 @@
+{
+  "version": "v053",
+  "parent_plan": "v052",
+  "created_at": "2026-12-02T01:52:00-08:00",
+  "author": "Codex /root",
+  "goal": "执行B1K-2026夜间任务书：独立启动Train009全量随机采样长程训练，补评估已发布专项12000步权重，并按真实结果决定GPU2是否续训。",
+  "reason": "用户要求Train009优先、专项12000步权重第二、自动评估与GPU2续训受真实证据门禁；不新增Train010、不改网络结构、不引入记忆模块、不绕过工作台。",
+  "mainline": ["control-sync", "train009-preflight", "train009-formal", "specialized-evaluation", "gpu2-decision", "records"],
+  "nodes": [
+    {
+      "id": "control-sync",
+      "title": "同步工作台与核对真实作业",
+      "after": [],
+      "parallel_branches": ["train009-preflight", "specialized-evaluation"],
+      "acceptance": "通过/api/training/sync发布当前main对应live源码；核对services、options、jobs、inference、launch和research-graph；不停止现有训练/推理/仿真进程。"
+    },
+    {
+      "id": "train009-preflight",
+      "title": "Train009全量随机采样工程预检",
+      "after": ["control-sync"],
+      "parallel_branches": ["specialized-evaluation"],
+      "acceptance": "run_id为b1k2026__v0__v00__train009__preflight001；双A100 0/1、world_size2、micro8、accum4、effective batch64、Task40 180/20、stride1、global_random、seed42、20000步scheduler；验证真实参数更新、保存重载、严格恢复、双rank无重复采样与吞吐证据。"
+    },
+    {
+      "id": "train009-formal",
+      "title": "启动Train009正式长程训练",
+      "after": ["train009-preflight"],
+      "parallel_branches": ["specialized-evaluation"],
+      "acceptance": "独立通用GR00T N1.7初始化，不继承Train005；正式run_id b1k2026__v0__v00__train009，GPU0/1，LR1e-4 cosine warmup5%，WD1e-5，BF16、GC、AdamW fused，20000 optimizer steps，保存5000/10000/15000/20000；启动时绑定自动评估steps[5000,10000,15000,20000],episodes10,scope full,seed42。核对真实optimizer step持续推进。"
+    },
+    {
+      "id": "specialized-evaluation",
+      "title": "补评估专项12000步权重",
+      "after": ["control-sync", "train009-formal"],
+      "parallel_branches": ["train009-formal"],
+      "acceptance": "按真实job、manifest、stage_binding和评估协议发现Train006/007/008及追加权重；优先已发布未评估的12000步权重，每个对应阶段10个有效回合；已有协议一致结果直接复用；禁止阶段权重进入完整Task40评估。"
+    },
+    {
+      "id": "gpu2-decision",
+      "title": "按门禁决定GPU2单一续训",
+      "after": ["specialized-evaluation"],
+      "parallel_branches": [],
+      "acceptance": "仅当至少10个有效回合、成功率30%至低于80%、较6000步对照提升至少20个百分点、阶段数据协议一致、录像无明显异常且GPU2安全容量满足时选择一个专项续训；否则GPU2继续评估或空闲，不创建Train010。"
+    },
+    {
+      "id": "records",
+      "title": "更新科研进展与工程交付记录",
+      "after": ["train009-formal", "specialized-evaluation", "gpu2-decision"],
+      "parallel_branches": [],
+      "acceptance": "progress/task/workflow记录真实job、步数、吞吐、loss、checkpoint、评估成功率、失败原因、GPU分配、队列状态、阻塞及最小修复；只记录实测，不用估计值冒充结果。"
+    }
+  ],
+  "locked_identity": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "display_version": "V0.0",
+    "research_topic": "数据采样策略研究",
+    "research_scheme": "全量随机采样",
+    "run_id": "b1k2026__v0__v00__train009",
+    "preflight_run_id": "b1k2026__v0__v00__train009__preflight001",
+    "train_id": "train009",
+    "gpus": [0, 1],
+    "gpu_uuids": ["GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70", "GPU-a9b38e95-c9d0-2d81-d4cc-793682058936"],
+    "seed": 42
+  },
+  "locked_recipe": {
+    "task": 40,
+    "split": {"train": 180, "validation": 20},
+    "initialization": "independent official generic GR00T N1.7",
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "sampling_mode": "global_random",
+    "observation_stride": 1,
+    "sampling_phase": 0,
+    "world_size": 2,
+    "microbatch": 8,
+    "gradient_accumulation_steps": 4,
+    "effective_batch": 64,
+    "learning_rate": 0.0001,
+    "scheduler": "cosine",
+    "warmup_ratio": 0.05,
+    "weight_decay": 0.00001,
+    "max_grad_norm": 1.0,
+    "gradient_checkpointing": true,
+    "optimizer": "adamw_torch_fused",
+    "precision": "bf16",
+    "max_steps": 20000,
+    "save_steps": 5000
+  },
+  "auto_evaluation": {"steps": [5000, 10000, 15000, 20000], "episodes": 10, "scope": "full", "seed": 42},
+  "continuation_gate": {"min_valid_episodes": 10, "success_rate_min": 0.3, "success_rate_max_exclusive": 0.8, "improvement_vs_6000_min_points": 0.2, "single_choice": true}
+}

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'evaluation/scripts
 from groot_web_launch import LaunchManager
 import native_inference_launch as native
 import run_v12_b1k2026 as runner
+from benchmarks.b1k2026.inference.remote_workbench import RemoteNativeInferenceManager
 from v1_2_groot_baseline import contracts
 from test_v12_baseline_contract import checkpoint
 
@@ -42,6 +43,46 @@ def test_independent_policy_preview_does_not_allocate_an_evaluation(setup):
     assert not launch.evaluation.exists()
     assert spec['protocol'] == contracts.B1K2026
     assert spec['task_name'] == 'turning_on_radio'
+
+
+def test_native_options_exposes_additive_phase_checkpoints(setup, monkeypatch, tmp_path):
+    launch, _ = setup
+    root = launch.root / 'Output/B1k2026/v0/v00/train007/continuations/append001'
+    checkpoint_path = root / 'step009000/checkpoint'
+    checkpoint_path.mkdir(parents=True)
+    (root / 'job.json').write_text(json.dumps({'run_id': 'b1k2026__v0__v00__train007'}))
+    (checkpoint_path / 'b1k2026_training.json').write_text(json.dumps({
+        'run_id': 'b1k2026__v0__v00__train007', 'complete': True,
+        'checkpoint_sha256': '9' * 64, 'tasks': [40],
+        'language_mode': 'task_description', 'optimizer_step': 9000,
+        'checkpoint': str(checkpoint_path)}))
+    manager = native.NativeInferenceManager(launch)
+    monkeypatch.setattr(manager, '_gpus', lambda: [])
+
+    rows = manager.options()['checkpoints']
+    assert any(row['path'] == str(checkpoint_path) and row['optimizer_step'] == 9000
+               for row in rows)
+
+
+def test_remote_native_options_merges_additive_phase_checkpoints(tmp_path, monkeypatch):
+    root = tmp_path / 'Output/B1k2026/v0/v00/train007/continuations/append001'
+    checkpoint_path = root / 'step009000/checkpoint'
+    checkpoint_path.mkdir(parents=True)
+    (root / 'job.json').write_text(json.dumps({'run_id': 'b1k2026__v0__v00__train007'}))
+    (checkpoint_path / 'b1k2026_training.json').write_text(json.dumps({
+        'run_id': 'b1k2026__v0__v00__train007', 'complete': True,
+        'checkpoint_sha256': 'a' * 64, 'tasks': [40],
+        'language_mode': 'task_description', 'optimizer_step': 9000,
+        'checkpoint': str(checkpoint_path)}))
+    training = SimpleNamespace(root=tmp_path, host='a100.example')
+    manager = RemoteNativeInferenceManager(SimpleNamespace(), training)
+    monkeypatch.setattr(manager, '_call', lambda action: {
+        'checkpoints': [], 'gpus': [], 'host': 'a100.example',
+    } if action == 'options' else {})
+
+    rows = manager.options()['checkpoints']
+    assert any(row['path'] == str(checkpoint_path) and row['optimizer_step'] == 9000
+               for row in rows)
 
 
 def test_native_eval_binds_exact_service_and_separates_sim_gpu(setup):

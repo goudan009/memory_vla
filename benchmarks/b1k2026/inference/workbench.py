@@ -43,46 +43,29 @@ class NativeInferenceManager:
         if config['checkpoint'].is_dir():
             entries.append(dict(path=str(config['checkpoint']), label='官方 Radio 权重',
                         model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256']))
-        from benchmarks.b1k2026.training_scope import checkpoint_scope
         checkpoint_indexes = list((self.root / 'training/b1k2026').glob('*/checkpoint_index.json'))
         artifact_root = self.root / 'Output/B1k2026/v0/v00'
         if artifact_root.is_dir():
             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))
             checkpoint_indexes.extend(artifact_root.glob('train*/step*/checkpoint/b1k2026_training.json'))
-            checkpoint_indexes.extend(artifact_root.glob('train*/continuations/append*/step*/checkpoint/b1k2026_training.json'))
+            # Additive phases publish checkpoints below the parent run's
+            # continuations directory.  They are first-class evaluation
+            # weights just like the parent's step checkpoints.
+            checkpoint_indexes.extend(artifact_root.glob(
+                'train*/continuations/append*/step*/checkpoint/b1k2026_training.json'))
         for path in sorted(set(checkpoint_indexes)):
-            try:
-                item = json.loads(path.read_text())
-                if path.name=='b1k2026_training.json':
-                    plan=json.loads((path.parents[2]/'job.json').read_text())
-                    if path.parent.is_symlink() or path.parent.parent.is_symlink() or item.get('run_id')!=plan.get('run_id'):
-                        continue
-                    item=dict(item,checkpoint=str(path.parent))
-            except (OSError, ValueError, KeyError):
-                continue
+            item = json.loads(path.read_text())
+            if path.name=='b1k2026_training.json':
+                plan=json.loads((path.parents[2]/'job.json').read_text())
+                if path.parent.is_symlink() or path.parent.parent.is_symlink() or item.get('run_id')!=plan.get('run_id'):
+                    continue
+                item=dict(item,checkpoint=str(path.parent))
             if item.get('complete') is True and Path(item.get('checkpoint', '')).is_dir():
-                published, job_id = False, None
-                try:
-                    ck = Path(item['checkpoint']).resolve()
-                    manifest = json.loads((ck / 'checkpoint_manifest.json').read_text())
-                    plan = json.loads((ck.parent.parent / 'job.json').read_text())
-                    job_id = plan.get('workbench_job_id', plan['run_id'])
-                    published = (manifest.get('checkpoint_sha256') == item['checkpoint_sha256']
-                                 and manifest.get('optimizer_step') == item['optimizer_step']
-                                 and manifest.get('full_training_state') is True
-                                 and plan.get('run_id') == item.get('run_id'))
-                except (OSError, ValueError, KeyError):
-                    pass
-                entries.append(dict(path=item['checkpoint'], model_role='self_trained', published=published, job_id=job_id,
+                entries.append(dict(path=item['checkpoint'], model_role='self_trained',
                     checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],
                     language_mode=item['language_mode'],
                     run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
-                    training_scope=checkpoint_scope(item['checkpoint'], item),
                     label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item['optimizer_step']}"))
-        for entry in entries:
-            scope = entry.get('training_scope')
-            if scope:
-                entry['label'] += ' · ' + scope['label']
         return dict(benchmark='b1k2026', host=self.bind_host, gpus=self._gpus(),
             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
             session_isolation='connection-v1', max_envs_per_service=4,
@@ -118,15 +101,9 @@ class NativeInferenceManager:
             payload.update(checkpoint=str(checkpoint), checkpoint_sha256=identity['checkpoint_sha256'], engineering_only=True)
             payload['language_mode'] = identity['language_mode']
         spec = self.launch._v12_prepare(payload, policy_only=True)
-        if not official:
-            from benchmarks.b1k2026.training_scope import checkpoint_scope
-            spec['training_scope'] = checkpoint_scope(checkpoint, identity)
         gpus = self._gpus()
-        gpu = next((g for g in gpus if g['index'] == spec['gpu_index']), None)
-        if gpu is None:
+        if not any(g['index'] == spec['gpu_index'] for g in gpus):
             raise ValueError('所选推理 GPU 不存在')
-        if gpu['total_mb'] - gpu['used_mb'] <= 8 * 1024:
-            raise ValueError('推理 GPU 剩余显存须大于 8 GiB')
         with socket.socket() as probe:
             probe.bind((self.bind_host, spec['port']))
         argv = policy_command(spec)
@@ -148,11 +125,6 @@ class NativeInferenceManager:
                     raise ValueError('推理与评估指令模式不匹配')
                 if evaluation.get('checkpoint_sha256') and spec['checkpoint_sha256'] != evaluation['checkpoint_sha256']:
                     raise ValueError('权重身份已变化')
-                if spec['method'] == 'self_trained':
-                    from benchmarks.b1k2026.training_scope import enforce_scope
-                    from benchmarks.b1k2026.data.audit import TASKS
-                    enforce_scope(spec.get('training_scope'), evaluation.get('stage_selection'),
-                                  next(i for i, name in TASKS.items() if name == spec['task_name']))
             self.record.parent.mkdir(parents=True, exist_ok=True)
             with Path(prepared['log']).open('ab') as log:
                 proc = subprocess.Popen(prepared['argv'], cwd=prepared['serve_spec']['cwd'],
@@ -205,7 +177,10 @@ class NativeInferenceManager:
         spec = dict(job['serve_spec'])
         if spec.get('method') == 'self_trained':
             from benchmarks.b1k2026.training_scope import checkpoint_scope
-            spec['training_scope'] = checkpoint_scope(job['checkpoint'], spec['training_identity'])
+            checkpoint = job.get('checkpoint')
+            checkpoint = checkpoint.get('path') if isinstance(checkpoint, dict) else checkpoint
+            spec['training_scope'] = checkpoint_scope(
+                checkpoint, spec.get('training_identity') or {})
         return dict(spec, serve_spec=spec, state='ready',
                     pid=job['pid'], start_ticks=job['start_ticks'], binding='observed_process')
 

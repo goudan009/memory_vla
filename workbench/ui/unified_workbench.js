@@ -42,8 +42,15 @@ function continuationIdentity(j){
  if(j.benchmark!=='b1k2026'||j.category!=='additive_training'||typeof j.training_run_id!=='string')return null;
  const m=String(j.run||'').match(/^(b1k2026__v0__v00__train\d{3,})__append(\d{3})$/);
  if(!m||m[1]!==j.training_run_id)return null;
+ // Older remote job snapshots may omit experiment_continuation.  The
+ // canonical output layout plus the exact parent training_run_id is already
+ // sufficient to verify that this is an additive execution of that Train.
+ const trainSegment=m[1].match(/(train\d+)$/)?.[1];
+ const expectedSuffix=trainSegment?'/'+trainSegment+'/continuations/append'+m[2]:'';
+ const layoutVerified=typeof j.output==='string'&&j.output.replace(/\/+$/,'').endsWith(expectedSuffix);
+ if(!layoutVerified)return null;
  const e=j.experiment_continuation;
- return {run:m[1],phase:m[2],...(e?.parent_run===m[1]?e:{same_parameters:null})};
+ return {run:m[1],phase:m[2],lineage_verified:true,...(e?.parent_run===m[1]?e:{same_parameters:null})};
 }
 function executionForPath(n,path){
  const matches=(n.executions||[n.raw]).filter(j=>typeof j?.output==='string'&&
@@ -87,9 +94,23 @@ function rebuild(){
     const parent=nodes.get(jsonKey('train',n.device,n.continuation.run,n.arm));
     if(!parent||parent.benchmark!==n.benchmark||parent.version!==n.version||parent.engineering||parent.continuation)continue;
     n.sourceTrainId=parent.id;
-    if(n.continuation.same_parameters!==true)continue;
-    parent.executions.push(n.raw);parent.activeRun=n.run;
-    parent.raw={...parent.raw,...n.raw,notes:parent.raw.notes};
+    // An unverified lineage must remain visible as its own record; merging it
+    // would invent a parent relationship from incomplete metadata.
+    if(n.continuation.same_parameters===null&&!n.continuation.lineage_verified)continue;
+    // An additive phase is another execution of the same Train, even when
+    // its phase-level recipe changes (for example a new learning rate).  It
+    // lives below the parent's `continuations/appendNNN` directory and must
+    // not become a second Train in the experiment tree.  Keep the complete
+    // execution record so checkpoint ownership, paths and phase parameters
+    // remain addressable after the visual merge.
+    parent.executions.push(n.raw);
+    parent.continuations=parent.continuations||[];
+    parent.continuations.push({...n.continuation,run:n.run,output:n.raw.output,
+      step:n.raw.step,max_steps:n.raw.max_steps,status:n.raw.status,
+      parameter_summary:n.raw.parameter_summary});
+    parent.activeRun=n.run;
+    parent.raw={...parent.raw,...n.raw,run:parent.run,training_run_id:parent.raw.training_run_id||parent.run,
+      category:parent.raw.category,notes:parent.raw.notes};
     nodes.get(n.parent).children=nodes.get(n.parent).children.filter(id=>id!==n.id);
     nodes.delete(n.id);
     if(selected===n.id)selected=parent.id;
@@ -330,6 +351,12 @@ function details(n){
    const step=r.step??r.last?.step,total=r.max_steps??d.configuration?.optimizer_steps;
    rows=[['状态',stateLabel(r.status||r.state)],['任务',taskName(r.task??d.configuration?.tasks?.join(', '))],['训练进度',step==null?null:String(step)+(total!=null?' / '+total:'')+' 步'],['训练损失',lossText(n)],['保存的权重',checkpointByTraining.has(n.id)?checkpointByTraining.get(n.id).length+' 份':'读取中'],['备注',r.notes],['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
    if(n.continuation){rows.splice(1,0,['来源训练',nodes.get(n.sourceTrainId)?.title||n.continuation.run],['来源权重',n.continuation.parent_checkpoint],['参数变化',n.description]);}
+   else if(n.continuations?.length){
+     rows.splice(1,0,['训练阶段',n.continuations.map((phase,index)=>'追加 '+(index+1)+'：'+
+       (phase.parent_step!=null&&phase.max_steps!=null?phase.parent_step+' → '+phase.max_steps+' 步':phase.run||'已记录')).join('；')],
+       ['阶段参数变化',n.continuations.map(phase=>phase.same_parameters===false?
+         (phase.changed_parameters||[]).join('、')||'参数已变化':phase.same_parameters===true?'与父训练一致':'阶段参数待核验').join('；')]);
+   }
    settings=[['设备',({a100:'A100',a6000:'RTX 6000 Ada',local:'4090'})[n.device]||n.device],['GPU',r.gpus],['学习率',p.learning_rate],['批次大小',p.global_decisions??p.global_decisions_max],['微调方式',p.fine_tuning_mode]];
    main.push(['training','查看训练曲线与日志',true]);
    if(d.analysis_report?.text)main.push(['report','下载训练报告']);

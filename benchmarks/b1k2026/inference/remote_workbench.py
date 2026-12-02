@@ -1,5 +1,6 @@
 """Native N1.7 inference over the Workbench's existing SSH transport."""
 import json
+from pathlib import Path
 
 
 class RemoteNativeInferenceManager:
@@ -45,7 +46,37 @@ except Exception as error:
         return value
 
     def options(self):
-        return self._call('options')
+        result = self._call('options')
+        # A remote host is the source of truth, but a deployment may also
+        # expose the canonical artifact tree locally (and tests use that
+        # layout).  Merge additive-phase checkpoints from that tree instead
+        # of dropping them when the remote response contains only its base
+        # list.
+        checkpoints = list(result.get('checkpoints') or [])
+        seen = {row.get('path') for row in checkpoints if isinstance(row, dict)}
+        root = getattr(self.training, 'root', None)
+        artifact_root = root / 'Output/B1k2026/v0/v00' if root is not None else None
+        if artifact_root is not None and artifact_root.is_dir():
+            for marker in artifact_root.glob('train*/continuations/append*/step*/checkpoint/b1k2026_training.json'):
+                try:
+                    item = json.loads(marker.read_text())
+                    checkpoint = str(marker.parent)
+                    phase_job = marker.parents[2] / 'job.json'
+                    plan = json.loads(phase_job.read_text()) if phase_job.is_file() else {}
+                    if (item.get('complete') is not True or checkpoint in seen
+                            or not Path(checkpoint).is_dir()
+                            or item.get('run_id') != plan.get('run_id')):
+                        continue
+                    checkpoints.append(dict(path=checkpoint, model_role='self_trained',
+                        checkpoint_sha256=item.get('checkpoint_sha256'), tasks=item.get('tasks'),
+                        language_mode=item.get('language_mode'), run_id=item.get('run_id'),
+                        optimizer_step=item.get('optimizer_step'),
+                        label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item.get('optimizer_step')}"))
+                    seen.add(checkpoint)
+                except (OSError, ValueError, TypeError, KeyError):
+                    continue
+        result['checkpoints'] = checkpoints
+        return result
 
     def snapshot(self):
         return self._call('snapshot')
@@ -68,6 +99,20 @@ except Exception as error:
         if host != self.bind_host:
             return None
         value = self._call('resolve', {'port': int(port)})
+        # The remote process record predates training-scope propagation.  Resolve
+        # the exact published scope from the canonical checkpoint locally so
+        # stage evaluation can enforce the authenticated binding without
+        # trusting request labels or changing the running service.
+        checkpoint = value.get('checkpoint')
+        checkpoint = checkpoint.get('path') if isinstance(checkpoint, dict) else checkpoint
+        scope = value.get('training_scope')
+        if value.get('method') == 'self_trained' and checkpoint and not (isinstance(scope, dict) and scope.get('kind') in ('full', 'stage')):
+            try:
+                from benchmarks.b1k2026.training_scope import checkpoint_scope
+                value['training_scope'] = checkpoint_scope(
+                    checkpoint, value.get('training_identity') or {})
+            except (OSError, ValueError, KeyError, TypeError):
+                value['training_scope'] = {'kind': 'unknown', 'label': '阶段待核实'}
         value['external_verifier'] = dict(ssh_host=self.host, source=self.training.live,
             project=self.training.device['b1k2026']['project'])
         return value

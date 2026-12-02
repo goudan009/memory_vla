@@ -1,0 +1,1 @@
+{"state": "running", "step": 98, "worker_alive": true, "checkpoints": [[50, "e02fc773f013fde2463fa40d7742a6d98156ba9f9616af572b478cb8aee88689"]], "last_step": 98, "sampling": {"effective_anchors": 580495, "consumed_decisions": 6272, "sampling_equivalent_epoch": 0.010804571960137468}}

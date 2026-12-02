@@ -1,0 +1,1 @@
+{"job_id": "b1k2026__v0__v00__train009__preflight001", "run_id": "b1k2026__v0__v00__train009__preflight001", "pid": 4158753, "state": "starting", "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/preflight001", "notes": "V0.0 / N1.7：Train009 Task40 全量随机采样双A100 20000步工程预检，不计正式次数", "resume_step": 50, "steps": 20000}

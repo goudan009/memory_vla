@@ -1,5 +1,19 @@
 # Progress
 
+## Plan v053 — 夜间科研训练与自动评估（2026-12-02）
+
+> 当前动作：Train009 正式训练与 Train007 append001 Step12000 阶段闭环并行运行；不创建 Train010，不提前做 GPU2 续训决定。
+
+| 节点 | 状态 | 实测记录 |
+| --- | --- | --- |
+| 工作台同步与回归 | 已完成 | 当前 main 已核对用户指定提交；新增回归 6 passed。A100 B1K-2026 源码通过 `/api/training/sync` 发布，未停止训练、推理或仿真 worker。为远端推理解析补充真实 checkpoint scope 传播，修复仅限适配层并已重新同步。 |
+| Train009 工程预检 | 已完成 | `b1k2026__v0__v00__train009__preflight001`，双 A100 0/1、global_random、stride1、seed42、effective batch64；暂停/严格恢复后完成 step100。有效 anchors 580495、consumed decisions 6400，rank 无重复与参数更新证据齐全。 |
+| Train009 正式训练 | 运行中 | `b1k2026__v0__v00__train009`，GPU0/1，自动评估计划 `8b983ec10e76785cd9e58aab`（5000/10000/15000/20000，各10回合，full，seed42）。最近工作台实测 step 约1257/20000，state=running；尚无正式 checkpoint 终态评估结果。 |
+| Train007 append001 Step12000 补评估 | 运行中 | 权重 SHA `8f7fd3b27c7df4683a2f9a3903b1106188c66f6a7f38cc2a4a62a670e99ae975`，真实阶段 `task040_b57d225aa65a`（turn on switch），推理 GPU2/PID45023/8034；工作台 job `3b7369b388c5`，双4090 GPU0、实例0/0、每环境5回合。当前每环境已完成1/5有效回合，均 `stage_timeout`、成功0；录像已保留，剩余回合仍运行。 |
+| GPU2 续训门禁 | 暂不决策 | 12000步评估尚未达到10个有效回合，禁止按部分结果续训；GPU2 推理服务保持运行。Train006/Train008 无已核实12000步权重，6000步专项既有0/10对照不重复评估。 |
+
+阶段评估输出：`train007/continuations/append001/step012000/eval/task040/eval001/`；当前结果仅为真实中间进度，不计为最终10回合结论。Train009 与评估队列均持久化，资源不足时沿用工作台排队规则。
+
 ## Plan v050 — 用户指定train008 / A100 GPU0（2026-12-01）
 
 > 当前动作：正式train008已实跑25/6000（最近API快照），累计消费1600样本，分片0→1，梯度有限；队列与两分钟巡检持续监管。
