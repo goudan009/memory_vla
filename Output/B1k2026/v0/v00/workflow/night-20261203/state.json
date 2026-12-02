@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T06:03:47.409388+08:00",
+  "observed_at": "2026-12-03T06:09:20.202072+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0603.json",
+    "evidence": "reports/training/night-20261203/patrol-0609.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,7 +29,7 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-02T22:08:47.409+00:00",
+    "next_check_at": "2026-12-02T22:14:20.202+00:00",
     "inference_state": [
       {
         "state": "stopped",
@@ -231,7 +231,8 @@
         1
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
-      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a"
+      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+      "stage_summary": null
     },
     {
       "id": "909d51312231",
@@ -241,7 +242,8 @@
         0
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step025000/eval/task040/eval001",
-      "checkpoint_sha256": "c0eceb625f76f2c7d6da2da7ba315120b251eb54ac6f87bea8a1bf1ca3e9a022"
+      "checkpoint_sha256": "c0eceb625f76f2c7d6da2da7ba315120b251eb54ac6f87bea8a1bf1ca3e9a022",
+      "stage_summary": null
     }
   ],
   "training": [
@@ -278,7 +280,7 @@
       "id": "b1k2026__v0__v00__train008",
       "run": "b1k2026__v0__v00__train008",
       "state": "running",
-      "step": 10193,
+      "step": 10293,
       "max_steps": 12000,
       "pid": 2887761,
       "worker_alive": true,
