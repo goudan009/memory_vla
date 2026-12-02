@@ -1126,6 +1126,55 @@
     @media(max-width:1050px){#page-results{grid-template-columns:245px minmax(0,1fr)}}
     @media(max-width:780px){#page-results{grid-template-columns:minmax(0,1fr)}#page-results>.run-browser{position:static;border-right:0;border-bottom:1px solid var(--line)}#page-results #runs{max-height:275px}#page-results .detail-heading{flex-wrap:wrap}}
 
+    /* Results details: compact facts, readable diagnostic console, no nested card stack. */
+    #page-results #pane-info{display:grid;gap:0;margin:0 16px 16px;border:0;padding:0;min-width:0}
+    #page-results #pane-info>details{border:0;border-top:1px solid var(--wb-hover);margin:0;padding:0}
+    #page-results #pane-info>details>summary,#page-results .result-analysis-group>summary{display:flex;align-items:center;gap:7px;list-style:none;padding:11px 0;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;min-width:0}
+    #page-results #pane-info>details>summary::-webkit-details-marker,#page-results .result-analysis-group>summary::-webkit-details-marker{display:none}
+    #page-results #pane-info>details>summary::before,#page-results .result-analysis-group>summary::before{content:'›';font-size:16px;font-weight:400;color:var(--muted);line-height:1}
+    #page-results #pane-info>details[open]>summary::before,#page-results .result-analysis-group[open]>summary::before{transform:rotate(90deg)}
+    #page-results #pane-info>details>summary small{margin-left:auto;font-weight:400;font-size:11px;color:var(--muted)}
+    #page-results #configuration-details{padding:0 0 12px}
+    #page-results .result-config-section{margin:0 0 14px;min-width:0}
+    #page-results .result-config-section h3{font-size:11px;font-weight:600;color:var(--muted);margin:0 0 5px}
+    #page-results .result-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;margin:0}
+    #page-results .result-config-row{display:grid;grid-template-columns:minmax(76px,38%) minmax(0,1fr);align-items:baseline;gap:8px;border-bottom:1px solid var(--wb-hover);padding:6px 0;min-width:0;font-size:12px}
+    #page-results .result-config-row dt{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+    #page-results .result-config-row dd{margin:0;color:var(--ink);overflow-wrap:anywhere;min-width:0}
+    #page-results .result-config-row.long{grid-column:1/-1;grid-template-columns:minmax(76px,18%) minmax(0,1fr)}
+    #page-results .result-config-row.long dd{font-size:11px;color:var(--wb-secondary);user-select:text}
+    #page-results .result-config-technical{border:0;border-top:1px solid var(--wb-hover);padding:7px 0}
+    #page-results .result-config-technical>summary{color:var(--muted);cursor:pointer;font-size:11px;padding:3px 0}
+    #page-results .result-config-technical[open]>summary{margin-bottom:8px}
+    #page-results .result-config-help{font-size:11px;color:var(--muted);line-height:1.6;margin:8px 0 0}
+    #page-results .result-analysis-group{margin-top:8px;padding-top:0}
+    #page-results .result-analysis-group .facts{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+    #page-results .result-analysis-group .fact{background:var(--wb-subtle);border-radius:5px;padding:8px 10px;min-width:0}
+    #page-results .result-analysis-group .fact strong{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+    #page-results .result-analysis-group .fact small{display:block;font-size:10px;color:var(--muted)}
+    #page-results .result-analysis-group .block-title{margin:10px 0 7px;font-size:12px;flex-wrap:wrap}
+    #page-results .result-analysis-group .block-title small{font-size:10px}
+    #page-results .result-analysis-group .table-small :is(td,th){padding:6px 8px;font-size:11px}
+    #page-results .result-log-console{border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:0 0 10px;background:var(--wb-surface);min-width:0}
+    #page-results .result-log-sources{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;background:var(--wb-subtle);border-bottom:1px solid var(--wb-hover)}
+    #page-results .result-log-sources button,#page-results .result-log-tools button,#page-results .result-log-tools a{border:0;background:transparent;color:var(--wb-secondary);border-radius:4px;padding:4px 8px;min-height:26px;font-size:11px;line-height:1.5;box-shadow:none;text-decoration:none;cursor:pointer}
+    #page-results .result-log-sources button[aria-pressed=true],#page-results .result-log-tools button[aria-pressed=true]{background:var(--wb-selected);color:var(--wb-accent);font-weight:600}
+    #page-results .result-log-tools :is(button,a):hover,#page-results .result-log-sources button:hover{background:var(--wb-hover)}
+    #page-results .result-log-tools{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:7px 9px;border-bottom:1px solid var(--wb-hover)}
+    #page-results .result-log-tools input{flex:1 1 105px;min-width:80px;max-width:220px;height:27px;padding:3px 7px;border:1px solid var(--line);background:var(--wb-subtle);border-radius:4px;font-size:11px;color:var(--ink)}
+    #page-results .result-log-tools .result-log-spacer{flex:1}
+    #page-results .result-log-view{max-height:360px;min-height:100px;overflow:auto;padding:7px 0;background:var(--wb-surface);font:11px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4}
+    #page-results .result-log-line{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;gap:9px;padding:1px 10px 1px 0}
+    #page-results .result-log-line:hover{background:var(--wb-subtle)}
+    #page-results .result-log-line .ln{text-align:right;user-select:none;color:var(--muted);opacity:.7}
+    #page-results .result-log-line code{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+    #page-results .result-log-line[data-level=error]{background:var(--wb-danger-soft)}
+    #page-results .result-log-line[data-level=error] code{color:var(--wb-danger)}
+    #page-results .result-log-line[data-level=warning] code{color:var(--wb-warning)}
+    #page-results .result-log-footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px;background:var(--wb-subtle);font-size:10px;color:var(--muted)}
+    #page-results .result-log-empty{padding:12px;color:var(--muted);font-size:12px}
+    #page-results .result-log-read-error{padding:8px 10px;color:var(--wb-danger);font-size:11px;overflow-wrap:anywhere}
+    @media(max-width:1000px){#page-results .result-config-grid{grid-template-columns:minmax(0,1fr)}#page-results .result-config-row.long{grid-template-columns:minmax(76px,38%) minmax(0,1fr)}}
     /* Launch management: direct service controls, visible blockers, consistent compact navigation. */
     #page-launch .launch-sidebar>.section-head{padding:14px 14px 0}
     #page-launch .launch-nav{padding:10px 12px 8px}
@@ -1522,11 +1571,11 @@
         </details>
         </div>
         </div>
-        <details class="result-info" id="pane-info"><summary>评估配置、权重备注与日志</summary>
-        <details id="result-note-panel"><summary>Checkpoint 备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details>
-        <details class="foldout"><summary>配置与指标说明</summary><div class="details" id="configuration-details"></div></details>
-        <details class="foldout"><summary>运行日志</summary><div id="log">选择一次运行查看日志</div></details>
-        </details>
+        <div class="result-info" id="pane-info">
+        <details id="result-config-panel"><summary>评估配置</summary><div class="details" id="configuration-details"></div></details>
+        <details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details>
+        <details id="result-log-panel"><summary>运行日志</summary><div id="log"></div></details>
+        </div>
       </section>
     </div>
     <section id="page-registry" role="tabpanel" aria-labelledby="page-tab-registry" hidden></section>
@@ -2684,15 +2733,52 @@
       if(activePage==='results'&&selected?._raw?.id===j.id)renderResultLogs(selected);
     }
   }
+  const resultLogState={run:null,source:null,level:'all',query:'',rows:[],signature:null};
+  function resultLogLevel(line){
+    if(/\b(?:ERROR|CRITICAL|FATAL|Traceback|\w*Exception|\w*Error)\b|异常退出|读取失败/i.test(line))return 'error';
+    if(/\bWARN(?:ING)?\b|警告/i.test(line))return 'warning';
+    return 'normal';
+  }
+  function resultLogLines(text){
+    // Strip ANSI terminal styling, not log content; original text stays available for copying.
+    return String(text??'').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,'').replace(/\r\n/g,'\n').split('\n').slice(-200).map((line,i)=>({line,index:i+1,level:resultLogLevel(line)}));
+  }
+  function renderResultLogContent(){
+    const root=$('log'),state=resultLogState,view=root.querySelector('.result-log-view');
+    if(!view)return;
+    const row=state.rows.find(x=>x.key===state.source),lines=row?.text?resultLogLines(row.text):[];
+    const query=state.query.trim().toLowerCase();
+    const filtered=lines.filter(x=>(state.level==='all'||state.level===x.level)&&(!query||x.line.toLowerCase().includes(query)));
+    const atBottom=view.scrollHeight-view.clientHeight-view.scrollTop<24,top=view.scrollTop;
+    const html=filtered.length?filtered.map(x=>'<div class="result-log-line" data-level="'+x.level+'"><span class="ln" aria-hidden="true">'+x.index+'</span><code>'+esc(x.line||' ')+'</code></div>').join(''):'<div class="result-log-empty">'+(lines.length?'没有匹配的日志':row?.error?'日志读取失败':'暂无日志输出')+'</div>';
+    if(view.innerHTML!==html){view.innerHTML=html;view.scrollTop=atBottom?view.scrollHeight:top;}
+    root.querySelector('[data-log-count]').textContent=filtered.length+'/'+lines.length+' 行 · 最近 200 行以内';
+    root.querySelector('[data-log-errors]').textContent='异常 '+lines.filter(x=>x.level==='error').length+' · 警告 '+lines.filter(x=>x.level==='warning').length;
+    root.querySelector('[data-log-read-error]').hidden=!row?.error;
+    root.querySelector('[data-log-read-error]').textContent=row?.error||'';
+    root.querySelector('[data-log-copy]').disabled=!row?.text;
+    const full=root.querySelector('[data-log-full]');full.hidden=!row?.url;if(row?.url)full.href=row.url;else full.removeAttribute('href');
+    root.querySelectorAll('[data-log-level]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.logLevel===state.level)));
+    root.querySelectorAll('[data-log-source]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.logSource===state.source)));
+  }
   function renderResultLogs(r){
-    const log=$('log'),same=log.dataset.run===r._folder;
-    const scrolls=new Map(same?[...log.querySelectorAll('[data-launch-log]')].map(d=>[d.dataset.launchLog,{top:d.scrollTop,end:d.scrollHeight-d.clientHeight-d.scrollTop<24}]):[]);
+    if(!r)return;
+    const root=$('log'),state=resultLogState,same=state.run===r._folder;
     const runtime=evaluationRuntime.get(runtimeKey(r._raw||r));
     const rows=runtime?.rows?.length?runtime.rows.filter(x=>!x.parent||x.text?.trim()||x.error||runtime.rows.length===1):Object.entries(r._logs||{}).map(([label,text])=>({label,text}));
-    const html=rows.map(x=>evaluationLogBlock(x.label,x.text,x.url,x.error)).join('')||'<p class="subtle">等待进程输出日志…</p>';
-    if(log.innerHTML!==html)log.innerHTML=html;
-    log.dataset.run=r._folder;
-    log.querySelectorAll('[data-launch-log]').forEach(d=>{const old=scrolls.get(d.dataset.launchLog);d.scrollTop=old&&!old.end?old.top:d.scrollHeight;});
+    state.rows=rows.map((x,i)=>({...x,key:JSON.stringify([x.label,x.url||'',i])}));
+    if(!same){state.run=r._folder;state.source=null;state.query='';state.level='all';state.signature=null;}
+    if(!state.rows.some(x=>x.key===state.source))state.source=state.rows[0]?.key??null;
+    const signature=JSON.stringify([state.run,state.rows.map(x=>[x.key,x.label])]);
+    if(state.signature!==signature||!root.querySelector('.result-log-console')){
+      root.innerHTML='<div class="result-log-console"><div class="result-log-sources" role="group" aria-label="日志来源">'+state.rows.map(x=>'<button type="button" data-log-source="'+esc(x.key)+'">'+esc(x.label)+'</button>').join('')+'</div><div class="result-log-tools"><button type="button" data-log-level="all">全部</button><button type="button" data-log-level="error">异常</button><button type="button" data-log-level="warning">警告</button><input type="search" aria-label="搜索日志" placeholder="搜索当前日志…" data-log-search><span class="result-log-spacer"></span><button type="button" data-log-copy>复制原文</button><a data-log-full target="_blank" rel="noopener">完整日志 ↗</a></div><div class="result-log-read-error" data-log-read-error hidden></div><div class="result-log-view" tabindex="0" aria-label="日志内容"></div><div class="result-log-footer"><span data-log-count></span><span data-log-errors></span><span data-log-message role="status"></span></div></div>';
+      const search=root.querySelector('[data-log-search]');search.value=state.query;search.oninput=()=>{state.query=search.value;renderResultLogContent();};
+      root.querySelectorAll('[data-log-source]').forEach(b=>b.onclick=()=>{state.source=b.dataset.logSource;root.querySelector('[data-log-message]').textContent='';renderResultLogContent();root.querySelector('.result-log-view').scrollTop=0;});
+      root.querySelectorAll('[data-log-level]').forEach(b=>b.onclick=()=>{state.level=b.dataset.logLevel;renderResultLogContent();});
+      root.querySelector('[data-log-copy]').onclick=async()=>{const row=state.rows.find(x=>x.key===state.source),message=root.querySelector('[data-log-message]');if(!row?.text)return;try{await navigator.clipboard.writeText(String(row.text));message.textContent='已复制当前来源原文';}catch{message.textContent='复制不可用，请选中日志文本复制';}};
+      state.signature=signature;
+    }
+    renderResultLogContent();
   }
   function launchStartupFlow(pipe,j){
     const failed=pipe&&['failed','interrupted'].includes(pipe.state),progress=j?launchRecordProgress(j):null;
@@ -3832,13 +3918,13 @@
   $('episode-note-clear').onclick=()=>void saveEpisodeNote(true);
   function renderDetailTabs() {
     const run=selected?._folder??null;
-    if(detailRun!==run){detailRun=run;detailTab='episodes';stopPreview();$('video-player').pause();$('pane-info').open=false;}
+    if(detailRun!==run){detailRun=run;detailTab='episodes';stopPreview();$('video-player').pause();$('pane-info').querySelectorAll(':scope>details').forEach(d=>d.open=false);}
     $('pane-episodes').hidden=false;
     $('pane-media').hidden=!selected||detailTab!=='media';
     $('pane-info').hidden=!selected;
   }
   function selectDetailTab(name) {
-    if(name==='info'){$('pane-info').open=true;return;}
+    if(name==='info'){$('result-config-panel').open=true;$('pane-info').scrollIntoView({block:'nearest'});return;}
     if(detailTab===name)return;
     detailTab=name;
     if(name!=='media'){stopPreview();$('video-player').pause();}
@@ -3977,7 +4063,6 @@
     if(!r._stage_summary&&r._metric_fields)$('details').insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="metrics"><summary>耗时、移动距离与回合指标</summary>'+renderEvaluationMetrics(r)+'</details>');
     for(const panel of $('details').querySelectorAll('details[data-metric-panel]'))panel.open=openMetrics.has(panel.dataset.metricPanel);
     renderResultConfiguration(r,facts);
-    if(r._task_progress)$("configuration-details").insertAdjacentHTML('beforeend',`<p class="subtle">${esc(r._task_progress.description)} 当前进度可随条件失效下降。${r._evaluation_protocol?.timeout_multiplier?'超时规则：人类演示均长 × '+esc(r._evaluation_protocol.timeout_multiplier)+'。':'超时规则见原生运行配置。'} 历史缺失进度无法从终态 Q 还原。</p>`);
     renderResultLogs(r);if(r._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(r._raw);
   }
 
@@ -3985,20 +4070,22 @@
   const resultShort=(value,limit=40)=>{const text=String(value??'').replace(/\s+/g,' ').trim();return text.length>limit?text.slice(0,limit-1)+'…':text;};
   function renderResultConfiguration(r,facts){
     const host=$('configuration-details'),same=host.dataset.run===r._folder;
-    const opened=new Set(same?[...host.querySelectorAll('[data-config-group][open]')].map(e=>e.dataset.configGroup):[]);host.dataset.run=r._folder;
     const names={'Policy Server':'推理连接','Checkpoint':'权重路径','权重 SHA256':'权重校验值','归档目录':'输出目录','RTC':'实时修正','运行备注':'评估用途'};
-    const groups=[['评估设置',[]],['设备与连接',[]],['身份与存储',[]],['补充说明',[]]];
-    const seen=new Set();
+    const groups=[['评估设置',[]],['设备与连接',[]],['模型与归档',[]],['指标说明',[]]];
+    const seen=new Set(),technical=[],duplicates=new Set(['结果','诊断结果','Q 记录覆盖']);
     for(let [key,value] of [...facts,...(r._facts||[]),['评估用途',resultPurpose(r)],['场景编号',[...new Set(mediaEpisodes(r).map(e=>e.instance_id).filter(v=>v!=null))].join('、')]]){
-      key=names[key]||key;if(seen.has(key))continue;seen.add(key);
-      if(value==null||value==='')continue;
+      key=names[key]||key;if(seen.has(key)||duplicates.has(key))continue;
+      if(value==null||value==='')continue;seen.add(key);
       if(key==='指令模式')value=({task_description:'任务原文',official_default:'官方默认'})[value]||value;
       if(key==='协议'&&value==='legacy-unrecorded')value='历史记录，未登记';
       if(key==='版本 / 分组')value=String(value).replace(/legacy/g,'历史').replace(/baseline/g,'基线');
       const index=/GPU|设备|连接|环境/.test(key)?1:/标识|路径|目录|哈希|校验|所属训练|实际方法|模型关联/.test(key)?2:/说明|用途|指令/.test(key)?3:0;
-      groups[index][1].push([key,value]);
+      if(/哈希|校验|标识|输出目录|权重路径|源码路径/.test(key))technical.push([key,value]);else groups[index][1].push([key,value]);
     }
-    host.innerHTML=groups.map(([title,rows])=>'<details class="result-config-group" data-config-group="'+title+'"'+(opened.has(title)?' open':'')+'><summary>'+title+'<small>'+rows.length+' 项</small></summary><div class="facts">'+rows.map(([k,v])=>'<div class="fact"><label>'+esc(k)+'</label><strong>'+esc(safe(v))+'</strong></div>').join('')+'</div></details>').join('')+'<p class="subtle">终态评分（Q）与累计任务进度分别统计，缺失指标不按零计算。</p>';
+    const section=(title,rows)=>rows.length?'<section class="result-config-section"><h3>'+esc(title)+'</h3><dl class="result-config-grid">'+rows.map(([k,v])=>'<div class="result-config-row'+(String(v).length>75||/路径|目录|哈希|校验|标识|用途|说明/.test(k)?' long':'')+'"><dt>'+esc(k)+'</dt><dd title="'+esc(safe(v))+'">'+esc(safe(v))+'</dd></div>').join('')+'</dl></section>':'';
+    const explanation=r._task_progress?'<p class="result-config-help">'+esc(r._task_progress.description||'')+' 当前进度可随条件失效下降。'+(r._evaluation_protocol?.timeout_multiplier?'超时规则：人类演示均长 × '+esc(r._evaluation_protocol.timeout_multiplier)+'。':'超时规则见原生运行配置。')+' 历史缺失进度无法从终态 Q 还原。</p>':'';
+    const html=groups.map(([title,rows])=>section(title,rows)).join('')+(technical.length?'<details class="result-config-technical"><summary>技术信息 · '+technical.length+' 项</summary>'+section('身份校验与文件路径',technical)+'</details>':'')+'<p class="result-config-help">终态 Q 与累计任务进度分别统计，缺失指标不按零计算。</p>'+explanation;
+    if(!same||host._html!==html){const opened=same&&host.querySelector('.result-config-technical')?.open;host.innerHTML=html;host.dataset.run=r._folder;host._html=html;if(opened&&host.querySelector('.result-config-technical'))host.querySelector('.result-config-technical').open=true;}
   }
   const resultIdentity=r=>r?.policy_identity||r?.configuration?.policy_identity||{};
   const resultRaw=r=>r?._raw||r||{};
