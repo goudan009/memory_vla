@@ -80,6 +80,7 @@ def main():
             browser.wait("return !!inferenceOptions&&!inferenceLoading")
             assert browser.js("return !$('model-config').hidden&&$('eval-config').hidden"), 'inference and evaluation must have separate views'
             assert not writes, 'page loading must not sync or submit'
+            assert browser.js("return $('inference-port').required&&!$('inference-port').closest('#inference-advanced')&&!$('inference-inline-status').hidden"), 'port must be visible and required'
 
             def reset(benchmark='b1k2026', device='a100'):
                 writes.clear(); state.update(synced=False,fail=None,gate=None,jobs=[]); entered.clear()
@@ -92,7 +93,8 @@ def main():
                   $('inference-native-task').innerHTML='<option value="make_microwave_popcorn">Task40</option>';
                   $('inference-port').value='8033';
                   window.fixtureDone=false;
-                  $('inference-status-dialog').close();
+                  if($('inference-status-dialog').open)$('inference-status-dialog').close();
+                  selectLaunchView('inference');
                 """ % (json.dumps(benchmark), json.dumps(device)))
 
             def submit(start):
@@ -102,23 +104,24 @@ def main():
                 browser.wait('return window.fixtureDone===true')
 
             reset(); submit(True); finished()
-            assert [p for p,_ in writes] == ['/api/training/sync','/api/inference/preview','/api/inference/start'], writes
-            assert writes[0][1] == dict(device='a100',benchmark='b1k2026',once=True)
-            assert writes[1][1] == writes[2][1], 'preview and start must use identical config'
+            assert [p for p,_ in writes] == ['/api/training/sync','/api/inference/start'], writes
+            assert writes[0][1] == dict(device='a100',benchmark='b1k2026',once=True,if_changed=True)
+            assert writes[1][1]['port']==8033
             assert browser.js("return $('inference-message').classList.contains('good')")
-            assert browser.js("return $('inference-status-dialog').open&&$('inference-status-state').textContent.includes('加载')&&$('inference-status-log').textContent.includes('loading checkpoint')")
+            assert browser.js("return launchView==='inference'&&!$('inference-status-dialog').open&&$('inference-inline-status-host').contains($('inference-shared-status'))&&$('inference-status-state').textContent.includes('加载')&&$('inference-status-log').textContent.includes('loading checkpoint')")
             state['jobs'][0].update(state='ready',log_tail='fixture: ready')
             browser.js("void refreshAllInference().then(()=>window.fixtureRefreshed=true)")
             browser.wait('return !!window.fixtureRefreshed')
-            assert browser.js("return $('inference-status-state').textContent.includes('就绪')&&$('inference-message').textContent.includes('就绪')")
-            browser.js("$('inference-status-dialog').close();$('launch-new-tab').click();")
-            assert browser.js("return $('model-config').hidden&&!$('eval-config').hidden&&!$('inference-status-bar').hidden")
+            browser.wait("return $('inference-status-state').textContent.includes('就绪')&&!$('inference-status-next').hidden")
+            assert browser.js("return launchView==='inference'&&!$('inference-status-dialog').open")
+            browser.js("$('inference-status-next').click();")
+            assert browser.js("return launchView==='new'&&!$('eval-config').hidden&&!$('inference-status-bar').hidden")
             browser.js("$('inference-status-open').click();")
             assert browser.js("return $('inference-status-dialog').open&&$('inference-status-log').textContent.includes('fixture: ready')")
             state['jobs'][0].update(state='failed',log_tail='fixture: CUDA out of memory')
             browser.js("window.fixtureRefreshed=false;void refreshAllInference().then(()=>window.fixtureRefreshed=true)")
             browser.wait('return !!window.fixtureRefreshed')
-            assert browser.js("return $('inference-status-state').textContent.includes('失败')&&$('inference-status-log').textContent.includes('out of memory')&&$('all-inference-jobs').textContent.includes('异常退出')")
+            browser.wait("return $('inference-status-state').textContent.includes('失败')&&$('inference-status-log').textContent.includes('out of memory')&&$('inference-status-diagnostics').open")
             print('PASS: stale source synchronized before preview/start', flush=True)
 
             reset(); submit(False); finished()
@@ -126,12 +129,12 @@ def main():
             assert browser.js("return $('inference-message').textContent.includes('尚未启动')")
 
             for failed, expected in (('/api/training/sync',['/api/training/sync']),
-                    ('/api/inference/preview',['/api/training/sync','/api/inference/preview'])):
+                    ('/api/inference/start',['/api/training/sync','/api/inference/start'])):
                 reset(); state['fail']=failed; submit(True); finished()
                 assert [p for p,_ in writes] == expected
                 assert browser.js("return $('inference-message').classList.contains('error')")
                 if failed.endswith('sync'):
-                    assert browser.js("return $('inference-message').textContent.includes('同步失败')")
+                    assert browser.js("return $('inference-status-detail').textContent.includes('同步失败')")
 
             for edit in ("$('inference-port').value='8034';$('inference-port').dispatchEvent(new Event('input',{bubbles:true}));",
                          "$('inference-port').dispatchEvent(new Event('change',{bubbles:true}));",
@@ -140,7 +143,7 @@ def main():
                          "$('benchmark-choice').value='b1k';$('benchmark-choice').dispatchEvent(new Event('change'));$('benchmark-choice').value='b1k2026';$('benchmark-choice').dispatchEvent(new Event('change')); "):
                 reset(); gate=threading.Event(); state['gate']=gate; submit(True)
                 assert entered.wait(5)
-                assert browser.js("return $('inference-status-dialog').open&&$('inference-status-state').textContent.includes('同步')")
+                assert browser.js("return launchView==='inference'&&!$('inference-status-dialog').open&&$('inference-status-state').textContent.includes('同步')")
                 browser.js(edit); gate.set(); finished()
                 assert [p for p,_ in writes] == ['/api/training/sync'], writes
             print('PASS: failures and edited config/device/benchmark cannot start', flush=True)
@@ -148,7 +151,7 @@ def main():
             reset(); gate=threading.Event(); state['gate']=gate; submit(True)
             assert entered.wait(5)
             browser.js('void submitInference(true);'); gate.set(); finished()
-            assert [p for p,_ in writes] == ['/api/training/sync','/api/inference/preview','/api/inference/start']
+            assert [p for p,_ in writes] == ['/api/training/sync','/api/inference/start']
 
             for benchmark,device in (('b1k2026','local'),('b1k','a100')):
                 reset(benchmark,device); submit(False); finished()
@@ -159,7 +162,11 @@ def main():
             browser.js("$('inference-checkpoint').value='';void submitInference(true).finally(()=>window.fixtureDone=true);")
             finished()
             assert not writes, ('invalid form must not deploy or submit', writes)
-            print('PASS: duplicate lock, local/legacy isolation and validation; no real writes or GPU jobs', flush=True)
+            reset()
+            browser.js("$('inference-port').value='';void submitInference(true).finally(()=>window.fixtureDone=true);")
+            finished()
+            assert not writes, 'missing port must prevent all writes'
+            print('PASS: duplicate lock, local/legacy isolation, required port and inline startup; no real writes or GPU jobs', flush=True)
         finally:
             if state['gate'] is not None: state['gate'].set()
             firefox.terminate(); firefox.wait(timeout=15)
