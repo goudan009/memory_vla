@@ -1,14 +1,14 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
-  "observed_at": "2026-12-03T04:46:14.603992+08:00",
+  "observed_at": "2026-12-03T04:53:49.138010+08:00",
   "node_id": "train008-continue",
   "state": "running",
-  "summary": "抓袋续训作业8816/12000、末条指标8817，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+  "summary": "抓袋续训8948/12000，PID2887761存活，实际学习率1e-5且Batch64，9k/12k尚未发布。",
   "evidence": [
     "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-    "8765 training/detail：PID2887761 worker_alive=true；lr_used=0.00001；6001–6050共50条均1e-5",
+    "8765 training/detail：worker_alive=true；lr_used=0.00001；6001–6050共50条均1e-5",
     "checkpoint_index optimizer_step6000 complete=true SHA7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
-    "reports/training/night-20261203/patrol-0446.json"
+    "reports/training/night-20261203/patrol-0453.json"
   ],
   "job_ids": [
     "b1k2026__v0__v00__train008"
