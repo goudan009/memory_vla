@@ -6,13 +6,13 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T02:47:16+08:00",
+  "observed_at": "2026-12-03T02:51:58+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0247.md",
+    "evidence": "reports/training/night-20261203/patrol-0251.md",
     "new_gpu_actions": 0,
     "eval20_switch": {
       "state": "waiting",
-      "retry_at": "2026-12-03T02:51:00+08:00",
+      "retry_at": "2026-12-03T02:55:00+08:00",
       "reason": "8033全部4会话配额仍被现有双评估预留"
     },
     "train008_first50": {
@@ -49,36 +49,36 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 8,
+            "planned": 9,
             "invalid": 0,
-            "valid": 8,
-            "success": 2,
-            "success_rate": 0.25
+            "valid": 9,
+            "success": 3,
+            "success_rate": 0.3333333333333333
           }
         ],
         "stages": [
           {
             "execution": "independent",
             "stage_id": "task040_ffd654eaff30",
-            "valid": 8,
+            "valid": 9,
             "invalid": 0,
-            "success": 2,
+            "success": 3,
             "failed": 6,
             "not_reached": 0,
-            "attempted": 8,
-            "planned_success_rate": 0.25,
-            "attempted_success_rate": 0.25
+            "attempted": 9,
+            "planned_success_rate": 0.3333333333333333,
+            "attempted_success_rate": 0.3333333333333333
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 8,
-        "remaining_units": 2,
+        "recorded_units": 9,
+        "remaining_units": 1,
         "invalid_attempts": 0
       },
       "native_valid": 0,
       "native_success": 0,
-      "videos": 8,
+      "videos": 9,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
@@ -87,7 +87,8 @@
         "env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
-        "env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4"
+        "env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4",
+        "env02/videos/env02-ep8180-f2640-f2880-r005-a01.mp4"
       ]
     },
     {
@@ -105,9 +106,9 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 6,
+            "planned": 8,
             "invalid": 0,
-            "valid": 6,
+            "valid": 8,
             "success": 0,
             "success_rate": 0
           }
@@ -116,32 +117,34 @@
           {
             "execution": "independent",
             "stage_id": "task040_8f4e844fcf43",
-            "valid": 6,
+            "valid": 8,
             "invalid": 0,
             "success": 0,
-            "failed": 6,
+            "failed": 8,
             "not_reached": 0,
-            "attempted": 6,
+            "attempted": 8,
             "planned_success_rate": 0,
             "attempted_success_rate": 0
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 6,
-        "remaining_units": 4,
+        "recorded_units": 8,
+        "remaining_units": 2,
         "invalid_attempts": 0
       },
       "native_valid": 0,
       "native_success": 0,
-      "videos": 6,
+      "videos": 8,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f780-f1209-r001-a01.mp4",
         "env01/videos/env01-ep8180-f780-f1209-r002-a01.mp4",
         "env01/videos/env01-ep8180-f780-f1209-r003-a01.mp4",
+        "env01/videos/env01-ep8180-f780-f1209-r004-a01.mp4",
         "env02/videos/env02-ep8180-f780-f1209-r001-a01.mp4",
         "env02/videos/env02-ep8180-f780-f1209-r002-a01.mp4",
-        "env02/videos/env02-ep8180-f780-f1209-r003-a01.mp4"
+        "env02/videos/env02-ep8180-f780-f1209-r003-a01.mp4",
+        "env02/videos/env02-ep8180-f780-f1209-r004-a01.mp4"
       ]
     },
     {
@@ -232,9 +235,9 @@
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
         "pid": 2887761,
-        "step": 6703,
-        "max_steps": 12000,
         "worker_alive": true,
+        "step": 6784,
+        "max_steps": 12000,
         "gpus": [
           0
         ],
@@ -298,13 +301,12 @@
       },
       "last_metrics": [
         {
-          "step": 6703,
+          "step": 6784,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "global_gradient_norm": 0.3219583332538605,
-          "samples_per_second": 25.37374598979513,
-          "step_seconds": 2.522292137145996,
-          "loss": null
+          "global_gradient_norm": 0.2463655173778534,
+          "samples_per_second": 24.566764222154152,
+          "step_seconds": 2.6051456928253174
         }
       ],
       "first50_count": 50,
@@ -327,8 +329,7 @@
         "optimizer_step": 6000,
         "complete": true,
         "checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
-      },
-      "new_metric_count": 703
+      }
     },
     {
       "run": "006",

@@ -531,6 +531,12 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 阻塞处置：保持用户批准的全部科学配方、完整断点保存及严格恢复状态，不删除其他作业权重、不改存储根目录、不启动无法容纳保存预算的训练。需先提供足够容量或明确指定可清理且无依赖的其他产物，再按资源管理受保护流程处理；容量解决后重新读最新计划、同步与核验源码/资源、同配方preview/start。预览回执摘要见workflow/open-door-preview-evidence.json。没有安装新的监控器或排入GPU队列；既有抓袋与其他作业继续运行。
 
+### v058 02:51(+08:00)生产巡检
+
+02:51(+08:00)有限巡检：008实跑6784/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条lr_used均1e-5；9k/12k未发布。原20k开门ce825e6e0099成功0/有效8（八次stage_timeout），关门7e25517e0311成功3/有效9（六次stage_timeout），均无效0、分别余2/1且仍running，未人工视频复核。8033四会话配额仍由两个双环境作业预留，开机waiting，retry_at=2026-12-03T02:55:00+08:00。本轮GPU提交/工程修复0；006 paused12000、009错误append paused33766、007 complete12000且worker均退出。既有blocked保持；008未完整12k不解锁评估。
+
+类别：科研；主题沿用阶段拆解与低LR续训既有方案。唯一执行者Codex /root，仅经8765核对全部running、jobs/services/inference/checkpoint。开门PID3709502、GPU0/eval004，关门PID3709688、GPU1/eval005；008 PID2887761、A100 GPU0/原train008。原20k SHA匹配2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；8033 ready，4会话仍预留。不重复提交、不解锁blocked；回执原子更新，night state/morning_report同步。真实逐回合录像及指标见reports/training/night-20261203/patrol-0251.json与.md；有限巡检后由既有timer继续。
+
 # Plan v055 — 统一追加训练目录迁移（2026-12-02）
 
 本轮为工程迁移，不新增 Train 编号、不启动 GPU。`workflow/plan-v055.json` 已登记主线：扫描 `continuations/append*`、受保护 preview/确认迁移、统一路径引用与 CPU/API 回归。只读核对显示 Train007 append001 已完成且训练 worker 已退出；Train009 的推理服务与评估仍在运行，但未引用 Train007 追加路径，因此 append001 可在 A100 远端再次通过迁移 preview 后处理。迁移代码保留旧 job/报告/哈希映射，目标冲突或活动进程会拒绝执行；尚未完成远端 preview/start 前不删除旧目录。
