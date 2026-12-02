@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const { trainingCurveViewport, smoothTrainingCurve } = require('../workbench/ui/training/dashboard.js');
+const points = [[0,.308],[1000,.025],[2000,.016],[3000,.0151],[4000,.015],[5000,.0149],[6000,.0148]];
+const recent=trainingCurveViewport(points,0,{kind:'recent',steps:1000},true);
+assert.equal(recent.start,5000);
+assert.deepEqual(recent.raw,points.slice(-2));
+assert.ok(recent.high-recent.low<.0002);
+const custom=trainingCurveViewport(points,.9,{kind:'custom',start:4000,end:6000},false);
+assert.deepEqual(custom.smooth,smoothTrainingCurve(points,.9).slice(-3));
+assert.equal(trainingCurveViewport(points,0,{kind:'custom',start:7000,end:8000},true).raw.length,0);
+const single=trainingCurveViewport([[100,.001]],.9,{kind:'all'},true);
+assert.ok(single.x1>single.x0&&single.high>single.low);
+assert.equal(trainingCurveViewport(points,0,{kind:'recent',steps:1000},true,'zero').low,0);
+assert.equal(trainingCurveViewport([],0,{kind:'all'},true),null);
+const next=[...points,[7000,.0147]];
+assert.equal(trainingCurveViewport(next,0,{kind:'recent',steps:1000},true).start,6000);
+assert.deepEqual(trainingCurveViewport(next,0,{kind:'custom',start:4000,end:6000},true).raw,points.slice(-3));
+console.log('PASS: training Loss viewport, EMA continuity, empty and single records, following/fixed ranges');

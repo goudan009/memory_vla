@@ -61,7 +61,30 @@ function smoothTrainingCurve(points, weight) {
     return [point[0], total / normalization, point[2]];
   });
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {recommendTraining, smoothTrainingCurve};
+// Zoom only changes the viewport; compute EMA on the entire series before cropping.
+function trainingCurveViewport(points, weight, range, showRaw, axis='local') {
+  const trend=smoothTrainingCurve(points,weight);
+  if(!points.length)return null;
+  const first=points[0][0],last=points[points.length-1][0];
+  let start=first,end=last;
+  if(range.kind==='recent')start=Math.max(first,last-range.steps);
+  else if(range.kind==='custom'){start=range.start;end=range.end;}
+  const indexes=[];
+  for(let i=0;i<points.length;i++)if(points[i][0]>=start&&points[i][0]<=end)indexes.push(i);
+  const raw=indexes.map(i=>points[i]),smooth=indexes.map(i=>trend[i]);
+  if(!indexes.length)return {start,end,raw,smooth,first,last};
+  const values=showRaw&&weight>0?[...raw,...smooth]:smooth;
+  let low=Infinity,high=-Infinity;
+  for(const p of values){low=Math.min(low,p[1]);high=Math.max(high,p[1]);}
+  const spread=high-low;
+  const padding=spread>0?Math.max(spread*.1,Number.EPSILON*Math.max(Math.abs(low),Math.abs(high),1)*8):Math.max(Math.abs(high)*.025,1e-10);
+  low=axis==='zero'?Math.min(0,low-padding):Math.max(0,low-padding);
+  high+=padding;
+  if(high<=low)high=low+padding;
+  const x0=start===end?Math.max(0,start-0.5):start,x1=start===end?end+0.5:end;
+  return {start,end,x0,x1,low,high,raw,smooth,first,last};
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = {recommendTraining, smoothTrainingCurve, trainingCurveViewport};
 (() => {
   if (typeof window === 'undefined') return;
   const pageHTML = window.__grootTrainingPageHTML;
@@ -1547,15 +1570,39 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     }
     return out;
   }
+  let curveViewportRange={kind:'all'},curveViewportScope=null,curveAxis='local',curveDrag=null;
+  function setCurveRange(range){
+    curveViewportRange=range;el('train-curve-range-error').textContent='';drawCurve();
+  }
+  function updateCurveRangeUI(first,last){
+    const r=curveViewportRange,from=el('train-curve-from'),to=el('train-curve-to'),custom=el('train-curve-custom');
+    const a=r.kind==='custom'?r.start:r.kind==='recent'?Math.max(first,last-r.steps):first,b=r.kind==='custom'?r.end:last;
+    for(const btn of el('train-curve-ranges').querySelectorAll('[data-curve-range]')){
+      const key=r.kind==='recent'?String(r.steps):r.kind;
+      btn.setAttribute('aria-pressed',String(btn.dataset.curveRange===key));
+    }
+    custom.hidden=r.kind!=='custom';
+    const signature=JSON.stringify([curveViewportScope,r.kind,a,b]);
+    if(custom._signature!==signature){
+      if(!custom.contains(document.activeElement)||r.kind!=='custom'){from.value=a??'';to.value=b??'';custom._signature=signature;}
+    }
+    el('train-curve-axis').setAttribute('aria-pressed',String(curveAxis==='local'));
+    el('train-curve-axis').textContent=curveAxis==='local'?'纵轴自适应':'纵轴从 0 开始';
+    el('train-curve-window').textContent=Number.isFinite(a)&&Number.isFinite(b)?'Step '+Math.round(a).toLocaleString()+'–'+Math.round(b).toLocaleString():'暂无步数记录';
+  }
   function drawCurve() {
     if (!detail) return;
     const mode = el('train-curve-mode').value, chart = el('train-chart');
-    const points = (mode === 'epochs' ? detail.epochs.filter(e => e.complete||detail.curve_metadata?.include_partial_epochs).map(e => [e.last,e.loss,e.steps]) :
-      mode === 'steps' ? (detail.loss_series || []) : detail.curve).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    const allPoints = (mode === 'epochs' ? (detail.epochs||[]).filter(e => e.complete||detail.curve_metadata?.include_partial_epochs).map(e => [e.last,e.loss,e.steps]) :
+      mode === 'steps' ? (detail.loss_series || []) : (detail.curve||[])).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1])).sort((a,b)=>a[0]-b[0]);
+    const scope=JSON.stringify([dashboardBenchmark,trainingDevice,chosen?.run,chosen?.arm]);
+    if(curveDrag&&scope===curveViewportScope)return;
+    if(scope!==curveViewportScope){curveViewportScope=scope;curveViewportRange={kind:'all'};el('train-curve-range-error').textContent='';el('train-curve-custom')._signature=null;}
+    updateCurveRangeUI(allPoints[0]?.[0],allPoints.at(-1)?.[0]);
     const weight = Number(el('train-curve-smoothing').value), showRaw = el('train-curve-raw').checked;
     const sourceLabel = {steps:detail.curve_metadata?.steps_label || '逐步 Loss',
       blocks:detail.curve_metadata?.blocks_label || '50 步加权均值',epochs:detail.curve_metadata?.epochs_curve_label||'完整 Epoch 加权均值'}[mode];
-    const signature=JSON.stringify([dashboardBenchmark,trainingDevice,chosen?.run,chosen?.arm,mode,weight,showRaw,sourceLabel,points]);
+    const signature=JSON.stringify([scope,mode,weight,showRaw,sourceLabel,curveViewportRange,curveAxis,allPoints]);
     if(chart._curveSignature===signature)return;
     chart._curveSignature=signature;
     el('train-curve-smoothing-value').textContent = weight.toFixed(2);
@@ -1563,38 +1610,64 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-curve-trend-label').textContent = weight ? 'EMA 平滑趋势' : sourceLabel + ' · 未平滑';
     el('train-curve-raw-key').hidden = !showRaw || weight === 0;
     el('train-curve-readout').textContent = '悬停查看具体数值；平滑仅影响显示。';
-    chart.onpointermove = chart.onpointerleave = null;
-    if (!points.length) { chart.innerHTML = '<text x="60" y="130" fill="#777">暂无对应训练数据</text>'; return; }
-    const trend = smoothTrainingCurve(points, weight);
-    const maxX = points.reduce((m,p)=>Math.max(m,p[0]),1);
-    let low = points.reduce((m,p)=>Math.min(m,p[1]),Infinity), high = points.reduce((m,p)=>Math.max(m,p[1]),-Infinity);
-    const padding = Math.max((high-low)*.12,high*.02,1e-8); low = Math.max(0,low-padding); high += padding;
-    const x = value => 85 + value/maxX*780, y = value => 250 - (value-low)/(high-low)*225;
+    chart.onpointermove=chart.onpointerleave=chart.onpointerdown=chart.onpointerup=chart.onpointercancel=null;
+    curveDrag=null;
+    const viewport=trainingCurveViewport(allPoints,weight,curveViewportRange,showRaw,curveAxis);
+    if(!viewport?.raw.length){chart.innerHTML='<text x="450" y="135" text-anchor="middle" fill="#8492a5">当前区间暂无 Loss 记录</text>';el('train-curve-readout').textContent='请选择有记录的步数区间。';return;}
+    const {raw:points,smooth:trend,low,high,x0,x1}=viewport;
+    const x=value=>85+(value-x0)/(x1-x0)*780,y=value=>250-(value-low)/(high-low)*225;
+    const tick=value=>{
+      const spacing=(high-low)/4;
+      const digits=Math.max(4,Math.min(12,Math.ceil(-Math.log10(spacing))+1));
+      return Math.abs(value)>=1e5||Math.abs(value)>0&&Math.abs(value)<1e-7?value.toExponential(3):value.toFixed(digits);
+    };
     let svg = '';
     for (let i=0;i<=4;i++) {
-      const value = low + (high-low)*i/4, yy=y(value), xx=x(maxX*i/4);
+      const value=low+(high-low)*i/4,yy=y(value),step=x0+(x1-x0)*i/4,xx=x(step);
       svg += '<line x1="85" y1="' + yy + '" x2="865" y2="' + yy + '" stroke="#dbe2e8"/>' +
-        '<text x="76" y="' + (yy+4) + '" text-anchor="end" font-size="12" fill="#667">' + value.toPrecision(4) + '</text>' +
-        '<text x="' + xx + '" y="274" text-anchor="middle" font-size="12" fill="#667">' + Math.round(maxX*i/4) + '</text>';
+        '<text x="76" y="' + (yy+4) + '" text-anchor="end" font-size="12" fill="#667">'  + tick(value) + '</text>' +
+        '<text x="' + xx + '" y="274" text-anchor="middle" font-size="12" fill="#667">'  + Math.round(step).toLocaleString() + '</text>';
     }
-    const color = chosen.arm === 'baseline' ? '#6386b5' : '#9674a6';
+    const color = chosen?.arm === 'baseline' ? '#6386b5' : '#9674a6';
     el('train-curve-legend').style.setProperty('--curve-color', color);
     const line = (values, raw) => '<polyline data-loss-series="' + (raw ? 'raw' : 'trend') + '" fill="none" stroke="' + color +
       '" stroke-opacity="' + (raw ? '.22' : '1') + '" stroke-width="' + (raw ? '1' : '2') +
       '" stroke-linejoin="round" stroke-linecap="round" points="' + plotTrainingCurve(values).map(p => x(p[0]).toFixed(2)+','+y(p[1]).toFixed(2)).join(' ') + '"/>';
     if (showRaw && weight > 0) svg += line(points, true);
     svg += line(trend, false);
-    if (points.length === 1) svg += '<circle cx="' + x(points[0][0]) + '" cy="' + y(points[0][1]) + '" r="3" fill="' + color + '"/>';
+    if (points.length === 1) svg += '<circle cx="' + x(points[0][0]) + '" cy="' + y(trend[0][1]) + '" r="3" fill="' + color + '"/>';
     svg += '<g id="train-curve-cursor" visibility="hidden" pointer-events="none"><line y1="25" y2="250" stroke="#8190a2" stroke-dasharray="3 4"/><circle r="4" fill="' + color + '" stroke="white" stroke-width="2"/></g>';
+    svg+='<rect id="train-curve-selection" x="85" y="25" width="0" height="225" fill="#7999c2" fill-opacity=".16" stroke="#7999c2" visibility="hidden" pointer-events="none"/>';
     chart.innerHTML = svg;
-    const cursor = el('train-curve-cursor');
-    const readout = index => '优化步 ' + points[index][0] + ' · ' + sourceLabel + ' ' + fmt(points[index][1]) +
-      (weight ? ' · EMA ' + fmt(trend[index][1]) : '') + (mode !== 'steps' && Number.isFinite(points[index][2]) ? ' · ' + points[index][2] + ' 步统计' : '');
+    const cursor = el('train-curve-cursor'),selection=el('train-curve-selection');
+    const curveNumber=v=>Number(v).toPrecision(7);
+    const readout = index => '优化步 ' + points[index][0] + ' · ' + sourceLabel + ' ' + curveNumber(points[index][1]) +
+      (weight ? ' · EMA ' + curveNumber(trend[index][1]) : '') + (mode !== 'steps' && Number.isFinite(points[index][2]) ? ' · ' + points[index][2] + ' 步统计' : '');
     el('train-curve-readout').textContent = readout(points.length-1) + ' · 平滑仅影响显示';
+    function curvePointer(event){
+      const matrix=chart.getScreenCTM();if(!matrix)return null;
+      const position=chart.createSVGPoint();position.x=event.clientX;position.y=event.clientY;
+      return position.matrixTransform(matrix.inverse());
+    }
+    const stepAt=px=>x0+(Math.max(85,Math.min(865,px))-85)/780*(x1-x0);
+    chart.onpointerdown=event=>{
+      if(event.pointerType==='touch'||event.button!==0)return;
+      const p=curvePointer(event);if(!p||p.x<85||p.x>865||p.y<25||p.y>250)return;
+      curveDrag={id:event.pointerId,x:p.x};chart.setPointerCapture(event.pointerId);selection.setAttribute('x',p.x);selection.setAttribute('width',0);selection.setAttribute('visibility','visible');
+    };
+    chart.onpointerup=event=>{
+      if(!curveDrag||curveDrag.id!==event.pointerId)return;
+      const start=curveDrag.x,p=curvePointer(event);curveDrag=null;selection.setAttribute('visibility','hidden');
+      if(chart.hasPointerCapture(event.pointerId))chart.releasePointerCapture(event.pointerId);
+      if(!p||Math.abs(p.x-start)<10){drawCurve();return;}
+      const a=Math.ceil(Math.min(stepAt(start),stepAt(p.x))),b=Math.floor(Math.max(stepAt(start),stepAt(p.x)));
+      if(b>a)setCurveRange({kind:'custom',start:a,end:b});else drawCurve();
+    };
+    chart.onpointercancel=()=>{curveDrag=null;selection.setAttribute('visibility','hidden');drawCurve();};
     chart.onpointermove = event => {
-      const position = chart.createSVGPoint(); position.x = event.clientX; position.y = event.clientY;
-      const px = position.matrixTransform(chart.getScreenCTM().inverse()).x;
-      const step = (px-85)/780*maxX;
+      const p=curvePointer(event);if(!p)return;
+      const px=Math.max(85,Math.min(865,p.x)),step=stepAt(px);
+      if(curveDrag){selection.setAttribute('x',Math.min(curveDrag.x,px));selection.setAttribute('width',Math.abs(curveDrag.x-px));return;}
       let left = 0, right = points.length-1;
       while (left < right) { const middle = Math.floor((left+right)/2); if (points[middle][0] < step) left = middle+1; else right = middle; }
       const index = left > 0 && Math.abs(points[left-1][0]-step) < Math.abs(points[left][0]-step) ? left-1 : left;
@@ -2188,6 +2261,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-curve-mode').onchange = drawCurve;
     el('train-curve-smoothing').oninput = drawCurve;
     el('train-curve-raw').onchange = drawCurve;
+    el('train-curve-ranges').onclick=e=>{
+      const b=e.target.closest('[data-curve-range]');if(!b||!detail)return;
+      const key=b.dataset.curveRange;
+      if(key==='all')setCurveRange({kind:'all'});
+      else if(key==='custom'){
+        const from=Number(el('train-curve-from').value),to=Number(el('train-curve-to').value);
+        if(Number.isFinite(from)&&Number.isFinite(to)&&to>=from)setCurveRange({kind:'custom',start:from,end:to});
+        el('train-curve-custom').hidden=false;el('train-curve-from').focus();
+      }else setCurveRange({kind:'recent',steps:Number(key)});
+    };
+    const applyCurveRange=()=>{
+      const from=el('train-curve-from'),to=el('train-curve-to'),a=Number(from.value),b=Number(to.value);
+      if(!from.value||!to.value||!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<0||b<=a){el('train-curve-range-error').textContent='请输入有效的起止步数，结束步数必须大于起始步数。';return;}
+      setCurveRange({kind:'custom',start:a,end:b});
+    };
+    el('train-curve-apply').onclick=applyCurveRange;
+    for(const id of ['train-curve-from','train-curve-to'])el(id).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyCurveRange();}};
+    el('train-curve-axis').onclick=()=>{curveAxis=curveAxis==='local'?'zero':'local';drawCurve();};
     el('train-saved-checkpoint').onchange = updateCheckpointPath;
     el('train-fixed-validation-checkpoint').onchange=invalidateValidation;
     el('train-fixed-validation-gpu').oninput=invalidateValidation;
