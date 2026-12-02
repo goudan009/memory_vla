@@ -11,18 +11,7 @@
       "max_steps": 12000,
       "pid": 2887761,
       "state": "running",
-      "step": 7762
-    },
-    {
-      "device": "a100",
-      "gpus": [
-        3
-      ],
-      "id": null,
-      "kind": "inference",
-      "label": "Train009 / 20000步",
-      "pid": 2661336,
-      "state": "ready"
+      "step": 7856
     },
     {
       "device": "a100",
@@ -59,10 +48,10 @@
           "used_mib": 32
         },
         {
-          "free_mib": 68401,
+          "free_mib": 75143,
           "index": 3,
           "total_mib": 81920,
-          "used_mib": 13519
+          "used_mib": 6777
         }
       ],
       "name": "A100",
@@ -101,7 +90,7 @@
       "status": "observed"
     }
   ],
-  "observed_at": "2026-12-02T19:47:01.406652+00:00",
+  "observed_at": "2026-12-02T19:52:06.343315+00:00",
   "schema": "workbench-device-status-v1",
   "source": "workbench API; periodic snapshot, not a reservation",
   "status": "ok",

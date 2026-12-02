@@ -1,0 +1,14 @@
+{
+  "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
+  "node_id": "eval20-switch",
+  "action": "release_inference_after_batch",
+  "reason": "原20k四阶段均已complete且各10有效记录，8765未见其他活动评估；008的12k评估需要不同权重。",
+  "request": {
+    "device": "a100",
+    "benchmark": "b1k2026",
+    "pid": 2661336,
+    "port": 8033,
+    "start_ticks": 1456740593,
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+  }
+}
