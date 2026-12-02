@@ -1,0 +1,2071 @@
+{
+  "samples": [
+    {
+      "page": "training",
+      "cache": "cold",
+      "iteration": 1,
+      "load_ms": 7145.34,
+      "navigation": {
+        "dom": 308,
+        "load": 310,
+        "bytes": 522166
+      },
+      "paint": [
+        {
+          "name": "first-contentful-paint",
+          "ms": 260
+        }
+      ],
+      "fcp_ms": 260,
+      "load_resources": [
+        {
+          "name": "http://127.0.0.1:35695/workbench_install.js",
+          "type": "script",
+          "ms": 63,
+          "bytes": 4369
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.css?ui=1",
+          "type": "link",
+          "ms": 62,
+          "bytes": 1601
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_scope.js?ui=1",
+          "type": "script",
+          "ms": 65,
+          "bytes": 5467
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.js?ui=2",
+          "type": "script",
+          "ms": 68,
+          "bytes": 12779
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.js?ui=2",
+          "type": "script",
+          "ms": 69,
+          "bytes": 13022
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.css?ui=1",
+          "type": "link",
+          "ms": 70,
+          "bytes": 9798
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_theme.css?ui=1",
+          "type": "link",
+          "ms": 69,
+          "bytes": 5451
+        },
+        {
+          "name": "http://127.0.0.1:35695/checkpoint_notes.js",
+          "type": "script",
+          "ms": 69,
+          "bytes": 6094
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_embed.css?ui=6",
+          "type": "link",
+          "ms": 70,
+          "bytes": 6139
+        },
+        {
+          "name": "http://127.0.0.1:35695/benchmarks.js?ui=20",
+          "type": "script",
+          "ms": 71,
+          "bytes": 59755
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_adapters.js?ui=20",
+          "type": "script",
+          "ms": 71,
+          "bytes": 40920
+        },
+        {
+          "name": "http://127.0.0.1:35695/training.js?ui=19",
+          "type": "script",
+          "ms": 74,
+          "bytes": 355463
+        },
+        {
+          "name": "http://127.0.0.1:35695/agent_experiments.js",
+          "type": "script",
+          "ms": 74,
+          "bytes": 33495
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 354,
+          "bytes": 2436
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 361,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 685,
+          "bytes": 18701
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=local&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 16,
+          "bytes": 312
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 11,
+          "bytes": 1482
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/checkpoint-notes",
+          "type": "fetch",
+          "ms": 6,
+          "bytes": 3539
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/inference/options?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 818,
+          "bytes": 11556
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 5771,
+          "bytes": 13536920
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 4,
+          "bytes": 1482
+        }
+      ],
+      "load_requests": 23,
+      "switch_ms": 13022,
+      "switch_requests": 8
+    },
+    {
+      "page": "training",
+      "cache": "hot",
+      "iteration": 1,
+      "load_ms": 6327.98,
+      "navigation": {
+        "dom": 156,
+        "load": 157,
+        "bytes": 522166
+      },
+      "paint": [
+        {
+          "name": "first-contentful-paint",
+          "ms": 119
+        }
+      ],
+      "fcp_ms": 119,
+      "load_resources": [
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.js?ui=2",
+          "type": "script",
+          "ms": 29,
+          "bytes": 12779
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_install.js",
+          "type": "script",
+          "ms": 30,
+          "bytes": 4369
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.css?ui=1",
+          "type": "link",
+          "ms": 34,
+          "bytes": 1601
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_scope.js?ui=1",
+          "type": "script",
+          "ms": 29,
+          "bytes": 5467
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.css?ui=1",
+          "type": "link",
+          "ms": 33,
+          "bytes": 9798
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.js?ui=2",
+          "type": "script",
+          "ms": 43,
+          "bytes": 13022
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_embed.css?ui=6",
+          "type": "link",
+          "ms": 31,
+          "bytes": 6139
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_theme.css?ui=1",
+          "type": "link",
+          "ms": 33,
+          "bytes": 5451
+        },
+        {
+          "name": "http://127.0.0.1:35695/checkpoint_notes.js",
+          "type": "script",
+          "ms": 37,
+          "bytes": 6094
+        },
+        {
+          "name": "http://127.0.0.1:35695/benchmarks.js?ui=20",
+          "type": "script",
+          "ms": 39,
+          "bytes": 59755
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_adapters.js?ui=20",
+          "type": "script",
+          "ms": 40,
+          "bytes": 40920
+        },
+        {
+          "name": "http://127.0.0.1:35695/training.js?ui=19",
+          "type": "script",
+          "ms": 43,
+          "bytes": 355463
+        },
+        {
+          "name": "http://127.0.0.1:35695/agent_experiments.js",
+          "type": "script",
+          "ms": 39,
+          "bytes": 33495
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 430,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 430,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=local&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 12,
+          "bytes": 312
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 663,
+          "bytes": 18701
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 7,
+          "bytes": 1482
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/checkpoint-notes",
+          "type": "fetch",
+          "ms": 17,
+          "bytes": 3539
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/inference/options?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 829,
+          "bytes": 11556
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 5087,
+          "bytes": 13547930
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 6,
+          "bytes": 1482
+        }
+      ],
+      "load_requests": 24,
+      "switch_ms": 12681,
+      "switch_requests": 8
+    },
+    {
+      "page": "training",
+      "cache": "cold",
+      "iteration": 2,
+      "load_ms": 6613.23,
+      "navigation": {
+        "dom": 153,
+        "load": 154,
+        "bytes": 522166
+      },
+      "paint": [
+        {
+          "name": "first-contentful-paint",
+          "ms": 109
+        }
+      ],
+      "fcp_ms": 109,
+      "load_resources": [
+        {
+          "name": "http://127.0.0.1:35695/workbench_install.js",
+          "type": "script",
+          "ms": 21,
+          "bytes": 4369
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.js?ui=2",
+          "type": "script",
+          "ms": 25,
+          "bytes": 12779
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.css?ui=1",
+          "type": "link",
+          "ms": 31,
+          "bytes": 1601
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_scope.js?ui=1",
+          "type": "script",
+          "ms": 31,
+          "bytes": 5467
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.js?ui=2",
+          "type": "script",
+          "ms": 30,
+          "bytes": 13022
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.css?ui=1",
+          "type": "link",
+          "ms": 30,
+          "bytes": 9798
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_embed.css?ui=6",
+          "type": "link",
+          "ms": 31,
+          "bytes": 6139
+        },
+        {
+          "name": "http://127.0.0.1:35695/checkpoint_notes.js",
+          "type": "script",
+          "ms": 32,
+          "bytes": 6094
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_theme.css?ui=1",
+          "type": "link",
+          "ms": 30,
+          "bytes": 5451
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_adapters.js?ui=20",
+          "type": "script",
+          "ms": 33,
+          "bytes": 40920
+        },
+        {
+          "name": "http://127.0.0.1:35695/benchmarks.js?ui=20",
+          "type": "script",
+          "ms": 33,
+          "bytes": 59755
+        },
+        {
+          "name": "http://127.0.0.1:35695/training.js?ui=19",
+          "type": "script",
+          "ms": 37,
+          "bytes": 355463
+        },
+        {
+          "name": "http://127.0.0.1:35695/agent_experiments.js",
+          "type": "script",
+          "ms": 37,
+          "bytes": 33495
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 325,
+          "bytes": 2436
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 325,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=local&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 16,
+          "bytes": 312
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 682,
+          "bytes": 18701
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 6,
+          "bytes": 1482
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/checkpoint-notes",
+          "type": "fetch",
+          "ms": 14,
+          "bytes": 3539
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/inference/options?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 809,
+          "bytes": 11556
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 5355,
+          "bytes": 13558941
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 6,
+          "bytes": 1482
+        }
+      ],
+      "load_requests": 23,
+      "switch_ms": 13266,
+      "switch_requests": 8
+    },
+    {
+      "page": "training",
+      "cache": "hot",
+      "iteration": 2,
+      "load_ms": 6050.23,
+      "navigation": {
+        "dom": 155,
+        "load": 156,
+        "bytes": 522166
+      },
+      "paint": [
+        {
+          "name": "first-contentful-paint",
+          "ms": 124
+        }
+      ],
+      "fcp_ms": 124,
+      "load_resources": [
+        {
+          "name": "http://127.0.0.1:35695/workbench_install.js",
+          "type": "script",
+          "ms": 23,
+          "bytes": 4369
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.css?ui=1",
+          "type": "link",
+          "ms": 26,
+          "bytes": 1601
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_scope.js?ui=1",
+          "type": "script",
+          "ms": 26,
+          "bytes": 5467
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.js?ui=2",
+          "type": "script",
+          "ms": 31,
+          "bytes": 12779
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.js?ui=2",
+          "type": "script",
+          "ms": 31,
+          "bytes": 13022
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_theme.css?ui=1",
+          "type": "link",
+          "ms": 33,
+          "bytes": 5451
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.css?ui=1",
+          "type": "link",
+          "ms": 33,
+          "bytes": 9798
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_embed.css?ui=6",
+          "type": "link",
+          "ms": 35,
+          "bytes": 6139
+        },
+        {
+          "name": "http://127.0.0.1:35695/checkpoint_notes.js",
+          "type": "script",
+          "ms": 39,
+          "bytes": 6094
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_adapters.js?ui=20",
+          "type": "script",
+          "ms": 37,
+          "bytes": 40920
+        },
+        {
+          "name": "http://127.0.0.1:35695/benchmarks.js?ui=20",
+          "type": "script",
+          "ms": 38,
+          "bytes": 59755
+        },
+        {
+          "name": "http://127.0.0.1:35695/training.js?ui=19",
+          "type": "script",
+          "ms": 40,
+          "bytes": 355463
+        },
+        {
+          "name": "http://127.0.0.1:35695/agent_experiments.js",
+          "type": "script",
+          "ms": 40,
+          "bytes": 33495
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 329,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 328,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=local&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 18,
+          "bytes": 312
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 676,
+          "bytes": 18701
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 10,
+          "bytes": 1482
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/checkpoint-notes",
+          "type": "fetch",
+          "ms": 7,
+          "bytes": 3539
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/inference/options?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 799,
+          "bytes": 11556
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 4809,
+          "bytes": 13570978
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 447,
+          "bytes": 1482
+        }
+      ],
+      "load_requests": 22,
+      "switch_ms": 12107,
+      "switch_requests": 8
+    },
+    {
+      "page": "training",
+      "cache": "cold",
+      "iteration": 3,
+      "load_ms": 6032.46,
+      "navigation": {
+        "dom": 176,
+        "load": 178,
+        "bytes": 522166
+      },
+      "paint": [
+        {
+          "name": "first-contentful-paint",
+          "ms": 99
+        }
+      ],
+      "fcp_ms": 99,
+      "load_resources": [
+        {
+          "name": "http://127.0.0.1:35695/workbench_install.js",
+          "type": "script",
+          "ms": 28,
+          "bytes": 4369
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.css?ui=1",
+          "type": "link",
+          "ms": 30,
+          "bytes": 1601
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.js?ui=2",
+          "type": "script",
+          "ms": 39,
+          "bytes": 12779
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_scope.js?ui=1",
+          "type": "script",
+          "ms": 41,
+          "bytes": 5467
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.css?ui=1",
+          "type": "link",
+          "ms": 45,
+          "bytes": 9798
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.js?ui=2",
+          "type": "script",
+          "ms": 50,
+          "bytes": 13022
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_embed.css?ui=6",
+          "type": "link",
+          "ms": 51,
+          "bytes": 6139
+        },
+        {
+          "name": "http://127.0.0.1:35695/checkpoint_notes.js",
+          "type": "script",
+          "ms": 68,
+          "bytes": 6094
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_theme.css?ui=1",
+          "type": "link",
+          "ms": 53,
+          "bytes": 5451
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_adapters.js?ui=20",
+          "type": "script",
+          "ms": 56,
+          "bytes": 40920
+        },
+        {
+          "name": "http://127.0.0.1:35695/benchmarks.js?ui=20",
+          "type": "script",
+          "ms": 64,
+          "bytes": 59755
+        },
+        {
+          "name": "http://127.0.0.1:35695/agent_experiments.js",
+          "type": "script",
+          "ms": 59,
+          "bytes": 33495
+        },
+        {
+          "name": "http://127.0.0.1:35695/training.js?ui=19",
+          "type": "script",
+          "ms": 66,
+          "bytes": 355463
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 379,
+          "bytes": 2436
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 381,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 696,
+          "bytes": 18701
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=local&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 64,
+          "bytes": 312
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 14,
+          "bytes": 1482
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/checkpoint-notes",
+          "type": "fetch",
+          "ms": 10,
+          "bytes": 3539
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/inference/options?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 864,
+          "bytes": 11556
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 4754,
+          "bytes": 13580983
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 141,
+          "bytes": 1483
+        }
+      ],
+      "load_requests": 23,
+      "switch_ms": 14233,
+      "switch_requests": 11
+    },
+    {
+      "page": "training",
+      "cache": "hot",
+      "iteration": 3,
+      "load_ms": 6176.99,
+      "navigation": {
+        "dom": 155,
+        "load": 158,
+        "bytes": 522166
+      },
+      "paint": [
+        {
+          "name": "first-contentful-paint",
+          "ms": 86
+        }
+      ],
+      "fcp_ms": 86,
+      "load_resources": [
+        {
+          "name": "http://127.0.0.1:35695/workbench_install.js",
+          "type": "script",
+          "ms": 29,
+          "bytes": 4369
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.js?ui=2",
+          "type": "script",
+          "ms": 31,
+          "bytes": 12779
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_selector.css?ui=1",
+          "type": "link",
+          "ms": 33,
+          "bytes": 1601
+        },
+        {
+          "name": "http://127.0.0.1:35695/stage_scope.js?ui=1",
+          "type": "script",
+          "ms": 38,
+          "bytes": 5467
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.css?ui=1",
+          "type": "link",
+          "ms": 38,
+          "bytes": 9798
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_shell.js?ui=2",
+          "type": "script",
+          "ms": 39,
+          "bytes": 13022
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_theme.css?ui=1",
+          "type": "link",
+          "ms": 39,
+          "bytes": 5451
+        },
+        {
+          "name": "http://127.0.0.1:35695/checkpoint_notes.js",
+          "type": "script",
+          "ms": 43,
+          "bytes": 6094
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_embed.css?ui=6",
+          "type": "link",
+          "ms": 45,
+          "bytes": 6139
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench_adapters.js?ui=20",
+          "type": "script",
+          "ms": 42,
+          "bytes": 40920
+        },
+        {
+          "name": "http://127.0.0.1:35695/benchmarks.js?ui=20",
+          "type": "script",
+          "ms": 46,
+          "bytes": 59755
+        },
+        {
+          "name": "http://127.0.0.1:35695/agent_experiments.js",
+          "type": "script",
+          "ms": 48,
+          "bytes": 33495
+        },
+        {
+          "name": "http://127.0.0.1:35695/training.js?ui=19",
+          "type": "script",
+          "ms": 52,
+          "bytes": 355463
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 332,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/workbench-icon-192.png",
+          "type": "other",
+          "ms": 332,
+          "bytes": 0
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 695,
+          "bytes": 18701
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/jobs?device=local&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 44,
+          "bytes": 312
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 19,
+          "bytes": 1482
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/checkpoint-notes",
+          "type": "fetch",
+          "ms": 12,
+          "bytes": 3539
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/inference/options?device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 805,
+          "bytes": 11556
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+          "type": "fetch",
+          "ms": 4951,
+          "bytes": 13592968
+        },
+        {
+          "name": "http://127.0.0.1:35695/api/services",
+          "type": "fetch",
+          "ms": 6,
+          "bytes": 1482
+        }
+      ],
+      "load_requests": 22,
+      "switch_ms": 13785,
+      "switch_requests": 8
+    }
+  ],
+  "requests": [
+    {
+      "path": "/favicon.ico",
+      "status": 404,
+      "bytes": 447,
+      "seconds": 0.0041
+    },
+    {
+      "path": "/?benchmark=b1k2026&page=training",
+      "status": 200,
+      "bytes": 521866,
+      "seconds": 0.0035
+    },
+    {
+      "path": "/stage_selector.css?ui=1",
+      "status": 200,
+      "bytes": 1301,
+      "seconds": 0.0069
+    },
+    {
+      "path": "/workbench_install.js",
+      "status": 200,
+      "bytes": 4069,
+      "seconds": 0.0094
+    },
+    {
+      "path": "/stage_scope.js?ui=1",
+      "status": 200,
+      "bytes": 5167,
+      "seconds": 0.0052
+    },
+    {
+      "path": "/stage_selector.js?ui=2",
+      "status": 200,
+      "bytes": 12479,
+      "seconds": 0.0112
+    },
+    {
+      "path": "/workbench_shell.js?ui=2",
+      "status": 200,
+      "bytes": 12722,
+      "seconds": 0.0062
+    },
+    {
+      "path": "/workbench_shell.css?ui=1",
+      "status": 200,
+      "bytes": 9498,
+      "seconds": 0.0092
+    },
+    {
+      "path": "/workbench_theme.css?ui=1",
+      "status": 200,
+      "bytes": 5151,
+      "seconds": 0.0048
+    },
+    {
+      "path": "/checkpoint_notes.js",
+      "status": 200,
+      "bytes": 5794,
+      "seconds": 0.0039
+    },
+    {
+      "path": "/workbench_embed.css?ui=6",
+      "status": 200,
+      "bytes": 5839,
+      "seconds": 0.007
+    },
+    {
+      "path": "/benchmarks.js?ui=20",
+      "status": 200,
+      "bytes": 59455,
+      "seconds": 0.003
+    },
+    {
+      "path": "/workbench_adapters.js?ui=20",
+      "status": 200,
+      "bytes": 40620,
+      "seconds": 0.0043
+    },
+    {
+      "path": "/training.js?ui=19",
+      "status": 200,
+      "bytes": 355163,
+      "seconds": 0.0042
+    },
+    {
+      "path": "/agent_experiments.js",
+      "status": 200,
+      "bytes": 33195,
+      "seconds": 0.0036
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0028
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0065
+    },
+    {
+      "path": "/api/checkpoint-notes",
+      "status": 200,
+      "bytes": 3239,
+      "seconds": 0.0023
+    },
+    {
+      "path": "/workbench-icon-192.png",
+      "status": 200,
+      "bytes": 2136,
+      "seconds": 0.0025
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6769
+    },
+    {
+      "path": "/api/inference/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 11256,
+      "seconds": 0.8036
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0014
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13536620,
+      "seconds": 5.7635
+    },
+    {
+      "path": "/api/training/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 5064,
+      "seconds": 1.6347
+    },
+    {
+      "path": "/api/b1k2026/stages/options?task=40&device=a100",
+      "status": 200,
+      "bytes": 1283,
+      "seconds": 0.0938
+    },
+    {
+      "path": "/api/b1k2026/stages/preview?task=40&device=a100&sha=ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0&stride=1&stage=task040_a0a78df61be3&stage=task040_8f4e844fcf43&stage=task040_ab4451098817&stage=task040_1967bff4ce71&stage=task040_614082a26265&stage=task040_188a33b94c78&stage=task040_ffd654eaff30&stage=task040_b57d225aa65a",
+      "status": 200,
+      "bytes": 690,
+      "seconds": 0.0973
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0056
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0025
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6584
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009__append001&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13851043,
+      "seconds": 4.9651
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0026
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 20695164,
+      "seconds": 7.4892
+    },
+    {
+      "path": "/?benchmark=b1k2026&page=training",
+      "status": 200,
+      "bytes": 521866,
+      "seconds": 0.0029
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0052
+    },
+    {
+      "path": "/stage_selector.js?ui=2",
+      "status": 200,
+      "bytes": 12479,
+      "seconds": 0.0052
+    },
+    {
+      "path": "/workbench_install.js",
+      "status": 200,
+      "bytes": 4069,
+      "seconds": 0.0097
+    },
+    {
+      "path": "/stage_scope.js?ui=1",
+      "status": 200,
+      "bytes": 5167,
+      "seconds": 0.0054
+    },
+    {
+      "path": "/stage_selector.css?ui=1",
+      "status": 200,
+      "bytes": 1301,
+      "seconds": 0.0119
+    },
+    {
+      "path": "/workbench_shell.css?ui=1",
+      "status": 200,
+      "bytes": 9498,
+      "seconds": 0.0072
+    },
+    {
+      "path": "/workbench_embed.css?ui=6",
+      "status": 200,
+      "bytes": 5839,
+      "seconds": 0.0031
+    },
+    {
+      "path": "/workbench_theme.css?ui=1",
+      "status": 200,
+      "bytes": 5151,
+      "seconds": 0.0029
+    },
+    {
+      "path": "/checkpoint_notes.js",
+      "status": 200,
+      "bytes": 5794,
+      "seconds": 0.0055
+    },
+    {
+      "path": "/workbench_shell.js?ui=2",
+      "status": 200,
+      "bytes": 12722,
+      "seconds": 0.0132
+    },
+    {
+      "path": "/benchmarks.js?ui=20",
+      "status": 200,
+      "bytes": 59455,
+      "seconds": 0.0053
+    },
+    {
+      "path": "/agent_experiments.js",
+      "status": 200,
+      "bytes": 33195,
+      "seconds": 0.0026
+    },
+    {
+      "path": "/workbench_adapters.js?ui=20",
+      "status": 200,
+      "bytes": 40620,
+      "seconds": 0.0084
+    },
+    {
+      "path": "/training.js?ui=19",
+      "status": 200,
+      "bytes": 355163,
+      "seconds": 0.0063
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.003
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0073
+    },
+    {
+      "path": "/api/checkpoint-notes",
+      "status": 200,
+      "bytes": 3239,
+      "seconds": 0.0052
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.7236
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6587
+    },
+    {
+      "path": "/api/inference/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 11256,
+      "seconds": 0.8197
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0025
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13547630,
+      "seconds": 5.0737
+    },
+    {
+      "path": "/api/training/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 5064,
+      "seconds": 1.7221
+    },
+    {
+      "path": "/api/b1k2026/stages/options?task=40&device=a100",
+      "status": 200,
+      "bytes": 1283,
+      "seconds": 0.0928
+    },
+    {
+      "path": "/api/b1k2026/stages/preview?task=40&device=a100&sha=ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0&stride=1&stage=task040_a0a78df61be3&stage=task040_8f4e844fcf43&stage=task040_ab4451098817&stage=task040_1967bff4ce71&stage=task040_614082a26265&stage=task040_188a33b94c78&stage=task040_ffd654eaff30&stage=task040_b57d225aa65a",
+      "status": 200,
+      "bytes": 690,
+      "seconds": 0.1088
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0034
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0081
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.7086
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009__append001&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13864291,
+      "seconds": 4.9213
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0024
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 20695164,
+      "seconds": 7.1346
+    },
+    {
+      "path": "/?benchmark=b1k2026&page=training",
+      "status": 200,
+      "bytes": 521866,
+      "seconds": 0.0033
+    },
+    {
+      "path": "/workbench_install.js",
+      "status": 200,
+      "bytes": 4069,
+      "seconds": 0.0032
+    },
+    {
+      "path": "/stage_selector.js?ui=2",
+      "status": 200,
+      "bytes": 12479,
+      "seconds": 0.0049
+    },
+    {
+      "path": "/stage_scope.js?ui=1",
+      "status": 200,
+      "bytes": 5167,
+      "seconds": 0.0078
+    },
+    {
+      "path": "/stage_selector.css?ui=1",
+      "status": 200,
+      "bytes": 1301,
+      "seconds": 0.0111
+    },
+    {
+      "path": "/workbench_shell.js?ui=2",
+      "status": 200,
+      "bytes": 12722,
+      "seconds": 0.0047
+    },
+    {
+      "path": "/workbench_shell.css?ui=1",
+      "status": 200,
+      "bytes": 9498,
+      "seconds": 0.0037
+    },
+    {
+      "path": "/workbench_embed.css?ui=6",
+      "status": 200,
+      "bytes": 5839,
+      "seconds": 0.0041
+    },
+    {
+      "path": "/workbench_theme.css?ui=1",
+      "status": 200,
+      "bytes": 5151,
+      "seconds": 0.0028
+    },
+    {
+      "path": "/checkpoint_notes.js",
+      "status": 200,
+      "bytes": 5794,
+      "seconds": 0.0028
+    },
+    {
+      "path": "/workbench_adapters.js?ui=20",
+      "status": 200,
+      "bytes": 40620,
+      "seconds": 0.0036
+    },
+    {
+      "path": "/benchmarks.js?ui=20",
+      "status": 200,
+      "bytes": 59455,
+      "seconds": 0.0027
+    },
+    {
+      "path": "/agent_experiments.js",
+      "status": 200,
+      "bytes": 33195,
+      "seconds": 0.0039
+    },
+    {
+      "path": "/training.js?ui=19",
+      "status": 200,
+      "bytes": 355163,
+      "seconds": 0.0053
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0029
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0089
+    },
+    {
+      "path": "/api/checkpoint-notes",
+      "status": 200,
+      "bytes": 3239,
+      "seconds": 0.0044
+    },
+    {
+      "path": "/workbench-icon-192.png",
+      "status": 200,
+      "bytes": 2136,
+      "seconds": 0.0031
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6771
+    },
+    {
+      "path": "/api/inference/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 11256,
+      "seconds": 0.8031
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0029
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13558641,
+      "seconds": 5.3381
+    },
+    {
+      "path": "/api/training/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 5064,
+      "seconds": 1.7523
+    },
+    {
+      "path": "/api/b1k2026/stages/options?task=40&device=a100",
+      "status": 200,
+      "bytes": 1283,
+      "seconds": 0.1071
+    },
+    {
+      "path": "/api/b1k2026/stages/preview?task=40&device=a100&sha=ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0&stride=1&stage=task040_a0a78df61be3&stage=task040_8f4e844fcf43&stage=task040_ab4451098817&stage=task040_1967bff4ce71&stage=task040_614082a26265&stage=task040_188a33b94c78&stage=task040_ffd654eaff30&stage=task040_b57d225aa65a",
+      "status": 200,
+      "bytes": 690,
+      "seconds": 0.1178
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1181,
+      "seconds": 0.0028
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0084
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6999
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009__append001&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13877608,
+      "seconds": 5.5088
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0024
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 20695164,
+      "seconds": 7.149
+    },
+    {
+      "path": "/?benchmark=b1k2026&page=training",
+      "status": 200,
+      "bytes": 521866,
+      "seconds": 0.0029
+    },
+    {
+      "path": "/workbench_install.js",
+      "status": 200,
+      "bytes": 4069,
+      "seconds": 0.0028
+    },
+    {
+      "path": "/stage_selector.css?ui=1",
+      "status": 200,
+      "bytes": 1301,
+      "seconds": 0.0054
+    },
+    {
+      "path": "/stage_scope.js?ui=1",
+      "status": 200,
+      "bytes": 5167,
+      "seconds": 0.0044
+    },
+    {
+      "path": "/stage_selector.js?ui=2",
+      "status": 200,
+      "bytes": 12479,
+      "seconds": 0.0064
+    },
+    {
+      "path": "/workbench_shell.js?ui=2",
+      "status": 200,
+      "bytes": 12722,
+      "seconds": 0.0061
+    },
+    {
+      "path": "/workbench_theme.css?ui=1",
+      "status": 200,
+      "bytes": 5151,
+      "seconds": 0.0051
+    },
+    {
+      "path": "/workbench_shell.css?ui=1",
+      "status": 200,
+      "bytes": 9498,
+      "seconds": 0.0104
+    },
+    {
+      "path": "/workbench_embed.css?ui=6",
+      "status": 200,
+      "bytes": 5839,
+      "seconds": 0.0093
+    },
+    {
+      "path": "/workbench_adapters.js?ui=20",
+      "status": 200,
+      "bytes": 40620,
+      "seconds": 0.0044
+    },
+    {
+      "path": "/checkpoint_notes.js",
+      "status": 200,
+      "bytes": 5794,
+      "seconds": 0.0074
+    },
+    {
+      "path": "/benchmarks.js?ui=20",
+      "status": 200,
+      "bytes": 59455,
+      "seconds": 0.0042
+    },
+    {
+      "path": "/agent_experiments.js",
+      "status": 200,
+      "bytes": 33195,
+      "seconds": 0.0033
+    },
+    {
+      "path": "/training.js?ui=19",
+      "status": 200,
+      "bytes": 355163,
+      "seconds": 0.0043
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0044
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0123
+    },
+    {
+      "path": "/api/checkpoint-notes",
+      "status": 200,
+      "bytes": 3239,
+      "seconds": 0.0034
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6719
+    },
+    {
+      "path": "/api/inference/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 11256,
+      "seconds": 0.7968
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.4447
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13570678,
+      "seconds": 4.7987
+    },
+    {
+      "path": "/api/training/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 5064,
+      "seconds": 1.3035
+    },
+    {
+      "path": "/api/b1k2026/stages/options?task=40&device=a100",
+      "status": 200,
+      "bytes": 1283,
+      "seconds": 0.1106
+    },
+    {
+      "path": "/api/b1k2026/stages/preview?task=40&device=a100&sha=ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0&stride=1&stage=task040_a0a78df61be3&stage=task040_8f4e844fcf43&stage=task040_ab4451098817&stage=task040_1967bff4ce71&stage=task040_614082a26265&stage=task040_188a33b94c78&stage=task040_ffd654eaff30&stage=task040_b57d225aa65a",
+      "status": 200,
+      "bytes": 690,
+      "seconds": 0.1182
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0076
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.002
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 1.0293
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009__append001&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13883737,
+      "seconds": 5.1026
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0029
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 20695164,
+      "seconds": 6.412
+    },
+    {
+      "path": "/?benchmark=b1k2026&page=training",
+      "status": 200,
+      "bytes": 521866,
+      "seconds": 0.0093
+    },
+    {
+      "path": "/workbench_install.js",
+      "status": 200,
+      "bytes": 4069,
+      "seconds": 0.0078
+    },
+    {
+      "path": "/stage_selector.css?ui=1",
+      "status": 200,
+      "bytes": 1301,
+      "seconds": 0.0089
+    },
+    {
+      "path": "/stage_selector.js?ui=2",
+      "status": 200,
+      "bytes": 12479,
+      "seconds": 0.0158
+    },
+    {
+      "path": "/stage_scope.js?ui=1",
+      "status": 200,
+      "bytes": 5167,
+      "seconds": 0.0177
+    },
+    {
+      "path": "/workbench_shell.css?ui=1",
+      "status": 200,
+      "bytes": 9498,
+      "seconds": 0.0197
+    },
+    {
+      "path": "/workbench_shell.js?ui=2",
+      "status": 200,
+      "bytes": 12722,
+      "seconds": 0.0225
+    },
+    {
+      "path": "/workbench_embed.css?ui=6",
+      "status": 200,
+      "bytes": 5839,
+      "seconds": 0.0226
+    },
+    {
+      "path": "/workbench_theme.css?ui=1",
+      "status": 200,
+      "bytes": 5151,
+      "seconds": 0.0227
+    },
+    {
+      "path": "/workbench_adapters.js?ui=20",
+      "status": 200,
+      "bytes": 40620,
+      "seconds": 0.0157
+    },
+    {
+      "path": "/agent_experiments.js",
+      "status": 200,
+      "bytes": 33195,
+      "seconds": 0.0095
+    },
+    {
+      "path": "/benchmarks.js?ui=20",
+      "status": 200,
+      "bytes": 59455,
+      "seconds": 0.0199
+    },
+    {
+      "path": "/training.js?ui=19",
+      "status": 200,
+      "bytes": 355163,
+      "seconds": 0.0179
+    },
+    {
+      "path": "/checkpoint_notes.js",
+      "status": 200,
+      "bytes": 5794,
+      "seconds": 0.0297
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0088
+    },
+    {
+      "path": "/api/checkpoint-notes",
+      "status": 200,
+      "bytes": 3239,
+      "seconds": 0.0077
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0595
+    },
+    {
+      "path": "/workbench-icon-192.png",
+      "status": 200,
+      "bytes": 2136,
+      "seconds": 0.014
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6921
+    },
+    {
+      "path": "/api/inference/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 11256,
+      "seconds": 0.8598
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1183,
+      "seconds": 0.1357
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13580683,
+      "seconds": 4.7435
+    },
+    {
+      "path": "/api/training/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 5064,
+      "seconds": 1.7328
+    },
+    {
+      "path": "/api/b1k2026/stages/options?task=40&device=a100",
+      "status": 200,
+      "bytes": 1283,
+      "seconds": 0.4243
+    },
+    {
+      "path": "/api/b1k2026/stages/preview?task=40&device=a100&sha=ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0&stride=1&stage=task040_a0a78df61be3&stage=task040_8f4e844fcf43&stage=task040_ab4451098817&stage=task040_1967bff4ce71&stage=task040_614082a26265&stage=task040_188a33b94c78&stage=task040_ffd654eaff30&stage=task040_b57d225aa65a",
+      "status": 200,
+      "bytes": 690,
+      "seconds": 0.1155
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0042
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0766
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6845
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009__append001&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13887813,
+      "seconds": 5.5592
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0048
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 20695164,
+      "seconds": 8.07
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.006
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0286
+    },
+    {
+      "path": "/?benchmark=b1k2026&page=training",
+      "status": 200,
+      "bytes": 521866,
+      "seconds": 0.0066
+    },
+    {
+      "path": "/workbench_install.js",
+      "status": 200,
+      "bytes": 4069,
+      "seconds": 0.0113
+    },
+    {
+      "path": "/stage_selector.js?ui=2",
+      "status": 200,
+      "bytes": 12479,
+      "seconds": 0.01
+    },
+    {
+      "path": "/stage_selector.css?ui=1",
+      "status": 200,
+      "bytes": 1301,
+      "seconds": 0.0126
+    },
+    {
+      "path": "/stage_scope.js?ui=1",
+      "status": 200,
+      "bytes": 5167,
+      "seconds": 0.015
+    },
+    {
+      "path": "/workbench_shell.css?ui=1",
+      "status": 200,
+      "bytes": 9498,
+      "seconds": 0.0132
+    },
+    {
+      "path": "/workbench_theme.css?ui=1",
+      "status": 200,
+      "bytes": 5151,
+      "seconds": 0.008
+    },
+    {
+      "path": "/workbench_shell.js?ui=2",
+      "status": 200,
+      "bytes": 12722,
+      "seconds": 0.0144
+    },
+    {
+      "path": "/checkpoint_notes.js",
+      "status": 200,
+      "bytes": 5794,
+      "seconds": 0.0108
+    },
+    {
+      "path": "/workbench_adapters.js?ui=20",
+      "status": 200,
+      "bytes": 40620,
+      "seconds": 0.0064
+    },
+    {
+      "path": "/workbench_embed.css?ui=6",
+      "status": 200,
+      "bytes": 5839,
+      "seconds": 0.0155
+    },
+    {
+      "path": "/benchmarks.js?ui=20",
+      "status": 200,
+      "bytes": 59455,
+      "seconds": 0.0086
+    },
+    {
+      "path": "/agent_experiments.js",
+      "status": 200,
+      "bytes": 33195,
+      "seconds": 0.0088
+    },
+    {
+      "path": "/training.js?ui=19",
+      "status": 200,
+      "bytes": 355163,
+      "seconds": 0.0133
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0166
+    },
+    {
+      "path": "/api/checkpoint-notes",
+      "status": 200,
+      "bytes": 3239,
+      "seconds": 0.0088
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.0403
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6999
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6922
+    },
+    {
+      "path": "/api/inference/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 11256,
+      "seconds": 0.8019
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0022
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train006&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13592668,
+      "seconds": 4.9409
+    },
+    {
+      "path": "/api/training/options?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 5064,
+      "seconds": 1.6829
+    },
+    {
+      "path": "/api/b1k2026/stages/options?task=40&device=a100",
+      "status": 200,
+      "bytes": 1283,
+      "seconds": 0.0899
+    },
+    {
+      "path": "/api/b1k2026/stages/preview?task=40&device=a100&sha=ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0&stride=1&stage=task040_a0a78df61be3&stage=task040_8f4e844fcf43&stage=task040_ab4451098817&stage=task040_1967bff4ce71&stage=task040_614082a26265&stage=task040_188a33b94c78&stage=task040_ffd654eaff30&stage=task040_b57d225aa65a",
+      "status": 200,
+      "bytes": 690,
+      "seconds": 0.0969
+    },
+    {
+      "path": "/api/training/jobs?device=local&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 12,
+      "seconds": 0.008
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0019
+    },
+    {
+      "path": "/api/training/jobs?device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 18401,
+      "seconds": 0.6875
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009__append001&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 13902117,
+      "seconds": 6.1147
+    },
+    {
+      "path": "/api/services",
+      "status": 200,
+      "bytes": 1182,
+      "seconds": 0.0029
+    },
+    {
+      "path": "/api/training/detail?run=b1k2026__v0__v00__train009&arm=baseline&device=a100&benchmark=b1k2026",
+      "status": 200,
+      "bytes": 20695164,
+      "seconds": 7.0724
+    }
+  ],
+  "writes": []
+}

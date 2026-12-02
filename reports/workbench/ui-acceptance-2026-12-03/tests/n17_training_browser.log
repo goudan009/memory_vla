@@ -1,0 +1,5 @@
+PASS: engineering/formal queue previews
+PASS: scheme handoff binds exact submitted identity; graph conflict preserves concurrent edits
+PASS: training detail selected
+PASS: stride/hardware survive refresh; separate additive check and start (mocked)
+PASS: shared N1.7 queue preview, canonical identity, strict 50/100 preflight, pending formal dependency, resume preview/queue, cancellation; all writes intercepted.

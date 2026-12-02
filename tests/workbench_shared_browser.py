@@ -106,7 +106,7 @@ def main():
             assert not annotation_gate.is_set(), 'list must render before slow review hydration'
             browser.js("""
               const names=[...document.querySelectorAll('#runs details > summary')].map(n=>n.textContent);
-              if(JSON.stringify(names)!==JSON.stringify(['未分类记录','V_0','V_0_0','train_001','step_006000','task_040','完整任务评估']))throw Error('Directory hierarchy: '+names);
+              if(JSON.stringify(names)!==JSON.stringify(['未分类记录','V_0_0','train_001','step_006000','task_040']))throw Error('Compact directory hierarchy: '+names);
               if(!$('detail-path').textContent.endsWith('task_040 / eval_003'))throw Error('Canonical breadcrumb missing');
             """)
             assert not any(route=='/api/results' for route,_ in reads), 'native initialization must not fetch legacy results'
@@ -114,11 +114,12 @@ def main():
             browser.js("""
               chooseEpisode(1);
               if(!$('summary').textContent.includes('平均任务进度')||!$('summary').textContent.includes('62.5%'))throw Error('2025 task progress missing');
-              if(!$('details').textContent.includes('累计目标 50.0%')||!$('details').textContent.includes('最终目标 0.0%')||!$('details').textContent.includes('平均底座移动'))throw Error('Goal progress or efficiency missing');
-              if(!$('details').textContent.includes('曾满足，当前失效')||!$('configuration-details').textContent.includes('× 1.5'))throw Error('Conditions or timeout missing');
-              const metricPanel=$('details').querySelector('[data-metric-panel="efficiency"]');metricPanel.open=true;
+              document.querySelector('[data-result-extra=metrics]').click();
+              if(!$('result-metrics-panel').textContent.includes('累计目标 50.0%')||!$('result-metrics-panel').textContent.includes('最终目标 0.0%')||!$('result-metrics-panel').textContent.includes('平均底座移动'))throw Error('Goal progress or efficiency missing');
+              if(!$('result-metrics-panel').textContent.includes('曾满足，当前失效')||!$('configuration-details').textContent.includes('× 1.5'))throw Error('Conditions or timeout missing');
+              const metricPanel=$('result-metrics-panel').querySelector('[data-metric-panel="efficiency"]');metricPanel.open=true;
               renderDetails(window.workbenchResults.current());
-              if(!$('details').querySelector('[data-metric-panel="efficiency"]').open)throw Error('Metric panel collapsed on refresh');
+              if(!$('result-metrics-panel').querySelector('[data-metric-panel="efficiency"]').open)throw Error('Metric panel collapsed on refresh');
               if(document.querySelector('#workbench-annotation,#workbench-comparison'))throw Error('Duplicate native panels remain');
               if($('result-compare-open').hidden||$('review-box').hidden||$('episode-note-panel').hidden)throw Error('Shared controls missing');
               if(window.workbenchResults.current().configuration.n_envs_per_gpu!==2)throw Error('Dual environment metadata lost');
@@ -172,7 +173,7 @@ def main():
             browser.js("$('train-refresh').onclick().then(()=>window.syncRefreshDone=true);")
             browser.wait("return !!window.syncRefreshDone")
             assert not any(route in ('/api/results','/api/launch/jobs','/api/human-review','/api/workbench/annotations') for route,_ in reads), 'training must not load hidden evaluation data'
-            assert sum(route=='/api/training/detail' for route,_ in reads)==1, 'detail and summary reads must be reused'
+            assert sum(route=='/api/training/detail' for route,_ in reads)==2, 'one initial detail read plus one explicit refresh; summary must not duplicate either'
             browser.js("""
               $('train-epoch-details').open=true;
               if(!$('train-epoch-count').textContent.includes('已完成 0 轮')||!$('train-sampling-progress').textContent.includes('每个分片一次'))throw Error('True epoch semantics missing');

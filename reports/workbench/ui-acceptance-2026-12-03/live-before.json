@@ -1,0 +1,715 @@
+{
+  "service": "MainPID=3592723\nExecMainStartTimestamp=Thu 2026-12-03 00:38:56 CST\nKillMode=process\nActiveEnterTimestamp=Thu 2026-12-03 00:38:56 CST\n",
+  "processes": "3541398 2295354 Wed Dec  2 23:49:48 2026 python\n3592723 2295354 Thu Dec  3 00:38:56 2026 python3\n",
+  "jobs": {
+    "/api/launch/jobs?benchmark=b1k2026": {
+      "jobs": [
+        {
+          "id": "90cd38c19337",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train_official/step150000/eval/task000/eval001"
+        },
+        {
+          "id": "b0ded3c75cd8",
+          "state": "complete",
+          "device": "local",
+          "pid": 3566491,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003"
+        },
+        {
+          "id": "719827d55006",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval002"
+        },
+        {
+          "id": "92da5a9da8d5",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval001"
+        },
+        {
+          "id": "cc8ffcfea040",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step015000/eval/task040/eval002"
+        },
+        {
+          "id": "8598f100e5ef",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step005000/eval/task040/eval001"
+        },
+        {
+          "id": "f16ea76cebe4",
+          "state": "running",
+          "device": "local",
+          "pid": 3541398,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001"
+        },
+        {
+          "id": "909d51312231",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step025000/eval/task040/eval001"
+        },
+        {
+          "id": "7001c486b01e",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/eval/task040/eval001"
+        },
+        {
+          "id": "3b7369b388c5",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/eval/task040/eval001"
+        },
+        {
+          "id": "571fe58ece30",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step006000/eval/task040/eval001"
+        },
+        {
+          "id": "c6dc097b96ff",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step004000/eval/task040/eval001"
+        },
+        {
+          "id": "52439c7ad5af",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step006000/eval/task040/eval001"
+        },
+        {
+          "id": "da7c36740382",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval006"
+        },
+        {
+          "id": "2d6edd39bc03",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval005"
+        },
+        {
+          "id": "37f2a230b455",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval004"
+        },
+        {
+          "id": "77823d6fe972",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval001"
+        },
+        {
+          "id": "057f2aa69d70",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step004000/eval/task040/eval001"
+        },
+        {
+          "id": "a1eadc3edb32",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/eval/task040/eval001"
+        },
+        {
+          "id": "aa3048f2f69f",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/eval/task040/eval001"
+        },
+        {
+          "id": "9b74a2809c8f",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/eval/task040/eval001"
+        },
+        {
+          "id": "9f7a14a5b521",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001"
+        },
+        {
+          "id": "a3cd77aba2bb",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/eval/task040/eval001"
+        },
+        {
+          "id": "35dd9da32a61",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002"
+        },
+        {
+          "id": "56ac5af61a60",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval001"
+        },
+        {
+          "id": "f7518606c5f6",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step004000/eval/task040/eval001"
+        },
+        {
+          "id": "90aaff8721b3",
+          "state": "complete",
+          "device": "local",
+          "pid": 0,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/eval/task040/eval001"
+        }
+      ],
+      "device_errors": {},
+      "error": null
+    },
+    "/api/training/jobs?benchmark=b1k2026&device=a100": {
+      "jobs": [
+        {
+          "id": "b1k2026__v0__v00__train001",
+          "run": "b1k2026__v0__v00__train001",
+          "state": "complete",
+          "pid": 3695809,
+          "step": 6000,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train002",
+          "run": "b1k2026__v0__v00__train002",
+          "state": "complete",
+          "pid": 3745128,
+          "step": 6000,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train004",
+          "run": "b1k2026__v0__v00__train004",
+          "state": "complete",
+          "pid": 822490,
+          "step": 6000,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train005",
+          "run": "b1k2026__v0__v00__train005",
+          "state": "complete",
+          "pid": 2313015,
+          "step": 6000,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train006",
+          "run": "b1k2026__v0__v00__train006",
+          "state": "running",
+          "pid": 2542217,
+          "step": 11069,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step010000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train006__preflight002",
+          "run": "b1k2026__v0__v00__train006__preflight002",
+          "state": "complete",
+          "pid": 728315,
+          "step": 4,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight002",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/preflight002/step000004/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train007",
+          "run": "b1k2026__v0__v00__train007",
+          "state": "complete",
+          "pid": 2345591,
+          "step": 12000,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train008",
+          "run": "b1k2026__v0__v00__train008",
+          "state": "complete",
+          "pid": 688549,
+          "step": 6000,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train009__append001",
+          "run": "b1k2026__v0__v00__train009__append001",
+          "state": "running",
+          "pid": 2035639,
+          "step": 33278,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train009",
+          "run": "b1k2026__v0__v00__train009",
+          "state": "complete",
+          "pid": 19816,
+          "step": 20000,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+        },
+        {
+          "id": "b1k2026__v0__v00__train009__preflight001",
+          "run": "b1k2026__v0__v00__train009__preflight001",
+          "state": "complete",
+          "pid": 4158855,
+          "step": 100,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/preflight001",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/preflight001/step000100/checkpoint"
+        }
+      ],
+      "device_errors": {},
+      "error": null
+    },
+    "/api/inference/jobs?benchmark=b1k2026&device=a100": {
+      "jobs": [
+        {
+          "state": "ready",
+          "pid": 2661336,
+          "start_ticks": 1456740593,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+        },
+        {
+          "state": "ready",
+          "pid": 2620795,
+          "start_ticks": 1456599402,
+          "host": "172.28.62.17",
+          "port": 8034,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 2420270,
+          "start_ticks": 1455895422,
+          "host": "172.28.62.17",
+          "port": 8034,
+          "checkpoint": "/nvme3/projects/memory_vla/outputs/official-radio-checkpoint/turning_on_radio_GR00T-checkpoint-150000"
+        },
+        {
+          "state": "stopped",
+          "pid": 2374129,
+          "start_ticks": 1455755685,
+          "host": "172.28.62.17",
+          "port": 8034,
+          "checkpoint": "/nvme3/projects/memory_vla/outputs/official-radio-checkpoint/turning_on_radio_GR00T-checkpoint-150000"
+        },
+        {
+          "state": "stopped",
+          "pid": 2360298,
+          "start_ticks": 1455703439,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step025000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 1648797,
+          "start_ticks": 1453506802,
+          "host": "172.28.62.17",
+          "port": 5580,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 1462807,
+          "start_ticks": 1452907955,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step015000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 1268351,
+          "start_ticks": 1452423694,
+          "host": "172.28.62.17",
+          "port": 5581,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step015000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 1111175,
+          "start_ticks": 1451958497,
+          "host": "172.28.62.17",
+          "port": 5580,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step005000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 1091925,
+          "start_ticks": 1451899002,
+          "host": "172.28.62.17",
+          "port": 5581,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step010000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 800887,
+          "start_ticks": 1451269017,
+          "host": "172.28.62.17",
+          "port": 5580,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step005000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 45023,
+          "start_ticks": 1449201180,
+          "host": "172.28.62.17",
+          "port": 8034,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 2732049,
+          "start_ticks": 1447040596,
+          "host": "172.28.62.17",
+          "port": 8034,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 1814607,
+          "start_ticks": 1446862205,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 666697,
+          "start_ticks": 1445826094,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step004000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 2111026,
+          "start_ticks": 1445274582,
+          "host": "172.28.62.17",
+          "port": 8069,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 904962,
+          "start_ticks": 1445039085,
+          "host": "172.28.62.17",
+          "port": 8068,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 645203,
+          "start_ticks": 1444677072,
+          "host": "172.28.62.17",
+          "port": 8068,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3433784,
+          "start_ticks": 1442557038,
+          "host": "172.28.62.17",
+          "port": 8068,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3170502,
+          "start_ticks": 1441901908,
+          "host": "172.28.62.17",
+          "port": 8067,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step004000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 2834714,
+          "start_ticks": 1441073689,
+          "host": "172.28.62.17",
+          "port": 8066,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 2310512,
+          "start_ticks": 1439801896,
+          "host": "172.28.62.17",
+          "port": 8064,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 2295941,
+          "start_ticks": 1439773927,
+          "host": "172.28.62.17",
+          "port": 8062,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 2944681,
+          "start_ticks": 1436881853,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 2740081,
+          "start_ticks": 1436858794,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 603559,
+          "start_ticks": 1434519946,
+          "host": "172.28.62.17",
+          "port": 8034,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step004000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 591320,
+          "start_ticks": 1434488688,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 4192226,
+          "start_ticks": 1432550682,
+          "host": "172.28.62.17",
+          "port": 8045,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train002/step002000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3662412,
+          "start_ticks": 1430780121,
+          "host": "172.28.62.17",
+          "port": 8044,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step004000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3659663,
+          "start_ticks": 1430772260,
+          "host": "172.28.62.17",
+          "port": 8043,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step004000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3656723,
+          "start_ticks": 1430764015,
+          "host": "172.28.62.17",
+          "port": 8034,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3653979,
+          "start_ticks": 1430755987,
+          "host": "172.28.62.17",
+          "port": 8042,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3650837,
+          "start_ticks": 1430746375,
+          "host": "172.28.62.17",
+          "port": 8041,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step002000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3523815,
+          "start_ticks": 1430312261,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3387669,
+          "start_ticks": 1429842730,
+          "host": "172.28.62.17",
+          "port": 8034,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint"
+        },
+        {
+          "state": "stopped",
+          "pid": 3381003,
+          "start_ticks": 1429819922,
+          "host": "172.28.62.17",
+          "port": 8033,
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step006000/checkpoint"
+        }
+      ],
+      "device_errors": {},
+      "error": null
+    },
+    "/api/inference/jobs?benchmark=b1k2026&device=local": {
+      "jobs": [
+        {
+          "state": "stopped",
+          "pid": 2896299,
+          "start_ticks": 352688103,
+          "host": "127.0.0.1",
+          "port": 5581,
+          "checkpoint": "/nvme3/checkpoints/memory_vla/official-n17-radio/turning_on_radio_GR00T-checkpoint-150000"
+        }
+      ],
+      "device_errors": {},
+      "error": null
+    }
+  },
+  "assets": {
+    "/": {
+      "served_sha256": "0a289df99f1958dba8dfdd11d613314fa8adf2f13e1361da3ec79482c4b6d963",
+      "expected_sha256": "0a289df99f1958dba8dfdd11d613314fa8adf2f13e1361da3ec79482c4b6d963",
+      "matches": true
+    },
+    "/training.js": {
+      "served_sha256": "3b2d9dbb4ba4980f87756c21d4c88d93b2e79925dee805cc788bede53a85b9f8",
+      "expected_sha256": "3b2d9dbb4ba4980f87756c21d4c88d93b2e79925dee805cc788bede53a85b9f8",
+      "matches": true
+    },
+    "/unified_workbench.js": {
+      "served_sha256": "4e5a37de02b5bed0871adb45f2d96fe6c9d2bfb7b92d3ac745afe6eef3ca3830",
+      "expected_sha256": "4e5a37de02b5bed0871adb45f2d96fe6c9d2bfb7b92d3ac745afe6eef3ca3830",
+      "matches": true
+    },
+    "/registry": {
+      "served_sha256": "77f4883aef2f22a5c3a8374fc43456b8688bfd75ee43624643756b2041c4b0fe",
+      "expected_sha256": "77f4883aef2f22a5c3a8374fc43456b8688bfd75ee43624643756b2041c4b0fe",
+      "matches": true
+    }
+  },
+  "services": {
+    "local": {
+      "hostname": "server-4090",
+      "checked_at": "01:41:43",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA GeForce RTX 4090",
+          "total_mb": 49140,
+          "used_mb": 1107,
+          "utilization": 0
+        },
+        {
+          "index": 1,
+          "name": "NVIDIA GeForce RTX 4090",
+          "total_mb": 49140,
+          "used_mb": 32633,
+          "utilization": 38
+        }
+      ]
+    },
+    "remote": {
+      "hostname": "gpuserver",
+      "checked_at": "01:42:43",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 42871,
+          "utilization": 100
+        },
+        {
+          "index": 1,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 42871,
+          "utilization": 0
+        },
+        {
+          "index": 2,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 35713,
+          "utilization": 71
+        },
+        {
+          "index": 3,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 13519,
+          "utilization": 38
+        }
+      ],
+      "host": "172.28.62.17",
+      "last_seen": "2026-12-03 01:41:44"
+    },
+    "a6000": {
+      "hostname": "lenovo-ThinkStation-PX",
+      "checked_at": "01:41:43",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA RTX 6000 Ada Generation",
+          "total_mb": 49140,
+          "used_mb": 5796,
+          "utilization": 40
+        }
+      ],
+      "host": "1024201092WYH@100.100.2.30",
+      "last_seen": "2026-12-03 01:41:43"
+    }
+  }
+}

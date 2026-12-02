@@ -130,6 +130,7 @@ def main():
               if(!$('launch-check').disabled)throw Error('One temporal buffer must not serve two environments');
             """)
             browser.js("""
+              $('launch-task').value='40';$('launch-task').dispatchEvent(new Event('change'));
               $('launch-tag').value='V0.0 Task40 browser check';
               $('launch-instance').value='0';$('launch-instance2').value='1';
             """)
@@ -138,7 +139,8 @@ def main():
               if(fixtureWrites.length)throw Error('Editing configuration must not submit it');
               fixtureServices.push({...fixturePolicy,pid:102,port:8034});allInferenceJobs=[...fixtureServices];
               fixtureServices.push({...fixturePolicy,pid:103,port:8035});allInferenceJobs=[...fixtureServices];
-              renderLaunchServices(serviceSnapshot);updateLaunchAvailability();
+              renderLaunchServices(serviceSnapshot);launchOptions.tasks=[{id:21,name:'collecting_childrens_toys'},{id:40,name:'make_microwave_popcorn'}];
+              $('launch-task').innerHTML='<option value="40">Task40</option>';updateLaunchAvailability();
             """)
             browser.wait("try { evaluationStages?.request(); return true; } catch(e) { return false; }")
             browser.js("""

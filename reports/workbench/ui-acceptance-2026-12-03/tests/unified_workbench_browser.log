@@ -1,0 +1,4 @@
+PASS: research graph persistence, topic creation, experiment association and directory selection
+PASS: unassigned running training can create a scheme under an existing topic, move, unlink and retain membership after reload
+PASS: all three research graph modes fill the SVG canvas at five exact viewport widths
+PASS: primary node graph/edges, graph selection/details/actions, hierarchy, complete lists, stable ordinals, shared notes, delete protection/undo, stale preview, three benchmarks, five exact viewport widths

@@ -125,13 +125,13 @@ def main():
                     time.sleep(.1)
             b.command('WebDriver:NewSession', {'capabilities': {}})
             b.command('WebDriver:Navigate', {'url': base + '/?benchmark=b1k2026&page=launch'})
-            b.wait("return !!document.querySelector('[data-launch-key=\"pipeline:pipe-fixture-4ewggb\"]')")
-            b.js("launchSelectedKey='pipeline:pipe-fixture-4ewggb';renderUnifiedLaunch()")
+            b.wait("return !!document.querySelector('[data-live-key=\"pipeline:pipe-fixture-4ewggb\"]')")
+            b.js("document.querySelector('[data-live-action=detail][data-live-key=\"pipeline:pipe-fixture-4ewggb\"]').click()")
             assert b.js("return document.querySelectorAll('#launch-unified-detail [data-launch-detail-tab]').length") == 3
             assert b.js("return document.querySelectorAll('#launch-unified-detail .launch-status-flow [data-phase=current]').length") == 1
             b.js("document.querySelector('[data-launch-detail-tab=logs]').click()")
             assert '正在准备推理服务' in b.js("return document.getElementById('launch-unified-detail').textContent")
-            assert b.js("return !!document.querySelector('[data-launch-section=issues] [data-launch-key=\"pipeline:pipe-failed\"]')")
+            assert b.js("return !!document.querySelector('#launch-live-issues [data-live-key=\"pipeline:pipe-failed\"]')")
             assert not b.js("return !!document.querySelector('[data-launch-section=history] [data-launch-key^=\"pipeline:\"]')")
             b.js("launchSelectedKey='pipeline:pipe-failed';launchDetailTab='overview';renderUnifiedLaunch()")
             assert '推理服务加载失败' in b.js("return document.querySelector('#launch-unified-detail [role=status]').textContent")
@@ -167,8 +167,11 @@ def main():
             assert not b.js("return document.getElementById('launch-overview-message').textContent.includes('状态更新失败')")
             # Both pages share log components and sources.
             b.js("selectPage('results');void window.benchmarkWorkbench.selectRun({run:'evaluation-fixture'})")
-            b.wait("return document.getElementById('log').textContent.includes('env02/evaluator.log')")
-            assert b.js("return document.querySelectorAll('#log .launch-log-block').length") == 2
+            b.wait("return window.workbenchResults.current()?._raw?.id==='evaluation-fixture'")
+            b.js("document.querySelector('[data-result-extra=log]').click()")
+            b.wait("return document.querySelectorAll('#log [data-log-source]').length===2")
+            b.js("document.querySelectorAll('#log [data-log-source]')[1].click()")
+            assert 'env02' in b.js("return document.querySelector('#log [data-log-full]').href"), 'exact second environment log remains accessible'
             b.js("selectPage('launch');launchSelectedKey='eval:evaluation-fixture';renderUnifiedLaunch()")
             for width in (1440, 1024, 768, 390, 320):
                 b.command('WebDriver:SetWindowRect', {'width': width, 'height': 1000})
@@ -195,7 +198,7 @@ def main():
             b.wait("return !launchOverviewBusy")
             assert not b.js("return Object.keys(launchDeviceErrors).length"), b.js("return launchDeviceErrors")
             assert not b.js("return !!serviceStopReason(allInferenceJobs[0])")
-            b.js("launchSelectedKey='pipeline:pipe-failed';renderUnifiedLaunch()")
+            b.js("launchSelectedKey='pipeline:pipe-failed';document.getElementById('launch-unified-detail').dataset.liveOpen='1';renderUnifiedLaunch()")
             assert not b.js("return document.querySelector('[data-pipeline-delete]').disabled")
             # Cancelling the preview does not delete the record.
             b.js("window.confirm=()=>false;document.querySelector('[data-pipeline-delete]').click()")
@@ -208,21 +211,21 @@ def main():
             b.command('WebDriver:Refresh')
             b.wait("return typeof launchOverviewBusy!=='undefined' && !launchOverviewBusy && launchPipelineJobs.length>0")
             assert not b.js("return !!document.querySelector('[data-launch-key=\"pipeline:pipe-failed\"]')"), 'Deleted startup record reappeared after refresh'
-            b.js("window.confirm=()=>true;launchSelectedKey='pipeline:pipe-interrupted';renderUnifiedLaunch();document.querySelector('[data-pipeline-delete]').click()")
+            b.js("window.confirm=()=>true;launchSelectedKey='pipeline:pipe-interrupted';document.getElementById('launch-unified-detail').dataset.liveOpen='1';renderUnifiedLaunch();document.querySelector('[data-pipeline-delete]').click()")
             b.wait("return !pipelineDeleteBusy && !launchPipelineJobs.some(j=>j.id==='pipe-interrupted')")
             assert interrupted not in pipelines
             assert len(writes) == 8
             pipe.update(state='loading', evaluation_id=None)
             b.js("void checkPipelineCapability(true)")
             b.wait("return launchPipelineJobs.some(j=>j.id==='pipe-fixture-4ewggb'&&j.state==='loading')")
-            b.js("launchSelectedKey='pipeline:pipe-fixture-4ewggb';renderUnifiedLaunch()")
+            b.js("launchSelectedKey='pipeline:pipe-fixture-4ewggb';document.getElementById('launch-unified-detail').dataset.liveOpen='1';renderUnifiedLaunch()")
             assert not b.js("return !!document.querySelector('[data-pipeline-delete]')"), 'Active startup must not be deleted'
             pipe.update(state='submitted', evaluation_id=job['id'])
             services.append(dict(benchmark='b1k2026', state='ready', pid=123, start_ticks=456,
                                  host='fixture.test', port=8033, checkpoint='/fixture/checkpoint', gpu_index=0))
             b.js("void Promise.all([refreshLaunchJobs(),refreshAllInference()]).then(()=>window.serviceReady=true)")
             b.wait("return !!window.serviceReady")
-            b.js("window.confirm=()=>true;launchSelectedKey=launchServiceKey(allInferenceJobs[0]);renderUnifiedLaunch();document.querySelector('[data-launch-action=stop]').click()")
+            b.js("window.confirm=()=>true;launchSelectedKey=launchServiceKey(allInferenceJobs[0]);document.getElementById('launch-unified-detail').dataset.liveOpen='1';renderUnifiedLaunch();document.querySelector('[data-launch-action=stop]').click()")
             b.wait("return !launchServiceBusy.size && allInferenceJobs[0]?.state==='stopped'")
             assert writes[-1][0] == '/api/inference/stop' and len(writes) == 9, writes
             print('PASS: startup feedback, empty notice, service stop, pause/delete, failed/interrupted record deletion, cancel, refresh and five widths')

@@ -67,7 +67,7 @@ function nativeCheckpointOwner(candidates,path){
  return candidates.length===1&&!candidates[0].continuation&&!/\/continuations\/append\d+\//.test(path)?candidates[0]:null;
 }
 function evaluationPresentation(n){
- const r=n.raw||{},adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(r):r;
+ const r=n.raw||{},adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(n.benchmark==='libero'?{job:r}:r):r;
  const stage=r.stage_protocol==='diagnostic-stage-v1'||r.stage_summary?.protocol==='diagnostic-stage-v1'||Boolean(record._stage_summary);
  const d=r.stage_summary||record._stage_summary||{},state=r.state||r.status||record.status;
  const count=stage?d.recorded_units:record.completed_episodes??r.completed_episodes??r.recorded_episodes;

@@ -1,0 +1,40 @@
+[
+  {
+    "page": "training",
+    "cache": "cold",
+    "samples": 3,
+    "fcp_ms": 109,
+    "fcp_ms_n": 3,
+    "load_ms": 6613.23,
+    "load_ms_n": 3,
+    "load_requests": 23,
+    "load_requests_n": 3,
+    "switch_ms": 13266,
+    "switch_ms_n": 3,
+    "switch_requests": 8,
+    "switch_requests_n": 3,
+    "video_first_frame_ms": null,
+    "video_first_frame_ms_n": 0,
+    "video_requests": null,
+    "video_requests_n": 0
+  },
+  {
+    "page": "training",
+    "cache": "hot",
+    "samples": 3,
+    "fcp_ms": 119,
+    "fcp_ms_n": 3,
+    "load_ms": 6176.99,
+    "load_ms_n": 3,
+    "load_requests": 22,
+    "load_requests_n": 3,
+    "switch_ms": 12681,
+    "switch_ms_n": 3,
+    "switch_requests": 8,
+    "switch_requests_n": 3,
+    "video_first_frame_ms": null,
+    "video_first_frame_ms_n": 0,
+    "video_requests": null,
+    "video_requests_n": 0
+  }
+]

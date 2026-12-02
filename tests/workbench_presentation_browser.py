@@ -131,6 +131,9 @@ def main():
                 panels.append(b.js("return document.getElementById('device-dialog').innerHTML"))
                 b.js("document.getElementById('close-device-dialog').click()")
             assert panels[0] == panels[1], 'Every page must use one device component'
+            b.js("document.getElementById('open-device-dialog').click()")
+            b.js("window.deviceInitialDone=false;window.workbenchShell.devices.refresh().finally(()=>deviceInitialDone=true)")
+            b.wait('return window.deviceInitialDone')
             for state, label in [('training', '训练中'), ('waiting_for_gpus', '等待GPU释放'), ('resuming', '正在恢复')]:
                 device_training[:] = [dict(run='legacy-training', status=state, gpus=[1])]
                 b.js("window.deviceRefreshDone=false;window.workbenchShell.devices.refresh().then(()=>window.deviceRefreshDone=true)")
@@ -156,19 +159,25 @@ def main():
             assert 'N1.7' in b.js("return document.querySelector('#runs .result-record').title"), 'Keep complete context available on hover'
             assert 'checkpoint' in b.js("return document.getElementById('configuration-details').textContent"), 'Full notes remain in details'
             assert 'N1.7' not in b.js("return document.getElementById('detail-subtitle').textContent")
-            assert b.js("return document.querySelectorAll('#configuration-details .result-config-group').length") >= 3
+            assert b.js("return document.querySelectorAll('#configuration-details .result-config-section').length") >= 2
+            assert b.js("return !!document.querySelector('#configuration-details details')"), 'technical context remains available in folded details'
             assert not b.js("return document.getElementById('summary').textContent.includes('2025')")
             assert b.js("return resultStageName({_raw:{stage_plan:{stage_labels:{a:'open door · microwave_hjjxmi_0'}}}},'a')") == '打开门 · 微波炉'
             assert b.js("return resultNatureOf({_raw:{engineering_smoke:true}})") == 'engineering'
             assert b.js("return resultNatureOf({_raw:{notes:'工程测试',step:3}})") == 'unknown'
-            b.wait("return document.getElementById('result-research-select').selectedOptions[0].textContent.includes('阶段拆解 / 专项训练')")
+            # 96b4649 intentionally moved membership editing out of the result overview.
+            # Keep the legacy editor's data-contract regression without restoring that UI.
+            b.wait("return !!resultGraph")
+            assert b.js("return document.getElementById('result-membership').hidden")
+            b.js("renderResultMembership(selected)")
+            b.wait("return document.getElementById('result-research-select').selectedOptions[0]?.textContent.includes('阶段拆解 / 专项训练')")
             assert b.js("return resultNatureOf(window.workbenchResults.current())") == 'research'
             assert 'train005' in b.js("return document.getElementById('result-research-manage').href")
             b.js("const s=document.getElementById('result-research-select');s.value='rg-other';s.dispatchEvent(new Event('change'))")
             b.js("renderDetails(window.workbenchResults.current())")
             assert b.js("return document.getElementById('result-research-select').value") == 'rg-other', 'Refresh retains unsaved membership'
-            b.js("document.querySelector('[data-config-group]').open=true;renderDetails(window.workbenchResults.current())")
-            assert b.js("return document.querySelector('[data-config-group]').open"), 'Refresh must preserve open configuration'
+            b.js("document.querySelector('.result-config-technical').open=true;renderDetails(window.workbenchResults.current())")
+            assert b.js("return document.querySelector('.result-config-technical').open"), 'Refresh must preserve open configuration'
             for width in (1440, 1024, 768, 390, 320):
                 b.js(f"const f=document.createElement('iframe');f.id='layout-probe';f.style='width:{width}px;height:900px;border:0';f.src='/?benchmark=b1k2026&page=results';document.body.append(f);")
                 b.wait("return !!document.getElementById('layout-probe').contentWindow.workbenchResults?.current()")
@@ -180,9 +189,11 @@ def main():
             b.wait("return document.getElementById('result-research-message').textContent==='已保存归属'")
             assert len(graph['links']) == 1 and graph['links'][0]['scheme'] == 'rg-other'
             assert json.loads(graph['links'][0]['record'])[0] == 'train', 'Only supported real training associations are saved'
+            b.js("renderResultMembership(selected)")
             b.js("const s=document.getElementById('result-research-select');s.value='';s.dispatchEvent(new Event('change'));document.getElementById('result-research-save').click()")
             b.wait("return document.getElementById('result-research-message').textContent==='已保存归属'")
             assert not graph['links'], 'Explicit unassign removes only the selected training link'
+            b.js("renderResultMembership(selected)")
             b.js("const s=document.getElementById('result-research-select');s.value='rg-scheme';s.dispatchEvent(new Event('change'));document.getElementById('result-research-save').click()")
             b.wait("return document.getElementById('result-research-message').textContent==='已保存归属'")
             assert len(graph['links']) == 1 and graph['links'][0]['scheme'] == 'rg-scheme'
@@ -195,13 +206,14 @@ def main():
                            dict(unit_id='env01-first', seed=42, stages=[dict(stage_id='switch', occurrence_id='skill_7')], budgets={'skill_7': 534})]),
                        artifacts=[dict(path='env01/progress/env01-first.jsonl', url='/api/launch/artifact?run=fixture&path=env01/progress/env01-first.jsonl')])
             b.js("window.workbenchResults.set([window.workbenchBenchmarks.get('b1k2026').results.normalize(" + json.dumps(job) + ")])")
-            b.wait("return document.getElementById('result-live-observation')?.textContent.includes('116 / 534')")
+            b.wait("return document.getElementById('result-environments')?.textContent.includes('116 / 534')")
             summary = b.js("return document.getElementById('summary').textContent")
-            assert '0 / 10' in summary and '剩余 10' in summary and '打开开关' in summary, summary
+            assert '0 / 10' in summary, summary
+            assert '打开开关' in b.js("return document.getElementById('result-environments').textContent")
             assert '0.0%' not in summary, 'No fabricated success rate before a completed stage unit'
             for width in (390, 320):
                 b.js(f"const f=document.createElement('iframe');f.id='stage-layout';f.style='width:{width}px;height:900px;border:0';f.src='/?benchmark=b1k2026&page=results';document.body.append(f)")
-                b.wait("return !!document.getElementById('stage-layout').contentDocument.getElementById('result-live-observation')")
+                b.wait("return document.getElementById('stage-layout').contentDocument.getElementById('result-environments')?.textContent.includes('116 / 534')")
                 assert b.js("const d=document.getElementById('stage-layout').contentDocument;return d.documentElement.scrollWidth<=d.documentElement.clientWidth+1"), width
                 b.js("document.getElementById('stage-layout').remove()")
             b.command('WebDriver:Navigate', {'url': base + '/workbench?benchmark=b1k2026'})
@@ -212,11 +224,18 @@ def main():
                 b.js("document.querySelectorAll('#tree .tree-row').forEach(row=>{const node=row.querySelector('[data-kind]'),toggle=row.querySelector('[data-expand]');if(['research','family','version'].includes(node?.dataset.kind)&&toggle?.getAttribute('aria-expanded')==='false')toggle.click();})")
             b.js("document.querySelector('#tree [data-kind=train]').click()")
             b.wait("return !!document.querySelector('.rg-training-annotation textarea:not(:disabled)')")
+            b.js("document.querySelector('.rg-note-edit').click()")
             b.js("const t=document.querySelector('.rg-training-annotation textarea');t.value='检查开门专项的学习效果';t.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('refresh').click()")
             b.wait("return !document.getElementById('refresh').disabled")
             assert b.js("return document.querySelector('.rg-training-annotation textarea').value") == '检查开门专项的学习效果'
-            b.js("document.querySelector('.rg-note-actions button').click()")
-            b.wait("return document.querySelector('.rg-note-actions [role=status]')?.textContent==='已保存'")
+            b.wait("return !document.querySelector('.rg-note-actions button:not(.rg-note-cancel)').disabled")
+            b.js("document.querySelector('.rg-note-actions button:not(.rg-note-cancel)').click()")
+            try:
+                b.wait("return document.querySelector('.rg-note-preview')?.textContent==='检查开门专项的学习效果'")
+            except AssertionError:
+                print(b.js("return {status:document.querySelector('.rg-save')?.textContent,editor:document.querySelector('.rg-note-actions')?.outerHTML,preview:document.querySelector('.rg-note-preview')?.outerHTML,inspector:document.getElementById('inspector').innerText}"))
+                print('writes:',writes,'graph:',graph)
+                raise
             assert graph['styles'][0]['note'] == '检查开门专项的学习效果'
             b.wait("return !!document.querySelector('#tree [data-kind=checkpoint]')")
             b.js("document.querySelector('#tree [data-kind=checkpoint]').click()")

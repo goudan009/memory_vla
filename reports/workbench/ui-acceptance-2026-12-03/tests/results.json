@@ -1,0 +1,75 @@
+[
+  {
+    "command": [
+      "python3",
+      "tests/experiment_management_browser.py"
+    ],
+    "exit_code": 0,
+    "seconds": 8.58
+  },
+  {
+    "command": [
+      "python3",
+      "tests/workbench_shared_browser.py"
+    ],
+    "exit_code": 0,
+    "seconds": 6.98
+  },
+  {
+    "command": [
+      "python3",
+      "tests/workbench_presentation_browser.py"
+    ],
+    "exit_code": 0,
+    "seconds": 5.82
+  },
+  {
+    "command": [
+      "python3",
+      "tests/inference_evaluation_browser.py",
+      "http://127.0.0.1:36195"
+    ],
+    "exit_code": 0,
+    "seconds": 4.47
+  },
+  {
+    "command": [
+      "python3",
+      "tests/inference_source_sync_browser.py"
+    ],
+    "exit_code": 0,
+    "seconds": 5.02
+  },
+  {
+    "command": [
+      "python3",
+      "tests/evaluation_startup_feedback_browser.py"
+    ],
+    "exit_code": 0,
+    "seconds": 6.43
+  },
+  {
+    "command": [
+      "python3",
+      "tests/n17_training_browser.py"
+    ],
+    "exit_code": 0,
+    "seconds": 6.33
+  },
+  {
+    "command": [
+      "node",
+      "tests/workbench_layout_browser.cjs"
+    ],
+    "exit_code": 1,
+    "seconds": 0.03
+  },
+  {
+    "command": [
+      "node",
+      "tests/unified_workbench_browser.cjs"
+    ],
+    "exit_code": 0,
+    "seconds": 8.93
+  }
+]

@@ -107,6 +107,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     ['queued','waiting_for_four_runs','waiting_for_gpus'].includes(state) ? 'queue' :
     ['paused','cancelled','stopped','not_prepared'].includes(state) ? 'paused' : 'running') + '">' + esc(stateName(state)) + '</span>';
   let mounted = false, options = null, jobs = [], chosen = null, detail = null, busy = false, refreshing = false, view = 'overview', lastOptionsAt = 0, recommendation = null, jobActionBusy = false;
+  let researchScheme=null;
+  async function bindResearchScheme(context,run,arm){
+    if(!run||!arm)throw Error('提交回执缺少精确训练身份，请在实验管理中手动归属');
+    for(let attempt=0;attempt<2;attempt++){
+      const response=await fetch('/api/research-graph',{cache:'no-store'}),graph=await response.json();
+      if(!response.ok||graph.error)throw Error(graph.error||'研究图谱不可查');
+      if(!graph.items?.some(i=>i.id===context.id&&i.kind==='scheme'&&i.scope===context.scope))throw Error('研究方案已变更，请手动归属');
+      const record=JSON.stringify(['train',context.device,run,arm]);
+      graph.links=graph.links.filter(l=>!(l.scope===context.scope&&l.record===record));
+      graph.links.push({scope:context.scope,record,scheme:context.id});
+      const saved=await fetch('/api/research-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(graph)});
+      if(saved.status===409&&attempt===0)continue;
+      const result=await saved.json();
+      if(!saved.ok||result.error)throw Error(result.error||'研究归属保存失败');
+      const verified=await fetch('/api/research-graph',{cache:'no-store'}),current=await verified.json();
+      if(!verified.ok||!current.links?.some(l=>l.scope===context.scope&&l.record===record&&l.scheme===context.id))throw Error('研究归属未核实，请手动核对');
+      return;
+    }
+  }
   let trainingDevice = 'a100', refreshPromise=null, switchingDevice=false, trainingSource='all';
   let jobDevices=['a100','a6000'], dashboardBenchmark='b1k', jobSnapshots=new Map();
   const is2026=()=>dashboardBenchmark==='b1k2026';
@@ -184,6 +203,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     trainingDrafts.set(draftKey(),{values:formValues(),tasks:options?selectedDatasets().map(d=>d.task):null,gpus:options?selectedGPUs():null});
   }
   function resetTrainingScope(){
+    researchScheme=null;
     additionalTrainingContext=null;
     trainingStages?.dispose();
     scopeGeneration++;detailReadGeneration++;lastDetailPoll=null;trainingDetailReads.clear();
@@ -205,6 +225,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     renderCheckpointChoices();renderTaskChoices();datasetHint();updateBatch();invalidatePlan();
   }
   function configureBenchmark(next){
+    researchScheme=null;
     saveTrainingDraft();resetTrainingScope();
     dashboardBenchmark=next;jobDevices=[...adapter().devices];
     checkedTrainingKey=null;wasNative=false;
@@ -1169,6 +1190,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(start&&checkedTrainingKey!==key)throw Error('请先检查当前配置；修改后需要重新检查。');
       checkedTrainingKey=null;
       message(start ? '提交训练…' : '检查配置…');
+      const scheme=start&&researchScheme?.scope===dashboardBenchmark?{...researchScheme,device:trainingDevice}:null;
       const result = await api(start ? 'start' : 'preview', params);
       if(!start&&result.ready===false)throw Error('当前设备资源不足，请调整设备或等待资源释放后重新检查。');
       el('train-plan').hidden = false; el('train-plan').textContent = JSON.stringify(result,null,2);
@@ -1179,6 +1201,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         message(result.auto_evaluation_error?'训练已提交，但自动评估绑定失败：'+result.auto_evaluation_error:((result.status||result.state)==='queued'?'已加入训练队列；GPU空闲后启动，源码快照已固定。':'训练已提交，源码快照已固定。')+(result.auto_evaluation?' 自动评估计划已保存。':''),!!result.auto_evaluation_error);
         showDetailLoading();
         selectView('detail');
+        if(scheme){
+          researchScheme=null;
+          try{await bindResearchScheme(scheme,submitted.run||result.run_id,submitted.arm||'baseline');message('训练已提交，研究方案归属已保存并核对。');}
+          catch(error){message('训练已提交，研究归属未完成：'+error.message+'；请使用实验管理的手动归属入口。',true);}
+        }
         await refresh();
       } else {
         checkedTrainingKey=key;
@@ -2125,6 +2152,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     };
     el('train-new').onclick = async () => {
       if(busy||jobActionBusy||switchingDevice)return;
+      researchScheme=null;
       if(view==='new'){showSetupStep(setupStep,true);return;}
       if(view==='detail'&&chosen)returnTrainingTarget={device:trainingDevice,run:chosen.run,arm:chosen.arm};
       if(is2026()&&trainingDevice!=='a100'){el('train-device').value='a100';await el('train-device').onchange();}
@@ -2466,7 +2494,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(document.body.classList.contains('workbench-embedded')&&window.parent!==window)window.parent.postMessage(handoff,location.origin);
     };
   }
-  window.trainingDashboard = {refresh:()=>mounted?refresh():undefined,selectRun:async target=>{
+  window.trainingDashboard = {refresh:()=>mounted?refresh():undefined,newTraining:async target=>{
+    await openTrainingDashboard();await el('train-new').onclick();
+    if(view==='new'&&target?.research_scheme){researchScheme={id:target.research_scheme,scope:dashboardBenchmark};message('已从研究方案打开；提交成功后保存精确训练归属。');}
+  },selectRun:async target=>{
     await window.trainingDashboard.open();
     if(!mounted)throw Error('训练面板未就绪');
     if(target.device!==trainingDevice){el('train-device').value=target.device;await el('train-device').onchange();}

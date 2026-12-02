@@ -78,9 +78,9 @@ def main():
             browser.wait("return window.benchmarkWorkbench?.current()==='b1k2026'&&typeof submitInference==='function'")
             browser.js("$('launch-inference-tab').click();")
             browser.wait("return !!inferenceOptions&&!inferenceLoading")
-            assert browser.js("return !$('model-config').hidden&&$('eval-config').hidden"), 'inference and evaluation must have separate views'
+            assert browser.js("return !$('model-config').hidden&&!$('eval-config').hidden"), 'compact workspace keeps both configurations visible'
             assert not writes, 'page loading must not sync or submit'
-            assert browser.js("return $('inference-port').required&&!$('inference-port').closest('#inference-advanced')&&!$('inference-inline-status').hidden"), 'port must be visible and required'
+            assert browser.js("return $('inference-port').required&&!$('inference-port').closest('#inference-advanced')&&$('inference-port').getClientRects().length>0"), 'port must be visible and required'
 
             def reset(benchmark='b1k2026', device='a100'):
                 writes.clear(); state.update(synced=False,fail=None,gate=None,jobs=[]); entered.clear()
@@ -108,14 +108,16 @@ def main():
             assert writes[0][1] == dict(device='a100',benchmark='b1k2026',once=True,if_changed=True)
             assert writes[1][1]['port']==8033
             assert browser.js("return $('inference-message').classList.contains('good')")
-            assert browser.js("return launchView==='inference'&&!$('inference-status-dialog').open&&$('inference-inline-status-host').contains($('inference-shared-status'))&&$('inference-status-state').textContent.includes('加载')&&$('inference-status-log').textContent.includes('loading checkpoint')")
+            browser.js("$('inference-status-open').click()")
+            assert browser.js("return launchView==='new'&&$('inference-status-dialog').open&&$('inference-status-state').textContent.includes('加载')&&$('inference-status-log').textContent.includes('loading checkpoint')")
+            browser.js("$('inference-status-dialog').close()")
             state['jobs'][0].update(state='ready',log_tail='fixture: ready')
             browser.js("void refreshAllInference().then(()=>window.fixtureRefreshed=true)")
             browser.wait('return !!window.fixtureRefreshed')
             browser.wait("return $('inference-status-state').textContent.includes('就绪')&&!$('inference-status-next').hidden")
-            assert browser.js("return launchView==='inference'&&!$('inference-status-dialog').open")
+            assert browser.js("return launchView==='new'&&!$('inference-status-dialog').open")
             browser.js("$('inference-status-next').click();")
-            assert browser.js("return launchView==='new'&&!$('eval-config').hidden&&!$('inference-status-bar').hidden")
+            assert browser.js("return launchView==='new'&&!$('eval-config').hidden&&!!document.querySelector('[data-live-node][data-kind=service]')"), 'ready service remains available in live topology'
             browser.js("$('inference-status-open').click();")
             assert browser.js("return $('inference-status-dialog').open&&$('inference-status-log').textContent.includes('fixture: ready')")
             state['jobs'][0].update(state='failed',log_tail='fixture: CUDA out of memory')
@@ -143,7 +145,7 @@ def main():
                          "$('benchmark-choice').value='b1k';$('benchmark-choice').dispatchEvent(new Event('change'));$('benchmark-choice').value='b1k2026';$('benchmark-choice').dispatchEvent(new Event('change')); "):
                 reset(); gate=threading.Event(); state['gate']=gate; submit(True)
                 assert entered.wait(5)
-                assert browser.js("return launchView==='inference'&&!$('inference-status-dialog').open&&$('inference-status-state').textContent.includes('同步')")
+                assert browser.js("return launchView==='new'&&!$('inference-status-dialog').open&&$('inference-status-state').textContent.includes('同步')")
                 browser.js(edit); gate.set(); finished()
                 assert [p for p,_ in writes] == ['/api/training/sync'], writes
             print('PASS: failures and edited config/device/benchmark cannot start', flush=True)

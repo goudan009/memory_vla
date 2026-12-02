@@ -49,6 +49,8 @@ def main():
         queue_capabilities=dict(enqueue=True, resume=True, cancel=True), training_reservations=[],
         sync=dict(enabled=False, state='synced', digest='fixture', file_count=1))
     writes = []
+    graph=dict(revision=0,items=[dict(id='acceptance-scheme',kind='scheme',scope='b1k2026')],links=[],styles=[])
+    conflict=[True]
     class Handler(server.Handler):
         root = ROOT/'evaluation'
         def log_message(self, *args): pass
@@ -57,6 +59,7 @@ def main():
             if not route.startswith('/api/'): return super().do_GET()
             data = {}
             if route == '/api/services': data = {k:dict(ok=True,gpus=[],processes=[]) for k in ('local','remote','a6000')}
+            elif route == '/api/research-graph': data = graph
             elif route == '/api/training/options': data = options
             elif route == '/api/training/jobs': data = {'jobs':[train]}
             elif route == '/api/training/detail': data = dict(job=train, configuration={'request':template}, metrics=[], checkpoints=[])
@@ -72,6 +75,14 @@ def main():
             route = urlparse(self.path).path
             value = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             writes.append((route, value))
+            if route == '/api/research-graph':
+                if conflict.pop() if conflict else False:
+                    graph['revision']+=1
+                    graph['styles'].append(dict(scope='b1k2026',record='unrelated',note='another session'))
+                    return self._json({'error':'revision conflict'},409)
+                assert value['revision']==graph['revision']
+                graph.update(value);graph['revision']+=1
+                return self._json(graph)
             if route == '/api/training/cancel':
                 train.update(state='cancelled', can_cancel=False)
                 train['resume']['queue_restart'] = True
@@ -91,8 +102,9 @@ def main():
             browser.command('WebDriver:NewSession',{'capabilities':{}})
             browser.command('WebDriver:Navigate',{'url':f'http://127.0.0.1:{http.server_port}/?benchmark=b1k2026&page=training'})
             browser.wait("return !!document.querySelector('#train-new')&&!$('train-new').disabled")
+            browser.js("window.opened=false;window.workbenchNavigation.select({type:'new',page:'training',benchmark:'b1k2026',research_scheme:'acceptance-scheme'}).finally(()=>opened=true)")
+            browser.wait('return window.opened')
             browser.js("""
-                $('train-new').click();
                 if($('train-enqueue').disabled||$('train-enqueue').closest('label').hidden)throw Error('Queue hidden');
                 if(!$('train-share').disabled)throw Error('Unsupported GPU sharing leaked');
                 $('train-enqueue').checked=true;$('train-enqueue').dispatchEvent(new Event('change',{bubbles:true}));
@@ -131,6 +143,18 @@ def main():
             assert formal['accept_preflight']==run+'__preflight001' and formal['cleanup_preflight']
             assert not {'pause_after_steps','stop_after_steps','auto_resume_preflight'} & formal.keys()
             print('PASS: engineering/formal queue previews', flush=True)
+            browser.js("$('train-submit').click()")
+            browser.wait("return $('train-action-dialog').open")
+            browser.js("$('train-action-confirm').click()")
+            try:
+                browser.wait("return $('train-message').textContent.includes('归属已保存并核对')")
+            except AssertionError:
+                print(browser.js("return {message:$('train-message').textContent,disabled:$('train-submit').disabled,invalid:[...$('train-form').querySelectorAll(':invalid')].map(n=>({id:n.id,message:n.validationMessage}))}"), [p for p,_ in writes], graph,flush=True)
+                raise
+            assert graph['links']==[dict(scope='b1k2026',record=json.dumps(['train','a100',run,'baseline'],separators=(',',':')),scheme='acceptance-scheme')]
+            assert graph['styles'][0]['note']=='another session'
+            assert sum(p=='/api/training/start' for p,_ in writes)==1
+            print('PASS: scheme handoff binds exact submitted identity; graph conflict preserves concurrent edits',flush=True)
             browser.js("window.confirm=()=>true;window.trainingDashboard.selectRun({device:'a100',run:'"+train['run']+"',arm:'baseline'}).then(()=>window.fixtureDetailReady=true).catch(e=>window.fixtureDetailError=String(e));")
             browser.wait("if(window.fixtureDetailError)throw Error(window.fixtureDetailError);return window.fixtureDetailReady===true")
             print('PASS: training detail selected', flush=True)
@@ -250,7 +274,7 @@ def main():
             browser.js("window.fixtureDetailReady=false;window.trainingDashboard.selectRun({device:'a100',run:'"+train['run']+"',arm:'baseline'}).then(()=>window.fixtureDetailReady=true).catch(e=>window.fixtureDetailError=String(e));")
             browser.wait("if(window.fixtureDetailError)throw Error(window.fixtureDetailError);return window.fixtureDetailReady===true")
             browser.js("if($('train-resume-open').disabled)throw Error('Cancelled queue cannot be recovered');")
-            assert all(p in ('/api/training/preview','/api/training/resume','/api/training/cancel') for p,_ in writes)
+            assert all(p in ('/api/training/preview','/api/training/start','/api/research-graph','/api/training/resume','/api/training/cancel') for p,_ in writes)
             print('PASS: shared N1.7 queue preview, canonical identity, strict 50/100 preflight, pending formal dependency, resume preview/queue, cancellation; all writes intercepted.')
         finally:
             firefox.terminate();firefox.wait(timeout=15)

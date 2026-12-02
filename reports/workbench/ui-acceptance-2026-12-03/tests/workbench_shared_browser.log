@@ -1,0 +1,1 @@
+PASS: nonblocking review hydration, canonical directory/breadcrumb, no hidden evaluation reads on training, reused detail, shared comparison/review/notes, training controls, 3-benchmark isolation, 5 viewport widths; all writes mocked.
