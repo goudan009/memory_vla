@@ -1,14 +1,14 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
-  "observed_at": "2026-12-03T06:40:48.083617+08:00",
+  "observed_at": "2026-12-03T06:50:00+08:00",
   "node_id": "eval008-12k",
   "state": "waiting",
   "summary": "抓袋续训仍在运行，完整12k断点未发布，等待依赖完成。",
   "evidence": [
-    "reports/training/night-20261203/patrol-0640.json",
+    "reports/training/night-20261203/patrol-0650.json",
     "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
-    "8765 detail checkpoints仅含9000/6000/4000，当前step10858"
+    "8765 detail checkpoints仅含9000/6000/4000，当前step11026"
   ],
   "job_ids": [],
-  "retry_at": "2026-12-02T22:45:48.083+00:00"
+  "retry_at": "2026-12-03T06:55:00+08:00"
 }
