@@ -6,10 +6,10 @@
   "evidence": [
     "8765 launch/jobs：ce825e6e0099与7e25517e0311均running，各2环境；connection-v1 max_envs_per_service4，现有作业预留4会话",
     "8765 inference/jobs：172.28.62.17:8033 ready PID2661336 GPU3，原20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-    "8765 services local checked_at02:26:11，remote checked_at02:27:11 last_seen2026-12-03 02:26:12；reports/training/night-20261203/patrol-0226.json",
+    "services local02:30:46 remote02:31:46 last_seen02:30:47；reports/training/night-20261203/patrol-0230.json",
     "本轮无preview/start；资源释放后核对认证task040_b57d225aa65a，沿现有请求先写意图、preview、核预算、start"
   ],
   "job_ids": [],
-  "retry_at": "2026-12-03T02:30:00+08:00",
-  "observed_at": "2026-12-03T02:26:16+08:00"
+  "retry_at": "2026-12-03T02:37:00+08:00",
+  "observed_at": "2026-12-03T02:30:47+08:00"
 }

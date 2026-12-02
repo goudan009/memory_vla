@@ -1,5 +1,11 @@
 # Progress
 
+### v058 02:30(+08:00)生产巡检
+
+02:30(+08:00)有限巡检：008实跑6409/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条lr_used均1e-5；9k/12k未发布。原20k开门ce825e6e0099成功0/有效4（四次stage_timeout），关门7e25517e0311成功1/有效4（三次stage_timeout），均无效0、各余6且仍running，未人工视频复核。8033四会话配额仍被两个双环境作业预留，开机waiting，retry_at=2026-12-03T02:37:00+08:00。本轮GPU提交/工程修复0；006 paused12000、009错误append paused33766、007 complete12000且worker均退出。既有blocked保持；008未完整12k不解锁评估。证据：reports/training/night-20261203/patrol-0230.md及.json。
+
+本地唯一执行者Codex /root，main a8e31a0；类别科研，沿用主题rg-v00-stage及抓袋方案rg-v00-stage-bag。作业归属、输出、checkpoint及设备证据来自8765；仅维护执行记录，保留其他会话未提交代码。退出后交给既有timer。
+
 # Plan v056 — Train009 追加训练 20000→40000（2026-12-02）
 
 > 当前动作：Train009 append001 已通过追加阶段 preview 并提交，正在双 A100 0/1 上从累计 step20000 向 step40000 运行；严格“续跑训练”按钮对已完成作业按设计不可用，应使用同一训练记录的“追加训练”入口。
