@@ -2,14 +2,16 @@
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "node_id": "train008-continue",
   "state": "running",
-  "summary": "抓袋续训实跑6125/12000，首50步实际学习率全部1e-5且Batch64，继续等待已批准保存点。",
-  "observed_at": "2026-12-03T02:14:59+08:00",
+  "summary": "抓袋续训实跑6215/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+  "job_ids": [
+    "b1k2026__v0__v00__train008"
+  ],
   "evidence": [
-    "8765 GET /api/training/detail?device=a100&benchmark=b1k2026&run=b1k2026__v0__v00__train008&arm=baseline：PID2887761，worker_alive=true，running，A100 GPU0",
-    "metrics step6001至6050恰50条，lr_used唯一值0.00001；step6125 lr_used0.00001 global_gradient_norm0.34701207280158997 samples_per_second25.77038680523108",
-    "configuration.batch：world_size1×microbatch8×accumulation8=64；continuation constant warmup0 optimizer/rng/dataset_cursor retain；checkpoint_policy steps9000/12000",
-    "Output/B1k2026/v0/v00/train008/step006000/checkpoint；parent SHA256 7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9；checkpoint_index complete=true step6000，尚无9k/12k发布",
+    "8765 GET /api/training/detail?device=a100&benchmark=b1k2026&run=b1k2026__v0__v00__train008&arm=baseline：PID2887761，worker_alive=true，running，A100 GPU0，6215/12000",
+    "step6215 lr_used0.00001 global_gradient_norm0.3104426860809326 samples_per_second25.52889919547038；6001至6050恰50条lr_used全部0.00001",
+    "configuration.batch 1×8×8=64；continuation constant warmup0 optimizer/rng/dataset_cursor retain；checkpoint_policy steps9000/12000",
+    "checkpoint_index complete=true step6000 SHA256 7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9；checkpoints仅6k/4k，无9k/12k；Output/B1k2026/v0/v00/train008/step006000/checkpoint",
     "outputs/shared/night-coordinator/night-20261203/train008-resume.json"
   ],
-  "job_ids": ["b1k2026__v0__v00__train008"]
+  "observed_at": "2026-12-03T02:19:56+08:00"
 }

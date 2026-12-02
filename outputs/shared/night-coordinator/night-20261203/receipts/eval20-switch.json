@@ -2,14 +2,14 @@
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "node_id": "eval20-switch",
   "state": "waiting",
-  "summary": "开门及关门双环境仍占用8033全部4个会话配额，开机待至少2会话余量与工作台GPU门禁通过后再预览提交。",
-  "observed_at": "2026-12-03T02:15:05+08:00",
-  "evidence": [
-    "8765 launch/jobs：ce825e6e0099与7e25517e0311均running，各2环境，4090 GPU0/1；策略身份connection-v1 max_envs_per_service4；未把GPU利用率低视作可派发",
-    "8765 inference/jobs?benchmark=b1k2026&device=a100：172.28.62.17:8033 ready PID2661336，原20k SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-    "8765 services：local checked_at02:13:46，GPU0 27532/49140MiB、GPU1 30005/49140MiB；remote checked_at02:14:46",
-    "开机本轮未preview/start，无新增job；资源就绪后仍需重新GET认证task040_b57d225aa65a并沿现有请求preview/start"
-  ],
+  "summary": "现有开门及关门双环境仍占满8033四会话配额，开机等待至少两个会话余量后再预览提交。",
   "job_ids": [],
-  "retry_at": "2026-12-03T02:18:00+08:00"
+  "retry_at": "2026-12-03T02:23:00+08:00",
+  "evidence": [
+    "8765 launch/jobs：ce825e6e0099与7e25517e0311均running，各2环境；共享connection-v1 max_envs_per_service4，无2会话余量",
+    "8765 inference/jobs?benchmark=b1k2026&device=a100：172.28.62.17:8033 ready PID2661336 GPU3，checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+    "8765 services：local checked_at02:18:51 GPU0 28935/49140MiB GPU1 34017/49140MiB；remote checked_at02:19:51 GPU0 36299/81920MiB GPU1/2各32 GPU3 13519；遥测last_seen02:18:52",
+    "本轮无preview/start；资源释放后仍须GET认证task040_b57d225aa65a并按既有请求先写意图、preview、start，不扩10有效回合预算"
+  ],
+  "observed_at": "2026-12-03T02:19:56+08:00"
 }

@@ -2,13 +2,15 @@
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "node_id": "eval20-close",
   "state": "running",
-  "summary": "原20k关门评估仍运行，当前成功1/有效1、无效0，尚余9个有效回合。",
-  "observed_at": "2026-12-03T02:15:05+08:00",
+  "summary": "原20k关门评估仍运行，成功1/有效2、无效0，一回合成功一回合超时，尚余8个有效回合。",
+  "job_ids": [
+    "7e25517e0311"
+  ],
   "evidence": [
     "8765 GET /api/launch/jobs?benchmark=b1k2026：PID3709688，running，4090 GPU1，2环境",
-    "stage_summary planned10 recorded1 remaining9 invalid0；task040_ffd654eaff30 success1 valid1 failed0 not_reached0；结果为物理判据记录，未人工视频复核",
-    "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005；录像位于env01/videos与env02/videos",
+    "stage_summary planned10 recorded2 remaining8 invalid0；task040_ffd654eaff30 success1 valid2 failed1 not_reached0；seed42超时480步，seed43成功239步；未人工视频复核",
+    "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005；env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4；env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
     "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
   ],
-  "job_ids": ["7e25517e0311"]
+  "observed_at": "2026-12-03T02:19:56+08:00"
 }

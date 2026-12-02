@@ -1,5 +1,7 @@
 # v058 晨间交接（持续更新，尚未完成）
 
+02:20(+08:00)有限巡检：008实跑6215/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch64，首50步验收保持通过；9k/12k未发布。原20k开门ce825e6e0099成功0/有效2（两个stage_timeout），关门7e25517e0311成功1/有效2（一个stage_timeout），均无效0、各余8且仍running；结果依据物理判据，未人工视频复核。两双环境仍占8033全部4会话配额，开机waiting，retry_at=2026-12-03T02:23:00+08:00。既有blocked及已完成结果沿用，无GPU提交/修复；证据见reports/training/night-20261203/patrol-0220.md。旧02:15记录保留作历史。
+
 首次接管记录见startup_receipt.md；实时节点见reports/training/night-20261203/status.json与本目录state.json。当前尚非晨间终态，不将截止时间等同验收完成。
 
 晨间须更新原20k四阶段的成功/有效/无效、失败类型及录像；三训练的实测步数、lr_used、完整保存点SHA；列明009安全回退、006 Batch不符、Git旧版本/Ada部署/NVMe2兼容阻塞及可执行下一步。08:00后不提交新作业，已运行作业正常完成，08:45前按真实证据归档回传。

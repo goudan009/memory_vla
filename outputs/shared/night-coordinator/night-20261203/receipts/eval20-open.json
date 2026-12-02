@@ -2,13 +2,15 @@
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "node_id": "eval20-open",
   "state": "running",
-  "summary": "原20k开门评估仍运行，已完成有效回合0/10，继续保留现有双环境作业。",
-  "observed_at": "2026-12-03T02:15:05+08:00",
+  "summary": "原20k开门评估仍运行，成功0/有效2、无效0，两个回合均阶段超时，尚余8个有效回合。",
+  "job_ids": [
+    "ce825e6e0099"
+  ],
   "evidence": [
     "8765 GET /api/launch/jobs?benchmark=b1k2026：PID3709502，running，4090 GPU0，2环境",
-    "stage_summary planned10 recorded0 remaining10 invalid0；stage_records为空；当前录像文件不能算完成回合",
-    "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+    "stage_summary planned10 recorded2 remaining8 invalid0；task040_8f4e844fcf43 success0 valid2 failed2 not_reached0；seed42/43均stage_timeout，各858步；未人工视频复核",
+    "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004；env01/videos/env01-ep8180-f780-f1209-r001-a01.mp4；env02/videos/env02-ep8180-f780-f1209-r001-a01.mp4",
     "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
   ],
-  "job_ids": ["ce825e6e0099"]
+  "observed_at": "2026-12-03T02:19:56+08:00"
 }
