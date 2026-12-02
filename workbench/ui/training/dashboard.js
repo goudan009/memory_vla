@@ -214,7 +214,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-device-label').textContent=deviceLabel();
     el('train-device-hint').hidden=next!=='b1k2026';
     el('train-device-hint').textContent='读取训练能力…';
-    el('train-verification').hidden=true;
     el('train-new').disabled=next==='b1k2026';
     el('train-new').title=next==='b1k2026'?'等待当前设备能力查询':'';
     el('train-sync-once').disabled=el('train-autosync').disabled=next!=='b1k';
@@ -966,9 +965,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     options = adapter().options(await api('options'),{suite:el('train-benchmark-suite')?.value}); lastOptionsAt = Date.now();
     syncStatus(options.sync);
     if(is2026()){
-      const verified=options.accepted_preflight;
-      el('train-verification').hidden=!verified;
-      el('train-verification').textContent=verified?'当前配方已通过参数更新、保存及严格恢复检测。临时检测权重不计入正式训练。':'';
       el('train-device-hint').hidden=false;el('train-device-hint').textContent=options.reason||'按真实能力查询';
       el('train-resource-capability').textContent=options.reason||'';
       const ready=trainingDevice==='a100'&&!!options.request_template;
