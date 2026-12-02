@@ -1,0 +1,510 @@
+{
+  "schema": "night-local-patrol-v1",
+  "plan": "v058",
+  "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
+  "observed_at": "2026-12-03T05:39:50.353774+08:00",
+  "retry_at": "2026-12-02T21:44:50.353+00:00",
+  "executor": "Codex /root; sole local executor; parent coordinator holds patrol.lock",
+  "git_head": "559764c",
+  "classification": {
+    "topic": "rg-v00-stage",
+    "scheme": "rg-v00-stage-bag",
+    "graph_revision": 54
+  },
+  "services": {
+    "local": {
+      "hostname": "server-4090",
+      "checked_at": "05:39:43",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA GeForce RTX 4090",
+          "total_mb": 49140,
+          "used_mb": 1076,
+          "utilization": 0
+        },
+        {
+          "index": 1,
+          "name": "NVIDIA GeForce RTX 4090",
+          "total_mb": 49140,
+          "used_mb": 6188,
+          "utilization": 35
+        }
+      ]
+    },
+    "remote": {
+      "hostname": "gpuserver",
+      "checked_at": "05:40:43",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 36299,
+          "utilization": 0
+        },
+        {
+          "index": 1,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 32,
+          "utilization": 0
+        },
+        {
+          "index": 2,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 32,
+          "utilization": 0
+        },
+        {
+          "index": 3,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 6777,
+          "utilization": 0
+        }
+      ],
+      "host": "172.28.62.17",
+      "last_seen": "2026-12-03 05:39:44"
+    },
+    "a6000": {
+      "hostname": "lenovo-ThinkStation-PX",
+      "checked_at": "05:39:43",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA RTX 6000 Ada Generation",
+          "total_mb": 49140,
+          "used_mb": 5796,
+          "utilization": 35
+        }
+      ],
+      "host": "1024201092WYH@100.100.2.30",
+      "last_seen": "2026-12-03 05:39:43"
+    }
+  },
+  "device_snapshot": {
+    "path": "reports/training/device_status.json",
+    "observed_at": "2026-12-02T21:38:37.304308+00:00"
+  },
+  "training": [
+    {
+      "id": "b1k2026__v0__v00__train006",
+      "run": "b1k2026__v0__v00__train006",
+      "state": "paused",
+      "step": 12000,
+      "max_steps": 20000,
+      "pid": 2542217,
+      "worker_alive": false,
+      "gpus": [
+        2
+      ],
+      "gpu_index": null,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint",
+      "parameter_summary": {
+        "learning_rate": 0.00001,
+        "global_decisions": 32,
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+      }
+    },
+    {
+      "id": "b1k2026__v0__v00__train007",
+      "run": "b1k2026__v0__v00__train007",
+      "state": "complete",
+      "step": 12000,
+      "max_steps": 12000,
+      "pid": 2345591,
+      "worker_alive": false,
+      "gpus": [
+        0,
+        2
+      ],
+      "gpu_index": null,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint",
+      "parameter_summary": {
+        "learning_rate": 0.0001,
+        "global_decisions": 64,
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+      }
+    },
+    {
+      "id": "b1k2026__v0__v00__train008",
+      "run": "b1k2026__v0__v00__train008",
+      "state": "running",
+      "step": 9766,
+      "max_steps": 12000,
+      "pid": 2887761,
+      "worker_alive": true,
+      "gpus": [
+        0
+      ],
+      "gpu_index": null,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
+      "parameter_summary": {
+        "learning_rate": 0.00001,
+        "global_decisions": 64,
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+      }
+    },
+    {
+      "id": "b1k2026__v0__v00__train009__append001",
+      "run": "b1k2026__v0__v00__train009__append001",
+      "state": "paused",
+      "step": 33766,
+      "max_steps": 40000,
+      "pid": 2035639,
+      "worker_alive": false,
+      "gpus": [
+        0,
+        1
+      ],
+      "gpu_index": null,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint",
+      "parameter_summary": {
+        "learning_rate": 0.0001,
+        "global_decisions": 64,
+        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+      }
+    }
+  ],
+  "train008_detail": {
+    "job": {
+      "id": "b1k2026__v0__v00__train008",
+      "state": "running",
+      "step": 9766,
+      "max_steps": 12000,
+      "pid": 2887761,
+      "worker_alive": true,
+      "gpus": [
+        0
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint"
+    },
+    "batch": {
+      "world_size": 1,
+      "microbatch": 8,
+      "accumulation": 8,
+      "effective": 64
+    },
+    "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+    "request": {
+      "run_id": "b1k2026__v0__v00__train008",
+      "seed": 42,
+      "gpus": [
+        0
+      ],
+      "microbatch": 8,
+      "effective_batch": 64,
+      "finetune": {
+        "tune_llm": false,
+        "tune_visual": false,
+        "tune_projector": true,
+        "tune_diffusion_model": true,
+        "state_dropout_prob": 0.2,
+        "global_batch_size": 8,
+        "gradient_accumulation_steps": 8,
+        "dataloader_num_workers": 0,
+        "learning_rate": 0.00001,
+        "weight_decay": 0.00001,
+        "warmup_ratio": 0,
+        "max_steps": 12000,
+        "save_steps": 2000,
+        "shard_size": 1024,
+        "episode_sampling_rate": 0.1,
+        "num_shards_per_epoch": 100000
+      },
+      "training": {
+        "optim": "adamw_torch_fused",
+        "lr_scheduler_type": "constant",
+        "max_grad_norm": 1,
+        "bf16": true,
+        "tf32": true,
+        "fp16": false,
+        "logging_steps": 10,
+        "save_total_limit": 0,
+        "save_only_model": false,
+        "eval_strategy": "no",
+        "use_ddp": false
+      }
+    },
+    "metrics_count": 9766,
+    "last_metric": {
+      "step": 9766,
+      "lr_used": 0.00001,
+      "samples": 625024,
+      "step_seconds": 2.4704349040985107,
+      "global_gradient_norm": 0.25228816270828247,
+      "loss": null
+    },
+    "first50": {
+      "count": 50,
+      "lr_used_unique": [
+        0.00001
+      ],
+      "step_range": [
+        6001,
+        6050
+      ]
+    },
+    "checkpoint_index": {
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
+      "optimizer_step": 9000,
+      "complete": true,
+      "checkpoint_sha256": "b6c0cd699329686cd72b9c84f26830515264cc010023e73e453c941580a8ab72",
+      "training_state_sha256": {
+        "optimizer.pt": "8b86743c5025f1c5f672c280327f7d1b77e005a7a67b6efd7b7fa06922f1fb1c",
+        "scheduler.pt": "f2f726261b570ce21d56e173170e8ba5ac613807541c82e3cbb2ea7268593d38",
+        "rng_state.pth": "c17713add099ae8e5db657cb931dbd499e97bcf2bbe4ea8efa8949d4a668c304",
+        "trainer_state.json": "37c7d8295beda30b574e1d79a5bb822f50c16138a3d3b7e6907293c17956751f",
+        "dataset_state.json": "ca0e1c1f1be7b00aeb2ce76fea3859eb59ade880d9f9d1a99ca31a9161918a2a"
+      },
+      "batch": {
+        "world_size": 1,
+        "microbatch": 8,
+        "accumulation": 8,
+        "effective": 64
+      }
+    },
+    "checkpoints": [
+      {
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
+        "step": 9000,
+        "sha": "b6c0cd699329686cd72b9c84f26830515264cc010023e73e453c941580a8ab72"
+      },
+      {
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
+        "step": 6000,
+        "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
+      },
+      {
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint",
+        "step": 4000,
+        "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a"
+      }
+    ]
+  },
+  "evaluations": [
+    {
+      "id": "4f069ed91379",
+      "state": "complete",
+      "pid": 3762784,
+      "gpus": [
+        "1"
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_summary": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 10,
+            "invalid": 0,
+            "valid": 10,
+            "success": 0,
+            "success_rate": 0
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_b57d225aa65a",
+            "valid": 10,
+            "invalid": 0,
+            "success": 0,
+            "failed": 10,
+            "not_reached": 0,
+            "attempted": 10,
+            "planned_success_rate": 0,
+            "attempted_success_rate": 0
+          }
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0
+      }
+    },
+    {
+      "id": "7e25517e0311",
+      "state": "complete",
+      "pid": 3709688,
+      "gpus": [
+        "1"
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_summary": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 10,
+            "invalid": 0,
+            "valid": 10,
+            "success": 3,
+            "success_rate": 0.3
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_ffd654eaff30",
+            "valid": 10,
+            "invalid": 0,
+            "success": 3,
+            "failed": 7,
+            "not_reached": 0,
+            "attempted": 10,
+            "planned_success_rate": 0.3,
+            "attempted_success_rate": 0.3
+          }
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0
+      }
+    },
+    {
+      "id": "ce825e6e0099",
+      "state": "complete",
+      "pid": 3709502,
+      "gpus": [
+        "0"
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_summary": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 10,
+            "invalid": 0,
+            "valid": 10,
+            "success": 0,
+            "success_rate": 0
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_8f4e844fcf43",
+            "valid": 10,
+            "invalid": 0,
+            "success": 0,
+            "failed": 10,
+            "not_reached": 0,
+            "attempted": 10,
+            "planned_success_rate": 0,
+            "attempted_success_rate": 0
+          }
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0
+      }
+    },
+    {
+      "id": "b0ded3c75cd8",
+      "state": "complete",
+      "pid": 3566491,
+      "gpus": [
+        0
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_summary": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 10,
+            "invalid": 0,
+            "valid": 10,
+            "success": 0,
+            "success_rate": 0
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_1967bff4ce71",
+            "valid": 10,
+            "invalid": 0,
+            "success": 0,
+            "failed": 10,
+            "not_reached": 0,
+            "attempted": 10,
+            "planned_success_rate": 0,
+            "attempted_success_rate": 0
+          }
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0
+      }
+    },
+    {
+      "id": "f16ea76cebe4",
+      "state": "complete",
+      "pid": 3541398,
+      "gpus": [
+        1
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a"
+    },
+    {
+      "id": "909d51312231",
+      "state": "complete",
+      "pid": 0,
+      "gpus": [
+        0
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step025000/eval/task040/eval001",
+      "checkpoint_sha256": "c0eceb625f76f2c7d6da2da7ba315120b251eb54ac6f87bea8a1bf1ca3e9a022"
+    }
+  ],
+  "inference": [
+    {
+      "state": "stopped",
+      "pid": 2661336,
+      "gpu_index": 3,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+      "port": 8033,
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
+    },
+    {
+      "state": "ready",
+      "pid": 2620795,
+      "gpu_index": 3,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
+      "port": 8034,
+      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a"
+    }
+  ],
+  "new_gpu_actions": 0,
+  "engineering_repair_attempts": 0,
+  "service_stops": 0,
+  "summary": "05:39(+08:00)有限巡检：008实跑9766/12000、末条指标9766，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条均1e-5；9k完整断点已发布（SHA256 b6c0cd699329686cd72b9c84f26830515264cc010023e73e453c941580a8ab72），12k未发布。原20k四阶段均complete：开门0/10、抓袋0/10、关门3/10、开机0/10，均无效0且未人工视频复核；8033已stopped，8034旧30k服务保留。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked保持。eval008-12k等待完整12k，retry_at=2026-12-02T21:44:50.353+00:00。本轮GPU提交/工程修复/服务停止均0；证据：reports/training/night-20261203/patrol-0539.json。"
+}
