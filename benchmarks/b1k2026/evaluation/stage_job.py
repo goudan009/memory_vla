@@ -6,6 +6,7 @@ capability. Terminal units survive pause/restart without duplicate sampling.
 """
 import json
 import copy
+import time
 from pathlib import Path
 from .stage_artifacts import PROTOCOL, read_stage_artifact, write_stage_artifact
 from .stage_runner import run_stage_unit
@@ -47,6 +48,7 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
             if unit.get('video_ref'):
                 video_path = Path(unit['video_ref'])
                 unit['video_ref'] = str(video_path.with_name(video_path.stem+f'-retry{attempt_index:03d}'+video_path.suffix))
+        started = time.monotonic()
         try:
             initialize_unit(unit)
             record = run_stage_unit(unit, backend, execution=unit['execution'],
@@ -55,6 +57,10 @@ def execute_stage_plan(output, plan, backend, *, initialize_unit, finalize_unit,
                 invalid_attempt_history=history)
         finally:
             finalize_unit(unit)
+        # Wall time for this terminal attempt, including setup, snapshot restore,
+        # inference, simulator steps and video finalization. Interrupted attempts
+        # never reach this point and must not become terminal result records.
+        record['duration_s'] = time.monotonic() - started
         # Video identities are supplied by the owning native job, never guessed
         # from episode ordinals or files outside its authorized artifact root.
         if unit.get('video_ref'):
