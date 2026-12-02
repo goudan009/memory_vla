@@ -1908,6 +1908,7 @@
       const url=new URL(location.href);
       if(page==='results') url.searchParams.delete('page');
       else url.searchParams.set('page',page);
+      url.searchParams.delete('lineage_target');
       history.pushState(null,'',url);
     }
     for(const name of workbenchPages){
@@ -2269,6 +2270,7 @@
       if(window.benchmarkWorkbench?.current()!==request.benchmark)return;
       unifiedStatus={phase:'accepted',message:'后台任务已接收'};
       launchPipelineJobs=[result.job,...launchPipelineJobs.filter(j=>j.id!==result.job.id)];launchTreeScope=request.benchmark;launchSelectedKey='pipeline:'+result.job.id;launchDetailTab='overview';
+      if(compactLaunchPage()){$('launch-unified-detail').dataset.liveOpen='1';$('launch-unified-detail').hidden=false;}
       selectLaunchView('overview');renderUnifiedLaunch();void refreshLaunchJobs();
     }catch(error){
       unifiedStatus={phase:sent?'unknown':'failed',message:sent?error.message+'；请重新检查提交记录，勿重复启动。':error.message};
@@ -3044,7 +3046,8 @@
         launchSelectedKey=row.key;launchDetailTab='overview';detail.dataset.liveOpen='1';detail.hidden=false;renderUnifiedLaunchDetail();renderLiveTopology(launchTreeRows);detail.scrollIntoView({block:'nearest'});
       }
     });
-    if($('launch-unified-detail').dataset.liveOpen&&![...services,...evaluations,...issues,...launchCheckpointRows].some(r=>r.key===launchSelectedKey)){delete $('launch-unified-detail').dataset.liveOpen;$('launch-unified-detail').hidden=true;}
+    // Preserve the selected job when it completes or a device is temporarily unreachable.
+    if($('launch-unified-detail').dataset.liveOpen&&!rows.some(r=>r.key===launchSelectedKey)&&!launchCheckpointRows.some(r=>r.key===launchSelectedKey)&&!Object.keys(launchDeviceErrors).length&&!Object.keys(allInferenceErrors).length){delete $('launch-unified-detail').dataset.liveOpen;$('launch-unified-detail').hidden=true;}
     scheduleLiveTopology();
   }
 
@@ -3257,7 +3260,14 @@
     });
     renderInferenceStatus();renderUnifiedLaunch();
   }
-  async function refreshAllInference(){
+  let allInferenceRead=null;
+  function refreshAllInference(){
+    const scope=window.benchmarkWorkbench?.current();
+    if(allInferenceRead)return allInferenceRead.scope===scope?allInferenceRead.promise:allInferenceRead.promise.then(()=>refreshAllInference());
+    const entry={scope,promise:null};allInferenceRead=entry;
+    entry.promise=readAllInference().finally(()=>{if(allInferenceRead===entry)allInferenceRead=null;});return entry.promise;
+  }
+  async function readAllInference(){
     if(window.benchmarkWorkbench?.current()&&!['b1k','b1k2026'].includes(window.benchmarkWorkbench.current()))return;
     if(inferenceOverviewBusy)return;
     inferenceOverviewBusy=true;
@@ -3941,7 +3951,14 @@
       `<div class="subtle">GPU ${esc(e.gpu_index)} / env${esc(e.env_idx)} · 实例 ${esc(e.instance_id)} · ${Number(e.action_steps||0).toLocaleString()} 步${e.evaluation_protocol?.max_steps?' / '+Number(e.evaluation_protocol.max_steps).toLocaleString()+' 上限':''} · 任务进度 ${progressPercent(e.legacy_task_progress)} · 当前目标 ${progressPercent(e.current_task_progress)} / 累计目标 ${progressPercent(e.task_progress)}</div>`).join('');
     return `<div class="subtle">${esc(job.notes||'V0.0 / N1.7 / B1K2026')}</div>${current}${metrics}<details data-log="${esc(job.id+':artifacts')}"${artifactsOpen?' open':''}><summary class="subtle">指令与产物</summary>${job.language?`<div class="subtle">任务指令：${esc(job.language.text_prompt)}</div>`:''}<div class="launch-job-artifacts">${links||'等待原生产物'}</div></details>`;
   }
-  async function refreshLaunchJobs() {
+  let launchJobsRead=null;
+  function refreshLaunchJobs(){
+    const scope=window.benchmarkWorkbench?.current();
+    if(launchJobsRead)return launchJobsRead.scope===scope?launchJobsRead.promise:launchJobsRead.promise.then(()=>refreshLaunchJobs());
+    const entry={scope,promise:null};launchJobsRead=entry;
+    entry.promise=readLaunchJobs().finally(()=>{if(launchJobsRead===entry)launchJobsRead=null;});return entry.promise;
+  }
+  async function readLaunchJobs(){
     if(!window.workbenchBenchmarks.list().some(a=>a.id===(window.benchmarkWorkbench?.current()||'b1k')))return;
     if(launchOverviewBusy)return;
     launchOverviewBusy=true;
@@ -5105,7 +5122,7 @@
     refresh();
   }else{
     if(workbenchPageFromURL()!=='results') selectPage(workbenchPageFromURL(),false);
-    window.addEventListener('popstate',()=>window.benchmarkWorkbench.restoreFromURL());
+    window.addEventListener('popstate',()=>{window.benchmarkWorkbench.restoreFromURL();void restoreWorkbenchTarget();});
   }
   // Same-origin shell bridge. All real starts continue through the original forms.
   window.unifiedWorkbenchPanel = {
@@ -5113,6 +5130,18 @@
       if(target.benchmark&&target.benchmark!==window.benchmarkWorkbench?.current())throw Error('Benchmark 不匹配');
       document.body.dataset.embedTarget=target.type;
       if(target.type==='launch-overview'){selectPage('launch');selectLaunchView('overview');return;}
+      if(target.type==='launch-job'||target.type==='launch-service'){
+        selectPage('launch');await Promise.all([refreshLaunchJobs(),refreshAllInference()]);
+        if(target.benchmark!==window.benchmarkWorkbench?.current()||activePage!=='launch')return;
+        renderUnifiedLaunch();
+        const matches=launchTreeRows.filter(row=>{const j=row.j;
+          if(target.type==='launch-job')return row.kind==='eval'&&(target.run!=null?String(j.id)===String(target.run):!!target.folder&&j.folder===target.folder);
+          return row.kind==='service'&&(j._device||j.device)===target.device&&target.port!=null&&Number(j.port)===Number(target.port)&&target.pid!=null&&String(j.pid)===String(target.pid)&&(!target.host||j.host===target.host)&&(target.start_ticks==null||String(j.start_ticks)===String(target.start_ticks))&&(!target.started_at||j.started_at===target.started_at);
+        });
+        if(matches.length!==1)throw Error('所选运行记录暂不可查或身份不唯一，请重新核对设备状态');
+        launchSelectedKey=matches[0].key;launchDetailTab='overview';$('launch-unified-detail').dataset.liveOpen='1';$('launch-unified-detail').hidden=false;
+        selectLaunchView('overview');renderUnifiedLaunchDetail();return;
+      }
       if(target.type==='experiment')return; // /ai?experiment= selects the recorded document.
       if(target.type==='train'){
         selectPage('training');
@@ -5176,7 +5205,7 @@
         $('train-saved-checkpoint').value=target.path;
         await $('train-use-checkpoint').onclick();
       }else if(target.type==='new'){
-        if(target.page==='training'){selectPage('training');if(window.benchmarkWorkbench.current()==='b1k'){await window.trainingDashboard.open();$('train-new').click();}}
+        if(target.page==='training'){selectPage('training');await window.trainingDashboard.open();if(!$('train-new'))throw Error('训练配置尚未就绪');await $('train-new').onclick();}
         else if(target.page==='launch'){selectPage('launch');$('launch-new-tab').click();}
       }
     }
@@ -5199,11 +5228,23 @@
   };
   initLaunchChoices();
   void refresh();
-  const deepLink=new URLSearchParams(location.search).get('lineage_target');
-  if(deepLink&&!agentBoardPage){
-    const showError=error=>{const p=document.createElement('div');p.setAttribute('role','alert');p.style.cssText='padding:10px 14px;margin:8px 16px;color:#b42318;background:#fff4f2;border:1px solid #f1c8c5;border-radius:6px';p.textContent='无法定位谱系记录：'+error.message;document.querySelector('main').prepend(p);};
-    (async()=>{try{const target=JSON.parse(deepLink);if(!target||!['train','checkpoint','eval','new'].includes(target.type))throw Error('跳转参数无效');await window.unifiedWorkbenchPanel.select(target);}catch(error){showError(error);}finally{const url=new URL(location.href);url.searchParams.delete('lineage_target');history.replaceState(null,'',url);}})();
+  async function restoreWorkbenchTarget(){
+    const deepLink=new URLSearchParams(location.search).get('lineage_target');
+    document.getElementById('lineage-navigation-error')?.remove();
+    if(!deepLink||agentBoardPage)return;
+    try{
+      const target=JSON.parse(deepLink);
+      if(!target||!['train','checkpoint','eval','new','launch-job','launch-service'].includes(target.type))throw Error('跳转参数无效');
+      await window.unifiedWorkbenchPanel.select(target);
+      if(['checkpoint','new'].includes(target.type)){
+        const url=new URL(location.href);if(url.searchParams.get('lineage_target')===deepLink){url.searchParams.delete('lineage_target');history.replaceState(null,'',url);}
+      }
+    }catch(error){
+      if(new URLSearchParams(location.search).get('lineage_target')!==deepLink)return;
+      const p=document.createElement('div');p.id='lineage-navigation-error';p.setAttribute('role','alert');p.style.cssText='padding:8px 12px;margin:8px 16px;color:var(--wb-danger);background:var(--wb-danger-soft);border-radius:var(--wb-radius-control)';p.textContent='无法定位记录：'+error.message;document.querySelector('main').prepend(p);
+    }
   }
+  void restoreWorkbenchTarget();
 </script>
 </body>
 </html>
