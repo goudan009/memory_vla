@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T05:15:51.679914+08:00",
+  "observed_at": "2026-12-03T05:20:50.853870+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0515.json",
+    "evidence": "reports/training/night-20261203/patrol-0520.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,7 +29,7 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T05:20:51.679+08:00",
+    "next_check_at": "2026-12-03T05:25:50.853870+08:00",
     "inference_state": [
       {
         "state": "stopped",
@@ -59,11 +59,11 @@
       "id": "4f069ed91379",
       "state": "complete",
       "pid": 3762784,
-      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "gpus": [
         "1"
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -101,11 +101,11 @@
       "id": "7e25517e0311",
       "state": "complete",
       "pid": 3709688,
-      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "gpus": [
         "1"
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -143,11 +143,11 @@
       "id": "ce825e6e0099",
       "state": "complete",
       "pid": 3709502,
-      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "gpus": [
         "0"
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -185,11 +185,11 @@
       "id": "b0ded3c75cd8",
       "state": "complete",
       "pid": 3566491,
-      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "gpus": [
         0
       ],
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -227,11 +227,11 @@
       "id": "f16ea76cebe4",
       "state": "complete",
       "pid": 3541398,
-      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
       "gpus": [
         1
       ],
-      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001"
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a"
     }
   ],
   "training": [
@@ -430,7 +430,7 @@
         "checkpoint_interval": 2000,
         "can_delete": false,
         "state": "running",
-        "step": 9335,
+        "step": 9422,
         "pid": 2887761,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
         "resume": {
