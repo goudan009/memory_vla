@@ -14,7 +14,9 @@ const priorPage=params.get('page');if(priorPage&&priorPage!=='experiment'&&Objec
 let selected=params.get('node'),expanded=new Set(),nodes=new Map(),roots=[],refreshing=false,first=true,includeEngineering=false,experimentKind='all';
 let cache={train:[],results:[],native:[],libero:[],experiments:[],launch:[],engineering:[]};
 const detailCache=new Map(),detailRequests=new Map(),checkpointByTraining=new Map();
-const detailLoadedAt=new Map();
+const detailLoadedAt=new Map(),detailVersions=new Map();
+function invalidateTrainingDetails(id){detailVersions.set(id,(detailVersions.get(id)||0)+1);detailRequests.delete(id);detailLoadedAt.delete(id);detailCache.delete(id);checkpointByTraining.delete(id);checkpointErrors.delete(id);}
+function trainingIdentity(n){return JSON.stringify((n?.executions||[n?.raw]).map(j=>[j?.run,j?.state||j?.status,j?.step,j?.validation_revision,j?.checkpoint_interval]));}
 const checkpointNoteEditor=document.createElement('div');checkpointNoteEditor.id='experiment-checkpoint-note';
 const checkpointErrors=new Map();
 let deletion=null,mutationBusy=false,checkpointUndo=null;
@@ -404,7 +406,7 @@ function render(){nav();drawTree();const n=nodes.get(selected);$('crumb').innerH
  checkpointNotice(n);$('undo-checkpoint').hidden=!checkpointUndo;
 }
 function choose(id){const n=nodes.get(id);if(!n||!scope(id)||mutationBusy)return;invalidateDeletion();selected=id;revealResearch=true;ancestors(n).forEach(x=>expanded.add(x.id));const old=nodes.get(graphFocus);if(!old||!ancestors(old).some(x=>x.id===id))graphFocus=id;saveSelection();status('');render();const tr=getTrain(n);if(tr)void loadCheckpoints(tr);}
-async function loadCheckpoints(n,{force=false}={}){if(detailRequests.has(n.id))return detailRequests.get(n.id);if(!force&&!checkpointErrors.has(n.id)&&Date.now()-(detailLoadedAt.get(n.id)||0)<45000)return;const promise=(async()=>{try{const executions=n.executions||[n.raw];
+async function loadCheckpoints(n,{force=false}={}){if(detailRequests.has(n.id))return detailRequests.get(n.id);if(!force&&checkpointByTraining.has(n.id)&&!checkpointErrors.has(n.id)&&Date.now()-(detailLoadedAt.get(n.id)||0)<45000)return;const generation=detailVersions.get(n.id)||0,identity=trainingIdentity(n);const stillCurrent=()=>generation===(detailVersions.get(n.id)||0)&&nodes.has(n.id)&&identity===trainingIdentity(nodes.get(n.id));const promise=(async()=>{try{const executions=n.executions||[n.raw];
  const parts=await Promise.all(executions.map(async j=>{
    const d=await api('/api/training/detail?'+new URLSearchParams({device:n.device,run:j.run||n.run,...(n.benchmark==='b1k'?{arm:n.arm}:{benchmark:'b1k2026'})}),60000);
    if(!Array.isArray(d.checkpoints)&&!Object.hasOwn(d,'checkpoint_index'))throw Error('权重列表响应不完整，请重新读取。');
@@ -412,25 +414,28 @@ async function loadCheckpoints(n,{force=false}={}){if(detailRequests.has(n.id))r
    const published=Array.isArray(d.checkpoints)?d.checkpoints.filter(c=>c&&typeof c.path==='string'):n.benchmark==='b1k2026'?(idx?.complete===true&&idx.run_id===(j.training_run_id||j.run)&&typeof idx.checkpoint==='string'?[{path:idx.checkpoint,step:idx.optimizer_step,sha:idx.checkpoint_sha256,tasks:idx.tasks,language_mode:idx.language_mode,benchmark:'b1k2026'}]:[]):[];
    return {d,checkpoints:published.map(c=>({...c,execution_run:j.run||n.run,execution_can_delete:d.job?.can_delete_checkpoint}))};
  }));
+ if(!stillCurrent())return;
  const d=parts.at(-1).d,checkpoints=[...new Map(parts.flatMap(x=>x.checkpoints).map(c=>[c.path,c])).values()];
  const nextDetail={...d,metrics:parts.flatMap(x=>(x.d.metrics||[]).filter(m=>finite(m.step)&&finite(m.loss)).map(m=>({step:m.step,loss:m.loss})))};
  const changed=checkpointErrors.has(n.id)||JSON.stringify(detailCache.get(n.id))!==JSON.stringify(nextDetail)||JSON.stringify(checkpointByTraining.get(n.id))!==JSON.stringify(checkpoints);
  detailCache.set(n.id,nextDetail);checkpointErrors.delete(n.id);detailLoadedAt.set(n.id,Date.now());checkpointByTraining.set(n.id,checkpoints);
- if(changed){rebuild();if(scope(n.id)){detailRequests.delete(n.id);render();}}
+ if(changed){rebuild();if(scope(n.id))render();}
  if(scope(n.id))checkpointNotice(nodes.get(selected));
- }catch(e){checkpointErrors.set(n.id,e.message);if(getTrain(nodes.get(selected))?.id===n.id&&scope(n.id)){checkpointNotice(nodes.get(selected));if(!researchGraph?.isVirtual()){details(nodes.get(selected));researchGraph?.redrawDetail();}}}})();detailRequests.set(n.id,promise);checkpointNotice(nodes.get(selected));try{await promise;}finally{detailRequests.delete(n.id);}}
+ }catch(e){if(!stillCurrent())return;checkpointErrors.set(n.id,e.message);if(getTrain(nodes.get(selected))?.id===n.id&&scope(n.id)){checkpointNotice(nodes.get(selected));if(!researchGraph?.isVirtual()){details(nodes.get(selected));researchGraph?.redrawDetail();}}}})();detailRequests.set(n.id,promise);checkpointNotice(nodes.get(selected));try{await promise;}finally{if(detailRequests.get(n.id)===promise)detailRequests.delete(n.id);}}
+function catalogSignature(){return JSON.stringify({...cache,train:[...cache.train].sort((a,b)=>JSON.stringify([a.device,a.job.benchmark,a.job.run,a.job.arm]).localeCompare(JSON.stringify([b.device,b.job.benchmark,b.job.run,b.job.arm])))});}
 async function refresh({automatic=false}={}){if(refreshing||mutationBusy||(automatic&&(document.hidden||$('delete-dialog').open)))return;invalidateDeletion();refreshing=true;$('refresh').disabled=true;const errors=[];
- const requestedScope=benchmark,previousCache=automatic?JSON.stringify(cache):null;
+ const requestedScope=benchmark,previousCache=automatic?catalogSignature():null,previousActive=getTrain(nodes.get(selected)),previousIdentity=trainingIdentity(previousActive);
  const sources=[['a100','/api/training/jobs?device=a100'],['a100_2026','/api/training/jobs?device=a100&benchmark=b1k2026'],['a6000','/api/training/jobs?device=a6000'],['local','/api/training/jobs?device=local&benchmark=b1k2026'],['results','/api/results'],['native','/api/launch/jobs?benchmark=b1k2026'],['launch','/api/launch/jobs'],['libero','/api/benchmarks/jobs'],['experiments','/api/agent-experiments'],['engineering','/api/engineering-catalog']].filter(([key])=>requestedScope==='all'||(requestedScope==='b1k2026'?['a100_2026','local','native','engineering']:requestedScope==='b1k'?['a100','a6000','results','launch','experiments']:requestedScope==='libero'?['libero']:[]).includes(key));
  try{await Promise.all(sources.map(async ([key,url])=>{try{const d=await api(url);if(key==='a100'||key==='a100_2026'||key==='a6000'||key==='local'){if(!Array.isArray(d.jobs))throw Error('缺少 jobs');const device=key.replace('_2026','');const wanted=key==='a100_2026'||key==='local'?'b1k2026':'b1k';cache.train=cache.train.filter(x=>!(x.device===device&&(x.job.benchmark||'b1k')===wanted)).concat(d.jobs.filter(job=>(job.benchmark||'b1k')===wanted).map(job=>({device,job})));}else{const rows=key==='results'?d.runs:key==='experiments'?d.experiments:d.jobs;if(!Array.isArray(rows))throw Error('记录格式错误');cache[key]=rows;}}catch(e){errors.push(key+'：'+e.message);}}));
  if(requestedScope!==benchmark)return;
  const requested=first?params.get('node'):null;let loadedTraining=null;
- const changed=!automatic||first||previousCache!==JSON.stringify(cache);
+ const changed=!automatic||first||previousCache!==catalogSignature();
  if(changed){rebuild();render();}
  if(requested&&!nodes.has(requested)){try{const key=JSON.parse(requested);if(key[0]==='checkpoint'&&nodes.get(key[1])?.kind==='train'){const owner=nodes.get(key[1]);await loadCheckpoints(owner);loadedTraining=owner.id;if(nodes.has(requested)&&scope(requested))choose(requested);}}catch{}}
  const active=getTrain(nodes.get(selected));if(active&&active.id!==loadedTraining){
    const terminal=['complete','completed','failed','paused','cancelled','stopped'].includes(active.raw?.state||active.raw?.status);
-   if(!automatic||!terminal||changed||checkpointErrors.has(active.id)||Date.now()-(detailLoadedAt.get(active.id)||0)>=120000)void loadCheckpoints(active,{force:!automatic||changed});
+   const activeChanged=previousActive?.id!==active.id||previousIdentity!==trainingIdentity(active);
+   if(!automatic||!terminal||activeChanged||checkpointErrors.has(active.id)||Date.now()-(detailLoadedAt.get(active.id)||0)>=120000)void loadCheckpoints(active,{force:!automatic||activeChanged});
  }
  $('source-state').textContent=errors.length?'部分来源不可查 · '+errors.length+' 项':'已同步 · '+new Date().toLocaleTimeString();$('source-state').title=errors.join('；');
  }finally{$('refresh').disabled=false;refreshing=false;if(requestedScope!==benchmark)void refresh();}}
@@ -492,13 +497,13 @@ async function confirmDelete(event){
    const result=await post(target.endpoint,request);
    checkpointUndo=result.status==='trashed'?{...result,...target.request}:checkpointUndo;
    $('operation-result').textContent=(result.message||(result.status==='trashed'?'权重已移入回收目录（仍占磁盘），可撤销。':'已永久删除所选权重。'))+(result.failure?' '+result.failure:'');
-   if(target.kind==='checkpoint'){const owner=getTrain(n);checkpointByTraining.delete(owner.id);detailCache.delete(owner.id);}
+   if(target.kind==='checkpoint'){const owner=getTrain(n);if(owner)invalidateTrainingDetails(owner.id);}
    selected=target.parent;invalidateDeletion();mutationBusy=false;await refresh();saveSelection();
  }catch(e){$('delete-error').textContent=e.message+'；操作结果不明时先刷新核对，勿重复提交。';target.ready=false;}
  finally{mutationBusy=false;for(const id of ['delete-close','delete-permanent','delete-children','benchmark-choice','refresh'])$(id).disabled=false;$('delete-confirm').disabled=!deletion?.ready;details(nodes.get(selected));researchGraph?.redrawDetail();$('undo-checkpoint').hidden=!checkpointUndo;}
 }
 async function undoCheckpoint(){const target=checkpointUndo;if(!target||mutationBusy)return;mutationBusy=true;$('undo-checkpoint').disabled=true;
- try{await post('/api/registry/storage',{action:'restore',host:({a100:'A100',a6000:'A6000',local:'4090'})[target.device],path:target.checkpoint,token:target.token});checkpointUndo=null;$('operation-result').textContent='已恢复权重：'+target.checkpoint;mutationBusy=false;await refresh();}
+ try{await post('/api/registry/storage',{action:'restore',host:({a100:'A100',a6000:'A6000',local:'4090'})[target.device],path:target.checkpoint,token:target.token});checkpointUndo=null;for(const n of nodes.values())if(n.kind==='train'&&n.device===target.device)invalidateTrainingDetails(n.id);$('operation-result').textContent='已恢复权重：'+target.checkpoint;mutationBusy=false;await refresh();}
  catch(e){$('operation-result').textContent='恢复失败：'+e.message;}finally{mutationBusy=false;$('undo-checkpoint').disabled=false;$('undo-checkpoint').hidden=!checkpointUndo;}}
 $('open-device-dialog').onclick=()=>{$('device-dialog').showModal();void window.workbenchShell.devices.refresh();};$('close-device-dialog').onclick=()=>$('device-dialog').close();
 $('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&b.dataset.page!=='experiment')navigate(b.dataset.page);};
