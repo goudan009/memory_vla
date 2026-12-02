@@ -1415,6 +1415,75 @@
     @container (max-width:680px){#page-launch #launch-create[data-view=inference]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-view=inference]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"infhead" "infconfig" "infstate";padding:14px}#page-launch #inference-inline-status{position:static}}
     @media(max-width:760px){#page-launch #launch-create[data-view=inference]:not([hidden]),body.workbench-embedded #page-launch #launch-create[data-view=inference]:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"infhead" "infconfig" "infstate";padding:14px}#page-launch #inference-inline-status{position:static}}
 
+    /* Compact live inference/evaluation workspace. Reuse existing controls and safety checks. */
+    #page-launch[data-live-workspace=true] .launch-workspace,
+    body.workbench-embedded #page-launch[data-live-workspace=true] .launch-workspace{display:block!important;grid-template-columns:minmax(0,1fr)!important}
+    #page-launch[data-live-workspace=true] .launch-sidebar{display:none!important}
+    #page-launch[data-live-workspace=true] .launch-content{display:flex;flex-direction:column;gap:18px;padding:12px 18px;min-width:0}
+    #page-launch[data-live-workspace=true] #launch-create{order:0}
+    #page-launch[data-live-workspace=true] #inference-status-bar{order:1}
+    #page-launch[data-live-workspace=true] #launch-overview{order:2;padding:0;background:transparent;border:0;box-shadow:none}
+    #page-launch[data-live-workspace=true] #launch-create:not([hidden]),
+    body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"model eval" "model foot"!important;gap:8px 28px;padding:14px 18px!important;margin:0;max-width:none;border:0!important;background:var(--wb-surface,#fff);box-shadow:none!important;align-items:start}
+    #page-launch[data-live-workspace=true] #launch-create>#model-config{grid-area:model}
+    #page-launch[data-live-workspace=true] #launch-create>#eval-config{grid-area:eval;padding:0!important;border:0!important}
+    #page-launch[data-live-workspace=true] #launch-create>#launch-wizard-footer{grid-area:foot;position:static;padding:8px 0 0;margin:0;border:0;background:transparent;box-shadow:none}
+    #page-launch[data-live-workspace=true] #launch-create>:is(#model-config,#eval-config){min-width:0;background:transparent;border:0!important;box-shadow:none!important}
+    #page-launch[data-live-workspace=true] :is(#launch-wizard-header,#launch-wizard-review,#inference-create-heading,#inference-inline-status,#launch-service-hint,#launch-legacy-overview){display:none!important}
+    #page-launch[data-live-workspace=true] #launch-policy-heading span,#page-launch[data-live-workspace=true] #eval-config-title:before{display:none!important;content:none!important}
+    #page-launch[data-live-workspace=true] #launch-create #inference-panel{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+    #page-launch[data-live-workspace=true] #launch-create #inference-panel>summary{display:none}
+    #page-launch[data-live-workspace=true] #launch-create #inference-form>.inline-actions{display:flex!important;justify-content:flex-end;gap:6px;padding:8px 0;margin:0;border:0;flex-wrap:wrap}
+    #page-launch[data-live-workspace=true] #inference-target-hint{display:none}
+    #page-launch[data-live-workspace=true] #launch-create #launch-kind:not([hidden]){display:block!important;max-width:150px;font-size:11px}
+    #page-launch[data-live-workspace=true] #launch-create #launch-service-mode{margin:0 0 8px;font-size:11px}
+    #page-launch[data-live-workspace=true] #launch-create #launch-policy-connection{padding:0;border:0;background:transparent}
+    #page-launch[data-live-workspace=true] #launch-create #launch-policy-connection>h3{display:none}
+    #page-launch[data-live-workspace=true] #launch-create #inference-form>.inline-heading{margin:0;padding:0}
+    #page-launch[data-live-workspace=true] #launch-create #inference-form .inference-section-label{font-size:12px;margin:8px 0 4px}
+    #page-launch[data-live-workspace=true] #launch-create #inference-port-field .inference-required{font-size:10px}
+    #page-launch[data-live-workspace=true] #launch-create .launch-fields{gap:8px 12px;padding:4px 0 8px}
+    #page-launch[data-live-workspace=true] #launch-create :is(.form-block,.save-fields,.compact-fold){border:0;box-shadow:none}
+    #page-launch[data-live-workspace=true] #launch-create #inference-native-parameters{display:none!important}
+    #page-launch[data-live-workspace=true] #launch-create #inference-message:empty,
+    #page-launch[data-live-workspace=true] #launch-overview-message:empty,
+    #page-launch[data-live-workspace=true] #launch-device-status:empty{display:none}
+    #page-launch[data-live-workspace=true] #launch-unified-detail[hidden]{display:none!important}
+    #page-launch[data-live-workspace=true] #launch-unified-detail{margin-top:12px}
+    .live-topology{padding:12px 18px 16px;border-radius:10px;background:var(--wb-surface,#fff);min-width:0}
+    .live-topology-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 14px}
+    .live-topology-heading h2{font-size:15px;margin:0;font-weight:650}
+    .live-topology-heading small,.live-topology-label{font-size:11px;color:var(--wb-secondary,#667085)}
+    .live-topology-grid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,.32fr) minmax(0,1.2fr);align-items:start;gap:0;min-width:0}
+    .live-topology-column{display:grid;gap:9px;min-width:0;position:relative;z-index:1}
+    .live-topology-label{padding:0 8px 4px}
+    .live-topology-edges{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
+    .live-topology-edges path{fill:none;stroke:#9bb2d2;stroke-width:1.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
+    .live-node{min-width:0;min-height:60px;padding:8px 10px;border:0;border-radius:7px;background:var(--wb-subtle,#f3f6fa);display:grid;gap:5px}
+    .live-node-head{display:flex;align-items:center;gap:6px;min-width:0;justify-content:space-between}
+    .live-node-head strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+    .live-node .live-node-meta{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;font-size:11px;color:var(--wb-secondary,#667085)}
+    .live-node .live-node-meta>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .live-node-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px}
+    .live-node-actions button,.live-topology-heading button{font-size:11px;min-height:25px;padding:3px 7px;background:transparent;border:0;border-radius:5px;color:var(--wb-accent,#456a99);box-shadow:none}
+    .live-node-actions button:hover:not(:disabled){background:var(--wb-selected,#e4ebf7)}
+    .live-node-actions button:disabled{opacity:.45;cursor:not-allowed}
+    .live-node .progress-track{height:3px;margin:0}
+    .live-node .progress-track span{background:#86a3ca}
+    .live-node-status{font-size:10px;white-space:nowrap;color:var(--wb-secondary,#667085)}
+    .live-node-status::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#86a3ca;margin-right:4px;vertical-align:2px}
+    .live-node-status[data-state=failed]::before,.live-node-status[data-state=interrupted]::before{background:#c17e70}
+    .live-topology-issues{margin-top:12px}
+    .live-topology-issues summary{font-size:11px;color:var(--wb-secondary,#667085);cursor:pointer}
+    .live-topology-issues .live-node{margin-top:6px}
+    .live-topology-empty{padding:8px;font-size:11px;color:var(--wb-secondary,#667085)}
+    @media(max-width:760px){
+      #page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"model" "eval" "foot"!important;gap:12px;padding:10px!important}
+      #page-launch[data-live-workspace=true] .launch-content{padding:8px;gap:12px}
+      .live-topology{padding:10px}.live-topology-grid{grid-template-columns:minmax(0,1fr) 32px minmax(0,1.2fr)}
+      .live-node{padding:6px}.live-node-actions button{padding:3px 4px}
+    }
+
 </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
 </head>
@@ -1467,7 +1536,7 @@
           </section>
           <section id="launch-overview">
             <div id="launch-device-status" class="inline-notice" role="status"></div><div id="launch-health-actions" hidden><button type="button" id="launch-health-refresh">重新检查状态</button></div><div id="launch-overview-message" role="status" aria-live="polite" class="launch-operation-message"></div>
-            <div id="launch-unified-detail" aria-label="推理评估详情"><p class="empty">选择左侧记录。</p></div>
+            <section id="launch-live-topology" class="live-topology" hidden aria-label="实时运行"><div class="live-topology-heading"><h2>实时运行</h2><small id="launch-live-count"></small></div><div id="launch-live-grid" class="live-topology-grid"><div class="live-topology-column" id="launch-live-services"></div><svg id="launch-live-edges" class="live-topology-edges" aria-hidden="true"></svg><div class="live-topology-column" id="launch-live-evals" style="grid-column:3"></div></div><details id="launch-live-issues" class="live-topology-issues" hidden><summary>异常记录</summary><div id="launch-live-issue-list"></div></details></section><div id="launch-unified-detail" aria-label="推理评估详情"><p class="empty">选择左侧记录。</p></div>
             <div id="launch-legacy-overview" hidden>
             <div id="launch-overview-counts" class="workbench-counts"></div>
             <div class="launch-live-grid">
@@ -1846,7 +1915,13 @@
     }else if(page==='results')void refresh();
   }
   let launchWizardStep=0,launchWizardMode='reuse',pipelineBusy=false,pipelineDraft=null,launchPipelineJobs=[],pipelineStatusError='',pipelineCapability=null,pipelineCheck=null,unifiedStatus={phase:'idle',message:''};
+  function compactLaunchPage(){return ["b1k","b1k2026"].includes(window.benchmarkWorkbench?.current()||"b1k");}
   function applyLaunchView(){
+    const compact=compactLaunchPage();
+    $("page-launch").dataset.liveWorkspace=String(compact);
+    $("launch-live-topology").hidden=!compact;
+    if(compact){if(launchView==="overview"&&unifiedStatus.phase==="accepted")launchWizardMode="reuse";launchView="new";}
+    else {$("launch-unified-detail").hidden=false;}
     const libero=window.benchmarkWorkbench?.current()==='libero';
     if(libero&&launchView==='inference')launchView='new';
     $('launch-inference-tab').hidden=libero;
@@ -1856,7 +1931,8 @@
     if(launchView==='inference')$('inference-panel').open=true;
     placeInferenceStatus();
     $('model-config').hidden=libero||launchView==='overview'||(launchView==='new'&&($('launch-kind').value==='restore'||$('launch-kind').value==='resume'&&!nativeLaunch()));$('eval-config').hidden=launchView!=='new';
-    if(launchView==='overview')renderUnifiedLaunch();
+    if(compact){$('launch-overview').hidden=false;$('launch-create').hidden=false;$('model-config').hidden=false;$('eval-config').hidden=false;if(!$('inference-panel').open)$('inference-panel').open=true;if(!$('launch-unified-detail').dataset.liveOpen)$('launch-unified-detail').hidden=true;renderUnifiedLaunch();}
+    else if(launchView==='overview')renderUnifiedLaunch();
     updateLaunchWizard();
     for(const [id,view] of [['launch-overview-tab','overview'],['launch-inference-tab','inference'],['launch-new-tab','new']])$(id).setAttribute('aria-pressed',String(view===launchView));
     renderInferenceStatus();
@@ -1876,6 +1952,7 @@
   };
   $('launch-inference-tab').onclick=()=>{selectLaunchView('inference');openInferencePanel();};
   function openInferencePanel() {
+    if(compactLaunchPage()){selectLaunchView('new');$('inference-panel').open=true;void loadInferenceOptions();return;}
     if(launchView!=='new')selectLaunchView('inference');else{if(!inferenceTargetSecond)launchWizardMode='new';launchWizardStep=0;updateLaunchWizard();}$('inference-panel').open=true;void loadInferenceOptions();
   }
   function wizardEnabled(){return launchView==='new'&&window.benchmarkWorkbench?.current()!=='libero'&&$('launch-kind').value==='new';}
@@ -1994,9 +2071,12 @@
     panel.dataset.wizard=String(enabled);panel.dataset.serviceMode=launchWizardMode;panel.dataset.native=String(native);
     for(const id of ['launch-wizard-header','launch-wizard-review','launch-wizard-footer','launch-service-mode','launch-service-hint','launch-policy-heading'])$(id).hidden=!enabled;
     const connection=$('launch-policy-connection'),slot=$('launch-policy-slot'),home=$('launch-policy-home');
-    if(enabled&&connection.parentNode!==slot)slot.appendChild(connection);
-    if(!enabled&&connection.parentNode===slot)home.after(connection);
-    $('inference-panel').hidden=enabled&&launchWizardMode!=='new'&&!inferenceTargetSecond;
+    const compact=compactLaunchPage();
+    if(enabled&&!compact&&connection.parentNode!==slot)slot.appendChild(connection);
+    if((!enabled||compact)&&connection.parentNode===slot)home.after(connection);
+    $('inference-panel').hidden=!compact&&enabled&&launchWizardMode!=='new'&&!inferenceTargetSecond;
+    if(compact){$('launch-policy-heading').hidden=false;$('launch-policy-heading').querySelector('h3').textContent='启动推理';$('eval-config-title').textContent='启动评估';if(!$('inference-panel').open)$('inference-panel').open=true; $('model-config').hidden=false; const recheck=$('launch-api-recheck');if(recheck.parentNode!==$('launch-wizard-footer'))$('launch-wizard-footer').prepend(recheck);}
+    else {const recheck=$('launch-api-recheck');if(recheck.parentNode!==$('launch-start-status'))$('launch-start-status').append(recheck);}
     if(!enabled){panel._lastServiceMode=null;return;}
     $('launch-service-mode').querySelectorAll('input').forEach(input=>input.checked=input.value===launchWizardMode);
     $('model-config').hidden=false;
@@ -2024,7 +2104,7 @@
     $('launch-unified-submit').disabled=Boolean(waitReason);
     $('launch-unified-submit').title=waitReason;
     $('launch-unified-message').textContent=unifiedStatus.phase==='failed'||unifiedStatus.phase==='unknown'||unifiedStatus.phase==='unavailable'?unifiedStatus.message:waitReason||'提交前自动检查配置与资源';
-    $('launch-unified-submit').textContent=pipelineBusy?'正在提交…':'启动推理评估';
+    $('launch-unified-submit').textContent=pipelineBusy?'正在提交…':compact&&launchWizardMode==='reuse'?'启动评估':'启动推理评估';
   }
   function unifiedWaitReason(){
     if(pipelineBusy||inferenceBusy||launchBusy)return '正在处理提交，请稍候…';
@@ -2278,7 +2358,7 @@
     $('inference-inline-empty').hidden=Boolean(phase);$('inference-shared-status').hidden=inline&&!phase;
     updateInferencePortHint();
     const labels={sync:'同步工作台源码',preview:'校验权重与端口',start:'正在提交启动',loading:'正在加载模型',ready:'推理服务已就绪',failed:'推理启动失败',stopped:'推理服务已停止',stopping:'正在停止服务',error:'启动请求未完成',unconfirmed:'设备状态待确认'};
-    $('inference-status-bar').hidden=benchmark==='libero'||!phase||inline;
+    $('inference-status-bar').hidden=benchmark==='libero'||!phase||inline||(compactLaunchPage()&&['ready','stopped'].includes(phase));
     if(!phase)return;
     const device=job?._device||activity?.device,deviceName=({a100:'A100',local:'4090',a6000:'RTX 6000 Ada'})[device]||device||'';
     const checkpoint=job?.checkpoint||activity?.request?.checkpoint;
@@ -2497,7 +2577,7 @@
     inferenceBusy=true;$('inference-check').disabled=true;$('inference-submit').disabled=true;$('inference-device').disabled=true;
     $('inference-reload').disabled=true;
     const device=$('inference-device').value||'a100',benchmark=window.benchmarkWorkbench?.current()||'b1k';
-    const revision=inferenceDraftRevision,independent=launchView==='inference';
+    const revision=inferenceDraftRevision,independent=launchView==='inference'||(compactLaunchPage()&&!inferenceTargetSecond);
     const sameScope=()=>device===($('inference-device').value||'a100')&&benchmark===(window.benchmarkWorkbench?.current()||'b1k');
     let phase='validate';
     $('inference-plan').hidden=true;
@@ -2778,6 +2858,7 @@
     if(launchTreeScope!==scope){launchTreeScope=scope;launchTreeOpen.clear();launchSelectedKey=null;launchDetailTab='overview';}
     else target.querySelectorAll('details[data-launch-group]').forEach(d=>launchTreeOpen.set(d.dataset.launchGroup,d.open));
     launchTreeRows=launchRows();
+    if(compactLaunchPage()){launchCheckpointRows=[];renderLiveTopology(launchTreeRows);if($('launch-unified-detail').dataset.liveOpen)renderUnifiedLaunchDetail();return;}
     const checkpoints=new Map();
     for(const row of launchTreeRows){
       const key=launchCheckpointKey(row);if(!key||checkpoints.has(key))continue;
@@ -2832,6 +2913,101 @@
     target.querySelectorAll('[data-direct-use]').forEach(b=>b.onclick=()=>{const r=launchTreeRows.find(x=>x.key===b.dataset.directUse);if(r?.j.state==='ready')useInferenceService(r.j.host,Number(r.j.port));});
     if(launchView==='overview')renderUnifiedLaunchDetail();
   }
+
+  // Draw true service-to-evaluation dependencies; a shared evaluation is rendered once.
+  let liveTopologyEdges=[],liveTopologyFrame=0;
+  function drawLiveTopology(){
+    liveTopologyFrame=0;
+    const grid=$('launch-live-grid'),svg=$('launch-live-edges');
+    if(!grid||!svg||!compactLaunchPage()||activePage!=='launch')return;
+    const rect=grid.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    svg.setAttribute('viewBox','0 0 '+rect.width+' '+rect.height);
+    const nodes=new Map([...grid.querySelectorAll('[data-live-node]')].map(n=>[n.dataset.liveNode,n.getBoundingClientRect()]));
+    const paths=liveTopologyEdges.map(([a,b])=>{
+      const s=nodes.get(a),e=nodes.get(b);if(!s||!e)return '';
+      const x=s.right-rect.left,y=s.top+s.height/2-rect.top,ex=e.left-rect.left,ey=e.top+e.height/2-rect.top,d=(ex-x)*.52;
+      return '<path d="M '+x+' '+y+' C '+(x+d)+' '+y+' '+(ex-d)+' '+ey+' '+ex+' '+ey+'"/>';
+    }).join('');
+    if(svg._paths!==paths){svg.innerHTML=paths;svg._paths=paths;}
+  }
+  function scheduleLiveTopology(){
+    if(!liveTopologyFrame)liveTopologyFrame=requestAnimationFrame(drawLiveTopology);
+  }
+  if(typeof ResizeObserver!=='undefined'){
+    const liveObserver=new ResizeObserver(scheduleLiveTopology);
+    for(const id of ['launch-live-grid','launch-live-services','launch-live-evals'])liveObserver.observe($(id));
+  }
+  window.addEventListener('resize',scheduleLiveTopology);
+  function renderLiveTopology(rows){
+    const services=rows.filter(r=>r.kind==='service'&&r.section==='active');
+    const evaluations=rows.filter(r=>r.kind!=='service'&&['active','queue'].includes(r.section));
+    const issues=rows.filter(r=>r.section==='issues'||r.kind==='service'&&r.j.state==='failed').slice(0,5);
+    liveTopologyEdges=[];
+    const links=new Map();
+    for(const e of evaluations){
+      const matches=services.filter(s=>launchServiceMatches(e.j,s.j));
+      links.set(e.key,matches);
+      for(const s of matches)liveTopologyEdges.push([s.key,e.key]);
+    }
+    // Group by first linked service, retaining multi-service edges without duplicate nodes.
+    evaluations.sort((a,b)=>{
+      const ia=services.indexOf(links.get(a.key)?.[0]),ib=services.indexOf(links.get(b.key)?.[0]);
+      return (ia<0?services.length:ia)-(ib<0?services.length:ib);
+    });
+    const linkedRank=s=>evaluations.findIndex(e=>links.get(e.key)?.includes(s));
+    services.sort((a,b)=>(linkedRank(a)<0?evaluations.length:linkedRank(a))-(linkedRank(b)<0?evaluations.length:linkedRank(b)));
+    const button=(action,r,label,disabled=false,title='')=>'<button type="button" data-live-action="'+action+'" data-live-key="'+esc(r.key)+'"'+(disabled?' disabled':'')+(title?' title="'+esc(title)+'"':'')+'>'+esc(label)+'</button>';
+    function node(r){
+      const j=r.j,service=r.kind==='service',p=launchRecordProgress(j),matches=links.get(r.key)||[];
+      const state=launchStateText(j.state);
+      const identity=[r.path.train,r.path.step].filter(x=>x&&!String(x).startsWith('未')).join(' · ');
+      const title=service?(identity||j.label||shortModel(j.checkpoint)):([r.path.label,r.path.task].filter(Boolean).join(' · ')||String(j.id||'评估'));
+      const initiator=j.initiator||j.request?.initiator||j.request?.evaluation?.initiator||j.configuration?.initiator;
+      const source=initiator==='agent'?'Agent':['auto','automatic','automation'].includes(initiator)?'自动':'';
+      const meta=service?launchDeviceLabel(j._device||j.device)+' · GPU '+(j.gpu_index??'—')+' · :'+(j.port??'—'):[j.device?launchDeviceLabel(j.device):'',p.total!=null?(p.n??'—')+'/'+p.total+' 回合':'',source].filter(Boolean).join(' · ');
+      const note=!service&&!matches.length&&r.section!=='issues'?(r.section==='queue'?'等待资源或服务':'未匹配运行服务'):'';
+      const percent=!service&&p.n!=null&&p.total?Math.max(0,Math.min(100,100*p.n/p.total)):null;
+      let actions=button('detail',r,'详情');
+      if(service&&r.section==='active'){
+        if(j.state==='ready')actions+=button('use',r,'用于评估');
+        const reason=serviceStopReason(j);
+        actions+=button('stop',r,'关闭',Boolean(reason),reason);
+      }else if(r.kind==='eval'&&r.section!=='history'){
+        let record=null;
+        if(j.kind==='b1k2026_websocket')record=window.workbenchBenchmarks.get('b1k2026').results.normalize(j);
+        else if(j.folder)record=runs.find(v=>v._folder===j.folder)||{_folder:j.folder,status:j.state,evaluation_mode:'official-eval'};
+        if(record?._folder&&record._capabilities?.manage!==false&&record._capabilities?.pause!==false&&!['task40_collect','task40_forward','task40_restore'].includes(j.kind)){
+          const blocked=evaluationActionBusy||j.state==='stopping'||evaluationStopping.has(record._folder)||Object.keys(launchDeviceErrors).length>0;
+          actions+=button('pause',r,j.state==='stopping'?'停止中…':'停止',blocked,blocked?'等待状态确认':'停止评估，保留结果');
+        }
+      }
+      return '<article class="live-node" data-live-node="'+esc(r.key)+'"><div class="live-node-head"><strong title="'+esc(title)+'">'+esc(title)+'</strong><span class="live-node-status" data-state="'+esc(j.state)+'">'+esc(state)+'</span></div><div class="live-node-meta"><span title="'+esc(meta)+'">'+esc(meta)+'</span>'+(note?'<span title="'+esc(launchEvalEndpoints(j).join(' / '))+'">'+esc(note)+'</span>':'')+'</div>'+(percent!=null?'<div class="progress-track"><span style="width:'+percent+'%"></span></div>':'')+'<div class="live-node-actions">'+actions+'</div></article>';
+    }
+    const col=(label,rs)=>'<div class="live-topology-label">'+label+'</div>'+(rs.length?rs.map(node).join(''):'<div class="live-topology-empty">暂无</div>');
+    const s=$('launch-live-services'),e=$('launch-live-evals'),i=$('launch-live-issue-list');
+    updateHTML(s,col('推理服务',services));updateHTML(e,col('评估任务',evaluations));updateHTML(i,issues.map(node).join(''));
+    $('launch-live-count').textContent=services.length+' 推理 · '+evaluations.length+' 评估';
+    $('launch-live-issues').hidden=!issues.length;
+    $('launch-live-issues').querySelector('summary').textContent='异常 '+issues.length;
+    for(const host of [s,e,i])host.querySelectorAll('[data-live-action]').forEach(b=>b.onclick=()=>{
+      const row=launchTreeRows.find(r=>r.key===b.dataset.liveKey);if(!row)return;
+      const j=row.j,action=b.dataset.liveAction;
+      if(action==='use'&&j.state==='ready'){useInferenceService(j.host,Number(j.port));$('eval-config').scrollIntoView({block:'nearest'});}
+      else if(action==='stop')void stopExactService(j);
+      else if(action==='pause'){
+        const folder=j.kind==='b1k2026_websocket'?window.workbenchBenchmarks.get('b1k2026').results.normalize(j)._folder:j.folder;
+        if(folder)void evaluationAction('pause',folder);
+      }else if(action==='detail'){
+        const detail=$('launch-unified-detail');
+        if(detail.dataset.liveOpen&&launchSelectedKey===row.key){delete detail.dataset.liveOpen;detail.hidden=true;return;}
+        launchSelectedKey=row.key;launchDetailTab='overview';detail.dataset.liveOpen='1';detail.hidden=false;renderUnifiedLaunchDetail();
+      }
+    });
+    if($('launch-unified-detail').dataset.liveOpen&&![...services,...evaluations,...issues].some(r=>r.key===launchSelectedKey)){delete $('launch-unified-detail').dataset.liveOpen;$('launch-unified-detail').hidden=true;}
+    scheduleLiveTopology();
+  }
+
   function evaluationLogBlock(label,text,url,error){
     const tail=text?String(text).split('\n').slice(-200).join('\n'):'';
     return '<section class="launch-log-block"><h4>'+esc(label)+(url?' · <a href="'+esc(url)+'" target="_blank" rel="noopener">完整日志 ↗</a>':'')+'</h4>'+(error?'<p class="notice error" role="status">'+esc(error)+'</p>':'')+'<pre class="log" data-launch-log="'+esc(label)+'">'+esc(tail|| (error?'本次读取未成功，请刷新或打开完整日志。':'等待进程输出日志…'))+'</pre></section>';
@@ -4873,7 +5049,7 @@
   };
   $('inference-reload').onclick=()=>void loadInferenceOptions(true);
   $('inference-check').onclick=()=>void submitInference(false);
-  $('inference-form').onsubmit=event=>{event.preventDefault();if(wizardEnabled())void submitUnifiedEvaluation();else void submitInference(true);};
+  $('inference-form').onsubmit=event=>{event.preventDefault();if(wizardEnabled()&&!compactLaunchPage())void submitUnifiedEvaluation();else void submitInference(true);};
   $('inference-form').oninput=$('inference-form').onchange=()=>{
     inferenceDraftRevision++;updateInferencePortHint();
     $('inference-plan').hidden=true;
