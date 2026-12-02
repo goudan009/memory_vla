@@ -78,8 +78,8 @@
         const path=typeof j.checkpoint==='string'?j.checkpoint:j.checkpoint?.path;
         const identity=path?.match(/train\d+\/step\d+/)?.[0]||j.run?.match(/train\d+/)?.[0]||'';
         const title=j.notes||j.config?.notes||identity||kind;
-        const target=j._kind==='training'?{type:'train',benchmark:j._benchmark,device,run:j.run||j.id,arm:j.arm||'baseline'}:j._kind==='evaluation'?{type:'eval',benchmark:j._benchmark,device,run:j.id,folder:j.folder}:null;
-        const url='/?'+new URLSearchParams({benchmark:j._benchmark,page:j._kind==='training'?'training':j._kind==='evaluation'?'results':'launch',...(target?{lineage_target:JSON.stringify(target)}:{})});
+        const target=j._kind==='training'?{type:'train',benchmark:j._benchmark,device,run:j.run||j.id,arm:j.arm||'baseline'}:j._kind==='evaluation'?{type:'launch-job',benchmark:j._benchmark,device,run:j.id,folder:j.folder}:j._kind==='inference'?{type:'launch-service',benchmark:j._benchmark,device,host:j.host,port:j.port??j.policy_port,pid:j.pid,start_ticks:j.start_ticks,started_at:j.started_at}:null;
+        const url='/?'+new URLSearchParams({benchmark:j._benchmark,page:j._kind==='training'?'training':'launch',...(target?{lineage_target:JSON.stringify(target)}:{})});
         return '<a class="wb-device-job" href="'+escape(url)+'"><div><strong>'+kind+(identity?' · '+escape(identity):'')+'</strong><span>'+stateLabel(j.state||j.status)+'</span></div><p title="'+escape(title)+'">'+escape(title)+'</p><small>'+escape([gpu!=null?'GPU '+gpu:null,port?'端口 '+port:null,j.pid?'进程 '+j.pid:null].filter(Boolean).join(' · '))+'</small></a>';
       }).join('')+processes.map(p=>'<div class="wb-device-job wb-system-process"><strong>'+escape(({inference:'推理',training:'训练',evaluation:'评估'})[p.kind]||'系统进程')+' · 进程 '+escape(p.pid)+'</strong><small>GPU '+escape(p.gpu??'未知')+(p.listening_ports?.length?' · 端口 '+escape(p.listening_ports.join('、')):'')+'</small></div>').join('')||'<p class="wb-device-help">'+(pending?'正在读取工作台作业…':failures.some(x=>x===device||x==='all')||host.ok!==true?'部分状态不可查，不能确认是否有运行服务。':'本次查询未发现活动工作台作业或已识别进程。')+'</p>';
     }

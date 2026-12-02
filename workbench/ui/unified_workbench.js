@@ -381,7 +381,8 @@ function details(n){
    const progressText=finite(progress)?progress.toFixed(1)+'%'+(finite(coverage)&&coverage<episodes?'（'+coverage+' / '+episodes+' 回合有记录）':''):'未记录';
    rows=[['状态',stateLabel(s.state)],['任务',taskName(r.task_id??r.task)],['已完成回合',s.episodes],['计划回合',r.requested_episodes??r.rollouts],['成功率',s.rate==null?'尚无成绩':pct(s.rate)+(successes!=null?'（'+successes+' / '+s.episodes+'）':'')],['平均累计任务进度',progressText],['运行备注',r.notes||r.configuration?.run_tag],['开始时间',r.started_at||r.created_at],['结束时间',r.finished_at||r.ended_at]];
    if(record._stage_summary){const d=record._stage_summary;rows=[['状态',stateLabel(s.state)],['评估方式','阶段诊断（非完整任务成绩）'],['任务',taskName(r.task_id??r.task)],['已记录 / 计划回合',(d.recorded_units??record.recorded_episodes)+' / '+(d.planned_units??record.requested_episodes)],['剩余回合',d.remaining_units],['并行环境',r.environment_count],['无效尝试',d.invalid_attempts],['运行备注',r.notes],['开始时间',r.started_at||r.created_at]];}
-   main.push([n.pending?'launch':'result',n.pending?'查看运行情况':'查看成绩与录像',true]);
+   const running=n.pending||['running','queued','starting','submitted','initializing','stopping','loading','resuming','waiting_for_gpus'].includes(r.state||r.status);
+   main.push([running?'launch':'result',running?'查看运行情况':'查看成绩与录像',true]);
    more.push(['export','导出评估记录']);
    management.push(['delete','删除此评估…',false,deleteReason(n)]);
  }
@@ -393,7 +394,8 @@ function details(n){
  if(n.kind==='checkpoint'&&tr&&window.checkpointNotes){$('inspector').append(checkpointNoteEditor);window.checkpointNotes.bind(checkpointNoteEditor.id,tr.device,w.path);const fold=checkpointNoteEditor.querySelector('details');if(fold)fold.open=true;}
  if(settings.some(([,v])=>v!=null))$('inspector').insertAdjacentHTML('beforeend','<details class="raw-record"><summary>训练设置</summary>'+section('训练设置',settings)+'</details>');
  if(more.length)$('inspector').insertAdjacentHTML('beforeend','<details class="additional-actions raw-record"><summary>更多操作</summary><div class="node-actions">'+actionButtons(more)+'</div></details>');
- if(source)$('inspector').insertAdjacentHTML('beforeend','<details class="technical-record raw-record"><summary>技术信息</summary>'+section('标识与存储',technical)+'<button data-action="copy">复制路径 / 编号</button><details><summary>原始记录</summary><pre>'+esc(JSON.stringify(source,null,2))+'</pre></details></details>');
+ if(source)$('inspector').insertAdjacentHTML('beforeend','<details class="technical-record raw-record"><summary>技术信息</summary>'+section('标识与存储',technical)+'<button data-action="copy">复制路径 / 编号</button><details><summary>原始记录</summary><pre data-lazy-record></pre></details></details>');
+ const rawPanel=$('inspector').querySelector('pre[data-lazy-record]');if(rawPanel){rawPanel.parentElement.addEventListener('toggle',()=>{if(rawPanel.parentElement.open&&!rawPanel.textContent)rawPanel.textContent=JSON.stringify(source,null,2);});}
  if(management.length)$('inspector').insertAdjacentHTML('beforeend','<div class="node-management"><div class="node-actions">'+actionButtons(management)+'</div>'+(reason?'<p class="folder-hint">'+esc(reason)+'</p>':'')+'</div>');
 }
 function checkpointNotice(n){const tr=getTrain(n);if(!tr){status('');return;}const error=checkpointErrors.get(tr.id);status(error?tr.title+' · '+error+(checkpointByTraining.has(tr.id)?' 已保留上次读取的权重列表，操作前请重新读取核验。':' 可点击“重新读取权重”重试。'):'',!!error);}
@@ -528,10 +530,10 @@ $('inspector').onclick=async e=>{const button=e.target.closest('[data-action]'),
  if(a==='copy'){try{await navigator.clipboard.writeText(n.path||n.folder||n.run);status('已复制路径 / 身份');}catch{status('无法访问剪贴板，请从节点详情复制。',true);}return;}
  if(a==='document'){location.assign('/ai?'+new URLSearchParams({experiment:n.experiment,benchmark:currentBenchmark(n)}));return;}
  if(a==='training'&&tr)navigate('training',{type:'train',benchmark:tr.benchmark,device:tr.device,run:executionRun(n),arm:tr.arm},tr);
- if(a==='evaluate'&&tr&&w)navigate('training',{type:'checkpoint',benchmark:n.benchmark,device:tr.device,run:executionRun(n),arm:tr.arm,path:w.path,checkpoint_sha256:w.raw?.sha,tasks:w.raw?.tasks,language_mode:w.raw?.language_mode},tr);
+ if(a==='evaluate'&&tr&&w)navigate('launch',{type:'checkpoint',benchmark:n.benchmark,device:tr.device,run:executionRun(n),arm:tr.arm,path:w.path,checkpoint_sha256:w.raw?.sha,tasks:w.raw?.tasks,language_mode:w.raw?.language_mode},tr);
  if(a==='result')navigate('results',{type:'eval',benchmark:n.benchmark,run:n.run,folder:n.folder},n);
- if(a==='launch')navigate('launch',null,n);
- if(a==='weights')navigate('registry',null,n);
+ if(a==='launch')navigate('launch',{type:'launch-job',benchmark:n.benchmark,run:n.run||n.raw?.id,folder:n.folder},n);
+ if(a==='weights')navigate('registry',{type:'resource',benchmark:n.benchmark,path:n.path},n);
  if(a==='new-training')navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(n)},n);
 };
 window.addEventListener('checkpoint-notes-updated',()=>{if(researchGraph)render();});

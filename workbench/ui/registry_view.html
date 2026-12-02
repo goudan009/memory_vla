@@ -391,6 +391,7 @@ body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(
 <script src="/workbench_adapters.js?ui=17"></script>
 <script>
 const registryParams=new URLSearchParams(location.search);
+let pendingResourcePath=registryParams.get('resource_path');
 const compareOnly = registryParams.get("mode")==="compare";
 const embeddedRegistry=registryParams.get('embedded')==='1'&&window.parent!==window;
 const embeddedSection=embeddedRegistry&&['datasets','weights','downloads','disks'].includes(registryParams.get('section'))?registryParams.get('section'):'datasets';
@@ -546,7 +547,12 @@ function renderRes(){
     `${item.name||''} ${item.path||''}`.toLowerCase().includes(query)
   ).sort((left,right)=>(left.name||'').localeCompare(right.name||'','zh-CN',{numeric:true}));
   document.getElementById('res-search-note').hidden=!query;
-  if(!resourceRows.some(item=>resourceKey(item)===selectedResource)){
+  if(pendingResourcePath){
+    const exact=resourceRows.filter(item=>item.path===pendingResourcePath);
+    selectedResource=exact.length===1?resourceKey(exact[0]):undefined;
+    document.getElementById('res-message').textContent=exact.length===1?'':exact.length?'该权重在多台设备中登记，请选择存放设备。':'指定权重未登记或暂不可查，请核对资源清单。';
+    pendingResourcePath=null;
+  }else if(!resourceRows.some(item=>resourceKey(item)===selectedResource)){
     selectedResource=resourceRows.length?resourceKey(resourceRows[0]):undefined;
   }
   document.getElementById('res-count').textContent=`${resourceRows.length} 项`;
@@ -649,10 +655,17 @@ async function load(force){
     A=await annotations.json();
     D=data;
     sub.textContent = D.items?.length ? `更新 ${D.generated_at}` : '暂无资源记录';
-    fillHostSelects(); fillLedgerFilters(); show(VIEW);
+    fillHostSelects(); fillLedgerFilters();
+    if(pendingResourcePath){
+      const matches=(D.items||[]).filter(item=>item.kind==='weights'&&item.path===pendingResourcePath);
+      document.getElementById('res-host').value='all';document.getElementById('res-kind').value='weights';document.getElementById('res-q').value=pendingResourcePath;
+      if(matches.length&&matches.every(item=>!!A[item.id]?.hidden))document.getElementById('res-state').value='removed';
+      VIEW='res';
+    }
+    show(VIEW);
   }catch(e){
     sub.textContent = `更新失败：${e.message}`;
-    if(embeddedRegistry){document.getElementById('res-message').textContent='读取资源失败：'+e.message;}
+    document.getElementById('res-message').textContent='读取资源失败：'+e.message;
   }finally{scan.disabled=false;}
 }
 document.getElementById("nav").onclick = e => { const b = e.target.closest("button"); if(b?.dataset.v) show(b.dataset.v); };

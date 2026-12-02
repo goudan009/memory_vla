@@ -1309,6 +1309,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(!found){message('记录不可查，请刷新。',true);return;}
       if(view==='detail'&&detail&&chosen?.run===found.run&&chosen?.arm===found.arm)return;
       chosen={run:found.run,arm:found.arm};
+      window.rememberWorkbenchTarget?.({type:'train',benchmark:dashboardBenchmark,device:trainingDevice,run:found.run,arm:found.arm});
       el('train-stop-message').textContent='';el('train-cancel-message').textContent='';
       showDetailLoading();selectView('detail');selectDetailTab('curve');await loadDetail().catch(reportError);
     });
@@ -2129,7 +2130,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(is2026()&&trainingDevice!=='a100'){el('train-device').value='a100';await el('train-device').onchange();}
       if(!options)try{await loadOptions();}catch(error){reportError(error);return;}
       if(is2026()&&!options?.request_template){message('当前设备未登记可启动的训练配方。',true);return;}
-      invalidatePlan();selectView('new');showSetupStep(0,true);updateSummary();
+      window.rememberWorkbenchTarget?.(null);invalidatePlan();selectView('new');showSetupStep(0,true);updateSummary();
     };
     el('train-return-detail').onclick=async()=>{
       const target=returnTrainingTarget;returnTrainingTarget=null;
@@ -2473,7 +2474,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const found=jobs.find(j=>j.run===target.run&&j.arm===target.arm);
     if(!found)throw Error('找不到所选训练记录');
     chosen={run:found.run,arm:found.arm};showDetailLoading();selectView('detail');selectDetailTab('curve');await loadDetail();
-  },open:async () => {
+  },open: () => openTrainingDashboard()};
+  let trainingOpenRead=null;
+  function openTrainingDashboard(){
+    const scope=window.benchmarkWorkbench?.current()||'b1k';
+    if(trainingOpenRead)return trainingOpenRead.scope===scope?trainingOpenRead.promise:trainingOpenRead.promise.then(()=>openTrainingDashboard());
+    const entry={scope,promise:null};trainingOpenRead=entry;
+    entry.promise=readTrainingDashboard().finally(()=>{if(trainingOpenRead===entry)trainingOpenRead=null;});return entry.promise;
+  }
+  async function readTrainingDashboard(){
     try {
       if (!mounted) {
         if (typeof pageHTML !== 'string') throw Error('训练页面版本不匹配，请按 Ctrl+F5 重新加载工作台');
@@ -2487,7 +2496,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if (mounted) reportError(error);
       else el('page-training').textContent = error.message;
     }
-  }};
+  }
   function pollTraining(){if(mounted&&!document.hidden&&!el('page-training').hidden)void refresh({automatic:true});}
   setInterval(pollTraining,10000);
   document.addEventListener('visibilitychange',pollTraining);

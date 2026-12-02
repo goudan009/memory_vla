@@ -237,7 +237,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       selectLaunchView('overview');
       window.workbenchResults?.set([]);renderLaunchOverview();
     }
-    if(updateURL){const url=new URL(location.href);url.searchParams.set('benchmark',benchmark);history.replaceState(null,'',url);}
+    if(updateURL){const url=new URL(location.href);url.searchParams.set('benchmark',benchmark);if(previousBenchmark!==benchmark){url.searchParams.delete('lineage_target');url.searchParams.delete('lineage_node');}history.replaceState(null,'',url);}
     el('page-tab-ai').href='/workbench?'+new URLSearchParams({benchmark});
     if(benchmark==='b1k2026'){
       el('benchmark-capability').textContent='N1.7 原生训练记录与评估已接入；正式训练能力以接口为准';
