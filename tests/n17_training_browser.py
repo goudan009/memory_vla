@@ -193,7 +193,7 @@ def main():
             additional=[v for p,v in writes if p=='/api/training/resume' and v.get('mode')=='additional']
             assert len(additional)==1 and additional[0]['preview']
             browser.js("$('train-additional-start').click();")
-            browser.wait("return $('train-additional-panel').hidden")
+            browser.wait("return $('train-additional-panel').hidden&&!$('train-additional-open').disabled")
             additional=[v for p,v in writes if p=='/api/training/resume' and v.get('mode')=='additional']
             assert len(additional)==2 and additional[0]['preview']
             assert additional[0]['additional_steps']==9000 and additional[0]['learning_rate']==1e-5
@@ -227,7 +227,7 @@ def main():
             browser.wait("return !$('train-additional-start').disabled")
             assert len(writes)==before+1
             browser.js("$('train-additional-start').click();")
-            browser.wait("return $('train-additional-panel').hidden")
+            browser.wait("return $('train-additional-panel').hidden&&!$('train-additional-open').disabled")
             assert writes[-1][1]['checkpoint_interval']==500 and 'checkpoint_steps' not in writes[-1][1]
             assert len(writes)==before+2
             browser.js("""
