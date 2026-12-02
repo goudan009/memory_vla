@@ -2075,8 +2075,9 @@
     if(enabled&&!compact&&connection.parentNode!==slot)slot.appendChild(connection);
     if((!enabled||compact)&&connection.parentNode===slot)home.after(connection);
     $('inference-panel').hidden=!compact&&enabled&&launchWizardMode!=='new'&&!inferenceTargetSecond;
-    if(compact){$('launch-policy-heading').hidden=false;$('launch-policy-heading').querySelector('h3').textContent='启动推理';$('eval-config-title').textContent='启动评估';if(!$('inference-panel').open)$('inference-panel').open=true; $('model-config').hidden=false; const recheck=$('launch-api-recheck');if(recheck.parentNode!==$('launch-wizard-footer'))$('launch-wizard-footer').prepend(recheck);}
-    else {const recheck=$('launch-api-recheck');if(recheck.parentNode!==$('launch-start-status'))$('launch-start-status').append(recheck);}
+    const modeControl=$('launch-service-mode');
+    if(compact){$('launch-policy-heading').hidden=false;$('launch-policy-heading').querySelector('h3').textContent='启动推理';if($('launch-kind').value==='new')$('eval-config-title').textContent='启动评估';if(!$('inference-panel').open)$('inference-panel').open=true; $('model-config').hidden=false; if(modeControl.parentNode!==$('eval-config'))$('eval-config').insertBefore(modeControl,$('launch-form'));const recheck=$('launch-api-recheck');if(recheck.parentNode!==$('launch-wizard-footer'))$('launch-wizard-footer').prepend(recheck);}
+    else {if(modeControl.parentNode!==$('model-config'))$('launch-policy-heading').after(modeControl);$('launch-policy-heading').querySelector('h3').textContent='模型与推理';const recheck=$('launch-api-recheck');if(recheck.parentNode!==$('launch-start-status'))$('launch-start-status').append(recheck);}
     if(!enabled){panel._lastServiceMode=null;return;}
     $('launch-service-mode').querySelectorAll('input').forEach(input=>input.checked=input.value===launchWizardMode);
     $('model-config').hidden=false;
@@ -2621,6 +2622,9 @@
         renderInferenceStatus();
         if(independent||revision!==inferenceDraftRevision||launchView!=='new'){
           // Do not bind a stale or independent submission to another evaluation draft.
+          if(compactLaunchPage()&&independent&&revision===inferenceDraftRevision&&launchWizardMode==='new'){
+            launchWizardMode='reuse';launchServiceChoice='';$('launch-service').value='';$('launch-host').value='';$('launch-port').value='';embeddedPreviewKey=null;
+          }
           void refreshAllInference();
         }else if(request.task40_diagnostics){
           $('launch-kind').value='collect';updateLaunchForm();
@@ -2858,7 +2862,6 @@
     if(launchTreeScope!==scope){launchTreeScope=scope;launchTreeOpen.clear();launchSelectedKey=null;launchDetailTab='overview';}
     else target.querySelectorAll('details[data-launch-group]').forEach(d=>launchTreeOpen.set(d.dataset.launchGroup,d.open));
     launchTreeRows=launchRows();
-    if(compactLaunchPage()){launchCheckpointRows=[];renderLiveTopology(launchTreeRows);if($('launch-unified-detail').dataset.liveOpen)renderUnifiedLaunchDetail();return;}
     const checkpoints=new Map();
     for(const row of launchTreeRows){
       const key=launchCheckpointKey(row);if(!key||checkpoints.has(key))continue;
@@ -2866,6 +2869,7 @@
       checkpoints.set(key,{...row,key,kind:'checkpoint',path:{...row.path,nodes,task:null,label:row.path.step}});
     }
     launchCheckpointRows=[...checkpoints.values()];
+    if(compactLaunchPage()){renderLiveTopology(launchTreeRows);if($('launch-unified-detail').dataset.liveOpen)renderUnifiedLaunchDetail();return;}
     // Keep service metadata for evaluation details, but only evaluations belong in history.
     const rows=launchTreeRows.filter(r=>r.section!=='history'||r.kind==='eval'||r.kind==='pipeline'||r.kind==='service'&&r.j.state==='failed');
     if(![...launchTreeRows,...launchCheckpointRows].some(r=>r.key===launchSelectedKey)){
@@ -3004,7 +3008,7 @@
         launchSelectedKey=row.key;launchDetailTab='overview';detail.dataset.liveOpen='1';detail.hidden=false;renderUnifiedLaunchDetail();
       }
     });
-    if($('launch-unified-detail').dataset.liveOpen&&![...services,...evaluations,...issues].some(r=>r.key===launchSelectedKey)){delete $('launch-unified-detail').dataset.liveOpen;$('launch-unified-detail').hidden=true;}
+    if($('launch-unified-detail').dataset.liveOpen&&![...services,...evaluations,...issues,...launchCheckpointRows].some(r=>r.key===launchSelectedKey)){delete $('launch-unified-detail').dataset.liveOpen;$('launch-unified-detail').hidden=true;}
     scheduleLiveTopology();
   }
 
