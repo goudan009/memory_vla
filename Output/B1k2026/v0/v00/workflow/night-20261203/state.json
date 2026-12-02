@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T04:32:19.972239+08:00",
+  "observed_at": "2026-12-03T04:38:41.961459+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0432.json",
+    "evidence": "reports/training/night-20261203/patrol-0438.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,7 +29,7 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T04:37:20+08:00",
+    "next_check_at": "2026-12-03T04:43:42+08:00",
     "inference_state": [
       {
         "id": null,
@@ -246,15 +246,15 @@
         "id": "b1k2026__v0__v00__train008",
         "run": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 8567,
+        "step": 8679,
         "pid": 2887761,
         "worker_alive": true,
         "gpus": [
           0
         ],
         "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
-        "max_steps": 12000
+        "max_steps": 12000,
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
       },
       "batch": {
         "world_size": 1,
@@ -339,16 +339,16 @@
         "formal_training_number"
       ],
       "last_metrics": {
-        "step": 8567,
+        "step": 8679,
         "rank": 0,
-        "elapsed_seconds": 29025.85072159767,
+        "elapsed_seconds": 29414.094876289368,
         "lr_used": 0.00001,
         "lr": 0.00001,
-        "samples": 548288,
-        "step_seconds": 2.56594181060791,
-        "data_wait_seconds": 0.2453871425241232,
+        "samples": 555456,
+        "step_seconds": 14.214783430099487,
+        "data_wait_seconds": 11.943169238045812,
         "batches": 8,
-        "samples_per_second": 24.942108872234105,
+        "samples_per_second": 4.502354912033441,
         "cuda_peak_bytes": 36921530368,
         "cuda_allocated_bytes": 25559610880,
         "cuda_reserved_bytes": 37469814784,
@@ -357,23 +357,23 @@
         "effective_anchors": 68665,
         "dataset_cursor": {
           "epoch": 0,
-          "shard": 542,
-          "offset": 997,
-          "samples": 548288
+          "shard": 550,
+          "offset": 52,
+          "samples": 555456
         },
-        "global_gradient_norm": 0.32626575231552124,
-        "compute_seconds": 2.320554668083787,
-        "sampling_equivalent_epoch": 7.984970508992936,
+        "global_gradient_norm": 0.2428814023733139,
+        "compute_seconds": 2.2716141920536757,
+        "sampling_equivalent_epoch": 8.089361392266802,
         "gradient_clipped": false,
-        "gradient_clipping_ratio": 0.027197385315746468,
+        "gradient_clipping_ratio": 0.026846410876829128,
         "flow_loss": {
-          "total": 0.022017416746720024,
-          "base": 0.03880259891351064,
-          "torso": 0.019813744351267815,
-          "left_arm": 0.010051679398332323,
-          "left_gripper": 0.009430918842554092,
-          "right_arm": 0.02260070187704904,
-          "right_gripper": 0.07274021208286285
+          "total": 0.008509142243343851,
+          "base": 0.02795374145110448,
+          "torso": 0.010218337178230286,
+          "left_arm": 0.002843874639698437,
+          "left_gripper": 0.003261863486841321,
+          "right_arm": 0.006090032202856881,
+          "right_gripper": 0.005176492966711521
         },
         "loss": null
       },
