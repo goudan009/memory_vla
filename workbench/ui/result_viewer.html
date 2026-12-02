@@ -1484,6 +1484,91 @@
       .live-node{padding:6px}.live-node-actions button{padding:3px 4px}
     }
 
+    /* Equal-height launch panels: one grid row, separate action bars, no clipping. */
+    #page-launch[data-live-workspace=true] #launch-create:not([hidden]),
+    body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){
+      grid-template-areas:"model eval"!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+      gap:0!important;align-items:stretch!important;padding:18px 22px!important;
+      border-radius:10px;box-sizing:border-box;overflow:visible
+    }
+    #page-launch[data-live-workspace=true] #launch-create>:is(#model-config,#eval-config){
+      display:flex;flex-direction:column;align-self:stretch;gap:0;position:relative;
+      margin:0!important;min-width:0;max-width:100%;box-sizing:border-box;overflow:visible!important;
+      border-radius:0!important
+    }
+    #page-launch[data-live-workspace=true] #launch-create>#model-config{
+      padding:0 22px 0 0!important;border-inline-end:1px solid var(--wb-border,#dce3ed)!important
+    }
+    #page-launch[data-live-workspace=true] #launch-create>#eval-config{
+      padding:0 0 0 22px!important;border:0!important
+    }
+    #page-launch[data-live-workspace=true] #launch-create :is(#launch-policy-heading,#eval-config>.section-head){
+      display:flex;align-items:center;justify-content:space-between;gap:8px;
+      min-height:36px;padding:0 0 10px!important;margin:0 0 12px!important;
+      border:0!important;box-shadow:none;background:transparent;box-sizing:border-box;flex-wrap:wrap
+    }
+    #page-launch[data-live-workspace=true] #launch-create :is(#launch-policy-heading h3,#eval-config-title){
+      font-size:16px!important;font-weight:650;line-height:1.4;margin:0;color:var(--ink)
+    }
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-panel,#inference-form,#launch-form,fieldset,.form-block,.save-fields,.launch-fields,.launch-preview,.compact-fold){
+      min-width:0;max-width:100%;box-sizing:border-box;overflow:visible
+    }
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-form,#launch-form){padding:0;margin:0;width:100%}
+    #page-launch[data-live-workspace=true] #launch-create #launch-form{display:flex;flex-direction:column;flex:1 0 auto}
+    #page-launch[data-live-workspace=true] #launch-create .launch-fields{
+      grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 2px 10px!important;gap:10px 12px!important;align-items:start
+    }
+    #page-launch[data-live-workspace=true] #launch-create .launch-fields label{min-width:0;max-width:100%;box-sizing:border-box}
+    #page-launch[data-live-workspace=true] #launch-create .launch-fields :is(input:not([type=checkbox]):not([type=radio]),select:not([data-launch-choice-active])){
+      width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:36px;height:36px
+    }
+    #page-launch[data-live-workspace=true] #launch-create :is(.launch-choice-row,.launch-gpu-choices,.stage-selector-compact,.stage-compact-row,.stage-compact-grid,#launch-service-mode){
+      min-width:0;max-width:100%;box-sizing:border-box;overflow:visible
+    }
+    #page-launch[data-live-workspace=true] #launch-create :is(.launch-choice-row,.stage-compact-row,.stage-compact-grid) button{
+      min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box
+    }
+    #page-launch[data-live-workspace=true] #launch-create #inference-port{max-width:none}
+    #page-launch[data-live-workspace=true] #launch-create #inference-form>.inline-heading{min-height:32px;align-items:center}
+    #page-launch[data-live-workspace=true] #launch-create #model-config>.inference-form-actions,
+    #page-launch[data-live-workspace=true] #launch-create #eval-config>#launch-wizard-footer:not([hidden]),
+    #page-launch[data-live-workspace=true] #launch-create[data-wizard=false] #launch-form>.launch-actions{
+      display:flex!important;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;
+      margin-top:auto!important;margin-bottom:0!important;padding:12px 0 0!important;min-height:46px;
+      border:0!important;box-shadow:none;background:transparent;position:static;box-sizing:border-box;flex:0 0 auto
+    }
+    #page-launch[data-live-workspace=true] #launch-create #eval-config>#launch-wizard-footer[hidden]{display:none!important}
+    #page-launch[data-live-workspace=true] #launch-create #launch-unified-message{
+      flex:1 1 100%;min-width:0;max-width:100%;overflow-wrap:anywhere;font-size:11px;line-height:1.5
+    }
+    #page-launch[data-live-workspace=true] #launch-create #launch-unified-message[data-routine=true]{display:none!important}
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-submit,#launch-unified-submit,#launch-submit){
+      min-height:36px;min-width:108px;width:auto;max-width:100%;padding:8px 16px!important;
+      border:0;border-radius:6px;background:var(--wb-selected,#e4ebf7);color:var(--wb-accent,#456a99);
+      box-shadow:none;font-size:12px;font-weight:600;white-space:nowrap
+    }
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-submit,#launch-unified-submit,#launch-submit):active:not(:disabled){background:#285fc6;color:#fff}
+    #page-launch[data-live-workspace=true] #launch-create :is(#inference-check,#launch-check,#launch-api-recheck){
+      min-height:36px;padding:8px 12px;border:0;border-radius:6px;background:var(--wb-subtle);color:var(--wb-secondary);box-shadow:none;font-size:12px
+    }
+    @container (max-width:820px){
+      #page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){
+        grid-template-areas:"model" "eval"!important;grid-template-columns:minmax(0,1fr)!important;gap:16px!important;padding:14px!important
+      }
+      #page-launch[data-live-workspace=true] #launch-create>#model-config{padding:0 0 16px!important;border-inline-end:0!important;border-bottom:1px solid var(--wb-border,#dce3ed)!important}
+      #page-launch[data-live-workspace=true] #launch-create>#eval-config{padding:0!important}
+    }
+    @media(max-width:760px){
+      #page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){
+        grid-template-areas:"model" "eval"!important;grid-template-columns:minmax(0,1fr)!important;gap:16px!important;padding:12px!important
+      }
+      #page-launch[data-live-workspace=true] #launch-create>#model-config{padding:0 0 16px!important;border-inline-end:0!important;border-bottom:1px solid var(--wb-border,#dce3ed)!important}
+      #page-launch[data-live-workspace=true] #launch-create>#eval-config{padding:0!important}
+    }
+    @media(max-width:540px){
+      #page-launch[data-live-workspace=true] #launch-create .launch-fields{grid-template-columns:minmax(0,1fr)!important}
+    }
+
 </style>
   <link rel="stylesheet" href="/workbench_shell.css?ui=1">
 </head>
@@ -1582,7 +1667,7 @@
                   <small id="inference-task40-hint" class="wide" hidden>请选择包含 Task40 诊断入口的部署源码。采集作业管理每条轨迹的记忆与种子。</small>
                 </div><dl id="inference-managed-details" hidden></dl></details>
                 <div class="launch-preview inference-feedback"><div id="inference-message" class="launch-message" role="status"></div><div id="inference-plan" hidden></div></div>
-                <div class="inline-actions inference-form-actions"><span id="inference-target-hint" class="subtle">启动前检查设备与配置</span><button type="button" id="inference-check">检查配置</button><button type="submit" id="inference-submit" class="primary-button">启动推理</button></div>
+                <div class="inline-actions inference-form-actions"><span id="inference-target-hint" class="subtle">启动前检查设备与配置</span><button type="button" id="inference-check">检查配置</button><button type="submit" form="inference-form" id="inference-submit" class="primary-button">启动推理</button></div>
               </form>
             </details>
 
@@ -1627,7 +1712,7 @@
                 </div></div>
                 <div class="form-block"><h3>录像</h3><div class="launch-fields">
                   <label class="switch launch-video-switch"><input id="launch-video" type="checkbox" checked>保存回合录像</label>
-                  <label>录像速度<select id="launch-video-steps"><option value="24">16 倍速（默认）</option><option value="48">32 倍速</option><option value="96">64 倍速</option><option value="3">2 倍速</option></select></label>
+                  <label>录像速度<select id="launch-video-steps"><option value="3">2 倍速</option><option value="12">8 倍速</option><option value="24" selected>16 倍速（默认）</option><option value="48">32 倍速</option><option value="96">64 倍速</option></select></label>
                 </div></div>
                 <details class="compact-fold"><summary>高级设置 · 测试实例与输出</summary><div class="launch-fields">
                   <label class="wide">复制已有配置<select id="launch-template"><option value="">手动设置</option></select></label>
@@ -2076,6 +2161,10 @@
     if((!enabled||compact)&&connection.parentNode===slot)home.after(connection);
     $('inference-panel').hidden=!compact&&enabled&&launchWizardMode!=='new'&&!inferenceTargetSecond;
     const modeControl=$('launch-service-mode');
+    const inferenceActions=document.querySelector('.inference-form-actions'),evaluationFooter=$('launch-wizard-footer');
+    const inferenceActionHost=$(compact?'model-config':'inference-form'),evaluationFooterHost=$(compact?'eval-config':'launch-create');
+    if(inferenceActions.parentNode!==inferenceActionHost)inferenceActionHost.append(inferenceActions);
+    if(evaluationFooter.parentNode!==evaluationFooterHost)evaluationFooterHost.append(evaluationFooter);
     if(compact){$('launch-policy-heading').hidden=false;$('launch-policy-heading').querySelector('h3').textContent='启动推理';if($('launch-kind').value==='new')$('eval-config-title').textContent='启动评估';if(!$('inference-panel').open)$('inference-panel').open=true; $('model-config').hidden=false; if(modeControl.parentNode!==$('eval-config'))$('eval-config').insertBefore(modeControl,$('launch-form'));const recheck=$('launch-api-recheck');if(recheck.parentNode!==$('launch-wizard-footer'))$('launch-wizard-footer').prepend(recheck);}
     else {if(modeControl.parentNode!==$('model-config'))$('launch-policy-heading').after(modeControl);$('launch-policy-heading').querySelector('h3').textContent='模型与推理';const recheck=$('launch-api-recheck');if(recheck.parentNode!==$('launch-start-status'))$('launch-start-status').append(recheck);}
     if(!enabled){panel._lastServiceMode=null;return;}
@@ -2105,6 +2194,7 @@
     $('launch-unified-submit').disabled=Boolean(waitReason);
     $('launch-unified-submit').title=waitReason;
     $('launch-unified-message').textContent=unifiedStatus.phase==='failed'||unifiedStatus.phase==='unknown'||unifiedStatus.phase==='unavailable'?unifiedStatus.message:waitReason||'提交前自动检查配置与资源';
+    $('launch-unified-message').dataset.routine=String(!waitReason&&!['failed','unknown','unavailable','submitting'].includes(unifiedStatus.phase));
     $('launch-unified-submit').textContent=pipelineBusy?'正在提交…':compact&&launchWizardMode==='reuse'?'启动评估':'启动推理评估';
   }
   function unifiedWaitReason(){
@@ -3752,7 +3842,7 @@
     if(endpoint){$('launch-host').value=endpoint[1];$('launch-port').value=endpoint[2];}
     $('launch-video').checked=c.record_video!==false;
     const steps=String(c.video_steps_per_render??24);
-    if(!['24','96','48','3'].includes(steps)) $('launch-video-steps').innerHTML+=`<option value="${Number(steps)}">每 ${Number(steps)} 步一帧</option>`;
+    if(!['24','96','48','12','3'].includes(steps)) $('launch-video-steps').innerHTML+=`<option value="${Number(steps)}">每 ${Number(steps)} 步一帧</option>`;
     $('launch-video-steps').value=steps;
     if(r.evaluation_mode==='fast-debug') $('launch-debug-steps').value=c.runner_max_episode_steps||1200;
     launchServiceChoice=$('launch-host').value+':'+$('launch-port').value;
