@@ -106,8 +106,8 @@ class DetachedEvaluation:
 
 
 _MIGRATED_APPEND_PATH = re.compile(
-    r"(?P<prefix>(?:^|/)Output/B1k2026/v0/v00/train\d{3,})/"
-    r"continuations/(?P<append>append\d+)(?:/(?P<tail>.*))?$"
+    r"(?P<prefix>(?:^|(?<=[/'\"\s{]))Output/B1k2026/v0/v00/train\d{3,})/"
+    r"continuations/append\d+(?P<suffix>(?:/|(?=[\"'\s,}\]]|$)))"
 )
 
 
@@ -115,12 +115,8 @@ def _canonical_migrated_path(value):
     """Return the canonical Train path for a legacy append artifact path."""
     if not isinstance(value, str):
         return value
-    match = _MIGRATED_APPEND_PATH.search(value)
-    if not match:
-        return value
-    tail = match.group('tail')
-    return (value[:match.start('prefix')] + match.group('prefix')
-            + (('/' + tail) if tail else ''))
+    return _MIGRATED_APPEND_PATH.sub(
+        lambda match: match.group('prefix') + match.group('suffix'), value)
 
 
 def _normalize_migrated_evaluation(row):
@@ -167,8 +163,8 @@ def _normalize_migrated_evaluation(row):
         if isinstance(value, dict):
             return {key: rewrite(item) for key, item in value.items()}
         return value
-    for key in ('command', 'argv', 'plan', 'policy_identity', 'eval_spec',
-                'training_identity'):
+    for key in ('command', 'argv', 'plan', 'policy_identity', 'policy_identities',
+                'parallel_environments', 'eval_spec', 'training_identity'):
         if key in result:
             original = result[key]
             rewritten = rewrite(original)
