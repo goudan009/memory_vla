@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T05:59:37.786746+08:00",
+  "observed_at": "2026-12-03T06:03:47.409388+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0559.json",
+    "evidence": "reports/training/night-20261203/patrol-0603.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
@@ -29,7 +29,7 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T06:04:37.786746+08:00",
+    "next_check_at": "2026-12-02T22:08:47.409+00:00",
     "inference_state": [
       {
         "state": "stopped",
@@ -256,14 +256,8 @@
       "gpus": [
         2
       ],
-      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint",
-      "parameter_summary": {
-        "learning_rate": 0.00001,
-        "global_decisions": 32,
-        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-      }
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint"
     },
     {
       "id": "b1k2026__v0__v00__train007",
@@ -277,34 +271,22 @@
         0,
         2
       ],
-      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint",
-      "parameter_summary": {
-        "learning_rate": 0.0001,
-        "global_decisions": 64,
-        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-      }
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint"
     },
     {
       "id": "b1k2026__v0__v00__train008",
       "run": "b1k2026__v0__v00__train008",
       "state": "running",
-      "step": 10115,
+      "step": 10193,
       "max_steps": 12000,
       "pid": 2887761,
       "worker_alive": true,
       "gpus": [
         0
       ],
-      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
-      "parameter_summary": {
-        "learning_rate": 0.00001,
-        "global_decisions": 64,
-        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-      }
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint"
     },
     {
       "id": "b1k2026__v0__v00__train009__append001",
@@ -318,14 +300,8 @@
         0,
         1
       ],
-      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint",
-      "parameter_summary": {
-        "learning_rate": 0.0001,
-        "global_decisions": 64,
-        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-      }
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint"
     },
     {
       "id": "b1k2026__v0__v00__train009",
@@ -339,14 +315,8 @@
         0,
         1
       ],
-      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
-      "parameter_summary": {
-        "learning_rate": 0.0001,
-        "global_decisions": 64,
-        "checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026"
-      }
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
     }
   ],
   "coordinator": {
