@@ -13,6 +13,8 @@ import subprocess
 import sys
 import threading
 import time
+from functools import lru_cache
+from copy import deepcopy
 import uuid
 from urllib.parse import urlencode
 
@@ -73,6 +75,19 @@ def task40_artifacts(output):
             and (output / relative).is_file()]
 
 
+
+
+@lru_cache(maxsize=4096)
+def _native_metrics_for_version(path, device, inode, size, mtime_ns, ctime_ns):
+    """Cache only the parsed contents of a versioned episode, not job/control state."""
+    from benchmarks.b1k2026.evaluation.progress import native_episode_metrics
+    return native_episode_metrics(json.loads(path.read_text()))
+
+
+def read_native_metrics(path):
+    stat = path.stat()
+    return deepcopy(_native_metrics_for_version(
+        path, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
 
 
 class LaunchManager(B1K2026EvaluationMixin):
@@ -907,12 +922,11 @@ class LaunchManager(B1K2026EvaluationMixin):
             status['native_episode_keys'] = []
             for path in native_json:
                 try:
-                    result = json.loads(path.read_text())
+                    metrics = read_native_metrics(path)
                 except (OSError, ValueError):
                     continue
                 status['native_episode_keys'].append(path.relative_to(output).as_posix())
-                from benchmarks.b1k2026.evaluation.progress import native_episode_metrics
-                status['native_metrics'].append(native_episode_metrics(result))
+                status['native_metrics'].append(metrics)
             from groot_live_preview import read_preview
             environments=read_preview(output)['environments']
             status['per_gpu']={}
@@ -997,6 +1011,18 @@ class LaunchManager(B1K2026EvaluationMixin):
             except (OSError, ValueError):
                 pass
         return status
+
+    def snapshot_for(self, run, *, kind=None):
+        """Resolve one registered job without rebuilding every historical result."""
+        with self.lock:
+            job = next((job for job in reversed(self.jobs)
+                        if job['id'] == run and (kind is None or job['plan'].get('kind') == kind)), None)
+            return self._status(job) if job is not None else None
+
+    def snapshot_native(self):
+        with self.lock:
+            return [self._status(job) for job in reversed(self.jobs)
+                    if job['plan'].get('kind') == 'b1k2026_websocket']
 
     def snapshot(self, *, running_only=False):
         with self.lock:

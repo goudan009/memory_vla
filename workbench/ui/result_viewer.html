@@ -5084,12 +5084,18 @@
     if($('inference-device').value===event.detail.device) void loadInferenceOptions(true);
   });
   $("refresh").onclick=refresh;
-  function pollVisibleWorkbench(){if(document.hidden)return;if(activePage==='training')void refreshServices();else void refresh();}
-  setInterval(pollVisibleWorkbench,5000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench();});
+  function pollVisibleWorkbench(force=false){
+    if(document.hidden)return;
+    if(activePage==='training'){void refreshServices();return;}
+    if(!force&&activePage==='results'&&window.benchmarkWorkbench?.current()==='b1k2026'
+       &&!window.benchmarkWorkbench.nativePollDue?.())return;
+    void refresh();
+  }
+  setInterval(()=>pollVisibleWorkbench(),5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench(true);});
 </script>
 <script src="/workbench_adapters.js?ui=20"></script>
-<script src="/benchmarks.js?ui=19"></script>
+<script src="/benchmarks.js?ui=20"></script>
 <script src="/training.js?ui=19"></script>
 
 <script src="/agent_experiments.js"></script>

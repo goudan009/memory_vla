@@ -1336,9 +1336,21 @@ class Handler(BaseHTTPRequestHandler):
         if video_path is None:
             self.send_error(404, "Video not found")
             return
-        size = video_path.stat().st_size
+        stat = video_path.stat()
+        size = stat.st_size
+        etag = f'"{stat.st_dev:x}-{stat.st_ino:x}-{size:x}-{stat.st_mtime_ns:x}"'
         start, end, status = 0, size - 1, 200
         range_header = self.headers.get("Range", "")
+        # A completed file can be reused on revalidation. Growing/replaced
+        # recordings get a different validator and must not reuse old bytes.
+        if not range_header and self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, no-cache")
+            self.end_headers()
+            return
+        if self.headers.get("If-Range") not in (None, etag):
+            range_header = ""
         if range_header.startswith("bytes="):
             requested = range_header[6:].split(",", 1)[0].strip()
             try:
@@ -1363,17 +1375,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(length))
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "private, no-cache")
+        self.send_header("ETag", etag)
         self.end_headers()
-        with video_path.open("rb") as handle:
-            handle.seek(start)
-            remaining = length
-            while remaining:
-                chunk = handle.read(min(1024 * 1024, remaining))
-                if not chunk:
-                    break
-                self.wfile.write(chunk)
-                remaining -= len(chunk)
+        try:
+            with video_path.open("rb") as handle:
+                handle.seek(start)
+                remaining = length
+                while remaining:
+                    chunk = handle.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            # Seeking or switching episodes routinely cancels the old stream.
+            return
 
     def do_GET(self):
         route = urlparse(self.path).path
@@ -1505,6 +1522,7 @@ class Handler(BaseHTTPRequestHandler):
             from groot_web_launch import V12_TRAINED_RUN, B1K2026_V0_TRAINED_RUN, B1K2026_V0_OFFICIAL_RUN
             if run.startswith('Output/B1k2026/v0/v00/'):
                 from groot_web_launch import v12_artifacts
+                from benchmarks.b1k2026.evaluation.workbench import native_video_path
                 artifact_root = (self.launch_manager.root / 'Output/B1k2026/v0/v00').resolve()
                 output = (self.launch_manager.root / run).resolve()
                 relative = output.relative_to(artifact_root).as_posix() if output.is_relative_to(artifact_root) else ''
@@ -1515,9 +1533,16 @@ class Handler(BaseHTTPRequestHandler):
                     marker = json.loads((output / 'job.json').read_text())
                 except (OSError, ValueError):
                     marker = {}
-                if (valid_layout and marker.get('kind') == 'b1k2026_websocket'
-                        and path in {item['path'] for item in v12_artifacts(output, artifact_reference=run)}):
-                    outputs.append(output)
+                if valid_layout and marker.get('kind') == 'b1k2026_websocket':
+                    if path.endswith('.mp4'):
+                        video = native_video_path(output, path)
+                        if video is None:
+                            self.send_error(404)
+                        else:
+                            self._serve_video(video)
+                        return
+                    if path in {item['path'] for item in v12_artifacts(output, artifact_reference=run)}:
+                        outputs.append(output)
             elif re.fullmatch(B1K2026_V0_TRAINED_RUN, run) or re.fullmatch(B1K2026_V0_OFFICIAL_RUN, run):
                 from groot_web_launch import v12_artifacts
                 group = 'self_trained' if run.startswith('v0_0__') else 'official'
@@ -1888,8 +1913,11 @@ class Handler(BaseHTTPRequestHandler):
                     if not inference and route.endswith('/options'):
                         query=parse_qs(urlparse(self.path).query)
                         manager=self._evaluation_for(query.get('device',['local'])[0])
-                    value = manager.options() if route.endswith('/options') else manager.snapshot()
                     benchmark = parse_qs(urlparse(self.path).query).get('benchmark', [''])[0]
+                    if not inference and route.endswith('/jobs') and benchmark == 'b1k2026' and hasattr(manager, 'snapshot_native'):
+                        value = manager.snapshot_native()
+                    else:
+                        value = manager.options() if route.endswith('/options') else manager.snapshot()
                     if inference and isinstance(value, list):
                         value = {'jobs': value}
                     if inference and benchmark == 'b1k2026' and isinstance(value, dict):

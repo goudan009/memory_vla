@@ -42,6 +42,23 @@ def b1k2026_evaluation_data_identity(config, task, task_id, instance):
         json.dumps(manifest, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     return manifest
 
+def native_video_path(output, relative):
+    """Direct lookup of a published native MP4; no glob or sidecar parsing."""
+    if not isinstance(relative, str):
+        return None
+    parts = relative.split('/')
+    if not all(part and part not in ('.', '..') for part in parts):
+        return None
+    if not ((len(parts) == 2 and parts[0] == 'videos')
+            or (len(parts) == 3 and parts[0].startswith('env') and parts[1] == 'videos')):
+        return None
+    if not parts[-1].endswith('.mp4'):
+        return None
+    output = Path(output).resolve()
+    candidate = (output / relative).resolve()
+    return candidate if candidate.is_relative_to(output) and candidate.is_file() else None
+
+
 def v12_artifacts(output, *, artifact_reference=None):
     """Expose native BEHAVIOR-1K JSON/video files without rewriting them."""
     output = Path(output).resolve()
