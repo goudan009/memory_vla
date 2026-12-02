@@ -577,6 +577,8 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 ## Plan v058 — 2026-12-03夜间自动科研闭环首次接管
 
+03:23(+08:00)有限巡检：008实跑7344/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条lr_used均1e-5；9k/12k未发布。原20k开机4f069ed91379/PID3762784/4090 GPU1双环境仍running，成功0/有效4、无效0、剩余6；seed42–45均stage_timeout534步，未人工视频复核。8033 ready/PID2661336/A100 GPU3仍有开机依赖，保留；8034旧30k服务未操作。已完成开门0/10、抓袋0/10、关门3/10复用。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked保持。eval008-12k等待完整12k，retry_at=2026-12-03T03:28:23.731957+08:00。本轮GPU提交/工程修复0；证据：reports/training/night-20261203/patrol-0323.json。
+
 本地Codex /root，main d6e3ce4，4090控制端，约02:10北京时间。科研主题沿用阶段拆解训练及009增加训练步数方案；工程为同步/归档/持久值守接入。完整启动回执、锁定SHA与阻塞见`workflow/night-20261203/startup_receipt.md`，唯一计划v058不改写。
 
 eval20-open：ce825e6e0099（原20k/eval004、4090 GPU0双环境）运行中；eval20-close：7e25517e0311（eval005、GPU1双环境）运行中，各10有效预算。eval20-grasp复用b0ded3c75cd8：0/10有效、无效0、10录像；eval20-switch待资源就绪自动提交。原20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8。

@@ -1,15 +1,15 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
-  "observed_at": "2026-12-03T03:18:00+08:00",
+  "observed_at": "2026-12-03T03:23:23.731957+08:00",
   "node_id": "train008-continue",
   "state": "running",
-  "summary": "抓袋续训实跑7241/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+  "summary": "抓袋续训实跑7344/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
   "evidence": [
-    "8765 training/detail：PID2887761 worker_alive=true A100 GPU0 7241/12000",
-    "末条实际指标 {\"step\":7241,\"lr_used\":0.00001,\"lr\":0.00001,\"loss\":null,\"flow_loss\":{\"total\":0.017430630714997,\"base\":0.05118320385615031,\"torso\":0.017971936613321304,\"left_arm\":0.00588025471993855,\"left_gripper\":0.0042250012047588825,\"right_arm\":0.01681375503540039,\"right_gripper\":0.012384089641273022},\"global_gradient_norm\":0.2849217355251312,\"step_seconds\":2.540261745452881,\"data_wait_seconds\":0.2498592510819435,\"samples_per_second\":25.194254141157412}",
+    "8765 training/detail：PID2887761 worker_alive=true A100 GPU0 7344/12000",
+    "末条实际指标 {\"step\":7344,\"rank\":0,\"elapsed_seconds\":24897.50347328186,\"lr_used\":0.00001,\"lr\":0.00001,\"samples\":470016,\"step_seconds\":2.4815471172332764,\"data_wait_seconds\":0.20770012214779854,\"batches\":8,\"samples_per_second\":25.790362615139383,\"cuda_peak_bytes\":36921530368,\"cuda_allocated_bytes\":25559610880,\"cuda_reserved_bytes\":37469814784,\"cuda_peak_reserved_bytes\":37469814784,\"observation_stride\":1,\"effective_anchors\":68665,\"dataset_cursor\":{\"epoch\":0,\"shard\":465,\"offset\":486,\"samples\":470016},\"global_gradient_norm\":0.23626038432121277,\"compute_seconds\":2.273846995085478,\"sampling_equivalent_epoch\":6.8450593461006335,\"gradient_clipped\":false,\"gradient_clipping_ratio\":0.03172657952069717,\"flow_loss\":{\"total\":0.014364541872687962,\"base\":0.041650923589865364,\"torso\":0.009558984078466892,\"left_arm\":0.005480732768774033,\"left_gripper\":0.004529266618192196,\"right_arm\":0.013675190508365631,\"right_gripper\":0.02857503667473793},\"loss\":null}",
     "6001–6050共50条lr_used均1e-5；constant warmup0 optimizer/rng/dataset_cursor retain；9k/12k保存策略",
     "checkpoint_index {\"optimizer_step\":6000,\"complete\":true,\"checkpoint_sha256\":\"7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9\"}；checkpoints仅6k/4k",
-    "reports/training/night-20261203/patrol-0318.json"
+    "reports/training/night-20261203/patrol-0323.json"
   ],
   "job_ids": [
     "b1k2026__v0__v00__train008"
