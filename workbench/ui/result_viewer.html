@@ -1830,11 +1830,14 @@
     return workbenchPages.includes(page)?page:'results';
   }
   function openRegistryPanel() {
-    if($('registry-frame')) return;
+    let target=null;try{target=JSON.parse(new URLSearchParams(location.search).get('lineage_target')||'null');}catch{}
+    const query=new URLSearchParams();if(target?.type==='resource'&&target.path)query.set('resource_path',target.path);
+    const src='/registry'+(query.size?'?'+query:'');
+    const existing=$('registry-frame');if(existing){if(query.size&&existing.getAttribute('src')!==src)existing.src=src;return;}
     const frame=document.createElement('iframe');
     frame.id='registry-frame';
     frame.title='资源管理';
-    frame.src='/registry';
+    frame.src=src;
     frame.addEventListener('load',()=>{
       const body=frame.contentDocument.body;
       const resize=()=>{ frame.style.height=`${Math.ceil(body.getBoundingClientRect().height)}px`; };
@@ -4086,19 +4089,32 @@
     selectPage('results');
     await refresh();
     const run=runs.find(r=>r._folder===folder);
-    if(!run){$('launch-overview-message').textContent='结果尚未就绪';return;}
+    if(!run){$('evaluation-action-message').textContent='结果尚未就绪，请稍后刷新记录。';return;}
     if(document.body.classList.contains('workbench-embedded')&&window.parent!==window){window.parent.postMessage({type:'memoryvla-open-evaluation',benchmark:'b1k',folder},location.origin);return;}
     selectResultRun(run);
   }
-  function openRegistryResult(folder) {
+  async function openRegistryResult(folder) {
     $('result-compare-panel').open=false;
+    selectPage('results');await refresh();
     const run=runs.find(item=>item._folder===folder);
-    if(run) selectResultRun(run);
-    else selectPage('results');
+    if(run)selectResultRun(run);
+    else $('evaluation-action-message').textContent='所选评估暂不可查，请核对 Benchmark 和记录。';
   }
   function selectResultRun(run) {
     $('run-search').value='';$('status-filter').value='';resetResultFilters();
-    selected=run;versionOpen.set(run.version??'legacy',true);resultTaskOpen.set(resultTaskKey(run),true);render();selectPage('results');
+    selected=run;versionOpen.set(run.version??'legacy',true);resultTaskOpen.set(resultTaskKey(run),true);render();selectPage('results');rememberResultTarget(run);
+  }
+  function rememberWorkbenchTarget(target){
+    if(agentBoardPage||document.body.classList.contains('workbench-embedded'))return;
+    const url=new URL(location.href);if(target)url.searchParams.set('lineage_target',JSON.stringify(target));else url.searchParams.delete('lineage_target');history.replaceState(null,'',url);
+  }
+  window.rememberWorkbenchTarget=rememberWorkbenchTarget;
+  function rememberResultTarget(r,episode=null){
+    if(!r||activePage!=='results')return;
+    const benchmark=window.benchmarkWorkbench?.current()||'b1k';
+    const run=r._raw?.id??(benchmark!=='b1k'&&r._folder?.startsWith(benchmark+'/')?r._folder.slice(benchmark.length+1):undefined);
+    if(benchmark!=='b1k'&&!run)return;
+    rememberWorkbenchTarget({type:'eval',benchmark,run,folder:r._folder,...(episode?{episode:episode.episode_index,episode_key:episode._annotation_key}: {})});
   }
   function mediaEpisodes(r) {
     const episodes=new Map();
@@ -4175,7 +4191,7 @@
     const e=mediaEpisodes(selected).find(x=>Number(x.episode_index)===Number(index));
     if(!e||!selected)return;
     if(resultStage&&!episodeStageIds(e).includes(resultStage))resultStage='';
-    mediaRun=selected._folder;mediaEpisodeIdentity=e._annotation_key??null;mediaChoice=`episode:${index}`;detailRun=selected._folder;detailTab='media';render();
+    mediaRun=selected._folder;mediaEpisodeIdentity=e._annotation_key??null;mediaChoice=`episode:${index}`;detailRun=selected._folder;detailTab='media';render();rememberResultTarget(selected,e);
     if(scroll&&window.innerWidth<1200)$('pane-media').scrollIntoView({block:'start',behavior:'smooth'});
   }
   function chooseEpisodeNote(index) {
@@ -4641,7 +4657,7 @@
       card.type='button';card.className='run-card result-record'+(r===selected?' selected':'');card.setAttribute('aria-pressed',String(r===selected));card.title=[r._folder,resultTitle(r),resultPurpose(r)].join('\n');
       const stage=resultIsStage(r),title=stage?resultStageIds(r).map(id=>resultStageName(r,id)).join(' → ')||'阶段评估':resultTitle(r);
       card.innerHTML='<div class="run-card-top"><span class="result-protocol-dot '+(stage?'stage':'')+'" aria-hidden="true"></span><strong class="result-record-title">'+esc(resultShort(title,42))+'</strong>'+statusBadge(r.status)+'</div><div class="run-card-bottom"><span>'+esc(resultShort(name,25))+'</span><span>'+esc(resultScore(r))+'</span></div>';
-      card.onclick=()=>{selected=runs.find(row=>row._folder===r._folder)||null;render();};parent.append(card);
+      card.onclick=()=>{selected=runs.find(row=>row._folder===r._folder)||null;render();rememberResultTarget(selected);};parent.append(card);
     }
     body._treeSignature=treeSignature;body.scrollTop=scroll;
     }
@@ -4966,7 +4982,14 @@
   $('review-secondary-add').onclick=()=>void mutateReviewOption('supplement','add');
   $('review-secondary-edit').onclick=()=>void mutateReviewOption('supplement','rename');
   $('review-secondary-delete').onclick=()=>{if($('review-secondary-specific').value&&confirm('仅从当前阶段删除所选补充原因？'))void mutateReviewOption('supplement','delete');};
-  async function refresh(){
+  let workbenchRead=null;
+  function refresh(){
+    const key=JSON.stringify([activePage,window.benchmarkWorkbench?.current(),agentBoardPage]);
+    if(workbenchRead)return workbenchRead.key===key?workbenchRead.promise:workbenchRead.promise.then(()=>refresh());
+    const entry={key,promise:null};workbenchRead=entry;
+    entry.promise=readWorkbench().finally(()=>{if(workbenchRead===entry)workbenchRead=null;});return entry.promise;
+  }
+  async function readWorkbench(){
     if(agentBoardPage && !window.agentExperimentBoard) return;
     if(!agentBoardPage&&!window.benchmarkWorkbench)return;
     if(refreshInFlight)return;
@@ -5164,6 +5187,12 @@
           if(!row)throw Error('评估记录暂不可查');
           $('run-search').value='';$('status-filter').value='';resetResultFilters();selected=row;render();selectDetailTab('episodes');
         }
+        if(target.episode!=null&&selected){
+          const episode=mediaEpisodes(selected).find(e=>target.episode_key!=null?e._annotation_key===target.episode_key:Number(e.episode_index)===Number(target.episode));
+          if(episode)chooseEpisode(episode.episode_index,false);else throw Error('所选回合暂不可查');
+        }
+      }else if(target.type==='resource'){
+        if(typeof target.path!=='string'||!target.path)throw Error('资源路径缺失');selectPage('registry');openRegistryPanel();
       }else if(target.type==='checkpoint'){
         if(target.benchmark==='b1k2026'){
           if(typeof target.path!=='string'||!target.path||typeof target.checkpoint_sha256!=='string'||
@@ -5234,7 +5263,7 @@
     if(!deepLink||agentBoardPage)return;
     try{
       const target=JSON.parse(deepLink);
-      if(!target||!['train','checkpoint','eval','new','launch-job','launch-service'].includes(target.type))throw Error('跳转参数无效');
+      if(!target||!['train','checkpoint','eval','new','launch-job','launch-service','resource'].includes(target.type))throw Error('跳转参数无效');
       await window.unifiedWorkbenchPanel.select(target);
       if(['checkpoint','new'].includes(target.type)){
         const url=new URL(location.href);if(url.searchParams.get('lineage_target')===deepLink){url.searchParams.delete('lineage_target');history.replaceState(null,'',url);}
