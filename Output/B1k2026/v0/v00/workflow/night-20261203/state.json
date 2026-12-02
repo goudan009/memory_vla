@@ -6,15 +6,17 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T02:59:54.252869+08:00",
+  "observed_at": "2026-12-03T03:05:46.500894+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0259.json",
-    "new_gpu_actions": 1,
+    "evidence": "reports/training/night-20261203/patrol-0305.json",
+    "new_gpu_actions": 0,
     "eval20_switch": {
       "state": "running",
       "job_id": "4f069ed91379",
       "pid": 3762784,
-      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006"
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+      "recorded_units": 0,
+      "planned_units": 10
     },
     "train008_first50": {
       "steps": [
@@ -32,7 +34,8 @@
       "complete": true,
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
-    }
+    },
+    "next_check_at": "2026-12-03T03:11:00+08:00"
   },
   "evaluations": [
     {
@@ -257,9 +260,9 @@
       "job": {
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
-        "pid": 2887761,
-        "step": 6926,
+        "step": 7030,
         "max_steps": 12000,
+        "pid": 2887761,
         "worker_alive": true,
         "gpus": [
           0
@@ -356,12 +359,13 @@
       ],
       "last_metrics": [
         {
-          "step": 6926,
+          "step": 7030,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "global_gradient_norm": 0.3185895085334778,
-          "step_seconds": 2.479294776916504,
-          "samples_per_second": 25.813792129872
+          "global_gradient_norm": 0.2446220964193344,
+          "step_seconds": 2.4731223583221436,
+          "samples_per_second": 25.87821819031224,
+          "loss": 0.0137
         }
       ],
       "first50_count": 50,
@@ -370,18 +374,14 @@
       ],
       "checkpoints": [
         {
+          "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
           "step": 6000,
-          "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
-          "sha256": null,
-          "checkpoint_sha256": null,
-          "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
+          "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
         },
         {
+          "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint",
           "step": 4000,
-          "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a",
-          "sha256": null,
-          "checkpoint_sha256": null,
-          "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint"
+          "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a"
         }
       ],
       "checkpoint_index": {

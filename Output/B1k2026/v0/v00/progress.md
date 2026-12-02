@@ -1,5 +1,11 @@
 # Progress
 
+### v058 03:05(+08:00)生产巡检
+
+03:05(+08:00)有限巡检：008实跑7030/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条lr_used均1e-5；9k/12k未发布。原20k开机4f069ed91379/PID3762784/4090 GPU1双环境仍running，已记录0/计划10、无效0，输出train009/step020000/eval/task040/eval006；8033 ready/PID2661336/A100 GPU3仍有该评估依赖，保留服务。已完成开门0/10、抓袋0/10、关门3/10及旧30k结果复用，均不重跑；阶段结果未人工视频复核。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked保持。eval008-12k waiting，retry_at=2026-12-03T03:11:00+08:00。本轮GPU提交/工程修复0；证据：reports/training/night-20261203/patrol-0305.json及同名.md。
+
+本地唯一执行者Codex /root；类别科研，主题rg-v00-stage，008方案rg-v00-stage-bag。通过8765核对全部running节点、真实PID、配置和checkpoint；本轮仅维护执行记录，保留其他会话未提交代码，有限巡检后交给既有timer。
+
 ### v058 02:59(+08:00)生产巡检
 
 02:59(+08:00)有限巡检：原20k关门7e25517e0311已complete，成功3/有效10、无效0（7次stage_timeout）；开门ce825e6e0099已complete，成功0/有效10、无效0（10次stage_timeout），均未人工视频复核。关门释放两会话后，沿原20k SHA与认证开机task040_b57d225aa65a请求，先落盘意图并通过8765 preview，核对2×5=10预算后仅start一次；真实job4f069ed91379/PID3762784/4090 GPU1双环境，输出train009/step020000/eval/task040/eval006，running，已记录0/计划10。本轮GPU提交1、工程修复0。008实跑6926/12000，PID2887761、worker_alive=true、实际lr_used1e-5、Batch1×8×8=64，前50步全1e-5，9k/12k未发布；eval008-12k waiting，retry_at=2026-12-03T03:05:00+08:00。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked不解锁。证据：reports/training/night-20261203/patrol-0259.json及同名.md。

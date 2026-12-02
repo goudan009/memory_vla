@@ -1,5 +1,5 @@
 {
-  "coordinator": "patrol_returned",
+  "coordinator": "bounded_patrol_reconciled",
   "nodes": [
     {
       "depends_on": [],
@@ -95,11 +95,11 @@
     {
       "depends_on": [],
       "evidence": [
-        "8765 training/detail：running PID2887761 worker_alive=true A100 GPU0 6926/12000",
-        "末条真实指标 {\"step\":6926,\"lr_used\":0.00001,\"lr\":0.00001,\"global_gradient_norm\":0.3185895085334778,\"step_seconds\":2.479294776916504,\"samples_per_second\":25.813792129872}；6001至6050恰50条lr_used均0.00001",
+        "8765 training/detail：running PID2887761 worker_alive=true A100 GPU0 7030/12000",
+        "末条真实指标 {\"step\":7030,\"lr_used\":0.00001,\"lr\":0.00001,\"global_gradient_norm\":0.2446220964193344,\"step_seconds\":2.4731223583221436,\"samples_per_second\":25.87821819031224,\"loss\":0.0137}；6001至6050恰50条lr_used均0.00001",
         "configuration.batch 1×8×8=64；constant warmup0 optimizer/rng/dataset_cursor retain；checkpoint_policy steps9000/12000",
         "checkpoint_index {\"optimizer_step\":6000,\"complete\":true,\"checkpoint_sha256\":\"7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9\"}；checkpoints仅6k/4k，无9k/12k",
-        "reports/training/night-20261203/patrol-0259.json"
+        "reports/training/night-20261203/patrol-0305.json"
       ],
       "id": "train008-continue",
       "job_ids": [
@@ -107,7 +107,7 @@
       ],
       "priority": 1,
       "state": "running",
-      "summary": "抓袋续训实跑6926/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+      "summary": "抓袋续训实跑7030/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
       "title": "008 · 抓袋续训至12k"
     },
     {
@@ -160,8 +160,9 @@
         "8765 launch/jobs：4f069ed91379 running PID3762784，4090 GPU1，2环境",
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
         "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[],\"stages\":[],\"transitions\":[],\"planned_units\":10,\"recorded_units\":0,\"remaining_units\":10,\"invalid_attempts\":0}；统计为独立阶段物理判据，非完整任务成功率；未人工视频复核",
-        "reports/training/night-20261203/patrol-0259.json"
+        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[],\"stages\":[],\"transitions\":[],\"planned_units\":10,\"recorded_units\":0,\"remaining_units\":10,\"invalid_attempts\":0}；独立阶段物理判据，非完整任务成功率；未人工视频复核",
+        "8765 inference/jobs：8033 ready PID2661336 A100 GPU3 connection-v1 最大4会话；保留现有依赖",
+        "reports/training/night-20261203/patrol-0305.json"
       ],
       "id": "eval20-switch",
       "job_ids": [
@@ -169,7 +170,7 @@
       ],
       "priority": 2,
       "state": "running",
-      "summary": "原20k开机已按认证双环境共10有效回合启动，当前仍运行，尚无完成回合。",
+      "summary": "原20k开机评估仍在双环境运行，已完成0/计划10有效回合，未重复提交。",
       "title": "009原20k · 开机"
     },
     {
@@ -204,18 +205,18 @@
       ],
       "evidence": [
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-        "8765 training/detail checkpoint_index optimizer_step6000 complete=true；无12k保存点",
-        "reports/training/night-20261203/patrol-0259.json"
+        "8765 training/detail checkpoint_index optimizer_step6000 complete=true；checkpoints无12k保存点",
+        "reports/training/night-20261203/patrol-0305.json"
       ],
       "id": "eval008-12k",
       "job_ids": [],
       "priority": 4,
       "state": "waiting_dependency",
-      "summary": "008仍在6926/12000，未完整发布12k权重，抓袋评估等待训练依赖完成且原20k优先。",
+      "summary": "008仍在7030/12000，12k完整权重未发布，抓袋评估等待训练依赖完成且原20k优先。",
       "title": "008新12k · 抓袋"
     }
   ],
-  "observed_at": "2026-12-02T19:01:48.531433+00:00",
+  "observed_at": "2026-12-02T19:07:46.628815+00:00",
   "plan_id": "night-20261203",
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "schema": 1,
