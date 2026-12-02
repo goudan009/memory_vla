@@ -1,18 +1,18 @@
 /* Shared CloudCLI-inspired light theme. Layout and benchmark contracts stay in their components. */
 :root {
   color-scheme: light;
-  --wb-background: hsl(44 22% 96%);
+  --wb-background: #f5f7fa;
   --wb-surface: #fff;
-  --wb-subtle: hsl(44 20% 98%);
-  --wb-hover: hsl(44 15% 93%);
-  --wb-ink: hsl(36 25% 4%);
-  --wb-secondary: hsl(36 15% 25%);
-  --wb-muted: hsl(40 5% 44%);
-  --wb-border: hsl(44 14% 87%);
-  --wb-accent: hsl(221.2 83.2% 53.3%);
-  --wb-accent-hover: #1d4ed8;
-  --wb-selected: #eff4ff;
-  --wb-selected-border: #bfd1f7;
+  --wb-subtle: #f8f9fc;
+  --wb-hover: #edf1f6;
+  --wb-ink: #172334;
+  --wb-secondary: #35465c;
+  --wb-muted: #63748a;
+  --wb-border: #dde4ed;
+  --wb-accent: #416da8;
+  --wb-accent-hover: #315a93;
+  --wb-selected: #e8effb;
+  --wb-selected-border: #b8cce7;
   --wb-success: #187047;
   --wb-success-soft: #edf7f0;
   --wb-warning: #926316;
@@ -23,9 +23,9 @@
   --wb-radius-control: 8px;
   --wb-radius-panel: 12px;
   --wb-radius-small: 6px;
-  --wb-focus: 0 0 0 3px hsl(221.2 83.2% 53.3% / .14);
-  --wb-dialog-shadow: 0 20px 65px #211d1826;
-  --wb-backdrop: #211d1859;
+  --wb-focus: 0 0 0 3px rgb(65 109 168 / .16);
+  --wb-dialog-shadow: 0 20px 65px #22354e26;
+  --wb-backdrop: #22354e59;
 }
 
 :root, body.workbench-embedded, body.registry-embedded {
