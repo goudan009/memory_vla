@@ -1,5 +1,5 @@
 {
-  "coordinator": "patrol_returned",
+  "coordinator": "agent_patrol_complete",
   "nodes": [
     {
       "depends_on": [],
@@ -95,11 +95,11 @@
     {
       "depends_on": [],
       "evidence": [
-        "8765 training/detail：running PID2887761 worker_alive=true A100 GPU0 7118/12000",
-        "末条实际指标 {\"step\":7118,\"lr_used\":0.00001,\"lr\":0.00001,\"loss\":null,\"flow_loss\":{\"total\":0.011639707762262096,\"base\":0.03242346147696177,\"torso\":0.013746147975325584,\"left_arm\":0.0036904673491205487,\"left_gripper\":0.0034272107295691967,\"right_arm\":0.00802931615284511,\"right_gripper\":0.029992617666721344},\"global_gradient_norm\":0.29164570569992065,\"step_seconds\":2.4912633895874023,\"data_wait_seconds\":0.25128412432968616,\"samples_per_second\":25.689776627994178}；6001–6050共50条lr_used均1e-5",
-        "configuration.batch 1×8×8=64；constant warmup0 optimizer/rng/dataset_cursor retain；checkpoint_policy steps9000/12000",
+        "8765 training/detail：PID2887761 worker_alive=true A100 GPU0 7241/12000",
+        "末条实际指标 {\"step\":7241,\"lr_used\":0.00001,\"lr\":0.00001,\"loss\":null,\"flow_loss\":{\"total\":0.017430630714997,\"base\":0.05118320385615031,\"torso\":0.017971936613321304,\"left_arm\":0.00588025471993855,\"left_gripper\":0.0042250012047588825,\"right_arm\":0.01681375503540039,\"right_gripper\":0.012384089641273022},\"global_gradient_norm\":0.2849217355251312,\"step_seconds\":2.540261745452881,\"data_wait_seconds\":0.2498592510819435,\"samples_per_second\":25.194254141157412}",
+        "6001–6050共50条lr_used均1e-5；constant warmup0 optimizer/rng/dataset_cursor retain；9k/12k保存策略",
         "checkpoint_index {\"optimizer_step\":6000,\"complete\":true,\"checkpoint_sha256\":\"7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9\"}；checkpoints仅6k/4k",
-        "reports/training/night-20261203/patrol-0311.json"
+        "reports/training/night-20261203/patrol-0318.json"
       ],
       "id": "train008-continue",
       "job_ids": [
@@ -107,7 +107,7 @@
       ],
       "priority": 1,
       "state": "running",
-      "summary": "抓袋续训实跑7118/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+      "summary": "抓袋续训实跑7241/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
       "title": "008 · 抓袋续训至12k"
     },
     {
@@ -157,12 +157,14 @@
     {
       "depends_on": [],
       "evidence": [
-        "8765 launch/jobs：4f069ed91379 running PID3762784，4090 GPU1，2环境",
+        "8765 launch/jobs：4f069ed91379 running PID3762784，4090 GPU1双环境",
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
         "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[],\"stages\":[],\"transitions\":[],\"planned_units\":10,\"recorded_units\":0,\"remaining_units\":10,\"invalid_attempts\":0}；独立阶段物理判据，未人工视频复核",
-        "8765 inference/jobs：8033 ready PID2661336 A100 GPU3；保留当前开机评估依赖；8034属旧30k，未操作",
-        "reports/training/night-20261203/patrol-0311.json"
+        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":2,\"invalid\":0,\"valid\":2,\"success\":0,\"success_rate\":0}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_b57d225aa65a\",\"valid\":2,\"invalid\":0,\"success\":0,\"failed\":2,\"not_reached\":0,\"attempted\":2,\"planned_success_rate\":0,\"attempted_success_rate\":0}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":2,\"remaining_units\":8,\"invalid_attempts\":0}；独立阶段物理判据，未人工视频复核",
+        "seed42 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4",
+        "seed43 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4",
+        "8033 ready PID2661336 A100 GPU3仍有开机依赖；8034旧30k服务未操作",
+        "reports/training/night-20261203/patrol-0318.json"
       ],
       "id": "eval20-switch",
       "job_ids": [
@@ -170,7 +172,7 @@
       ],
       "priority": 2,
       "state": "running",
-      "summary": "原20k开机评估双环境仍在运行，已记录0/计划10有效回合，未重复提交。",
+      "summary": "原20k开机双环境仍运行，成功0/有效2、无效0、余8，未重复提交。",
       "title": "009原20k · 开机"
     },
     {
@@ -206,17 +208,17 @@
       "evidence": [
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
         "8765 training/detail checkpoint_index optimizer_step6000 complete=true；checkpoints无12k保存点",
-        "reports/training/night-20261203/patrol-0311.json"
+        "reports/training/night-20261203/patrol-0318.json"
       ],
       "id": "eval008-12k",
       "job_ids": [],
       "priority": 4,
       "state": "waiting_dependency",
-      "summary": "008仍在7118/12000，未发布完整12k，抓袋评估等待训练依赖且原20k优先。",
+      "summary": "008仍在7241/12000，未发布完整12k，抓袋评估等待训练依赖且原20k优先。",
       "title": "008新12k · 抓袋"
     }
   ],
-  "observed_at": "2026-12-02T19:12:43.960737+00:00",
+  "observed_at": "2026-12-02T19:19:30.543327+00:00",
   "plan_id": "night-20261203",
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "schema": 1,

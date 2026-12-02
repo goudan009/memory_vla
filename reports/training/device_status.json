@@ -11,7 +11,7 @@
       "max_steps": 12000,
       "pid": 2887761,
       "state": "running",
-      "step": 6955
+      "step": 7222
     },
     {
       "device": "local",
@@ -91,10 +91,10 @@
           "used_mib": 1107
         },
         {
-          "free_mib": 38453,
+          "free_mib": 15186,
           "index": 1,
           "total_mib": 49140,
-          "used_mib": 10687
+          "used_mib": 33954
         }
       ],
       "name": "4090",
@@ -114,7 +114,7 @@
       "status": "observed"
     }
   ],
-  "observed_at": "2026-12-02T19:01:21.794971+00:00",
+  "observed_at": "2026-12-02T19:16:35.303459+00:00",
   "schema": "workbench-device-status-v1",
   "source": "workbench API; periodic snapshot, not a reservation",
   "status": "ok",
