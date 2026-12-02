@@ -832,6 +832,23 @@ class LaunchManager(B1K2026EvaluationMixin):
                 "process_start": job.get('process_start'), "batch": plan.get('batch')}
         if plan.get('kind') == 'b1k2026_websocket':
             status['benchmark'] = 'b1k2026'
+            # Native runner duration is per launch/resume session, not the sum
+            # of concurrent environment times. Historical jobs without a
+            # measured terminal duration remain unknown.
+            status['elapsed_wall_s'] = None
+            try:
+                launched_epoch = time.mktime(time.strptime(job['started_at'], '%Y-%m-%d %H:%M:%S'))
+                if code is None:
+                    status['elapsed_wall_s'] = max(0.0, time.time() - launched_epoch)
+                else:
+                    timing = json.loads((output / 'runner.json').read_text())
+                    start = timing.get('started_epoch')
+                    elapsed = timing.get('elapsed_wall_s')
+                    if (type(start) in (int, float) and start >= launched_epoch - 2
+                            and type(elapsed) in (int, float) and 0 <= elapsed < float('inf')):
+                        status['elapsed_wall_s'] = elapsed
+            except (OSError, ValueError, TypeError, OverflowError):
+                pass
             status['policy_identities'] = plan.get('policy_identities')
             status['parallel_environments'] = plan.get('parallel_environments')
             try:
