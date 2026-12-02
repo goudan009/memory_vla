@@ -1,6 +1,6 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
-  "observed_at": "2026-12-03T03:23:23.731957+08:00",
+  "observed_at": "2026-12-03T03:27:46.987492+08:00",
   "node_id": "eval20-switch",
   "state": "running",
   "summary": "原20k开机双环境仍运行，成功0/有效4、无效0、余6，未重复提交。",
@@ -14,7 +14,7 @@
     "seed43 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4",
     "seed45 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4",
     "8033 ready PID2661336 A100 GPU3仍有开机依赖；8034旧30k服务未操作",
-    "reports/training/night-20261203/patrol-0323.json"
+    "reports/training/night-20261203/patrol-0327.json"
   ],
   "job_ids": [
     "4f069ed91379"
