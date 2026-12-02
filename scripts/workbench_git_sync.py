@@ -23,7 +23,8 @@ SAFE_EXACT = {
     'evaluation/scripts/workbench_adapters.js',
 }
 ACTIVE = {'running', 'starting', 'ready', 'queued', 'waiting_for_gpus',
-          'stopping', 'pausing', 'pending', 'launching', 'preparing'}
+          'stopping', 'pausing', 'pending', 'launching', 'preparing',
+          'loading', 'initializing', 'submitted', 'waiting', 'resuming'}
 
 
 class Deferred(RuntimeError):
@@ -88,7 +89,8 @@ def runtime_idle(base):
             else:
                 stamp = datetime.strptime(item['last_seen'], '%Y-%m-%d %H:%M:%S')
                 age = (now.replace(tzinfo=None)-stamp).total_seconds()
-            if not 0 <= age <= 120 or item.get('processes'):
+            if (not 0 <= age <= 120 or not isinstance(item.get('processes'), list)
+                    or item['processes']):
                 return False
             # Do not interpret unrecognized occupied memory as idle.
             if any(type(g.get('used_mb')) is not int or g['used_mb'] > 1024 for g in item['gpus']):
@@ -103,7 +105,7 @@ def runtime_idle(base):
             result = api(base, route)
             if result.get('device_errors') or not isinstance(result.get('jobs'), list):
                 return False
-            if any(j.get('worker_alive') or j.get('state', j.get('status')) in ACTIVE
+            if any(j.get('worker_alive') or (j.get('state') or j.get('status')) in ACTIVE
                    for j in result['jobs']):
                 return False
         return True
@@ -152,7 +154,7 @@ def merge_target(root, target, base='http://127.0.0.1:8765'):
         raise Deferred('runtime_update_waiting_for_idle', risky)
     try:
         git(root, '-c', 'merge.autoStash=false', 'merge',
-            '--no-edit' if divergent else '--ff-only', target)
+            *(['--no-edit', '--no-ff'] if divergent else ['--ff-only']), target)
     except RuntimeError:
         # Abort only the merge started by this function from a clean tree.
         if git_path(root, 'MERGE_HEAD').exists():
@@ -191,6 +193,7 @@ def sync(root, base):
             metadata['local_after'] = git(root, 'rev-parse', 'HEAD').strip()
             write_status(root, result, **metadata)
         except Deferred as error:
+            metadata['local_after'] = git(root, 'rev-parse', 'HEAD').strip()
             write_status(root, 'deferred', reason=str(error), **metadata)
         except (OSError, RuntimeError, subprocess.SubprocessError, ValueError) as error:
             write_status(root, 'failed', reason=type(error).__name__, **metadata)
