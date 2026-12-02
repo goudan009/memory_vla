@@ -533,7 +533,7 @@ $('inspector').onclick=async e=>{const button=e.target.closest('[data-action]'),
  if(a==='evaluate'&&tr&&w)navigate('launch',{type:'checkpoint',benchmark:n.benchmark,device:tr.device,run:executionRun(n),arm:tr.arm,path:w.path,checkpoint_sha256:w.raw?.sha,tasks:w.raw?.tasks,language_mode:w.raw?.language_mode},tr);
  if(a==='result')navigate('results',{type:'eval',benchmark:n.benchmark,run:n.run,folder:n.folder},n);
  if(a==='launch')navigate('launch',{type:'launch-job',benchmark:n.benchmark,run:n.run||n.raw?.id,folder:n.folder},n);
- if(a==='weights')navigate('registry',null,n);
+ if(a==='weights')navigate('registry',{type:'resource',benchmark:n.benchmark,path:n.path},n);
  if(a==='new-training')navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(n)},n);
 };
 window.addEventListener('checkpoint-notes-updated',()=>{if(researchGraph)render();});
