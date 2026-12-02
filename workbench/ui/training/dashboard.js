@@ -1248,8 +1248,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       const progress=job.max_steps>0?Math.max(0,Math.min(100,Number(job.step||0)/job.max_steps*100)):0;
       const label=(active?display().version(jobVersion(job))+' · ':'')+shortTrainingTitle(parent)+' · '+methodLabel(jobMethod(parent));
       const p=job.parameter_summary||{},tags=[p.learning_rate!=null?'LR '+Number(p.learning_rate).toExponential(0):'',p.global_decisions!=null?'Batch '+p.global_decisions:''].filter(Boolean);
-      const note=String(parent.experiment_note??parent.notes??job.notes??'').trim();
-      const summary=executions.length>1?['累计 '+(job.step??'—')+'/'+(job.max_steps??'—')+' 步',note].filter(Boolean).join(' · '):tags.length?tags.join(' · '):note;
+      const note=String(parent.experiment_note??(parent.notes||job.notes||'')).trim();
+      const summary=executions.length>1?['累计 '+(job.step??'—')+'/'+(job.max_steps??'—')+' 步',note].filter(Boolean).join(' · '):note||tags.join(' · ');
       return '<button type="button" class="train-job run-card'+(selected?' selected':'')+'" aria-pressed="'+selected+'" data-job="'+index.get(entry)+'" title="'+esc(job.name||job.run)+'">'+
        '<div class="run-card-top"><strong>'+esc(label)+'</strong>'+stateBadge(job.status)+'</div>'+
        '<div class="subtle">'+esc(deviceName(device))+' · '+esc(({user:'用户',agent:'Agent'})[job.initiator]||'来源未记录')+' · '+esc(taskLabel(parent))+(executions.length>1?' · '+executions.length+' 阶段':'')+'</div>'+
@@ -1861,7 +1861,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     drawDiagnosticCurve();
     const job = currentJob();
     const formal=currentTrainingGroup()?.parent||job;
-    const notes = formal?.experiment_note ?? formal?.notes ?? detail.notes ?? job?.notes ?? '';
+    const notes = formal?.experiment_note ?? (formal?.notes || detail.notes || job?.notes || '');
     el('train-detail-notes').textContent = notes ? '实验备注：' + notes : '';
     el('train-detail-notes').hidden = !notes;
     renderRecordedParameters(job);

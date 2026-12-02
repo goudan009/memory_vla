@@ -194,11 +194,12 @@ function create(host, callbacks) {
    actions.append(save,status);label.after(actions);paint();
    noteField.oninput=()=>{noteDrafts.set(key,noteField.value);paint();};
    save.onclick=async()=>{
-    const value=noteField.value;save.disabled=true;status.textContent='保存中…';
+    const current=graph.get(n.id);if(!current||purpose(current)!==original){status.textContent='备注已被其他会话修改，请重新核对';return;}
+    const value=noteField.value;save.disabled=true;noteField.readOnly=true;status.textContent='保存中…';
     await patch(n,'note',value);
     const saved=data.styles.find(x=>x.scope===JSON.parse(key)[0]&&x.record===n.id)?.note??data.items.find(x=>x.id===n.id)?.note;
-    if(saved===value&&ready){if(noteDrafts.get(key)===value)noteDrafts.delete(key);noteEditors.delete(key);if(selected===n.id)detail();}
-    else if(selected===n.id){const message=box.querySelector('.rg-note-actions [role=status]');if(message)message.textContent='未保存，草稿已保留；请刷新重试';}
+    if(saved===value&&ready){if(noteDrafts.get(key)===value){noteDrafts.delete(key);noteEditors.delete(key);}if(selected===n.id)detail();}
+    else if(selected===n.id){const field=box.querySelector('.rg-editor [data-field="note"]');if(field)field.readOnly=false;const message=box.querySelector('.rg-note-actions [role=status]');if(message)message.textContent='未保存，草稿已保留；请刷新重试';}
    };
    if(training){
     const annotation=document.createElement('div');annotation.className='rg-training-annotation';
@@ -210,7 +211,7 @@ function create(host, callbacks) {
     label.firstChild.textContent='';noteField.setAttribute('aria-label','实验备注');noteField.rows=2;
     const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';cancel.className='rg-note-cancel';actions.prepend(cancel);
     toggleEdit.onclick=()=>{noteEditors.add(key);editor.hidden=false;preview.hidden=true;toggleEdit.hidden=true;noteField.focus();};
-    cancel.onclick=()=>{noteDrafts.delete(key);noteEditors.delete(key);detail();};
+    cancel.onclick=()=>{if(busy)return;noteDrafts.delete(key);noteEditors.delete(key);detail();};
     head.append(heading,toggleEdit);editor.append(label,actions);annotation.append(head,preview,editor);
     const appearance=document.createElement('details');appearance.className='rg-appearance';appearance.innerHTML='<summary>图谱设置</summary>';appearance.append(...el.childNodes);el.append(annotation,appearance);
    }
