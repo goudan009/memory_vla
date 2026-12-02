@@ -1005,7 +1005,7 @@
     #page-results .result-info>summary{cursor:pointer;color:var(--muted);font-size:12px;padding:6px 0}
     #page-results #result-note-panel{margin:8px 0}
     #page-results #pane-info .details{padding:8px 0}
-    @media(min-width:1450px){#page-results .result-content-grid:has(#pane-media:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(335px,36%)}}
+    @media(min-width:1200px){#page-results .result-content-grid:has(#pane-media:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(335px,36%)}}
     @media(max-width:1050px){#page-results{grid-template-columns:220px minmax(0,1fr)}}
     @media(max-width:780px){#page-results{grid-template-columns:minmax(0,1fr)}#page-results .run-list{max-height:250px}}
     @media(max-width:540px){#page-results .result-content-grid{padding-inline:10px}#page-results .result-environments,#page-results .summary{padding-inline:10px}}
@@ -3617,7 +3617,7 @@
     const completed=r?.completed_episodes??r?.recorded_episodes??0,successes=r?.successful_episodes??0;
     const episode=choice?.episode,episodes=mediaEpisodes(r),reviewed=episodes.filter(item=>item.human_reviewed).length,needsUpdate=episodes.filter(item=>item.human_review_needs_update).length;
     $('result-inspector-title').textContent=episode?(resultIsStage(r)?'阶段单元 ':'第 ')+episode.episode_index+(resultIsStage(r)?' 详情':' 回合详情'):'录像详情';
-    if(resultIsStage(r)){$('episode-summary').innerHTML='<span>阶段单元 <strong>'+esc(episode?episodeStageIds(episode).map(id=>resultStageName(r,id)).join(' → '):'—')+'</strong></span><span>本单元结果 <strong>'+esc(episode?episodeOutcome(r,episode):'—')+'</strong></span><span>动作步 <strong>'+esc(episode?.sim_steps??'—')+'</strong></span><span>实际耗时 <strong>'+esc(resultTime(episode?.duration_s))+'</strong></span><span>终止原因 <strong>'+esc(episode?.termination_reason||episode?.reason||'—')+'</strong></span>';select.onchange=()=>{mediaChoice=select.value;render();};return;}
+    if(resultIsStage(r)){$('episode-summary').innerHTML='<span>阶段单元 <strong>'+esc(episode?episodeStageIds(episode).map(id=>resultStageName(r,id)).join(' → '):'—')+'</strong></span><span>本单元结果 <strong>'+esc(episode?episodeOutcome(r,episode):'—')+'</strong></span><span>动作步 <strong>'+esc(episode?.sim_steps??'—')+'</strong></span><span>实际耗时 <strong>'+esc(resultTime(episode?.duration_s))+'</strong></span><span>终止原因 <strong>'+esc(episode?.termination_label||episode?.termination_reason||episode?.reason||'—')+'</strong></span>';select.onchange=()=>{mediaChoice=select.value;render();};return;}
     $('episode-summary').innerHTML=`<span>实际耗时 <strong>${esc(resultTime(episode?.duration_s))}</strong></span>`+
       `<span>本集结果 <strong>${episode?esc(episodeOutcome(r,episode)):'—'}</strong></span>`+
       `<span>Q 分数 <strong>${episode?esc(qnum(episode.q_score)):'—'}</strong></span>`+
@@ -3633,7 +3633,7 @@
     return '未判定';
   }
   function chooseEpisode(index) {
-    const e=mediaEpisodes(selected).find(x=>Number(x.episode_index)===Number(index));if(resultStage&&e&&!episodeStageIds(e).includes(resultStage))resultStage='';mediaChoice=`episode:${index}`;detailRun=selected?._folder??null;detailTab='media';render();if(window.innerWidth<1450)$('pane-media').scrollIntoView({block:'start',behavior:'smooth'});
+    const e=mediaEpisodes(selected).find(x=>Number(x.episode_index)===Number(index));if(resultStage&&e&&!episodeStageIds(e).includes(resultStage))resultStage='';mediaChoice=`episode:${index}`;detailRun=selected?._folder??null;detailTab='media';render();if(window.innerWidth<1200)$('pane-media').scrollIntoView({block:'start',behavior:'smooth'});
   }
   function chooseEpisodeNote(index) {
     chooseEpisode(index);
@@ -3826,10 +3826,11 @@
     const scroll=episodeScrollRun===r._folder?($('episode-table')?.scrollTop||0):0, left=episodeScrollRun===r._folder?($('episode-table')?.scrollLeft||0):0;
     episodeScrollRun=r._folder;
     const reviewed=eps.filter(e=>e.human_reviewed).length,needsUpdate=eps.filter(e=>e.human_review_needs_update).length;
-    const header='<th>回合</th><th>结果</th>'+(stage?'<th>终止原因</th>':'<th>Q-score</th><th>任务进度</th>')+'<th>动作步</th><th>实际耗时</th><th>录像</th><th>标注</th>';
+    const header='<th>回合</th><th>结果</th>'+(stage?'<th>终止原因</th>':'<th>Q-score</th><th>任务进度</th>')+'<th>动作步</th><th title="真实墙钟时间，非仿真时长；— 表示没有记录">实际耗时</th><th>录像</th><th>标注</th>';
     $("details").innerHTML=`<div class="result-episode-heading"><h2 class="block-title">${stage?'阶段回合记录':'回合记录'} <small>${eps.length} 条 · 已标注 ${reviewed}/${eps.length}${needsUpdate?` · ${needsUpdate} 需更新`:''}</small></h2></div>${failureNotice}<div class="table-wrap episode-table" id="episode-table"><table class="table-small"><thead><tr>${header}</tr></thead><tbody>${rows||"<tr><td colspan='"+(stage?7:8)+"' class='empty'>暂无已结束回合</td></tr>"}</tbody></table></div>${notice?`<p class="notice">${esc(notice)}</p>`:""}`;
     $('episode-table').scrollTop=scroll;$('episode-table').scrollLeft=left;
     $('episode-table').querySelectorAll('tr[data-episode-index]').forEach(tr=>tr.onclick=event=>{if(!event.target.closest('button,a,input,select'))chooseEpisode(Number(tr.dataset.episodeIndex));});
+    if(!resultStage&&mediaOptions(r).some(o=>o.file)){const button=document.createElement('button');button.type='button';button.className='episode-button';button.textContent='查看未关联录像';button.onclick=()=>{const first=mediaOptions(r).find(o=>o.file);if(!first)return;mediaChoice=first.key;mediaRun=r._folder;detailRun=r._folder;detailTab='media';render();};$('details').querySelector('.result-episode-heading').append(button);}
     if(!r._stage_summary&&(r._task_progress||r.mean_cumulative_goal_progress!=null||r.mean_final_goal_progress!=null)){
       $('details').insertAdjacentHTML('beforeend',`<details class="result-analysis-group" data-metric-panel="goals"><summary>目标达成明细</summary><div class="facts"><div class="fact"><label>平均累计目标达成率</label><strong>${progressPercent(r.mean_cumulative_goal_progress)}</strong></div><div class="fact"><label>平均最终目标达成率</label><strong>${progressPercent(r.mean_final_goal_progress)}</strong></div></div></details>`);
     }
@@ -3944,7 +3945,7 @@
     if(!r)return '';
     const eps=mediaEpisodes(r).filter(e=>e.valid!==false),timed=eps.filter(e=>typeof e.duration_s==='number'&&Number.isFinite(e.duration_s)&&e.duration_s>=0);
     const mean=timed.length?timed.reduce((n,e)=>n+e.duration_s,0)/timed.length:null;
-    return '<div class="metric"><label>总评估耗时</label><strong>'+esc(resultTime(r.elapsed_wall_s))+'</strong><small>作业实际耗时</small></div><div class="metric"><label>平均回合耗时</label><strong>'+esc(resultTime(mean))+'</strong><small>'+timed.length+'/'+eps.length+' 有效回合已记录</small></div>';
+    return '<div class="metric"><label>'+(r._benchmark==='b1k2026'?'本次运行耗时':'总评估耗时')+'</label><strong>'+esc(resultTime(r.elapsed_wall_s))+'</strong><small>'+(r._benchmark==='b1k2026'?'并行共用时钟 · 续跑单独计时':'作业实际耗时')+'</small></div><div class="metric"><label>平均回合耗时</label><strong>'+esc(resultTime(mean))+'</strong><small>'+timed.length+'/'+eps.length+' 有效回合已记录</small></div>';
   }
   function renderResultEnvironments(r){
     const host=$('result-environments'),active=r&&window.workbenchBenchmarks.live.has(r.status);
@@ -4583,7 +4584,7 @@
   setInterval(pollVisibleWorkbench,5000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench();});
 </script>
-<script src="/workbench_adapters.js?ui=18"></script>
+<script src="/workbench_adapters.js?ui=20"></script>
 <script src="/benchmarks.js?ui=19"></script>
 <script src="/training.js?ui=19"></script>
 
