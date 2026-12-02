@@ -1,15 +1,15 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
-  "observed_at": "2026-12-03T03:05:46.500894+08:00",
+  "observed_at": "2026-12-03T03:11:20+08:00",
   "node_id": "train008-continue",
   "state": "running",
-  "summary": "抓袋续训实跑7030/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+  "summary": "抓袋续训实跑7118/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
   "evidence": [
-    "8765 training/detail：running PID2887761 worker_alive=true A100 GPU0 7030/12000",
-    "末条真实指标 {\"step\":7030,\"lr_used\":0.00001,\"lr\":0.00001,\"global_gradient_norm\":0.2446220964193344,\"step_seconds\":2.4731223583221436,\"samples_per_second\":25.87821819031224,\"loss\":0.0137}；6001至6050恰50条lr_used均0.00001",
+    "8765 training/detail：running PID2887761 worker_alive=true A100 GPU0 7118/12000",
+    "末条实际指标 {\"step\":7118,\"lr_used\":0.00001,\"lr\":0.00001,\"loss\":null,\"flow_loss\":{\"total\":0.011639707762262096,\"base\":0.03242346147696177,\"torso\":0.013746147975325584,\"left_arm\":0.0036904673491205487,\"left_gripper\":0.0034272107295691967,\"right_arm\":0.00802931615284511,\"right_gripper\":0.029992617666721344},\"global_gradient_norm\":0.29164570569992065,\"step_seconds\":2.4912633895874023,\"data_wait_seconds\":0.25128412432968616,\"samples_per_second\":25.689776627994178}；6001–6050共50条lr_used均1e-5",
     "configuration.batch 1×8×8=64；constant warmup0 optimizer/rng/dataset_cursor retain；checkpoint_policy steps9000/12000",
-    "checkpoint_index {\"optimizer_step\":6000,\"complete\":true,\"checkpoint_sha256\":\"7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9\"}；checkpoints仅6k/4k，无9k/12k",
-    "reports/training/night-20261203/patrol-0305.json"
+    "checkpoint_index {\"optimizer_step\":6000,\"complete\":true,\"checkpoint_sha256\":\"7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9\"}；checkpoints仅6k/4k",
+    "reports/training/night-20261203/patrol-0311.json"
   ],
   "job_ids": [
     "b1k2026__v0__v00__train008"

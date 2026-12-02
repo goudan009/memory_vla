@@ -1,16 +1,16 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
-  "observed_at": "2026-12-03T03:05:46.500894+08:00",
+  "observed_at": "2026-12-03T03:11:20+08:00",
   "node_id": "eval20-switch",
   "state": "running",
-  "summary": "原20k开机评估仍在双环境运行，已完成0/计划10有效回合，未重复提交。",
+  "summary": "原20k开机评估双环境仍在运行，已记录0/计划10有效回合，未重复提交。",
   "evidence": [
     "8765 launch/jobs：4f069ed91379 running PID3762784，4090 GPU1，2环境",
     "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
     "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-    "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[],\"stages\":[],\"transitions\":[],\"planned_units\":10,\"recorded_units\":0,\"remaining_units\":10,\"invalid_attempts\":0}；独立阶段物理判据，非完整任务成功率；未人工视频复核",
-    "8765 inference/jobs：8033 ready PID2661336 A100 GPU3 connection-v1 最大4会话；保留现有依赖",
-    "reports/training/night-20261203/patrol-0305.json"
+    "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[],\"stages\":[],\"transitions\":[],\"planned_units\":10,\"recorded_units\":0,\"remaining_units\":10,\"invalid_attempts\":0}；独立阶段物理判据，未人工视频复核",
+    "8765 inference/jobs：8033 ready PID2661336 A100 GPU3；保留当前开机评估依赖；8034属旧30k，未操作",
+    "reports/training/night-20261203/patrol-0311.json"
   ],
   "job_ids": [
     "4f069ed91379"

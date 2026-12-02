@@ -6,9 +6,9 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T03:05:46.500894+08:00",
+  "observed_at": "2026-12-03T03:11:20+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0305.json",
+    "evidence": "reports/training/night-20261203/patrol-0311.json",
     "new_gpu_actions": 0,
     "eval20_switch": {
       "state": "running",
@@ -35,7 +35,7 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T03:11:00+08:00"
+    "next_check_at": "2026-12-03T03:16:00+08:00"
   },
   "evaluations": [
     {
@@ -260,7 +260,7 @@
       "job": {
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
-        "step": 7030,
+        "step": 7118,
         "max_steps": 12000,
         "pid": 2887761,
         "worker_alive": true,
@@ -324,48 +324,101 @@
         "parent_job_sha256": "b8eaa5375bf31a692afea23c9a3e8bb26490c3f89fcae885e1a0af84929148db",
         "notes": "V0.0 / 抓袋专项：继承原6k完整状态，恒定低学习率续训至12k"
       },
-      "configuration_keys": [
-        "version",
-        "display_version",
-        "method_family",
-        "benchmark",
-        "run_id",
-        "test_id",
-        "experiment_id",
-        "artifact_path",
-        "request",
-        "output",
-        "adapter_root",
-        "python",
-        "upstream",
-        "source_revision",
-        "gpu",
-        "gpus",
-        "data_manifest_sha256",
-        "recipe_sha256",
-        "tasks",
-        "optimizer_steps",
-        "adapter_source_sha256",
-        "batch",
-        "training_verified",
-        "formal_training",
-        "stop_control",
-        "formal_training_number",
-        "training_protocol",
-        "stage_binding",
-        "stage_acceptance",
-        "continuation",
-        "workbench_job_id"
-      ],
       "last_metrics": [
         {
-          "step": 7030,
+          "step": 7114,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "global_gradient_norm": 0.2446220964193344,
-          "step_seconds": 2.4731223583221436,
-          "samples_per_second": 25.87821819031224,
-          "loss": 0.0137
+          "loss": null,
+          "flow_loss": {
+            "total": 0.020656317472457886,
+            "base": 0.05589662492275238,
+            "torso": 0.015682805329561234,
+            "left_arm": 0.00740862637758255,
+            "left_gripper": 0.005646450445055962,
+            "right_arm": 0.0215766578912735,
+            "right_gripper": 0.03613073378801346
+          },
+          "global_gradient_norm": 0.35965627431869507,
+          "step_seconds": 2.502866744995117,
+          "data_wait_seconds": 0.24330806359648705,
+          "samples_per_second": 25.570678154551477
+        },
+        {
+          "step": 7115,
+          "lr_used": 0.00001,
+          "lr": 0.00001,
+          "loss": null,
+          "flow_loss": {
+            "total": 0.013308372186577839,
+            "base": 0.03392939269542694,
+            "torso": 0.011002819053828716,
+            "left_arm": 0.0038586431848151343,
+            "left_gripper": 0.003221607767045498,
+            "right_arm": 0.01117965898343495,
+            "right_gripper": 0.05180338770151138
+          },
+          "global_gradient_norm": 0.28111788630485535,
+          "step_seconds": 2.531398296356201,
+          "data_wait_seconds": 0.2534823790192604,
+          "samples_per_second": 25.282469413100355
+        },
+        {
+          "step": 7116,
+          "lr_used": 0.00001,
+          "lr": 0.00001,
+          "loss": null,
+          "flow_loss": {
+            "total": 0.019304341596105824,
+            "base": 0.04405884941418966,
+            "torso": 0.015259668231010437,
+            "left_arm": 0.006013761673654828,
+            "left_gripper": 0.004428041633218527,
+            "right_arm": 0.018013123955045427,
+            "right_gripper": 0.07816840708255768
+          },
+          "global_gradient_norm": 0.24331049621105194,
+          "step_seconds": 16.589820861816406,
+          "data_wait_seconds": 14.245030019432306,
+          "samples_per_second": 3.8577872861366562
+        },
+        {
+          "step": 7117,
+          "lr_used": 0.00001,
+          "lr": 0.00001,
+          "loss": null,
+          "flow_loss": {
+            "total": 0.016132541324781334,
+            "base": 0.04602430760860443,
+            "torso": 0.010273031890392303,
+            "left_arm": 0.003749402239918709,
+            "left_gripper": 0.0035719561856240034,
+            "right_arm": 0.011533515793936593,
+            "right_gripper": 0.0813310444355011
+          },
+          "global_gradient_norm": 0.3259405493736267,
+          "step_seconds": 2.4954657554626465,
+          "data_wait_seconds": 0.24243141151964664,
+          "samples_per_second": 25.646515028267633
+        },
+        {
+          "step": 7118,
+          "lr_used": 0.00001,
+          "lr": 0.00001,
+          "loss": null,
+          "flow_loss": {
+            "total": 0.011639707762262096,
+            "base": 0.03242346147696177,
+            "torso": 0.013746147975325584,
+            "left_arm": 0.0036904673491205487,
+            "left_gripper": 0.0034272107295691967,
+            "right_arm": 0.00802931615284511,
+            "right_gripper": 0.029992617666721344
+          },
+          "global_gradient_norm": 0.29164570569992065,
+          "step_seconds": 2.4912633895874023,
+          "data_wait_seconds": 0.25128412432968616,
+          "samples_per_second": 25.689776627994178
         }
       ],
       "first50_count": 50,
@@ -388,7 +441,8 @@
         "optimizer_step": 6000,
         "complete": true,
         "checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9"
-      }
+      },
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/068b2d31b915a1692564e65e5c074fd8424f11ca7d003359ec07580ef47ccda9"
     },
     {
       "run": "006",

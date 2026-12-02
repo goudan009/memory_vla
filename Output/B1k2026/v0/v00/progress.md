@@ -1,5 +1,11 @@
 # Progress
 
+### v058 03:11(+08:00)生产巡检
+
+03:11(+08:00)有限巡检：008实跑7118/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条lr_used均1e-5；9k/12k未发布。原20k开机4f069ed91379/PID3762784/4090 GPU1双环境仍running，已记录0/计划10有效、无效0，输出train009/step020000/eval/task040/eval006；8033 ready/PID2661336/A100 GPU3仍有该评估依赖，保留。已完成开门0/10、抓袋0/10、关门3/10复用，阶段结果未人工视频复核。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked保持。eval008-12k waiting，retry_at=2026-12-03T03:16:00+08:00。本轮GPU提交/工程修复0；证据：reports/training/night-20261203/patrol-0311.json及同名.md。
+
+本地唯一执行者Codex /root；类别科研，主题rg-v00-stage，008方案rg-v00-stage-bag。main c58a113；只读对账全部running、真实PID、lr_used、Batch和checkpoint；仅维护执行记录，保留其他会话代码，有限巡检后交给既有timer。
+
 ### v058 03:05(+08:00)生产巡检
 
 03:05(+08:00)有限巡检：008实跑7030/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条lr_used均1e-5；9k/12k未发布。原20k开机4f069ed91379/PID3762784/4090 GPU1双环境仍running，已记录0/计划10、无效0，输出train009/step020000/eval/task040/eval006；8033 ready/PID2661336/A100 GPU3仍有该评估依赖，保留服务。已完成开门0/10、抓袋0/10、关门3/10及旧30k结果复用，均不重跑；阶段结果未人工视频复核。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked保持。eval008-12k waiting，retry_at=2026-12-03T03:11:00+08:00。本轮GPU提交/工程修复0；证据：reports/training/night-20261203/patrol-0305.json及同名.md。
