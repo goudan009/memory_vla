@@ -1352,6 +1352,9 @@
 <script src="/checkpoint_notes.js"></script>
 <script>
   let runs = [], selected = null, refreshInFlight = false;
+  let servicesInFlight=null;
+  function updateHTML(node,html){if(node._wbHTML!==html){node.innerHTML=html;node._wbHTML=html;return true;}return false;}
+  function unchangedResults(records){return resultDirectoryScope===window.benchmarkWorkbench?.current()&&JSON.stringify(runs)===JSON.stringify(records);}
   let activePage='results', launchOptions=null, launchBusy=false, launchServices=[];
   let nativeCheckpointIdentity=null, lineageCheckpointError='';
   let launchDeviceReady=true, launchDeviceLoading=false;
@@ -1937,7 +1940,8 @@
     $('inference-status-detail').textContent=(activity?.error||details[phase]||'')+' '+context;
     const stages=[['sync','同步源码'],['preview','检查配置'],['start','提交进程'],['loading','加载模型'],['ready','服务就绪']];
     const index=stages.findIndex(([key])=>key===phase);
-    $('inference-status-steps').innerHTML=stages.filter(([key])=>key!=='sync'||(device==='a100'&&benchmark==='b1k2026')).map(([key,label])=>'<li'+(phase===key?' aria-current="step"':'')+' data-complete="'+(index>stages.findIndex(([k])=>k===key))+'">'+esc(label)+'</li>').join('');
+    const stepsHTML=stages.filter(([key])=>key!=='sync'||(device==='a100'&&benchmark==='b1k2026')).map(([key,label])=>'<li'+(phase===key?' aria-current="step"':'')+' data-complete="'+(index>stages.findIndex(([k])=>k===key))+'">'+esc(label)+'</li>').join('');
+    updateHTML($('inference-status-steps'),stepsHTML);
     const log=$('inference-status-log'),text=job?.log_tail||activity?.error||(job?'等待该设备输出日志…':'尚未创建推理进程；设备返回后将在此显示日志。');
     if(log.textContent!==text){const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<40;log.textContent=text;if(atEnd)log.scrollTop=log.scrollHeight;}
     for(const id of ['inference-status-evaluate','inference-status-next'])$(id).hidden=phase!=='ready';
@@ -2609,14 +2613,15 @@
     const queued=active.filter(j=>['queued','waiting_for_gpus'].includes(j.state));
     const external=native?[]:runs.filter(r=>r.status==='running'&&!active.some(j=>j.folder===r._folder));
     const partial=Object.keys(launchDeviceErrors).length||Object.keys(allInferenceErrors).length;
-    $('launch-overview-counts').innerHTML=[['推理服务',ready.length],['评估运行',active.length-queued.length+external.length],['评估排队',queued.length],['历史评估',launchJobSnapshot.length-active.length]].map(([k,v])=>'<div><small>'+k+'</small><strong>' +v+'</strong></div>').join('');
+    updateHTML($('launch-overview-counts'),[['推理服务',ready.length],['评估运行',active.length-queued.length+external.length],['评估排队',queued.length],['历史评估',launchJobSnapshot.length-active.length]].map(([k,v])=>'<div><small>'+k+'</small><strong>' +v+'</strong></div>').join(''));
     $('launch-active-count').textContent=String(active.length+external.length);
     $('launch-history-count').textContent=String(launchJobSnapshot.length-active.length);
     renderLaunchHealth();
-    $('all-inference-jobs').innerHTML=visible.map((job,i)=>{
+    const overviewHTML=visible.map((job,i)=>{
       const linked=linkedEvaluations(job.host,job.port);
       return '<article class="workbench-live-row"><div class="workbench-live-head"><strong>'+esc(job.label||shortModel(job.checkpoint))+'</strong>'+statusBadge(job.state)+'</div><div class="subtle">'+esc(({local:'4090',a100:'A100',a6000:'RTX 6000 Ada'})[job._device])+' · GPU '+esc(job.gpu_index)+' · '+esc(job.host+':'+job.port)+'</div><div class="subtle" title="'+esc(linked.join('\n'))+'">'+(linked.length?'关联评估 '+linked.length+' 个':'未匹配到运行评估')+'</div><div class="workbench-live-foot">'+(job.state==='ready'?'<button type="button" data-use-live="'+i+'">用于评估</button>':'')+'<button type="button" data-status-live="'+i+'">状态与日志</button><button type="button" data-manage-live="'+i+'">管理</button></div></article>';
     }).join('')||'<p class="empty">'+(Object.keys(allInferenceErrors).length?'服务状态不完整':'暂无推理服务')+'</p>';
+    updateHTML($('all-inference-jobs'),overviewHTML);
     $('all-inference-jobs').querySelectorAll('[data-status-live]').forEach(b=>b.onclick=()=>showInferenceStatus(visible[Number(b.dataset.statusLive)]));
     $('all-inference-jobs').querySelectorAll('[data-use-live],[data-manage-live]').forEach(b=>b.onclick=async()=>{
       if(inferenceBusy||launchBusy)return;
@@ -2652,7 +2657,7 @@
       if(!groups.has(version)) groups.set(version,[]);
       groups.get(version).push(job);
     }
-    $('inference-jobs').innerHTML=[...groups].sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})).map(([version,entries])=>
+    const jobsHTML=[...groups].sort(([a],[b])=>b.localeCompare(a,undefined,{numeric:true})).map(([version,entries])=>
       '<details class="version-group" data-policy-version="'+esc(version)+'"'+((inferenceGroupOpen.get(version)??true)?' open':'')+'><summary>'+
       esc(version)+'<small>'+entries.length+' 个</small></summary>'+[...new Set(['official','baseline','memory_v1',...entries.map(j=>policyArm(j.checkpoint))])].map(arm=>{
         const members=entries.filter(job=>policyArm(job.checkpoint)===arm);
@@ -2666,6 +2671,7 @@
           '<details><summary class="subtle">推理日志</summary><pre class="log">'+esc(job.log_tail||'等待日志…')+'</pre></details></article>';
         }).join('')+'</div>':'';
       }).join('')+'</details>').join('');
+    updateHTML($('inference-jobs'),jobsHTML);
     $('inference-jobs').querySelectorAll('[data-policy-version]').forEach(group=>{
       group.ontoggle=()=>{if(group.isConnected) inferenceGroupOpen.set(group.dataset.policyVersion,group.open);};
     });
@@ -3396,9 +3402,9 @@
           ${logPanel('launch','启动日志'+(job.returncode==null?'':` · 退出码 ${job.returncode}`),job.log_tail||'等待启动脚本输出…')}</article>`;
       };
       const unmanaged=launchAdapter?.selfManaged?[]:runs.filter(r=>r.status==='running'&&!active.some(job=>job.folder===r._folder||r._benchmark==='b1k2026'&&job.id===r._raw.id));
-      live.innerHTML=active.map(card).join('')+unmanaged.map(r=>`<article class="launch-job"><div class="launch-job-top"><strong>${esc(r.version||'')} · Task${esc(r.task_id)}</strong>${statusBadge(r.status)}</div><div class="subtle">${esc(r._folder)}</div><div class="workbench-live-foot"><span>${esc(r.completed_episodes??r.recorded_episodes??0)} / ${esc(r.requested_episodes??'—')} 回合</span><span>成功率 ${pct(r.success_rate)}</span></div><button type="button" data-run="${esc(r._folder)}">详情 →</button></article>`).join('');
-      if(!live.innerHTML)live.innerHTML='<p class="empty">暂无运行评估</p>';
-      list.innerHTML=history.map(card).join('')||'<p class="empty">暂无历史作业</p>';
+      const liveHTML=active.map(card).join('')+unmanaged.map(r=>`<article class="launch-job"><div class="launch-job-top"><strong>${esc(r.version||'')} · Task${esc(r.task_id)}</strong>${statusBadge(r.status)}</div><div class="subtle">${esc(r._folder)}</div><div class="workbench-live-foot"><span>${esc(r.completed_episodes??r.recorded_episodes??0)} / ${esc(r.requested_episodes??'—')} 回合</span><span>成功率 ${pct(r.success_rate)}</span></div><button type="button" data-run="${esc(r._folder)}">详情 →</button></article>`).join('');
+      updateHTML(live,liveHTML||'<p class="empty">暂无运行评估</p>');
+      updateHTML(list,history.map(card).join('')||'<p class="empty">暂无历史作业</p>');
       renderLaunchOverview();
       $('launch-overview').querySelectorAll('button[data-run]').forEach(button=>button.onclick=async()=>{
         if(benchmark==='libero'){selectPage('results');await window.benchmarkWorkbench.selectRun({run:button.dataset.run.slice('libero/'.length)});}
@@ -3635,9 +3641,11 @@
     window.workbenchShell.devices.update(data);
     renderLaunchServices(data);
   }
-  async function refreshServices(){
-    try {const response=await fetch("/api/services",{cache:"no-store"}); if(!response.ok) throw Error("服务接口不可用"); renderServices(await response.json());}
-    catch(e){renderServices({local:{ok:false,error:e.message},remote:{ok:false,error:e.message}});}
+  function refreshServices(){
+    if(servicesInFlight)return servicesInFlight;
+    servicesInFlight=(async()=>{try {const response=await fetch('/api/services',{cache:'no-store',signal:AbortSignal.timeout(20000)}); if(!response.ok) throw Error('服务接口不可用'); renderServices(await response.json());}
+    catch(e){renderServices({local:{ok:false,error:e.message},remote:{ok:false,error:e.message}});}})().finally(()=>{servicesInFlight=null;});
+    return servicesInFlight;
   }
   function progressPercent(value) {
     return value==null?'未记录':`${num(value)}%`;
@@ -3953,12 +3961,14 @@
     document.querySelectorAll('[data-result-nature]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultNature===resultNature)));
     $('run-count').textContent=visible.length+' / '+runs.length+' 条';$('empty').hidden=visible.length>0;
     $('empty').textContent=runs.length?'没有匹配的评估记录。':'暂无评估结果，请在推理评估页启动。';
-    body.replaceChildren();
     const folders=new Map(),filtering=Boolean($('run-search').value.trim()||$('status-filter').value||resultKind!=='all'||resultNature!=='all');
     const selectedKeys=new Set(selected?resultPathKeys(resultDisplayPath(selected)):[]);
     if(resultSelectedFolder!==selected?._folder){selectedKeys.forEach(key=>versionOpen.set(key,true));resultSelectedFolder=selected?._folder;}
     const paths=new Map(visible.map(r=>[r,resultDisplayPath(r)]));
     const sorted=[...visible].sort((a,b)=>JSON.stringify(paths.get(a).map(x=>x.label)).localeCompare(JSON.stringify(paths.get(b).map(x=>x.label)),undefined,{numeric:true})||(labels.get(a._folder)||'').localeCompare(labels.get(b._folder)||'',undefined,{numeric:true}));
+    const treeSignature=JSON.stringify([scope,filtering,selected?._folder,sorted.map(r=>[r._folder,r.version,paths.get(r),labels.get(r._folder),r.status,resultScore(r),resultTitle(r),resultPurpose(r),resultTrainNote(r)])]);
+    if(body._treeSignature!==treeSignature){
+    body.replaceChildren();
     for(const r of sorted){
       const path=paths.get(r),keys=resultPathKeys(path);let parent=body;
       path.forEach((node,i)=>{
@@ -3978,9 +3988,10 @@
       const card=document.createElement('button'),name=labels.get(r._folder)||r._folder||'未编号';
       card.type='button';card.className='run-card result-record'+(r===selected?' selected':'');card.setAttribute('aria-pressed',String(r===selected));card.title=[r._folder,resultTitle(r),resultPurpose(r)].join('\n');
       card.innerHTML='<div class="run-card-top"><strong class="result-record-title">'+esc(resultShort(name,30))+'</strong>'+statusBadge(r.status)+'</div><div class="run-card-bottom"><span>'+esc(resultScore(r))+'</span></div>';
-      card.onclick=()=>{selected=r;render();};parent.append(card);
+      card.onclick=()=>{selected=runs.find(row=>row._folder===r._folder)||null;render();};parent.append(card);
     }
-    body.scrollTop=scroll;
+    body._treeSignature=treeSignature;body.scrollTop=scroll;
+    }
     renderEvaluationActions();renderDetailTabs();renderEpisodeSelection(selected);renderSummary(selected);renderDetails(selected);renderVideos(selected);renderPreviewControl(selected);
     if($('result-compare-panel').open)openResultComparison();
     if(activePage==='results')void loadResultGraph();
@@ -4092,7 +4103,8 @@
     for(const [name,index] of [['head',2],['left_wrist',0],['right_wrist',1]]){
       const [x,y,w,h]=layout?.[name]||[index/3,0,1/3,width/player.videoHeight];
       const sw=Math.round(w*player.videoWidth),sh=Math.round(h*player.videoHeight);
-      const canvas=$('replay-'+name);canvas.width=sw;canvas.height=sh;
+      const canvas=$('replay-'+name);if(!canvas)continue;
+      if(canvas.width!==sw)canvas.width=sw;if(canvas.height!==sh)canvas.height=sh;
       canvas.getContext('2d').drawImage(player,x*player.videoWidth,y*player.videoHeight,sw,sh,0,0,sw,sh);
     }
     $('preview-environments').hidden=false;
@@ -4352,8 +4364,10 @@
       }
       const res=await fetch("/api/results",{cache:"no-store"}); const data=await res.json();
       if(activePage!=='results'||benchmark.current()!=='b1k')return;
-      const old=selected?._folder; runs=data.runs||[]; selected=runs.find(r=>r._folder===old)||runs[0]||null;
-      $("caption").textContent=`更新 ${data.updated_at}`;
+      const records=data.runs||[];
+      $('caption').textContent=`更新 ${data.updated_at}`;
+      if(unchangedResults(records)){void loadResultGraph();return;}
+      const old=selected?._folder; runs=records; selected=runs.find(r=>r._folder===old)||runs[0]||null;
       render();if(activePage==='launch'){renderLaunchTemplates();void refreshLaunchJobs();void refreshInferenceJobs();void refreshAllInference();}
     } catch(e){$("caption").textContent=`读取失败：${e.message}`;}
     finally{refreshInFlight=false;if(requestedPage!==activePage||requestedScope!==benchmark?.current())void refresh();}
@@ -4463,7 +4477,10 @@
   window.addEventListener('checkpoint-restored',event=>{
     if($('inference-device').value===event.detail.device) void loadInferenceOptions(true);
   });
-  $("refresh").onclick=refresh; setInterval(()=>{if(!document.hidden){if(activePage==='training')void refreshServices();else void refresh();}},5000);
+  $("refresh").onclick=refresh;
+  function pollVisibleWorkbench(){if(document.hidden)return;if(activePage==='training')void refreshServices();else void refresh();}
+  setInterval(pollVisibleWorkbench,5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench();});
 </script>
 <script src="/workbench_adapters.js?ui=18"></script>
 <script src="/benchmarks.js?ui=17"></script>
@@ -4556,6 +4573,7 @@
   window.workbenchResults={
     set(records,selectedKey){
       const key=selectedKey||selected?._folder;
+      if(!selectedKey&&unchangedResults(records)){if(activePage==='results')void loadResultGraph();return;}
       if(selectedKey)resetResultFilters();
       runs=records;selected=records.find(r=>r._folder===key)||null;render();
     },
