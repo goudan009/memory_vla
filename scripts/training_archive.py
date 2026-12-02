@@ -645,7 +645,7 @@ def resource_job(row, kind, device):
     job_id = resource_identifier(row.get('run') or row.get('id') or row.get('job_id'))
     if kind == 'training':
         run = resource_identifier(row.get('training_run_id')) or job_id
-        train = re.search(r'train(\d{3,})', run or '', re.I)
+        train = re.search(r'train(\d{3,})', run or row.get('output') or '', re.I)
         label = 'Train'+train.group(1) if train else (run or '未识别训练')
         # Retain a separate execution identifier even for the same Train.
     else:
@@ -682,6 +682,9 @@ def resource_snapshot(base, training_rows, eval_jobs, eval_ok, now):
                 jobs.append(job)
     for device, rows in training_rows.items():
         add(rows, 'training', device)
+    for device in ('a100', 'a6000'):
+        if device not in training_rows:
+            errors.append(device+'_training_jobs')
     try:
         add(api(base, 'training/jobs', device='a100', benchmark='b1k2026',
                 _timeout=15)['jobs'], 'training', 'a100')
@@ -726,7 +729,8 @@ def resource_snapshot(base, training_rows, eval_jobs, eval_ok, now):
                                  free_mib=total-used))
             # Use registered inference jobs where supported. Raw process rows
             # below cover legacy or manually launched services as a fallback.
-            for benchmark in (('b1k2026', 'b1k') if device in ('local','a100') else ('b1k',)):
+            for benchmark in ({'local': ('b1k2026',), 'a100': ('b1k2026', 'b1k'),
+                               'a6000': ('b1k',)}[device]):
                 try:
                     add(api(base, 'inference/jobs', device=device, benchmark=benchmark,
                             _timeout=10)['jobs'], 'inference', device)
