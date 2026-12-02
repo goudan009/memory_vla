@@ -29,6 +29,10 @@
 
 每个checkpoint采用`v2_1__test02__exp01__run001__step003000`式五段结构；详细规则见[checkpoint-naming.md](checkpoint-naming.md)。小版本与实验编号分开，独立训练与恢复尝试分开。保存稳定训练ID、resume_event_id、attempt_id；累计optimizer step不中断归零。步数、保存周期和数据划分来自当前任务书。
 
+## B1K-2026 同一 Train 内追加步数
+
+续跑与追加均使用原 Train ID、原目录和原实验标签。增加训练预算时，新的 checkpoint 直接写到原 `trainNNN/stepNNNNNN/`，Loss、metrics、验证和日志按累计 optimizer step 保留，不建立新的执行目录或科研编号。追加时显式记录 LR、scheduler、有效 Batch 和 GPU 变化：`additional_events.jsonl` 保存边界及原始记录，`job-before-stepNNNNNN.json` 保存旧配方的原始字节；从完整 checkpoint 恢复模型、optimizer、RNG、采样游标，调度器按明确选择的新阶段初始化。改变网络、训练数据或研究条件以开展独立对照时必须新建 Train。旧 `continuations/appendNNN/` 仅保留兼容读取和原执行恢复，不能直接移动含评估引用的权重；先核对所有路径、摘要和活动作业再单独迁移。
+
 ## 必须保存的训练状态
 
 计划累计超过 2,000 个 optimizer steps 的训练必须具备以下完整checkpoint和已经验收的严格续训能力；可以复用覆盖当前执行/恢复路径的历史真实证据，不要求每个训练再执行一次暂停恢复。小规模验证训练按任务书保留评估权重。

@@ -1,4 +1,4 @@
-"""Explicit additive phases. The parent's recipe, metrics and checkpoints are immutable."""
+"""In-place additive training; preserve prior recipes and checkpoints as evidence."""
 import copy
 import hashlib
 import json
@@ -6,6 +6,7 @@ import math
 import re
 import os
 import subprocess
+import time
 from pathlib import Path
 
 
@@ -18,6 +19,24 @@ def split_job_id(value):
     if match and match[2]:
         return match[1], 'append' + match[2]
     return value, None
+
+
+def in_place(plan):
+    return plan.get('continuation', {}).get('storage') == 'in-place-v1'
+
+
+def prior_plan_path(job, step):
+    if type(step) is not int or step < 1:
+        raise ValueError('invalid prior training step')
+    return Path(job) / f'job-before-step{step:06d}.json'
+
+
+def checkpoint_recipe(plan, checkpoint):
+    """First attempt of a new phase can still point to the previous recipe."""
+    phase = plan.get('continuation') or {}
+    return (phase['parent_recipe_sha256']
+            if phase and str(Path(checkpoint).resolve()) == phase['parent_checkpoint']
+            else plan['recipe_sha256'])
 
 
 def phase_scheduler(optimizer, phase):
@@ -166,7 +185,16 @@ def phase_resume_view(job, checkpoint, microbatch):
     """Override Trainer's inherited batch size without editing the parent."""
     from benchmarks.b1k2026.training.workbench import atomic
     view = Path(job) / 'phase_resume'
+    if view.is_symlink():
+        raise ValueError('unsafe phase resume view')
     view.mkdir(exist_ok=True)
+    # The scratch view is reused across phases. Never retain links to the
+    # previous parent; never remove actual checkpoint files.
+    for item in view.iterdir():
+        if item.is_symlink() or (item.name == 'trainer_state.json' and item.is_file()):
+            item.unlink()
+        else:
+            raise ValueError('unexpected file in phase resume view')
     for item in Path(checkpoint).iterdir():
         if item.name == 'trainer_state.json':
             continue
@@ -236,12 +264,19 @@ def validate_stage_continuation(plan, manifest):
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.training.stage_submission import validate_stage_training_plan
     phase = plan['continuation']
-    parent_path = Path(phase['parent_checkpoint']).parents[1] / 'job.json'
-    if digest(parent_path) != phase.get('parent_job_sha256'):
+    root = Path(phase['parent_checkpoint']).parents[1]
+    parent_path = prior_plan_path(root, phase['parent_step']) if in_place(plan) else root / 'job.json'
+    # Preview is read-only: before committing, the previous recipe is still
+    # the current job.json. Once archived, require the exact immutable bytes.
+    if in_place(plan) and not parent_path.exists():
+        parent_path = root / 'job.json'
+    if parent_path.is_symlink() or digest(parent_path) != phase.get('parent_job_sha256'):
         raise ValueError('additive stage parent execution record changed')
     parent = json.loads(parent_path.read_text())
-    if parent.get('continuation') or parent.get('formal_training') is not True:
+    if parent.get('formal_training') is not True or (parent.get('continuation') and not in_place(parent)):
         raise ValueError('additive stage requires its accepted formal parent')
+    if parent.get('optimizer_steps', 0) >= plan['optimizer_steps']:
+        raise ValueError('additive stage parent step must precede target')
     validate_stage_training_plan(parent, manifest)
     for name in ('run_id', 'version', 'training_protocol', 'stage_binding',
                  'stage_acceptance', 'data_manifest_sha256', 'source_revision'):
@@ -268,13 +303,15 @@ def prepare(manager, request):
     if type(request.get('preview', False)) is not bool:
         raise ValueError('preview must be boolean')
     parent, original = manager._job(request)
-    if original.get('continuation') or not original.get('formal_training'):
+    if not original.get('formal_training') or (original.get('continuation') and not in_place(original)):
         raise ValueError('additive training starts from a completed formal training record')
     row = next(r for r in manager.snapshot()['jobs'] if r['run'] == job_id(original))
     if row['state'] != 'complete' or row['worker_alive']:
         raise ValueError('additive training requires a completed, exited parent')
     index = json.loads((parent/'checkpoint_index.json').read_text())
     checkpoint = Path(index['checkpoint']).resolve(strict=True)
+    if checkpoint.parent.parent != parent.resolve() or checkpoint.name != 'checkpoint':
+        raise ValueError('completed checkpoint must belong to this Train directory')
     if request.get('expected_checkpoint') != str(checkpoint):
         raise ValueError('select the exact completed parent checkpoint')
     identity = inspect_training_checkpoint(checkpoint)
@@ -321,7 +358,7 @@ def prepare(manager, request):
     phases = parent/'continuations'
     if any((p/'job.json').is_file() for p in phases.glob('append*')):
         raise ValueError('a continuation already exists; inspect/resume that phase first')
-    phase = dict(parent_checkpoint=str(checkpoint), parent_checkpoint_sha256=identity['checkpoint_sha256'],
+    phase = dict(storage='in-place-v1', parent_checkpoint=str(checkpoint), parent_checkpoint_sha256=identity['checkpoint_sha256'],
         parent_recipe_sha256=original['recipe_sha256'], parent_step=identity['optimizer_step'],
         training_state_sha256=identity['training_state_sha256'],
         additional_steps=additional, learning_rate=lr, scheduler=scheduler, warmup_ratio=warmup,
@@ -330,30 +367,42 @@ def prepare(manager, request):
         batch=batch, parent_batch=dict(original.get('batch') or phase_batch(original['request'],
             original['request'].get('gpus', [original['request'].get('gpu_index')]))),
         checkpoint_policy=policy)
+    previous_phase = original.get('continuation') or {}
+    cursor_parent_world = previous_phase.get('cursor_parent_world')
+    if cursor_parent_world is not None and len(gpus) != identity['world_size']:
+        raise ValueError('已有弹性采样游标，后续追加暂须保持 GPU 数量，避免破坏游标')
+    if cursor_parent_world is not None:
+        phase['cursor_parent_world'] = cursor_parent_world
     if len(gpus) != identity['world_size']:
+        phase['cursor_parent_world'] = identity['world_size']
         phase.update(rng='parent-rank-modulo', dataset_cursor='merge-or-partition-original-streams',
                      topology_policy='elastic-cursor-v1')
     source_files = list(ADAPTER_FILES)
     if stage:
         from benchmarks.b1k2026.training.stage_submission import STAGE_SOURCE_FILES
         source_files = list(dict.fromkeys(source_files + list(STAGE_SOURCE_FILES)))
-        phase['parent_job_sha256'] = digest(parent / 'job.json')
+    phase['parent_job_sha256'] = digest(parent / 'job.json')
     plan = copy.deepcopy(original)
-    plan.update(continuation=phase, workbench_job_id=original['run_id']+'__append001',
-        output=str(phases/'append001'), adapter_root=str(manager.root),
+    plan.update(continuation=phase, workbench_job_id=original['run_id'],
+        output=str(parent), adapter_root=str(manager.root),
         adapter_source_sha256={name:digest(manager.root/name) for name in source_files},
         gpus=gpus, gpu=gpus[0], batch=batch,
-        optimizer_steps=identity['optimizer_step']+additional, formal_training=False,
+        optimizer_steps=identity['optimizer_step']+additional, formal_training=True,
         stop_control='optimizer-step-v1')
-    config = phase_request(original['request'], phase, request.get('notes') or
-        f"V0.0 / N1.7：追加训练 {identity['optimizer_step']}→{plan['optimizer_steps']}，保留优化器与采样进度")
+    phase['notes'] = request.get('notes') or f"追加训练 {identity['optimizer_step']}→{plan['optimizer_steps']}"
+    if not isinstance(phase['notes'], str) or not 1 <= len(phase['notes']) <= 200:
+        raise ValueError('notes length must be 1–200')
+    config = phase_request(original['request'], phase, original['request']['notes'])
     plan['request'] = config
     if not isinstance(config['notes'], str) or not 1 <= len(config['notes']) <= 200:
         raise ValueError('notes length must be 1–200')
-    plan['artifact_path'] = original['artifact_path'] + '/continuations/append001'
+    plan['artifact_path'] = original['artifact_path']
+    plan.pop('experiment_training_number', None)
     plan['recipe_sha256'] = hashlib.sha256(json.dumps(dict(request=config, continuation=phase), sort_keys=True).encode()).hexdigest()
     if stage:
         validate_stage_training_plan(plan, json.loads(Path(config['data_manifest']).read_text()))
+    # The original train number, source tag and research identity never change.
+    plan['formal_training_number'] = original.get('formal_training_number') or config.get('formal_training_number')
     if hasattr(manager, '_check_gpu_reservations'):
         manager._check_gpu_reservations(config)
     manager._capacity(config)
@@ -364,19 +413,41 @@ def start(manager, request):
     from benchmarks.b1k2026.training.workbench import atomic
     plan = prepare(manager, request)
     directory = Path(plan['output'])
-    from benchmarks.b1k2026.training.experiment_lineage import recorded_lineage
-    from benchmarks.b1k2026.identity import allocate_train_number
-    lineage = recorded_lineage(plan, directory)
-    if lineage['same_parameters'] is False:
-        plan['experiment_training_number'] = allocate_train_number(
-            manager.experiment_root / 'Output/B1k2026/v0/v00')
-    directory.mkdir(parents=True, exist_ok=False)
+    phase = plan['continuation']
+    current = directory / 'job.json'
+    before = current.read_bytes()
+    if hashlib.sha256(before).hexdigest() != phase['parent_job_sha256']:
+        raise ValueError('parent recipe changed after preview')
+    archived = prior_plan_path(directory, phase['parent_step'])
+    if archived.is_symlink() or (archived.exists() and archived.read_bytes() != before):
+        raise ValueError('conflicting archived parent recipe')
+    if not archived.exists():
+        # Archive exact original bytes, not a re-serialized approximation.
+        temporary = archived.with_suffix('.pending')
+        with temporary.open('wb') as stream:
+            stream.write(before)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(archived)
+    status = json.loads((directory/'status.json').read_text())
+    run_file = directory/'run.json'
+    run_record = json.loads(run_file.read_text()) if run_file.is_file() else {}
+    with (directory/'additional_events.jsonl').open('a') as stream:
+        stream.write(json.dumps(dict(recorded_at=time.time(), run_id=plan['run_id'],
+            previous_status=status, previous_run=run_record, previous_job=archived.name,
+            previous_recipe_sha256=phase['parent_recipe_sha256'],
+            recipe_sha256=plan['recipe_sha256'], continuation=phase), ensure_ascii=False)+'\n')
+        stream.flush()
+        os.fsync(stream.fileno())
+    pause = directory/'pause.request'
+    if pause.exists():
+        pause.rename(directory/f'pause-event-{time.time_ns()}.json')
+    # If dispatch fails before the worker starts, the retained parent checkpoint
+    # remains a valid recovery point for the new recipe. No new Train is created.
     atomic(directory/'job.json', plan)
-    atomic(directory/'continuation.json', plan['continuation'])
-    atomic(directory/'run.json', dict(schema='b1k2026-additive-phase-v1', benchmark='b1k2026',
-        version=plan['version'], run_id=plan['run_id'], source_revision=plan['source_revision'],
-        adapter_source_sha256=plan['adapter_source_sha256'], data_manifest_sha256=plan['data_manifest_sha256'],
-        workbench_job_id=job_id(plan), config_sha256=plan['recipe_sha256'],
-        parent=plan['continuation'], output=str(directory)))
-    atomic(directory/'data_manifest.json', json.loads(Path(plan['request']['data_manifest']).read_text()))
-    return manager._spawn(directory, plan, Path(plan['continuation']['parent_checkpoint']))
+    atomic(directory/'status.json', dict(state='failed', step=phase['parent_step'],
+        error='additional training committed; worker dispatch not yet confirmed'))
+    if run_file.is_file():
+        atomic(run_file, dict(run_record, config_sha256=plan['recipe_sha256'],
+            adapter_source_sha256=plan['adapter_source_sha256'], workbench_job_id=plan['run_id']))
+    return manager._spawn(directory, plan, Path(phase['parent_checkpoint']))

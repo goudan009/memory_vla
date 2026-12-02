@@ -99,7 +99,8 @@ def test_stage_additional_uses_parent_acceptance_and_preserves_stage_route(tmp_p
     assert plan['request']['gpus'] == plan['gpus'] == [2, 3]
     assert plan['batch'] == original.get('batch', plan['batch'])
     validate_stage_training_plan(plan, manifest)
-    assert not Path(plan['output']).exists()
+    assert Path(plan['output']) == manager._job.return_value[0]
+    assert not (Path(plan['output'])/'job-before-step006000.json').exists()
     # Phase strict resume uses the same parent proof, not the phase LR fingerprint.
     (Path(plan['continuation']['parent_checkpoint']).parents[1]/'job.json').write_text('{}')
     with pytest.raises(ValueError, match='parent'):
@@ -151,7 +152,8 @@ def test_stage_additional_reuses_exact_archived_proof_without_new_gpu_preflight(
     plan=preview(manager,request,identity)
     validate_stage_training_plan(plan,manifest)
     assert plan['stage_acceptance']==original['stage_acceptance']
-    assert not Path(plan['output']).exists()
+    assert Path(plan['output']) == manager._job.return_value[0]
+    assert not (Path(plan['output'])/'job-before-step006000.json').exists()
 
 
 @pytest.mark.parametrize('changed_file',['validation/final.json','job.json','resume_events.jsonl',
@@ -246,7 +248,7 @@ def test_phase_stage_worker_receives_stage_sources_and_resume_checkpoint(tmp_pat
     native.root, native.python, native.upstream = ROOT, Path('/native/python'), Path('/upstream')
     native.device, native.processes = {}, {}
     job = Path(plan['output'])
-    job.mkdir(parents=True)
+    assert job == manager._job.return_value[0]
     cp = Path(request['expected_checkpoint'])
     (cp/'trainer_state.json').write_text(json.dumps(dict(global_step=6000)))
     with patch('benchmarks.b1k2026.training.workbench.subprocess.Popen', return_value=Mock(pid=123)) as spawn, \

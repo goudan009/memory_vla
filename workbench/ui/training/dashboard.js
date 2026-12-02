@@ -2378,8 +2378,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         if(!sameScope())return;
         const saves=request.checkpoint_steps?'指定累计步数 '+[...new Set([...request.checkpoint_steps,preview.configuration.optimizer_steps])].sort((a,b)=>a-b).join('、'):request.checkpoint_interval?'每 '+request.checkpoint_interval+' 累计步保存':'沿用原保存策略';
         const batch=preview.configuration.batch;
-        if(!await confirmTrainingAction('追加训练','从 '+job.additional_training.parent_step+' 步追加 '+request.additional_steps+' 步，累计 '+preview.configuration.optimizer_steps+' 步；保留优化器及采样进度，新阶段 '+request.scheduler+' / LR '+request.learning_rate+'。\nGPU：'+(request.gpus||cap.gpus||job.gpus)+(batch?'；Batch '+batch.world_size+' × '+batch.microbatch+' × '+batch.accumulation+' = '+batch.effective:'')+'；'+saves+'；结束及安全暂停时保存完整断点。','启动追加阶段')||!sameScope())return;
-        const result=await api('resume',request);message('追加训练已提交，沿用原训练编号');el('train-additional-panel').hidden=true;if(result.job_id)chosen={run:result.job_id,arm:chosen.arm};selectView('detail');await refresh();
+        if(!await confirmTrainingAction('追加训练','从 '+job.additional_training.parent_step+' 步追加 '+request.additional_steps+' 步，累计 '+preview.configuration.optimizer_steps+' 步；保留优化器及采样进度，新阶段 '+request.scheduler+' / LR '+request.learning_rate+'。\nGPU：'+(request.gpus||cap.gpus||job.gpus)+(batch?'；Batch '+batch.world_size+' × '+batch.microbatch+' × '+batch.accumulation+' = '+batch.effective:'')+'；'+saves+'；结束及安全暂停时保存完整断点。','追加至原训练')||!sameScope())return;
+        const result=await api('resume',request);message('追加训练已提交，沿用原训练编号与目录');el('train-additional-panel').hidden=true;if(result.job_id&&result.job_id!==chosen.run)chosen={run:result.job_id,arm:chosen.arm};selectView('detail');await refresh();
       }catch(error){if(sameScope())el('train-additional-message').textContent=error.message;}
       finally{controls.forEach(([node,disabled])=>node.disabled=disabled);jobActionBusy=false;updateJobActions();}
     };

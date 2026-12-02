@@ -33,7 +33,7 @@ from benchmarks.b1k2026.data.manifest import digest
 from benchmarks.b1k2026.capabilities import verified_engineering_run
 from benchmarks.b1k2026.artifact_paths import run_directory, find_run_directory
 from benchmarks.b1k2026.identity import allocate_train_number, run_id, preflight_id, validate_training_slot
-from benchmarks.b1k2026.training.continuation import job_id, split_job_id
+from benchmarks.b1k2026.training.continuation import job_id, split_job_id, in_place, checkpoint_recipe
 
 FINETUNE_REQUIRED = {'tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusion_model',
     'state_dropout_prob', 'global_batch_size', 'gradient_accumulation_steps', 'dataloader_num_workers',
@@ -593,10 +593,11 @@ class V12TrainingManager:
                 output=str(marker.parent), gpu_index=plan['request'].get('gpu_index'), gpus=self._gpus(plan['request']), notes=plan['request']['notes'],
                 validation_revision=hashlib.sha256(json.dumps(sorted((p.name,p.stat().st_mtime_ns)
                     for p in (marker.parent/'validation').glob('*.json'))).encode()).hexdigest(),
-                worker_alive=live, category=('additive_training' if plan.get('continuation') else
+                worker_alive=live, category=('additive_training' if plan.get('continuation') and not in_place(plan) else
                     'formal_training' if plan.get('formal_training') else 'engineering_test'),
                 formal_training_number=plan.get('formal_training_number') if plan.get('formal_training') else None,
-                experiment_continuation=recorded_lineage(plan, marker.parent),
+                experiment_continuation=None if in_place(plan) else recorded_lineage(plan, marker.parent),
+                additional_training_step=plan.get('continuation', {}).get('parent_step') if in_place(plan) else None,
                 can_stop=live and state['state'] in ('running','starting'),
                 can_cancel=state['state'] in ('queued','waiting_for_gpus'),
                 queue=None if plan.get('continuation') else self._queue_state(plan['run_id']),
@@ -860,7 +861,7 @@ class V12TrainingManager:
         stage = plan.get('stage_binding') is not None or 'stage_selection' in plan['request']
         stage_accepted = not stage or bool(plan.get('stage_acceptance'))
         state['additional_training'] = dict(available=(stage_accepted and state['state']=='complete' and not state.get('worker_alive',False)
-            and bool(plan.get('formal_training')) and latest is not None
+            and bool(plan.get('formal_training')) and latest is not None and latest['step']==plan['optimizer_steps']
             and not any((job/'continuations').glob('append*/job.json'))),
             checkpoint=(latest or {}).get('path'), parent_step=(latest or {}).get('step'),
             default_additional_steps=9000 if plan['run_id'].endswith('train001') else None,
@@ -962,7 +963,7 @@ class V12TrainingManager:
             for name in ('job.json','run.json','data_manifest.json','status.json','effective_config.yaml','trainable_parameters.json',
                          'metrics.jsonl','loss.jsonl','checkpoint_index.json','training_report.md','resume_events.jsonl',
                          'runtime_environment.json','retry_events.jsonl','resume_attempts.jsonl','train.log',
-                         'sampling_summary.json','continuation.json',
+                         'sampling_summary.json','continuation.json','additional_events.jsonl',
                          'parameter_modules.json','loss_windows_1000.json','training_curves.csv','flow_loss_curves.svg'):
                 if (job / name).is_file():
                     archive.write(job / name,name)
@@ -974,6 +975,9 @@ class V12TrainingManager:
                     if path.is_file():archive.write(path,path.relative_to(job))
             for path in (job/'validation').glob('*.json'):
                 archive.write(path,path.relative_to(job))
+            for path in sorted(job.glob('job-before-step*.json')):
+                if path.is_file() and not path.is_symlink():
+                    archive.write(path,path.name)
         return job_id(plan)+'-evidence.zip', stream.getvalue()
 
     def stop(self, request):
@@ -1077,9 +1081,15 @@ class V12TrainingManager:
                        and request.get('expected_checkpoint') == str(checkpoint))
             if not steps or max(steps) < identity['optimizer_step'] or (unsaved and not discard):
                 raise ValueError('training updates beyond published checkpoint; retain failed job for review')
-            if (identity['recipe_sha256'] != plan['recipe_sha256'] or identity['run_id'] != plan['run_id']
+            if (identity['recipe_sha256'] != checkpoint_recipe(plan, checkpoint) or identity['run_id'] != plan['run_id']
                     or identity['data_manifest_sha256'] != plan['data_manifest_sha256']):
                 raise ValueError('resume configuration changed')
+            phase = plan.get('continuation') or {}
+            if phase and str(checkpoint) == phase['parent_checkpoint'] and (
+                    identity['optimizer_step'] != phase['parent_step'] or
+                    identity['checkpoint_sha256'] != phase['parent_checkpoint_sha256'] or
+                    identity['training_state_sha256'] != phase['training_state_sha256']):
+                raise ValueError('additive parent checkpoint identity changed')
             source_names = (tuple(plan['adapter_source_sha256']) if plan.get('stage_binding') is not None or
                             request.get('expected_adapter_source_sha256',plan['adapter_source_sha256']) ==
                             plan['adapter_source_sha256'] else ADAPTER_FILES)
@@ -1274,7 +1284,7 @@ class V12TrainingManager:
                 training = (evaluation.get('policy_identity') or {}).get('training_identity') or {}
                 if training.get('run_id') != plan['run_id']:
                     continue
-                if plan.get('continuation') and not marker.resolve().is_relative_to(job.resolve()):
+                if plan.get('continuation') and not in_place(plan) and not marker.resolve().is_relative_to(job.resolve()):
                     continue
                 runner = json.loads((marker.parent / 'runner.json').read_text())
                 if runner.get('state') not in ('complete','failed','stopped'):
@@ -1355,6 +1365,8 @@ class V12TrainingManager:
             selected = next((row for row in self._checkpoints(job,plan) if row['path'] == raw),None)
             if selected is None:
                 raise ValueError('请选择当前训练已完整保存的 checkpoint')
+            if in_place(plan) and plan['continuation']['parent_checkpoint'] == raw:
+                raise ValueError('checkpoint is retained by the current additive training phase')
             for marker in (job/'continuations').glob('append*/job.json'):
                 child = json.loads(marker.read_text())
                 if child.get('continuation',{}).get('parent_checkpoint') == raw:

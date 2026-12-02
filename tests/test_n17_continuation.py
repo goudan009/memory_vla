@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import pytest
 import torch
 
-from benchmarks.b1k2026.training.continuation import prepare, phase_scheduler, split_job_id
+from benchmarks.b1k2026.training.continuation import prepare, start, phase_scheduler, split_job_id, checkpoint_recipe, prior_plan_path, phase_resume_view
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = 'b1k2026__v0__v00__train001'
@@ -32,6 +32,8 @@ def fixture(tmp_path):
     identity = dict(run_id=RUN, optimizer_step=6000, world_size=2, recipe_sha256='parent-recipe',
         data_manifest_sha256=original['data_manifest_sha256'], checkpoint_sha256='weights-hash',
         training_state_sha256={'optimizer.pt':'optimizer-hash','dataset_state_rank0.json':'cursor-hash'})
+    (parent/'job.json').write_text(json.dumps(original))
+    (parent/'status.json').write_text(json.dumps({'state':'complete','step':6000}))
     (parent/'checkpoint_index.json').write_text(json.dumps({'checkpoint':str(checkpoint)}))
     manager = SimpleNamespace(root=ROOT, python=Path('/native/python'),
         _job=Mock(return_value=(parent,original)),
@@ -49,10 +51,12 @@ def test_append_preview_keeps_parent_immutable_and_retains_scientific_recipe(tmp
          patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'):
         plan = prepare(manager, request)
     assert original == before
-    assert plan['run_id'] == RUN and plan['workbench_job_id'] == RUN+'__append001'
+    assert plan['run_id'] == RUN and plan['workbench_job_id'] == RUN
     assert plan['optimizer_steps'] == 15000
-    assert plan['output'].endswith('/train001/continuations/append001')
-    assert not Path(plan['output']).exists(), 'preview must not create a phase'
+    assert plan['output'] == str(manager._job.return_value[0])
+    assert plan['formal_training'] is True
+    assert plan['artifact_path'] == original['artifact_path']
+    assert not prior_plan_path(plan['output'],6000).exists(), 'preview must not write history'
     assert plan['continuation']['parent_checkpoint_sha256'] == 'weights-hash'
     assert plan['continuation']['training_state_sha256'] == identity['training_state_sha256']
     assert plan['continuation']['dataset_cursor'] == plan['continuation']['optimizer'] == 'retain'
@@ -155,3 +159,44 @@ def test_parent_checkpoint_and_output_remain_available_to_additive_phase(tmp_pat
         native.delete_checkpoint(dict(run=RUN,checkpoint=request['expected_checkpoint'],preview=True))
     with pytest.raises(ValueError,match='retained by an additive'):
         native.delete(dict(run=RUN,preview=True,delete_files=True))
+
+def test_in_place_start_and_second_addition(tmp_path):
+    manager, request, original, identity = fixture(tmp_path)
+    parent = manager._job.return_value[0]
+    before = (parent/'job.json').read_bytes()
+    (parent/'metrics.jsonl').write_text('{"step":6000}\n')
+    manager._spawn = Mock(return_value={'job_id':RUN,'state':'starting'})
+    with patch('benchmarks.b1k2026.contracts.inspect_training_checkpoint',return_value=identity), \
+         patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'):
+        assert start(manager,request)['job_id'] == RUN
+    plan = json.loads((parent/'job.json').read_text())
+    assert prior_plan_path(parent,6000).read_bytes() == before
+    assert not (parent/'continuations').exists()
+    assert (parent/'metrics.jsonl').read_text() == '{"step":6000}\n'
+    assert checkpoint_recipe(plan,request['expected_checkpoint']) == original['recipe_sha256']
+    assert manager._spawn.call_args.args[0] == parent
+    checkpoint = parent/'step015000/checkpoint'
+    checkpoint.mkdir(parents=True)
+    (parent/'checkpoint_index.json').write_text(json.dumps({'checkpoint':str(checkpoint)}))
+    (parent/'status.json').write_text(json.dumps({'state':'complete','step':15000}))
+    manager._job.return_value = (parent,plan)
+    next_identity = dict(identity,optimizer_step=15000,recipe_sha256=plan['recipe_sha256'])
+    with patch('benchmarks.b1k2026.contracts.inspect_training_checkpoint',return_value=next_identity), \
+         patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'):
+        second = prepare(manager,dict(request,expected_checkpoint=str(checkpoint),additional_steps=2000))
+    assert second['optimizer_steps'] == 17000
+    assert second['output'] == str(parent)
+    assert second['workbench_job_id'] == RUN
+
+
+def test_phase_resume_view_rebinds_to_latest_checkpoint(tmp_path):
+    for name in ('first','second'):
+        ck = tmp_path/name
+        ck.mkdir()
+        (ck/'optimizer.pt').write_text(name)
+        (ck/'trainer_state.json').write_text(json.dumps({'global_step':1}))
+    view = phase_resume_view(tmp_path,tmp_path/'first',4)
+    assert (view/'optimizer.pt').read_text() == 'first'
+    phase_resume_view(tmp_path,tmp_path/'second',8)
+    assert (view/'optimizer.pt').read_text() == 'second'
+    assert json.loads((view/'trainer_state.json').read_text())['train_batch_size'] == 8

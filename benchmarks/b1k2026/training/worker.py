@@ -230,8 +230,10 @@ def train(job, resume_checkpoint=None):
     factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True,
         **preparation_options(request))
     continuation = plan.get('continuation', {})
-    parent_world = len(continuation.get('parent_gpus', request.get('gpus', [0])))
+    previous_world = len(continuation.get('parent_gpus', request.get('gpus', [0])))
+    parent_world = continuation.get('cursor_parent_world', previous_world)
     elastic = bool(continuation and parent_world != world)
+    topology_change = bool(continuation and previous_world != world)
     if elastic:
         from benchmarks.b1k2026.training.continuation import elastic_cursor_type
         factory.ShardedMixtureDataset = elastic_cursor_type(factory.ShardedMixtureDataset, parent_world)
@@ -253,6 +255,10 @@ def train(job, resume_checkpoint=None):
     previous = dict(time=started, samples=0, data_wait_seconds=0.0, batches=0)
     if (job / 'metrics.jsonl').is_file():
         metrics = [json.loads(line) for line in (job / 'metrics.jsonl').read_text().splitlines()]
+
+    # In-place additions append cumulative metrics, including elapsed time.
+    elapsed_offset = metrics[-1].get('elapsed_seconds', 0) if metrics else 0
+    phase_start = continuation.get('parent_step', 0)
 
     class Observer(TrainerCallback):
         def on_train_begin(self, args, state, control, model=None, optimizer=None, **kwargs):
@@ -318,7 +324,7 @@ def train(job, resume_checkpoint=None):
                      for name, (p, position, before, _) in snapshots.items()}
             now = time.time()
             samples = holder['trainer'].train_dataset.cursor['samples']
-            row = dict(step=state.global_step, rank=rank, elapsed_seconds=now - started,
+            row = dict(step=state.global_step, rank=rank, elapsed_seconds=elapsed_offset + now - started,
                 lr_used=lr_used,
                 lr=holder['trainer'].get_learning_rates()[0] if hasattr(holder['trainer'], 'get_learning_rates')
                    else holder['trainer'].optimizer.param_groups[0]['lr'],
@@ -436,7 +442,7 @@ def train(job, resume_checkpoint=None):
                 self.lr_scheduler = phase_scheduler(self.optimizer, phase)
 
         def _load_rng_state(self, checkpoint):
-            if elastic and starting_phase:
+            if topology_change and starting_phase:
                 from benchmarks.b1k2026.training.continuation import restore_phase_rng
                 restore_phase_rng(checkpoint, parent_world, rank)
                 return
@@ -456,7 +462,7 @@ def train(job, resume_checkpoint=None):
             # Exact cursor restore replaces the upstream reseed-on-resume path.
             self.args.ignore_data_skip = True
             if resume_checkpoint:
-                if elastic and starting_phase:
+                if topology_change and starting_phase:
                     self.train_dataset.load_parent_checkpoint(resume_checkpoint)
                 else:
                     name = f'dataset_state_rank{rank}.json' if world > 1 else 'dataset_state.json'
@@ -508,7 +514,7 @@ def train(job, resume_checkpoint=None):
             barrier()
             name = f'dataset_state_rank{rank}.json' if world > 1 else 'dataset_state.json'
             write_json(checkpoint / name, holder['trainer'].train_dataset.state_dict())
-            updates = gather(any(any(v > 0 for v in r['parameter_delta'].values()) for r in metrics))
+            updates = gather(any(any(v > 0 for v in r['parameter_delta'].values()) for r in metrics if r['step'] > phase_start))
             barrier()
             if rank != 0:
                 return
@@ -537,6 +543,8 @@ def train(job, resume_checkpoint=None):
             step_directory = job / f'step{state.global_step:06d}'
             step_directory.mkdir(exist_ok=True)
             canonical = step_directory / 'checkpoint'
+            if plan.get('continuation') and state.global_step <= phase_start:
+                raise ValueError('additional training must not publish a parent checkpoint')
             if canonical.exists():
                 if canonical.resolve() != checkpoint.resolve():
                     raise ValueError('canonical checkpoint already belongs to another output')
@@ -583,12 +591,17 @@ def train(job, resume_checkpoint=None):
             checkpoint=None, performance_only=True, checkpoint_saved=False))
         return
     index = json.loads((job / 'checkpoint_index.json').read_text())
+    if plan.get('continuation') and (index['optimizer_step'] <= phase_start or index['recipe_sha256'] != plan['recipe_sha256']):
+        raise RuntimeError('additional training did not publish a new checkpoint')
+    if not paused and index['optimizer_step'] < request.get('stop_after_steps', ft.max_steps):
+        raise RuntimeError('training ended before its approved budget')
     if not index['parameter_update_verified']:
         raise RuntimeError('no measured parameter update; training is not accepted')
     write_json(job / 'status.json', dict(state='paused' if paused else 'complete',
         step=index['optimizer_step'], checkpoint=index['checkpoint'], pid=os.getpid()))
     archive_training_metrics(job, metrics)
-    category = ('additive training phase' if plan.get('continuation') else
+    category = ('formal training with additional steps' if plan.get('continuation', {}).get('storage') == 'in-place-v1' else
+        'additive training phase' if plan.get('continuation') else
         'engineering test' if request['engineering_only'] else f"formal training #{request['formal_training_number']}")
     (job / 'training_report.md').write_text(
         f"# B1K-2026 {category}\n\nRun: {request['run_id']}\n\n"
