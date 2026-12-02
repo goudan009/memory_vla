@@ -533,6 +533,12 @@ eval-old30复用已完成f16ea76cebe4的10回合/10录像，不重跑。ada-chec
 
 sync-accept：archive15项、coordinator7项CPU回归通过；CLI隔离无GPU回执成功。Git-sync的2失败1错误均因Git2.34不支持规定merge-tree预检，保留局部阻塞。Git同步/归档timer已启用；新每3分钟night-coordinator unit已配置，900秒有限巡检、patrol.lock排他，接管旧v047 timer（旧服务已退出、现有GPU作业保留）。最终实际激活与首轮运行由night专用state/status续记。08:00后不派发，08:45云端汇总；本次接管不是整夜完成。
 
+### v058 02:26(+08:00)生产巡检
+
+02:26(+08:00)有限巡检：008实跑6326/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch64，6001–6050首50步验收保持通过；9k/12k未发布。原20k开门ce825e6e0099成功0/有效2（两个stage_timeout），关门7e25517e0311成功1/有效4（三个stage_timeout），均无效0、分别余8/6且仍running；未人工视频复核。8033四会话配额仍由两双环境评估预留，开机waiting，retry_at=2026-12-03T02:30:00+08:00。本轮GPU提交/修复0，已完成与blocked沿用；006 paused12000、009错误append paused33766、007 complete12000且worker均退出已由jobs复核。证据见reports/training/night-20261203/patrol-0226.md及.json。
+
+有限巡检通过8765核对全部running、services、推理服务和checkpoint，作业归属/输出与reports/training/night-20261203/patrol-0226.json一致。开门PID3709502/GPU0/eval004，关门PID3709688/GPU1/eval005；两者checkpoint SHA与锁定原20k一致。已有blocked不自行解锁；保留其他会话未提交代码，本轮仅提交执行记录，退出后由既有timer继续。
+
 ### v058 02:20(+08:00)生产巡检
 
 本地唯一执行者Codex /root，读取main 8bdc2a0；计划SHA256匹配，类别科研，主题rg-v00-stage及既有方案归属沿用。8765核对全部running节点：train008-continue（a100:b1k2026__v0__v00__train008，GPU0，PID2887761，worker_alive=true）6215/12000，实际lr_used1e-5、Batch1×8×8=64，首50步验收保持通过，9k/12k尚未发布。eval20-open（ce825e6e0099/PID3709502，GPU0双环境，原20k/eval004）成功0/有效2，两个stage_timeout；eval20-close（7e25517e0311/PID3709688，GPU1双环境，eval005）成功1/有效2，一个stage_timeout。两评估均running、无效0、各余8，物理判据结果未人工视频复核，具体录像和SHA见reports/training/night-20261203/patrol-0220.md。

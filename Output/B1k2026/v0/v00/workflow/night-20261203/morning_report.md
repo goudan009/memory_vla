@@ -1,5 +1,7 @@
 # v058 晨间交接（持续更新，尚未完成）
 
+02:26(+08:00)有限巡检：008实跑6326/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch64，6001–6050首50步验收保持通过；9k/12k未发布。原20k开门ce825e6e0099成功0/有效2（两个stage_timeout），关门7e25517e0311成功1/有效4（三个stage_timeout），均无效0、分别余8/6且仍running；未人工视频复核。8033四会话配额仍由两双环境评估预留，开机waiting，retry_at=2026-12-03T02:30:00+08:00。本轮GPU提交/修复0，已完成与blocked沿用；006 paused12000、009错误append paused33766、007 complete12000且worker均退出已由jobs复核。证据见reports/training/night-20261203/patrol-0226.md及.json。
+
 02:20(+08:00)有限巡检：008实跑6215/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch64，首50步验收保持通过；9k/12k未发布。原20k开门ce825e6e0099成功0/有效2（两个stage_timeout），关门7e25517e0311成功1/有效2（一个stage_timeout），均无效0、各余8且仍running；结果依据物理判据，未人工视频复核。两双环境仍占8033全部4会话配额，开机waiting，retry_at=2026-12-03T02:23:00+08:00。既有blocked及已完成结果沿用，无GPU提交/修复；证据见reports/training/night-20261203/patrol-0220.md。旧02:15记录保留作历史。
 
 首次接管记录见startup_receipt.md；实时节点见reports/training/night-20261203/status.json与本目录state.json。当前尚非晨间终态，不将截止时间等同验收完成。
