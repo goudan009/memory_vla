@@ -6,14 +6,15 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T02:51:58+08:00",
+  "observed_at": "2026-12-03T02:59:54.252869+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0251.md",
-    "new_gpu_actions": 0,
+    "evidence": "reports/training/night-20261203/patrol-0259.json",
+    "new_gpu_actions": 1,
     "eval20_switch": {
-      "state": "waiting",
-      "retry_at": "2026-12-03T02:55:00+08:00",
-      "reason": "8033全部4会话配额仍被现有双评估预留"
+      "state": "running",
+      "job_id": "4f069ed91379",
+      "pid": 3762784,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006"
     },
     "train008_first50": {
       "steps": [
@@ -35,8 +36,31 @@
   },
   "evaluations": [
     {
-      "id": "7e25517e0311",
+      "id": "4f069ed91379",
       "state": "running",
+      "pid": 3762784,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_protocol": "diagnostic-stage-v1",
+      "environment_count": 2,
+      "research_denominator_eligible": true,
+      "engineering_smoke": false,
+      "stage_counts": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [],
+        "stages": [],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 0,
+        "remaining_units": 10,
+        "invalid_attempts": 0
+      },
+      "videos": 0,
+      "recorded_video_refs": []
+    },
+    {
+      "id": "7e25517e0311",
+      "state": "complete",
       "pid": 3709688,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
@@ -49,41 +73,40 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 9,
+            "planned": 10,
             "invalid": 0,
-            "valid": 9,
+            "valid": 10,
             "success": 3,
-            "success_rate": 0.3333333333333333
+            "success_rate": 0.3
           }
         ],
         "stages": [
           {
             "execution": "independent",
             "stage_id": "task040_ffd654eaff30",
-            "valid": 9,
+            "valid": 10,
             "invalid": 0,
             "success": 3,
-            "failed": 6,
+            "failed": 7,
             "not_reached": 0,
-            "attempted": 9,
-            "planned_success_rate": 0.3333333333333333,
-            "attempted_success_rate": 0.3333333333333333
+            "attempted": 10,
+            "planned_success_rate": 0.3,
+            "attempted_success_rate": 0.3
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 9,
-        "remaining_units": 1,
+        "recorded_units": 10,
+        "remaining_units": 0,
         "invalid_attempts": 0
       },
-      "native_valid": 0,
-      "native_success": 0,
-      "videos": 9,
+      "videos": 10,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4",
         "env01/videos/env01-ep8180-f2640-f2880-r004-a01.mp4",
+        "env01/videos/env01-ep8180-f2640-f2880-r005-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
         "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
@@ -93,7 +116,7 @@
     },
     {
       "id": "ce825e6e0099",
-      "state": "running",
+      "state": "complete",
       "pid": 3709502,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
@@ -106,9 +129,9 @@
         "units": [
           {
             "execution": "independent",
-            "planned": 8,
+            "planned": 10,
             "invalid": 0,
-            "valid": 8,
+            "valid": 10,
             "success": 0,
             "success_rate": 0
           }
@@ -117,34 +140,34 @@
           {
             "execution": "independent",
             "stage_id": "task040_8f4e844fcf43",
-            "valid": 8,
+            "valid": 10,
             "invalid": 0,
             "success": 0,
-            "failed": 8,
+            "failed": 10,
             "not_reached": 0,
-            "attempted": 8,
+            "attempted": 10,
             "planned_success_rate": 0,
             "attempted_success_rate": 0
           }
         ],
         "transitions": [],
         "planned_units": 10,
-        "recorded_units": 8,
-        "remaining_units": 2,
+        "recorded_units": 10,
+        "remaining_units": 0,
         "invalid_attempts": 0
       },
-      "native_valid": 0,
-      "native_success": 0,
-      "videos": 8,
+      "videos": 10,
       "recorded_video_refs": [
         "env01/videos/env01-ep8180-f780-f1209-r001-a01.mp4",
         "env01/videos/env01-ep8180-f780-f1209-r002-a01.mp4",
         "env01/videos/env01-ep8180-f780-f1209-r003-a01.mp4",
         "env01/videos/env01-ep8180-f780-f1209-r004-a01.mp4",
+        "env01/videos/env01-ep8180-f780-f1209-r005-a01.mp4",
         "env02/videos/env02-ep8180-f780-f1209-r001-a01.mp4",
         "env02/videos/env02-ep8180-f780-f1209-r002-a01.mp4",
         "env02/videos/env02-ep8180-f780-f1209-r003-a01.mp4",
-        "env02/videos/env02-ep8180-f780-f1209-r004-a01.mp4"
+        "env02/videos/env02-ep8180-f780-f1209-r004-a01.mp4",
+        "env02/videos/env02-ep8180-f780-f1209-r005-a01.mp4"
       ]
     },
     {
@@ -235,13 +258,12 @@
         "id": "b1k2026__v0__v00__train008",
         "state": "running",
         "pid": 2887761,
-        "worker_alive": true,
-        "step": 6784,
+        "step": 6926,
         "max_steps": 12000,
+        "worker_alive": true,
         "gpus": [
           0
         ],
-        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
         "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008"
       },
       "batch": {
@@ -299,14 +321,47 @@
         "parent_job_sha256": "b8eaa5375bf31a692afea23c9a3e8bb26490c3f89fcae885e1a0af84929148db",
         "notes": "V0.0 / 抓袋专项：继承原6k完整状态，恒定低学习率续训至12k"
       },
+      "configuration_keys": [
+        "version",
+        "display_version",
+        "method_family",
+        "benchmark",
+        "run_id",
+        "test_id",
+        "experiment_id",
+        "artifact_path",
+        "request",
+        "output",
+        "adapter_root",
+        "python",
+        "upstream",
+        "source_revision",
+        "gpu",
+        "gpus",
+        "data_manifest_sha256",
+        "recipe_sha256",
+        "tasks",
+        "optimizer_steps",
+        "adapter_source_sha256",
+        "batch",
+        "training_verified",
+        "formal_training",
+        "stop_control",
+        "formal_training_number",
+        "training_protocol",
+        "stage_binding",
+        "stage_acceptance",
+        "continuation",
+        "workbench_job_id"
+      ],
       "last_metrics": [
         {
-          "step": 6784,
+          "step": 6926,
           "lr_used": 0.00001,
           "lr": 0.00001,
-          "global_gradient_norm": 0.2463655173778534,
-          "samples_per_second": 24.566764222154152,
-          "step_seconds": 2.6051456928253174
+          "global_gradient_norm": 0.3185895085334778,
+          "step_seconds": 2.479294776916504,
+          "samples_per_second": 25.813792129872
         }
       ],
       "first50_count": 50,
@@ -317,11 +372,15 @@
         {
           "step": 6000,
           "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
+          "sha256": null,
+          "checkpoint_sha256": null,
           "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
         },
         {
           "step": 4000,
           "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a",
+          "sha256": null,
+          "checkpoint_sha256": null,
           "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint"
         }
       ],

@@ -1,17 +1,17 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "node_id": "eval20-switch",
-  "state": "waiting",
-  "summary": "现有开门及关门双环境仍占满8033四会话配额，开机等待至少两个会话余量后再预览提交。",
+  "state": "running",
+  "observed_at": "2026-12-03T02:59:54.252869+08:00",
+  "summary": "原20k开机已按认证双环境共10有效回合启动，当前仍运行，尚无完成回合。",
   "evidence": [
-    "8765 launch/jobs：ce825e6e0099与7e25517e0311均running，各2环境，connection-v1 max_envs_per_service4，现有作业预留4会话",
-    "8765 inference/jobs：172.28.62.17:8033 ready PID2661336 GPU3，原20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-    "remote.checked_at约快一分钟；以本地observed_at与remote.last_seen共同核对新鲜度。services.processes为空不等同空闲，以真实jobs为准。",
-    "本轮无preview/start；资源释放后核对认证task040_b57d225aa65a，沿现有请求先写意图、preview、核预算、start",
-    "8765 02:51：8033 ready/PID2661336，max_envs_per_service=4；开门/关门仍running、各2环境，共预留4会话",
-    "reports/training/night-20261203/patrol-0251.json"
+    "8765 launch/jobs：4f069ed91379 running PID3762784，4090 GPU1，2环境",
+    "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+    "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+    "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[],\"stages\":[],\"transitions\":[],\"planned_units\":10,\"recorded_units\":0,\"remaining_units\":10,\"invalid_attempts\":0}；统计为独立阶段物理判据，非完整任务成功率；未人工视频复核",
+    "reports/training/night-20261203/patrol-0259.json"
   ],
-  "job_ids": [],
-  "retry_at": "2026-12-03T02:55:00+08:00",
-  "observed_at": "2026-12-03T02:51:58+08:00"
+  "job_ids": [
+    "4f069ed91379"
+  ]
 }

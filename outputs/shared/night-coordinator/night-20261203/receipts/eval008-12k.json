@@ -1,0 +1,14 @@
+{
+  "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
+  "node_id": "eval008-12k",
+  "state": "waiting",
+  "observed_at": "2026-12-03T02:59:54.252869+08:00",
+  "retry_at": "2026-12-03T03:05:00+08:00",
+  "summary": "008仍在6926/12000，未完整发布12k权重，抓袋评估等待训练依赖完成且原20k优先。",
+  "evidence": [
+    "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+    "8765 training/detail checkpoint_index optimizer_step6000 complete=true；无12k保存点",
+    "reports/training/night-20261203/patrol-0259.json"
+  ],
+  "job_ids": []
+}

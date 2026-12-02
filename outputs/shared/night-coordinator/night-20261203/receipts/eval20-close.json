@@ -1,26 +1,27 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "node_id": "eval20-close",
-  "state": "running",
-  "summary": "原20k关门评估仍运行，成功3/有效9、无效0，尚余1个有效回合。",
+  "state": "complete",
+  "observed_at": "2026-12-03T02:59:54.252869+08:00",
+  "summary": "原20k关门评估已完成，成功3/有效10、无效0，未人工视频复核。",
   "evidence": [
-    "8765 launch/jobs：PID3709688，running，4090 GPU1，2环境",
+    "8765 launch/jobs：7e25517e0311 complete PID3709688，4090 GPU1，2环境",
     "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
-    "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":9,\"invalid\":0,\"valid\":9,\"success\":3,\"success_rate\":0.3333333333333333}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_ffd654eaff30\",\"valid\":9,\"invalid\":0,\"success\":3,\"failed\":6,\"not_reached\":0,\"attempted\":9,\"planned_success_rate\":0.3333333333333333,\"attempted_success_rate\":0.3333333333333333}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":9,\"remaining_units\":1,\"invalid_attempts\":0}；未人工视频复核",
+    "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+    "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":10,\"invalid\":0,\"valid\":10,\"success\":3,\"success_rate\":0.3}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_ffd654eaff30\",\"valid\":10,\"invalid\":0,\"success\":3,\"failed\":7,\"not_reached\":0,\"attempted\":10,\"planned_success_rate\":0.3,\"attempted_success_rate\":0.3}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":10,\"remaining_units\":0,\"invalid_attempts\":0}；统计为独立阶段物理判据，非完整任务成功率；未人工视频复核",
     "seed42 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
     "seed44 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
     "seed46 success 432步；env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4",
     "seed48 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r004-a01.mp4",
+    "seed50 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r005-a01.mp4",
     "seed43 success 239步；env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
     "seed45 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
     "seed47 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
     "seed49 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4",
     "seed51 success 242步；env02/videos/env02-ep8180-f2640-f2880-r005-a01.mp4",
-    "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-    "reports/training/night-20261203/patrol-0251.json"
+    "reports/training/night-20261203/patrol-0259.json"
   ],
   "job_ids": [
     "7e25517e0311"
-  ],
-  "observed_at": "2026-12-03T02:51:58+08:00"
+  ]
 }

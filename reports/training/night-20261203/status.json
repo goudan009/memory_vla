@@ -1,5 +1,5 @@
 {
-  "coordinator": "bounded_patrol_reconciled",
+  "coordinator": "patrol_returned",
   "nodes": [
     {
       "depends_on": [],
@@ -50,27 +50,29 @@
     {
       "depends_on": [],
       "evidence": [
-        "8765 launch/jobs：PID3709502，running，4090 GPU0，2环境",
+        "8765 launch/jobs：ce825e6e0099 complete PID3709502，4090 GPU0，2环境",
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
-        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":8,\"invalid\":0,\"valid\":8,\"success\":0,\"success_rate\":0}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_8f4e844fcf43\",\"valid\":8,\"invalid\":0,\"success\":0,\"failed\":8,\"not_reached\":0,\"attempted\":8,\"planned_success_rate\":0,\"attempted_success_rate\":0}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":8,\"remaining_units\":2,\"invalid_attempts\":0}；未人工视频复核",
+        "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":10,\"invalid\":0,\"valid\":10,\"success\":0,\"success_rate\":0}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_8f4e844fcf43\",\"valid\":10,\"invalid\":0,\"success\":0,\"failed\":10,\"not_reached\":0,\"attempted\":10,\"planned_success_rate\":0,\"attempted_success_rate\":0}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":10,\"remaining_units\":0,\"invalid_attempts\":0}；统计为独立阶段物理判据，非完整任务成功率；未人工视频复核",
         "seed42 stage_timeout 858步；env01/videos/env01-ep8180-f780-f1209-r001-a01.mp4",
         "seed44 stage_timeout 858步；env01/videos/env01-ep8180-f780-f1209-r002-a01.mp4",
         "seed46 stage_timeout 858步；env01/videos/env01-ep8180-f780-f1209-r003-a01.mp4",
         "seed48 stage_timeout 858步；env01/videos/env01-ep8180-f780-f1209-r004-a01.mp4",
+        "seed50 stage_timeout 858步；env01/videos/env01-ep8180-f780-f1209-r005-a01.mp4",
         "seed43 stage_timeout 858步；env02/videos/env02-ep8180-f780-f1209-r001-a01.mp4",
         "seed45 stage_timeout 858步；env02/videos/env02-ep8180-f780-f1209-r002-a01.mp4",
         "seed47 stage_timeout 858步；env02/videos/env02-ep8180-f780-f1209-r003-a01.mp4",
         "seed49 stage_timeout 858步；env02/videos/env02-ep8180-f780-f1209-r004-a01.mp4",
-        "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-        "reports/training/night-20261203/patrol-0251.json"
+        "seed51 stage_timeout 858步；env02/videos/env02-ep8180-f780-f1209-r005-a01.mp4",
+        "reports/training/night-20261203/patrol-0259.json"
       ],
       "id": "eval20-open",
       "job_ids": [
         "ce825e6e0099"
       ],
       "priority": 1,
-      "state": "running",
-      "summary": "原20k开门评估仍运行，成功0/有效8、无效0，尚余2个有效回合。",
+      "state": "complete",
+      "summary": "原20k开门评估已完成，成功0/有效10、无效0，未人工视频复核。",
       "title": "009原20k · 开门"
     },
     {
@@ -93,11 +95,11 @@
     {
       "depends_on": [],
       "evidence": [
-        "8765 training/detail：running PID2887761 worker_alive=true A100 GPU0 6784/12000",
-        "末条真实指标 {\"step\":6784,\"lr_used\":0.00001,\"lr\":0.00001,\"global_gradient_norm\":0.2463655173778534,\"samples_per_second\":24.566764222154152,\"step_seconds\":2.6051456928253174}；6001至6050恰50条lr_used均0.00001",
+        "8765 training/detail：running PID2887761 worker_alive=true A100 GPU0 6926/12000",
+        "末条真实指标 {\"step\":6926,\"lr_used\":0.00001,\"lr\":0.00001,\"global_gradient_norm\":0.3185895085334778,\"step_seconds\":2.479294776916504,\"samples_per_second\":25.813792129872}；6001至6050恰50条lr_used均0.00001",
         "configuration.batch 1×8×8=64；constant warmup0 optimizer/rng/dataset_cursor retain；checkpoint_policy steps9000/12000",
         "checkpoint_index {\"optimizer_step\":6000,\"complete\":true,\"checkpoint_sha256\":\"7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9\"}；checkpoints仅6k/4k，无9k/12k",
-        "reports/training/night-20261203/patrol-0251.json"
+        "reports/training/night-20261203/patrol-0259.json"
       ],
       "id": "train008-continue",
       "job_ids": [
@@ -105,7 +107,7 @@
       ],
       "priority": 1,
       "state": "running",
-      "summary": "抓袋续训实跑6784/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+      "summary": "抓袋续训实跑6926/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
       "title": "008 · 抓袋续训至12k"
     },
     {
@@ -127,45 +129,47 @@
     {
       "depends_on": [],
       "evidence": [
-        "8765 launch/jobs：PID3709688，running，4090 GPU1，2环境",
+        "8765 launch/jobs：7e25517e0311 complete PID3709688，4090 GPU1，2环境",
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
-        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":9,\"invalid\":0,\"valid\":9,\"success\":3,\"success_rate\":0.3333333333333333}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_ffd654eaff30\",\"valid\":9,\"invalid\":0,\"success\":3,\"failed\":6,\"not_reached\":0,\"attempted\":9,\"planned_success_rate\":0.3333333333333333,\"attempted_success_rate\":0.3333333333333333}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":9,\"remaining_units\":1,\"invalid_attempts\":0}；未人工视频复核",
+        "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":10,\"invalid\":0,\"valid\":10,\"success\":3,\"success_rate\":0.3}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_ffd654eaff30\",\"valid\":10,\"invalid\":0,\"success\":3,\"failed\":7,\"not_reached\":0,\"attempted\":10,\"planned_success_rate\":0.3,\"attempted_success_rate\":0.3}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":10,\"remaining_units\":0,\"invalid_attempts\":0}；统计为独立阶段物理判据，非完整任务成功率；未人工视频复核",
         "seed42 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
         "seed44 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
         "seed46 success 432步；env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4",
         "seed48 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r004-a01.mp4",
+        "seed50 stage_timeout 480步；env01/videos/env01-ep8180-f2640-f2880-r005-a01.mp4",
         "seed43 success 239步；env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
         "seed45 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
         "seed47 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
         "seed49 stage_timeout 480步；env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4",
         "seed51 success 242步；env02/videos/env02-ep8180-f2640-f2880-r005-a01.mp4",
-        "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-        "reports/training/night-20261203/patrol-0251.json"
+        "reports/training/night-20261203/patrol-0259.json"
       ],
       "id": "eval20-close",
       "job_ids": [
         "7e25517e0311"
       ],
       "priority": 2,
-      "state": "running",
-      "summary": "原20k关门评估仍运行，成功3/有效9、无效0，尚余1个有效回合。",
+      "state": "complete",
+      "summary": "原20k关门评估已完成，成功3/有效10、无效0，未人工视频复核。",
       "title": "009原20k · 关门"
     },
     {
       "depends_on": [],
       "evidence": [
-        "8765 launch/jobs：ce825e6e0099与7e25517e0311均running，各2环境，connection-v1 max_envs_per_service4，现有作业预留4会话",
-        "8765 inference/jobs：172.28.62.17:8033 ready PID2661336 GPU3，原20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-        "remote.checked_at约快一分钟；以本地observed_at与remote.last_seen共同核对新鲜度。services.processes为空不等同空闲，以真实jobs为准。",
-        "本轮无preview/start；资源释放后核对认证task040_b57d225aa65a，沿现有请求先写意图、preview、核预算、start",
-        "8765 02:51：8033 ready/PID2661336，max_envs_per_service=4；开门/关门仍running、各2环境，共预留4会话",
-        "reports/training/night-20261203/patrol-0251.json"
+        "8765 launch/jobs：4f069ed91379 running PID3762784，4090 GPU1，2环境",
+        "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+        "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[],\"stages\":[],\"transitions\":[],\"planned_units\":10,\"recorded_units\":0,\"remaining_units\":10,\"invalid_attempts\":0}；统计为独立阶段物理判据，非完整任务成功率；未人工视频复核",
+        "reports/training/night-20261203/patrol-0259.json"
       ],
       "id": "eval20-switch",
-      "job_ids": [],
+      "job_ids": [
+        "4f069ed91379"
+      ],
       "priority": 2,
-      "state": "waiting",
-      "summary": "现有开门及关门双环境仍占满8033四会话配额，开机等待至少两个会话余量后再预览提交。",
+      "state": "running",
+      "summary": "原20k开机已按认证双环境共10有效回合启动，当前仍运行，尚无完成回合。",
       "title": "009原20k · 开机"
     },
     {
@@ -198,16 +202,20 @@
       "depends_on": [
         "train008-continue"
       ],
-      "evidence": [],
+      "evidence": [
+        "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+        "8765 training/detail checkpoint_index optimizer_step6000 complete=true；无12k保存点",
+        "reports/training/night-20261203/patrol-0259.json"
+      ],
       "id": "eval008-12k",
       "job_ids": [],
       "priority": 4,
       "state": "waiting_dependency",
-      "summary": "",
+      "summary": "008仍在6926/12000，未完整发布12k权重，抓袋评估等待训练依赖完成且原20k优先。",
       "title": "008新12k · 抓袋"
     }
   ],
-  "observed_at": "2026-12-02T18:54:21.888325+00:00",
+  "observed_at": "2026-12-02T19:01:48.531433+00:00",
   "plan_id": "night-20261203",
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "schema": 1,
