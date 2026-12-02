@@ -62,7 +62,64 @@ class B1K2026AutoAdapter:
         return rows(self.training.snapshot())
 
     def catalog(self):
-        return self.inference.options()
+        catalog = dict(self.inference.options())
+        checkpoints = list(catalog.get("checkpoints") or [])
+        seen = set()
+        for value in checkpoints:
+            if not isinstance(value, dict):
+                continue
+            seen.add((value.get("job_id") or value.get("run"), value.get("optimizer_step") or value.get("step"), value.get("checkpoint_sha256")))
+
+        def add_checkpoint(raw, fallback_job_id=None):
+            if not isinstance(raw, dict):
+                return
+            item = dict(raw)
+            if item.get("checkpoint_sha256") is None and item.get("sha"):
+                item["checkpoint_sha256"] = item["sha"]
+            if item.get("published") is None and item.get("complete") is True:
+                item["published"] = True
+            if item.get("published") is not True:
+                return
+            item.setdefault("job_id", item.get("run") or item.get("training_run") or fallback_job_id)
+            if item.get("optimizer_step") is None:
+                item["optimizer_step"] = item.get("step")
+            key = (item.get("job_id"), item.get("optimizer_step"), item.get("checkpoint_sha256"))
+            if key not in seen:
+                checkpoints.append(item)
+                seen.add(key)
+
+        # The model runs on A100, while the evaluator orchestrates from the
+        # 4090 workbench.  Do not rely on the inference catalog alone: a newly
+        # published remote-training checkpoint may not be visible there yet.
+        # Merge the authoritative training snapshot before checkpoint matching.
+        snapshot = self.training.snapshot()
+        if isinstance(snapshot, dict):
+            for value in snapshot.get("checkpoints") or []:
+                add_checkpoint(value)
+        for job in rows(snapshot):
+            if not isinstance(job, dict):
+                continue
+            job_id = job.get("id") or job.get("run")
+            for field in ("checkpoints", "published_checkpoints"):
+                for value in job.get(field) or []:
+                    add_checkpoint(value, job_id)
+            detail_fn = getattr(self.training, "detail", None)
+            if detail_fn is not None and job_id:
+                detail = None
+                request = dict(device=getattr(self.training, "device_id", "a100"), run=job_id, arm=job.get("arm", "baseline"))
+                for args in ((request,),):
+                    try:
+                        detail = detail_fn(*args)
+                        break
+                    except TypeError:
+                        continue
+                if isinstance(detail, dict):
+                    for value in detail.get("checkpoints") or []:
+                        published = dict(value)
+                        published["published"] = True
+                        add_checkpoint(published, job_id)
+        catalog["checkpoints"] = checkpoints
+        return catalog
 
     def evaluations(self):
         return rows(self.evaluation.snapshot())
