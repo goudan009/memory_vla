@@ -1,5 +1,11 @@
 # Progress
 
+### v058 06:53(+08:00)生产巡检
+
+06:53(+08:00)有限巡检：008详情及末条指标11091/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条均1e-5；9k完整断点已发布（SHA256 b6c0cd699329686cd72b9c84f26830515264cc010023e73e453c941580a8ab72），12k未发布。原20k四阶段均complete：开门0/10、抓袋0/10、关门3/10、开机0/10，均无效0且未人工视频复核；8033已stopped，8034旧30k服务保留。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked保持。eval008-12k等待完整12k，retry_at=2026-12-03T06:58:32+08:00。本轮GPU提交/工程修复/服务停止均0；证据：reports/training/night-20261203/patrol-0653.json。
+
+本地唯一执行者Codex /root，4090控制端，main a94e407；类别科研，主题rg-v00-stage、方案rg-v00-stage-bag，图谱revision54及train008绑定已核对。真实job b1k2026__v0__v00__train008 / A100 GPU0 / 原train008输出；全部running节点经8765对账，无运行评估。冻结源码ace36d935b376fbf25cd56371e23877b95407c40；配置以8765 detail configuration.request和continuation为准；当前指标samples709824，除以step11091为Batch64。设备快照由既有archive生成（2026-12-02T22:49:41.366135+00:00）。保留其他会话未提交代码，退出后由既有timer继续。
+
 ### v058 06:50(+08:00)生产巡检
 
 06:50(+08:00)有限巡检：008详情及末条指标11026/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条均1e-5；9k完整断点已发布（SHA256 b6c0cd699329686cd72b9c84f26830515264cc010023e73e453c941580a8ab72），12k未发布。原20k四阶段均complete：开门0/10、抓袋0/10、关门3/10、开机0/10，均无效0且未人工视频复核；8033已stopped，8034旧30k服务保留。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked保持。eval008-12k等待完整12k，retry_at=2026-12-03T06:55:00+08:00。本轮GPU提交/工程修复/服务停止均0；证据：reports/training/night-20261203/patrol-0650.json。

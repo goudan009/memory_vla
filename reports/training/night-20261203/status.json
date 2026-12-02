@@ -1,5 +1,5 @@
 {
-  "coordinator": "patrol_returned",
+  "coordinator": "bounded_patrol_reconciled",
   "nodes": [
     {
       "depends_on": [],
@@ -96,9 +96,9 @@
       "depends_on": [],
       "evidence": [
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-        "8765 detail及末条指标step11026；PID2887761 worker_alive=true；lr_used=0.00001；Batch1×8×8=64；6001–6050共50条均1e-5",
+        "8765 detail及末条指标step11091；PID2887761 worker_alive=true；lr_used=0.00001；Batch1×8×8=64；6001–6050共50条均1e-5",
         "checkpoint_index optimizer_step9000 complete=true SHA256 b6c0cd699329686cd72b9c84f26830515264cc010023e73e453c941580a8ab72",
-        "reports/training/night-20261203/patrol-0650.json"
+        "reports/training/night-20261203/patrol-0653.json"
       ],
       "id": "train008-continue",
       "job_ids": [
@@ -106,7 +106,7 @@
       ],
       "priority": 1,
       "state": "running",
-      "summary": "抓袋续训11026/12000，PID2887761存活，实际学习率1e-5且Batch64，9k完整断点已发布、12k未发布。",
+      "summary": "抓袋续训11091/12000，PID2887761存活，实际学习率1e-5且Batch64，9k完整断点已发布、12k未发布。",
       "title": "008 · 抓袋续训至12k"
     },
     {
@@ -213,9 +213,9 @@
         "train008-continue"
       ],
       "evidence": [
-        "reports/training/night-20261203/patrol-0650.json",
+        "reports/training/night-20261203/patrol-0653.json",
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
-        "8765 detail checkpoints仅含9000/6000/4000，当前step11026"
+        "8765 detail checkpoints仅含9000/6000/4000，当前step11091"
       ],
       "id": "eval008-12k",
       "job_ids": [],
@@ -225,7 +225,7 @@
       "title": "008新12k · 抓袋"
     }
   ],
-  "observed_at": "2026-12-02T22:50:56.431193+00:00",
+  "observed_at": "2026-12-02T22:54:35.153783+00:00",
   "plan_id": "night-20261203",
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "schema": 1,
