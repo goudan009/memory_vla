@@ -159,7 +159,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
   }
   function resetTrainingScope(){
     trainingStages?.dispose();
-    scopeGeneration++;
+    scopeGeneration++;detailReadGeneration++;lastDetailPoll=null;trainingDetailReads.clear();
     invalidateValidation();
     applyFormValues(formDefaults);restoreDraft=true;
     deleteTarget=null;checkpointDeleteTarget=null;checkpointUndo=null;
@@ -248,26 +248,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     if (tab === 'logs') renderRunLog();
   }
   const trainingDetailReads=new Map();
-  async function readTrainingDetail(url){
+  async function readTrainingDetail(url,{force=false}={}){
     const previous=trainingDetailReads.get(url);
-    if(previous&&(previous.pending||Date.now()-previous.at<9000))return previous.promise;
+    if(previous&&!force&&(previous.pending||Date.now()-previous.at<9000))return previous.promise;
     for(const [key,value] of trainingDetailReads)if(!value.pending&&Date.now()-value.at>=9000)trainingDetailReads.delete(key);
-    const promise=(async()=>{const response=await fetch(url,{cache:'no-store'}),data=await response.json();
+    const promise=(async()=>{const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(60000)}),data=await response.json();
       if(!response.ok||data.error)throw Error(data.error||'训练详情不可查');return data;})();
     const entry={at:Date.now(),promise,pending:true};
     trainingDetailReads.set(url,entry);
     try{const data=await promise;entry.pending=false;entry.at=Date.now();return data;}
     catch(error){if(trainingDetailReads.get(url)===entry)trainingDetailReads.delete(url);throw error;}
   }
-  async function api(path, payload) {
+  async function api(path, payload, {forceDetail=false}={}) {
     const device=trainingDevice;
     const generation=scopeGeneration;
     const scope=dashboardBenchmark, benchmark=is2026()?'b1k2026':null;
     const url=adapter().api(path,device);
     let result;
-    if(payload===undefined&&path.startsWith('detail?'))result=await readTrainingDetail(url);
+    if(payload===undefined&&path.startsWith('detail?'))result=await readTrainingDetail(url,{force:forceDetail});
     else{
-    if(payload!==undefined)trainingDetailReads.clear();
+    if(payload!==undefined){trainingDetailReads.clear();lastDetailPoll=null;detailReadGeneration++;}
     const response = await fetch(url, payload === undefined ? {cache:'no-store'} :
       {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(isLibero()?payload:{...payload,device,...(benchmark?{benchmark}:{})})});
     result = await response.json();
@@ -1522,6 +1522,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
         body:JSON.stringify({action:'restore',host:target.device === 'a100' ? 'A100' : 'A6000',path:target.checkpoint,token:target.token})});
       const result = await response.json();
       if (!response.ok) throw Error(result.error || '恢复失败');
+      trainingDetailReads.clear();lastDetailPoll=null;detailReadGeneration++;
       checkpointUndo = null;
       el('train-checkpoint-undo').hidden = true;
       el('train-checkpoint-delete-message').textContent = '已恢复 checkpoint：' + target.checkpoint;
@@ -1730,18 +1731,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-log-feedback').textContent = '';
     renderRunLog(true);
   }
-  let lastDetailPoll=null;
+  let lastDetailPoll=null, detailReadGeneration=0;
   async function loadDetail({automatic=false}={}) {
     if (!chosen) return;
     const requested = chosen;
-    const key=JSON.stringify([dashboardBenchmark,trainingDevice,requested.run,requested.arm,currentJob()]);
-    // Completed histories need not transfer the entire metrics/log payload every 10s.
-    // Explicit refresh and every mutation still take the normal fresh-detail path.
-    if(automatic&&!liveStates.has(currentJob()?.status)&&lastDetailPoll?.key===key&&Date.now()-lastDetailPoll.at<60000&&el('train-detail-loading').hidden&&!el('train-header-actions').hidden)return;
-    const result = await api('detail?run=' + encodeURIComponent(requested.run) + '&arm=' + encodeURIComponent(requested.arm));
-    if (chosen !== requested) return;
-    detail = adapter().detail(result);
-    {const i=jobs.findIndex(j=>j.run===requested.run&&j.arm===requested.arm);if(i>=0)jobs[i]=adapter().job(result.job,result);}
+    const snapshot=currentJob(),key=JSON.stringify([dashboardBenchmark,trainingDevice,requested.run,requested.arm,snapshot]);
+    const index=()=>jobs.findIndex(j=>j.run===requested.run&&j.arm===requested.arm);
+    // Restore detail-only capabilities when a lightweight list snapshot replaces
+    // the selected row. Never reuse them for a changed or active job.
+    if(automatic&&snapshot&&['complete','completed','failed','paused','cancelled','stopped','interrupted'].includes(snapshot.status)&&lastDetailPoll?.key===key&&Date.now()-lastDetailPoll.at<60000&&detail&&el('train-detail-loading').hidden&&!el('train-header-actions').hidden){
+      const i=index();if(i>=0)jobs[i]=lastDetailPoll.job;return;
+    }
+    const generation=++detailReadGeneration;
+    let result;
+    try{result=await api('detail?run='+encodeURIComponent(requested.run)+'&arm='+encodeURIComponent(requested.arm),undefined,{forceDetail:!automatic});}
+    catch(error){
+      if(chosen===requested&&generation===detailReadGeneration){lastDetailPoll=null;el('train-header-actions').hidden=true;el('train-use-checkpoint').disabled=true;el('train-checkpoint-table').querySelectorAll('[data-ck-eval]').forEach(b=>b.disabled=true);}
+      throw error;
+    }
+    if(chosen!==requested||generation!==detailReadGeneration)return;
+    detail=adapter().detail(result);
+    const i=index();if(i>=0)jobs[i]=adapter().job(result.job,result);
     drawDiagnosticCurve();
     const job = currentJob();
     const notes = detail.notes || job?.notes || '';
@@ -1856,7 +1866,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     el('train-monitor-body').hidden = false;
     el('train-header-actions').hidden = false;
     if (!el('train-pane-logs').hidden) renderRunLog();
-    lastDetailPoll={key,at:Date.now()};
+    lastDetailPoll={key,job:currentJob(),at:Date.now()};
   }
   function updateCheckpointPath() {
     el('train-checkpoint-path').textContent = el('train-saved-checkpoint').value;
@@ -1898,8 +1908,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       option.textContent=option.dataset.baseLabel+checkpointNotes.brief(trainingDevice,option.value);
     }
   });
+  let refreshIsAutomatic=false,explicitRefreshPending=null;
   function refresh({automatic=false}={}){
-    if(refreshPromise)return refreshPromise;
+    if(refreshPromise){
+      if(automatic||!refreshIsAutomatic)return refreshPromise;
+      if(!explicitRefreshPending)explicitRefreshPending=refreshPromise.then(()=>refresh({automatic:false})).finally(()=>{explicitRefreshPending=null;});
+      return explicitRefreshPending;
+    }
+    refreshIsAutomatic=automatic;
     refreshPromise=refreshImpl(automatic).finally(()=>{refreshPromise=null;});
     return refreshPromise;
   }
@@ -1909,7 +1925,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       const devices=[...jobDevices],scope=dashboardBenchmark;
       const source=adapter();
       const settled=await Promise.allSettled(devices.map(async device=>{
-        const response=await fetch(source.api('jobs',device),{cache:'no-store'}),data=await response.json();
+        const response=await fetch(source.api('jobs',device),{cache:'no-store',signal:AbortSignal.timeout(30000)}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'记录不可查');
         const rows=source.jobs(data.jobs),summaries=await Promise.allSettled(rows.map(async raw=>{
           // Native job snapshots already include step, state, GPU and parameter summary.
