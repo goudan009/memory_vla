@@ -521,3 +521,15 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 补充巡检：对活动 `b1k2026__v0__v00__train009__append001` 执行只读 migration preview，工作台返回“追加训练或其评估仍在使用，暂缓迁移”；因此该记录不在本轮迁移范围，训练与评估继续保持原冻结路径。
 
+## Plan v058 — 2026-12-03夜间自动科研闭环首次接管
+
+本地Codex /root，main d6e3ce4，4090控制端，约02:10北京时间。科研主题沿用阶段拆解训练及009增加训练步数方案；工程为同步/归档/持久值守接入。完整启动回执、锁定SHA与阻塞见`workflow/night-20261203/startup_receipt.md`，唯一计划v058不改写。
+
+eval20-open：ce825e6e0099（原20k/eval004、4090 GPU0双环境）运行中；eval20-close：7e25517e0311（eval005、GPU1双环境）运行中，各10有效预算。eval20-grasp复用b0ded3c75cd8：0/10有效、无效0、10录像；eval20-switch待资源就绪自动提交。原20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8。
+
+train008-continue已通过已有additional preview/start，真实run/job b1k2026__v0__v00__train008，PID2887761；6k→12k、Batch64、constant1e-5/warmup0、9k/12k保存，保留完整状态；首50个真实lr_used待核验。train009-correct：错误append001安全暂停33766并释放GPU，但从原20k正确回退被既有continuation冲突拒绝，局部blocked。train006-continue：既有Batch32与v058不符，实际lr_used1e-5，已设置累计12k完整保存暂停，不能当作合规Batch64续训或解锁其评估。007已complete12k，不追加。
+
+eval-old30复用已完成f16ea76cebe4的10回合/10录像，不重跑。ada-check：现有推理入口未开放且阶段preview缺失部署registry，未启动GPU，局部blocked；NVMe2跨盘兼容未验收，未采用软链接发布或删除权重。
+
+sync-accept：archive15项、coordinator7项CPU回归通过；CLI隔离无GPU回执成功。Git-sync的2失败1错误均因Git2.34不支持规定merge-tree预检，保留局部阻塞。Git同步/归档timer已启用；新每3分钟night-coordinator unit已配置，900秒有限巡检、patrol.lock排他，接管旧v047 timer（旧服务已退出、现有GPU作业保留）。最终实际激活与首轮运行由night专用state/status续记。08:00后不派发，08:45云端汇总；本次接管不是整夜完成。
+

@@ -1,0 +1,244 @@
+{
+  "schema": "night-local-execution-v1",
+  "plan": "v058",
+  "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
+  "classification": {
+    "science": "阶段拆解训练/原20k四阶段及低LR续训",
+    "engineering": "同步、真实设备归档、持久值守"
+  },
+  "observed_at": "2026-12-03T02:08:32.478030+08:00",
+  "evaluations": [
+    {
+      "id": "7e25517e0311",
+      "state": "running",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_protocol": "diagnostic-stage-v1",
+      "environment_count": 2,
+      "research_denominator_eligible": true,
+      "engineering_smoke": false,
+      "stage_counts": {
+        "planned_units": 10,
+        "recorded_units": 0,
+        "remaining_units": 10,
+        "invalid_attempts": 0,
+        "units": [],
+        "stages": []
+      },
+      "native_valid": 0,
+      "native_success": 0,
+      "videos": 0
+    },
+    {
+      "id": "ce825e6e0099",
+      "state": "running",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_protocol": "diagnostic-stage-v1",
+      "environment_count": 2,
+      "research_denominator_eligible": true,
+      "engineering_smoke": false,
+      "stage_counts": {
+        "planned_units": 10,
+        "recorded_units": 0,
+        "remaining_units": 10,
+        "invalid_attempts": 0,
+        "units": [],
+        "stages": []
+      },
+      "native_valid": 0,
+      "native_success": 0,
+      "videos": 0
+    },
+    {
+      "id": "b0ded3c75cd8",
+      "state": "complete",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_protocol": "diagnostic-stage-v1",
+      "environment_count": 2,
+      "research_denominator_eligible": true,
+      "engineering_smoke": false,
+      "stage_counts": {
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0,
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 10,
+            "invalid": 0,
+            "valid": 10,
+            "success": 0,
+            "success_rate": 0
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_1967bff4ce71",
+            "valid": 10,
+            "invalid": 0,
+            "success": 0,
+            "failed": 10,
+            "not_reached": 0,
+            "attempted": 10,
+            "planned_success_rate": 0,
+            "attempted_success_rate": 0
+          }
+        ]
+      },
+      "native_valid": 0,
+      "native_success": 0,
+      "videos": 10
+    },
+    {
+      "id": "f16ea76cebe4",
+      "state": "complete",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+      "stage_protocol": null,
+      "environment_count": 2,
+      "research_denominator_eligible": null,
+      "engineering_smoke": null,
+      "stage_counts": {
+        "planned_units": null,
+        "recorded_units": null,
+        "remaining_units": null,
+        "invalid_attempts": null,
+        "units": null,
+        "stages": null
+      },
+      "native_valid": 10,
+      "native_success": 0,
+      "videos": 10
+    }
+  ],
+  "training": [
+    {
+      "run": "008",
+      "job": {
+        "id": "b1k2026__v0__v00__train008",
+        "state": "running",
+        "step": 6011,
+        "worker_alive": true,
+        "stop_after_step": null,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+        "gpus": [
+          0
+        ]
+      },
+      "batch": {
+        "world_size": 1,
+        "microbatch": 8,
+        "accumulation": 8,
+        "effective": 64
+      },
+      "phase": {
+        "parent_step": 6000,
+        "parent_checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
+        "learning_rate": 0.00001,
+        "scheduler": "constant",
+        "warmup_ratio": 0,
+        "checkpoint_policy": {
+          "mode": "steps",
+          "steps": [
+            9000,
+            12000
+          ]
+        }
+      },
+      "new_metric_count": 11,
+      "first50_lr_used": [
+        0.00001
+      ],
+      "last_metrics": [
+        {
+          "step": 6010,
+          "lr_used": 0.00001,
+          "lr": 0.00001,
+          "global_gradient_norm": 0.337327241897583,
+          "loss": 0.018
+        },
+        {
+          "step": 6011,
+          "lr_used": 0.00001,
+          "lr": 0.00001,
+          "global_gradient_norm": 0.2908190190792084,
+          "loss": null
+        }
+      ]
+    },
+    {
+      "run": "006",
+      "job": {
+        "id": "b1k2026__v0__v00__train006",
+        "state": "running",
+        "step": 11999,
+        "worker_alive": true,
+        "stop_after_step": 12000,
+        "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
+        "gpus": [
+          2
+        ]
+      },
+      "batch": {
+        "world_size": 1,
+        "microbatch": 4,
+        "accumulation": 8,
+        "effective": 32
+      },
+      "phase": {
+        "parent_step": 6000,
+        "parent_checkpoint_sha256": "5ca64f6b52a5a7a47d53ca19419beb893a9f470280c78e5f45a3a67d2aa6f4e6",
+        "learning_rate": 0.00001,
+        "scheduler": "constant",
+        "warmup_ratio": 0,
+        "checkpoint_policy": {
+          "mode": "steps",
+          "steps": [
+            10000,
+            15000,
+            20000
+          ]
+        }
+      },
+      "new_metric_count": 5999,
+      "first50_lr_used": [
+        0.00001
+      ],
+      "last_metrics": [
+        {
+          "step": 11998,
+          "lr_used": 0.00001,
+          "lr": 0.00001,
+          "global_gradient_norm": 0.3631254732608795,
+          "loss": null
+        },
+        {
+          "step": 11999,
+          "lr_used": 0.00001,
+          "lr": 0.00001,
+          "global_gradient_norm": 0.5701608657836914,
+          "loss": null
+        }
+      ]
+    }
+  ],
+  "coordinator": {
+    "acceptance": "no-GPU CLI returned; receipt complete",
+    "unit": "memory-vla-night-20261203.timer",
+    "interval": "3min",
+    "timeout_seconds": 900,
+    "single_executor_lock": "outputs/shared/night-coordinator/night-20261203/patrol.lock",
+    "status": "configured; root handing over after Git receipt"
+  },
+  "blockers": [
+    "009 existing continuation prevents safe original20k rollback",
+    "006 existing continuation effectiveBatch32 differs from approved64",
+    "git2.34 merge-tree --write-tree unavailable; unrelated development dirty defers automatic publication",
+    "Ada deployed stage registry missing; independent inference unsupported",
+    "NVMe2 cross-disk compatibility unverified; not used"
+  ]
+}

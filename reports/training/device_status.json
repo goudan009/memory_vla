@@ -1,0 +1,135 @@
+{
+  "active_jobs": [
+    {
+      "device": "a100",
+      "gpus": [
+        0
+      ],
+      "id": "b1k2026__v0__v00__train008",
+      "kind": "training",
+      "label": "Train008",
+      "max_steps": 12000,
+      "pid": 2887761,
+      "state": "running",
+      "step": 6053
+    },
+    {
+      "device": "local",
+      "environment_count": 2,
+      "evaluation_mode": "stage",
+      "gpus": [
+        1
+      ],
+      "id": "7e25517e0311",
+      "kind": "evaluation",
+      "label": "Train009 / 20000步",
+      "pid": 3709688,
+      "state": "running"
+    },
+    {
+      "device": "local",
+      "environment_count": 2,
+      "evaluation_mode": "stage",
+      "gpus": [
+        0
+      ],
+      "id": "ce825e6e0099",
+      "kind": "evaluation",
+      "label": "Train009 / 20000步",
+      "pid": 3709502,
+      "state": "running"
+    },
+    {
+      "device": "a100",
+      "gpus": [
+        3
+      ],
+      "id": null,
+      "kind": "inference",
+      "label": "Train009 / 20000步",
+      "pid": 2661336,
+      "state": "ready"
+    },
+    {
+      "device": "a100",
+      "gpus": [
+        3
+      ],
+      "id": null,
+      "kind": "inference",
+      "label": "Train009 / 30000步",
+      "pid": 2620795,
+      "state": "ready"
+    }
+  ],
+  "devices": [
+    {
+      "device": "a100",
+      "gpus": [
+        {
+          "free_mib": 45621,
+          "index": 0,
+          "total_mib": 81920,
+          "used_mib": 36299
+        },
+        {
+          "free_mib": 81888,
+          "index": 1,
+          "total_mib": 81920,
+          "used_mib": 32
+        },
+        {
+          "free_mib": 81888,
+          "index": 2,
+          "total_mib": 81920,
+          "used_mib": 32
+        },
+        {
+          "free_mib": 68401,
+          "index": 3,
+          "total_mib": 81920,
+          "used_mib": 13519
+        }
+      ],
+      "name": "A100",
+      "status": "observed"
+    },
+    {
+      "device": "local",
+      "gpus": [
+        {
+          "free_mib": 30101,
+          "index": 0,
+          "total_mib": 49140,
+          "used_mib": 19039
+        },
+        {
+          "free_mib": 26213,
+          "index": 1,
+          "total_mib": 49140,
+          "used_mib": 22927
+        }
+      ],
+      "name": "4090",
+      "status": "observed"
+    },
+    {
+      "device": "a6000",
+      "gpus": [
+        {
+          "free_mib": 43344,
+          "index": 0,
+          "total_mib": 49140,
+          "used_mib": 5796
+        }
+      ],
+      "name": "A6000 Ada",
+      "status": "observed"
+    }
+  ],
+  "observed_at": "2026-12-02T18:10:52.320950+00:00",
+  "schema": "workbench-device-status-v1",
+  "source": "workbench API; periodic snapshot, not a reservation",
+  "status": "ok",
+  "unavailable_sources": []
+}

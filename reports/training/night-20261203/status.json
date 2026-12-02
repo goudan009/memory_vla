@@ -1,0 +1,186 @@
+{
+  "coordinator": "handoff_ready_cpu_acceptance_passed",
+  "nodes": [
+    {
+      "depends_on": [],
+      "evidence": [
+        "Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+        "checkpoint SHA7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+        "state complete native_metrics10 videos10"
+      ],
+      "id": "eval-old30",
+      "job_ids": [
+        "f16ea76cebe4"
+      ],
+      "priority": 0,
+      "state": "complete",
+      "summary": "旧30k评估已完成10个原生回合，保留结果与录像，不重复派发。",
+      "title": "旧30k · 已启动评估交接"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "main已同步d6e3ce4；required_source_revision是ancestor",
+        "archive测试15通过；coordinator测试7通过；git-sync 7项中2失败1错误，均merge_preflight_unavailable",
+        "outputs/shared/night-coordinator/night-20261203-acceptance/invocation.json",
+        "outputs/shared/night-coordinator/night-20261203/handoff.md"
+      ],
+      "id": "sync-accept",
+      "job_ids": [],
+      "priority": 0,
+      "state": "blocked",
+      "summary": "值守CLI无GPU回执通过，归档/同步定时器已启用；Git2.34不支持规定合并预检，CPU回归部分失败。",
+      "title": "同步与值守接入"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
+        "stage_summary recorded_units10 remaining0 invalid0；10个录像；SHA与锁定原20k一致"
+      ],
+      "id": "eval20-grasp",
+      "job_ids": [
+        "b0ded3c75cd8"
+      ],
+      "priority": 1,
+      "state": "complete",
+      "summary": "复用原20k同协议抓袋评估：成功0/有效10，无效0。",
+      "title": "009原20k · 抓袋"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+        "original20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "4090 GPU0；2环境×5；certified8180；seed42-51；原任务语言"
+      ],
+      "id": "eval20-open",
+      "job_ids": [
+        "ce825e6e0099"
+      ],
+      "priority": 1,
+      "state": "running",
+      "summary": "原20k开门双环境评估已提交，等待实际10有效回合。",
+      "title": "009原20k · 开门"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "实际micro4×accum8=32；lr_used1e-5；原目标20000；checkpoint_steps10000/15000/20000",
+        "8765 stop_after_step=12000已核对；最后实测11914 running",
+        "后续巡检仍须监测12k保存/终态，不自行撤销人工暂停"
+      ],
+      "id": "train006-continue",
+      "job_ids": [
+        "b1k2026__v0__v00__train006"
+      ],
+      "priority": 1,
+      "state": "blocked",
+      "summary": "既有续训Batch32不符合v058 Batch64，保留至已设置的12k完整暂停边界；不得计为合规续训或解锁其评估。",
+      "title": "006 · 开门续训至12k"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "POST /api/training/resume preview后start成功；PID2887761；starting worker_alive=true",
+        "outputs/shared/night-coordinator/night-20261203/train008-resume.json",
+        "parent SHA7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9；Adam/RNG/cursor retain；9k/12k保存"
+      ],
+      "id": "train008-continue",
+      "job_ids": [
+        "b1k2026__v0__v00__train008"
+      ],
+      "priority": 1,
+      "state": "running",
+      "summary": "原6k完整断点低LR续训已提交，Batch64恒定1e-5至12k；等待首50个真实lr_used验收。",
+      "title": "008 · 抓袋续训至12k"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "8765 detail：paused step33766 worker_alive=false",
+        "8765 /api/training/resume preview HTTP400: a continuation already exists; inspect/resume that phase first",
+        "禁止覆盖旧25k/30k/33766，禁止手改index绕过"
+      ],
+      "id": "train009-correct",
+      "job_ids": [
+        "b1k2026__v0__v00__train009__append001"
+      ],
+      "priority": 1,
+      "state": "blocked",
+      "summary": "错误append001已完整暂停33766；正确原20k回退preview被既有continuation冲突拒绝，保留证据等待安全修复。",
+      "title": "009 · 纠正错误续训至30k"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
+        "4090 GPU1；2环境×5；certified8180；seed42-51；原任务语言"
+      ],
+      "id": "eval20-close",
+      "job_ids": [
+        "7e25517e0311"
+      ],
+      "priority": 2,
+      "state": "running",
+      "summary": "原20k关门双环境评估已提交，等待实际10有效回合。",
+      "title": "009原20k · 关门"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "outputs/shared/night-coordinator/night-20261203/handoff.md",
+        "certified stage task040_b57d225aa65a"
+      ],
+      "id": "eval20-switch",
+      "job_ids": [],
+      "priority": 2,
+      "state": "waiting",
+      "summary": "等待4090空闲及8033共享服务至少2会话余量，随后通过现有preview/start启动开机10有效回合。",
+      "title": "009原20k · 开机"
+    },
+    {
+      "depends_on": [],
+      "evidence": [
+        "GET /api/inference/options device=a6000 HTTP400 N1.7独立推理当前使用已验证的本机4090环境",
+        "POST /api/launch/preview device=a6000 HTTP400 FileNotFoundError deployments/web_live/outputs/b1k2026_stage_registry/task040.json",
+        "不影响4090评估；NVMe2跨盘兼容尚未验收，未用于权重发布"
+      ],
+      "id": "ada-check",
+      "job_ids": [],
+      "priority": 3,
+      "state": "blocked",
+      "summary": "现有Ada独立推理未开放；阶段preview缺少部署registry，未提交GPU作业，不安装环境。",
+      "title": "6000 Ada · N1.7兼容性检查"
+    },
+    {
+      "depends_on": [
+        "train006-continue"
+      ],
+      "evidence": [],
+      "id": "eval006-12k",
+      "job_ids": [],
+      "priority": 4,
+      "state": "waiting_dependency",
+      "summary": "",
+      "title": "006新12k · 开门"
+    },
+    {
+      "depends_on": [
+        "train008-continue"
+      ],
+      "evidence": [],
+      "id": "eval008-12k",
+      "job_ids": [],
+      "priority": 4,
+      "state": "waiting_dependency",
+      "summary": "",
+      "title": "008新12k · 抓袋"
+    }
+  ],
+  "observed_at": "2026-12-02T18:10:05.307026+00:00",
+  "plan_id": "night-20261203",
+  "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
+  "schema": 1,
+  "valid_until": "2026-12-03T08:00:00+08:00"
+}
