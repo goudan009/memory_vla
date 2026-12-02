@@ -1,0 +1,1595 @@
+{
+  "observed_at": "2026-12-03T03:37:16.570096+08:00",
+  "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
+  "source_revision": "54d34f7",
+  "api_paths": [
+    "/api/services",
+    "/api/training/jobs?device=a100&benchmark=b1k2026",
+    "/api/launch/jobs?benchmark=b1k2026",
+    "/api/inference/jobs?device=a100&benchmark=b1k2026",
+    "/api/training/detail?device=a100&benchmark=b1k2026&run=b1k2026__v0__v00__train008&arm=baseline"
+  ],
+  "services": {
+    "local": {
+      "hostname": "server-4090",
+      "checked_at": "03:37:11",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA GeForce RTX 4090",
+          "total_mb": 49140,
+          "used_mb": 1107,
+          "utilization": 0
+        },
+        {
+          "index": 1,
+          "name": "NVIDIA GeForce RTX 4090",
+          "total_mb": 49140,
+          "used_mb": 33898,
+          "utilization": 61
+        }
+      ]
+    },
+    "remote": {
+      "hostname": "gpuserver",
+      "checked_at": "03:38:12",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 36299,
+          "utilization": 0
+        },
+        {
+          "index": 1,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 32,
+          "utilization": 0
+        },
+        {
+          "index": 2,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 32,
+          "utilization": 0
+        },
+        {
+          "index": 3,
+          "name": "NVIDIA A100-SXM4-80GB",
+          "total_mb": 81920,
+          "used_mb": 13519,
+          "utilization": 0
+        }
+      ],
+      "host": "172.28.62.17",
+      "last_seen": "2026-12-03 03:37:12"
+    },
+    "a6000": {
+      "hostname": "lenovo-ThinkStation-PX",
+      "checked_at": "03:37:12",
+      "ok": true,
+      "processes": [],
+      "gpus": [
+        {
+          "index": 0,
+          "name": "NVIDIA RTX 6000 Ada Generation",
+          "total_mb": 49140,
+          "used_mb": 5796,
+          "utilization": 39
+        }
+      ],
+      "host": "1024201092WYH@100.100.2.30",
+      "last_seen": "2026-12-03 03:37:12"
+    }
+  },
+  "training_jobs": [
+    {
+      "id": "b1k2026__v0__v00__train006",
+      "state": "paused",
+      "step": 12000,
+      "max_steps": 20000,
+      "pid": 2542217,
+      "worker_alive": false,
+      "gpus": [
+        2
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
+      "stop_after_step": 12000,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint"
+    },
+    {
+      "id": "b1k2026__v0__v00__train007",
+      "state": "complete",
+      "step": 12000,
+      "max_steps": 12000,
+      "pid": 2345591,
+      "worker_alive": false,
+      "gpus": [
+        0,
+        2
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
+      "stop_after_step": null,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint"
+    },
+    {
+      "id": "b1k2026__v0__v00__train008",
+      "state": "running",
+      "step": 7589,
+      "max_steps": 12000,
+      "pid": 2887761,
+      "worker_alive": true,
+      "gpus": [
+        0
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+      "stop_after_step": null,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
+    },
+    {
+      "id": "b1k2026__v0__v00__train009__append001",
+      "state": "paused",
+      "step": 33766,
+      "max_steps": 40000,
+      "pid": 2035639,
+      "worker_alive": false,
+      "gpus": [
+        0,
+        1
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001",
+      "stop_after_step": 33766,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint"
+    }
+  ],
+  "inference_jobs": [
+    {
+      "id": null,
+      "state": "ready",
+      "pid": 2661336,
+      "device": null,
+      "gpu_index": 3,
+      "port": 8033,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "session_isolation": null,
+      "max_envs_per_service": null,
+      "spec": {
+        "checkpoint": null,
+        "checkpoint_sha256": null,
+        "host": null,
+        "port": null,
+        "gpu_index": null,
+        "session_isolation": null,
+        "max_envs_per_service": null,
+        "external_process": null
+      }
+    },
+    {
+      "id": null,
+      "state": "ready",
+      "pid": 2620795,
+      "device": null,
+      "gpu_index": 3,
+      "port": 8034,
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
+      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+      "session_isolation": null,
+      "max_envs_per_service": null,
+      "spec": {
+        "checkpoint": null,
+        "checkpoint_sha256": null,
+        "host": null,
+        "port": null,
+        "gpu_index": null,
+        "session_isolation": null,
+        "max_envs_per_service": null,
+        "external_process": null
+      }
+    }
+  ],
+  "evaluation_jobs": [
+    {
+      "id": "4f069ed91379",
+      "state": "running",
+      "pid": 3762784,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_summary": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 8,
+            "invalid": 0,
+            "valid": 8,
+            "success": 0,
+            "success_rate": 0
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_b57d225aa65a",
+            "valid": 8,
+            "invalid": 0,
+            "success": 0,
+            "failed": 8,
+            "not_reached": 0,
+            "attempted": 8,
+            "planned_success_rate": 0,
+            "attempted_success_rate": 0
+          }
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 8,
+        "remaining_units": 2,
+        "invalid_attempts": 0
+      },
+      "stage_records": [
+        {
+          "unit_id": "env01-ep8180-f3033-f3300-r001-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_b57d225aa65a",
+              "occurrence_id": "skill_7",
+              "status": "failed",
+              "steps": 534,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 534,
+          "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+          "sequence_success": false,
+          "seed": 42,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 487.7506702770479,
+          "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f3033-f3300-r002-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_b57d225aa65a",
+              "occurrence_id": "skill_7",
+              "status": "failed",
+              "steps": 534,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 534,
+          "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+          "sequence_success": false,
+          "seed": 44,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 487.5350218960084,
+          "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r002-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f3033-f3300-r003-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_b57d225aa65a",
+              "occurrence_id": "skill_7",
+              "status": "failed",
+              "steps": 534,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 534,
+          "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+          "sequence_success": false,
+          "seed": 46,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 512.5046624327078,
+          "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r003-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f3033-f3300-r004-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_b57d225aa65a",
+              "occurrence_id": "skill_7",
+              "status": "failed",
+              "steps": 534,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 534,
+          "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+          "sequence_success": false,
+          "seed": 48,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 501.5393579257652,
+          "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r004-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f3033-f3300-r001-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_b57d225aa65a",
+              "occurrence_id": "skill_7",
+              "status": "failed",
+              "steps": 534,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 534,
+          "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+          "sequence_success": false,
+          "seed": 43,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 496.6870969571173,
+          "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f3033-f3300-r002-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_b57d225aa65a",
+              "occurrence_id": "skill_7",
+              "status": "failed",
+              "steps": 534,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 534,
+          "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+          "sequence_success": false,
+          "seed": 45,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 488.62304350780323,
+          "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f3033-f3300-r003-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_b57d225aa65a",
+              "occurrence_id": "skill_7",
+              "status": "failed",
+              "steps": 534,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 534,
+          "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+          "sequence_success": false,
+          "seed": 47,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 508.96722515812144,
+          "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r003-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f3033-f3300-r004-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_b57d225aa65a",
+              "occurrence_id": "skill_7",
+              "status": "failed",
+              "steps": 534,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 534,
+          "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+          "sequence_success": false,
+          "seed": 49,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 503.84278428694233,
+          "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r004-a01.mp4"
+        }
+      ],
+      "videos": [
+        "env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4",
+        "env01/videos/env01-ep8180-f3033-f3300-r002-a01.mp4",
+        "env01/videos/env01-ep8180-f3033-f3300-r003-a01.mp4",
+        "env01/videos/env01-ep8180-f3033-f3300-r004-a01.mp4",
+        "env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4",
+        "env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4",
+        "env02/videos/env02-ep8180-f3033-f3300-r003-a01.mp4",
+        "env02/videos/env02-ep8180-f3033-f3300-r004-a01.mp4"
+      ],
+      "environment_count": 2,
+      "policy_endpoints": null,
+      "native_valid": 0,
+      "videos_count": 8
+    },
+    {
+      "id": "7e25517e0311",
+      "state": "complete",
+      "pid": 3709688,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_summary": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 10,
+            "invalid": 0,
+            "valid": 10,
+            "success": 3,
+            "success_rate": 0.3
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_ffd654eaff30",
+            "valid": 10,
+            "invalid": 0,
+            "success": 3,
+            "failed": 7,
+            "not_reached": 0,
+            "attempted": 10,
+            "planned_success_rate": 0.3,
+            "attempted_success_rate": 0.3
+          }
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0
+      },
+      "stage_records": [
+        {
+          "unit_id": "env01-ep8180-f2640-f2880-r001-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "failed",
+              "steps": 480,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 480,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": false,
+          "seed": 42,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 549.5679040066898,
+          "video_ref": "env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f2640-f2880-r002-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "failed",
+              "steps": 480,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 480,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": false,
+          "seed": 44,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 538.0260229860432,
+          "video_ref": "env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f2640-f2880-r003-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "success",
+              "steps": 432
+            }
+          ],
+          "steps": 432,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": true,
+          "seed": 46,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 531.3638642029837,
+          "video_ref": "env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f2640-f2880-r004-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "failed",
+              "steps": 480,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 480,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": false,
+          "seed": 48,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 553.3533493331634,
+          "video_ref": "env01/videos/env01-ep8180-f2640-f2880-r004-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f2640-f2880-r005-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "failed",
+              "steps": 480,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 480,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": false,
+          "seed": 50,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 549.3249498810619,
+          "video_ref": "env01/videos/env01-ep8180-f2640-f2880-r005-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f2640-f2880-r001-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "success",
+              "steps": 239
+            }
+          ],
+          "steps": 239,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": true,
+          "seed": 43,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 469.98749775532633,
+          "video_ref": "env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f2640-f2880-r002-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "failed",
+              "steps": 480,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 480,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": false,
+          "seed": 45,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 529.8453597179614,
+          "video_ref": "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f2640-f2880-r003-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "failed",
+              "steps": 480,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 480,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": false,
+          "seed": 47,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 537.7147267130204,
+          "video_ref": "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f2640-f2880-r004-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "failed",
+              "steps": 480,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 480,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": false,
+          "seed": 49,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 555.6844734530896,
+          "video_ref": "env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f2640-f2880-r005-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_ffd654eaff30",
+              "occurrence_id": "skill_6",
+              "status": "success",
+              "steps": 242
+            }
+          ],
+          "steps": 242,
+          "state_ref": "native-state:5168f5928cffc6abe1767c06f135a0229601848b1405f1460c34f1acf7b3a661",
+          "sequence_success": true,
+          "seed": 51,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 497.9475621758029,
+          "video_ref": "env02/videos/env02-ep8180-f2640-f2880-r005-a01.mp4"
+        }
+      ],
+      "videos": [
+        "env01/videos/env01-ep8180-f2640-f2880-r001-a01.mp4",
+        "env01/videos/env01-ep8180-f2640-f2880-r002-a01.mp4",
+        "env01/videos/env01-ep8180-f2640-f2880-r003-a01.mp4",
+        "env01/videos/env01-ep8180-f2640-f2880-r004-a01.mp4",
+        "env01/videos/env01-ep8180-f2640-f2880-r005-a01.mp4",
+        "env02/videos/env02-ep8180-f2640-f2880-r001-a01.mp4",
+        "env02/videos/env02-ep8180-f2640-f2880-r002-a01.mp4",
+        "env02/videos/env02-ep8180-f2640-f2880-r003-a01.mp4",
+        "env02/videos/env02-ep8180-f2640-f2880-r004-a01.mp4",
+        "env02/videos/env02-ep8180-f2640-f2880-r005-a01.mp4"
+      ],
+      "environment_count": 2,
+      "policy_endpoints": null,
+      "native_valid": 0,
+      "videos_count": 10
+    },
+    {
+      "id": "ce825e6e0099",
+      "state": "complete",
+      "pid": 3709502,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_summary": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 10,
+            "invalid": 0,
+            "valid": 10,
+            "success": 0,
+            "success_rate": 0
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_8f4e844fcf43",
+            "valid": 10,
+            "invalid": 0,
+            "success": 0,
+            "failed": 10,
+            "not_reached": 0,
+            "attempted": 10,
+            "planned_success_rate": 0,
+            "attempted_success_rate": 0
+          }
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0
+      },
+      "stage_records": [
+        {
+          "unit_id": "env01-ep8180-f780-f1209-r001-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 42,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 651.6286290846765,
+          "video_ref": "env01/videos/env01-ep8180-f780-f1209-r001-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f780-f1209-r002-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 44,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 635.9458276978694,
+          "video_ref": "env01/videos/env01-ep8180-f780-f1209-r002-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f780-f1209-r003-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 46,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 633.5901203490794,
+          "video_ref": "env01/videos/env01-ep8180-f780-f1209-r003-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f780-f1209-r004-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 48,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 653.2753639337607,
+          "video_ref": "env01/videos/env01-ep8180-f780-f1209-r004-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f780-f1209-r005-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 50,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 588.5215644910932,
+          "video_ref": "env01/videos/env01-ep8180-f780-f1209-r005-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f780-f1209-r001-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 43,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 651.6181153468788,
+          "video_ref": "env02/videos/env02-ep8180-f780-f1209-r001-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f780-f1209-r002-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 45,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 634.2906378381886,
+          "video_ref": "env02/videos/env02-ep8180-f780-f1209-r002-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f780-f1209-r003-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 47,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 633.7699491903186,
+          "video_ref": "env02/videos/env02-ep8180-f780-f1209-r003-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f780-f1209-r004-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 49,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 651.6599800437689,
+          "video_ref": "env02/videos/env02-ep8180-f780-f1209-r004-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f780-f1209-r005-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_8f4e844fcf43",
+              "occurrence_id": "skill_1",
+              "status": "failed",
+              "steps": 858,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 858,
+          "state_ref": "native-state:46d9a90c2cbc672cc03bfdb517e7ff392cf1019cd8cff43a604d3b98c424a5fa",
+          "sequence_success": false,
+          "seed": 51,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 587.5160595811903,
+          "video_ref": "env02/videos/env02-ep8180-f780-f1209-r005-a01.mp4"
+        }
+      ],
+      "videos": [
+        "env01/videos/env01-ep8180-f780-f1209-r001-a01.mp4",
+        "env01/videos/env01-ep8180-f780-f1209-r002-a01.mp4",
+        "env01/videos/env01-ep8180-f780-f1209-r003-a01.mp4",
+        "env01/videos/env01-ep8180-f780-f1209-r004-a01.mp4",
+        "env01/videos/env01-ep8180-f780-f1209-r005-a01.mp4",
+        "env02/videos/env02-ep8180-f780-f1209-r001-a01.mp4",
+        "env02/videos/env02-ep8180-f780-f1209-r002-a01.mp4",
+        "env02/videos/env02-ep8180-f780-f1209-r003-a01.mp4",
+        "env02/videos/env02-ep8180-f780-f1209-r004-a01.mp4",
+        "env02/videos/env02-ep8180-f780-f1209-r005-a01.mp4"
+      ],
+      "environment_count": 2,
+      "policy_endpoints": null,
+      "native_valid": 0,
+      "videos_count": 10
+    },
+    {
+      "id": "b0ded3c75cd8",
+      "state": "complete",
+      "pid": 3566491,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
+      "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "stage_summary": {
+        "protocol": "diagnostic-stage-v1",
+        "units": [
+          {
+            "execution": "independent",
+            "planned": 10,
+            "invalid": 0,
+            "valid": 10,
+            "success": 0,
+            "success_rate": 0
+          }
+        ],
+        "stages": [
+          {
+            "execution": "independent",
+            "stage_id": "task040_1967bff4ce71",
+            "valid": 10,
+            "invalid": 0,
+            "success": 0,
+            "failed": 10,
+            "not_reached": 0,
+            "attempted": 10,
+            "planned_success_rate": 0,
+            "attempted_success_rate": 0
+          }
+        ],
+        "transitions": [],
+        "planned_units": 10,
+        "recorded_units": 10,
+        "remaining_units": 0,
+        "invalid_attempts": 0
+      },
+      "stage_records": [
+        {
+          "unit_id": "env01-ep8180-f1377-f1840-r001-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 42,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 678.2098804661073,
+          "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r001-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f1377-f1840-r002-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 44,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 708.7356437877752,
+          "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r002-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f1377-f1840-r003-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 46,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 713.5006941542961,
+          "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r003-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f1377-f1840-r004-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 48,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 718.1920726578683,
+          "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r004-a01.mp4"
+        },
+        {
+          "unit_id": "env01-ep8180-f1377-f1840-r005-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 50,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 736.2889202591032,
+          "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r005-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f1377-f1840-r001-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 43,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 676.075022327248,
+          "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r001-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f1377-f1840-r002-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 45,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 708.3261090759188,
+          "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r002-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f1377-f1840-r003-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 47,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 711.1702054957859,
+          "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r003-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f1377-f1840-r004-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 49,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 716.6169938142411,
+          "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r004-a01.mp4"
+        },
+        {
+          "unit_id": "env02-ep8180-f1377-f1840-r005-a01",
+          "source_episode_id": 8180,
+          "execution": "independent",
+          "valid": true,
+          "stages": [
+            {
+              "stage_id": "task040_1967bff4ce71",
+              "occurrence_id": "skill_3",
+              "status": "failed",
+              "steps": 926,
+              "reason": "stage_timeout"
+            }
+          ],
+          "steps": 926,
+          "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+          "sequence_success": false,
+          "seed": 51,
+          "attempt": 1,
+          "attempt_index": 1,
+          "invalid_attempt_history": [],
+          "duration_s": 735.3359270067886,
+          "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r005-a01.mp4"
+        }
+      ],
+      "videos": [
+        "env01/videos/env01-ep8180-f1377-f1840-r001-a01.mp4",
+        "env01/videos/env01-ep8180-f1377-f1840-r002-a01.mp4",
+        "env01/videos/env01-ep8180-f1377-f1840-r003-a01.mp4",
+        "env01/videos/env01-ep8180-f1377-f1840-r004-a01.mp4",
+        "env01/videos/env01-ep8180-f1377-f1840-r005-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r001-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r002-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r003-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r004-a01.mp4",
+        "env02/videos/env02-ep8180-f1377-f1840-r005-a01.mp4"
+      ],
+      "environment_count": 2,
+      "policy_endpoints": null,
+      "native_valid": 0,
+      "videos_count": 10
+    },
+    {
+      "id": "f16ea76cebe4",
+      "state": "complete",
+      "pid": 3541398,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+      "folder": "Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+      "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+      "stage_summary": null,
+      "stage_records": null,
+      "videos": [
+        "env01/videos/make_microwave_popcorn_301_0.mp4",
+        "env01/videos/make_microwave_popcorn_301_1.mp4",
+        "env01/videos/make_microwave_popcorn_301_2.mp4",
+        "env01/videos/make_microwave_popcorn_301_3.mp4",
+        "env01/videos/make_microwave_popcorn_301_4.mp4",
+        "env02/videos/make_microwave_popcorn_302_0.mp4",
+        "env02/videos/make_microwave_popcorn_302_1.mp4",
+        "env02/videos/make_microwave_popcorn_302_2.mp4",
+        "env02/videos/make_microwave_popcorn_302_3.mp4",
+        "env02/videos/make_microwave_popcorn_302_4.mp4"
+      ],
+      "environment_count": 2,
+      "policy_endpoints": null,
+      "native_valid": 10,
+      "videos_count": 10
+    }
+  ],
+  "train008": {
+    "job": {
+      "id": "b1k2026__v0__v00__train008",
+      "state": "running",
+      "step": 7589,
+      "max_steps": 12000,
+      "pid": 2887761,
+      "worker_alive": true,
+      "gpus": [
+        0
+      ],
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint"
+    },
+    "batch": {
+      "world_size": 1,
+      "microbatch": 8,
+      "accumulation": 8,
+      "effective": 64
+    },
+    "continuation": {
+      "storage": "in-place-v1",
+      "parent_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
+      "parent_checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
+      "parent_recipe_sha256": "f351640dea6759b844b649f179810ae40eab419b229a3edace2a6bd2823f745c",
+      "parent_step": 6000,
+      "training_state_sha256": {
+        "optimizer.pt": "c38c8dbaba2c239e32d4e4a1ca23bf55b278264c94e9168e4494ac8208688224",
+        "scheduler.pt": "2c960d31406b345d9ea0d680e904d6145dbe0fc3b960fbf26ae378848e83ec25",
+        "rng_state.pth": "1598ff24ce8feb78b126f1de447e6f07717253c68e1b069dfd7616cc9b39410b",
+        "trainer_state.json": "bdbc12aa44cda5ba07607c15c48b9c7cd295f06282421a5cba49a38065ad3b84",
+        "dataset_state.json": "3598e8ca1b86fdcee2d20b21f748c8dde5893aef2f6a12a306ed1a23f88b44ae"
+      },
+      "additional_steps": 6000,
+      "learning_rate": 0.00001,
+      "scheduler": "constant",
+      "warmup_ratio": 0,
+      "optimizer": "retain",
+      "rng": "retain",
+      "dataset_cursor": "retain",
+      "scheduler_policy": "explicit-new-phase",
+      "gpus": [
+        0
+      ],
+      "parent_gpus": [
+        0
+      ],
+      "batch": {
+        "world_size": 1,
+        "microbatch": 8,
+        "accumulation": 8,
+        "effective": 64
+      },
+      "parent_batch": {
+        "world_size": 1,
+        "microbatch": 8,
+        "accumulation": 8,
+        "effective": 64
+      },
+      "checkpoint_policy": {
+        "mode": "steps",
+        "steps": [
+          9000,
+          12000
+        ]
+      },
+      "parent_job_sha256": "b8eaa5375bf31a692afea23c9a3e8bb26490c3f89fcae885e1a0af84929148db",
+      "notes": "V0.0 / 抓袋专项：继承原6k完整状态，恒定低学习率续训至12k"
+    },
+    "latest_metric": {
+      "step": 7589,
+      "rank": 0,
+      "elapsed_seconds": 25721.8651368618,
+      "lr_used": 0.00001,
+      "lr": 0.00001,
+      "samples": 485696,
+      "step_seconds": 2.687075138092041,
+      "data_wait_seconds": 0.258352043107152,
+      "batches": 8,
+      "samples_per_second": 23.817718787515272,
+      "cuda_peak_bytes": 36921530368,
+      "cuda_allocated_bytes": 25559610880,
+      "cuda_reserved_bytes": 37469814784,
+      "cuda_peak_reserved_bytes": 37469814784,
+      "observation_stride": 1,
+      "effective_anchors": 68665,
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 480,
+        "offset": 984,
+        "samples": 485696
+      },
+      "global_gradient_norm": 0.2539216876029968,
+      "compute_seconds": 2.428723094984889,
+      "sampling_equivalent_epoch": 7.073414403262215,
+      "gradient_clipped": false,
+      "gradient_clipping_ratio": 0.030702332323099223,
+      "flow_loss": {
+        "total": 0.013753147228904392,
+        "base": 0.03613476951917013,
+        "torso": 0.011455372907221317,
+        "left_arm": 0.0035440155438014437,
+        "left_gripper": 0.0030299590434879065,
+        "right_arm": 0.013931276542799813,
+        "right_gripper": 0.03673958778381348
+      },
+      "loss": null
+    },
+    "first50": {
+      "count": 50,
+      "steps": [
+        6001,
+        6002,
+        6003,
+        6004,
+        6005,
+        6006,
+        6007,
+        6008,
+        6009,
+        6010,
+        6011,
+        6012,
+        6013,
+        6014,
+        6015,
+        6016,
+        6017,
+        6018,
+        6019,
+        6020,
+        6021,
+        6022,
+        6023,
+        6024,
+        6025,
+        6026,
+        6027,
+        6028,
+        6029,
+        6030,
+        6031,
+        6032,
+        6033,
+        6034,
+        6035,
+        6036,
+        6037,
+        6038,
+        6039,
+        6040,
+        6041,
+        6042,
+        6043,
+        6044,
+        6045,
+        6046,
+        6047,
+        6048,
+        6049,
+        6050
+      ],
+      "lr_used_unique": [
+        0.00001
+      ]
+    },
+    "checkpoints": [
+      {
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
+        "step": 6000,
+        "sha": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
+        "tasks": [
+          40
+        ],
+        "language_mode": "task_description",
+        "training_scope": {
+          "kind": "stage",
+          "label": "pick up from · popcorn_bag_73, bar_byvbuc_0",
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "task_id": 40,
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+          "language": "task",
+          "binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c"
+        }
+      },
+      {
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step004000/checkpoint",
+        "step": 4000,
+        "sha": "472548687b533064ab1ada04302d4f97507145ef41a9dd98511bb83e95cf357a",
+        "tasks": [
+          40
+        ],
+        "language_mode": "task_description",
+        "training_scope": {
+          "kind": "stage",
+          "label": "pick up from · popcorn_bag_73, bar_byvbuc_0",
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "task_id": 40,
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+          "language": "task",
+          "binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c"
+        }
+      }
+    ],
+    "checkpoint_index": {
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step006000/checkpoint",
+      "optimizer_step": 6000,
+      "checkpoint_sha256": "7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9",
+      "complete": true,
+      "training_state_sha256": {
+        "optimizer.pt": "c38c8dbaba2c239e32d4e4a1ca23bf55b278264c94e9168e4494ac8208688224",
+        "scheduler.pt": "2c960d31406b345d9ea0d680e904d6145dbe0fc3b960fbf26ae378848e83ec25",
+        "rng_state.pth": "1598ff24ce8feb78b126f1de447e6f07717253c68e1b069dfd7616cc9b39410b",
+        "trainer_state.json": "bdbc12aa44cda5ba07607c15c48b9c7cd295f06282421a5cba49a38065ad3b84",
+        "dataset_state.json": "3598e8ca1b86fdcee2d20b21f748c8dde5893aef2f6a12a306ed1a23f88b44ae"
+      }
+    }
+  },
+  "device_snapshot": {
+    "path": "reports/training/device_status.json",
+    "observed_at": "2026-12-02T19:36:50.787062+00:00"
+  },
+  "new_gpu_actions": 0,
+  "engineering_repair_attempts": 0,
+  "next_check_at": "2026-12-03T03:42:16.570096+08:00",
+  "blockers_preserved": true,
+  "video_review": "独立阶段物理判据，未人工视频复核"
+}

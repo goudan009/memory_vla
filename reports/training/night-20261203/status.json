@@ -1,5 +1,5 @@
 {
-  "coordinator": "patrol_running",
+  "coordinator": "patrol_records_updated",
   "nodes": [
     {
       "depends_on": [],
@@ -95,11 +95,11 @@
     {
       "depends_on": [],
       "evidence": [
-        "8765 training/detail：PID2887761 worker_alive=true A100 GPU0 7526/12000",
-        "末条实际指标 {\"step\": 7526, \"rank\": 0, \"elapsed_seconds\": 25506.65887784958, \"lr_used\": 1e-05, \"lr\": 1e-05, \"samples\": 481664, \"step_seconds\": 2.541884660720825, \"data_wait_seconds\": 0.24251924082636833, \"batches\": 8, \"samples_per_second\": 25.178168383867952, \"cuda_peak_bytes\": 36921530368, \"cuda_allocated_bytes\": 25559610880, \"cuda_reserved_bytes\": 37469814784, \"cuda_peak_reserved_bytes\": 37469814784, \"observation_stride\": 1, \"effective_anchors\": 68665, \"dataset_cursor\": {\"epoch\": 0, \"shard\": 476, \"offset\": 1009, \"samples\": 481664}, \"global_gradient_norm\": 0.2771662175655365, \"compute_seconds\": 2.299365419894457, \"sampling_equivalent_epoch\": 7.014694531420665, \"gradient_clipped\": false, \"gradient_clipping_ratio\": 0.03095934095136859, \"flow_loss\": {\"total\": 0.012953947419705599, \"base\": 0.033871911466121674, \"torso\": 0.008149580098688602, \"left_arm\": 0.003720455403838839, \"left_gripper\": 0.0035493234172463417, \"right_arm\": 0.011459696505750929, \"right_gripper\": 0.05391635000705719}, \"loss\": null}",
+        "8765 training/detail：PID2887761 worker_alive=true A100 GPU0 7589/12000",
+        "末条实际指标 {\"step\":7589,\"rank\":0,\"elapsed_seconds\":25721.8651368618,\"lr_used\":0.00001,\"lr\":0.00001,\"samples\":485696,\"step_seconds\":2.687075138092041,\"data_wait_seconds\":0.258352043107152,\"batches\":8,\"samples_per_second\":23.817718787515272,\"cuda_peak_bytes\":36921530368,\"cuda_allocated_bytes\":25559610880,\"cuda_reserved_bytes\":37469814784,\"cuda_peak_reserved_bytes\":37469814784,\"observation_stride\":1,\"effective_anchors\":68665,\"dataset_cursor\":{\"epoch\":0,\"shard\":480,\"offset\":984,\"samples\":485696},\"global_gradient_norm\":0.2539216876029968,\"compute_seconds\":2.428723094984889,\"sampling_equivalent_epoch\":7.073414403262215,\"gradient_clipped\":false,\"gradient_clipping_ratio\":0.030702332323099223,\"flow_loss\":{\"total\":0.013753147228904392,\"base\":0.03613476951917013,\"torso\":0.011455372907221317,\"left_arm\":0.0035440155438014437,\"left_gripper\":0.0030299590434879065,\"right_arm\":0.013931276542799813,\"right_gripper\":0.03673958778381348},\"loss\":null}",
         "6001–6050共50条lr_used均1e-5；constant warmup0 optimizer/rng/dataset_cursor retain；9k/12k保存策略",
         "checkpoint_index optimizer_step6000 complete=true SHA7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9；checkpoints仅6k/4k",
-        "reports/training/night-20261203/patrol-0333.json"
+        "reports/training/night-20261203/patrol-0337.json"
       ],
       "id": "train008-continue",
       "job_ids": [
@@ -107,7 +107,7 @@
       ],
       "priority": 1,
       "state": "running",
-      "summary": "抓袋续训实跑7526/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
+      "summary": "抓袋续训实跑7589/12000，实际学习率1e-5且Batch64，尚未发布9k/12k保存点。",
       "title": "008 · 抓袋续训至12k"
     },
     {
@@ -160,15 +160,17 @@
         "8765 launch/jobs：4f069ed91379 running PID3762784，4090 GPU1双环境",
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
         "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-        "{\"protocol\": \"diagnostic-stage-v1\", \"units\": [{\"execution\": \"independent\", \"planned\": 6, \"invalid\": 0, \"valid\": 6, \"success\": 0, \"success_rate\": 0.0}], \"stages\": [{\"execution\": \"independent\", \"stage_id\": \"task040_b57d225aa65a\", \"valid\": 6, \"invalid\": 0, \"success\": 0, \"failed\": 6, \"not_reached\": 0, \"attempted\": 6, \"planned_success_rate\": 0.0, \"attempted_success_rate\": 0.0}], \"transitions\": [], \"planned_units\": 10, \"recorded_units\": 6, \"remaining_units\": 4, \"invalid_attempts\": 0}；独立阶段物理判据，未人工视频复核",
+        "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":8,\"invalid\":0,\"valid\":8,\"success\":0,\"success_rate\":0}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_b57d225aa65a\",\"valid\":8,\"invalid\":0,\"success\":0,\"failed\":8,\"not_reached\":0,\"attempted\":8,\"planned_success_rate\":0,\"attempted_success_rate\":0}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":8,\"remaining_units\":2,\"invalid_attempts\":0}；独立阶段物理判据，未人工视频复核",
         "seed42 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4",
         "seed44 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r002-a01.mp4",
         "seed46 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r003-a01.mp4",
+        "seed48 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r004-a01.mp4",
         "seed43 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4",
         "seed45 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4",
         "seed47 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r003-a01.mp4",
+        "seed49 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r004-a01.mp4",
         "8033 ready PID2661336 A100 GPU3仍有开机依赖；8034旧30k服务未操作",
-        "reports/training/night-20261203/patrol-0333.json"
+        "reports/training/night-20261203/patrol-0337.json"
       ],
       "id": "eval20-switch",
       "job_ids": [
@@ -176,7 +178,7 @@
       ],
       "priority": 2,
       "state": "running",
-      "summary": "原20k开机双环境仍运行，成功0/有效6、无效0、余4，未重复提交。",
+      "summary": "原20k开机双环境仍运行，成功0/有效8、无效0、余2，未重复提交。",
       "title": "009原20k · 开机"
     },
     {
@@ -212,17 +214,17 @@
       "evidence": [
         "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
         "8765 training/detail checkpoint_index optimizer_step6000 complete=true；checkpoints无12k保存点",
-        "reports/training/night-20261203/patrol-0333.json"
+        "reports/training/night-20261203/patrol-0337.json"
       ],
       "id": "eval008-12k",
       "job_ids": [],
       "priority": 4,
       "state": "waiting_dependency",
-      "summary": "008仍在7526/12000，未发布完整12k，抓袋评估等待训练依赖且原20k优先。",
+      "summary": "008仍在7589/12000，未发布完整12k，抓袋评估等待训练依赖且原20k优先。",
       "title": "008新12k · 抓袋"
     }
   ],
-  "observed_at": "2026-12-02T19:33:56.178682+00:00",
+  "observed_at": "2026-12-02T19:38:21.692343+00:00",
   "plan_id": "night-20261203",
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "schema": 1,

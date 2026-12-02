@@ -1,22 +1,24 @@
 {
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
-  "observed_at": "2026-12-03T03:33:36.124401+08:00",
+  "observed_at": "2026-12-03T03:37:16.570096+08:00",
   "node_id": "eval20-switch",
   "state": "running",
-  "summary": "原20k开机双环境仍运行，成功0/有效6、无效0、余4，未重复提交。",
+  "summary": "原20k开机双环境仍运行，成功0/有效8、无效0、余2，未重复提交。",
   "evidence": [
     "8765 launch/jobs：4f069ed91379 running PID3762784，4090 GPU1双环境",
     "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
     "checkpoint SHA256 2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
-    "{\"protocol\": \"diagnostic-stage-v1\", \"units\": [{\"execution\": \"independent\", \"planned\": 6, \"invalid\": 0, \"valid\": 6, \"success\": 0, \"success_rate\": 0.0}], \"stages\": [{\"execution\": \"independent\", \"stage_id\": \"task040_b57d225aa65a\", \"valid\": 6, \"invalid\": 0, \"success\": 0, \"failed\": 6, \"not_reached\": 0, \"attempted\": 6, \"planned_success_rate\": 0.0, \"attempted_success_rate\": 0.0}], \"transitions\": [], \"planned_units\": 10, \"recorded_units\": 6, \"remaining_units\": 4, \"invalid_attempts\": 0}；独立阶段物理判据，未人工视频复核",
+    "{\"protocol\":\"diagnostic-stage-v1\",\"units\":[{\"execution\":\"independent\",\"planned\":8,\"invalid\":0,\"valid\":8,\"success\":0,\"success_rate\":0}],\"stages\":[{\"execution\":\"independent\",\"stage_id\":\"task040_b57d225aa65a\",\"valid\":8,\"invalid\":0,\"success\":0,\"failed\":8,\"not_reached\":0,\"attempted\":8,\"planned_success_rate\":0,\"attempted_success_rate\":0}],\"transitions\":[],\"planned_units\":10,\"recorded_units\":8,\"remaining_units\":2,\"invalid_attempts\":0}；独立阶段物理判据，未人工视频复核",
     "seed42 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4",
     "seed44 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r002-a01.mp4",
     "seed46 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r003-a01.mp4",
+    "seed48 stage_timeout534步；env01/videos/env01-ep8180-f3033-f3300-r004-a01.mp4",
     "seed43 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4",
     "seed45 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4",
     "seed47 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r003-a01.mp4",
+    "seed49 stage_timeout534步；env02/videos/env02-ep8180-f3033-f3300-r004-a01.mp4",
     "8033 ready PID2661336 A100 GPU3仍有开机依赖；8034旧30k服务未操作",
-    "reports/training/night-20261203/patrol-0333.json"
+    "reports/training/night-20261203/patrol-0337.json"
   ],
   "job_ids": [
     "4f069ed91379"
