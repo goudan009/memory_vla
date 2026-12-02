@@ -219,7 +219,7 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
       launchOptions=null;embeddedPreviewKey=null;nativeCheckpointIdentity=null;
       launchJobSnapshot=[];launchDeviceErrors={};allInferenceJobs=[];allInferenceErrors={};
       inferenceOptions=null;inferenceLoading=false;inferenceJobs=[];pendingInference=null;launchServices=[];launchServiceChoice=null;
-      inferenceTargetSecond=false;el('launch-second-service').value='';el('inference-target-hint').textContent='就绪后自动关联评估';
+      el('inference-target-hint').textContent='就绪后自动关联评估';
       for(const id of ['inference-checkpoint','inference-source','inference-python'])el(id).value='';
       selectLaunchView('overview');
       window.workbenchResults?.set([]);renderLaunchOverview();
