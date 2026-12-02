@@ -6,20 +6,20 @@
     "science": "阶段拆解训练/原20k四阶段及低LR续训",
     "engineering": "同步、真实设备归档、持久值守"
   },
-  "observed_at": "2026-12-03T06:53:32.919853+08:00",
+  "observed_at": "2026-12-03T06:58:17.362130+08:00",
   "latest_patrol": {
-    "evidence": "reports/training/night-20261203/patrol-0653.json",
+    "evidence": "reports/training/night-20261203/patrol-0658.json",
     "new_gpu_actions": 0,
     "engineering_repair_attempts": 0,
     "service_stops": 0,
     "train008_first50": {
       "count": 50,
+      "lr_used_unique": [
+        0.00001
+      ],
       "step_range": [
         6001,
         6050
-      ],
-      "lr_used_unique": [
-        0.00001
       ],
       "accepted": true
     },
@@ -29,25 +29,37 @@
       "sha256": "202f0e9a7d9879bd5ea99edaeeb56edac0bb69064b73169c2379524f7170f8ed",
       "scientific_state": "blocked"
     },
-    "next_check_at": "2026-12-03T06:58:32+08:00",
+    "next_check_at": "2026-12-03T07:03:17+08:00",
     "inference_state": [
       {
         "id": null,
+        "run": null,
         "state": "stopped",
+        "step": null,
+        "max_steps": null,
         "pid": 2661336,
-        "port": 8033,
+        "worker_alive": null,
+        "gpus": null,
         "gpu_index": 3,
+        "output": null,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
-        "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
+        "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "port": 8033
       },
       {
         "id": null,
+        "run": null,
         "state": "ready",
+        "step": null,
+        "max_steps": null,
         "pid": 2620795,
-        "port": 8034,
+        "worker_alive": null,
+        "gpus": null,
         "gpu_index": 3,
+        "output": null,
         "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
-        "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a"
+        "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+        "port": 8034
       }
     ],
     "train008_checkpoint": {
@@ -59,13 +71,20 @@
   "evaluations": [
     {
       "id": "4f069ed91379",
+      "run": null,
       "state": "complete",
+      "step": null,
+      "max_steps": null,
       "pid": 3762784,
+      "worker_alive": null,
       "gpus": [
         "1"
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+      "checkpoint": null,
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "port": null,
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -101,13 +120,20 @@
     },
     {
       "id": "7e25517e0311",
+      "run": null,
       "state": "complete",
+      "step": null,
+      "max_steps": null,
       "pid": 3709688,
+      "worker_alive": null,
       "gpus": [
         "1"
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
+      "checkpoint": null,
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "port": null,
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -143,13 +169,20 @@
     },
     {
       "id": "ce825e6e0099",
+      "run": null,
       "state": "complete",
+      "step": null,
+      "max_steps": null,
       "pid": 3709502,
+      "worker_alive": null,
       "gpus": [
         "0"
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+      "checkpoint": null,
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "port": null,
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -185,13 +218,20 @@
     },
     {
       "id": "b0ded3c75cd8",
+      "run": null,
       "state": "complete",
+      "step": null,
+      "max_steps": null,
       "pid": 3566491,
+      "worker_alive": null,
       "gpus": [
         0
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
+      "checkpoint": null,
       "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "port": null,
       "stage_summary": {
         "protocol": "diagnostic-stage-v1",
         "units": [
@@ -227,13 +267,20 @@
     },
     {
       "id": "f16ea76cebe4",
+      "run": null,
       "state": "complete",
+      "step": null,
+      "max_steps": null,
       "pid": 3541398,
+      "worker_alive": null,
       "gpus": [
         1
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+      "checkpoint": null,
       "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+      "port": null,
       "stage_summary": null
     }
   ],
@@ -249,8 +296,11 @@
       "gpus": [
         2
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/step012000/checkpoint",
+      "checkpoint_sha256": null,
+      "port": null
     },
     {
       "id": "b1k2026__v0__v00__train007",
@@ -264,22 +314,28 @@
         0,
         2
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/checkpoint",
+      "checkpoint_sha256": null,
+      "port": null
     },
     {
       "id": "b1k2026__v0__v00__train008",
       "run": "b1k2026__v0__v00__train008",
       "state": "running",
-      "step": 11091,
+      "step": 11173,
       "max_steps": 12000,
       "pid": 2887761,
       "worker_alive": true,
       "gpus": [
         0
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step009000/checkpoint",
+      "checkpoint_sha256": null,
+      "port": null
     },
     {
       "id": "b1k2026__v0__v00__train009__append001",
@@ -293,8 +349,11 @@
         0,
         1
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step033766/checkpoint",
+      "checkpoint_sha256": null,
+      "port": null
     },
     {
       "id": "b1k2026__v0__v00__train009",
@@ -308,8 +367,11 @@
         0,
         1
       ],
+      "gpu_index": null,
       "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009",
-      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+      "checkpoint_sha256": null,
+      "port": null
     }
   ],
   "coordinator": {
