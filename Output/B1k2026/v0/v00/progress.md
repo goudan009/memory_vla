@@ -511,3 +511,11 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 
 本轮为工程迁移，不新增 Train 编号、不启动 GPU。`workflow/plan-v055.json` 已登记主线：扫描 `continuations/append*`、受保护 preview/确认迁移、统一路径引用与 CPU/API 回归。只读核对显示 Train007 append001 已完成且训练 worker 已退出；Train009 的推理服务与评估仍在运行，但未引用 Train007 追加路径，因此 append001 可在 A100 远端再次通过迁移 preview 后处理。迁移代码保留旧 job/报告/哈希映射，目标冲突或活动进程会拒绝执行；尚未完成远端 preview/start 前不删除旧目录。
 
+## Plan v057 — 统一追加训练目录迁移验收（2026-12-02）
+
+迁移已完成：A100 Workbench 通过受保护 preview/confirm 将 `b1k2026__v0__v00__train007__append001` 的 `step009000`、`step012000` 归并到原 Train007 目录，累计 optimizer step 为 12000；迁移 digest 为 `40e87b7bdfbdbc80afa3e5fbd7b584e0cd747a791e2053a745dade325a9b76df`。Train007 现只返回一个正式训练实体，训练详情、权重索引和指标均使用 canonical 路径。step009000 SHA 为 `9f56a63bea98c05c41f52b58377590f1ff9e0478bbbb6f492e803d5ce1224f55`，step012000 SHA 为 `8f7fd3b27c7df4683a2f9a3903b1106188c66f6a7f38cc2a4a62a670e99ae975`。
+
+本地同步的已完成 Train007 Step12000 阶段评估已从 `continuations/append001/step012000/eval/...` 安全移动到 `train007/step012000/eval/...`，并写入 `migration_archive/append001/evaluation-map.json`；原始 job/runner/evaluation 证据未改写。工作台恢复逻辑对终态历史记录 canonical 化，保留 `legacy_*` 和 migration reference；已停止的旧推理记录同样只在 API 展示层归一化，运行中的 Train009 推理/评估进程未中断。
+
+源码已经由 `/api/training/sync` 同步至 A100 live deployment，digest `eabfa7c08c4c523edfdd5969cb06f5d67a34ff46d204b776b5aa7d2e61418292`，随后安全重载 8765 服务。CPU/API 回归 `85 passed`；未启动新的 GPU 训练或评估，未迁移的其他追加记录保持原状并继续由活动/归属检查保护。
+

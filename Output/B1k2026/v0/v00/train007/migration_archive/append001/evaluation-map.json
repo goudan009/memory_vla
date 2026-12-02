@@ -1,0 +1,9 @@
+{
+  "schema": "b1k2026-continuation-evaluation-map-v1",
+  "job_id": "3b7369b388c5",
+  "legacy_output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/continuations/append001/step012000/eval/task040/eval001",
+  "canonical_output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train007/step012000/eval/task040/eval001",
+  "checkpoint_sha256": "8f7fd3b27c7df4683a2f9a3903b1106188c66f6a7f38cc2a4a62a670e99ae975",
+  "evaluation_sha256": "71bc864f87f65114e258a773d22a30a31698aec1c1e388a23c349b03522f15fe",
+  "preserves_legacy_identity": true
+}

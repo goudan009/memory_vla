@@ -76,3 +76,29 @@ def test_preview_rejects_active_or_conflicting_records(tmp_path):
     (parent / "step008000/checkpoint/model.safetensors").write_bytes(b"different")
     with pytest.raises(ValueError, match="冲突"):
         preview(root)
+
+
+def test_evaluation_record_normalizes_paths_but_keeps_legacy_audit(tmp_path):
+    from workbench.api.server import _normalize_migrated_evaluation
+
+    canonical = tmp_path / "Output/B1k2026/v0/v00/train007/step012000/eval/task040/eval001"
+    canonical.mkdir(parents=True)
+    legacy = str(canonical).replace("/step012000", "/continuations/append001/step012000")
+    checkpoint = legacy.replace("/eval/task040/eval001", "/checkpoint")
+    row = {
+        "output": legacy,
+        "command": "--checkpoint " + checkpoint,
+        "policy_identity": {
+            "checkpoint": {"path": checkpoint},
+            "training_identity": {
+                "artifact_path": "Output/B1k2026/v0/v00/train007/continuations/append001"
+            },
+        },
+    }
+    normalized = _normalize_migrated_evaluation(row)
+    assert normalized["output"] == str(canonical)
+    assert "continuations/append001" not in normalized["command"]
+    assert normalized["policy_identity"]["checkpoint"]["path"].endswith(
+        "train007/step012000/checkpoint")
+    assert normalized["legacy_output"] == legacy
+    assert normalized["migration_reference"]["preserved"] is True

@@ -1,0 +1,52 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v057",
+  "created_at": "2026-12-02T18:45:00-08:00",
+  "agent_session": "Codex /root",
+  "objective": "统一 B1K-2026 追加训练目录与训练身份，不新增 Train 编号或 GPU 作业",
+  "method": {
+    "base_commit": "84120d2c942063359ff6c66a101373ff3f24d2ac",
+    "run_id": "b1k2026__v0__v00__train007",
+    "append_run_id": "b1k2026__v0__v00__train007__append001",
+    "source": "Output/B1k2026/v0/v00/train007/continuations/append001",
+    "target": "Output/B1k2026/v0/v00/train007",
+    "device": "a100",
+    "gpu_training_started": false
+  },
+  "nodes": [
+    {
+      "id": "scan-and-preview",
+      "depends_on": [],
+      "parallel": ["reference-cleanup"],
+      "acceptance": "追加身份唯一、worker/评估无活动引用、目标 checkpoint 无内容冲突，preview digest 固定"
+    },
+    {
+      "id": "protected-migration",
+      "depends_on": ["scan-and-preview"],
+      "parallel": [],
+      "acceptance": "step009000/step012000 安全归并，旧 job 与哈希证据归档，训练身份变为 train007"
+    },
+    {
+      "id": "reference-cleanup",
+      "depends_on": ["scan-and-preview"],
+      "parallel": [],
+      "acceptance": "评估、推理及结果分析对外只读 canonical 路径；旧身份保留审计映射"
+    },
+    {
+      "id": "api-regression",
+      "depends_on": ["protected-migration", "reference-cleanup"],
+      "parallel": [],
+      "acceptance": "CPU/API 测试通过，活动 Train009 推理/评估进程未中断，服务源码同步成功"
+    }
+  ],
+  "evidence": {
+    "migration_digest": "40e87b7bdfbdbc80afa3e5fbd7b584e0cd747a791e2053a745dade325a9b76df",
+    "migrated_steps": [9000, 12000],
+    "checkpoint_sha256": {
+      "step009000": "9f56a63bea98c05c41f52b58377590f1ff9e0478bbbb6f492e803d5ce1224f55",
+      "step012000": "8f7fd3b27c7df4683a2f9a3903b1106188c66f6a7f38cc2a4a62a670e99ae975"
+    },
+    "a100_sync_digest": "eabfa7c08c4c523edfdd5969cb06f5d67a34ff46d204b776b5aa7d2e61418292",
+    "tests": "85 passed"
+  }
+}

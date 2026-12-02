@@ -117,3 +117,7 @@ The user explicitly authorizes two formal6000-step Task40 diagnostic controls fr
 
 Explicitly run/reuse n17-heldout-five-anchors-v1 validation for existing/new complete checkpoints in the requested order; report stage protocol separately. Reuse/top-up the unchanged full-task protocol to10 valid paired instance/seed rounds for Train001/002/004 step6000, preserving videos and separating success from task progress. Preserve every other active job and frozen source. No additional performance sweep, LR search, new sampling framework/architecture, extra15000-step training or uncertified stage model closed loops. Retry only a determined recoverable engineering error once; report real blockers and bind all results to jobs and checkpoint hashes.
 
+## 2026-12-02 追加训练目录统一迁移
+
+Train007 append001 已归并为同一 Train007 实体和目录；不新增 Train 编号、不启动 GPU。实际迁移、权重摘要和路径映射见 [workflow/plan-v057.json](workflow/plan-v057.json) 与 [progress.md](progress.md)。历史追加身份保存在 `migration_archive/append001`，页面/API 使用 canonical checkpoint 路径。
+

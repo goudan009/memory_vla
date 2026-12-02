@@ -1883,6 +1883,8 @@ class Handler(BaseHTTPRequestHandler):
                         manager=self._evaluation_for(query.get('device',['local'])[0])
                     value = manager.options() if route.endswith('/options') else manager.snapshot()
                     benchmark = parse_qs(urlparse(self.path).query).get('benchmark', [''])[0]
+                    if inference and isinstance(value, list):
+                        value = {'jobs': value}
                     if inference and benchmark == 'b1k2026' and isinstance(value, dict):
                         rows = value.get('jobs')
                         if isinstance(rows, list):
