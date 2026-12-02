@@ -1,0 +1,25 @@
+{
+  "resources": [
+    {
+      "name": "official-radio-150000",
+      "revision": "cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3",
+      "target": "/nvme3/checkpoints/memory_vla/official-n17-radio/turning_on_radio_GR00T-checkpoint-150000",
+      "total_bytes": 6917648270,
+      "files": [
+        {"path":"config.json","bytes":2147,"sha256":"7d06d0da7baf0873016f2172fd2df5478f52a92e1c90e94ce2585e10f170e249"},
+        {"path":"embodiment_id.json","bytes":2226,"sha256":"e0ee9ef7abc2c324318363d2d809631df5524245698021a6477e48f0b2e52f7f"},
+        {"path":"experiment_cfg/conf.yaml","bytes":5869,"sha256":"ec491eac9b3c2e52a3ee838c64b7499bf863fd7e3f2938f40c11a3bbbb72a771"},
+        {"path":"experiment_cfg/config.yaml","bytes":5834,"sha256":"13a59bd033054e6025d96e872926cf247621b895c2f591605f33473f02adb784"},
+        {"path":"experiment_cfg/dataset_statistics.json","bytes":76564,"sha256":"537bfdc33e5db761a87b818f25fbdbbeabac5ef750bf0095679f6d7408216d9f"},
+        {"path":"experiment_cfg/final_model_config.json","bytes":1479,"sha256":"db81e0e1dbe45ecbb50e857a137a4b3f13c3e93e11a47f20d663d2d317a0acc6"},
+        {"path":"experiment_cfg/final_processor_config.json","bytes":2550988,"sha256":"bcf1ade9b680dcb67d50647b5abb928323d794fb44e6f22d4fb081459697b2f4"},
+        {"path":"model-00001-of-00002.safetensors","bytes":4990519232,"sha256":"af22c587144c664eff6e3903c464879fd6d20308606981bcef69efb0e4e7e1c7"},
+        {"path":"model-00002-of-00002.safetensors","bytes":1919980184,"sha256":"92d1a5a322bfface4400ddedc5799a4fc59b2e0cd125f959f2e32459b92bdf7b"},
+        {"path":"model.safetensors.index.json","bytes":104985,"sha256":"407804ea5a62f4f8823f48811ae0edbb82fac101e9cf4d7273e6e2f692bb4d59"},
+        {"path":"processor_config.json","bytes":29045,"sha256":"9716f939961fd410ebb41b1995498315784f9da89c6643e7c2beaaa29056b910"},
+        {"path":"statistics.json","bytes":4369657,"sha256":"abb0079680d5c360b7400caff48b248626dca4362a77131ebaecd2fc024786b0"},
+        {"path":"wandb_config.json","bytes":60,"sha256":"ef289703d6ce817669494c05b55e86d692c769a9a0d0d747a2aae3d1108b3def"}
+      ]
+    }
+  ]
+}

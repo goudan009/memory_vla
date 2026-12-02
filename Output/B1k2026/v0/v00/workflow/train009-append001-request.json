@@ -1,0 +1,19 @@
+{
+  "run": "b1k2026__v0__v00__train009",
+  "arm": "baseline",
+  "device": "a100",
+  "benchmark": "b1k2026",
+  "mode": "additional",
+  "expected_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+  "additional_steps": 20000,
+  "learning_rate": 0.0001,
+  "scheduler": "cosine",
+  "warmup_ratio": 0.05,
+  "gpus": [0, 1],
+  "microbatch": 8,
+  "gradient_accumulation_steps": 4,
+  "effective_batch": 64,
+  "checkpoint_interval": 5000,
+  "notes": "Train009 append001：沿用原配方，从20000追加到40000步，保留Adam/RNG/采样游标",
+  "preview": false
+}

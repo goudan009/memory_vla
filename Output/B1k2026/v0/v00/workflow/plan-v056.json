@@ -1,0 +1,18 @@
+{
+  "version": "v056",
+  "parent_plan": "v055",
+  "created_at": "2026-12-02T17:20:00-08:00",
+  "author": "Codex /root",
+  "goal": "在同一 Train009 谱系中把已完成的 20000 optimizer steps 追加到累计 40000 steps。",
+  "reason": "用户明确要求续训 Train009 的 20000→40000 步；严格 resume 入口只支持暂停作业，需使用已验收的 B1K-2026 additive training 入口。",
+  "mainline": ["train009-identity", "train009-additional-preview", "train009-additional-start", "train009-additional-monitor", "train009-additional-archive"],
+  "nodes": [
+    {"id":"train009-identity","title":"核对 Train009 完整断点与谱系","after":[],"parallel_branches":[],"acceptance":"实时 Workbench 确认 Train009 已退出且 step020000 完整；checkpoint、recipe/data/source 摘要和双 A100 Batch64 与原记录一致；不改动其他作业。"},
+    {"id":"train009-additional-preview","title":"追加阶段只读预检","after":["train009-identity"],"parallel_branches":[],"acceptance":"以原 checkpoint 为 expected_checkpoint，additional_steps=20000、LR=1e-4、cosine、warmup_ratio=0.05、GPU0/1、microbatch8、accumulation4、effective_batch64，并核对累计目标40000、保留 optimizer/RNG/cursor、检查点策略和容量。"},
+    {"id":"train009-additional-start","title":"提交 Train009 append001","after":["train009-additional-preview"],"parallel_branches":[],"acceptance":"只在 preview 与实际请求完全匹配后提交；沿用原 run_id 与目录，在 train009/continuations/append001 写入不可变父记录，不创建 Train010。"},
+    {"id":"train009-additional-monitor","title":"核对追加阶段真实更新","after":["train009-additional-start"],"parallel_branches":[],"acceptance":"工作台返回真实追加作业/状态；确认 optimizer step 从20000向40000推进、双 rank 有更新、输出和资源状态可追溯。"},
+    {"id":"train009-additional-archive","title":"归档追加配置与进度","after":["train009-additional-monitor"],"parallel_branches":[],"acceptance":"更新 progress.md/task.md，记录 append001、父 checkpoint、阶段配置、真实 job/输出和未完成依赖；保留原 step020000 及其评估。"}
+  ],
+  "locked_identity": {"benchmark":"b1k2026","version":"V_0_0","run_id":"b1k2026__v0__v00__train009","train_id":"train009","parent_step":20000,"target_step":40000,"additional_steps":20000,"checkpoint":"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint","gpus":[0,1],"microbatch":8,"accumulation":4,"effective_batch":64,"learning_rate":0.0001,"scheduler":"cosine","warmup_ratio":0.05,"seed":42,"optimizer_policy":"retain","rng_policy":"retain","dataset_cursor_policy":"retain","checkpoint_interval":5000},
+  "guardrails": ["不创建 Train010，不从通用基座重训，不改变数据、冻结范围、Batch 或 seed。","追加阶段必须先 preview，再用相同请求提交；不绕过 Workbench。","不停止、不删除其他训练、推理、评估或历史 checkpoint。","若 preview 发现身份、父 checkpoint、容量或已有 append 冲突则停止并报告。"]
+}

@@ -26,6 +26,7 @@ function create(host, callbacks) {
  center.classList.add('rg-center');
  host.innerHTML='<section class="rg"><div class="rg-toolbar"><div class="rg-seg" role="group" aria-label="展开粒度"><button data-depth="0">研究总览</button><button data-depth="1">实验方案</button><button data-depth="2">完整谱系</button></div><button data-cmd="add">＋ 新建</button><button data-cmd="focus">聚焦分支</button><div class="rg-spacer"></div><button data-cmd="fit" title="适应画布">适应</button><button class="rg-quiet" data-cmd="left" title="切换实验目录">目录</button><button class="rg-quiet" data-cmd="right" title="切换节点详情">详情</button><button class="rg-quiet" data-cmd="refresh" title="同步研究图谱">↻</button></div><div class="rg-canvas"><svg aria-label="研究图谱"><g class="rg-world"></g></svg><div class="rg-zoom"><button data-cmd="minus">−</button><span>100%</span><button data-cmd="plus">＋</button><button data-cmd="fit">适应</button></div><div class="rg-legend">● 完整任务评估　◌ 非完整评估（阶段或未完成）</div></div><div class="rg-menu" hidden></div><div class="rg-save" role="status" style="padding:5px 10px"></div></section>';
  const q=s=>host.querySelector(s), svg=q('svg'), world=q('.rg-world'), menu=q('.rg-menu');
+ q('.rg-legend').textContent='● 完整任务评估　◌ 阶段评估　绿色边框：运行中';
  const rootVersion=n=>{for(let x=n;x;x=ctx.nodes.get(x.parent))if(x.kind==='version'||x.kind==='engineering')return x.id;return null};
  const scopedItems=()=>data.items.filter(x=>x.scope===scope);
  const styleFor=id=>data.styles.find(x=>x.scope===scope&&x.record===id);
@@ -121,8 +122,8 @@ function create(host, callbacks) {
    }
    const record=n.raw?.raw, state=record?.status||record?.state;
    const running=['train','eval'].includes(n.kind)&&['running','training'].includes(state);
-   const evaluation=n.raw?.evaluationPresentation, active=id===selected, synthetic=!n.raw||['version','family','research','engineering'].includes(n.kind), fill=synthetic||active||train?c.bg:'#fff', stroke=active||train&&current?'#7098cd':synthetic||train?c.line:'#dce3ec';
-   const hollowEvaluation=Boolean(evaluation&&(evaluation.stage||evaluation.incomplete));
+   const evaluation=n.raw?.evaluationPresentation, active=id===selected, synthetic=!n.raw||['version','family','research','engineering'].includes(n.kind), fill=synthetic||active||train?c.bg:'#fff', stroke=running?'#16a34a':active||train&&current?'#7098cd':synthetic||train?c.line:'#dce3ec';
+   const hollowEvaluation=Boolean(evaluation&&evaluation.stage);
    const titleY=train?p.y+15:p.mid+4;
    const titleText=train?short(n.title,23):short(n.title,n.kind==='topic'?17:14);
    const detailText=hasPurpose(n)?'<text x="'+(p.x+12)+'" y="'+(p.y+30)+'" font-size="10.5" fill="#5f728b">'+esc(short(purpose(n),17))+'</text>':'';

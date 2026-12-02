@@ -578,10 +578,14 @@ class V12TrainingManager:
             state = json.loads((marker.parent / 'status.json').read_text()) if (marker.parent / 'status.json').exists() else dict(state='failed', error='missing worker state')
             process = self.processes.get(job_id(plan))
             worker = json.loads((marker.parent / 'worker.json').read_text()) if (marker.parent / 'worker.json').exists() else state
+            checkpoint_index = json.loads((marker.parent / 'checkpoint_index.json').read_text()) if (marker.parent / 'checkpoint_index.json').is_file() else {}
+            published_checkpoint = checkpoint_index.get('checkpoint')
             live = (process.poll() is None if process is not None else
                     bool(worker.get('process_start')) and process_token(worker.get('pid')) == worker['process_start'])
             if not live and state['state'] in ('starting','running'):
                 state = dict(state, state='failed', error='worker exited before final state')
+            state_for_row = dict(state)
+            state_for_row.pop('checkpoint', None)
             jobs.append(dict(id=job_id(plan), run=job_id(plan), training_run_id=plan['run_id'], benchmark='b1k2026',
                 version=plan.get('version'), display_version=plan.get('display_version'),
                 method_family=plan.get('method_family'), arm='baseline',
@@ -607,7 +611,8 @@ class V12TrainingManager:
                                  if (marker.parent/'pause.request').is_file() else None),
                 can_delete_files=True, can_delete_checkpoint=True,delete_requires_preview=True,
                 checkpoint_interval=plan['request'].get('finetune',{}).get('save_steps'),
-                can_delete=not live and state['state'] in ('complete','failed','paused','cancelled'), **state))
+                can_delete=not live and state['state'] in ('complete','failed','paused','cancelled'), **state_for_row,
+                checkpoint=published_checkpoint or state.get('checkpoint')))
         return dict(jobs=jobs)
 
     def _job(self, request):
@@ -913,6 +918,17 @@ class V12TrainingManager:
             sampling=sampling_progress(metrics, sampling),
             log_tail=train_log[-16000:],
             checkpoint_index=index)
+
+    def migration_preview(self, request):
+        """Read-only inventory for a legacy continuation migration."""
+        from benchmarks.b1k2026.training.migration import manager_preview
+        return manager_preview(self, request)
+
+    def migrate_continuation(self, request):
+        """Move one completed legacy append tree into its parent Train."""
+        from benchmarks.b1k2026.training.migration import manager_migrate
+        with self.lock:
+            return manager_migrate(self, request)
 
     def validation_preview(self, request):
         from benchmarks.b1k2026.training.validation_workbench import shared_manager

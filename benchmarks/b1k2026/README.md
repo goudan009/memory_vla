@@ -1,4 +1,5 @@
 # B1K-2026 code and artifact ownership
+Official external weights are organized under train_official/step150000 for continuation and result lookup. Runtime inference still uses model_role=official and does not fabricate a local trainNNN record.
 
 ## Artifacts and identity
 

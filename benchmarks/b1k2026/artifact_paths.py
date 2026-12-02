@@ -121,9 +121,9 @@ def _next_eval(root: Path) -> Path:
 def next_eval_directory(checkpoint, *, official: bool = False) -> Path:
     checkpoint = Path(checkpoint).resolve()
     if official:
-        # Official weights have no training run; make their step-zero lineage
-        # explicit so every evaluation remains grouped under a model step.
-        return _next_eval(checkpoint / "official" / "step000000")
+        # Official weights are externally trained artifacts. Keep their
+        # continuation-friendly lineage explicit without inventing a trainNNN.
+        return _next_eval(checkpoint / "train_official" / "step150000")
     else:
         step = checkpoint.parent
         if not STEP_DIR.fullmatch(step.name) or checkpoint.name != "checkpoint":
@@ -142,7 +142,7 @@ def next_task_eval_directory(checkpoint, task_id: int, *, official: bool = False
         raise ValueError("evaluation task ID must be a nonnegative integer")
     checkpoint = Path(checkpoint).resolve()
     if official:
-        step = checkpoint / "official" / "step000000"
+        step = checkpoint / "train_official" / "step150000"
     else:
         step = checkpoint.parent
         if not STEP_DIR.fullmatch(step.name) or checkpoint.name != "checkpoint":

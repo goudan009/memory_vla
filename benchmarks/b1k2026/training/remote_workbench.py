@@ -152,6 +152,10 @@ except Exception as error:
             return self._remote('start',request)
     def resume(self, request): return self._remote('resume',request)
     def detail(self, request): return self._remote('detail',request)
+    def migration_preview(self, request): return self._remote('migration_preview',request)
+    def migrate_continuation(self, request):
+        with self.lock:
+            return self._remote('migrate_continuation',request)
     def validation_preview(self, request): return self._remote('validation_preview',request)
     def validation_start(self, request): return self._remote('validation_start',request)
     def validation_stop(self, request): return self._remote('validation_stop',request)

@@ -1,0 +1,90 @@
+{
+  "version": "v054",
+  "parent_plan": "v053",
+  "created_at": "2026-12-02T09:00:00-08:00",
+  "author": "Codex /root",
+  "goal": "完成B1K-2026官方GR00T N1.7 Task000十回合完整闭环评估并归档真实结果。",
+  "reason": "按任务书直接复用统一工作台，不训练、不续训、不改模型或评估配置。",
+  "mainline": [
+    "official-radio-identity",
+    "official-radio-research-graph",
+    "official-radio-inference",
+    "official-radio-evaluation",
+    "official-radio-review",
+    "official-radio-archive"
+  ],
+  "nodes": [
+    {
+      "id": "official-radio-identity",
+      "title": "核对官方权重、源码、资源和实验身份",
+      "after": [],
+      "parallel_branches": ["official-radio-research-graph"],
+      "acceptance": "真实官方150000步权重、摘要、源码、task_description指令、既有作业和GPU资源均核对；不停止其他作业。"
+    },
+    {
+      "id": "official-radio-research-graph",
+      "title": "登记官方基线主题与Task0评估方案",
+      "after": ["official-radio-identity"],
+      "parallel_branches": [],
+      "acceptance": "以真实revision增量保存研究图谱，复用或创建同类Topic/Scheme，不覆盖既有节点。"
+    },
+    {
+      "id": "official-radio-inference",
+      "title": "复用或启动官方Radio推理服务",
+      "after": ["official-radio-identity"],
+      "parallel_branches": ["official-radio-research-graph"],
+      "acceptance": "通过inference preview/start得到ready服务，权重、Task000、语言模式、Temporal Ensemble和RTC配置匹配，记录真实host/port/PID/GPU。"
+    },
+    {
+      "id": "official-radio-evaluation",
+      "title": "启动单卡双环境十回合完整评估",
+      "after": ["official-radio-inference", "official-radio-research-graph"],
+      "parallel_branches": [],
+      "acceptance": "launch preview核对instances 0/1、rollouts 5、seed 42起始分配、总有效回合10、逐步录像和真实GPU，再start并完成10个有效回合。"
+    },
+    {
+      "id": "official-radio-review",
+      "title": "核查逐回合结果、录像和动作质量",
+      "after": ["official-radio-evaluation"],
+      "parallel_branches": [],
+      "acceptance": "逐回合保留success/steps/Q-score/失败原因/录像，计算统一指标与95% Wilson区间，区分无效尝试并完成动作质量人工核查。"
+    },
+    {
+      "id": "official-radio-archive",
+      "title": "归档报告、进度、交接和图谱结果",
+      "after": ["official-radio-review"],
+      "parallel_branches": [],
+      "acceptance": "更新task.md、progress.md、official-radio-task.md、official-radio-handoff.json及evalNNN目录报告，不创建Train010，不覆盖历史评估。"
+    }
+  ],
+  "locked_identity": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "research_topic": "官方基线能力验证",
+    "research_scheme": "Task0官方权重评估",
+    "model": "GR00T N1.7",
+    "model_role": "official",
+    "task_id": 0,
+    "task": "turning_on_radio",
+    "official_training_steps": 150000,
+    "artifact_lineage": "train_official/step150000",
+    "checkpoint_sha256": "cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3",
+    "groot_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+    "instances": [0, 1],
+    "rollouts_per_environment": 5,
+    "total_valid_rounds": 10,
+    "seed_start": 42,
+    "language_mode": "task_description",
+    "language": "Turn on the radio receiver that's on the table in the living room.",
+    "temporal_ensemble": true,
+    "rtc": false,
+    "record_video": true,
+    "video_steps_per_render": 1
+  },
+  "guardrails": [
+    "不训练、不续训、不改模型、不改控制器、不改成功判据。",
+    "不停止Train009或其他活动作业。",
+    "所有启动均经过Workbench preview并核对真实回执。",
+    "评估失败不等于工程链路失败；完整闭环仍可登记DONE。"
+  ]
+}

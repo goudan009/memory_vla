@@ -99,7 +99,7 @@ def test_native_eval_binds_exact_service_and_separates_sim_gpu(setup):
     assert plan['seed'] == plan['evaluator']['seed'] == 0
     assert plan['evaluation_data']['task_id'] == 0
     assert len(plan['evaluation_data']['sha256']) == 64
-    assert '/official/step000000/eval/task000/eval001' in plan['output']
+    assert '/train_official/step150000/eval/task000/eval001' in plan['output']
     assert 'run_v12_b1k2026.py' in prepared['command']
 
 

@@ -22,6 +22,11 @@ class Context(B1K2026EvaluationMixin):
     def _v12_config(self):
         config = super()._v12_config()
         config.update(python=Path(SETTINGS['python']), upstream=Path(SETTINGS['upstream']))
+        if SETTINGS.get('official_checkpoint'):
+            config.update(
+                checkpoint=Path(SETTINGS['official_checkpoint']),
+                checkpoint_sha256=SETTINGS.get('official_checkpoint_sha256', config['checkpoint_sha256']),
+            )
         return config
     def snapshot(self):
         return []

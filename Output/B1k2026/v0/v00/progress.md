@@ -1,5 +1,24 @@
 # Progress
 
+# Plan v056 — Train009 追加训练 20000→40000（2026-12-02）
+
+> 当前动作：Train009 append001 已通过追加阶段 preview 并提交，正在双 A100 0/1 上从累计 step20000 向 step40000 运行；严格“续跑训练”按钮对已完成作业按设计不可用，应使用同一训练记录的“追加训练”入口。
+> Agent Session：Codex /root；控制端 4090，训练端 A100；计划文件：[workflow/plan-v056.json](workflow/plan-v056.json)。
+
+| 节点 | 状态 | 实测记录 |
+| --- | --- | --- |
+| Train009 身份与断点核对 | 已完成 | 正式记录 `b1k2026__v0__v00__train009` 已退出并完成 step020000；父 checkpoint `/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint`，SHA `2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8`；原配方为双 A100、`2×8×4=64`、Task40、stride1/global_random、seed42。 |
+| 追加阶段 preview | 已完成 | `/api/training/resume` preview 通过；`additional_steps=20000`、目标累计40000、LR `1e-4`、Cosine、warmup `0.05`、Adam/RNG/采样游标 retain、每5000累计步保存；生成 `workflow/train009-append001-preview.json`。 |
+| Train009 append001 实际提交 | 已提交并运行 | 作业 `b1k2026__v0__v00__train009__append001`，PID `2035587`，输出 `train009/continuations/append001`；启动回执见 `workflow/train009-append001-start.json`。 |
+| 首个真实更新 | 已核实 | 实时 detail 从 starting 进入 running；最近快照 step `20045/40000`，worker_alive=true，双 A100 GPU0/1；step20045 已有训练更新，rank0 step耗时约1.76s，峰值显存约40.4GiB。 |
+| 后续监控与归档 | 进行中 | 追加阶段仍在运行；需终态确认 step40000、完整 checkpoint/hash、additional_events 与自动报告后再标记完成。原 train009 step020000 及其他作业保持不变。 |
+
+2026-12-02 path correction: official GR00T N1.7 150000-step evaluations now resolve under train_official/step150000. Runtime identity remains model_role=official; no Train010 or fabricated local training run is created.
+
+## Official Radio inference registration (2026-12-02, plan v054)
+
+The A100 device configuration now points to `/nvme3/projects/memory_vla/outputs/official-radio-checkpoint/turning_on_radio_GR00T-checkpoint-150000` with SHA256 `cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3`. The remote directory and `config.json` were verified present; the registered lineage is `V0/V0.0/train_official/step150000`, while the runtime request remains `model_role=official`, Task0, `task_description`, Temporal Ensemble on, RTC off. After the existing A100 source sync (`ac79ff37d1f56fc383aeb23d16a532292eacbf56df0a31c85867e5efb70734ac`), the 8765 service was reloaded with `KillMode=process`; existing evaluation workers were preserved. `GET /api/inference/options?device=a100&benchmark=b1k2026` now exposes the official entry and the four-session `connection-v1` capacity. No official inference service or evaluation was started in this step; the user may select the first `官方 Radio 权重` entry and start it on A100 GPU3.
+
 ## Plan v053 — 夜间科研训练与自动评估（2026-12-02）
 
 > 当前动作：Train009 正式训练与 Train007 append001 Step12000 阶段闭环并行运行；不创建 Train010，不提前做 GPU2 续训决定。
@@ -487,4 +506,8 @@ Previous preflight cleanup was performed by Agent via protected Workbench deleti
 | 交接统一评估 | 未执行 | 无实际checkpoint或结果，不自行启动闭环。 |
 
 阻塞处置：保持用户批准的全部科学配方、完整断点保存及严格恢复状态，不删除其他作业权重、不改存储根目录、不启动无法容纳保存预算的训练。需先提供足够容量或明确指定可清理且无依赖的其他产物，再按资源管理受保护流程处理；容量解决后重新读最新计划、同步与核验源码/资源、同配方preview/start。预览回执摘要见workflow/open-door-preview-evidence.json。没有安装新的监控器或排入GPU队列；既有抓袋与其他作业继续运行。
+
+# Plan v055 — 统一追加训练目录迁移（2026-12-02）
+
+本轮为工程迁移，不新增 Train 编号、不启动 GPU。`workflow/plan-v055.json` 已登记主线：扫描 `continuations/append*`、受保护 preview/确认迁移、统一路径引用与 CPU/API 回归。只读核对显示 Train007 append001 已完成且训练 worker 已退出；Train009 的推理服务与评估仍在运行，但未引用 Train007 追加路径，因此 append001 可在 A100 远端再次通过迁移 preview 后处理。迁移代码保留旧 job/报告/哈希映射，目标冲突或活动进程会拒绝执行；尚未完成远端 preview/start 前不删除旧目录。
 

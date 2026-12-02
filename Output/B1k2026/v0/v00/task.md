@@ -1,5 +1,15 @@
 # B1K2026 / V0 / V00
 
+## Train009 additive continuation (2026-12-02, plan v056)
+
+用户明确要求把正式 Train009 从累计 20000 追加到 40000 步。严格“续跑训练”只对暂停作业开放；本次沿同一 run 使用追加训练入口，保留 step020000 完整 checkpoint、Adam/RNG/采样游标，不创建 Train010。锁定阶段配置：双 A100 GPU0/1、microbatch8、accumulation4、有效 Batch64、LR1e-4、Cosine、warmup5%、seed42、每5000累计步保存。追加 preview 已通过并实际提交 `b1k2026__v0__v00__train009__append001`；当前首个实时快照约 step20045/40000，终态 checkpoint 与报告待归档。详见 [workflow/plan-v056.json](workflow/plan-v056.json) 和 [progress.md](progress.md) 的 Plan v056。
+
+## Official Radio baseline path (2026-12-02, plan v054)
+
+The official GR00T N1.7 150000-step weights are archived under train_official/step150000 as a continuation-friendly lineage. Runtime inference remains model_role=official; no Train010 or fabricated local training run is created. Task000 evaluations resolve under this lineage at eval/task000/evalNNN so later continuation training and result lookup use the same official step identity.
+
+The A100 Workbench registration resolves the published checkpoint at `/nvme3/projects/memory_vla/outputs/official-radio-checkpoint/turning_on_radio_GR00T-checkpoint-150000` (SHA256 `cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3`). In the B1K-2026 inference page it is the first `官方 Radio 权重` option, with `model_role=official`, Task0, and `version=V_0_0`; no inference or evaluation was started by this configuration step.
+
 ## 抓袋专项执行补充（2026-12-01，plan v050）
 
 用户明确指定沿用train008、A100 GPU0并关闭其推理。旧train008/preflight001仅为无checkpoint的性能工程记录，已通过工作台受保护清理永久删除，审计回执保留；新配方预检使用同一科研预留号下的preflight002，避免覆盖历史身份。随机种子继承实际train007的42，无须额外审批。正式科研身份b1k2026__v0__v00__train008，GPU UUID GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70；单卡micro8×accum8=64，其余抓袋科学配置和6000步预算不变。原工作台严格恢复及固定阶段验证通过后启动；现有120秒巡检监管预检、正式训练和三保存点验证/交接，不启动008闭环，不清理计划内权重。

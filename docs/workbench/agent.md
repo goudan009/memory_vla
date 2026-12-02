@@ -1,4 +1,5 @@
 # 训练、推理与评估的工作台执行手册
+官方 GR00T N1.7 150000 步评估产物使用 train_official/step150000 谱系；运行时仍传 model_role=official，评估结果由统一 resolver 写入该谱系下的 task-scoped eval 目录。
 
 在 4090 仓库所在主机使用 `http://127.0.0.1:8765`。设备的训练、推理与仿真能力见 [设备说明](../../train/DEVICES.md)。实际在线状态、支持任务、GPU 和路径以当前 API 响应为准。
 

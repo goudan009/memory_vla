@@ -99,7 +99,10 @@ class B1K2026EvaluationMixin:
         """Find canonical descendants, including completed outputs after a reload."""
         result = []
         root = self.root / 'Output/B1k2026/v0/v00'
-        for marker in sorted(root.glob('train*/step*/eval/task*/eval*/job.json')):
+        markers = list(root.glob('train*/step*/eval/task*/eval*/job.json'))
+        markers.extend(root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
+        markers.extend(root.glob('train_official/step*/eval/task*/eval*/job.json'))
+        for marker in sorted(markers):
             folder = marker.parent.relative_to(self.root).as_posix()
             output, plan = self.native_run(folder)
             identity = plan.get('policy_identity') or {}
@@ -128,7 +131,7 @@ class B1K2026EvaluationMixin:
             relative = path.relative_to(root).as_posix()
         except ValueError:
             raise ValueError('只能操作 B1K-2026 的单次评估目录') from None
-        if not re.fullmatch(r'(train[0-9]{3,}|official)/step[0-9]{6,}/eval/task[0-9]{3}/eval[0-9]{3,}', relative):
+        if not re.fullmatch(r'(train[0-9]{3,}|train_official|official)/step[0-9]{6,}/eval/task[0-9]{3}/eval[0-9]{3,}', relative):
             raise ValueError('只能操作 B1K-2026 的单次评估目录')
         if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_dir():
             raise ValueError('评估目录不存在或含有软链接')

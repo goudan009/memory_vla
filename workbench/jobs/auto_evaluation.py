@@ -156,13 +156,49 @@ class AutoEvaluation:
 
     def tick(self):
         plans = self.snapshot()["plans"]
-        if not any(i["state"] not in TERMINAL for p in plans for i in p["items"].values()):
+        if not any(
+            i["state"] not in TERMINAL
+            or (i["state"] == "review" and not i.get("pipeline_id"))
+            for p in plans for i in p["items"].values()
+        ):
             return
         pipelines = {p["id"]: p for p in self.pipeline.snapshot("b1k2026")}
         evaluations = self.adapter.evaluations()
+        jobs = self.adapter.training_jobs()
+        catalog = self.adapter.catalog()
         # Reconcile durable receipts before attempting any new submission.
         for plan in plans:
             for step, item in plan["items"].items():
+                # A historical plan can be left in review after the controller
+                # missed a published checkpoint.  Before treating review as a
+                # terminal state, safely re-associate an already-completed,
+                # exact-match evaluation.  This path never submits a new job.
+                if item["state"] == "review" and not item.get("pipeline_id"):
+                    finder = getattr(self.adapter, "find_existing", None)
+                    existing_id = finder(plan, step, evaluations) if finder else None
+                    if existing_id:
+                        self._update(plan["id"], step,
+                                     state="existing",
+                                     evaluation_id=existing_id,
+                                     message="已回挂同范围、协议及回合数的完成评估")
+                        continue
+                    job = next((j for j in jobs if j.get("id") == plan["run"] or j.get("run") == plan["run"]), None)
+                    ckpt = next((c for c in catalog.get("checkpoints", [])
+                                 if c.get("published") is True
+                                 and c.get("job_id") == plan["run"]
+                                 and c.get("optimizer_step") == int(step)), None)
+                    if job and ckpt:
+                        try:
+                            existing = self.adapter.request(plan, job, ckpt, catalog, evaluations)
+                        except (KeyError, TypeError, ValueError):
+                            existing = None
+                        if existing and existing.get("existing"):
+                            self._update(plan["id"], step,
+                                         state="existing",
+                                         evaluation_id=existing["existing"],
+                                         checkpoint_sha256=ckpt.get("checkpoint_sha256"),
+                                         message="已回挂同范围、协议及回合数的完成评估")
+                            continue
                 if item["state"] in TERMINAL or not item.get("pipeline_id"):
                     continue
                 p = pipelines.get(item["pipeline_id"])
@@ -192,11 +228,36 @@ class AutoEvaluation:
                                  message='评估已暂停或收据暂不可见，请核对；不阻塞其他作业')
                 elif item.get('state') != 'evaluating' or item.get('evaluation_id') != eid:
                     self._update(plan["id"], step, state="evaluating", evaluation_id=eid)
+        # A checkpoint can be published before its turn is eligible to start.
+        # Make that durable state visible instead of leaving the item at the
+        # initial waiting_checkpoint label while an earlier evaluation runs.
+        # This preserves strict per-training checkpoint ordering.
+        for plan in plans:
+            ordered_steps = sorted(plan["items"], key=int)
+            published = {
+                int(c.get("optimizer_step"))
+                for c in catalog.get("checkpoints", [])
+                if c.get("published") is True
+                and c.get("job_id") == plan["run"]
+                and isinstance(c.get("optimizer_step"), int)
+            }
+            for index, step in enumerate(ordered_steps):
+                if index == 0 or int(step) not in published:
+                    continue
+                item = plan["items"][step]
+                previous = plan["items"][ordered_steps[index - 1]]
+                if item["state"] in TERMINAL or item.get("pipeline_id"):
+                    continue
+                if previous.get("pipeline_id") and previous.get("state") not in TERMINAL:
+                    self._update(
+                        plan["id"],
+                        step,
+                        state="waiting_previous_evaluation",
+                        message="Checkpoint 已发布，等待同训练较早步数评估完成",
+                    )
         # Serialize startup only (port/remote process record), not running evaluation.
         if any(p["state"] in ACTIVE for p in pipelines.values()):
             return
-        jobs = self.adapter.training_jobs()
-        catalog = self.adapter.catalog()
         for plan in self.snapshot()["plans"]:
             # Preserve per-training checkpoint order but allow other plans on the other GPU.
             if any(i.get('pipeline_id') and i['state'] not in TERMINAL for i in plan['items'].values()):

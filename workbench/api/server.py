@@ -105,8 +105,85 @@ class DetachedEvaluation:
         return 0 if status in ['completed','complete'] else 1
 
 
+_MIGRATED_APPEND_PATH = re.compile(
+    r"(?P<prefix>(?:^|/)Output/B1k2026/v0/v00/train\d{3,})/"
+    r"continuations/(?P<append>append\d+)/(?P<tail>.+)$"
+)
+
+
+def _canonical_migrated_path(value):
+    """Return the canonical Train path for a legacy append artifact path."""
+    if not isinstance(value, str):
+        return value
+    match = _MIGRATED_APPEND_PATH.search(value)
+    if not match:
+        return value
+    return (value[:match.start('prefix')] + match.group('prefix') + '/'
+            + match.group('tail'))
+
+
+def _normalize_migrated_evaluation(row):
+    """Expose migrated evaluation records at the canonical Train path.
+
+    The original execution identity remains available under ``legacy_*`` so
+    immutable historical reports and hashes are not rewritten.  Normalizing
+    only records whose canonical output exists also keeps pre-migration
+    compatibility fixtures addressable until their artifact is migrated.
+    """
+    if not isinstance(row, dict):
+        return row
+    candidates = []
+    for key in ('output', 'folder'):
+        value = row.get(key)
+        canonical = _canonical_migrated_path(value)
+        if canonical != value:
+            candidates.append((value, canonical))
+    policy = row.get('policy_identity')
+    checkpoint = policy.get('checkpoint') if isinstance(policy, dict) else None
+    checkpoint_path = checkpoint.get('path') if isinstance(checkpoint, dict) else checkpoint
+    canonical_checkpoint = _canonical_migrated_path(checkpoint_path)
+    if canonical_checkpoint != checkpoint_path:
+        candidates.append((checkpoint_path, canonical_checkpoint))
+    if not candidates:
+        return row
+    canonical_output = _canonical_migrated_path(row.get('output'))
+    if not canonical_output or not Path(canonical_output).exists():
+        return row
+    result = dict(row)
+    # Keep exact values for audit/reproducibility while canonicalizing the
+    # operational fields consumed by the launch and result-analysis UIs.
+    for key in ('output', 'folder', 'command', 'run', 'artifact_path'):
+        value = result.get(key)
+        canonical = _canonical_migrated_path(value)
+        if canonical != value:
+            result.setdefault('legacy_' + key, value)
+            result[key] = canonical
+    def rewrite(value):
+        if isinstance(value, str):
+            return _canonical_migrated_path(value)
+        if isinstance(value, list):
+            return [rewrite(item) for item in value]
+        if isinstance(value, dict):
+            return {key: rewrite(item) for key, item in value.items()}
+        return value
+    for key in ('command', 'argv', 'plan', 'policy_identity', 'eval_spec',
+                'training_identity'):
+        if key in result:
+            original = result[key]
+            rewritten = rewrite(original)
+            if rewritten != original:
+                result.setdefault('legacy_' + key, original)
+                result[key] = rewritten
+    result['migration_reference'] = dict(
+        schema='b1k2026-continuation-migration-v1',
+        legacy_path=candidates[0][0], canonical_path=candidates[0][1],
+        preserved=True)
+    return result
+
+
 def restore_evaluation_jobs(manager, records):
     for row in reversed(records):
+        row = _normalize_migrated_evaluation(row)
         if row.get('kind') == 'b1k2026_websocket' and not Path(row['output']).is_dir():
             continue
         manager.jobs.append(dict(id=row['id'],process=DetachedEvaluation(row),gpus=set(row['gpus']),
@@ -147,13 +224,17 @@ def restore_evaluation_jobs(manager, records):
         native_paths.extend(artifact_root.glob('train*/step*/eval/task*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('train*/preflight*/step*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('train*/preflight*/step*/eval/task*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/continuations/append*/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train_official/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train_official/step*/eval/task*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('official/step*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('official/step*/eval/task*/eval*/job.json'))
     for path in sorted(native_paths):
         runner_path = path.with_name('runner.json')
         if not runner_path.is_file():
             continue
-        plan = json.loads(path.read_text())
+        plan = _normalize_migrated_evaluation(json.loads(path.read_text()))
         runner = json.loads(runner_path.read_text())
         state = runner.get('state')
         terminal = ('complete', 'paused', 'failed') if path.is_relative_to(artifact_root) else ('complete',)
@@ -668,7 +749,7 @@ class Handler(BaseHTTPRequestHandler):
         if manager is None:
             self._json({"error": "启动服务未初始化"}, 503)
             return
-        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete','/validation-start')) or route == '/api/inference/stop' else None
+        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete','/validation-start','/migrate-continuation')) or route == '/api/inference/stop' else None
         if start_lock is not None:
             start_lock.acquire()
         try:
@@ -713,7 +794,8 @@ class Handler(BaseHTTPRequestHandler):
             operation = {'preview': 'prepare', 'start': 'start', 'sync': 'sync', 'stop': 'stop', 'dataset': 'prepare_dataset',
                          'pause':'pause','delete':'delete','finish':'finish','restore-stop':'stop_restore','cancel':'cancel','resume':'resume',
                          'checkpoint-delete':'delete_checkpoint','validation-preview':'validation_preview',
-                         'validation-start':'validation_start','validation-stop':'validation_stop'}[action]
+                         'validation-start':'validation_start','validation-stop':'validation_stop',
+                         'migration-preview':'migration_preview','migrate-continuation':'migrate_continuation'}[action]
             if route == '/api/launch/start' and (request.get('task40_collect') is True
                                                  or request.get('task40_forward') is True):
                 with self.task40_launch_lock:
@@ -1199,7 +1281,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if route in ("/api/launch/preview", "/api/launch/start", "/api/launch/pause", "/api/launch/delete", "/api/launch/finish", "/api/launch/restore-stop", "/api/inference/preview", "/api/inference/start", "/api/inference/stop",
                      "/api/training/preview", "/api/training/start", "/api/training/sync", "/api/training/stop", "/api/training/cancel", "/api/training/delete", "/api/training/checkpoint-delete", "/api/training/resume", "/api/training/dataset",
-                     "/api/training/validation-preview", "/api/training/validation-start", "/api/training/validation-stop"):
+                     "/api/training/validation-preview", "/api/training/validation-start", "/api/training/validation-stop",
+                     "/api/training/migration-preview", "/api/training/migrate-continuation"):
             self._launch_post(route)
             return
         if route != "/api/preview":
@@ -1421,6 +1504,7 @@ class Handler(BaseHTTPRequestHandler):
                 output = (self.launch_manager.root / run).resolve()
                 relative = output.relative_to(artifact_root).as_posix() if output.is_relative_to(artifact_root) else ''
                 valid_layout = (re.fullmatch(r'train\d{3,}/(?:preflight\d{3}/)?step\d{6,}/(?:eval/task\d{3,}/)?eval\d{3,}', relative)
+                                or re.fullmatch(r'train_official/step\d{6,}/(?:eval/task\d{3,}/)?eval\d{3,}', relative)
                                 or re.fullmatch(r'official/step\d{6,}/(?:eval/task\d{3,}/)?eval\d{3,}', relative))
                 try:
                     marker = json.loads((output / 'job.json').read_text())

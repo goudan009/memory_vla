@@ -122,7 +122,56 @@ class B1K2026AutoAdapter:
         return catalog
 
     def evaluations(self):
-        return rows(self.evaluation.snapshot())
+        records = rows(self.evaluation.snapshot())
+        seen = {value.get("id") for value in records if isinstance(value, dict)}
+        # Some older B1K evaluations were completed through the native runner
+        # before a launch receipt was persisted.  Treat their canonical output
+        # artifacts as read-only evaluation records so auto-evaluation can
+        # safely reconcile them without relaunching anything.
+        for training in self.training_jobs():
+            output = training.get("output") if isinstance(training, dict) else None
+            if not output:
+                continue
+            root = Path(output)
+            if not root.exists():
+                continue
+            evaluation_paths = list(root.glob("step*/eval/task*/eval*/evaluation.json"))
+            evaluation_paths.extend(root.glob("continuations/append*/step*/eval/task*/eval*/evaluation.json"))
+            for evaluation_path in evaluation_paths:
+                try:
+                    evaluation = json.loads(evaluation_path.read_text())
+                    job_path = evaluation_path.with_name("job.json")
+                    job = json.loads(job_path.read_text()) if job_path.exists() else {}
+                except (OSError, ValueError):
+                    continue
+                if not isinstance(evaluation, dict) or evaluation.get("state") != "complete":
+                    continue
+                record = dict(job) if isinstance(job, dict) else {}
+                record.update(evaluation)
+                record.setdefault("id", evaluation.get("workbench_job_id") or job.get("job_id"))
+                step_name = evaluation_path.parents[3].name
+                if step_name.startswith("step") and step_name[4:].isdigit():
+                    record["_optimizer_step"] = int(step_name[4:])
+                record["_run_id"] = training.get("id") or training.get("run")
+                record.setdefault("run_id", record["_run_id"])
+                if not record.get("id") or record["id"] in seen:
+                    continue
+                records.append(record)
+                seen.add(record["id"])
+        return records
+
+    def find_existing(self, plan, step, evaluations):
+        config = plan["config"]
+        selection = config.get("stage_selection") if config.get("scope") == "stage" else None
+        for value in evaluations:
+            if not isinstance(value, dict):
+                continue
+            if value.get("_run_id") != plan["run"] or value.get("_optimizer_step") != int(step):
+                continue
+            if matching_result(value, value.get("checkpoint_sha256"), selection,
+                               config["episodes"], config["seed"], 0):
+                return value.get("id")
+        return None
 
     def release(self, pipeline):
         service = pipeline.get("service")

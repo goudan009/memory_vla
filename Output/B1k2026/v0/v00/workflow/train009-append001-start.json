@@ -1,0 +1,1 @@
+{"job_id": "b1k2026__v0__v00__train009__append001", "run_id": "b1k2026__v0__v00__train009", "pid": 2035587, "state": "starting", "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001", "notes": "Train009 append001：沿用原配方，从20000追加到40000步，保留Adam/RNG/采样游标"}

@@ -26,7 +26,6 @@
 .rg-node .rg-box,.rg-toggle circle,.rg-wire{vector-effect:none}
 .rg-node.rg-running .rg-box{stroke:#16a34a;stroke-width:1.25}
 .rg-node.rg-running[aria-pressed=true] .rg-box{stroke-width:1.75}
-.rg-node.rg-running>circle{fill:#16a34a}
 .rg-menu{position:fixed;z-index:1000;background:white;border:1px solid #dce4ee;box-shadow:0 8px 25px #25426822;padding:5px;border-radius:7px;min-width:155px}
 .rg-menu[hidden]{display:none}.rg-menu button{display:block;width:100%;text-align:left;border:0}
 .rg-editor{border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px;display:grid;gap:7px}

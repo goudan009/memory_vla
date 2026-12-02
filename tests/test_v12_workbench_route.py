@@ -100,6 +100,28 @@ def test_completed_native_run_survives_primary_workbench_reload(tmp_path):
     assert any(item["path"] == "json/radio.json" for item in jobs[0]["artifacts"])
 
 
+def test_continuation_native_evaluation_survives_primary_workbench_reload(tmp_path):
+    from view_results import restore_evaluation_jobs
+
+    manager = LaunchManager(tmp_path, log_root=tmp_path / "logs")
+    manager.log_root.mkdir()
+    output = (tmp_path / "Output/B1k2026/v0/v00/train007/continuations/append001"
+              / "step012000/eval/task040/eval001")
+    output.mkdir(parents=True)
+    plan = dict(job_id="train007-step012000-task040", output=str(output),
+                kind=c.B1K2026, benchmark="b1k2026", version="V_0_0",
+                task_id=40, gpus=[0], started_at="fixture")
+    (output / "job.json").write_text(json.dumps(plan))
+    (output / "runner.json").write_text(json.dumps(dict(
+        state="complete", evaluator_returncode=0, evaluator_argv=["python", "evaluator.py"])))
+
+    restore_evaluation_jobs(manager, [])
+    jobs = manager.snapshot()
+    assert [job["id"] for job in jobs] == [plan["job_id"]]
+    assert jobs[0]["folder"].endswith(
+        "train007/continuations/append001/step012000/eval/task040/eval001")
+
+
 @pytest.mark.parametrize('relative', [
     'V_1_2/official/public_test_instance_18_attempt_02',
     'b1k2026/V_0_0/official/b1k2026__v0_0__official__instance18__attempt02',
@@ -151,6 +173,12 @@ def test_self_trained_task40_route_does_not_unlock_official_radio(tmp_path,monke
     checkpoint=tmp_path/'Output/B1k2026/v0/v00/train001/step000004/checkpoint'
     checkpoint.mkdir(parents=True)
     identity=_training_checkpoint(checkpoint)
+    # Evaluation now requires an exact published training-scope marker.
+    # This fixture represents a full-task run, so record that scope explicitly.
+    (checkpoint.parent.parent/'job.json').write_text(json.dumps(dict(
+        run_id=identity['run_id'],
+        data_manifest_sha256=identity['data_manifest_sha256'],
+        request=dict())))
     monkeypatch.setattr(c,'inspect_upstream',lambda root:dict(root=str(root),revision=c.FORK_REVISION))
     manager=LaunchManager(tmp_path,log_root=tmp_path/'logs')
     config=dict(python=python,upstream=upstream,behavior_python=python,behavior_root=behavior,
@@ -181,9 +209,11 @@ def test_self_trained_task40_route_does_not_unlock_official_radio(tmp_path,monke
     legacy.mkdir(parents=True)
     with pytest.raises(ValueError,match='legacy output is read-only'):
         manager.prepare({**request, 'checkpoint':str(legacy)})
+    # Evaluation validates the published inference identity, not optimizer bytes.
+    # Strict training-state integrity is enforced only on resume paths.
     (checkpoint/'optimizer.pt').write_bytes(b'changed')
-    with pytest.raises(ValueError,match='training state hash'):
-        manager.prepare(request)
+    reprepared = manager.prepare(request)['plan']
+    assert reprepared['policy_identity']['training_identity'] == identity
 
 
 @pytest.mark.parametrize('version,prefix,directory', [
