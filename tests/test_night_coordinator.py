@@ -80,6 +80,76 @@ class NightTests(unittest.TestCase):
             self.assertEqual(c.tick(self.root, self.path, config), 0)
             self.assertNotIn('恢复巡检：', run.call_args.kwargs['input'])
 
+    def config(self, **extra):
+        path = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(path, dict(argv=['fixture-agent'], timeout_seconds=60, **extra))
+        return path
+
+    def test_healthy_running_is_silent_for_half_hour(self):
+        self.mark('a', 'running', job_ids=['job-a'])
+        self.mark('c', 'complete', evidence=['fixture'])
+        config = self.config()
+        with patch.object(c.subprocess, 'run') as run, patch.object(c, 'observe_running') as observe:
+            for minute in range(0, 31, 3):
+                observe.return_value = {'job-a': dict(state='running', step=minute+1)}
+                with patch.object(c, 'utcnow', return_value=self.now+timedelta(minutes=minute)):
+                    self.assertEqual(c.tick(self.root, self.path, config), 0)
+            run.assert_not_called()
+
+    def test_terminal_event_wakes_once_and_not_claimed_complete(self):
+        self.mark('a', 'running', job_ids=['job-a'])
+        self.mark('c', 'complete', evidence=['fixture'])
+        config = self.config()
+        with patch.object(c.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as run, \
+                patch.object(c, 'observe_running', return_value={'job-a': dict(state='complete')}):
+            for minute in (0, 3, 6):
+                with patch.object(c, 'utcnow', return_value=self.now+timedelta(minutes=minute)):
+                    self.assertEqual(c.tick(self.root, self.path, config), 0)
+            self.assertEqual(run.call_count, 1)
+        self.assertEqual(self.states()['a'], 'running')
+        self.assertEqual(self.states()['b'], 'waiting_dependency')
+
+    def test_blocker_diagnosis_is_bounded_and_requires_repair_evidence(self):
+        self.mark('a', 'blocked', blocker_kind='engineering')
+        self.mark('c', 'complete', evidence=['fixture'])
+        config = self.config()
+        with patch.object(c.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as run:
+            with patch.object(c, 'utcnow', return_value=self.now):
+                self.assertEqual(c.tick(self.root, self.path, config), 0)
+                self.assertIn('diagnostic_only', run.call_args.kwargs['input'])
+            self.mark('a', 'ready')
+            with patch.object(c, 'utcnow', return_value=self.now+timedelta(minutes=3)):
+                self.assertEqual(c.tick(self.root, self.path, config), 0)
+            self.assertEqual(run.call_count, 1)
+            self.mark('a', 'ready', repair_signal='verified-fix', repair_evidence=['test'])
+            with patch.object(c, 'utcnow', return_value=self.now+timedelta(minutes=6)):
+                self.assertEqual(c.tick(self.root, self.path, config), 0)
+            self.assertEqual(run.call_count, 2)
+
+    def test_plan_agent_budget_survives_process_restarts(self):
+        self.mark('c', 'complete', evidence=['fixture'])
+        config = self.config(max_agent_calls=1)
+        with patch.object(c.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as run:
+            with patch.object(c, 'utcnow', return_value=self.now):
+                self.assertEqual(c.tick(self.root, self.path, config), 0)
+            self.mark('a', 'complete', evidence=['fixture'])
+            with patch.object(c, 'utcnow', return_value=self.now+timedelta(minutes=3)):
+                self.assertEqual(c.tick(self.root, self.path, config), 0)
+            self.assertEqual(run.call_count, 1)
+        report = json.loads((self.root/'reports/training/night-test/status.json').read_text())
+        self.assertEqual(report['coordinator'], 'agent_budget_exhausted')
+
+    def test_unknown_job_does_not_unlock_dependency(self):
+        self.mark('a', 'running', job_ids=['job-a'])
+        self.mark('c', 'complete', evidence=['fixture'])
+        config = self.config()
+        with patch.object(c.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as run, \
+                patch.object(c, 'observe_running', return_value={}), \
+                patch.object(c, 'utcnow', return_value=self.now):
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+            self.assertIn('unknown', run.call_args.kwargs['input'])
+        self.assertEqual(self.states()['b'], 'waiting_dependency')
+
     def test_unapproved_and_cyclic_plan_rejected(self):
         self.plan['nodes'][0]['after'] = ['b']
         c.atomic(self.path, self.plan)
