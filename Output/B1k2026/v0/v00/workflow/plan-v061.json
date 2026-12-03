@@ -1,0 +1,33 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v061",
+  "parent_plan": "v060",
+  "mode": "research_execution",
+  "created_at": "2026-12-03T12:35:00+08:00",
+  "author": "Codex /root; session 01a23a21-2ca2-7420-bda3-a987ab7c4a38; single executor",
+  "goal": "恢复工作台访问后执行白天V0.0基线收敛：保留006修正训练，启动009原20k低LR纠正阶段，登记检查点依赖评估，复用已有结果，核对Radio原生配对。",
+  "reason": "用户更新会话权限并要求先解决8765访问；12:28本机8765 HTTP200、A100 SSH、nvidia-smi均恢复，三设备services在线。本版解除v060会话访问限制，科学预算不变，旧夜间期限不适用。",
+  "approval": {"status": "approved", "source": "2026-12-03白天用户明确授权及恢复访问指令", "scope": "仅A100 GPU2/3及4090；保护A100 GPU0/1、其他用户进程和Ada；一个Agent，不新增调度器或巡检脚本"},
+  "identity": {"benchmark": "b1k2026", "version": "V_0_0", "test_id": null, "experiment_id": null},
+  "mainline": ["live-preflight", "train009-low-lr", "handoff"],
+  "nodes": [
+    {"id": "live-preflight", "title": "实时资源与现有谱系核对", "after": [], "parallel_branches": ["stage-results"], "acceptance": "通过8765查询services/options/jobs、checkpoint及资源磁盘；nvidia-smi核对PID与UUID。GPU3的8033已stopped且无活动评估；不重启006，不触碰其他用户进程。"},
+    {
+      "id": "train009-low-lr", "title": "009原20k低学习率修正训练", "after": ["live-preflight"],
+      "parallel_branches": ["eval006-12k", "radio-paired-native", "stage-results"],
+      "category": "research", "topic_id": "rg-v00-lr", "scheme_id": "rg-v00-lr-009-low",
+      "run_id": "b1k2026__v0__v00__train009__correction001",
+      "source_run_id": "b1k2026__v0__v00__train009",
+      "source_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+      "source_checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "identity_note": "实时jobs及原009目录仅有错误append001，无correction节点；复用受保护纠正续训入口创建独立纠正执行节点，并单独绑定科研方案，保留原Train009父谱系，不虚增正式Train号。resume入口继承原initiator=agent且不支持新训练agent_plan字段，实际计划与回执在本记录保存。",
+      "budget": {"parent_step": 20000, "target_step": 40000, "save_steps": [25000,30000,40000], "learning_rate": 0.00001, "scheduler": "constant", "warmup": 0, "effective_batch": 64, "gpus": [3], "microbatch": 8, "accumulation": 8},
+      "acceptance": "同配置resume preview再实际resume，不用append001任何权重。保留Adam及所有原rank采样流游标，2→1采用已有elastic-cursor-v1和parent-rank-modulo RNG，明确不是同拓扑严格恢复。核对实际job/worker/PID、GPU3、恢复20000、数据游标及前若干步lr_used=1e-5。失败先对账，确有工程证据只针对性修复一次；其他独立节点继续。旧append001仅标记学习率错误对照，保留全部证据。"
+    },
+    {"id": "eval009-25k", "title": "修正训练25k完整任务配对评估", "after": ["train009-low-lr"], "parallel_branches": ["eval006-12k", "radio-paired-native"], "acceptance": "用现有auto-evaluation登记25k完整权重→原任务语言、TE on/RTC off、配对seed和实例、10有效回合。训练资源足时不空等评估；30k/40k依据已有结果决定，25k及30k均无改善则建议停止追加，不无证据重启。"},
+    {"id": "eval006-12k", "title": "006修正12k开门阶段待评估", "after": ["live-preflight"], "parallel_branches": ["train009-low-lr", "radio-paired-native", "stage-results"], "category": "research", "topic_id": "rg-v00-stage", "scheme_id": "rg-8c5307b6-e4d7-4a21-82dd-db254e5bd25a", "source_job_id": "b1k2026__v0__v00__train006__correction001", "acceptance": "登记现有auto-evaluation依赖12k完整权重，task040_8f4e844fcf43、原语言、认证bundle/registry、TE on/RTC off、seeds42–51共10有效；只评估correction001产物，不能误用原006错误Batch32的12k。4090实测进程安全且空闲>=32GiB才双环境，否则单环境或换卡；区分待依赖与已启动。"},
+    {"id": "stage-results", "title": "七批既有阶段结果及动作录像索引", "after": [], "parallel_branches": ["live-preflight", "train009-low-lr", "eval006-12k", "radio-paired-native"], "acceptance": "CPU核对原00920k四阶段、00812k抓袋、00712k开机、0066k开门，共七批70有效；各成功0/0/3/0/0/0/0。复用ENG028动作统计与代表录像索引，不重评、不全量视频或新离线诊断；null不作0。"},
+    {"id": "radio-paired-native", "title": "官方Radio150k原生配对核验", "after": ["live-preflight"], "parallel_branches": ["train009-low-lr", "eval006-12k", "stage-results"], "category": "engineering", "topic_id": "rg-eng-eval", "scheme_id": "rg-eng-lifecycle", "budget": {"initial_valid_instances": "1-2", "conditional_max_episodes": 10, "preferred_sim_gpu": 0}, "acceptance": "先找11月4日真实成功权重与serve/eval配置；现有10/10超时official_default与task_description服务不是等价配置。复用原生入口并归工作台；权重、实例/seed及动作执行不能配对时记录差异，不重复10。4090 GPU0评估、GPU1按真实进程核对共享推理，至少8GiB余量，不干扰MRS_ROBOT现有PID1493945。"},
+    {"id": "handoff", "title": "实际作业核验与执行交接", "after": ["train009-low-lr"], "parallel_branches": ["eval009-25k", "eval006-12k", "radio-paired-native"], "acceptance": "不等待长任务终态；报告真实job/PID/GPU/端口/步数/LR/来源、实际依赖登记及未执行原因。更新task/progress/证据及图谱，按flock在main仅提交本轮文件，不碰其他会话修改。"}
+  ]
+}

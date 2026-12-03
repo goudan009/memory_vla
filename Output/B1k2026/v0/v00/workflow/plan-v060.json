@@ -1,0 +1,102 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v060",
+  "parent_plan": "v059",
+  "mode": "research_execution",
+  "created_at": "2026-12-03T12:22:07+08:00",
+  "author": "Codex /root, single executor",
+  "goal": "2026-12-03白天V0.0/B1K2026基线收敛：保留006修正训练，启动009原20k低LR修正训练，复用阶段结果并核对官方Radio原生配对。",
+  "reason": "本次用户重新明确授权实际训练与评估，旧夜间截止时间和局部blocked不适用于本次独立任务。当前会话网络socket受限、GPU设备不可见、Git元数据只读，必须区分未提交与真实运行。",
+  "approval": {
+    "status": "approved",
+    "source": "current user request, 2026-12-03 daytime",
+    "scope": "允许A100 GPU2/3及4090；不占用或停止A100 GPU0/1、其他用户作业或Ada现有作业；一个Agent执行；不新增调度系统、轮询脚本或ChatGPT自动化。"
+  },
+  "identity": {
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "test_id": null,
+    "experiment_id": null,
+    "identity_note": "2026使用已登记train身份，不套用2025 test/exp编号；009修正训练新科研节点/正式身份须通过实时jobs、图谱及受保护分配核实，当前不猜号。"
+  },
+  "mainline": ["live-preflight", "train009-low-lr", "handoff"],
+  "nodes": [
+    {
+      "id": "live-preflight",
+      "title": "实时资源与现有谱系核对",
+      "after": [],
+      "parallel_branches": ["stage-results"],
+      "acceptance": "读取8765 services/options/jobs及checkpoint、nvidia-smi进程和UUID、各机磁盘；保留006 correction001；确认8033真实依赖；只通过已有工作台preview/start提交；不可达时标记未知，不宣称停机或空闲。"
+    },
+    {
+      "id": "train009-low-lr",
+      "title": "009原20k低学习率修正训练",
+      "after": ["live-preflight"],
+      "parallel_branches": ["eval006-12k", "radio-paired-native", "stage-results"],
+      "category": "research",
+      "topic_id": "rg-v00-lr",
+      "scheme": "原20k恒定低学习率续训；实时查询后复用或创建准确方案，尚未API保存",
+      "run_id": null,
+      "source_run_id": "b1k2026__v0__v00__train009",
+      "source_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+      "source_checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "budget": {"parent_step": 20000, "target_step": 40000, "save_steps": [25000, 30000, 40000], "learning_rate": 0.00001, "scheduler": "constant", "warmup": 0, "effective_batch": 64, "preferred_gpus": [3], "candidate_microbatch": 8, "candidate_accumulation": 8},
+      "acceptance": "先查已存在修正节点，参数变化作为新科研训练节点登记且注明源为009原20k；不得从错误append001恢复。保留Adam、RNG、所有原rank采样流与游标；若world-size改变，记录实际弹性恢复语义，不能冒称同拓扑严格恢复。确认8033无依赖后仅经工作台正常释放或转移。记录真实job/worker/PID/GPU、恢复步/游标及前若干步lr_used=1e-5。旧append001仅备注为学习率错误对照，不删除。轻量预检确有具体失败时针对性修复一次。磁盘不足报告字节差额，不删除其他权重。"
+    },
+    {
+      "id": "eval009-25k",
+      "title": "修正训练25k完整任务配对评估",
+      "after": ["train009-low-lr"],
+      "parallel_branches": ["eval006-12k", "radio-paired-native"],
+      "acceptance": "实际25k完整checkpoint发布后，匹配原完整任务语言、实例和seed、TE on/RTC off，10有效回合；先复用匹配结果。资源足时25k等待评估期间训练继续；30k/40k评估取决于已有结果，25k与30k均无改善则建议停止追加，不无证据重启。"
+    },
+    {
+      "id": "eval006-12k",
+      "title": "006修正12k开门阶段待评估",
+      "after": ["live-preflight"],
+      "parallel_branches": ["train009-low-lr", "radio-paired-native", "stage-results"],
+      "category": "research",
+      "topic_id": "rg-v00-stage",
+      "scheme_id": "rg-8c5307b6-e4d7-4a21-82dd-db254e5bd25a",
+      "source_job_id": "b1k2026__v0__v00__train006__correction001",
+      "budget": {"optimizer_step": 12000, "valid_episodes": 10, "seeds": [42,43,44,45,46,47,48,49,50,51]},
+      "acceptance": "GPU2现有训练不重启不改参。确切12k完整checkpoint就绪后，用认证task040_8f4e844fcf43、原任务语言、TE on/RTC off、配对seed评估；4090剩余>=32GiB且进程资源安全时单卡双环境，否则实测决定单环境或换卡。复用已有POST /api/training/auto-evaluation登记；当前API不可达仅保存待登记事项，不直改调度存储，不称已排队。"
+    },
+    {
+      "id": "stage-results",
+      "title": "七批既有阶段结果及动作录像索引",
+      "after": [],
+      "parallel_branches": ["live-preflight", "train009-low-lr", "eval006-12k", "radio-paired-native"],
+      "category": "research",
+      "topic_id": "rg-v00-stage",
+      "acceptance": "CPU读取009原20k四阶段、008 12k抓袋、007 12k开机、006 6k开门；以stage_summary和records核对有效/成功/失败、seed、SHA与录像，复用ENG028现有统计。null不转0。不扩展离线诊断或逐帧审查。只有等价结果确缺失才补10有效，优先抓袋。"
+    },
+    {
+      "id": "radio-paired-native",
+      "title": "官方Radio150k原生配对核验",
+      "after": ["live-preflight"],
+      "parallel_branches": ["train009-low-lr", "eval006-12k", "stage-results"],
+      "category": "engineering",
+      "scheme": "优先复用既有评估链路验收方案，实时图谱待核实",
+      "budget": {"initial_valid_instances": "1-2", "conditional_max_episodes": 10, "preferred_sim_gpu": 0},
+      "acceptance": "核对11月4日成功历史权重、native serve/eval配置及当前官方150k；配对实例、seed、语言、动作执行和timeout。无法等价时明确差异，不重复10回合。4090 GPU0评估优先、GPU1核实进程后机动，推理至少8GiB余量、双环境至少32GiB。正式作业归工作台，原生对照单列；不修改科学配置或重建框架。"
+    },
+    {
+      "id": "handoff",
+      "title": "实际作业核验与执行交接",
+      "after": ["train009-low-lr"],
+      "parallel_branches": ["eval009-25k", "eval006-12k", "radio-paired-native"],
+      "acceptance": "本轮不等长训练或评估终态。报告已启动/在跑的真实job、PID、GPU、端口、来源与LR/步数；未启动列具体原因和待办。更新task/progress/谱系及真实路径。只提交本轮文件到main且遵守Git flock；当前.git只读无法提交须如实记录。"
+    }
+  ],
+  "execution_receipt": {
+    "status": "partially_executed_runtime_access_blocked",
+    "new_training_jobs": 0,
+    "new_evaluation_jobs": 0,
+    "new_inference_jobs": 0,
+    "dependency_registered": false,
+    "graph_updated": false,
+    "git_committed": false,
+    "blocker": "This session cannot create network sockets (SSH: Operation not permitted), cannot access /dev/nvidia*, cannot query localhost:8765, and has read-only .git. This is not evidence that production jobs stopped."
+  }
+}
