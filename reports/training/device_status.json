@@ -1,5 +1,43 @@
 {
-  "active_jobs": [],
+  "active_jobs": [
+    {
+      "device": "a100",
+      "gpus": [
+        2
+      ],
+      "id": "b1k2026__v0__v00__train006__correction001",
+      "kind": "training",
+      "label": "Train006",
+      "max_steps": 12000,
+      "pid": 3697969,
+      "state": "running",
+      "step": 6716
+    },
+    {
+      "device": "local",
+      "environment_count": 2,
+      "evaluation_mode": "stage",
+      "gpus": [
+        0
+      ],
+      "id": "8aded4481097",
+      "kind": "evaluation",
+      "label": "Train008 / 12000步",
+      "pid": 4146868,
+      "state": "running"
+    },
+    {
+      "device": "a100",
+      "gpus": [
+        3
+      ],
+      "id": null,
+      "kind": "inference",
+      "label": "Train008 / 12000步",
+      "pid": 3693457,
+      "state": "ready"
+    }
+  ],
   "devices": [
     {
       "device": "a100",
@@ -17,16 +55,16 @@
           "used_mib": 70579
         },
         {
-          "free_mib": 81888,
+          "free_mib": 45621,
           "index": 2,
           "total_mib": 81920,
-          "used_mib": 32
+          "used_mib": 36299
         },
         {
-          "free_mib": 81884,
+          "free_mib": 75143,
           "index": 3,
           "total_mib": 81920,
-          "used_mib": 36
+          "used_mib": 6777
         }
       ],
       "name": "A100",
@@ -36,10 +74,10 @@
       "device": "local",
       "gpus": [
         {
-          "free_mib": 48058,
+          "free_mib": 20060,
           "index": 0,
           "total_mib": 49140,
-          "used_mib": 1082
+          "used_mib": 29080
         },
         {
           "free_mib": 42952,
@@ -65,7 +103,7 @@
       "status": "observed"
     }
   ],
-  "observed_at": "2026-12-03T01:52:02.789409+00:00",
+  "observed_at": "2026-12-03T02:52:51.502064+00:00",
   "schema": "workbench-device-status-v1",
   "source": "workbench API; periodic snapshot, not a reservation",
   "status": "ok",
