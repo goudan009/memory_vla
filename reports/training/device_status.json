@@ -11,20 +11,7 @@
       "max_steps": 12000,
       "pid": 3697969,
       "state": "running",
-      "step": 6716
-    },
-    {
-      "device": "local",
-      "environment_count": 2,
-      "evaluation_mode": "stage",
-      "gpus": [
-        0
-      ],
-      "id": "8aded4481097",
-      "kind": "evaluation",
-      "label": "Train008 / 12000步",
-      "pid": 4146868,
-      "state": "running"
+      "step": 6995
     },
     {
       "device": "a100",
@@ -74,10 +61,10 @@
       "device": "local",
       "gpus": [
         {
-          "free_mib": 20060,
+          "free_mib": 47740,
           "index": 0,
           "total_mib": 49140,
-          "used_mib": 29080
+          "used_mib": 1400
         },
         {
           "free_mib": 42952,
@@ -103,7 +90,7 @@
       "status": "observed"
     }
   ],
-  "observed_at": "2026-12-03T02:52:51.502064+00:00",
+  "observed_at": "2026-12-03T03:08:06.837292+00:00",
   "schema": "workbench-device-status-v1",
   "source": "workbench API; periodic snapshot, not a reservation",
   "status": "ok",
