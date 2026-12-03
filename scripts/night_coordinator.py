@@ -149,45 +149,31 @@ def publish_summary(root, plan, digest, rows, now, local_status):
 
 
 def prompt_for(plan_path, directory, plan, digest, rows, recovery=False, diagnoses=()):
-    runnable = rows
-    diagnostic_rows = list(diagnoses)
-    return (
-        '你是本地科研执行 Agent。读取 AGENTS.md、实验操作 Skill、'
-        'docs/workbench/night-operations.md 及夜间计划。只执行该计划授权范围内的工作。'
-        '\n计划路径：'+str(plan_path)+'\n计划SHA256：'+digest+
+    prompt = (
+        '你是科研执行 Agent，不是工作台维护 Agent。直接执行本轮已授权任务。'
+        '优先使用与前端相同的工作台 preview/start/resume 接口；不要另造执行流程。'
+        '保持已批准的科学参数、权重身份和预算；资源由工作台处理。'
+        '能执行就执行，明显的请求配置错误直接纠正，失败就简述原报错并继续独立任务。'
+        '不重复检查GPU、PID、哈希、验收、工程登记、Git、报告或交接文件；'
+        '只有接口返回具体错误时才查必要信息。不要修改代码或开展工程诊断。'
+        '资源不足写 waiting 和 retry_at；启动成功记录实际job ID后退出，不等待长作业。'
+        '提交结果不明确时只核对该作业是否已创建，不盲目重复提交。'
+        '正常作业不干预，不撤销人工暂停，不扩展实验预算。'
+        '\n计划：'+str(plan_path)+'\n计划SHA256：'+digest+
         '\n回执目录：'+str(directory/'receipts')+
-        '\n截止时间：'+plan['valid_until']+
-        '\n先查8765真实 jobs/services/checkpoint 及已有回执，不重复提交。'
-        '以现有工作台 preview/start/恢复和已验收代码为唯一执行入口。'
-        '本轮只处理列出的事件节点，正常运行节点由程序只读监测；'
-        '一个节点等待显存、磁盘、源码或验收时，明确记录并继续其他独立节点。'
-        '训练和评估可在不同GPU并行；同GPU仅以实时资源和工作台门禁为准。'
-        '不得全局等待、改科学参数、增加训练号、扩大预算、删除权重或绕开门禁。'
-        '工程故障最多进行一次有证据的针对性修复尝试，之后标记 blocked，'
-        '不要陷入重复测试或新造执行脚本。'
-        '启动后核对真实 lr_used、PID、job ID；提交不明确时先对账，绝不盲重试。'
-        '不要在本轮长时间等待GPU作业结束，启动/核对后退出，由后续巡检继续。'
-        '\n每个已处理节点原子写入 <node_id>.json（本地回执目录），包含'
-        'plan_sha256、node_id、state(ready/running/waiting/blocked/complete/failed/cancelled)、'
-        'summary（一句中文）、evidence（真实路径或摘要列表）、job_ids（实际ID列表）；'
-        'waiting 必须含带时区 retry_at；complete 必须有真实证据。'
-        'diagnostic_only 节点只允许诊断、在已有授权内做针对性工程修复及CPU验证；'
-        '不得为该节点提交GPU作业。只有实际修复通过、当前真实作业及依赖复核无冲突且门禁通过，'
-        '才可写 ready 并附非空 repair_signal 与 repair_evidence；否则保持 blocked，说明 blocker_kind。'
-        '人工暂停、身份、审批及安全阻塞不得自行解锁。下一轮才允许重新预检并派发；'
-        '若暂时等待资源，保留修复信号及验收证据直至成功提交。'
-        '如作业仍运行，写 running；不要把提交成功当完成。'
-        '诊断解锁的 recovery_evidence 必须指向仓库内已存在的真实本地测试/部署证据文件；'
-        '不要用测试源码路径、计划文本、时间戳或未落盘的摘要代替证据。'
-        '仅在状态实质变化、修复或终态时更新 progress.md；不要逐轮新增巡检段落、对话或通知。遵守共用Git锁。'+
-        ('\n恢复巡检：上轮Agent退出异常，先只读核对全部可能已提交的作业、回执和实际进度，'
-         '对身份仍不明确的节点写blocked并说明，不允许本轮提交任何新GPU操作。'
-         '已明确未提交的独立节点保持ready，下一轮正常推进。' if recovery else '')+
-        ('\n诊断专用节点（只读对账/最小工程修复/CPU验收；本轮不得启动GPU、训练或评估，'
-         '仅可在回执中写入 recovery_evidence 后置为 ready，下一轮才允许派发）：'
-         +json.dumps(diagnostic_rows, ensure_ascii=False) if diagnostic_rows else '')+
-        '\n本轮节点：'+json.dumps(runnable, ensure_ascii=False)
+        '\n仅为本轮处理的节点写一次 <node_id>.json：plan_sha256、node_id、'
+        'state(ready/running/waiting/blocked/complete/failed/cancelled)、'
+        'summary（一句话）、job_ids、evidence；waiting 另含带时区 retry_at。'
+        'complete 仅用于实际完成，有证据即可。不要另写报告、progress或提交Git。'
     )
+    if recovery:
+        prompt += ('\n恢复巡检：仅对上次提交结果不明确的作业查真实jobs，'
+                   '确认实际状态并更新回执，本轮不重复提交。')
+    if diagnoses:
+        prompt += ('\n诊断专用节点（diagnostic_only）：只记录原始错误及直接影响，'
+                   '不做工程开发，不启动GPU，不尝试解锁；交由科研负责人处理。'
+                   +json.dumps(list(diagnoses), ensure_ascii=False))
+    return prompt+'\n本轮节点：'+json.dumps(rows, ensure_ascii=False)
 
 
 # Local read-only monitor. Status is a wake-up hint, not a completion receipt.
@@ -387,7 +373,8 @@ def tick(root, plan_path, config_path, dry_run=False):
         observations = observe_running(rows) if not recovery else {}
         due, history, progress = due_events(rows, observations, history_source, now)
         diagnostics, hints = blocker.select(rows, history_source, digest, now)
-        if recovery:
+        # Research execution always takes precedence over standalone repair.
+        if recovery or due:
             diagnostics = []
         for row in rows:
             if row['id'] in hints:
@@ -420,11 +407,17 @@ def tick(root, plan_path, config_path, dry_run=False):
         budget = config.get('max_agent_calls', DEFAULT_AGENT_BUDGET)
         if type(budget) is not int or not 1 <= budget <= DEFAULT_AGENT_BUDGET:
             raise ValueError('max_agent_calls must be 1–5')
+        # Do not spend the final invocation on optional standalone diagnosis.
+        if diagnostics and not due and not recovery and calls >= budget-1:
+            publish_summary(root, plan, digest, rows, now, 'diagnosis_deferred_execution_budget')
+            return 0
         if calls >= budget:
             if state != previous:
                 atomic(journal, state)
             publish_summary(root, plan, digest, rows, now, 'agent_budget_exhausted')
             return 0
+        if diagnostics and not due and not recovery:
+            timeout = min(timeout, 300)
         if (timestamp(plan['valid_until'])-now).total_seconds() < timeout:
             publish_summary(root, plan, digest, rows, now, 'deadline_near_no_new_dispatch')
             return 0

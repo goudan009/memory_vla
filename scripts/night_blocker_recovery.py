@@ -5,9 +5,9 @@ The coordinator persists the journal before dispatching a diagnostic patrol.
 from datetime import datetime, timedelta
 
 COOLDOWN = timedelta(minutes=10)
-ATTEMPTS = 2
-MAX_PER_NODE = 4
-MAX_PER_PLAN = 4
+ATTEMPTS = 1
+MAX_PER_NODE = 1
+MAX_PER_PLAN = 1
 
 
 def select(rows, journal, digest, now):
@@ -27,9 +27,9 @@ def select(rows, journal, digest, now):
         if row.get('depends_on'):
             hints[ident] = 'waiting_dependency'
             continue
-        # Legacy blocked receipts receive a diagnostic, not execution permission.
-        # Only an explicit, locally verified repair signal can reset the small
-        # per-signal budget; routine Git/report updates must not be used here.
+        # Legacy blocked receipts may receive one bounded diagnostic per plan.
+        # A changed signal never replenishes that budget; subsequent repair
+        # is an explicit engineering task, not another automatic patrol.
         signal = row.get('repair_signal') if row.get('repair_evidence') else None
         signal = signal if isinstance(signal, str) and signal else 'initial'
         old = history.get(ident, {})

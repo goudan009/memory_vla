@@ -25,6 +25,12 @@ from urllib.request import ProxyHandler, build_opener
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 REPORT = Path('reports/training')
+# Live telemetry and patrol journals are not formal experiment evidence.
+PUBLISH_PATHS = (str(REPORT),
+                 ':(top,exclude)reports/training/device_status.json',
+                 ':(top,exclude)reports/training/device_status.md',
+                 ':(top,exclude)reports/training/sync_status.json',
+                 ':(top,exclude,glob)reports/training/night-*/**')
 STATE = Path('outputs/shared/training_archive/state.json')
 TERMINAL = {'complete', 'completed', 'stopped', 'paused', 'failed', 'cancelled'}
 EVALUATION_TERMINAL = TERMINAL | {'finished', 'interrupted', 'aborted', 'canceled'}
@@ -410,7 +416,7 @@ def render_run_report(root, directory, record):
 def render(root):
     lines = ['# 训练与评估自动汇总', '',
         '由 `scripts/training_archive.py` 按固定规则生成，无 LLM 参与。原始数据及 SHA-256 清单见各事件链接。', '',
-        '设备占用与活动作业：[最新设备快照](device_status.md) · [同步状态](sync_status.json)（周期性更新，非实时）。', '',
+        '实时设备占用、训练步数与活动作业以本地工作台为准；此处只归档实验成果。旧设备快照仅作历史记录。', '',
         '首次安装只补录指定历史 run；随后自动记录工作台新训练及已有训练的完成、暂停、失败、取消事件。',
         '训练显示最近一次归档终态；训练恢复后，等下一个终态再更新。评估独立收录完成、中断、失败和取消的结果，不要求训练已归档。运行中的评估不计作终态。', '',
         'Loss 为训练记录中的 loss；V2.1 为 fm + 配方 state_weight × state；N1.7 分组 flow MSE 与 Trainer 日志区间 Loss 分列。首尾均值各取最多100条记录，'
@@ -552,10 +558,18 @@ def publish_locked(root):
     if git(root, 'status', '--porcelain', '--untracked-files=normal', '--', '.',
            ':(top,exclude)reports/training'):
         return dict(status='deferred', reason='uncommitted development changes')
-    # commit --only preserves unrelated staged and working-tree changes.
-    git(root, 'add', '--', str(REPORT))
-    if git(root, 'diff', '--cached', '--name-only', '--', str(REPORT)):
-        git(root, 'commit', '--only', '-m', 'reports: automatically archive training evidence', '--', str(REPORT))
+    # Do not fetch/push for a routine scan with no formal evidence change.
+    changed = git(root, 'status', '--porcelain', '--untracked-files=normal', '--', *PUBLISH_PATHS)
+    if changed:
+        git(root, 'add', '--', *PUBLISH_PATHS)
+        if git(root, 'diff', '--cached', '--name-only', '--', *PUBLISH_PATHS):
+            git(root, 'commit', '--only', '-m', 'reports: automatically archive training evidence', '--', *PUBLISH_PATHS)
+    else:
+        remote = git(root, 'for-each-ref', '--format=%(objectname)', 'refs/remotes/origin/main')
+        if remote and not git(root, 'log', '--format=%H', remote+'..HEAD', '--', *PUBLISH_PATHS):
+            return dict(status='unchanged')
+        if not remote and not git(root, 'log', '--format=%H', 'HEAD', '--', *PUBLISH_PATHS):
+            return dict(status='unchanged')
     from scripts.workbench_git_sync import Deferred
     for attempt in range(2):
         try:
@@ -885,7 +899,6 @@ def scan(args):
         state = load(state_path, dict(jobs={}, initialized=False))
         devices = load(root/'configs/workbench_devices.json', {})
         errors, archived, scanned_devices = {}, [], []
-        resource_training_rows = {}
         publication = dict(status='disabled' if not args.publish else 'pending')
         for device_id in args.devices:
             try:
@@ -894,7 +907,6 @@ def scan(args):
                 errors[device_id] = str(error)
                 continue
             scanned_devices.append(device_id)
-            resource_training_rows[device_id] = jobs
             for job in jobs:
                 key = device_id+'/'+safe(job['run'])+'/'+safe(job['arm'])
                 previous = state['jobs'].get(key)
@@ -934,13 +946,8 @@ def scan(args):
             archive_evaluations(SimpleNamespace(**globals()), root, eval_jobs)
             render(root)
             if args.publish:
-                # A device-report failure must not block evidence publication.
-                if (root/'.git').exists():
-                    try:
-                        refresh_device_status(root, args.workbench, resource_training_rows,
-                                              eval_jobs, eval_ok)
-                    except Exception as error:
-                        print('device status refresh failed: '+type(error).__name__, file=sys.stderr)
+                # Live resource status is read directly from the workbench.
+                # Do not create recurring device/sync snapshot commits.
                 publication = publish(root)
         except Exception as error:
             errors['report_or_publish'] = repr(error)
