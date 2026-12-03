@@ -1,5 +1,22 @@
 # Progress
 
+### v062 2026-12-03 白天：访问恢复与实际纠正续训
+
+唯一执行者Codex /root，session 01a23a21-2ca2-7420-bda3-a987ab7c4a38，server-4090控制端，main；计划v062承接v061，旧夜间截止时间不适用。类别科研，主题rg-v00-lr/方案rg-v00-lr-009-low（research-graph revision58实际保存并读回）；RNG定向修复与Radio链路核对属于工程。源码修复提交73bfa35，N1.7 revision ace36d935b376fbf25cd56371e23877b95407c40。完整路径、配置、结果/录像索引及未执行原因见[本轮执行回执](workflow/daytime-20261203.md)。
+
+| 计划阶段 | 实际状态与证据 |
+| --- | --- |
+| 纠正阶段RNG恢复定向修复 | 首次真实PID3892350在首步前因CUDA RNG列表格式失败，无新更新/权重。35 passed/7 skipped后经既有sync部署，再preview/同job仅重试一次；失败train.log、旧快照与retry_events保留，不另建训练编号 |
+| 009原20k低学习率修正训练 | 真实job b1k2026__v0__v00__train009__correction001，attempt2 PID3909103，A100 GPU3，12:44:58启动。当前starting20000，已核验Adam537条/max_step20000、两条原rank游标epoch2/shard58/offset230，恢复后首个更新/LR待核验。原20k SHA2501efc…，新冻结源码996c698b…，恒定LR1e-5/warmup0/1×8×8=64/目标40k/保存25k30k40k；明确2→1弹性恢复而非同拓扑严格续训 |
+| 006修正12k开门阶段待评估 | 006/correction001 GPU2/PID3697969保留不重启不改参，本轮快照8831/12000。现有自动评估plan a26530feda318aa7ba7148c4实际waiting_checkpoint；认证开门、原语言、10有效seed42、TE on/RTC off。未启动评估 |
+| 修正训练25k完整任务配对评估 | 已登记b12f4dfc81796727de622570；首次失败后进入review，无pipeline/evaluation ID，现有API不能重新激活。因此25k完整权重发布后待经工作台preview/start，不能称自动排队。10有效/seed42/完整任务/GPU3推理；30k40k按结果决定 |
+| 七批既有阶段结果及动作录像索引 | CPU核验完成70有效/0无效：009原20k开门0/10、抓袋0/10、关门3/10、开机0/10；00812k抓袋、00712k开机、0066k开门均0/10。失败均stage_timeout；MCP null保留未记录。ENG028与代表录像索引复用，无新增评估/大规模诊断 |
+| 官方Radio150k原生配对核验 | 未启动新回合。现有10有效全超时语言official_default与原生task_description不同；11月4日成功的精确权重/配置/seed/实例未找到，当前入口验收也不匹配。保留证据，不放宽门禁，不重复10回合 |
+
+8765 services、training/inference/eval/依赖/磁盘接口HTTP200，A100 SSH与nvidia-smi正常；未重启8765或改监听。A100 GPU0/1其他用户PID3610545与Ada保留；4090其他项目PID1493945保留，GPU0/1约47/42GiB空余，实际评估前再核实进程与双环境>=32GiB。A100磁盘余399GiB、4090余1.5TiB，未删权重。8033已通过工作台正常停止且无评估依赖；错误append001保留学习率错误对照备注及全部证据。
+
+下一步：核验009前若干真实更新的lr_used与数据流，不再第二次修复重试；006完整12k由现有依赖控制器处理；00925k为明确手动待执行事项。本轮不等待长训练结束，不新增轮询脚本/调度功能/ChatGPT自动化。
+
 ### v058 06:58(+08:00)生产巡检
 
 06:58(+08:00)有限巡检：008详情及末条指标11173/12000，PID2887761、worker_alive=true，实际lr_used1e-5、Batch1×8×8=64，6001–6050共50条均1e-5；9k完整断点已发布（SHA256 b6c0cd699329686cd72b9c84f26830515264cc010023e73e453c941580a8ab72），12k未发布。原20k四阶段均complete：开门0/10、抓袋0/10、关门3/10、开机0/10，均无效0且未人工视频复核；8033已stopped，8034旧30k服务保留。006 paused12000、错误009append paused33766、007 complete12000且worker均退出；既有blocked保持。eval008-12k等待完整12k，retry_at=2026-12-03T07:03:17+08:00。本轮GPU提交/工程修复/服务停止均0；证据：reports/training/night-20261203/patrol-0658.json。

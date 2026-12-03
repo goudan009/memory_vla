@@ -1,5 +1,13 @@
 # B1K2026 / V0 / V00
 
+## 2026-12-03 白天基线收敛（plan v062，接续v061）
+
+本轮用户明确授权实际训练与评估，旧夜间截止时间不适用。单一执行Agent；仅A100 GPU2/3与4090，保护A100 GPU0/1、其他用户进程及Ada现有作业。类别科研，主题「基线与学习率」rg-v00-lr，方案「原20k低学习率纠正」rg-v00-lr-009-low；阶段结果复用rg-v00-stage，Radio链路核对属于工程rg-eng-eval/rg-eng-lifecycle。
+
+保留006/correction001现有GPU2训练，完整12k后认证开门阶段、原任务语言、TE on/RTC off、seed42–51、10有效回合。009/correction001从原009/step020000完整状态（SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8）继续，禁止用错误append001；LR1e-5恒定、warmup0、有效Batch64，GPU3单卡micro8×accum8，目标40k、保存25k/30k/40k。保留Adam及两条原rank采样流，采用已有elastic-cursor-v1和parent-rank-modulo RNG；明确2→1弹性恢复，不冒称同拓扑严格续训。首次恢复因CUDA RNG列表格式在首步前失败，只允许一次定向修复重试，并保留错误与源码证据。
+
+25k优先完整任务10有效回合；30k/40k按结果决定，25k与30k均无改善则建议停止追加。七批既有阶段结果不重复评估；Radio先核对11月4日成功的精确配置，无法等价配对则记录差异，不堆10回合。验收为真实job/PID/GPU/来源/LR/步数/游标及依赖登记，不等待长任务终态。实时事实及未执行事项见[progress.md](progress.md)、[本轮执行回执](workflow/daytime-20261203.md)。下方旧append001描述仅保留历史，不是当前LR授权。
+
 ## Train009 additive continuation (2026-12-02, plan v056)
 
 用户明确要求把正式 Train009 从累计 20000 追加到 40000 步。严格“续跑训练”只对暂停作业开放；本次沿同一 run 使用追加训练入口，保留 step020000 完整 checkpoint、Adam/RNG/采样游标，不创建 Train010。锁定阶段配置：双 A100 GPU0/1、microbatch8、accumulation4、有效 Batch64、LR1e-4、Cosine、warmup5%、seed42、每5000累计步保存。追加 preview 已通过并实际提交 `b1k2026__v0__v00__train009__append001`；当前首个实时快照约 step20045/40000，终态 checkpoint 与报告待归档。详见 [workflow/plan-v056.json](workflow/plan-v056.json) 和 [progress.md](progress.md) 的 Plan v056。
