@@ -874,3 +874,15 @@ eval20-switch仍waiting：8033 ready/PID2661336，两个双环境占满connectio
 
 原20k SHA2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8；008父6k SHA7c7fc07a1db6c09bd329b3dfab44a9aa2c4c981e572dbc266377b293e79095c9均与真实接口一致。009错误append保持paused33766、007complete12000；其他blocked不重复尝试。阶段抓袋与旧30k复用，不重跑。本轮GPU提交/修复0；状态/回执见workflow/night-20261203及reports/training/night-20261203/patrol-0215.md。退出后由现有timer继续，不等待GPU完成。
 
+# Plan v059 — MemoryVLA Control 正式 MCP 接入（2026-12-03）
+
+> 当前动作：正式 MCP 已由 systemd 用户服务运行于 `http://127.0.0.1:8767/mcp`；工作台只读验收通过，CloudCLI 因独立 JWT 尚未配置而保留受阻项。
+> Agent Session：Codex / root；机器：4090；代码版本：`630e1ed`（合并后 `9f7cd72`）；计划：`workflow/plan-v059.json`。
+> 资源：新增 GPU、训练、推理、评估、模型或 UI 作业均为 0；未修改 CloudCLI，未创建 Git 分支。
+
+| 阶段 | 状态 | 记录 |
+| --- | --- | --- |
+| mcp-implementation | 已完成 | 新增 `workbench/mcp/{server.py,workbench_client.py,cloudcli_client.py,requirements.txt,README.md}` 与定向测试。使用官方 Python MCP SDK/FastMCP、stateless Streamable HTTP、loopback 监听和固定 `memory_vla` 项目范围；写接口要求 `request_id` 并持久化去重回执。`8766` 已被无关服务占用，正式端口为 `8767`。 |
+| local-acceptance | 部分完成 | 正式进程发现 8 个工具；`get_resources`、`get_experiments`、`get_results` 均通过，读取 3 个设备、2 个活动任务及最近评估数据。8 项单元测试、`py_compile` 和 diff 检查通过。CloudCLI 凭据文件 `~/.config/memory-vla-mcp/cloudcli.jwt` 缺失，`list_agents`、`get_agent_messages`、`create_agent`、`send_message`、`stop_agent` 均明确返回 `cloudcli_auth_unavailable`，未创建会话或执行任务；未降级认证。 |
+| tunnel-cutover | 受阻，等待用户重启 | 现有 tunnel PID `4188016` 仍运行 `--embedded-stateless-mcp-stub`，其安全凭据只存在于该进程环境，未读取或复制密钥。正式启动与测试模式回滚命令已写入 `workbench/mcp/README.md`；用户需使用现有 `CONTROL_PLANE_API_KEY` 的 `env:` 或 `file:` 安全引用，以隧道 ID `tunnel_6b10d82bbe748191b0ffbb500dd249c7` 重启并指向本机正式服务。 |
+

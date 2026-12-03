@@ -121,3 +121,9 @@ Explicitly run/reuse n17-heldout-five-anchors-v1 validation for existing/new com
 
 Train007 append001 已归并为同一 Train007 实体和目录；不新增 Train 编号、不启动 GPU。实际迁移、权重摘要和路径映射见 [workflow/plan-v057.json](workflow/plan-v057.json) 与 [progress.md](progress.md)。历史追加身份保存在 `migration_archive/append001`，页面/API 使用 canonical checkpoint 路径。
 
+## 2026-12-03 MemoryVLA Control MCP 接入（plan v059）
+
+类别：工程；主题：MemoryVLA 工作台接入；方案：独立 FastMCP Streamable HTTP 服务复用现有 Workbench 与 CloudCLI 接口。
+
+目标是让 ChatGPT 通过现有 Secure MCP Tunnel 读取工作台 GPU、训练、推理、评估结果，并监督固定项目内的 CloudCLI Codex 会话。服务仅监听本机，CloudCLI JWT 独立安全配置，写接口要求 `request_id`，项目、权限模式和停止范围均固定受限。验收包括工具发现、工作台数据一致、CloudCLI 消息读取，以及隔离测试会话的新建、续发和停止；不启动训练、推理或评估，不修改模型、UI、CloudCLI 或工作台调度。
+
