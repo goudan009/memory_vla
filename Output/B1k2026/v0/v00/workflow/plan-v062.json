@@ -1,0 +1,20 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v062",
+  "parent_plan": "v061",
+  "created_at": "2026-12-03T12:43:00+08:00",
+  "author": "Codex /root; session 01a23a21-2ca2-7420-bda3-a987ab7c4a38; single executor",
+  "goal": "沿用v061全部科研预算和独立分支，修复真实Train009纠正阶段首步前CUDA RNG恢复错误并仅重试一次。",
+  "reason": "实际提交correction001/PID3892350从原20k加载后在restore_phase_rng失败：列表传给set_rng_state。原两rank CUDA RNG均为双元素列表；无新指标或checkpoint。现有初始化retry仅接受step0，需识别继承的parent_step并锁定原checkpoint，保留失败记录和新冻结源码。",
+  "approval": {"status": "approved", "source": "本轮用户明确授权实际执行及证据失败后一次针对性修复", "scope": "保护A100 GPU0/1、GPU2现有006、其他用户及Ada；只在GPU3恢复009同一作业，不重置Adam或数据游标"},
+  "mainline": ["rng-recovery", "train009-low-lr", "handoff"],
+  "nodes": [
+    {"id":"rng-recovery","title":"纠正阶段RNG恢复定向修复","after":[],"parallel_branches":["stage-results","radio-paired-native","eval006-12k"],"acceptance":"CPU回归覆盖实际列表/张量格式与失败阶段初始边界；不接受任何已产生指标或checkpoint的初始化重试。工作台sync到新冻结源码，原job resume preview后仅重试一次，保留失败日志与retry事件。"},
+    {"id":"train009-low-lr","title":"009原20k低学习率修正训练","after":["rng-recovery"],"parallel_branches":["eval006-12k","stage-results","radio-paired-native"],"category":"research","topic_id":"rg-v00-lr","scheme_id":"rg-v00-lr-009-low","run_id":"b1k2026__v0__v00__train009__correction001","acceptance":"完全沿用v061锁定来源、模型、数据、Batch64、LR1e-5 constant warmup0、GPU3、目标40k及25k/30k/40k保存；核对真实worker/PID、恢复20000、lr_used、数据流游标。弹性2→1恢复不称同拓扑严格恢复。再次失败则保留并汇报，不第二次修复重试。"},
+    {"id":"eval009-25k","title":"修正训练25k完整任务配对评估","after":["train009-low-lr"],"acceptance":"复用已登记b12f4dfc81796727de622570：25k完整任务、10有效、seed42、GPU3推理；等待完整checkpoint，不能冒称已启动。30k/40k评估按结果决定。"},
+    {"id":"eval006-12k","title":"006修正12k开门阶段待评估","after":[],"acceptance":"保留a26530feda318aa7ba7148c4，correction00112k认证开门、原任务语言、TEon/RTCoff、10有效seed42–51；GPU2推理、4090实测容量选择双/单环境。"},
+    {"id":"stage-results","title":"七批既有阶段结果及动作录像索引","after":[],"acceptance":"沿用v061七批70有效及ENG028，只读归档，不重跑、不做大规模离线诊断。"},
+    {"id":"radio-paired-native","title":"官方Radio150k原生配对核验","after":[],"acceptance":"沿用v061：优先现有原生入口1–2实例；找不到11月4日成功的确切权重/实例/seed/控制配置则如实记录无法等价配对，不重复10回合。"},
+    {"id":"handoff","title":"实际作业核验与执行交接","after":["train009-low-lr"],"acceptance":"记录实际成功或失败证据、依赖登记、结果与限制；更新谱系/task/progress，main加锁提交本轮文件，不等待长任务结束。"}
+  ]
+}

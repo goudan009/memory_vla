@@ -15,6 +15,52 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN = 'b1k2026__v0__v00__train001'
 
 
+@pytest.mark.parametrize('parent_world,rank,as_list', [(2,0,True),(2,1,True),(2,1,False),(1,0,False)])
+def test_phase_rng_restores_saved_cuda_format(tmp_path, parent_world, rank, as_list):
+    import random
+    import numpy as np
+    from benchmarks.b1k2026.training.continuation import restore_phase_rng
+    cuda = [torch.tensor([10], dtype=torch.uint8), torch.tensor([11], dtype=torch.uint8)]
+    state = dict(python=random.getstate(), numpy=np.random.get_state(), cpu=torch.get_rng_state(),
+                 cuda=cuda if as_list else cuda[0])
+    filename = f'rng_state_{rank}.pth' if parent_world > 1 else 'rng_state.pth'
+    torch.save(state, tmp_path / filename)
+    with patch('torch.cuda.is_available', return_value=True), patch('torch.cuda.random.set_rng_state') as restore:
+        restore_phase_rng(tmp_path, parent_world, rank)
+    assert torch.equal(restore.call_args.args[0], cuda[rank] if as_list else cuda[0])
+
+
+@pytest.mark.parametrize('failed_step', [0, 20000])
+def test_failed_phase_initialization_retry_keeps_original_parent_and_pins_source(tmp_path, failed_step):
+    from benchmarks.b1k2026.training.workbench import V12TrainingManager
+    parent = tmp_path / 'step020000/checkpoint'
+    parent.mkdir(parents=True)
+    job = tmp_path / 'correction001'
+    job.mkdir()
+    manager = V12TrainingManager(tmp_path)
+    plan = dict(run_id=RUN, adapter_root='/old/source', adapter_source_sha256={'old':'hash'},
+        recipe_sha256='same', request=dict(notes='纠正续训'),
+        continuation=dict(parent_step=20000,parent_checkpoint=str(parent),parent_checkpoint_sha256='parent-hash'))
+    status = dict(state='failed',worker_alive=False,step=failed_step,error='CUDA RNG list')
+    request = dict(preview=True,reason='restore saved CUDA RNG format',
+        expected_checkpoint=str(parent),expected_adapter_source_sha256={})
+    with patch('benchmarks.b1k2026.training.workbench.ADAPTER_FILES',()), \
+         patch('benchmarks.b1k2026.training.workbench.inspect_training_checkpoint',
+               return_value=dict(checkpoint_sha256='parent-hash',optimizer_step=20000)), \
+         patch.object(manager,'_capacity',return_value=3), \
+         patch.object(manager,'_spawn',return_value=dict(state='starting')) as spawn:
+        assert manager._retry_failed(job,plan,status,request)['optimizer_step'] == 20000
+        manager._retry_failed(job,plan,status,dict(request,preview=False))
+        assert spawn.call_args.args[2] == parent
+        assert spawn.call_args.args[1]['adapter_root'] == str(manager.root)
+        assert json.loads((job/'retry_events.jsonl').read_text())['previous_state']['error'] == 'CUDA RNG list'
+        with pytest.raises(ValueError,match='training state'):
+            manager._retry_failed(job,plan,dict(status,step=20001),request)
+        (job/'metrics.jsonl').write_text('{"step":20001}\n')
+        with pytest.raises(ValueError,match='training state'):
+            manager._retry_failed(job,plan,status,request)
+
+
 def fixture(tmp_path):
     parent = tmp_path/'train001'
     checkpoint = parent/'step006000/checkpoint'

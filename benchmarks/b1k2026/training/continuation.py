@@ -182,7 +182,9 @@ def restore_phase_rng(checkpoint, parent_world, rank):
     np.random.set_state(state['numpy'])
     torch.random.set_rng_state(state['cpu'])
     if torch.cuda.is_available():
-        cuda = state['cuda'] if parent_world > 1 else state['cuda'][0]
+        cuda = state['cuda']
+        if isinstance(cuda, (list, tuple)):
+            cuda = cuda[source_rank]
         torch.cuda.random.set_rng_state(cuda)
 
 

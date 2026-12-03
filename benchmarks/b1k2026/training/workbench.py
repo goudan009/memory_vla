@@ -1171,10 +1171,21 @@ class V12TrainingManager:
         """
         if status['state'] != 'failed' or status['worker_alive']:
             raise ValueError('initialization retry requires a failed, exited worker')
-        if (status.get('step', 0) != 0 or any((job / name).exists() for name in
+        phase = plan.get('continuation')
+        initial_step = phase['parent_step'] if phase else 0
+        # The worker's exception handler writes step=0 before its first callback,
+        # even when Trainer has loaded an inherited phase checkpoint.
+        if (status.get('step', 0) not in (0, initial_step) or any((job / name).exists() for name in
                 ('metrics.jsonl', 'loss.jsonl', 'checkpoint_index.json'))
                 or any((job / 'native').glob('checkpoint-*'))):
             raise ValueError('run has training state; use its complete checkpoint, not initialization retry')
+        if phase:
+            if request.get('expected_checkpoint') != phase['parent_checkpoint']:
+                raise ValueError('phase initialization retry requires its exact original parent checkpoint')
+            identity = inspect_training_checkpoint(Path(phase['parent_checkpoint']))
+            if (identity['checkpoint_sha256'] != phase['parent_checkpoint_sha256']
+                    or identity['optimizer_step'] != initial_step):
+                raise ValueError('phase initialization parent checkpoint changed')
         if not isinstance(request.get('reason'), str) or not request['reason'].strip():
             raise ValueError('initialization retry requires an engineering reason')
         source_names = tuple(plan['adapter_source_sha256']) if plan.get('stage_binding') is not None else ADAPTER_FILES
@@ -1184,7 +1195,7 @@ class V12TrainingManager:
         gpu = self._capacity(plan['request'])
         if request.get('preview') is True:
             return dict(state='preview', action='retry_failed', run=plan['run_id'],
-                optimizer_step=0, previous_error=status.get('error'), gpu=gpu,
+                optimizer_step=initial_step, previous_error=status.get('error'), gpu=gpu,
                 adapter_source_sha256=current, notes=plan['request']['notes'])
         if request.get('preview') is not False:
             raise ValueError('retry requires explicit boolean preview')
@@ -1195,7 +1206,7 @@ class V12TrainingManager:
                 previous_state=status, previous_adapter_source_sha256=plan['adapter_source_sha256'],
                 adapter_source_sha256=current, run_id=plan['run_id'],
                 recipe_sha256=plan['recipe_sha256'], recorded_at=datetime.datetime.now().isoformat())) + '\n')
-        plan = dict(plan, adapter_source_sha256=current)
+        plan = dict(plan, adapter_root=str(self.root), adapter_source_sha256=current)
         atomic(job / 'job.json', plan)
         parent = Path(plan['continuation']['parent_checkpoint']) if plan.get('continuation') else None
         return dict(self._spawn(job, plan, parent), attempt=attempt)
