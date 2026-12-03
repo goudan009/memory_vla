@@ -139,6 +139,18 @@ class NightTests(unittest.TestCase):
         report = json.loads((self.root/'reports/training/night-test/status.json').read_text())
         self.assertEqual(report['coordinator'], 'agent_budget_exhausted')
 
+    def test_read_only_jobs_rejects_unexpected_payload(self):
+        import io
+        with patch.object(c, 'build_opener') as opener:
+            opener.return_value.open.return_value = io.StringIO('[]')
+            with self.assertRaises(ValueError):
+                c.get_jobs('launch/jobs', benchmark='b1k2026')
+
+    def test_invalid_job_id_list_is_blocked(self):
+        self.mark('a', 'running', job_ids='not-a-list')
+        self.assertEqual(self.states()['a'], 'blocked')
+        self.assertEqual(self.states()['b'], 'waiting_dependency')
+
     def test_unknown_job_does_not_unlock_dependency(self):
         self.mark('a', 'running', job_ids=['job-a'])
         self.mark('c', 'complete', evidence=['fixture'])

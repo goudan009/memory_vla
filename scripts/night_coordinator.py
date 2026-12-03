@@ -86,6 +86,9 @@ def receipt(directory, node, digest):
     if (not isinstance(row, dict) or row.get('plan_sha256') != digest or row.get('node_id') != node['id']
             or row.get('state') not in STATES or not isinstance(row.get('summary'), str)):
         raise ValueError('invalid receipt: '+node['id'])
+    job_ids = row.get('job_ids', [])
+    if not isinstance(job_ids, list) or not all(isinstance(i, str) and i for i in job_ids):
+        raise ValueError('invalid job identity list: '+node['id'])
     if row['state'] == 'complete' and not row.get('evidence'):
         raise ValueError('completion requires evidence: '+node['id'])
     if row['state'] == 'waiting':
@@ -170,7 +173,8 @@ def prompt_for(plan_path, directory, plan, digest, rows, recovery=False):
         'diagnostic_only 节点只允许诊断、在已有授权内做针对性工程修复及CPU验证；'
         '不得为该节点提交GPU作业。只有实际修复通过、当前真实作业及依赖复核无冲突且门禁通过，'
         '才可写 ready 并附非空 repair_signal 与 repair_evidence；否则保持 blocked，说明 blocker_kind。'
-        '人工暂停、身份、审批及安全阻塞不得自行解锁。下一轮才允许重新预检并派发。'
+        '人工暂停、身份、审批及安全阻塞不得自行解锁。下一轮才允许重新预检并派发；'
+        '若暂时等待资源，保留修复信号及验收证据直至成功提交。'
         '如作业仍运行，写 running；不要把提交成功当完成。'
         '仅在状态实质变化、修复或终态时更新 progress.md；不要逐轮新增巡检段落、对话或通知。遵守共用Git锁。'+
         ('\n恢复巡检：上轮Agent退出异常，先只读核对全部可能已提交的作业、回执和实际进度，'
@@ -194,7 +198,8 @@ def get_jobs(action, **query):
         url += '?'+urlencode(query)
     with build_opener(ProxyHandler({})).open(url, timeout=5) as response:
         data = json.load(response)
-    if data.get('error') or data.get('device_errors') or not isinstance(data.get('jobs'), list):
+    if (not isinstance(data, dict) or data.get('error') or data.get('device_errors')
+            or not isinstance(data.get('jobs'), list)):
         raise ValueError('incomplete jobs response')
     return data['jobs']
 
@@ -316,7 +321,9 @@ def tick(root, plan_path, config_path, dry_run=False):
         # repair evidence. Do not modify or overwrite the Agent's receipt.
         for row in rows:
             if row['state'] == 'ready' and row['id'] in diagnosed:
-                if not row.get('repair_signal') or not row.get('repair_evidence'):
+                signal, evidence = row.get('repair_signal'), row.get('repair_evidence')
+                if (not isinstance(signal, str) or not signal.strip() or not isinstance(evidence, list)
+                        or not evidence or not all(isinstance(e, str) and e.strip() for e in evidence)):
                     row.update(state='blocked', summary='receipt invalid: missing verified repair evidence')
         observations = observe_running(rows) if not recovery else {}
         due, history, progress = due_events(rows, observations, history_source, now)
