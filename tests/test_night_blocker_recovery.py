@@ -24,24 +24,20 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(self.rows[0]['state'], 'blocked')
         self.assertEqual(self.rows[1]['state'], 'ready')
 
-    def test_cooldown_and_other_blocker(self):
+    def test_one_attempt_per_plan_even_when_other_blocker_exists(self):
         self.claim(self.pick()[0])
-        picks, hints = self.pick(1)
-        self.assertEqual(hints['a'], 'diagnosis_cooldown')
-        self.assertEqual(picks[0]['id'], 'c')
+        picks, hints = self.pick(60)
+        self.assertFalse(picks)
+        self.assertEqual(hints['a'], 'needs_repair_review')
+        self.assertEqual(hints['c'], 'plan_diagnosis_budget_exhausted')
 
-    def test_bounded_attempts_and_verified_signal(self):
+    def test_repair_signal_does_not_reset_plan_budget(self):
         self.claim(self.pick()[0])
-        self.claim(self.pick(10)[0], 10)
-        self.assertEqual(self.pick(20)[1]['a'], 'needs_repair_review')
         self.rows[0]['repair_signal'] = 'source-change'
-        self.assertEqual(self.pick(20)[1]['a'], 'needs_repair_review')
         self.rows[0]['repair_evidence'] = ['local-test-receipt']
-        self.assertEqual(self.pick(20)[0][0]['id'], 'a')
-        self.claim(self.pick(20)[0], 20)
-        self.claim(self.pick(30)[0], 30)
-        self.rows[0]['repair_signal'] = 'another-source-change'
-        self.assertEqual(self.pick(40)[1]['a'], 'needs_repair_review')
+        picks, hints = self.pick(20)
+        self.assertFalse(picks)
+        self.assertEqual(hints['a'], 'needs_repair_review')
 
     def test_hard_blockers_never_selected(self):
         self.rows[0]['blocker_kind'] = 'identity'
@@ -62,11 +58,9 @@ class RecoveryTests(unittest.TestCase):
     def test_diagnostic_budget_is_bounded_across_the_whole_plan(self):
         self.rows = [dict(id=ident, state='blocked', priority=index)
                      for index, ident in enumerate(('a', 'c', 'd'))]
-        for minute in (0, 10, 20, 30):
-            candidates, _ = r.select(self.rows, self.journal, 'p', self.now+timedelta(minutes=minute))
-            self.assertTrue(candidates)
-            self.journal['blocker_diagnoses'] = r.claim(
-                self.journal, 'p', candidates, self.now+timedelta(minutes=minute))
+        candidates, _ = r.select(self.rows, self.journal, 'p', self.now)
+        self.assertTrue(candidates)
+        self.journal['blocker_diagnoses'] = r.claim(self.journal, 'p', candidates, self.now)
         candidates, hints = r.select(self.rows, self.journal, 'p', self.now+timedelta(minutes=40))
         self.assertFalse(candidates)
         self.assertEqual(hints['d'], 'plan_diagnosis_budget_exhausted')

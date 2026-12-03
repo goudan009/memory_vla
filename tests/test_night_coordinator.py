@@ -183,7 +183,7 @@ class NightTests(unittest.TestCase):
         self.assertEqual(self.states()['a'], 'blocked')
         self.assertEqual(self.states()['c'], 'blocked')
 
-    def test_independent_ready_node_is_preserved_with_blocked_diagnosis(self):
+    def test_independent_ready_node_takes_precedence_over_blocked_diagnosis(self):
         self.mark('a', 'blocked')
         self.mark('c', 'ready')
         config = self.root/'outputs/shared/night-coordinator/agent.json'
@@ -193,8 +193,8 @@ class NightTests(unittest.TestCase):
                              return_value=SimpleNamespace(returncode=0)) as run:
             self.assertEqual(c.tick(self.root, self.path, config), 0)
         prompt = run.call_args.kwargs['input']
-        self.assertIn('诊断专用节点', prompt)
-        self.assertIn('"id": "a"', prompt)
+        self.assertNotIn('诊断专用节点', prompt)
+        self.assertNotIn('"id": "a"', prompt)
         self.assertIn('本轮节点：[', prompt)
         self.assertIn('"id": "c"', prompt)
 
@@ -250,6 +250,7 @@ class NightTests(unittest.TestCase):
 
     def test_removed_blocked_receipt_is_restored_instead_of_becoming_ready(self):
         self.mark('a', 'blocked')
+        self.mark('c', 'complete', evidence=['fixture'])
         config = self.root/'outputs/shared/night-coordinator/agent.json'
         c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
 
@@ -266,6 +267,7 @@ class NightTests(unittest.TestCase):
 
     def test_diagnostic_can_only_release_its_blocker_to_ready(self):
         self.mark('a', 'blocked')
+        self.mark('c', 'complete', evidence=['fixture'])
         config = self.root/'outputs/shared/night-coordinator/agent.json'
         c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
 
@@ -282,6 +284,7 @@ class NightTests(unittest.TestCase):
 
     def test_blocked_promotion_without_recovery_evidence_is_rejected(self):
         self.mark('a', 'blocked')
+        self.mark('c', 'complete', evidence=['fixture'])
         config = self.root/'outputs/shared/night-coordinator/agent.json'
         c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
 
@@ -298,6 +301,7 @@ class NightTests(unittest.TestCase):
 
     def test_missing_local_recovery_artifact_cannot_unlock_blocked_node(self):
         self.mark('a', 'blocked')
+        self.mark('c', 'complete', evidence=['fixture'])
         config = self.root/'outputs/shared/night-coordinator/agent.json'
         c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
 
@@ -315,6 +319,7 @@ class NightTests(unittest.TestCase):
 
     def test_verified_diagnostic_only_promotes_to_ready(self):
         self.mark('a', 'blocked')
+        self.mark('c', 'complete', evidence=['fixture'])
         proof = self.root/'reports/training/night-test/recovery.md'
         proof.parent.mkdir(parents=True)
         proof.write_text('local targeted test and deployment evidence')
@@ -331,6 +336,27 @@ class NightTests(unittest.TestCase):
                 patch.object(c.subprocess, 'run', side_effect=agent):
             self.assertEqual(c.tick(self.root, self.path, config), 0)
         self.assertEqual(self.states()['a'], 'ready')
+
+    def test_standalone_diagnosis_does_not_consume_final_execution_slot(self):
+        self.mark('a', 'blocked')
+        self.mark('c', 'complete', evidence=['fixture'])
+        config = self.config(max_agent_calls=1)
+        with patch.object(c, 'utcnow', return_value=self.now), patch.object(c.subprocess, 'run') as run:
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+            run.assert_not_called()
+
+    def test_standalone_diagnosis_has_five_minute_timeout_and_no_repeat(self):
+        self.mark('a', 'blocked')
+        self.mark('c', 'complete', evidence=['fixture'])
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=900))
+        with patch.object(c.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as run:
+            with patch.object(c, 'utcnow', return_value=self.now):
+                self.assertEqual(c.tick(self.root, self.path, config), 0)
+            self.assertEqual(run.call_args.kwargs['timeout'], 300)
+            with patch.object(c, 'utcnow', return_value=self.now+timedelta(minutes=45)):
+                self.assertEqual(c.tick(self.root, self.path, config), 0)
+            self.assertEqual(run.call_count, 1)
 
     def test_unapproved_and_cyclic_plan_rejected(self):
         self.plan['nodes'][0]['after'] = ['b']

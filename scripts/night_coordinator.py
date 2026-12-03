@@ -160,11 +160,14 @@ def prompt_for(plan_path, directory, plan, digest, rows, recovery=False, diagnos
         '\n先查8765真实 jobs/services/checkpoint 及已有回执，不重复提交。'
         '以现有工作台 preview/start/恢复和已验收代码为唯一执行入口。'
         '本轮只处理列出的事件节点，正常运行节点由程序只读监测；'
-        '一个节点等待显存、磁盘、源码或验收时，明确记录并继续其他独立节点。'
+        '执行优先：已正常运行的作业继续运行，不因日志、同步、界面、非关键测试或报告缺失暂停。'
+        '普通资源等待写 waiting 和合理 retry_at，不写 blocked；先执行其他独立节点。'
+        '只有实际无法启动/继续、身份或科学配置错误、NaN、真实安全风险、用户暂停才限制该节点；不得扩大为全局阻塞。'
         '训练和评估可在不同GPU并行；同GPU仅以实时资源和工作台门禁为准。'
         '不得全局等待、改科学参数、增加训练号、扩大预算、删除权重或绕开门禁。'
-        '工程故障最多进行一次有证据的针对性修复尝试，之后标记 blocked，'
-        '不要陷入重复测试或新造执行脚本。'
+        '优先完成已授权可执行任务；工程故障仅允许一次明确且可在5分钟内完成的轻量处理，'
+        '无直接解决办法则记录原因并跳过该节点，留到集中汇报；不反复试验、不新造脚本、不扩大修复范围。'
+        '非关键问题只记备注，不新增前置条件，不重复已有验收。'
         '启动后核对真实 lr_used、PID、job ID；提交不明确时先对账，绝不盲重试。'
         '不要在本轮长时间等待GPU作业结束，启动/核对后退出，由后续巡检继续。'
         '\n每个已处理节点原子写入 <node_id>.json（本地回执目录），包含'
@@ -387,7 +390,8 @@ def tick(root, plan_path, config_path, dry_run=False):
         observations = observe_running(rows) if not recovery else {}
         due, history, progress = due_events(rows, observations, history_source, now)
         diagnostics, hints = blocker.select(rows, history_source, digest, now)
-        if recovery:
+        # Research execution always takes precedence over standalone repair.
+        if recovery or due:
             diagnostics = []
         for row in rows:
             if row['id'] in hints:
@@ -420,11 +424,17 @@ def tick(root, plan_path, config_path, dry_run=False):
         budget = config.get('max_agent_calls', DEFAULT_AGENT_BUDGET)
         if type(budget) is not int or not 1 <= budget <= DEFAULT_AGENT_BUDGET:
             raise ValueError('max_agent_calls must be 1–5')
+        # Do not spend the final invocation on optional standalone diagnosis.
+        if diagnostics and not due and not recovery and calls >= budget-1:
+            publish_summary(root, plan, digest, rows, now, 'diagnosis_deferred_execution_budget')
+            return 0
         if calls >= budget:
             if state != previous:
                 atomic(journal, state)
             publish_summary(root, plan, digest, rows, now, 'agent_budget_exhausted')
             return 0
+        if diagnostics and not due and not recovery:
+            timeout = min(timeout, 300)
         if (timestamp(plan['valid_until'])-now).total_seconds() < timeout:
             publish_summary(root, plan, digest, rows, now, 'deadline_near_no_new_dispatch')
             return 0
