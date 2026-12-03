@@ -78,8 +78,9 @@ function create(host, callbacks) {
  const purpose=n=>n.kind==='checkpoint'?(window.checkpointNotes?.note(n.raw?.device,n.raw?.path)||n.style?.note||''):(n.style?.note_set===true||n.style?.note?n.style.note:(n.note??n.raw?.engEntry?.purpose??n.raw?.raw?.experiment_note??n.raw?.raw?.notes??''));
  const hasPurpose=n=>trainingKind(n)&&!!purpose(n);
  const stateText=s=>({complete:'已完成',completed:'已完成',running:'运行中',training:'训练中',queued:'排队',failed:'异常',stopped:'已停止',paused:'已暂停',interrupted:'中断',submitted:'已提交',partial:'部分完成',recorded:'已有记录',in_progress:'进行中',testing:'测试中',fixing:'修复中',blocked:'受阻',waiting:'等待中'})[s]||'状态待核验';
- const engineeringActivity=n=>n.kind==='engineering_run'?(n.raw?.engEntry||n.raw?.raw)?.agent_activity:null;
- function runMeta(n){const r=n.raw?.raw||{},st=r.status||r.state||n.raw?.engEntry?.status;const step=r.step??r.last?.step??n.raw?.engEntry?.step,total=r.max_steps,a=engineeringActivity(n);const status=a?(a.fresh?'Agent处理中':'Agent待核对'):stateText(st);return [status,Number.isFinite(step)?step.toLocaleString()+(Number.isFinite(total)?'/'+total.toLocaleString():'')+' 步':null].filter(Boolean).join(' · ');}
+ const engineeringRecord=n=>n.kind==='engineering_run'||n.raw?.engineering?(n.raw?.engEntry||n.raw?.raw):null;
+ const engineeringActivity=n=>{const a=engineeringRecord(n)?.agent_activity;if(!a)return null;const age=Date.now()-Date.parse(a.updated_at);return {...a,fresh:a.fresh===true&&Number.isFinite(age)&&age>=0&&age<=30*60*1000};};
+ function runMeta(n){const r=n.raw?.raw||{},st=r.status||r.state||n.raw?.engEntry?.status;const step=r.step??r.last?.step??n.raw?.engEntry?.step,total=r.max_steps,a=engineeringActivity(n);return [stateText(st),a?(a.fresh?'Agent处理中':'Agent待核对'):null,Number.isFinite(step)?step.toLocaleString()+(Number.isFinite(total)?'/'+total.toLocaleString():'')+' 步':null].filter(Boolean).join(' · ');}
  function owner(id){return chain(id).reverse().find(k=>trainingKind(graph.get(k)))||null;}
  function isOpen(n){if(closed.has(n.id))return false;if(open.has(n.id))return true;if(['version','family','research','engineering'].includes(n.kind))return true;if(n.kind==='topic'||n.kind==='unassigned')return mode>=1;if(n.kind==='scheme')return mode>=1;return mode>=2;}
  function reveal(id){if(!graph.has(id))return;const path=chain(id);if(focus&&!path.includes(focus))focus=null;path.slice(0,-1).forEach(p=>{open.add(p);closed.delete(p);});selected=id;}
@@ -216,6 +217,10 @@ function create(host, callbacks) {
     head.append(heading,toggleEdit);editor.append(label,actions);annotation.append(head,preview,editor);
     const appearance=document.createElement('details');appearance.className='rg-appearance';appearance.innerHTML='<summary>图谱设置</summary>';appearance.append(...el.childNodes);el.append(annotation,appearance);
    }
+  }
+  const engineering=engineeringRecord(n), activity=engineeringActivity(n);
+  if(typeof engineering?.agent_session==='string'&&engineering.agent_session.trim()){
+   el.insertAdjacentHTML('beforeend','<dl class="kv rg-agent-activity"><dt>Agent Session</dt><dd>'+esc(engineering.agent_session)+'</dd><dt>最近进展</dt><dd>'+esc(engineering.agent_updated_at||'未记录')+'</dd><dt>会话活动</dt><dd>'+(activity?(activity.fresh?'Agent处理中':'Agent待核对'):'未标记活动')+'</dd></dl>');
   }
   const anchor=box.querySelector('.rg-membership')||box.querySelector('.identity');if(trainingKind(n)&&anchor)anchor.after(el);else box.append(el);
   el.querySelectorAll('[data-field]').forEach(e=>{e.disabled=!ready;e.onchange=()=>{if(e.dataset.field==='note')return;if(e.dataset.field==='title'&&!e.value.trim()){e.value=n.title;return;}void patch(n,e.dataset.field,e.value.trim());};});

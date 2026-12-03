@@ -1,6 +1,7 @@
 """Exercise the shared experiment browser with isolated fixtures and intercepted writes."""
 import base64
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import subprocess
 import tempfile
@@ -40,6 +41,24 @@ def main():
     graph = {'revision': 0, 'items': [], 'links': [], 'styles': []}
     state = {'reject': False, 'delay': False}
     release = threading.Event()
+    fresh_stamp = datetime.now(timezone.utc).isoformat()
+    stale_stamp = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    engineering = [dict(eng_id=f'eng{n:03d}', tested_version='V0.0', status='complete',
+                        purpose='检查阶段评估能否正确录像、暂停和恢复') for n in range(1, 26)]
+    engineering += [
+        dict(eng_id='eng026', status='fixing', agent_session='fixture-current', agent_updated_at=fresh_stamp,
+             agent_activity=dict(session='fixture-current', updated_at=fresh_stamp, fresh=True)),
+        dict(eng_id='eng027', status='testing', agent_session='fixture-old', agent_updated_at=stale_stamp,
+             agent_activity=dict(session='fixture-old', updated_at=stale_stamp, fresh=False)),
+        dict(eng_id='eng028', status='complete', agent_session='fixture-finished', agent_updated_at=fresh_stamp),
+        dict(eng_id='eng029', status='running'),
+        dict(eng_id='eng030', status='in_progress', agent_session='fixture-invalid', agent_updated_at='bad',
+             agent_activity=dict(session='fixture-invalid', updated_at='bad', fresh=False)),
+        dict(eng_id='eng031', status='queued', agent_session='fixture-assigned', agent_updated_at=fresh_stamp),
+        # A cached response can cross the freshness threshold before another successful GET.
+        dict(eng_id='eng032', status='fixing', agent_session='fixture-cached', agent_updated_at=stale_stamp,
+             agent_activity=dict(session='fixture-cached', updated_at=stale_stamp, fresh=True)),
+    ]
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
@@ -102,8 +121,7 @@ def main():
             elif u.path == '/api/agent-experiments':
                 data = {'experiments': []}
             elif u.path == '/api/engineering-catalog':
-                data = {'jobs': [dict(eng_id=f'eng{n:03d}', tested_version='V0.0', status='complete',
-                                     purpose='检查阶段评估能否正确录像、暂停和恢复') for n in range(1, 26)]}
+                data = {'jobs': engineering}
             elif u.path == '/api/research-graph':
                 data = graph
             elif u.path == '/api/checkpoint-notes':
@@ -240,7 +258,7 @@ def main():
             b.wait("return document.querySelector('.rg-note-preview')?.textContent==='暂无备注'")
             assert any(x['note']=='' and x.get('note_set') is True and 'train001' in x['record'] for x in graph['styles'])
             click('[data-depth="2"]')
-            assert js("return [...document.querySelectorAll('.rg-running')].map(n=>n.querySelector('text').textContent).sort().join(',')==='eval_005,train_008'"), 'only running records should be highlighted'
+            assert js("return [...document.querySelectorAll('.rg-running[data-rg-kind=train],.rg-running[data-rg-kind=eval]')].map(n=>n.querySelector('text').textContent).sort().join(',')==='eval_005,train_008'"), 'only running training/evaluation records should be highlighted'
             assert js("const el=document.querySelector('.rg-running .rg-box'),probe=document.createElement('span');probe.style.color='var(--wb-accent)';document.body.append(probe);const same=getComputedStyle(el).stroke===getComputedStyle(probe).color;probe.remove();return same")
             js("document.querySelector('.rg-running').dispatchEvent(new MouseEvent('click',{bubbles:true}));return true")
             assert js("const n=document.querySelector('.rg-running[aria-pressed=true]');return !!n && getComputedStyle(n.querySelector('.rg-box')).strokeWidth==='1.75px'"), 'selection must preserve a subtle running highlight'
@@ -279,11 +297,13 @@ def main():
             link = next(x for x in graph['links'] if 'train008' in x['record'])
             assert link['scheme'] == scheme['id']
             assert js("return document.querySelector('[data-move-run]').value!=='' && document.querySelector('[data-move-run]').selectedOptions[0].textContent.includes('抓袋专项训练')")
+            training_node = "[...document.querySelectorAll('[data-rg-kind=train]')].find(n=>JSON.parse(n.dataset.rgNode)[2].endsWith('train008'))"
             js("const el=document.querySelector('[data-move-run]');el.value='';el.dispatchEvent(new Event('change'));return true")
-            b.wait("return document.querySelector('[data-move-run]')?.value==='' && document.querySelector('.rg-save')?.textContent.includes('已保存')")
+            # The input changes before POST completes; wait for the graph rendered from its response.
+            b.wait(f"return {training_node}?.dataset.rgParent.startsWith('unassigned:') && document.querySelector('[data-move-run]')?.value==='' && document.querySelector('.rg-save')?.textContent.includes('已保存')")
             assert not any('train008' in x['record'] for x in graph['links'])
             js(f"const el=document.querySelector('[data-move-run]');el.value={json.dumps(scheme['id'])};el.dispatchEvent(new Event('change'));return true")
-            b.wait("return document.querySelector('[data-move-run]')?.value!=='' && document.querySelector('.rg-save')?.textContent.includes('已保存')")
+            b.wait(f"return {training_node}?.dataset.rgParent==={json.dumps(scheme['id'])} && document.querySelector('[data-move-run]')?.value!=='' && document.querySelector('.rg-save')?.textContent.includes('已保存')")
             b.command('WebDriver:Navigate', {'url': base + '?benchmark=b1k2026'})
             wait()
             pick('train', 'train_008')
@@ -310,6 +330,33 @@ def main():
             assert js("return parseInt(document.querySelector('.rg-zoom span').textContent)>=65"), 'focusing a large engineering branch must preserve readable zoom'
             assert js("return [...document.querySelectorAll('.rg-train')].every(n=>{const r=n.querySelector('.rg-box').getBBox();return [...n.querySelectorAll('text')].every(t=>{const b=t.getBBox();return b.x+b.width<=r.x+r.width+1;});})"), 'engineering purpose text must stay inside its node'
             assert js("return !document.querySelector('[data-rg-kind=research]') && !!document.querySelector('[data-rg-kind=engineering]')"), 'engineering category must isolate the graph'
+            def engineering_node(number):
+                return "[...document.querySelectorAll('[data-rg-kind=engineering_run]')].find(n=>JSON.parse(n.dataset.rgNode)[2]==='eng%03d')" % number
+
+            for number, text, active in ((26, 'Agent处理中', True), (27, 'Agent待核对', False),
+                                         (28, '已完成', False), (29, '运行中', False),
+                                         (30, 'Agent待核对', False), (31, '排队', False),
+                                         (32, 'Agent待核对', False), (1, '已完成', False)):
+                node = engineering_node(number)
+                assert js(f"const n={node};return !!n && n.textContent.includes({json.dumps(text)}) && n.classList.contains('rg-running')==={str(active).lower()}"), f'engineering status/activity mismatch for eng{number:03d}'
+            assert js(f"return {engineering_node(26)}.textContent.includes('修复中')"), 'activity must retain the actual task state'
+            for number, session in ((26, 'fixture-current'), (27, 'fixture-old'), (28, 'fixture-finished'), (31, 'fixture-assigned')):
+                js(f"{engineering_node(number)}.dispatchEvent(new MouseEvent('click',{{bubbles:true}}));return true")
+                assert session in js("return document.getElementById('inspector').textContent"), 'session must be readable after clicking the existing details'
+            catalog_writes = len(writes)
+            engineering[25].update(status='testing', agent_session='fixture-successor',
+                                   agent_activity=dict(session='fixture-successor', updated_at=fresh_stamp, fresh=True))
+            click('#refresh')
+            wait()
+            assert js(f"return {engineering_node(26)}.querySelector('title').textContent.includes('fixture-successor')")
+            assert js(f"return {engineering_node(27)}.querySelector('title').textContent.includes('fixture-old')"), 'parallel records must retain their own session'
+            engineering[25].update(status='complete')
+            engineering[25].pop('agent_activity')
+            click('#refresh')
+            wait()
+            assert js(f"const n={engineering_node(26)};return n.textContent.includes('已完成') && !n.classList.contains('rg-running') && !n.textContent.includes('Agent处理中')"), 'finishing the same node must clear activity'
+            assert len(writes) == catalog_writes, 'viewing activity and refreshing must never submit work or rewrite the graph'
+            print('PASS: engineering fresh/stale/cached/finished/assigned/legacy records, session details, handoff and parallel isolation')
             click('[data-experiment-kind=research]')
             assert js("return !!document.querySelector('[data-rg-kind=research]') && !document.querySelector('[data-rg-kind=engineering]')"), 'research category must isolate the graph'
             reads.clear()
