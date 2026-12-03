@@ -14,11 +14,13 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import urlencode
+from urllib.request import build_opener, ProxyHandler
 
-try:
-    from . import night_blocker_recovery as recovery
-except ImportError:  # direct script execution
-    import night_blocker_recovery as recovery
+if __package__:
+    from . import night_blocker_recovery as blocker
+else:
+    import night_blocker_recovery as blocker
 
 TERMINAL = {'complete', 'failed', 'blocked', 'expired', 'cancelled'}
 STATES = TERMINAL | {'running', 'waiting', 'ready'}
@@ -84,6 +86,9 @@ def receipt(directory, node, digest):
     if (not isinstance(row, dict) or row.get('plan_sha256') != digest or row.get('node_id') != node['id']
             or row.get('state') not in STATES or not isinstance(row.get('summary'), str)):
         raise ValueError('invalid receipt: '+node['id'])
+    job_ids = row.get('job_ids', [])
+    if not isinstance(job_ids, list) or not all(isinstance(i, str) and i for i in job_ids):
+        raise ValueError('invalid job identity list: '+node['id'])
     if row['state'] == 'complete' and not row.get('evidence'):
         raise ValueError('completion requires evidence: '+node['id'])
     if row['state'] == 'waiting':
@@ -122,10 +127,7 @@ def view(plan, digest, directory, now):
                            state=effective, depends_on=dependencies,
                            summary=row.get('summary', ''), evidence=row.get('evidence', []),
                            job_ids=row.get('job_ids', []),
-                           blocker_kind=row.get('blocker_kind'),
-                           repair_signal=row.get('repair_signal'),
-                           repair_evidence=row.get('repair_evidence'),
-                           recovery_evidence=row.get('recovery_evidence')))
+                           **{k: row[k] for k in ('retry_at', 'blocker_kind', 'repair_signal', 'repair_evidence', 'recovery_evidence') if k in row}))
     return sorted(result, key=lambda r:(r['priority'], r['id']))
 
 
@@ -147,7 +149,7 @@ def publish_summary(root, plan, digest, rows, now, local_status):
 
 
 def prompt_for(plan_path, directory, plan, digest, rows, recovery=False, diagnoses=()):
-    runnable = [r for r in rows if r['state'] in ('ready', 'running')]
+    runnable = rows
     diagnostic_rows = list(diagnoses)
     return (
         '你是本地科研执行 Agent。读取 AGENTS.md、实验操作 Skill、'
@@ -157,7 +159,7 @@ def prompt_for(plan_path, directory, plan, digest, rows, recovery=False, diagnos
         '\n截止时间：'+plan['valid_until']+
         '\n先查8765真实 jobs/services/checkpoint 及已有回执，不重复提交。'
         '以现有工作台 preview/start/恢复和已验收代码为唯一执行入口。'
-        '本轮巡检优先处理高优先级可执行节点，同时检查所有 running 节点；'
+        '本轮只处理列出的事件节点，正常运行节点由程序只读监测；'
         '一个节点等待显存、磁盘、源码或验收时，明确记录并继续其他独立节点。'
         '训练和评估可在不同GPU并行；同GPU仅以实时资源和工作台门禁为准。'
         '不得全局等待、改科学参数、增加训练号、扩大预算、删除权重或绕开门禁。'
@@ -169,11 +171,15 @@ def prompt_for(plan_path, directory, plan, digest, rows, recovery=False, diagnos
         'plan_sha256、node_id、state(ready/running/waiting/blocked/complete/failed/cancelled)、'
         'summary（一句中文）、evidence（真实路径或摘要列表）、job_ids（实际ID列表）；'
         'waiting 必须含带时区 retry_at；complete 必须有真实证据。'
-        'blocked 是人工/云端诊断后才可解锁的状态，不要自行重复。'
+        'diagnostic_only 节点只允许诊断、在已有授权内做针对性工程修复及CPU验证；'
+        '不得为该节点提交GPU作业。只有实际修复通过、当前真实作业及依赖复核无冲突且门禁通过，'
+        '才可写 ready 并附非空 repair_signal 与 repair_evidence；否则保持 blocked，说明 blocker_kind。'
+        '人工暂停、身份、审批及安全阻塞不得自行解锁。下一轮才允许重新预检并派发；'
+        '若暂时等待资源，保留修复信号及验收证据直至成功提交。'
         '如作业仍运行，写 running；不要把提交成功当完成。'
         '诊断解锁的 recovery_evidence 必须指向仓库内已存在的真实本地测试/部署证据文件；'
         '不要用测试源码路径、计划文本、时间戳或未落盘的摘要代替证据。'
-        '更新实验 progress.md 的真实节点和作业归属；遵守共用Git锁。'+
+        '仅在状态实质变化、修复或终态时更新 progress.md；不要逐轮新增巡检段落、对话或通知。遵守共用Git锁。'+
         ('\n恢复巡检：上轮Agent退出异常，先只读核对全部可能已提交的作业、回执和实际进度，'
          '对身份仍不明确的节点写blocked并说明，不允许本轮提交任何新GPU操作。'
          '已明确未提交的独立节点保持ready，下一轮正常推进。' if recovery else '')+
@@ -182,6 +188,113 @@ def prompt_for(plan_path, directory, plan, digest, rows, recovery=False, diagnos
          +json.dumps(diagnostic_rows, ensure_ascii=False) if diagnostic_rows else '')+
         '\n本轮节点：'+json.dumps(runnable, ensure_ascii=False)
     )
+
+
+# Local read-only monitor. Status is a wake-up hint, not a completion receipt.
+ACTIVE = {'running', 'starting', 'ready', 'stopping', 'pausing', 'queued',
+          'waiting_for_gpus', 'pending', 'preparing', 'launching'}
+EVENT_COOLDOWN = timedelta(minutes=10)
+STALL_AFTER = timedelta(minutes=30)
+DEFAULT_AGENT_BUDGET = 5
+
+
+def get_jobs(action, **query):
+    url = 'http://127.0.0.1:8765/api/'+action
+    if query:
+        url += '?'+urlencode(query)
+    with build_opener(ProxyHandler({})).open(url, timeout=5) as response:
+        data = json.load(response)
+    if (not isinstance(data, dict) or data.get('error') or data.get('device_errors')
+            or not isinstance(data.get('jobs'), list)):
+        raise ValueError('incomplete jobs response')
+    return data['jobs']
+
+
+def observe_running(rows):
+    running = [r for r in rows if r['state'] == 'running']
+    ids = {i for r in running for i in r['job_ids'] if isinstance(i, str)}
+    found = {}
+    def collect(action, **query):
+        try:
+            jobs = get_jobs(action, **query)
+        except (OSError, ValueError, TypeError, RuntimeError):
+            return
+        for job in jobs:
+            if not isinstance(job, dict):
+                continue
+            for ident in (job.get('run'), job.get('id'), job.get('job_id')):
+                if isinstance(ident, str) and ident in ids:
+                    # Ambiguous matches are not evidence of a healthy job.
+                    if ident in found and found[ident] != job:
+                        found[ident] = None
+                    else:
+                        found[ident] = job
+    if any(i.startswith('b1k2026__') for i in ids):
+        collect('training/jobs', device='a100', benchmark='b1k2026')
+        if any(i.startswith('b1k2026__') and i not in found for i in ids):
+            for device in ('a6000', 'local'):
+                collect('training/jobs', device=device, benchmark='b1k2026')
+    if ids - found.keys():
+        collect('launch/jobs', benchmark='b1k2026')
+    return found
+
+
+def due_events(rows, observations, previous, now):
+    """Ignore routine step increments; select only actionable state changes."""
+    history = dict(previous.get('dispatch_history', {}))
+    progress = dict(previous.get('job_progress', {}))
+    due = []
+    for row in rows:
+        ident = row['id']
+        state = row['state']
+        if state == 'ready':
+            signal = json.dumps(['ready', row.get('retry_at'), row.get('repair_signal'),
+                                 row.get('job_ids')], sort_keys=True)
+        elif state == 'running':
+            statuses = []
+            for job_id in row['job_ids']:
+                job = observations.get(job_id)
+                if not job:
+                    statuses.append([job_id, 'unknown'])
+                    continue
+                status = job.get('state') or job.get('status')
+                if status not in ACTIVE or (status == 'running' and job.get('worker_alive') is False):
+                    statuses.append([job_id, str(status), job.get('worker_alive') is False])
+                    continue
+                step = job.get('step')
+                key = ident+':'+job_id
+                if status == 'running' and isinstance(step, int) and not isinstance(step, bool):
+                    old = progress.get(key, {})
+                    if old.get('step') != step:
+                        progress[key] = dict(step=step, at=now.isoformat())
+                    elif now-timestamp(old['at']) >= STALL_AFTER:
+                        statuses.append([job_id, 'no_step_progress', step])
+            if not row['job_ids']:
+                statuses.append(['missing_job_identity'])
+            if not statuses:
+                history.pop(ident, None)
+                continue
+            signal = json.dumps(['running_event', statuses], sort_keys=True)
+        else:
+            history.pop(ident, None)
+            continue
+        old = history.get(ident, {})
+        if old.get('signal') == signal:
+            if old.get('attempts', 0) >= 2:
+                continue
+            if now-timestamp(old['at']) < EVENT_COOLDOWN:
+                continue
+        due.append(dict(row, wake_signal=signal))
+    return due, history, progress
+
+
+def claim_events(history, candidates, now):
+    for row in candidates:
+        ident, signal = row['id'], row['wake_signal']
+        old = history.get(ident, {})
+        history[ident] = dict(signal=signal, at=now.isoformat(),
+                              attempts=(old.get('attempts', 0) if old.get('signal') == signal else 0)+1)
+    return history
 
 
 def _has_local_recovery_evidence(root, evidence):
@@ -219,9 +332,13 @@ def _guard_blocked_promotions(root, directory, before, after, digest, diagnoses)
         except (OSError, ValueError, TypeError):
             payload = {}
         evidence = payload.get('recovery_evidence')
+        repair_signal, repair_evidence = payload.get('repair_signal'), payload.get('repair_evidence')
         valid = (row['id'] in diagnostic_ids and row['state'] == 'ready'
                  and payload.get('plan_sha256') == digest
                  and payload.get('node_id') == row['id']
+                 and isinstance(repair_signal, str) and bool(repair_signal.strip())
+                 and isinstance(repair_evidence, list) and bool(repair_evidence)
+                 and all(isinstance(e, str) and e.strip() for e in repair_evidence)
                  and _has_local_recovery_evidence(root, evidence))
         if valid:
             continue
@@ -247,21 +364,42 @@ def tick(root, plan_path, config_path, dry_run=False):
         if dry_run:
             print(json.dumps(rows, ensure_ascii=False, indent=2))
             return 0
-        runnable = [r for r in rows if r['state'] in ('ready', 'running')]
         if now >= timestamp(plan['valid_until']):
             publish_summary(root, plan, digest, rows, now, 'expired_no_new_dispatch')
             return 0
         journal = directory/'invocation.json'
         previous = json.loads(journal.read_text()) if journal.exists() else {}
-        patrol_recovery = previous.get('state') in ('sending', 'failed')
-        diagnoses, hints = recovery.select(rows, previous, digest, now)
-        if patrol_recovery:
-            diagnoses = []
+        recovery = previous.get('state') in ('sending', 'failed')
+        # Never assume an interrupted submission is safe, even if plan changes.
+        history_source = previous if previous.get('plan_sha256') == digest else {}
+        recovery_attempts = previous.get('recovery_attempts', 0) if recovery else 0
+        calls = history_source.get('agent_calls', 0)
+        diagnosed = history_source.get('blocker_diagnoses', {})
+        # A previously diagnosed blocker can become ready only with explicit
+        # repair evidence. Do not modify or overwrite the Agent's receipt.
+        for row in rows:
+            if row['state'] == 'ready' and row['id'] in diagnosed:
+                signal, evidence = row.get('repair_signal'), row.get('repair_evidence')
+                if (not isinstance(signal, str) or not signal.strip() or not isinstance(evidence, list)
+                        or not evidence or not all(isinstance(e, str) and e.strip() for e in evidence)
+                        or not _has_local_recovery_evidence(root, row.get('recovery_evidence'))):
+                    row.update(state='blocked', summary='receipt invalid: missing verified repair evidence')
+        observations = observe_running(rows) if not recovery else {}
+        due, history, progress = due_events(rows, observations, history_source, now)
+        diagnostics, hints = blocker.select(rows, history_source, digest, now)
+        if recovery:
+            diagnostics = []
         for row in rows:
             if row['id'] in hints:
-                row['diagnostic_hint'] = hints[row['id']]
-        if not runnable and not diagnoses and not patrol_recovery:
-            publish_summary(root, plan, digest, rows, now, 'waiting_or_terminal')
+                row['diagnosis_status'] = hints[row['id']]
+        selected = [r for r in rows if r['state'] in ('ready', 'running')] if recovery else due+diagnostics
+        state = dict(previous, plan_sha256=digest, agent_calls=calls,
+                     dispatch_history=history, job_progress=progress,
+                     blocker_diagnoses=diagnosed)
+        if not selected and not recovery:
+            if state != previous:
+                atomic(journal, state)
+            publish_summary(root, plan, digest, rows, now, 'monitoring_no_agent_needed')
             return 0
         if config_path is None or not config_path.is_file():
             publish_summary(root, plan, digest, rows, now, 'agent_command_not_configured')
@@ -279,33 +417,43 @@ def tick(root, plan_path, config_path, dry_run=False):
         timeout = config.get('timeout_seconds', 600)
         if type(timeout) is not int or not 30 <= timeout <= 900:
             raise ValueError('patrol timeout must be 30–900 seconds')
+        budget = config.get('max_agent_calls', DEFAULT_AGENT_BUDGET)
+        if type(budget) is not int or not 1 <= budget <= DEFAULT_AGENT_BUDGET:
+            raise ValueError('max_agent_calls must be 1–5')
+        if calls >= budget:
+            if state != previous:
+                atomic(journal, state)
+            publish_summary(root, plan, digest, rows, now, 'agent_budget_exhausted')
+            return 0
         if (timestamp(plan['valid_until'])-now).total_seconds() < timeout:
             publish_summary(root, plan, digest, rows, now, 'deadline_near_no_new_dispatch')
             return 0
-        # Journal before invoking. Interrupted invocations get a bounded,
-        # read-only reconciliation patrol before any normal dispatch.
-        recovery_attempts = previous.get('recovery_attempts', 0) if patrol_recovery else 0
-        if patrol_recovery and recovery_attempts >= 2:
+        if recovery and recovery_attempts >= 2:
             publish_summary(root, plan, digest, rows, now, 'agent_recovery_exhausted')
             return 1
-        recovery_attempts += int(patrol_recovery)
-        blocker_diagnoses = recovery.claim(previous, digest, diagnoses, now)
-        atomic(journal, dict(state='sending', at=now.isoformat(), plan_sha256=digest,
-                             recovery_attempts=recovery_attempts,
-                             blocker_diagnoses=blocker_diagnoses))
+        recovery_attempts += int(recovery)
+        if not recovery:
+            state['dispatch_history'] = claim_events(history, due, now)
+            state['blocker_diagnoses'] = blocker.claim(history_source, digest, diagnostics, now)
+        # Persist budget and event claims before invoking, including crashes.
+        state.update(state='sending', at=now.isoformat(),
+                     recovery_attempts=recovery_attempts, agent_calls=calls+1)
+        atomic(journal, state)
         try:
-            result = subprocess.run(command, input=prompt_for(plan_path, directory, plan, digest, rows,
-                                                              patrol_recovery, diagnoses),
+            result = subprocess.run(command, input=prompt_for(plan_path, directory, plan, digest, selected, recovery, diagnostics),
                                     text=True, cwd=root, timeout=timeout)
             status = 'returned' if result.returncode == 0 else 'failed'
         except (OSError, subprocess.TimeoutExpired):
             status = 'failed'
-        atomic(journal, dict(state=status, at=utcnow().isoformat(), plan_sha256=digest,
-                             recovery_attempts=recovery_attempts if status == 'failed' else 0,
-                             blocker_diagnoses=blocker_diagnoses))
+        state.update(state=status, at=utcnow().isoformat(),
+                     recovery_attempts=recovery_attempts if status == 'failed' else 0)
+        if recovery and status == 'returned':
+            # Read-only reconciliation has determined which nodes remain ready.
+            state['dispatch_history'] = {}
+        atomic(journal, state)
         before = rows
         rows = view(plan, digest, directory, utcnow())
-        _guard_blocked_promotions(root, directory, before, rows, digest, diagnoses)
+        _guard_blocked_promotions(root, directory, before, rows, digest, diagnostics)
         publish_summary(root, plan, digest, rows, utcnow(), 'patrol_'+status)
         return 0 if status == 'returned' else 1
 
