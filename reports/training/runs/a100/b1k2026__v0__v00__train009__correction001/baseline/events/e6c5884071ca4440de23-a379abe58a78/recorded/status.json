@@ -1,0 +1,6 @@
+{
+  "state": "failed",
+  "step": 0,
+  "error": "'list' object has no attribute 'clone'",
+  "pid": 3892350
+}

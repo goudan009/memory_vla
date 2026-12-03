@@ -1,0 +1,49 @@
+<string>:36: UserWarning: global_batch_size=8 is pre-accumulation; accumulated_batch_size=64 (× gradient_accumulation_steps=8).
+Loaded modality config: /nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/examples/b1k/r1pro.py
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/albumentations/check_version.py:49: UserWarning: Error fetching version info <urlopen error [Errno -3] Temporary failure in name resolution>
+  data = fetch_version_info()
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/experiment/experiment.py:107: UserWarning: image_crop_size and image_target_size will be deprecated in the future. Please use shortest_image_edge and crop_fraction instead.
+  warnings.warn(
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLForConditionalGeneration is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLVisionModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+Flash Attention 2 only supports torch.float16 and torch.bfloat16 dtypes, but the current dype in Qwen3VLTextModel is torch.float32. You should run training or inference using Automatic Mixed-Precision via the `with torch.autocast(device_type='torch_device'):` decorator, or load the model with the `dtype` argument. Example: `model = AutoModel.from_pretrained("openai/whisper-tiny", attn_implementation="flash_attention_2", dtype=torch.float16)`
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:255: FutureWarning: Accessing config attribute `compute_dtype` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'compute_dtype' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.compute_dtype'.
+  embedding_dim=self.inner_dim, compute_dtype=self.compute_dtype
+/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/model/modules/dit.py:286: FutureWarning: Accessing config attribute `output_dim` directly via 'AlternateVLDiT' object attribute is deprecated. Please access 'output_dim' over 'AlternateVLDiT's config object instead, e.g. 'unet.config.output_dim'.
+  self.proj_out_2 = nn.Linear(self.inner_dim, self.output_dim)
+Total number of DiT parameters:  1091722240
+Total number of SelfAttentionTransformer parameters:  201433088
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s]Loading checkpoint shards:  50%|█████     | 1/2 [00:01<00:01,  1.54s/it]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.00it/s]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.08s/it]
+[groot/hf] local path: /nvme3/models/GR00T-N1.7-3B-b1k2026 | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+[groot/hf] cache hit: nvidia/Cosmos-Reason2-2B | HF_HOME=None HUGGINGFACE_HUB_CACHE=None
+Initializing datasets:   0%|          | 0/1 [00:00<?, ?it/s]Generating stats for /nvme3/datasets/b1k2026-v0_0-task40-a100/train
+Initializing datasets: 100%|██████████| 1/1 [00:00<00:00,  2.29it/s]Initializing datasets: 100%|██████████| 1/1 [00:00<00:00,  2.29it/s]
+There were missing keys in the checkpoint model loaded: ['backbone.model.lm_head.weight'].
+  0%|          | 0/40000 [00:00<?, ?it/s]Traceback (most recent call last):
+  File "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c244129f5d530d4304ac7959110c7c91185790968c44c2f9f53570767f0cfba7/benchmarks/b1k2026/training/worker.py", line 627, in main
+    train(args.job, args.resume_checkpoint)
+  File "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c244129f5d530d4304ac7959110c7c91185790968c44c2f9f53570767f0cfba7/benchmarks/b1k2026/training/worker.py", line 576, in train
+    experiment.run(config)
+  File "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/experiment/experiment.py", line 351, in run
+    trainer.train(resume_from_checkpoint=config.training.resume_from_checkpoint)
+  File "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c244129f5d530d4304ac7959110c7c91185790968c44c2f9f53570767f0cfba7/benchmarks/b1k2026/training/worker.py", line 459, in train
+    return super().train(resume_from_checkpoint=resume_target(resume_from_checkpoint,checkpoint), **kwargs)
+  File "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/experiment/trainer.py", line 293, in train
+    return super().train(resume_from_checkpoint=latest_checkpoint, **kwargs)
+  File "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/trainer.py", line 2325, in train
+    return inner_training_loop(
+  File "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/transformers/trainer.py", line 2604, in _inner_training_loop
+    self._load_rng_state(resume_from_checkpoint)
+  File "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c244129f5d530d4304ac7959110c7c91185790968c44c2f9f53570767f0cfba7/benchmarks/b1k2026/training/worker.py", line 447, in _load_rng_state
+    restore_phase_rng(checkpoint, parent_world, rank)
+  File "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c244129f5d530d4304ac7959110c7c91185790968c44c2f9f53570767f0cfba7/benchmarks/b1k2026/training/continuation.py", line 186, in restore_phase_rng
+    torch.cuda.random.set_rng_state(cuda)
+  File "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/lib/python3.10/site-packages/torch/cuda/random.py", line 63, in set_rng_state
+    new_state_copy = new_state.clone(memory_format=torch.contiguous_format)
+AttributeError: 'list' object has no attribute 'clone'
