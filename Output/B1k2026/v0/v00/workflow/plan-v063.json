@@ -1,0 +1,98 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v063",
+  "parent_plan": "v062",
+  "created_at": "2026-12-03T13:24:00+08:00",
+  "author": "Codex /root; single executor; session 01a23a21-2ca2-7420-bda3-a987ab7c4a38",
+  "goal": "优先实际提交006 correction001 9k认证开门10有效回合，独立推进当前官方Radio150k原生1–2实例验证；保留两项训练与12k/25k待办。",
+  "reason": "用户新增9k评估授权，并明确Radio不再强制等价配对11月4日；当前批次能配对则配对，不能则标记独立原生验证。旧夜间时限和旧局部blocked不限制本轮。",
+  "approval": {
+    "status": "approved",
+    "source": "2026-12-03用户本轮实际执行授权及13:16状态补充",
+    "scope": "两张4090可用于评估；不重启、不修改A100 GPU2/3训练，不触碰A100 GPU0/1、Ada及其他用户作业；不新增Agent、调度系统、轮询脚本或工程框架"
+  },
+  "mainline": ["live-preflight", "eval006-9k", "handoff"],
+  "nodes": [
+    {
+      "id": "live-preflight",
+      "title": "工作台连接与实时轻量预检",
+      "after": [],
+      "parallel_branches": ["radio-current-native", "train009-low-lr", "eval006-12k", "eval009-25k"],
+      "acceptance": "通过现有8765读取services/jobs/inference/storage，核对GPU UUID、进程归属、空余、磁盘、依赖、权重发布身份及等价评估。006优先；推理前>=8GiB，双环境必须在推理加载后实测>=32GiB，否则按既有入口单环境或串行。不因当前连接不可用认定服务已停。"
+    },
+    {
+      "id": "eval006-9k",
+      "title": "006纠正9k独立开门评估",
+      "after": ["live-preflight"],
+      "parallel_branches": ["radio-current-native", "train009-low-lr"],
+      "category": "research",
+      "topic_id": "rg-v00-stage",
+      "scheme_id": "rg-8c5307b6-e4d7-4a21-82dd-db254e5bd25a",
+      "run_id": "b1k2026__v0__v00__train006__correction001",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/continuations/correction001/step009000/checkpoint",
+      "checkpoint_sha256": null,
+      "reference_job": "52439c7ad5af",
+      "protocol": {
+        "version": "V_0_0",
+        "task": "make_microwave_popcorn",
+        "stage_ids": ["task040_8f4e844fcf43"],
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "bundle_sha256": "bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8",
+        "stage_protocol": "diagnostic-stage-v1",
+        "execution": "independent",
+        "language": "task",
+        "language_mode": "task_description",
+        "control_mode": "temporal_ensemble",
+        "rtc": false,
+        "valid_episodes": 10,
+        "seeds": [42, 43, 44, 45, 46, 47, 48, 49, 50, 51],
+        "instance_indices": [0, 0],
+        "preferred_environment_gpu": 0,
+        "video_steps_per_render": 24
+      },
+      "acceptance": "先核实远端9k完整发布、真实SHA及无等价完成/运行/排队评估，再经现有资源入口复用或传输权重至4090；复用认证快照和6k原任务语言/实例/seed。优先GPU0共享推理单卡双环境，5回合/环境合计10；单环境时10回合。通过既有preview/start或pipeline提交，登记真实job/PID/端口/输出/日志并核实worker已运行，不等待10回合结束；无法提交则明确未启动。"
+    },
+    {
+      "id": "radio-current-native",
+      "title": "官方Radio150k当前原生验证",
+      "after": ["live-preflight"],
+      "parallel_branches": ["eval006-9k", "train009-low-lr"],
+      "category": "engineering",
+      "topic_id": "rg-eng-eval",
+      "scheme_id": "rg-eng-lifecycle",
+      "reference_job": "90cd38c19337",
+      "checkpoint_sha256": "cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3",
+      "budget": "先1–2有效实例；有差异或需要确认再扩展至10，不自动扩展",
+      "preferred_gpu": 1,
+      "acceptance": "优先复用当前官方150k工作台那批实例索引0/1（实际301/302）、seed42/43、TE on/RTC off、动作及超时设置，使用已有官方serve_b1k.py与omnigibson.eval.eval入口，并归属工作台工程记录。原批official_default语言与已有task_description入口有差异；若不能严格配对则明确独立原生验证，不再因11月4日历史缺失阻塞。核实当前可执行入口/preview，不绕过现有验收。GPU1资源不足可串行，006优先；真实提交后核对job/PID/日志，不能执行则说明当前具体障碍。"
+    },
+    {
+      "id": "train009-low-lr",
+      "title": "009原20k低学习率修正训练",
+      "after": [],
+      "category": "research",
+      "topic_id": "rg-v00-lr",
+      "scheme_id": "rg-v00-lr-009-low",
+      "run_id": "b1k2026__v0__v00__train009__correction001",
+      "acceptance": "保留v062已启动A100 GPU3/PID3909103作业与原20k来源、Adam/RNG/游标、恒定LR1e-5/warmup0/有效Batch64/40k目标及25k30k40k完整保存。2→1弹性恢复如实记录；本轮不重启、不改参、不再次修复重试。"
+    },
+    {
+      "id": "eval006-12k",
+      "title": "006修正12k开门阶段待评估",
+      "after": [],
+      "acceptance": "保留现有依赖a26530feda318aa7ba7148c4，不直接修改其存储。本次9k不替代12k；完整12k后认证开门/原任务语言/TE on RTC off/10有效/seed42–51，提交前按实时占用避免影响训练并去重。当前状态须从工作台核实，不把旧waiting_checkpoint冒充实时。"
+    },
+    {
+      "id": "eval009-25k",
+      "title": "修正训练25k完整任务配对评估",
+      "after": ["train009-low-lr"],
+      "acceptance": "保留b12f4dfc81796727de622570与25k完整任务10有效/seed42待办。上次读回为review且无自动重新激活API，待完整权重经现有preview/start手动执行，不称自动排队。30k40k依据结果决定，25k30k均无改善则建议停止追加。"
+    },
+    {
+      "id": "handoff",
+      "title": "实际作业核验与执行交接",
+      "after": ["eval006-9k"],
+      "acceptance": "分别记录两项已启动或未启动事实、真实身份/资源/证据、访问限制及12k25k待办；更新task/progress，保留所有既有结果和其他会话修改。Git默认main且操作加锁；当前.git只读则保留本地文件并明确未提交。"
+    }
+  ]
+}

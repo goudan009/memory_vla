@@ -1,5 +1,29 @@
 # Progress
 
+### v063 2026-12-03 13:27：工作台访问恢复，Radio预览通过
+
+会话权限已恢复为danger-full-access/network enabled；原8765 PID4109359（09:37:36启动）仍监听127.0.0.1:8765，无重启/配置修改。services、launch jobs/pipeline、A100 inference jobs、research-graph、资源hosts/disks/transfers均HTTP200，SSH A100-WYH正常。先前EPERM属会话网络权限，不能靠重启工作台解决。另有独立接口故障：本地inference/options返回400，缺少本地train001/job.json；这不是8765连接失败，也不影响已通过的官方权重inference/preview。
+
+实时006 GPU2/PID3697969 running9556、009 GPU3/PID3909103 running20834；A100 GPU0/1仍为其他用户PID3610545，两卡各约70.5GiB，未改任何作业。006纠正9k checkpoint_manifest已读回：full_training_state=true，step9000，SHA a73dace769812b1a558a93de0db802d45114a5ad6730ec7f9aa09927fc0e3c81，workbench_job_id为correction001。8765所有评估均complete，pipeline无活动/9k匹配项；未见等价9k评估。4090本地没有9k副本，现有9条固定传输配方不含该checkpoint，故006不能在4090提交；不使用shell rsync、不新增临时配方、不改为共占A100训练卡。
+
+Radio独立推进：官方150k本地权重、源码及环境inference/preview HTTP200；launch/preview（组合启动配置）HTTP200，预览输出train_official/step150000/eval/task000/eval002。锁定V0.0/official、SHA cd97a22f…、GPU1、端口5581、单环境1回合、实例索引0/seed42、official_default与现有对照原语言一致、TE on/RTC off、录像3步、timeout1.5×human_demo_mean。使用既有官方serve_b1k.py与omnigibson.eval.eval，经工作台归档；同实例/seed设置，实际场景ID和运行轨迹仍待日志核对，不能提前称严格等价。配置见[请求](workflow/radio-native-150k-20261203-request.json)，目前仅预览通过，尚未提交。
+
+### v063 2026-12-03 13:24：006 9k与当前Radio原生验证，尚未提交
+
+唯一执行者Codex /root；计划[plan-v063.json](workflow/plan-v063.json)承接v062。类别：006闭环为科研，沿用rg-v00-stage/rg-8c5307b6-e4d7-4a21-82dd-db254e5bd25a；Radio入口验证为工程，沿用rg-eng-eval/rg-eng-lifecycle。没有创建新训练号、工程号或运行ID，图谱尚未通过API更新。本轮新启动评估0、推理0，未提交preview/start，不存在本轮新job/PID/评估日志回执。
+
+| 计划阶段 | 当前事实与后续验收 |
+| --- | --- |
+| 工作台连接与实时轻量预检 | 13:20–13:22本会话curl8765返回7；Node直连精确返回`connect EPERM 127.0.0.1:8765`。先前SSH同样socket权限失败；当前无可用工作台MCP资源/工具。属本会话访问限制，不能断言8765服务停机，未重启服务/改监听。当前执行策略network restricted、approval never，不能在本会话提升权限。GPU查询现已成功，早先驱动访问失败不能作为当前结论 |
+| 006纠正9k独立开门评估 | 尚未启动。用户13:16报告006到9382及9k完整；当前本地无correction001目录，远端完整性/SHA/等价评估/资源传输需API或SSH，均未完成实时核验。已从6k真实job52439c7ad5af读取认证stage task040_8f4e844fcf43、registry ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0、independent、language task/task_description、TE on RTC off、实例0、seed42–51。双环境应5回合/环境合计10，单环境应10；GPU0优先，待可访问后先去重/preview再start |
+| 官方Radio150k当前原生验证 | 尚未启动，当前障碍是不能调用工作台及实时preview，并非11月4日历史缺失。已读当前官方150k job90cd38c19337的10有效全超时记录：实例索引0/1对应实际301/302，两env起始seed42/43、stride2，TE on RTC off、timeout1.5×human_demo_mean、video3；SHA cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3。旧批official_default指令为“pick up the object and place it on the table”；本地已停止5581原生服务使用task_description真实Radio指令，因此直接复用该入口须标记独立原生验证，不能声称严格配对。已有官方serve_b1k.py/omnigibson.eval.eval入口可追溯，当前可执行性未获新preview核实；只安排1–2有效实例，GPU1优先 |
+| 009原20k低学习率修正训练 | 本轮未改、未重启。用户13:16报告20628；v062已验收GPU3/PID3909103、lr_used1e-5和游标推进。本轮因访问限制未实时读取A100，不把旧PID/步数冒充当前实测 |
+| 006修正12k开门阶段待评估 | 保留现有依赖a26530feda318aa7ba7148c4及配置，本轮未修改/重新登记；上次waiting_checkpoint，当前状态待API核实。9k不替代12k |
+| 修正训练25k完整任务配对评估 | 保留b12f4dfc81796727de622570；上次review且无自动重新激活API，仍为完整25k后经preview/start手动执行的10有效完整任务待办，不声称自动排队 |
+| 实际作业核验与执行交接 | 本地计划/task/progress已更新，既有七批结果及全部训练证据保留；本轮未触碰A100 GPU0/1、GPU2/3训练、Ada或其他进程。Git目录为当前会话只读，未提交/推送计划。需要执行环境恢复现有8765/SSH访问或提供可用工作台MCP通道；实验授权已足够，无须重复确认 |
+
+13:22实测4090 GPU0 UUID GPU-49fbbb98-a702-2adb-f148-a55b95f77252，49140MiB总/1228MiB用/47912MiB余（46.79GiB）；GPU1 UUID GPU-5c0dd939-b099-8f50-60a4-48f1bab85bb0，49140MiB总/6188MiB用/42952MiB余（41.95GiB），利用率36%。进程表明确其他项目PID1493945在两卡244/6038MiB，另有桌面进程，全部保留；本会话ps未能读取宿主PID命令行，不能假定所有资源归本任务。/nvme3余1.5TiB、inode用2%，未删权重。余量是加载新推理之前的快照，不能保证加载后双环境>=32GiB；提交前仍须实时检查。
+
 ### v062 2026-12-03 白天：访问恢复与实际纠正续训
 
 唯一执行者Codex /root，session 01a23a21-2ca2-7420-bda3-a987ab7c4a38，server-4090控制端，main；计划v062承接v061，旧夜间截止时间不适用。类别科研，主题rg-v00-lr/方案rg-v00-lr-009-low（research-graph revision58实际保存并读回）；RNG定向修复与Radio链路核对属于工程。源码修复提交73bfa35，N1.7 revision ace36d935b376fbf25cd56371e23877b95407c40。完整路径、配置、结果/录像索引及未执行原因见[本轮执行回执](workflow/daytime-20261203.md)。
