@@ -1,0 +1,303 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+from workbench.mcp.cloudcli_client import (
+    CloudCLIAccessDenied,
+    CloudCLIClient,
+    CodexModelSettings,
+    PROJECT_PATH,
+)
+from workbench.mcp.server import RequestLedger
+from workbench.mcp.workbench_client import WorkbenchClient
+
+
+class FakeWorkbenchClient(WorkbenchClient):
+    def __init__(self, responses: dict[str, Any]) -> None:
+        super().__init__("http://127.0.0.1:8765")
+        self.responses = responses
+
+    async def _request(
+        self,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+    ) -> Any:
+        key = path
+        if params:
+            key = f"{path}?{json.dumps(params, sort_keys=True)}"
+        value = self.responses[key]
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+
+class FakeCloudCLIClient(CloudCLIClient):
+    def __init__(self) -> None:
+        super().__init__(
+            "http://127.0.0.1:3010",
+            jwt_file=Path("/nonexistent"),
+            codex_config=Path("/nonexistent"),
+        )
+        self.running = False
+        self.submitted_frames: list[tuple[dict[str, Any], str]] = []
+
+    async def _running_sessions(self) -> list[dict[str, Any]]:
+        return (
+            [{"sessionId": "11111111-1111-1111-1111-111111111111"}]
+            if self.running
+            else []
+        )
+
+    async def _session_details(self, session_id: str) -> dict[str, Any]:
+        project = (
+            PROJECT_PATH
+            if session_id == "11111111-1111-1111-1111-111111111111"
+            else "/tmp/other-project"
+        )
+        return {
+            "sessionId": session_id,
+            "provider": "codex",
+            "summary": "MCP test",
+            "lastActivity": "2026-12-03T10:00:00+08:00",
+            "project": {"fullPath": project},
+        }
+
+    async def _active_model(self, session_id: str) -> dict[str, Any]:
+        return {"model": "test-model"}
+
+    def _chat_options(self) -> tuple[CodexModelSettings, dict[str, Any]]:
+        return (
+            CodexModelSettings(model="test-model", effort="high"),
+            {
+                "model": "test-model",
+                "effort": "high",
+                "permissionMode": "acceptEdits",
+            },
+        )
+
+    async def _submit_chat_frame(
+        self,
+        frame: dict[str, Any],
+        session_id: str,
+        *,
+        expected_ack: str | None = None,
+        wait_seconds: float = 2.0,
+    ) -> tuple[bool, dict[str, Any] | None]:
+        self.submitted_frames.append((frame, session_id))
+        return True, None
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | None = None,
+    ) -> Any:
+        if path == "/api/providers/codex/capabilities":
+            return {"supportsSteering": False}
+        if path == "/api/providers/sessions":
+            return {
+                "sessionId": "11111111-1111-1111-1111-111111111111",
+                "provider": "codex",
+                "projectPath": PROJECT_PATH,
+            }
+        if path == "/api/providers/sessions/recent":
+            return {
+                "conversations": [
+                    {
+                        "sessionId": "11111111-1111-1111-1111-111111111111",
+                        "lastActivity": "2026-12-03T10:00:00+08:00",
+                    },
+                    {
+                        "sessionId": "22222222-2222-2222-2222-222222222222",
+                        "lastActivity": "2026-12-03T11:00:00+08:00",
+                    },
+                ]
+            }
+        raise AssertionError(f"unexpected request: {method} {path}")
+
+
+class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
+    async def test_resources_keep_failed_device_unknown(self) -> None:
+        client = FakeWorkbenchClient(
+            {
+                "/api/services": {
+                    "local": {
+                        "hostname": "server-4090",
+                        "checked_at": "11:30",
+                        "ok": True,
+                        "gpus": [
+                            {
+                                "index": 0,
+                                "name": "RTX 4090",
+                                "used_mb": 100,
+                                "total_mb": 49140,
+                                "utilization": 5,
+                            }
+                        ],
+                        "processes": [{"pid": 123, "used_mb": 100}],
+                    },
+                    "remote": {
+                        "ok": False,
+                        "error": "ssh timeout",
+                        "gpus": [],
+                        "processes": [],
+                    },
+                    "a6000": {
+                        "ok": True,
+                        "checked_at": "11:29",
+                        "gpus": [],
+                        "processes": [],
+                    },
+                }
+            }
+        )
+        result = await client.get_resources()
+        self.assertFalse(result["ok"])
+        devices = {item["device"]: item for item in result["devices"]}
+        self.assertEqual(devices["local"]["status"], "ok")
+        self.assertEqual(devices["remote"]["status"], "unknown")
+        self.assertFalse(devices["remote"]["ok"])
+        self.assertEqual(devices["remote"]["gpus"], [])
+
+    async def test_experiments_sort_active_and_keep_source_errors(self) -> None:
+        client = FakeWorkbenchClient(
+            {
+                '/api/training/jobs?{"benchmark": "b1k2026", "device": "a100"}': {
+                    "jobs": [
+                        {
+                            "id": "old",
+                            "state": "complete",
+                            "started_at": "2026-12-01",
+                        },
+                        {
+                            "id": "active",
+                            "state": "running",
+                            "started_at": "2026-12-03",
+                        },
+                    ]
+                },
+                '/api/inference/jobs?{"benchmark": "b1k2026", "device": "local"}': {
+                    "jobs": []
+                },
+                '/api/inference/jobs?{"benchmark": "b1k2026", "device": "a100"}': {
+                    "jobs": []
+                },
+                '/api/launch/jobs?{"benchmark": "b1k2026"}': {
+                    "jobs": []
+                },
+            }
+        )
+        result = await client.get_experiments(limit=10)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["active_jobs"][0]["id"], "active")
+
+    async def test_results_derive_native_round_statistics(self) -> None:
+        client = FakeWorkbenchClient(
+            {
+                '/api/launch/jobs?{"benchmark": "b1k2026"}': {
+                    "jobs": [
+                        {
+                            "id": "eval",
+                            "state": "complete",
+                            "task_id": 40,
+                            "policy_identity": {
+                                "checkpoint": {"path": "/checkpoint"},
+                                "checkpoint_sha256": "abc",
+                            },
+                            "native_metrics": [
+                                {
+                                    "success": True,
+                                    "q_score": 0.8,
+                                    "task_progress": 0.75,
+                                    "termination_reason": "success",
+                                },
+                                {
+                                    "success": False,
+                                    "q_score": 0.2,
+                                    "task_progress": 0.25,
+                                    "termination_reason": "timeout",
+                                },
+                            ],
+                        }
+                    ]
+                },
+                "/api/results": {"runs": []},
+            }
+        )
+        result = await client.get_results(limit=10)
+        evaluation = result["evaluations"][0]
+        self.assertEqual(evaluation["metrics"]["episodes_valid"], 2)
+        self.assertEqual(evaluation["metrics"]["episodes_successful"], 1)
+        self.assertEqual(evaluation["metrics"]["success_rate"], 0.5)
+        self.assertEqual(evaluation["checkpoint"], "/checkpoint")
+        self.assertEqual(evaluation["checkpoint_sha256"], "abc")
+
+
+class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):
+    async def test_list_agents_filters_exact_project(self) -> None:
+        client = FakeCloudCLIClient()
+        result = await client.list_agents()
+        self.assertTrue(result["ok"])
+        self.assertEqual(len(result["agents"]), 1)
+        self.assertEqual(result["agents"][0]["id"], "11111111-1111-1111-1111-111111111111")
+        self.assertEqual(result["agents"][0]["model"], "test-model")
+
+    async def test_outside_project_is_denied(self) -> None:
+        client = FakeCloudCLIClient()
+        with self.assertRaises(CloudCLIAccessDenied):
+            await client.get_agent_messages(
+                "22222222-2222-2222-2222-222222222222"
+            )
+
+    async def test_running_codex_does_not_create_or_submit(self) -> None:
+        client = FakeCloudCLIClient()
+        client.running = True
+        result = await client.send_message(
+            "11111111-1111-1111-1111-111111111111",
+            "continue",
+        )
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], "running_unsupported")
+        self.assertFalse(result["submitted"])
+        self.assertEqual(client.submitted_frames, [])
+
+    async def test_create_agent_uses_accept_edits(self) -> None:
+        client = FakeCloudCLIClient()
+        result = await client.create_agent("Return exactly MCP_TEST_OK")
+        self.assertTrue(result["submitted"])
+        frame, session_id = client.submitted_frames[0]
+        self.assertEqual(session_id, "11111111-1111-1111-1111-111111111111")
+        self.assertEqual(frame["type"], "chat.send")
+        self.assertEqual(frame["options"]["permissionMode"], "acceptEdits")
+        self.assertEqual(frame["options"]["model"], "test-model")
+
+
+class RequestLedgerTests(unittest.TestCase):
+    def test_duplicate_and_conflicting_request_ids(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = RequestLedger(Path(directory) / "ledger.json")
+            self.assertIsNone(ledger.begin("request-001", {"task": "a"}))
+            duplicate = ledger.begin("request-001", {"task": "a"})
+            self.assertEqual(duplicate["status"], "duplicate_in_progress")
+            ledger.finish(
+                "request-001",
+                {"ok": True, "session_id": "test"},
+            )
+            replayed = ledger.begin("request-001", {"task": "a"})
+            self.assertEqual(replayed["status"], "duplicate_replayed")
+            self.assertTrue(replayed["prior_result"]["ok"])
+            conflict = ledger.begin("request-001", {"task": "b"})
+            self.assertEqual(conflict["status"], "request_id_conflict")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,143 @@
+# MemoryVLA MCP
+
+This service exposes the existing MemoryVLA Workbench and CloudCLI control
+surfaces through the official Python MCP SDK and FastMCP over Streamable HTTP.
+It listens only on loopback.
+
+## Runtime
+
+Create a dedicated environment and install the pinned dependencies:
+
+```sh
+python3 -m venv ~/.venvs/memory-vla-mcp
+~/.venvs/memory-vla-mcp/bin/pip install -r workbench/mcp/requirements.txt
+```
+
+Start the service:
+
+```sh
+cd /nvme3/projects/memory_vla
+CLOUDCLI_JWT_FILE="$HOME/.config/memory-vla-mcp/cloudcli.jwt" \
+MEMORY_VLA_MCP_PORT=8767 \
+~/.venvs/memory-vla-mcp/bin/python workbench/mcp/server.py
+```
+
+The formal endpoint is `http://127.0.0.1:8767/mcp`. Port `8766` was already in
+use by an unrelated service, so it is not stopped or reused.
+
+## CloudCLI Credential
+
+CloudCLI read routes require a JWT. The MCP service reads it only from
+`CLOUDCLI_JWT_FILE`; it never writes the token to logs or the request ledger.
+The file must be mode `600`.
+
+Run the following locally to log in without echoing or putting the password or
+JWT in shell history. It writes the returned JWT directly to the protected
+credential file:
+
+```sh
+~/.venvs/memory-vla-mcp/bin/python - <<'PY'
+import getpass
+import http.client
+import json
+import os
+from pathlib import Path
+
+host, port = "100.100.2.20", 3010
+username = input("CloudCLI username: ").strip()
+password = getpass.getpass("CloudCLI password: ")
+body = json.dumps({"username": username, "password": password})
+
+connection = http.client.HTTPConnection(host, port, timeout=15)
+connection.request(
+    "POST",
+    "/api/auth/login",
+    body=body,
+    headers={"Content-Type": "application/json"},
+)
+response = connection.getresponse()
+payload = json.loads(response.read())
+if response.status != 200 or not payload.get("token"):
+    raise SystemExit(
+        f"CloudCLI login failed with HTTP {response.status}: "
+        f"{payload.get('code') or payload.get('error') or 'unknown error'}"
+    )
+
+target = Path.home() / ".config" / "memory-vla-mcp" / "cloudcli.jwt"
+target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+os.chmod(target.parent, 0o700)
+descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+    handle.write(payload["token"])
+print(f"CloudCLI JWT written to {target}")
+PY
+```
+
+Restart the MCP service after changing the JWT:
+
+```sh
+systemctl --user restart memory-vla-mcp.service
+```
+
+The installed CloudCLI `POST /api/agent` route hardcodes
+`bypassPermissions`, so this service does not use it. It allocates a native
+session with `POST /api/providers/sessions`, then uses the authenticated
+WebSocket `chat.send` path with `acceptEdits`. For the installed Codex runtime,
+that maps to `workspace-write` with `approvalPolicy=never`.
+
+The model and reasoning effort are read from `~/.codex/config.toml`; no model
+name is hardcoded. `MEMORY_VLA_CODEX_CONFIG` can point at another local config.
+
+## Tools
+
+Read-only:
+
+- `get_resources`
+- `get_experiments`
+- `get_results`
+- `list_agents`
+- `get_agent_messages`
+
+Write:
+
+- `create_agent`
+- `send_message`
+- `stop_agent`
+
+Every write requires a unique `request_id`. The service persists a small JSON
+ledger under `outputs/memory_vla_mcp/` and safely rejects duplicate network
+attempts. `MEMORY_VLA_MCP_STATE_DIR` may relocate this local runtime state.
+
+The service accepts no caller-supplied project path, working directory, URL,
+or shell command. Agent sessions are restricted to
+`/nvme3/projects/memory_vla`, and stopping one session does not stop training,
+evaluation, inference, or any other agent.
+
+## Tunnel
+
+Use the installed `tunnel-client` with its normal secure credential setup,
+retain the tunnel ID, and point it at the local service:
+
+```sh
+export CONTROL_PLANE_API_KEY='file:/absolute/path/to/existing-control-plane-key'
+CONTROL_PLANE_TUNNEL_ID=tunnel_6b10d82bbe748191b0ffbb500dd249c7 \
+MCP_SERVER_URL=http://127.0.0.1:8767/mcp \
+tunnel-client run --health.listen-addr 127.0.0.1:0
+```
+
+If the existing secure credential is already exported under a variable, use
+`env:VARIABLE_NAME` as the `CONTROL_PLANE_API_KEY` value instead. Do not pass
+`--embedded-stateless-mcp-stub`, and never put a literal API key in command
+history or a repository file.
+
+The tested temporary rollback command is:
+
+```sh
+CONTROL_PLANE_TUNNEL_ID=tunnel_6b10d82bbe748191b0ffbb500dd249c7 \
+CONTROL_PLANE_API_KEY='file:/absolute/path/to/existing-control-plane-key' \
+tunnel-client run --embedded-stateless-mcp-stub \
+  --health.listen-addr 127.0.0.1:0
+```
+
+Use `tunnel-client run --help` on the installed client to confirm additional
+control-plane flags.

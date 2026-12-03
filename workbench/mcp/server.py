@@ -1,0 +1,464 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
+
+try:
+    from .cloudcli_client import (
+        CloudCLIClient,
+        CloudCLIError,
+        PROJECT_PATH,
+    )
+    from .workbench_client import WorkbenchClient, WorkbenchError
+except ImportError:
+    from cloudcli_client import CloudCLIClient, CloudCLIError, PROJECT_PATH
+    from workbench_client import WorkbenchClient, WorkbenchError
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_STATE_DIR = REPO_ROOT / "outputs" / "memory_vla_mcp"
+DEFAULT_JWT_FILE = Path.home() / ".config" / "memory-vla-mcp" / "cloudcli.jwt"
+DEFAULT_CODEX_CONFIG = Path.home() / ".codex" / "config.toml"
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
+BENCHMARK_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
+
+
+def _now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _redact_error_text(value: Any) -> str:
+    text = str(value)
+    text = re.sub(r"([?&]token=)[^&\s]+", r"\1<redacted>", text)
+    text = re.sub(r"(Bearer\s+)[^\s]+", r"\1<redacted>", text, flags=re.I)
+    return text[:2000]
+
+
+def _error_result(exc: BaseException) -> dict[str, Any]:
+    if isinstance(exc, (WorkbenchError, CloudCLIError)):
+        return {
+            "ok": False,
+            "status": "error",
+            "error": exc.as_dict(),
+        }
+    return {
+        "ok": False,
+        "status": "error",
+        "error": {
+            "source": "memory_vla_mcp",
+            "code": "internal_error",
+            "message": _redact_error_text(exc),
+        },
+    }
+
+
+def _validate_benchmark(value: str) -> str:
+    benchmark = value.strip()
+    if not BENCHMARK_PATTERN.fullmatch(benchmark):
+        raise WorkbenchError(
+            "invalid_benchmark",
+            "benchmark must contain only letters, digits, dot, underscore, or dash.",
+        )
+    return benchmark
+
+
+def _validate_request_id(value: str) -> str:
+    request_id = value.strip()
+    if not REQUEST_ID_PATTERN.fullmatch(request_id):
+        raise ValueError(
+            "request_id must be 8-128 characters using letters, digits, dot, "
+            "underscore, colon, or dash."
+        )
+    return request_id
+
+
+class RequestLedger:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._lock = threading.Lock()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._records = self._load()
+
+    def _load(self) -> dict[str, dict[str, Any]]:
+        if not self.path.exists():
+            return {}
+        try:
+            payload = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(
+                f"Request ledger is unreadable: {type(exc).__name__}"
+            ) from exc
+        records = payload.get("requests") if isinstance(payload, dict) else None
+        if not isinstance(records, dict):
+            raise RuntimeError("Request ledger has an invalid schema.")
+        return {
+            str(key): value
+            for key, value in records.items()
+            if isinstance(value, dict)
+        }
+
+    def _write(self) -> None:
+        payload = {
+            "schema": "memory-vla-mcp-request-ledger-v1",
+            "updated_at": _now(),
+            "requests": self._records,
+        }
+        temporary = self.path.with_suffix(f"{self.path.suffix}.tmp")
+        temporary.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        try:
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, self.path)
+            os.chmod(self.path, 0o600)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+
+    @staticmethod
+    def _payload_hash(payload: dict[str, Any]) -> str:
+        encoded = json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+    def begin(
+        self,
+        request_id: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        payload_hash = self._payload_hash(payload)
+        with self._lock:
+            existing = self._records.get(request_id)
+            if existing is not None:
+                if existing.get("payload_sha256") != payload_hash:
+                    return {
+                        "ok": False,
+                        "status": "request_id_conflict",
+                        "request_id": request_id,
+                        "error": {
+                            "source": "memory_vla_mcp",
+                            "code": "request_id_conflict",
+                            "message": (
+                                "The request_id was already used with different "
+                                "arguments."
+                            ),
+                        },
+                    }
+                return {
+                    "ok": False,
+                    "status": (
+                        "duplicate_in_progress"
+                        if existing.get("state") == "in_progress"
+                        else "duplicate_replayed"
+                    ),
+                    "request_id": request_id,
+                    "prior_result": existing.get("result"),
+                }
+            self._records[request_id] = {
+                "payload_sha256": payload_hash,
+                "state": "in_progress",
+                "created_at": _now(),
+                "updated_at": _now(),
+                "result": None,
+            }
+            self._write()
+        return None
+
+    def finish(
+        self,
+        request_id: str,
+        result: dict[str, Any],
+    ) -> None:
+        with self._lock:
+            record = self._records.get(request_id)
+            if record is None:
+                raise RuntimeError("Request ledger record disappeared.")
+            record["state"] = "completed" if result.get("ok") is True else "failed"
+            record["updated_at"] = _now()
+            record["result"] = result
+            self._write()
+
+
+WORKBENCH_URL = os.environ.get(
+    "MEMORY_VLA_WORKBENCH_URL",
+    "http://127.0.0.1:8765",
+)
+CLOUDCLI_URL = os.environ.get(
+    "MEMORY_VLA_CLOUDCLI_URL",
+    "http://100.100.2.20:3010",
+)
+DEFAULT_BENCHMARK = os.environ.get("MEMORY_VLA_MCP_BENCHMARK", "b1k2026")
+MCP_PORT = int(os.environ.get("MEMORY_VLA_MCP_PORT", "8767"))
+
+workbench = WorkbenchClient(
+    WORKBENCH_URL,
+    benchmark=DEFAULT_BENCHMARK,
+)
+cloudcli = CloudCLIClient(
+    CLOUDCLI_URL,
+    jwt_file=Path(
+        os.environ.get("CLOUDCLI_JWT_FILE", str(DEFAULT_JWT_FILE))
+    ),
+    codex_config=Path(
+        os.environ.get(
+            "MEMORY_VLA_CODEX_CONFIG",
+            str(DEFAULT_CODEX_CONFIG),
+        )
+    ),
+    project_path=PROJECT_PATH,
+)
+ledger = RequestLedger(
+    Path(
+        os.environ.get(
+            "MEMORY_VLA_MCP_STATE_DIR",
+            str(DEFAULT_STATE_DIR),
+        )
+    )
+    / "request_ledger.json"
+)
+
+mcp = FastMCP(
+    name="memory-vla-control",
+    instructions=(
+        "Read MemoryVLA Workbench state and supervise restricted Codex "
+        "sessions in /nvme3/projects/memory_vla. Write tools require request_id."
+    ),
+    host="127.0.0.1",
+    port=MCP_PORT,
+    streamable_http_path="/mcp",
+    stateless_http=True,
+    json_response=True,
+)
+
+
+@mcp.tool(
+    name="get_resources",
+    title="Get GPU resources",
+    description=(
+        "Read GPU memory, utilization, processes, and sample time from the "
+        "existing Workbench device collector."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        openWorldHint=False,
+    ),
+)
+async def get_resources() -> dict[str, Any]:
+    try:
+        return await workbench.get_resources()
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(
+    name="get_experiments",
+    title="Get experiments",
+    description=(
+        "Read active and recent training, inference, and evaluation jobs from "
+        "the Workbench. Failed sources are returned explicitly."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        openWorldHint=False,
+    ),
+)
+async def get_experiments(
+    benchmark: str = DEFAULT_BENCHMARK,
+    limit: int = 30,
+) -> dict[str, Any]:
+    try:
+        return await workbench.get_experiments(
+            benchmark=_validate_benchmark(benchmark),
+            limit=limit,
+        )
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(
+    name="get_results",
+    title="Get evaluation results",
+    description=(
+        "Read native evaluation outcome counts, success rate, Q/task progress, "
+        "and the associated checkpoint from the Workbench."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        openWorldHint=False,
+    ),
+)
+async def get_results(
+    benchmark: str = DEFAULT_BENCHMARK,
+    limit: int = 30,
+) -> dict[str, Any]:
+    try:
+        return await workbench.get_results(
+            benchmark=_validate_benchmark(benchmark),
+            limit=limit,
+        )
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(
+    name="list_agents",
+    title="List memory_vla agents",
+    description=(
+        "List only CloudCLI sessions whose project is exactly "
+        "/nvme3/projects/memory_vla."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        openWorldHint=False,
+    ),
+)
+async def list_agents(limit: int = 50) -> dict[str, Any]:
+    try:
+        return await cloudcli.list_agents(limit=limit)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(
+    name="get_agent_messages",
+    title="Get agent messages",
+    description=(
+        "Read recent messages from one memory_vla CloudCLI session after "
+        "verifying its exact project ownership."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        openWorldHint=False,
+    ),
+)
+async def get_agent_messages(
+    session_id: str,
+    limit: int = 20,
+) -> dict[str, Any]:
+    try:
+        return await cloudcli.get_agent_messages(session_id, limit=limit)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+async def _run_write(
+    request_id: str,
+    payload: dict[str, Any],
+    action: Any,
+) -> dict[str, Any]:
+    try:
+        request_id = _validate_request_id(request_id)
+    except ValueError as exc:
+        return _error_result(exc)
+    duplicate = ledger.begin(request_id, payload)
+    if duplicate is not None:
+        duplicate["request_id"] = request_id
+        return duplicate
+
+    try:
+        result = await action()
+        if not isinstance(result, dict):
+            raise RuntimeError("Write action returned an invalid result.")
+    except Exception as exc:
+        result = _error_result(exc)
+    result = {"request_id": request_id, **result}
+    ledger.finish(request_id, result)
+    return result
+
+
+@mcp.tool(
+    name="create_agent",
+    title="Create restricted agent",
+    description=(
+        "Create a Codex session only in /nvme3/projects/memory_vla and submit a "
+        "task with acceptEdits permissions. Returns after the native session ID "
+        "and submission are confirmed."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
+)
+async def create_agent(task: str, request_id: str) -> dict[str, Any]:
+    return await _run_write(
+        request_id,
+        {"tool": "create_agent", "task": task},
+        lambda: cloudcli.create_agent(task),
+    )
+
+
+@mcp.tool(
+    name="send_message",
+    title="Send agent message",
+    description=(
+        "Append a task to one memory_vla CloudCLI session. Running Codex "
+        "sessions report running_unsupported if native steering is unavailable."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
+)
+async def send_message(
+    session_id: str,
+    message: str,
+    request_id: str,
+) -> dict[str, Any]:
+    return await _run_write(
+        request_id,
+        {
+            "tool": "send_message",
+            "session_id": session_id,
+            "message": message,
+        },
+        lambda: cloudcli.send_message(session_id, message),
+    )
+
+
+@mcp.tool(
+    name="stop_agent",
+    title="Stop one agent",
+    description=(
+        "Stop only the named memory_vla CloudCLI session through its native "
+        "chat.abort mechanism."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
+)
+async def stop_agent(session_id: str, request_id: str) -> dict[str, Any]:
+    return await _run_write(
+        request_id,
+        {"tool": "stop_agent", "session_id": session_id},
+        lambda: cloudcli.stop_agent(session_id),
+    )
+
+
+if __name__ == "__main__":
+    mcp.run(transport="streamable-http")

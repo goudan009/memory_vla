@@ -1,0 +1,52 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v059",
+  "parent_plan": "v058",
+  "mode": "engineering",
+  "created_at": "2026-12-03",
+  "author": "Codex / MCP integration session",
+  "goal": "Add and deploy the official MemoryVLA MCP service for read-only Workbench supervision and restricted CloudCLI agent dispatch.",
+  "reason": "The user approved replacing the tunnel's embedded test service with the formal MemoryVLA MCP endpoint while preserving active training and existing control-plane credentials.",
+  "approval": {
+    "status": "approved",
+    "scope": "Implement workbench/mcp, verify local Streamable HTTP tool discovery and calls, use an isolated no-side-effect CloudCLI test session if secure credentials are available, then switch the existing tunnel target. No GPU, model, training, UI, CloudCLI upgrade, database, branch, or unattended dispatch is authorized."
+  },
+  "mainline": [
+    "mcp-implementation",
+    "local-acceptance",
+    "tunnel-cutover"
+  ],
+  "nodes": [
+    {
+      "id": "mcp-implementation",
+      "title": "Implement restricted MCP service",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "Exactly the requested Workbench, CloudCLI client, server, dependency, and README files exist; tools use the official FastMCP Streamable HTTP API, fixed memory_vla project scope, restricted Codex permission mode, request_id idempotency, and no arbitrary path, URL, shell, database, scheduler, UI, GPU, or training behavior."
+    },
+    {
+      "id": "local-acceptance",
+      "title": "Verify local MCP and live reads",
+      "after": [
+        "mcp-implementation"
+      ],
+      "parallel_branches": [],
+      "acceptance": "The service listens only on 127.0.0.1 at a free port; MCP discovery returns all eight tools; live Workbench resource, experiment, and result data agree with 8765 without marking failed reads as idle or empty. CloudCLI reads and isolated writes pass only with a securely configured JWT, and a test session is continued and stopped without affecting other jobs or agents."
+    },
+    {
+      "id": "tunnel-cutover",
+      "title": "Point the existing tunnel at the formal MCP",
+      "after": [
+        "local-acceptance"
+      ],
+      "parallel_branches": [],
+      "acceptance": "Tunnel ID tunnel_6b10d82bbe748191b0ffbb500dd249c7 is retained, the tunnel-client stub flag is removed, MCP_SERVER_URL targets the local formal endpoint, and any restart is performed with existing secure credentials or reported as the exact user-run command without reading or printing secrets."
+    }
+  ],
+  "guardrails": [
+    "Do not interrupt the active A100 training job or any inference/evaluation/Agent process.",
+    "Do not bypass CloudCLI authentication or use its bypassPermissions /api/agent route.",
+    "Do not start scientific training, load a model, or reserve GPU resources.",
+    "Do not create a Git branch or commit runtime credentials and live state."
+  ]
+}

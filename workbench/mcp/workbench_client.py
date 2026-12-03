@@ -1,0 +1,628 @@
+from __future__ import annotations
+
+import asyncio
+from collections import Counter
+from datetime import datetime
+from typing import Any, Iterable
+
+import httpx
+
+
+ACTIVE_STATES = {
+    "creating",
+    "loading",
+    "pending",
+    "preparing",
+    "queued",
+    "ready",
+    "running",
+    "starting",
+}
+
+
+class WorkbenchError(RuntimeError):
+    def __init__(self, code: str, message: str, *, status: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+    def as_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "source": "workbench",
+            "code": self.code,
+            "message": str(self),
+        }
+        if self.status is not None:
+            payload["http_status"] = self.status
+        return payload
+
+
+def _text(value: Any, limit: int = 500) -> str | None:
+    if value is None:
+        return None
+    text = str(value)
+    return text if len(text) <= limit else f"{text[: limit - 3]}..."
+
+
+def _timestamp(job: dict[str, Any]) -> str:
+    for key in ("updated_at", "finished_at", "started_at", "created_at"):
+        value = job.get(key)
+        if value:
+            return str(value)
+    return ""
+
+
+def _state(job: dict[str, Any]) -> str:
+    return str(job.get("state") or job.get("status") or "unknown").lower()
+
+
+def _is_active(job: dict[str, Any]) -> bool:
+    return _state(job) in ACTIVE_STATES
+
+
+def _job_id(job: dict[str, Any]) -> str:
+    for key in ("id", "job_id", "run", "training_run_id", "folder"):
+        value = job.get(key)
+        if value:
+            return str(value)
+    return "unknown"
+
+
+def _jobs_from_payload(payload: Any, source: str) -> list[dict[str, Any]]:
+    if not isinstance(payload, dict):
+        raise WorkbenchError(
+            "invalid_response",
+            f"{source} returned a non-object response.",
+        )
+    jobs = payload.get("jobs")
+    if not isinstance(jobs, list):
+        raise WorkbenchError(
+            "invalid_response",
+            f"{source} did not return a jobs list.",
+        )
+    return [job for job in jobs if isinstance(job, dict)]
+
+
+def _normalise_gpu(gpu: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "index": gpu.get("index"),
+        "name": gpu.get("name"),
+        "memory_used_mb": gpu.get("used_mb"),
+        "memory_total_mb": gpu.get("total_mb"),
+        "utilization_percent": gpu.get("utilization"),
+    }
+
+
+def _normalise_training_job(
+    job: dict[str, Any],
+    *,
+    device: str,
+) -> dict[str, Any]:
+    step = job.get("step")
+    max_steps = job.get("max_steps")
+    return {
+        "id": _job_id(job),
+        "kind": "training",
+        "name": job.get("run") or job.get("training_run_id") or _job_id(job),
+        "state": _state(job),
+        "active": _is_active(job),
+        "device": device,
+        "gpus": job.get("gpus") or [],
+        "progress": {
+            "step": step,
+            "max_steps": max_steps,
+            "worker_alive": job.get("worker_alive"),
+        },
+        "started_at": job.get("started_at"),
+        "updated_at": job.get("updated_at") or job.get("finished_at"),
+        "checkpoint": job.get("checkpoint"),
+        "output": job.get("output"),
+        "notes": _text(job.get("notes"), 300),
+    }
+
+
+def _normalise_inference_job(
+    job: dict[str, Any],
+    *,
+    device: str,
+) -> dict[str, Any]:
+    serve_spec = job.get("serve_spec") if isinstance(job.get("serve_spec"), dict) else {}
+    checkpoint = serve_spec.get("checkpoint") if isinstance(serve_spec.get("checkpoint"), dict) else {}
+    return {
+        "id": _job_id(job),
+        "kind": "inference",
+        "name": job.get("task_name") or job.get("method") or _job_id(job),
+        "state": _state(job),
+        "active": _is_active(job),
+        "device": device,
+        "gpu_index": job.get("gpu_index"),
+        "host": job.get("host"),
+        "port": job.get("port"),
+        "started_at": job.get("started_at"),
+        "updated_at": job.get("updated_at") or job.get("finished_at"),
+        "checkpoint": checkpoint.get("path") or job.get("checkpoint"),
+        "checkpoint_sha256": job.get("checkpoint_sha256") or serve_spec.get("checkpoint_sha256"),
+        "label": job.get("label"),
+    }
+
+
+def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
+    policy = job.get("policy_identity") if isinstance(job.get("policy_identity"), dict) else {}
+    checkpoint = policy.get("checkpoint") if isinstance(policy.get("checkpoint"), dict) else {}
+    return {
+        "id": _job_id(job),
+        "kind": "evaluation",
+        "name": job.get("display_version") or job.get("task_id") or _job_id(job),
+        "state": _state(job),
+        "active": _is_active(job),
+        "device": job.get("device"),
+        "gpus": job.get("gpus") or [],
+        "started_at": job.get("started_at"),
+        "updated_at": job.get("updated_at") or job.get("finished_at"),
+        "progress": {
+            "recorded_episodes": job.get("recorded_episodes"),
+            "completed_episodes": job.get("completed_episodes"),
+            "requested_episodes": job.get("requested_episodes"),
+        },
+        "task_id": job.get("task_id"),
+        "output": job.get("output"),
+        "checkpoint": checkpoint.get("path") or job.get("checkpoint"),
+        "checkpoint_sha256": job.get("checkpoint_sha256") or policy.get("checkpoint_sha256"),
+        "notes": _text(job.get("notes"), 300),
+    }
+
+
+def _native_episode_summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    episodes = [row for row in rows if isinstance(row, dict)]
+    valid = [
+        row
+        for row in episodes
+        if row.get("valid", True) is not False
+        and str(row.get("termination_reason") or "").lower() not in {"invalid", "cancelled"}
+    ]
+    successful = [row for row in valid if row.get("success") is True]
+    q_values = [
+        float(row["q_score"])
+        for row in valid
+        if isinstance(row.get("q_score"), (int, float))
+    ]
+    progress_values = [
+        float(row["task_progress"])
+        for row in valid
+        if isinstance(row.get("task_progress"), (int, float))
+    ]
+    terminations = Counter(
+        str(row.get("termination_reason") or "unknown") for row in valid
+    )
+    valid_count = len(valid)
+    return {
+        "episodes_total": len(episodes),
+        "episodes_valid": valid_count,
+        "episodes_successful": len(successful),
+        "episodes_invalid": len(episodes) - valid_count,
+        "success_rate": (
+            round(len(successful) / valid_count, 6) if valid_count else None
+        ),
+        "mean_q_score": (
+            round(sum(q_values) / len(q_values), 6) if q_values else None
+        ),
+        "mean_task_progress": (
+            round(sum(progress_values) / len(progress_values), 6)
+            if progress_values
+            else None
+        ),
+        "termination_reasons": dict(sorted(terminations.items())),
+    }
+
+
+def _normalise_result(job: dict[str, Any]) -> dict[str, Any]:
+    policy = job.get("policy_identity") if isinstance(job.get("policy_identity"), dict) else {}
+    checkpoint = policy.get("checkpoint") if isinstance(policy.get("checkpoint"), dict) else {}
+    native_metrics = job.get("native_metrics")
+    metrics = _native_episode_summary(native_metrics) if isinstance(native_metrics, list) else {}
+    if not metrics:
+        metrics = {
+            "episodes_total": job.get("recorded_episodes"),
+            "episodes_valid": job.get("valid_episodes"),
+            "episodes_successful": job.get("successful_episodes"),
+            "episodes_invalid": job.get("invalid_episodes"),
+            "success_rate": job.get("success_rate"),
+            "mean_q_score": job.get("mean_q_score"),
+            "mean_task_progress": job.get("mean_task_progress"),
+            "termination_reasons": None,
+        }
+    return {
+        "id": _job_id(job),
+        "state": _state(job),
+        "active": _is_active(job),
+        "task_id": job.get("task_id"),
+        "task_name": job.get("task_name"),
+        "started_at": job.get("started_at"),
+        "updated_at": job.get("updated_at") or job.get("finished_at"),
+        "output": job.get("output") or job.get("folder"),
+        "checkpoint": (
+            checkpoint.get("path")
+            or job.get("checkpoint")
+            or (job.get("policy_identity") or {}).get("checkpoint")
+        ),
+        "checkpoint_sha256": (
+            job.get("checkpoint_sha256")
+            or policy.get("checkpoint_sha256")
+            or (job.get("policy_identity") or {}).get("checkpoint_sha256")
+        ),
+        "metrics": metrics,
+        "notes": _text(job.get("notes"), 300),
+    }
+
+
+def _normalise_legacy_result(run: dict[str, Any]) -> dict[str, Any]:
+    policy = run.get("policy_identity") if isinstance(run.get("policy_identity"), dict) else {}
+    return {
+        "id": run.get("evaluation_id") or run.get("folder") or "unknown",
+        "state": str(run.get("status") or "unknown").lower(),
+        "active": _is_active(run),
+        "task_id": run.get("task_id"),
+        "task_name": run.get("task_name"),
+        "started_at": run.get("started_at"),
+        "updated_at": run.get("ended_at"),
+        "output": run.get("folder"),
+        "checkpoint": policy.get("checkpoint"),
+        "checkpoint_sha256": policy.get("checkpoint_sha256"),
+        "metrics": {
+            "episodes_total": run.get("recorded_episodes"),
+            "episodes_valid": run.get("official_episodes"),
+            "episodes_successful": run.get("successful_episodes"),
+            "episodes_invalid": run.get("invalid_episodes"),
+            "success_rate": run.get("success_rate"),
+            "mean_q_score": run.get("mean_q_score"),
+            "mean_task_progress": run.get("mean_task_progress"),
+            "termination_reasons": None,
+        },
+        "notes": _text(run.get("run_tag"), 300),
+    }
+
+
+class WorkbenchClient:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        benchmark: str = "b1k2026",
+        timeout: float = 20.0,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.benchmark = benchmark
+        self.timeout = timeout
+
+    async def _request(
+        self,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+    ) -> Any:
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.base_url,
+                timeout=self.timeout,
+                trust_env=False,
+            ) as client:
+                response = await client.get(path, params=params)
+        except httpx.HTTPError as exc:
+            raise WorkbenchError(
+                "workbench_unreachable",
+                f"Workbench request failed: {type(exc).__name__}",
+            ) from exc
+
+        if response.status_code >= 400:
+            message = f"Workbench returned HTTP {response.status_code}."
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = None
+            if isinstance(payload, dict):
+                message = str(payload.get("error") or payload.get("message") or message)
+            raise WorkbenchError(
+                "workbench_http_error",
+                message,
+                status=response.status_code,
+            )
+
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise WorkbenchError(
+                "workbench_invalid_json",
+                "Workbench returned invalid JSON.",
+                status=response.status_code,
+            ) from exc
+
+    async def get_resources(self) -> dict[str, Any]:
+        payload = await self._request("/api/services")
+        if not isinstance(payload, dict):
+            raise WorkbenchError(
+                "invalid_response",
+                "Workbench services response was not an object.",
+            )
+
+        devices: list[dict[str, Any]] = []
+        read_errors: list[dict[str, Any]] = []
+        for device_name in ("local", "remote", "a6000"):
+            raw = payload.get(device_name)
+            if not isinstance(raw, dict):
+                error = {
+                    "source": "workbench",
+                    "device": device_name,
+                    "code": "device_unknown",
+                    "message": "Workbench did not return a device health record.",
+                }
+                read_errors.append(error)
+                devices.append(
+                    {
+                        "device": device_name,
+                        "status": "unknown",
+                        "ok": False,
+                        "sampled_at": None,
+                        "error": error["message"],
+                        "gpus": [],
+                        "processes": [],
+                    }
+                )
+                continue
+
+            ok = raw.get("ok") is True
+            gpus = raw.get("gpus")
+            processes = raw.get("processes")
+            if not ok:
+                read_errors.append(
+                    {
+                        "source": "workbench",
+                        "device": device_name,
+                        "code": "device_health_failed",
+                        "message": str(raw.get("error") or "Device health check failed."),
+                    }
+                )
+            devices.append(
+                {
+                    "device": device_name,
+                    "hostname": raw.get("hostname"),
+                    "status": "ok" if ok else "unknown",
+                    "ok": ok,
+                    "sampled_at": raw.get("checked_at") or raw.get("last_seen"),
+                    "error": None if ok else str(raw.get("error") or "unknown"),
+                    "gpus": [
+                        _normalise_gpu(gpu)
+                        for gpu in (gpus if isinstance(gpus, list) else [])
+                        if isinstance(gpu, dict)
+                    ],
+                    "processes": processes if isinstance(processes, list) else [],
+                }
+            )
+
+        return {
+            "ok": not read_errors,
+            "status": "ok" if not read_errors else "partial",
+            "devices": devices,
+            "read_errors": read_errors,
+            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        }
+
+    async def get_experiments(
+        self,
+        *,
+        benchmark: str | None = None,
+        limit: int = 30,
+    ) -> dict[str, Any]:
+        benchmark = benchmark or self.benchmark
+        limit = max(1, min(int(limit), 100))
+
+        requests = [
+            (
+                "training",
+                "a100",
+                "/api/training/jobs",
+                {"benchmark": benchmark, "device": "a100"},
+            ),
+            (
+                "inference",
+                "local",
+                "/api/inference/jobs",
+                {"benchmark": benchmark, "device": "local"},
+            ),
+            (
+                "inference",
+                "a100",
+                "/api/inference/jobs",
+                {"benchmark": benchmark, "device": "a100"},
+            ),
+            (
+                "evaluation",
+                None,
+                "/api/launch/jobs",
+                {"benchmark": benchmark},
+            ),
+        ]
+
+        async def read(
+            kind: str,
+            device: str | None,
+            path: str,
+            params: dict[str, Any],
+        ) -> tuple[str, str | None, list[dict[str, Any]], dict[str, Any] | None]:
+            try:
+                payload = await self._request(path, params=params)
+                return kind, device, _jobs_from_payload(payload, f"{kind} jobs"), None
+            except WorkbenchError as exc:
+                return kind, device, [], exc.as_dict()
+
+        source_results = await asyncio.gather(*(read(*request) for request in requests))
+        jobs: list[dict[str, Any]] = []
+        source_status: list[dict[str, Any]] = []
+        read_errors: list[dict[str, Any]] = []
+
+        for kind, device, raw_jobs, error in source_results:
+            source_status.append(
+                {
+                    "kind": kind,
+                    "device": device,
+                    "ok": error is None,
+                    "count": len(raw_jobs),
+                    "error": error,
+                }
+            )
+            if error:
+                read_errors.append(error)
+                continue
+            if kind == "training":
+                jobs.extend(
+                    _normalise_training_job(job, device=device or "unknown")
+                    for job in raw_jobs
+                )
+            elif kind == "inference":
+                jobs.extend(
+                    _normalise_inference_job(job, device=device or "unknown")
+                    for job in raw_jobs
+                )
+            else:
+                jobs.extend(_normalise_evaluation_job(job) for job in raw_jobs)
+
+        jobs.sort(
+            key=lambda job: str(job.get("started_at") or ""),
+            reverse=True,
+        )
+        jobs.sort(key=lambda job: 0 if job.get("active") else 1)
+        successful_sources = sum(1 for source in source_status if source["ok"])
+        return {
+            "ok": successful_sources > 0,
+            "status": (
+                "ok"
+                if successful_sources == len(source_status)
+                else "partial"
+                if successful_sources
+                else "error"
+            ),
+            "benchmark": benchmark,
+            "active_jobs": [job for job in jobs if job.get("active")],
+            "recent_jobs": [job for job in jobs if not job.get("active")][:limit],
+            "jobs": jobs[:limit],
+            "source_status": source_status,
+            "read_errors": read_errors,
+            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        }
+    async def get_results(
+        self,
+        *,
+        benchmark: str | None = None,
+        limit: int = 30,
+    ) -> dict[str, Any]:
+        benchmark = benchmark or self.benchmark
+        limit = max(1, min(int(limit), 100))
+
+        async def read(
+            source: str,
+            path: str,
+            params: dict[str, Any] | None,
+        ) -> tuple[str, Any, dict[str, Any] | None]:
+            try:
+                return source, await self._request(path, params=params), None
+            except WorkbenchError as exc:
+                return source, None, exc.as_dict()
+
+        launch_result, legacy_result = await asyncio.gather(
+            read(
+                "launch_jobs",
+                "/api/launch/jobs",
+                {"benchmark": benchmark},
+            ),
+            read("results", "/api/results", None),
+        )
+
+        results: list[dict[str, Any]] = []
+        read_errors: list[dict[str, Any]] = []
+        source_status: list[dict[str, Any]] = []
+
+        source, payload, error = launch_result
+        if error:
+            read_errors.append(error)
+            source_status.append(
+                {"source": source, "ok": False, "count": 0, "error": error}
+            )
+        else:
+            try:
+                jobs = _jobs_from_payload(payload, "evaluation jobs")
+            except WorkbenchError as exc:
+                error = exc.as_dict()
+                read_errors.append(error)
+                source_status.append(
+                    {"source": source, "ok": False, "count": 0, "error": error}
+                )
+            else:
+                results.extend(_normalise_result(job) for job in jobs)
+                source_status.append(
+                    {"source": source, "ok": True, "count": len(jobs), "error": None}
+                )
+
+        source, payload, error = legacy_result
+        if error:
+            read_errors.append(error)
+            source_status.append(
+                {"source": source, "ok": False, "count": 0, "error": error}
+            )
+        else:
+            runs = payload.get("runs") if isinstance(payload, dict) else None
+            if not isinstance(runs, list):
+                error = WorkbenchError(
+                    "invalid_response",
+                    "Workbench results response did not return a runs list.",
+                ).as_dict()
+                read_errors.append(error)
+                source_status.append(
+                    {"source": source, "ok": False, "count": 0, "error": error}
+                )
+            else:
+                matching = [
+                    run
+                    for run in runs
+                    if isinstance(run, dict)
+                    and (
+                        str(run.get("benchmark") or "") == benchmark
+                        or "/B1k2026/" in str(run.get("folder") or "")
+                        or str(run.get("output") or "").startswith("Output/B1k2026/")
+                    )
+                ]
+                results.extend(_normalise_legacy_result(run) for run in matching)
+                source_status.append(
+                    {
+                        "source": source,
+                        "ok": True,
+                        "count": len(matching),
+                        "error": None,
+                    }
+                )
+
+        results.sort(
+            key=lambda result: str(result.get("started_at") or ""),
+            reverse=True,
+        )
+        results.sort(key=lambda result: 0 if result.get("active") else 1)
+        successful_sources = sum(1 for source in source_status if source["ok"])
+        return {
+            "ok": successful_sources > 0,
+            "status": (
+                "ok"
+                if successful_sources == len(source_status)
+                else "partial"
+                if successful_sources
+                else "error"
+            ),
+            "benchmark": benchmark,
+            "active_evaluations": [
+                result for result in results if result.get("active")
+            ],
+            "recent_evaluations": [
+                result for result in results if not result.get("active")
+            ][:limit],
+            "evaluations": results[:limit],
+            "source_status": source_status,
+            "read_errors": read_errors,
+            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        }

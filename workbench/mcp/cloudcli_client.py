@@ -1,0 +1,798 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import stat
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
+
+import httpx
+import websockets
+
+
+PROJECT_PATH = "/nvme3/projects/memory_vla"
+SESSION_ID_PATTERN = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+class CloudCLIError(RuntimeError):
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        status: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+    def as_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "source": "cloudcli",
+            "code": self.code,
+            "message": str(self),
+        }
+        if self.status is not None:
+            payload["http_status"] = self.status
+        return payload
+
+
+class CloudCLIAuthUnavailable(CloudCLIError):
+    pass
+
+
+class CloudCLIAccessDenied(CloudCLIError):
+    pass
+
+
+@dataclass(frozen=True)
+class CodexModelSettings:
+    model: str
+    effort: str | None
+
+
+def read_codex_model_settings(config_path: Path) -> CodexModelSettings:
+    try:
+        import tomli
+    except ImportError as exc:
+        raise CloudCLIError(
+            "codex_config_dependency_missing",
+            "The MCP environment is missing the tomli dependency.",
+        ) from exc
+
+    try:
+        with config_path.open("rb") as handle:
+            config = tomli.load(handle)
+    except (OSError, ValueError) as exc:
+        raise CloudCLIError(
+            "codex_config_unavailable",
+            f"Could not read the Codex model configuration: {type(exc).__name__}.",
+        ) from exc
+
+    profile_name = config.get("profile")
+    profile = {}
+    if isinstance(profile_name, str) and profile_name:
+        profiles = config.get("profiles")
+        if isinstance(profiles, dict):
+            candidate = profiles.get(profile_name)
+            if isinstance(candidate, dict):
+                profile = candidate
+
+    model = profile.get("model") or config.get("model")
+    effort = (
+        profile.get("model_reasoning_effort")
+        or config.get("model_reasoning_effort")
+    )
+    if not isinstance(model, str) or not model.strip():
+        raise CloudCLIError(
+            "codex_model_unconfigured",
+            "The local Codex configuration does not define a model.",
+        )
+    if effort is not None and not isinstance(effort, str):
+        effort = None
+    return CodexModelSettings(model=model.strip(), effort=effort)
+
+
+def _message_text(content: Any, limit: int = 12000) -> Any:
+    if isinstance(content, str):
+        return content if len(content) <= limit else f"{content[: limit - 3]}..."
+    if content is None or isinstance(content, (int, float, bool)):
+        return content
+    try:
+        text = json.dumps(content, ensure_ascii=False, separators=(",", ":"))
+    except (TypeError, ValueError):
+        text = str(content)
+    return text if len(text) <= limit else f"{text[: limit - 3]}..."
+
+
+def _normalise_message(message: dict[str, Any]) -> dict[str, Any]:
+    result = {
+        "id": message.get("id"),
+        "role": message.get("role"),
+        "kind": message.get("kind"),
+        "timestamp": message.get("timestamp"),
+        "content": _message_text(message.get("content")),
+    }
+    for key in (
+        "toolName",
+        "tool_name",
+        "status",
+        "command",
+        "title",
+        "success",
+        "error",
+    ):
+        if key in message:
+            value = message[key]
+            if isinstance(value, str) and len(value) > 2000:
+                value = f"{value[:1997]}..."
+            result[key] = value
+    return result
+
+
+def _sanitize_websocket_error(exc: BaseException) -> str:
+    text = str(exc)
+    text = re.sub(r"([?&]token=)[^&\s]+", r"\1<redacted>", text)
+    text = re.sub(r"(Bearer\s+)[^\s]+", r"\1<redacted>", text, flags=re.I)
+    return text[:1000]
+
+
+class CloudCLIClient:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        jwt_file: Path,
+        codex_config: Path,
+        project_path: str = PROJECT_PATH,
+        provider: str = "codex",
+        timeout: float = 20.0,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.ws_url = (
+            "ws" + self.base_url[len("http") :]
+            if self.base_url.startswith(("http://", "https://"))
+            else self.base_url
+        )
+        self.jwt_file = jwt_file.expanduser()
+        self.codex_config = codex_config.expanduser()
+        self.project_path = project_path
+        self.provider = provider
+        self.timeout = timeout
+        self._session_locks: dict[str, asyncio.Lock] = {}
+        self._run_tasks: set[asyncio.Task[Any]] = set()
+
+    def validate_session_id(self, session_id: str) -> str:
+        value = session_id.strip()
+        if not SESSION_ID_PATTERN.fullmatch(value):
+            raise CloudCLIError(
+                "invalid_session_id",
+                "session_id must be a CloudCLI application session UUID.",
+            )
+        return value
+
+    def _read_jwt(self) -> str:
+        try:
+            file_stat = self.jwt_file.stat()
+        except OSError as exc:
+            raise CloudCLIAuthUnavailable(
+                "cloudcli_auth_unavailable",
+                "CloudCLI JWT file is not configured.",
+            ) from exc
+        if stat.S_IMODE(file_stat.st_mode) & 0o077:
+            raise CloudCLIAuthUnavailable(
+                "cloudcli_auth_insecure",
+                "CloudCLI JWT file permissions must be 600 or stricter.",
+            )
+        try:
+            token = self.jwt_file.read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            raise CloudCLIAuthUnavailable(
+                "cloudcli_auth_unavailable",
+                "CloudCLI JWT file could not be read.",
+            ) from exc
+        if not token:
+            raise CloudCLIAuthUnavailable(
+                "cloudcli_auth_unavailable",
+                "CloudCLI JWT file is empty.",
+            )
+        return token
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | None = None,
+    ) -> Any:
+        token = self._read_jwt()
+        headers = {"Authorization": f"Bearer {token}"}
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.base_url,
+                timeout=self.timeout,
+                trust_env=False,
+            ) as client:
+                response = await client.request(
+                    method,
+                    path,
+                    params=params,
+                    json=json_body,
+                    headers=headers,
+                )
+        except httpx.HTTPError as exc:
+            raise CloudCLIError(
+                "cloudcli_unreachable",
+                f"CloudCLI request failed: {type(exc).__name__}.",
+            ) from exc
+
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+
+        if response.status_code >= 400:
+            error = payload.get("error") if isinstance(payload, dict) else None
+            code = "cloudcli_http_error"
+            message = f"CloudCLI returned HTTP {response.status_code}."
+            if isinstance(error, dict):
+                code = str(error.get("code") or code)
+                message = str(error.get("message") or message)
+            elif isinstance(error, str):
+                message = error
+            if response.status_code in {401, 403}:
+                code = "cloudcli_auth_invalid"
+            raise CloudCLIError(code, message, status=response.status_code)
+
+        if not isinstance(payload, dict) or payload.get("success") is not True:
+            raise CloudCLIError(
+                "cloudcli_invalid_response",
+                "CloudCLI returned an invalid success envelope.",
+                status=response.status_code,
+            )
+        return payload.get("data")
+
+    async def _running_sessions(self) -> list[dict[str, Any]]:
+        data = await self._request("GET", "/api/providers/sessions/running")
+        sessions = data.get("sessions") if isinstance(data, dict) else None
+        if not isinstance(sessions, list):
+            raise CloudCLIError(
+                "cloudcli_invalid_response",
+                "CloudCLI running-session response did not return a sessions list.",
+            )
+        return [session for session in sessions if isinstance(session, dict)]
+
+    async def _session_details(self, session_id: str) -> dict[str, Any]:
+        data = await self._request(
+            "GET",
+            f"/api/providers/sessions/{session_id}",
+        )
+        if not isinstance(data, dict):
+            raise CloudCLIError(
+                "cloudcli_invalid_response",
+                "CloudCLI session details were not an object.",
+            )
+        return data
+
+    async def _assert_owned(self, session_id: str) -> dict[str, Any]:
+        details = await self._session_details(session_id)
+        project = details.get("project")
+        full_path = project.get("fullPath") if isinstance(project, dict) else None
+        if full_path != self.project_path:
+            raise CloudCLIAccessDenied(
+                "session_outside_project",
+                "The requested CloudCLI session does not belong to memory_vla.",
+            )
+        return details
+
+    async def _active_model(self, session_id: str) -> dict[str, Any]:
+        data = await self._request(
+            "GET",
+            f"/api/providers/{self.provider}/sessions/{session_id}/active-model",
+        )
+        return data if isinstance(data, dict) else {}
+
+    async def list_agents(self, *, limit: int = 50) -> dict[str, Any]:
+        limit = max(1, min(int(limit), 100))
+        running, recent = await asyncio.gather(
+            self._running_sessions(),
+            self._request(
+                "GET",
+                "/api/providers/sessions/recent",
+                params={"limit": 100, "offset": 0},
+            ),
+        )
+        conversations = recent.get("conversations") if isinstance(recent, dict) else None
+        if not isinstance(conversations, list):
+            raise CloudCLIError(
+                "cloudcli_invalid_response",
+                "CloudCLI recent-session response did not return conversations.",
+            )
+
+        running_by_id = {
+            str(item.get("sessionId")): item
+            for item in running
+            if item.get("sessionId")
+        }
+        ordered_ids: list[str] = []
+        for item in conversations + running:
+            session_id = item.get("sessionId") if isinstance(item, dict) else None
+            if isinstance(session_id, str) and session_id not in ordered_ids:
+                ordered_ids.append(session_id)
+
+        semaphore = asyncio.Semaphore(8)
+        read_errors: list[dict[str, Any]] = []
+
+        async def build(session_id: str) -> dict[str, Any] | None:
+            async with semaphore:
+                try:
+                    details = await self._session_details(session_id)
+                except CloudCLIError as exc:
+                    read_errors.append(exc.as_dict())
+                    return None
+            project = details.get("project")
+            full_path = project.get("fullPath") if isinstance(project, dict) else None
+            if full_path != self.project_path:
+                return None
+
+            model: str | None = None
+            model_error: str | None = None
+            if details.get("provider") == self.provider:
+                try:
+                    active = await self._active_model(session_id)
+                    value = active.get("model")
+                    model = value if isinstance(value, str) else None
+                except CloudCLIError as exc:
+                    model_error = exc.code
+
+            running_entry = running_by_id.get(session_id)
+            return {
+                "id": session_id,
+                "name": details.get("summary") or "Untitled Session",
+                "provider": details.get("provider"),
+                "model": model,
+                "model_error": model_error,
+                "status": (
+                    "running"
+                    if running_entry is not None
+                    else "archived"
+                    if details.get("isArchived")
+                    else "idle"
+                ),
+                "can_interrupt": (
+                    running_entry.get("canInterrupt")
+                    if isinstance(running_entry, dict)
+                    else None
+                ),
+                "last_activity": details.get("lastActivity"),
+            }
+
+        agents = await asyncio.gather(*(build(session_id) for session_id in ordered_ids))
+        owned = [agent for agent in agents if agent is not None]
+        owned.sort(
+            key=lambda agent: str(agent.get("last_activity") or ""),
+            reverse=True,
+        )
+        owned.sort(key=lambda agent: 0 if agent.get("status") == "running" else 1)
+        resolved = len(ordered_ids) - len(read_errors)
+        return {
+            "ok": not ordered_ids or resolved > 0,
+            "status": (
+                "ok"
+                if not read_errors
+                else "partial"
+                if resolved > 0
+                else "error"
+            ),
+            "project_path": self.project_path,
+            "agents": owned[:limit],
+            "total": len(owned),
+            "read_errors": read_errors,
+            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        }
+
+    async def get_agent_messages(
+        self,
+        session_id: str,
+        *,
+        limit: int = 20,
+    ) -> dict[str, Any]:
+        session_id = self.validate_session_id(session_id)
+        limit = max(1, min(int(limit), 100))
+        details = await self._assert_owned(session_id)
+        data = await self._request(
+            "GET",
+            f"/api/providers/sessions/{session_id}/messages",
+            params={"limit": limit, "offset": 0},
+        )
+        messages = data.get("messages") if isinstance(data, dict) else None
+        if not isinstance(messages, list):
+            raise CloudCLIError(
+                "cloudcli_invalid_response",
+                "CloudCLI message response did not return a messages list.",
+            )
+        return {
+            "ok": True,
+            "session_id": session_id,
+            "name": details.get("summary") or "Untitled Session",
+            "project_path": self.project_path,
+            "messages": [
+                _normalise_message(message)
+                for message in messages
+                if isinstance(message, dict)
+            ],
+            "has_more": bool(data.get("hasMore")),
+            "total": data.get("total"),
+        }
+
+    async def _connect_chat(self) -> Any:
+        token = self._read_jwt()
+        query = urlencode({"token": token})
+        try:
+            return await websockets.connect(
+                f"{self.ws_url}/ws?{query}",
+                open_timeout=10,
+                ping_interval=20,
+                ping_timeout=20,
+                close_timeout=5,
+                max_size=4 * 1024 * 1024,
+            )
+        except Exception as exc:
+            raise CloudCLIError(
+                "cloudcli_websocket_auth_failed",
+                f"CloudCLI WebSocket connection failed: {_sanitize_websocket_error(exc)}",
+            ) from exc
+
+    async def _receive_json(self, websocket: Any) -> dict[str, Any]:
+        raw = await websocket.recv()
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", errors="replace")
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError) as exc:
+            raise CloudCLIError(
+                "cloudcli_invalid_websocket_frame",
+                "CloudCLI sent a non-JSON WebSocket frame.",
+            ) from exc
+        if not isinstance(payload, dict):
+            raise CloudCLIError(
+                "cloudcli_invalid_websocket_frame",
+                "CloudCLI sent a non-object WebSocket frame.",
+            )
+        return payload
+
+    async def _is_running(self, session_id: str) -> bool:
+        sessions = await self._running_sessions()
+        return any(item.get("sessionId") == session_id for item in sessions)
+
+    def _retain_until_complete(self, websocket: Any, session_id: str) -> None:
+        task = asyncio.create_task(
+            self._drain_until_complete(websocket, session_id)
+        )
+        self._run_tasks.add(task)
+
+        def remove(completed: asyncio.Task[Any]) -> None:
+            self._run_tasks.discard(completed)
+            try:
+                completed.exception()
+            except (asyncio.CancelledError, Exception):
+                pass
+
+        task.add_done_callback(remove)
+
+    async def _drain_until_complete(
+        self,
+        websocket: Any,
+        session_id: str,
+    ) -> None:
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(websocket.recv(), timeout=60)
+                except asyncio.TimeoutError:
+                    continue
+                if isinstance(event, bytes):
+                    event = event.decode("utf-8", errors="replace")
+                try:
+                    payload = json.loads(event)
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(payload, dict):
+                    continue
+                if payload.get("sessionId") not in {None, session_id}:
+                    continue
+                if payload.get("kind") == "complete":
+                    break
+        except Exception:
+            pass
+        finally:
+            try:
+                await websocket.close()
+            except Exception:
+                pass
+
+    async def _submit_chat_frame(
+        self,
+        frame: dict[str, Any],
+        session_id: str,
+        *,
+        expected_ack: str | None = None,
+        wait_seconds: float = 2.0,
+    ) -> tuple[bool, dict[str, Any] | None]:
+        websocket = await self._connect_chat()
+        accepted = False
+        try:
+            await websocket.send(
+                json.dumps(frame, ensure_ascii=False, separators=(",", ":"))
+            )
+            deadline = asyncio.get_running_loop().time() + wait_seconds
+            while asyncio.get_running_loop().time() < deadline:
+                remaining = deadline - asyncio.get_running_loop().time()
+                try:
+                    event = await asyncio.wait_for(
+                        self._receive_json(websocket),
+                        timeout=max(0.05, remaining),
+                    )
+                except asyncio.TimeoutError:
+                    break
+                if event.get("sessionId") not in {None, session_id}:
+                    continue
+                if event.get("kind") == "protocol_error":
+                    return False, event
+                if expected_ack is not None:
+                    if event.get("kind") == expected_ack:
+                        accepted = True
+                        break
+                    continue
+                accepted = True
+                break
+            if not accepted:
+                accepted = await self._is_running(session_id)
+            if accepted:
+                self._retain_until_complete(websocket, session_id)
+                websocket = None
+                return True, None
+            return False, {
+                "kind": "protocol_error",
+                "code": "SUBMISSION_UNCONFIRMED",
+                "sessionId": session_id,
+            }
+        finally:
+            if websocket is not None:
+                try:
+                    await websocket.close()
+                except Exception:
+                    pass
+
+    def _chat_options(self) -> tuple[CodexModelSettings, dict[str, Any]]:
+        settings = read_codex_model_settings(self.codex_config)
+        options: dict[str, Any] = {
+            "model": settings.model,
+            "permissionMode": "acceptEdits",
+        }
+        if settings.effort:
+            options["effort"] = settings.effort
+        return settings, options
+
+    async def create_agent(self, task: str) -> dict[str, Any]:
+        task = task.strip()
+        if not task:
+            raise CloudCLIError("task_required", "task must not be empty.")
+        if len(task) > 20000:
+            raise CloudCLIError(
+                "task_too_long",
+                "task must be 20000 characters or fewer.",
+            )
+
+        settings, options = self._chat_options()
+        data = await self._request(
+            "POST",
+            "/api/providers/sessions",
+            json_body={
+                "provider": self.provider,
+                "projectPath": self.project_path,
+                "initialMessage": task,
+            },
+        )
+        if not isinstance(data, dict):
+            raise CloudCLIError(
+                "cloudcli_invalid_response",
+                "CloudCLI session allocation response was invalid.",
+            )
+        session_id = data.get("sessionId")
+        if not isinstance(session_id, str):
+            raise CloudCLIError(
+                "cloudcli_invalid_response",
+                "CloudCLI did not return a session ID.",
+            )
+        session_id = self.validate_session_id(session_id)
+        if data.get("projectPath") != self.project_path:
+            raise CloudCLIAccessDenied(
+                "session_outside_project",
+                "CloudCLI allocated the session outside memory_vla.",
+            )
+
+        frame = {
+            "type": "chat.send",
+            "sessionId": session_id,
+            "content": task,
+            "options": options,
+        }
+        try:
+            submitted, error = await self._submit_chat_frame(frame, session_id)
+        except CloudCLIError as exc:
+            return {
+                "ok": False,
+                "session_id": session_id,
+                "project_path": self.project_path,
+                "provider": self.provider,
+                "model": settings.model,
+                "effort": settings.effort,
+                "permission_mode": "acceptEdits",
+                "submitted": False,
+                "status": "not_submitted",
+                "error": exc.as_dict(),
+            }
+        return {
+            "ok": submitted,
+            "session_id": session_id,
+            "project_path": self.project_path,
+            "provider": self.provider,
+            "model": settings.model,
+            "effort": settings.effort,
+            "permission_mode": "acceptEdits",
+            "submitted": submitted,
+            "status": "submitted" if submitted else "not_submitted",
+            "error": error,
+        }
+
+    async def send_message(self, session_id: str, message: str) -> dict[str, Any]:
+        session_id = self.validate_session_id(session_id)
+        message = message.strip()
+        if not message:
+            raise CloudCLIError("message_required", "message must not be empty.")
+        if len(message) > 20000:
+            raise CloudCLIError(
+                "message_too_long",
+                "message must be 20000 characters or fewer.",
+            )
+        await self._assert_owned(session_id)
+        settings, options = self._chat_options()
+        lock = self._session_locks.setdefault(session_id, asyncio.Lock())
+        async with lock:
+            if await self._is_running(session_id):
+                capabilities = await self._request(
+                    "GET",
+                    f"/api/providers/{self.provider}/capabilities",
+                )
+                if not isinstance(capabilities, dict) or not capabilities.get(
+                    "supportsSteering"
+                ):
+                    return {
+                        "ok": False,
+                        "session_id": session_id,
+                        "submitted": False,
+                        "status": "running_unsupported",
+                        "message": (
+                            "The session is running and this Codex provider does "
+                            "not support native in-run steering. No message was "
+                            "submitted and no new session was created."
+                        ),
+                    }
+                frame = {
+                    "type": "chat.steer",
+                    "sessionId": session_id,
+                    "messageId": str(uuid.uuid4()),
+                    "content": message,
+                    "options": options,
+                }
+                submitted, error = await self._submit_chat_frame(
+                    frame,
+                    session_id,
+                    expected_ack="chat_steer_accepted",
+                )
+                return {
+                    "ok": submitted,
+                    "session_id": session_id,
+                    "submitted": submitted,
+                    "status": "steered" if submitted else "not_submitted",
+                    "error": error,
+                }
+
+            frame = {
+                "type": "chat.send",
+                "sessionId": session_id,
+                "content": message,
+                "options": options,
+            }
+            submitted, error = await self._submit_chat_frame(frame, session_id)
+            return {
+                "ok": submitted,
+                "session_id": session_id,
+                "model": settings.model,
+                "effort": settings.effort,
+                "permission_mode": "acceptEdits",
+                "submitted": submitted,
+                "status": "submitted" if submitted else "not_submitted",
+                "error": error,
+            }
+
+    async def stop_agent(self, session_id: str) -> dict[str, Any]:
+        session_id = self.validate_session_id(session_id)
+        await self._assert_owned(session_id)
+        lock = self._session_locks.setdefault(session_id, asyncio.Lock())
+        async with lock:
+            if not await self._is_running(session_id):
+                return {
+                    "ok": True,
+                    "session_id": session_id,
+                    "stopped": False,
+                    "status": "not_running",
+                }
+            websocket = await self._connect_chat()
+            try:
+                await websocket.send(
+                    json.dumps(
+                        {"type": "chat.abort", "sessionId": session_id},
+                        separators=(",", ":"),
+                    )
+                )
+                deadline = asyncio.get_running_loop().time() + 5.0
+                terminal: dict[str, Any] | None = None
+                while asyncio.get_running_loop().time() < deadline:
+                    remaining = deadline - asyncio.get_running_loop().time()
+                    try:
+                        event = await asyncio.wait_for(
+                            self._receive_json(websocket),
+                            timeout=max(0.05, remaining),
+                        )
+                    except asyncio.TimeoutError:
+                        break
+                    if event.get("sessionId") not in {None, session_id}:
+                        continue
+                    if event.get("kind") == "protocol_error":
+                        return {
+                            "ok": False,
+                            "session_id": session_id,
+                            "stopped": False,
+                            "status": "not_stopped",
+                            "error": event,
+                        }
+                    if event.get("kind") == "complete":
+                        terminal = event
+                        break
+                running = await self._is_running(session_id)
+                stopped = not running
+                return {
+                    "ok": stopped,
+                    "session_id": session_id,
+                    "stopped": stopped,
+                    "status": "stopped" if stopped else "not_stopped",
+                    "aborted": (
+                        terminal.get("aborted") if isinstance(terminal, dict) else None
+                    ),
+                    "error": (
+                        None
+                        if stopped
+                        else {
+                            "kind": "protocol_error",
+                            "code": "ABORT_UNCONFIRMED",
+                            "sessionId": session_id,
+                        }
+                    ),
+                }
+            finally:
+                try:
+                    await websocket.close()
+                except Exception:
+                    pass
