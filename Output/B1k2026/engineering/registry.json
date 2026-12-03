@@ -320,6 +320,11 @@
       "purpose": "用动作统计辅助少量视频复核",
       "tested_version": "V0.0",
       "status": "partial",
+      "agent_session": "01a23928-9bf7-75d0-9cbf-485ebfccc74c",
+      "agent_updated_at": "2026-12-03T08:00:06+08:00",
+      "device": "local",
+      "source_sha256": "9f189422ba6f389f12180eb4ac71c6c4af1412a69aa55d5f66615b0f2ecb3058",
+      "module_acceptance": "PASS: CPU tests 9/9; existing traces 50/50; 36713 steps; 30 video candidates readable; frontend and automatic archive pending",
       "report": "Output/B1k2026/engineering/workbench-reliability/action-review.md"
     }
   ]
