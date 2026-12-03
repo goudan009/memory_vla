@@ -1,5 +1,25 @@
 # Progress
 
+### v063 2026-12-03 13:33：Radio真实启动，0069k资源传输待办
+
+> 当前动作：8765访问已恢复；Radio原生验证实跑中，0069k尚未启动。
+> 完成量：新增1项评估已启动；有效回合结果尚未发布，不计成功/失败。
+> Agent：Codex /root，单一执行者，server-4090；计划v063；提交前记录3db3a1c。
+
+| 计划阶段 | 实际状态与证据 |
+| --- | --- |
+| 工作台连接与实时轻量预检 | 已完成连接恢复。13:31 services、launch jobs/pipeline、local inference jobs、auto-evaluation均HTTP200；A100 SSH正常。8765仍为09:37:36启动的PID4109359，没有重启、改监听或设备配置。先前EPERM来自会话网络限制。独立的local inference/options仍因缺少train001/job.json返回400，未宣称所有接口无故障；指定官方权重的preview/start已正常执行 |
+| 官方Radio150k当前原生验证 | 13:28:06提交现有pipeline radio-native150k-20261203-seed42-v063，13:28:29产生真实评估job **3c3f2993f3df**，13:31核验running、wrapper PID121579、evaluator PID121583；4090 GPU1（GPU-5c0dd939-b099-8f50-60a4-48f1bab85bb0）。共享推理PID121089 ready、127.0.0.1:5581、6482MiB，评估2252MiB。单环境预算1回合，V0.0/official150k，TE on/RTC off，seed42、public_test索引0已解析实际实例301；日志已导入场景0。尚无原生成绩，不声称完成有效回合 |
+| 006纠正9k独立开门评估 | 未启动。A100完整9k manifest确认full_training_state=true、optimizer_step9000，SHA a73dace769812b1a558a93de0db802d45114a5ad6730ec7f9aa09927fc0e3c81，未发现等价评估。4090无该副本，9条现有固定跨机传输配方均不含此checkpoint；按资源规则不shell rsync、不私建配方、不改为共占A100训练卡。待合规传输配方就绪后，沿本计划GPU0优先、加载推理后核实32GiB余量、认证开门/原语言/seed42–51/10有效preview/start |
+| 009原20k低学习率修正训练 | 13:33实际running20976/40000、worker_alive=true、GPU3/PID3909103，lr_used=1e-5，64样本/步；原rank0/1游标均epoch2/shard88/offset802。未重启或改参，仍从原20k按已记录2→1弹性策略恢复 |
+| 006修正12k开门阶段待评估 | 保留依赖a26530feda318aa7ba7148c4，API实际waiting_checkpoint。006 GPU2/PID3697969实际running9671/12000、worker_alive=true、lr_used=1e-5，未重启或改参；9k不替代12k |
+| 修正训练25k完整任务配对评估 | 保留b12f4dfc81796727de622570，API仍review、无新pipeline/evaluation ID；25k完整权重后经preview/start手动执行10有效，不称自动排队 |
+| 实际作业核验与执行交接 | 新增真实评估1、推理1；A100 GPU0/1其他用户及Ada均未操作。4090其他项目PID1493945仍在两卡244/6038MiB，未干扰。GPU0余47243MiB，GPU1余33552MiB；本轮Radio仅单环境。4090磁盘余1.5TiB，A100余375GiB，未删除权重。不等待长评估终态，不新增巡检或调度系统 |
+
+Radio输出：[eval002](train_official/step150000/eval/task000/eval002)，实际配置见该目录job.json、evaluation.json、runner.json与[请求](workflow/radio-native-150k-20261203-request.json)。官方权重SHA cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3，源码N1.7 ace36d935b376fbf25cd56371e23877b95407c40。复用官方serve_b1k.py与omnigibson.eval.eval，经现有工作台适配入口归档；与90cd38c19337首实例保持索引0/seed42、official_default原指令、TE/RTC、动作/超时/录像设置，未据此宣称轨迹逐位相同或与11月4日等价。归属工程rg-eng-eval/rg-eng-lifecycle保存在计划/进度；当前research-graph不支持eval link，未伪造engineering_run或声称图谱已绑定。
+
+实际日志：`/nvme3/tmp/memory_vla/web_launch/3c3f2993f3df.log`、`train_official/step150000/eval/task000/eval002/evaluator.log`；推理日志`outputs/shared/web_launch/native-policy-5581.log`。先查该job结果再决定是否需要第二实例/扩展；不重复提交同一pipeline。0069k的唯一当前执行障碍是缺少合规跨机权重传输配方，非8765不可访问或历史Radio配置缺失。
+
 ### v063 2026-12-03 13:27：工作台访问恢复，Radio预览通过
 
 会话权限已恢复为danger-full-access/network enabled；原8765 PID4109359（09:37:36启动）仍监听127.0.0.1:8765，无重启/配置修改。services、launch jobs/pipeline、A100 inference jobs、research-graph、资源hosts/disks/transfers均HTTP200，SSH A100-WYH正常。先前EPERM属会话网络权限，不能靠重启工作台解决。另有独立接口故障：本地inference/options返回400，缺少本地train001/job.json；这不是8765连接失败，也不影响已通过的官方权重inference/preview。
