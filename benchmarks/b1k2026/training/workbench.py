@@ -571,6 +571,7 @@ class V12TrainingManager:
             markers.extend(new_root.glob('train*/job.json'))
             markers.extend(new_root.glob('train*/preflight*/job.json'))
             markers.extend(new_root.glob('train*/continuations/append*/job.json'))
+            markers.extend(new_root.glob('train*/continuations/correction*/job.json'))
         for marker in sorted(set(markers)):
             if (marker.parent / '.workbench-hidden.json').is_file():
                 continue
@@ -867,7 +868,8 @@ class V12TrainingManager:
         stage_accepted = not stage or bool(plan.get('stage_acceptance'))
         state['additional_training'] = dict(available=(stage_accepted and state['state']=='complete' and not state.get('worker_alive',False)
             and bool(plan.get('formal_training')) and latest is not None and latest['step']==plan['optimizer_steps']
-            and not any((job/'continuations').glob('append*/job.json'))),
+            and not any((job/'continuations').glob('append*/job.json'))
+            and not any((job/'continuations').glob('correction*/job.json'))),
             checkpoint=(latest or {}).get('path'), parent_step=(latest or {}).get('step'),
             default_additional_steps=9000 if plan['run_id'].endswith('train001') else None,
             learning_rate=None, scheduler=None,
@@ -1267,7 +1269,7 @@ class V12TrainingManager:
                 atomic(job / '.workbench-hidden.json',dict(run=plan['run_id'],files_preserved=True,
                     recorded_at=datetime.datetime.now().isoformat()))
                 return dict(state='deleted',run=job_id(plan),files_preserved=True)
-            if any((job/'continuations').glob('append*/job.json')):
+            if any((job/'continuations').glob('append*/job.json')) or any((job/'continuations').glob('correction*/job.json')):
                 raise ValueError('parent output is retained by an additive training phase')
             reset_scope = request.get('reset_scope') in ('b1k2026_all_outputs','b1k2026_training_output')
             authorized_reset = reset_scope and request.get('user_authorized') is True
@@ -1295,6 +1297,7 @@ class V12TrainingManager:
                 linked_markers.extend(new_root.glob('train*/preflight*/step*/eval*/job.json'))
                 linked_markers.extend(new_root.glob('train*/preflight*/step*/eval/task*/eval*/job.json'))
                 linked_markers.extend(new_root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
+                linked_markers.extend(new_root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))
             for marker in linked_markers:
                 evaluation = json.loads(marker.read_text())
                 training = (evaluation.get('policy_identity') or {}).get('training_identity') or {}
@@ -1384,6 +1387,10 @@ class V12TrainingManager:
             if in_place(plan) and plan['continuation']['parent_checkpoint'] == raw:
                 raise ValueError('checkpoint is retained by the current additive training phase')
             for marker in (job/'continuations').glob('append*/job.json'):
+                child = json.loads(marker.read_text())
+                if child.get('continuation',{}).get('parent_checkpoint') == raw:
+                    raise ValueError('checkpoint is retained by an additive training phase')
+            for marker in (job/'continuations').glob('correction*/job.json'):
                 child = json.loads(marker.read_text())
                 if child.get('continuation',{}).get('parent_checkpoint') == raw:
                     raise ValueError('checkpoint is retained by an additive training phase')

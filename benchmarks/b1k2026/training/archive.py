@@ -67,6 +67,7 @@ def archive_evaluations(common, root, jobs):
     # Only numbered training runs belong in the per-training evidence archive.
     markers = list(artifacts.glob('train[0-9]*/step*/eval/task*/eval*/evaluation.json'))
     markers += list(artifacts.glob('train[0-9]*/continuations/append*/step*/eval/task*/eval*/evaluation.json'))
+    markers += list(artifacts.glob('train[0-9]*/continuations/correction*/step*/eval/task*/eval*/evaluation.json'))
     for marker in markers:
         metadata = common.load(marker)
         job = by_output.get(str(marker.parent), {})

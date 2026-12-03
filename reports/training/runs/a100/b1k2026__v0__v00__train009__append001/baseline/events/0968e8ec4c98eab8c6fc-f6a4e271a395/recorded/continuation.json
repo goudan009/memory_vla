@@ -1,0 +1,47 @@
+{
+  "parent_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+  "parent_checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+  "parent_recipe_sha256": "e575fd7b28e88676224b3a91fd697fea0e14eefdb449b7d2be8c802038d6ce7b",
+  "parent_step": 20000,
+  "training_state_sha256": {
+    "optimizer.pt": "58a5e90de764a249939849c1b22d3d1b627e8ef5e8d441c72cf47091eacdfa91",
+    "scheduler.pt": "7fa802a80def971b73ec74284a6aa44d0b2ea101bd38ed41a3b1c1a0b4001f00",
+    "trainer_state.json": "02b89cb8b1ac298fcdd29881b3a0cf39c65c3eab629deb0aaa69efa7f051e5a1",
+    "rng_state_0.pth": "3d4243dd2375af3135ceba63154b0a5eb2389ef0b50a32b3aa4d4607797937af",
+    "dataset_state_rank0.json": "869933b4d70250ea37849c343c7765f95fc7f2ebe7cdeb0e318d837a3660fec5",
+    "rng_state_1.pth": "2eddac62fb389280b2f968fb389b2f020ab611a61dfccd6ee5e86c05eb9e3a59",
+    "dataset_state_rank1.json": "376b658e579b77a8f8990c1487a4a6141093d2958444e9509990a7fe68062664"
+  },
+  "additional_steps": 20000,
+  "learning_rate": 0.0001,
+  "scheduler": "cosine",
+  "warmup_ratio": 0.05,
+  "optimizer": "retain",
+  "rng": "retain",
+  "dataset_cursor": "retain",
+  "scheduler_policy": "explicit-new-phase",
+  "gpus": [
+    0,
+    1
+  ],
+  "parent_gpus": [
+    0,
+    1
+  ],
+  "batch": {
+    "world_size": 2,
+    "microbatch": 8,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "parent_batch": {
+    "world_size": 2,
+    "microbatch": 8,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "checkpoint_policy": {
+    "mode": "interval",
+    "interval": 5000
+  }
+}

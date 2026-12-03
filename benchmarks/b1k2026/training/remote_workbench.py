@@ -76,7 +76,7 @@ if ACTION in ('resume','stop','cancel','pause','detail','evidence','delete','del
     run=PAYLOAD.get('run',PAYLOAD.get('run_id',''))
     if '/' in run or '..' in run: raise ValueError('invalid run')
     import re
-    append_match=re.fullmatch(r'(b1k2026__v0__v00__train\d{3,})__append(\d{3})',run)
+    append_match=re.fullmatch(r'(b1k2026__v0__v00__train\d{3,})__(append|correction)(\d{3})',run)
     base_run=append_match[1] if append_match else run
     marker=Path(SETTINGS['training'])/run/'job.json'
     if not marker.is_file():
@@ -85,7 +85,7 @@ if ACTION in ('resume','stop','cancel','pause','detail','evidence','delete','del
         candidates=[p for p in candidates if json.loads(p.read_text()).get('run_id')==base_run]
         if len(candidates)>1: raise ValueError('duplicate run identity in B1K-2026 artifact paths')
         if candidates: marker=candidates[0]
-    if append_match: marker=marker.parent/'continuations'/('append'+append_match[2])/'job.json'
+    if append_match: marker=marker.parent/'continuations'/(append_match[2]+append_match[3])/'job.json'
     if marker.is_file():root=Path(json.loads(marker.read_text()).get('adapter_root',str(live)))
 if (ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not None
         and (not marker.is_file() or PAYLOAD['expected_adapter_source_sha256'] !=

@@ -1,0 +1,26 @@
+{
+  "coordinator": "patrol_returned",
+  "nodes": [
+    {
+      "depends_on": [],
+      "evidence": [
+        "/nvme3/projects/memory_vla/outputs/shared/night-coordinator/acceptance-plan.json",
+        "sha256sum实测与用户指定SHA256一致：0db3f3303e825851297fb10b24a38cd850802d1b9629fd2d07c193cf19b78538",
+        "核验时间2026-12-03T02:02:10+08:00，早于截止时间2026-12-03T08:00:00+08:00",
+        "已有回执检查：本轮写入前指定receipts目录不存在。",
+        "按节点唯一动作范围，仅执行本地规则读取、计划核验和回执写入；未调用HTTP、未执行GPU作业、Git操作、systemd变更或源码修改。"
+      ],
+      "id": "cpu-receipt",
+      "job_ids": [],
+      "priority": 10,
+      "state": "complete",
+      "summary": "已核对计划哈希和有效期，完成隔离无GPU接入回执验收。",
+      "title": "隔离无GPU接入验收"
+    }
+  ],
+  "observed_at": "2026-12-02T18:02:35.846048+00:00",
+  "plan_id": "night-20261203-acceptance",
+  "plan_sha256": "0db3f3303e825851297fb10b24a38cd850802d1b9629fd2d07c193cf19b78538",
+  "schema": 1,
+  "valid_until": "2026-12-03T08:00:00+08:00"
+}

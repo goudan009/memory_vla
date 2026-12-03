@@ -1,0 +1,1010 @@
+{
+  "schema": "b1k2026-evaluation-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train009",
+  "checkpoint_id": "b1k2026__v0__v00__train009__step030000",
+  "checkpoint_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/continuations/append001/step030000/checkpoint",
+  "checkpoint_sha256": "7d0562181242f87c1340a48b9f3ea613306bc36d127dc3bdcf634cee8b28167a",
+  "task_id": 40,
+  "task": "make_microwave_popcorn",
+  "protocol": "b1k2026_websocket",
+  "training_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "evaluation_data": {
+    "benchmark": "b1k2026",
+    "protocol": "public_test",
+    "assets_root": "/nvme3/datasets/b1k2026-assets/data",
+    "task_id": 40,
+    "task": "make_microwave_popcorn",
+    "instance_index": 0,
+    "behavior_source_revision": "a8247a8cc1633fe1ca0cc66aa07243d46c64f155",
+    "asset_versions": {
+      "behavior-1k-assets": "3.9.0",
+      "omnigibson-robot-assets": "3.8.2"
+    },
+    "sha256": "f633d641543d45209b388fb6ae22c010ccf138129084b9c7b84554baa2c49a07"
+  },
+  "instance": 0,
+  "attempt": 1,
+  "seed": 42,
+  "workbench_job_id": "f16ea76cebe4",
+  "state": "complete",
+  "metrics": [
+    {
+      "instance_id": 301,
+      "rollout_id": 0,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.9996989153435667,
+        "left": 10.767821817513322,
+        "right": 10.421116140503727
+      },
+      "normalized_agent_distance": {
+        "base": 2.8680211723897773,
+        "left": 0.26247648297849474,
+        "right": 0.8337398684417715
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1194.3755859066732,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_0.jsonl",
+      "legacy_task_progress": 37.5,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 1,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.370568343824896,
+        "left": 9.903300209763984,
+        "right": 11.536700156362713
+      },
+      "normalized_agent_distance": {
+        "base": 3.6291718913780793,
+        "left": 0.28538971253375306,
+        "right": 0.7531182991878422
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1375.2900978270918,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_1.jsonl",
+      "legacy_task_progress": 12.5,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 2,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.1091144430057085,
+        "left": 9.060451877779997,
+        "right": 14.635759624046841
+      },
+      "normalized_agent_distance": {
+        "base": 4.079057932835328,
+        "left": 0.31193808411821766,
+        "right": 0.5936487222518073
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1432.622289435938,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_2.jsonl",
+      "legacy_task_progress": 37.5,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 3,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.358135457524579,
+        "left": 10.882648555230844,
+        "right": 15.156113326425839
+      },
+      "normalized_agent_distance": {
+        "base": 3.648306110892838,
+        "left": 0.2597069992342547,
+        "right": 0.5732670251845463
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1311.4167532692663,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_3.jsonl",
+      "legacy_task_progress": 37.5,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 301,
+      "rollout_id": 4,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 2.493157152631568,
+        "left": 9.655581801876906,
+        "right": 16.4502972059272
+      },
+      "normalized_agent_distance": {
+        "base": 3.4507251141064983,
+        "left": 0.2927115173371125,
+        "right": 0.5281667492833777
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1140.1517019481398,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/301_4.jsonl",
+      "legacy_task_progress": 25.0,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": false,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 0,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 1.7829584655969697,
+        "left": 8.767340164497,
+        "right": 7.4202426054766875
+      },
+      "normalized_agent_distance": {
+        "base": 4.825238594169651,
+        "left": 0.32236686919540214,
+        "right": 1.170918588778653
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1192.5110135511495,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_0.jsonl",
+      "legacy_task_progress": 25.0,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 1,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 3.5504047732192063,
+        "left": 12.653003234065181,
+        "right": 13.8223245898007
+      },
+      "normalized_agent_distance": {
+        "base": 2.4231603294627577,
+        "left": 0.22336989469747892,
+        "right": 0.6285845729893452
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1376.2425425117835,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_1.jsonl",
+      "legacy_task_progress": 37.5,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 2,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 1.2732218431591633,
+        "left": 7.910870581461495,
+        "right": 14.526789496052515
+      },
+      "normalized_agent_distance": {
+        "base": 6.757031420897896,
+        "left": 0.35726788485495037,
+        "right": 0.5981018725686772
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1436.9577041757293,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_2.jsonl",
+      "legacy_task_progress": 25.0,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": false,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 3,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 1.625088902246068,
+        "left": 10.109591388172703,
+        "right": 10.694778107252205
+      },
+      "normalized_agent_distance": {
+        "base": 5.2939872939316395,
+        "left": 0.2795661952575563,
+        "right": 0.8124058220626631
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1312.3323701638728,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_3.jsonl",
+      "legacy_task_progress": 25.0,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": false,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    {
+      "instance_id": 302,
+      "rollout_id": 4,
+      "steps": 4857,
+      "success": false,
+      "q_score": 0.0,
+      "time": {
+        "simulator_steps": 4857,
+        "simulator_time": 161.9,
+        "normalized_time": 0.6666203417747582
+      },
+      "agent_distance": {
+        "base": 1.6114688925262328,
+        "left": 9.36374642602459,
+        "right": 11.534116465523766
+      },
+      "normalized_agent_distance": {
+        "base": 5.3387316627087475,
+        "left": 0.3018343162459937,
+        "right": 0.7532870008700274
+      },
+      "task_progress": 0.0,
+      "current_task_progress": 0.0,
+      "task_progress_definition": "ever_satisfied_task_conditions_v1",
+      "task_conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "duration_s": 1140.6886884430423,
+      "termination_reason": "timeout",
+      "evaluation_protocol": {
+        "timeout_multiplier": 1.5,
+        "max_steps": 4856,
+        "human_demo_mean_steps": 3237.775
+      },
+      "progress_timeline": "progress/302_4.jsonl",
+      "legacy_task_progress": 25.0,
+      "legacy_task_progress_definition": "groot_2025_ever_checks_v1",
+      "legacy_task_progress_source": "8851047071b98866e51a0d061dcb7f91b280a308",
+      "legacy_task_progress_status": "recorded",
+      "legacy_task_progress_error": null,
+      "legacy_task_checks": [
+        {
+          "label": "robot_near_microwave",
+          "satisfied": false,
+          "ever_satisfied": true
+        },
+        {
+          "label": "robot_near_countertop",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_opened",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_picked_up",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_bag_in_microwave",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "microwave_closed",
+          "satisfied": true,
+          "ever_satisfied": true
+        },
+        {
+          "label": "microwave_turned_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "label": "popcorn_cooked",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    "env01/json/make_microwave_popcorn_301_0.json",
+    "env01/json/make_microwave_popcorn_301_1.json",
+    "env01/json/make_microwave_popcorn_301_2.json",
+    "env01/json/make_microwave_popcorn_301_3.json",
+    "env01/json/make_microwave_popcorn_301_4.json",
+    "env01/videos/make_microwave_popcorn_301_0.mp4",
+    "env01/videos/make_microwave_popcorn_301_1.mp4",
+    "env01/videos/make_microwave_popcorn_301_2.mp4",
+    "env01/videos/make_microwave_popcorn_301_3.mp4",
+    "env01/videos/make_microwave_popcorn_301_4.mp4",
+    "env02/json/make_microwave_popcorn_302_0.json",
+    "env02/json/make_microwave_popcorn_302_1.json",
+    "env02/json/make_microwave_popcorn_302_2.json",
+    "env02/json/make_microwave_popcorn_302_3.json",
+    "env02/json/make_microwave_popcorn_302_4.json",
+    "env02/videos/make_microwave_popcorn_302_0.mp4",
+    "env02/videos/make_microwave_popcorn_302_1.mp4",
+    "env02/videos/make_microwave_popcorn_302_2.mp4",
+    "env02/videos/make_microwave_popcorn_302_3.mp4",
+    "env02/videos/make_microwave_popcorn_302_4.mp4"
+  ],
+  "resume_history": [],
+  "native_episode_keys": [
+    "env01/json/make_microwave_popcorn_301_0.json",
+    "env01/json/make_microwave_popcorn_301_1.json",
+    "env01/json/make_microwave_popcorn_301_2.json",
+    "env01/json/make_microwave_popcorn_301_3.json",
+    "env01/json/make_microwave_popcorn_301_4.json",
+    "env02/json/make_microwave_popcorn_302_0.json",
+    "env02/json/make_microwave_popcorn_302_1.json",
+    "env02/json/make_microwave_popcorn_302_2.json",
+    "env02/json/make_microwave_popcorn_302_3.json",
+    "env02/json/make_microwave_popcorn_302_4.json"
+  ],
+  "returncode": 0,
+  "completed_at": "2026-12-03 01:42:51"
+}

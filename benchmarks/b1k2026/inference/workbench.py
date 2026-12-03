@@ -54,6 +54,8 @@ class NativeInferenceManager:
             # weights just like the parent's step checkpoints.
             checkpoint_indexes.extend(artifact_root.glob(
                 'train*/continuations/append*/step*/checkpoint/b1k2026_training.json'))
+            checkpoint_indexes.extend(artifact_root.glob(
+                'train*/continuations/correction*/step*/checkpoint/b1k2026_training.json'))
         for path in sorted(set(checkpoint_indexes)):
             item = json.loads(path.read_text())
             if path.name=='b1k2026_training.json':

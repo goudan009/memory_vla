@@ -79,24 +79,26 @@ except Exception as error:
         root = getattr(self.training, 'root', None)
         artifact_root = root / 'Output/B1k2026/v0/v00' if root is not None else None
         if artifact_root is not None and artifact_root.is_dir():
-            for marker in artifact_root.glob('train*/continuations/append*/step*/checkpoint/b1k2026_training.json'):
-                try:
-                    item = json.loads(marker.read_text())
-                    checkpoint = str(marker.parent)
-                    phase_job = marker.parents[2] / 'job.json'
-                    plan = json.loads(phase_job.read_text()) if phase_job.is_file() else {}
-                    if (item.get('complete') is not True or checkpoint in seen
-                            or not Path(checkpoint).is_dir()
-                            or item.get('run_id') != plan.get('run_id')):
+            for attempt in ('append*', 'correction*'):
+                for marker in artifact_root.glob(
+                        f'train*/continuations/{attempt}/step*/checkpoint/b1k2026_training.json'):
+                    try:
+                        item = json.loads(marker.read_text())
+                        checkpoint = str(marker.parent)
+                        phase_job = marker.parents[2] / 'job.json'
+                        plan = json.loads(phase_job.read_text()) if phase_job.is_file() else {}
+                        if (item.get('complete') is not True or checkpoint in seen
+                                or not Path(checkpoint).is_dir()
+                                or item.get('run_id') != plan.get('run_id')):
+                            continue
+                        checkpoints.append(dict(path=checkpoint, model_role='self_trained',
+                            checkpoint_sha256=item.get('checkpoint_sha256'), tasks=item.get('tasks'),
+                            language_mode=item.get('language_mode'), run_id=item.get('run_id'),
+                            optimizer_step=item.get('optimizer_step'),
+                            label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item.get('optimizer_step')}"))
+                        seen.add(checkpoint)
+                    except (OSError, ValueError, TypeError, KeyError):
                         continue
-                    checkpoints.append(dict(path=checkpoint, model_role='self_trained',
-                        checkpoint_sha256=item.get('checkpoint_sha256'), tasks=item.get('tasks'),
-                        language_mode=item.get('language_mode'), run_id=item.get('run_id'),
-                        optimizer_step=item.get('optimizer_step'),
-                        label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item.get('optimizer_step')}"))
-                    seen.add(checkpoint)
-                except (OSError, ValueError, TypeError, KeyError):
-                    continue
         result['checkpoints'] = checkpoints
         return result
 

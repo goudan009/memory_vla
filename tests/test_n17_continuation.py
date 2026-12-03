@@ -140,8 +140,64 @@ def test_new_schedule_retains_adam_moments_and_strict_phase_resume(kind,warmup):
 
 def test_phase_job_identity_does_not_replace_training_identity():
     assert split_job_id(RUN+'__append001') == (RUN,'append001')
+    assert split_job_id(RUN+'__correction001') == (RUN,'correction001')
     assert split_job_id(RUN) == (RUN,None)
     assert split_job_id(RUN+'__append001/else')[1] is None
+    assert split_job_id(RUN+'__correction001/else')[1] is None
+
+
+def test_explicit_correction_attempt_uses_archived_parent_and_separate_output(tmp_path):
+    manager, request, original, identity = fixture(tmp_path)
+    parent = manager._job.return_value[0]
+    archived = prior_plan_path(parent, 6000)
+    archived.write_text(json.dumps(original))
+    later_checkpoint = parent/'step012000/checkpoint'
+    later_checkpoint.mkdir(parents=True)
+    current = dict(original, optimizer_steps=12000)
+    (parent/'job.json').write_text(json.dumps(current))
+    (parent/'status.json').write_text(json.dumps({'state':'paused','step':12000,'worker_alive':False}))
+    (parent/'checkpoint_index.json').write_text(json.dumps({'checkpoint':str(later_checkpoint)}))
+    manager._job.return_value = (parent,current)
+    manager.snapshot.return_value = {'jobs':[dict(run=RUN,state='paused',worker_alive=False)]}
+    request = dict(request, correction_id='correction001', correction_parent_step=6000,
+        expected_checkpoint=str(parent/'step006000/checkpoint'), additional_steps=6000,
+        learning_rate=1e-5, scheduler='constant', warmup_ratio=0,
+        gpus=[2], microbatch=8, gradient_accumulation_steps=8, effective_batch=64,
+        checkpoint_steps=[9000,12000], notes='从 Train006 原6k断点纠正 Batch 配置')
+    with patch('benchmarks.b1k2026.contracts.inspect_training_checkpoint',return_value=identity), \
+         patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'):
+        plan = prepare(manager, request)
+    assert plan['run_id'] == RUN
+    assert plan['workbench_job_id'] == RUN+'__correction001'
+    assert plan['continuation']['storage'] == 'correction-v1'
+    assert plan['continuation']['parent_step'] == 6000
+    assert plan['continuation']['parent_checkpoint'] == str(parent/'step006000/checkpoint')
+    assert plan['output'] == str(parent/'continuations/correction001')
+    assert plan['batch'] == dict(world_size=1,microbatch=8,accumulation=8,effective=64)
+    assert archived.read_text() == json.dumps(original)
+
+
+def test_legacy_separate_append_correction_uses_unchanged_root_parent_record(tmp_path):
+    manager, request, original, identity = fixture(tmp_path)
+    parent = manager._job.return_value[0]
+    legacy = parent/'continuations/append001'
+    legacy.mkdir(parents=True)
+    (legacy/'job.json').write_text(json.dumps(dict(original,
+        workbench_job_id=RUN+'__append001', optimizer_steps=12000)))
+    (legacy/'status.json').write_text(json.dumps({'state':'paused','step':12000,'worker_alive':False}))
+    root_record = (parent/'job.json').read_bytes()
+    request = dict(request, correction_id='correction001', correction_parent_step=6000,
+        expected_checkpoint=str(parent/'step006000/checkpoint'), additional_steps=6000,
+        learning_rate=1e-5, scheduler='constant', warmup_ratio=0,
+        gpus=[0,1], microbatch=8, gradient_accumulation_steps=4, effective_batch=64)
+    with patch('benchmarks.b1k2026.contracts.inspect_training_checkpoint',return_value=identity), \
+         patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'):
+        plan = prepare(manager, request)
+    assert plan['continuation']['storage'] == 'correction-v1'
+    assert plan['continuation']['parent_job_path'] == str(parent/'job.json')
+    assert plan['continuation']['parent_job_sha256'] == hashlib.sha256(root_record).hexdigest()
+    assert plan['output'] == str(parent/'continuations/correction001')
+    assert (parent/'job.json').read_bytes() == root_record
 
 
 def test_parent_checkpoint_and_output_remain_available_to_additive_phase(tmp_path):
@@ -200,3 +256,77 @@ def test_phase_resume_view_rebinds_to_latest_checkpoint(tmp_path):
     phase_resume_view(tmp_path,tmp_path/'second',8)
     assert (view/'optimizer.pt').read_text() == 'second'
     assert json.loads((view/'trainer_state.json').read_text())['train_batch_size'] == 8
+
+
+def test_explicit_paused_legacy_correction_allows_inplace_parent_without_touching_legacy(tmp_path):
+    manager, request, original, identity = fixture(tmp_path)
+    parent = manager._job.return_value[0]
+    legacy = parent/'continuations/append001'
+    legacy.mkdir(parents=True)
+    legacy_plan = dict(original, workbench_job_id=RUN+'__append001', optimizer_steps=33766)
+    (legacy/'job.json').write_text(json.dumps(legacy_plan))
+    (legacy/'status.json').write_text(json.dumps({'state':'paused','step':33766,'worker_alive':False}))
+    before = (legacy/'job.json').read_bytes()
+    request = dict(request, correction_id='inplace', additional_steps=1000,
+                   learning_rate=1e-5, scheduler='constant', warmup_ratio=0,
+                   checkpoint_steps=[7000])
+    with patch('benchmarks.b1k2026.contracts.inspect_training_checkpoint',return_value=identity), \
+         patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'):
+        plan = prepare(manager, request)
+    assert plan['continuation']['storage'] == 'in-place-v1'
+    assert plan['output'] == str(parent)
+    assert (legacy/'job.json').read_bytes() == before
+
+
+def test_correction_requires_exited_legacy_attempt(tmp_path):
+    manager, request, original, identity = fixture(tmp_path)
+    parent = manager._job.return_value[0]
+    legacy = parent/'continuations/append001'
+    legacy.mkdir(parents=True)
+    (legacy/'job.json').write_text(json.dumps(dict(original, workbench_job_id=RUN+'__append001')))
+    (legacy/'status.json').write_text(json.dumps({'state':'running','worker_alive':True}))
+    request = dict(request, correction_id='inplace', learning_rate=1e-5,
+                   scheduler='constant', warmup_ratio=0)
+    with patch('benchmarks.b1k2026.contracts.inspect_training_checkpoint',return_value=identity), \
+         patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'), \
+         pytest.raises(ValueError, match='paused and exited'):
+        prepare(manager, request)
+
+
+def test_separate_correction_requires_all_prior_continuations_exited(tmp_path):
+    manager, request, original, identity = fixture(tmp_path)
+    parent = manager._job.return_value[0]
+    archived = prior_plan_path(parent, 6000)
+    archived.write_text(json.dumps(original))
+    legacy = parent/'continuations/append001'
+    legacy.mkdir(parents=True)
+    (legacy/'job.json').write_text(json.dumps(dict(original,
+        workbench_job_id=RUN+'__append001', optimizer_steps=33766)))
+    (legacy/'status.json').write_text(json.dumps({'state':'running','worker_alive':True}))
+    request = dict(request, correction_id='correction001', correction_parent_step=6000,
+        expected_checkpoint=str(parent/'step006000/checkpoint'), additional_steps=10000,
+        learning_rate=1e-5, scheduler='constant', warmup_ratio=0,
+        gpus=[0,1], microbatch=8, gradient_accumulation_steps=4, effective_batch=64)
+    with patch('benchmarks.b1k2026.contracts.inspect_training_checkpoint',return_value=identity), \
+         patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'), \
+         pytest.raises(ValueError, match='prior continuation must be paused and exited'):
+        prepare(manager, request)
+
+
+def test_normal_addition_does_not_ignore_prior_correction_attempt(tmp_path):
+    manager, request, original, identity = fixture(tmp_path)
+    parent = manager._job.return_value[0]
+    correction = parent/'continuations/correction001'
+    correction.mkdir(parents=True)
+    (correction/'job.json').write_text(json.dumps(dict(original,
+        workbench_job_id=RUN+'__correction001', optimizer_steps=15000)))
+    (correction/'status.json').write_text(json.dumps({'state':'complete','worker_alive':False}))
+    with patch('benchmarks.b1k2026.contracts.inspect_training_checkpoint',return_value=identity), \
+         patch('benchmarks.b1k2026.training.continuation.subprocess.check_call'), \
+         pytest.raises(ValueError, match='continuation already exists'):
+        prepare(manager, request)
+
+
+def test_correction_attempt_id_is_distinct_from_append_identity():
+    assert split_job_id(RUN+'__correction001') == (RUN,'correction001')
+    assert split_job_id(RUN+'__correction001/else')[1] is None

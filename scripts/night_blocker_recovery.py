@@ -7,11 +7,14 @@ from datetime import datetime, timedelta
 COOLDOWN = timedelta(minutes=10)
 ATTEMPTS = 2
 MAX_PER_NODE = 4
+MAX_PER_PLAN = 4
 
 
 def select(rows, journal, digest, now):
     """Return one due diagnostic and display hints; never promote to ready."""
     history = journal.get('blocker_diagnoses', {}) if journal.get('plan_sha256') == digest else {}
+    plan_total = sum(max(0, entry.get('total', 0)) for entry in history.values()
+                     if isinstance(entry, dict) and type(entry.get('total', 0)) is int)
     candidates, hints = [], {}
     for row in sorted(rows, key=lambda r: (r.get('priority', 10), r['id'])):
         if row.get('state') != 'blocked':
@@ -34,6 +37,9 @@ def select(rows, journal, digest, now):
         total = old.get('total', 0)
         if attempts >= ATTEMPTS or total >= MAX_PER_NODE:
             hints[ident] = 'needs_repair_review'
+            continue
+        if plan_total >= MAX_PER_PLAN:
+            hints[ident] = 'plan_diagnosis_budget_exhausted'
             continue
         if old.get('last_at') and now - datetime.fromisoformat(old['last_at']) < COOLDOWN:
             hints[ident] = 'diagnosis_cooldown'

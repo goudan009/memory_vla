@@ -145,6 +145,21 @@ test('native rounds and recording speed reach the evaluator and result managemen
  const dualResume=adapters.get('b1k2026').launch.resumeRequest(dual,{policy:nativePolicy,services:[nativePolicy,{...nativePolicy,port:8034}],additional:1});
  assert.equal(dualResume.policy_endpoints.length,2);
 });
+test('native polling publishes only finished episode videos, including append checkpoints',()=>{
+ const folder='Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001';
+ const files=[0,1].map(i=>`env01/videos/popcorn_301_${i}.mp4`);
+ const job={id:'append-eval',folder,state:'running',record_video:true,native_metrics:[],native_episode_keys:[],
+   artifacts:files.map(path=>({path,url:'/api/launch/artifact?'+new URLSearchParams({run:folder,path})}))};
+ const normalize=adapters.get('b1k2026').results.normalize;
+ assert.deepEqual(normalize(job)._videos,[],'an open MP4 is not a playable episode');
+ job.native_metrics=[{instance_id:301,success:false}];
+ job.native_episode_keys=['env01/json/popcorn_301_0.json'];
+ const completed=normalize(job);
+ assert.deepEqual(completed._videos,[files[0]],'the next recording remains hidden');
+ assert.equal(new URL(completed._video_urls[files[0]],'http://workbench.test').searchParams.get('run'),folder);
+ assert.deepEqual(normalize({...job,state:'complete',native_metrics:[...job.native_metrics,{success:true}],
+   native_episode_keys:[...job.native_episode_keys,'env01/json/popcorn_301_1.json']})._videos,files);
+});
 test('shared single2 mode requires distinct matching native policy sessions and instances',()=>{
  const request=(services,overrides={})=>adapters.get('b1k2026').launch.request({...sharedLaunch,mode:'single2',...overrides},{policy:nativePolicy,identity:nativeIdentity,services});
  assert.throws(()=>request([nativePolicy]),/第二个/);

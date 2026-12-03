@@ -225,6 +225,8 @@ def restore_evaluation_jobs(manager, records):
         native_paths.extend(artifact_root.glob('train*/preflight*/step*/eval/task*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('train*/continuations/append*/step*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/continuations/correction*/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('train_official/step*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('train_official/step*/eval/task*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('official/step*/eval*/job.json'))
@@ -1522,13 +1524,12 @@ class Handler(BaseHTTPRequestHandler):
             from groot_web_launch import V12_TRAINED_RUN, B1K2026_V0_TRAINED_RUN, B1K2026_V0_OFFICIAL_RUN
             if run.startswith('Output/B1k2026/v0/v00/'):
                 from groot_web_launch import v12_artifacts
+                from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
                 from benchmarks.b1k2026.evaluation.workbench import native_video_path
                 artifact_root = (self.launch_manager.root / 'Output/B1k2026/v0/v00').resolve()
                 output = (self.launch_manager.root / run).resolve()
                 relative = output.relative_to(artifact_root).as_posix() if output.is_relative_to(artifact_root) else ''
-                valid_layout = (re.fullmatch(r'train\d{3,}/(?:preflight\d{3}/)?step\d{6,}/(?:eval/task\d{3,}/)?eval\d{3,}', relative)
-                                or re.fullmatch(r'train_official/step\d{6,}/(?:eval/task\d{3,}/)?eval\d{3,}', relative)
-                                or re.fullmatch(r'official/step\d{6,}/(?:eval/task\d{3,}/)?eval\d{3,}', relative))
+                valid_layout = is_evaluation_directory(relative, allow_legacy=True)
                 try:
                     marker = json.loads((output / 'job.json').read_text())
                 except (OSError, ValueError):

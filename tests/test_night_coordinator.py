@@ -80,6 +80,172 @@ class NightTests(unittest.TestCase):
             self.assertEqual(c.tick(self.root, self.path, config), 0)
             self.assertNotIn('恢复巡检：', run.call_args.kwargs['input'])
 
+    def test_all_blocked_gets_one_diagnostic_and_persists_budget(self):
+        self.mark('a', 'blocked')
+        self.mark('c', 'blocked')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run',
+                             return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        prompt = run.call_args.kwargs['input']
+        self.assertIn('诊断专用节点', prompt)
+        self.assertIn('"id": "a"', prompt)
+        self.assertNotIn('"id": "c"', prompt)
+        journal = json.loads((self.directory/'invocation.json').read_text())
+        self.assertEqual(journal['blocker_diagnoses']['a']['total'], 1)
+        self.assertEqual(self.states()['a'], 'blocked')
+        self.assertEqual(self.states()['c'], 'blocked')
+
+    def test_independent_ready_node_is_preserved_with_blocked_diagnosis(self):
+        self.mark('a', 'blocked')
+        self.mark('c', 'ready')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run',
+                             return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        prompt = run.call_args.kwargs['input']
+        self.assertIn('诊断专用节点', prompt)
+        self.assertIn('"id": "a"', prompt)
+        self.assertIn('本轮节点：[', prompt)
+        self.assertIn('"id": "c"', prompt)
+
+    def test_manual_blocker_is_not_sent_for_diagnosis(self):
+        self.mark('a', 'blocked', blocker_kind='manual')
+        self.mark('c', 'blocked', blocker_kind='identity')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run') as run:
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+            run.assert_not_called()
+        journal = self.directory/'invocation.json'
+        self.assertFalse(journal.exists())
+
+    def test_interrupted_patrol_reconciles_without_charging_another_diagnosis(self):
+        self.mark('a', 'blocked')
+        self.mark('c', 'blocked')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+        history = {'a': dict(signal='initial', attempts=1, total=1,
+                             last_at=(self.now-timedelta(minutes=20)).isoformat())}
+        c.atomic(self.directory/'invocation.json', dict(
+            state='failed', plan_sha256=self.digest, recovery_attempts=0,
+            blocker_diagnoses=history))
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run',
+                             return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        prompt = run.call_args.kwargs['input']
+        self.assertIn('恢复巡检：', prompt)
+        self.assertNotIn('诊断专用节点', prompt)
+        journal = json.loads((self.directory/'invocation.json').read_text())
+        self.assertEqual(journal['blocker_diagnoses'], history)
+
+    def test_unselected_blocker_cannot_be_started_during_another_diagnosis(self):
+        self.mark('a', 'blocked')
+        self.mark('c', 'blocked')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+
+        def agent(*args, **kwargs):
+            self.mark('c', 'running', job_ids=['unexpected-job'],
+                      recovery_evidence=['tests/test_night_coordinator.py'])
+            return SimpleNamespace(returncode=0)
+
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run', side_effect=agent):
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        receipt = json.loads((self.directory/'receipts/c.json').read_text())
+        self.assertEqual(receipt['state'], 'blocked')
+        self.assertIn('recovery_evidence', receipt['summary'])
+
+    def test_removed_blocked_receipt_is_restored_instead_of_becoming_ready(self):
+        self.mark('a', 'blocked')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+
+        def agent(*args, **kwargs):
+            (self.directory/'receipts/a.json').unlink()
+            return SimpleNamespace(returncode=0)
+
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run', side_effect=agent):
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        self.assertEqual(self.states()['a'], 'blocked')
+        receipt = json.loads((self.directory/'receipts/a.json').read_text())
+        self.assertIn('recovery_evidence', receipt['summary'])
+
+    def test_diagnostic_can_only_release_its_blocker_to_ready(self):
+        self.mark('a', 'blocked')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+
+        def agent(*args, **kwargs):
+            self.mark('a', 'running', job_ids=['unexpected-job'],
+                      recovery_evidence=['tests/test_night_coordinator.py'])
+            return SimpleNamespace(returncode=0)
+
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run', side_effect=agent):
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        receipt = json.loads((self.directory/'receipts/a.json').read_text())
+        self.assertEqual(receipt['state'], 'blocked')
+
+    def test_blocked_promotion_without_recovery_evidence_is_rejected(self):
+        self.mark('a', 'blocked')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+
+        def agent(*args, **kwargs):
+            self.mark('a', 'ready')
+            return SimpleNamespace(returncode=0)
+
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run', side_effect=agent):
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        receipt = json.loads((self.directory/'receipts/a.json').read_text())
+        self.assertEqual(receipt['state'], 'blocked')
+        self.assertIn('recovery_evidence', receipt.get('summary', ''))
+
+    def test_missing_local_recovery_artifact_cannot_unlock_blocked_node(self):
+        self.mark('a', 'blocked')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+
+        def agent(*args, **kwargs):
+            self.mark('a', 'ready', repair_signal='fix-v1',
+                      recovery_evidence=['reports/training/missing-repair-proof.json'])
+            return SimpleNamespace(returncode=0)
+
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run', side_effect=agent):
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        self.assertEqual(self.states()['a'], 'blocked')
+        receipt = json.loads((self.directory/'receipts/a.json').read_text())
+        self.assertIn('recovery_evidence', receipt.get('summary', ''))
+
+    def test_verified_diagnostic_only_promotes_to_ready(self):
+        self.mark('a', 'blocked')
+        proof = self.root/'reports/training/night-test/recovery.md'
+        proof.parent.mkdir(parents=True)
+        proof.write_text('local targeted test and deployment evidence')
+        config = self.root/'outputs/shared/night-coordinator/agent.json'
+        c.atomic(config, dict(argv=['fixture-agent'], timeout_seconds=60))
+
+        def agent(*args, **kwargs):
+            self.mark('a', 'ready', repair_signal='local-fix-v1',
+                      recovery_evidence=[str(proof.relative_to(self.root))])
+            return SimpleNamespace(returncode=0)
+
+        with patch.object(c, 'utcnow', return_value=self.now), \
+                patch.object(c.subprocess, 'run', side_effect=agent):
+            self.assertEqual(c.tick(self.root, self.path, config), 0)
+        self.assertEqual(self.states()['a'], 'ready')
+
     def test_unapproved_and_cyclic_plan_rejected(self):
         self.plan['nodes'][0]['after'] = ['b']
         c.atomic(self.path, self.plan)

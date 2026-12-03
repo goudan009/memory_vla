@@ -13,6 +13,7 @@ import time
 from urllib.parse import urlencode
 
 from benchmarks.b1k2026 import contracts as v12_contracts
+from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
 from train.run_identity import canonical_version
 
 B1K2026_TASK_IDS = {'turning_on_radio': 0, 'make_microwave_popcorn': 40}
@@ -118,7 +119,8 @@ class B1K2026EvaluationMixin:
         root = self.root / 'Output/B1k2026/v0/v00'
         markers = list(root.glob('train*/step*/eval/task*/eval*/job.json'))
         markers.extend(root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
-        markers.extend(root.glob('train_official/step*/eval/task*/eval*/job.json'))
+        markers.extend(root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))
+        markers.extend(root.glob('official/step*/eval/task*/eval*/job.json'))
         for marker in sorted(markers):
             folder = marker.parent.relative_to(self.root).as_posix()
             output, plan = self.native_run(folder)
@@ -148,7 +150,7 @@ class B1K2026EvaluationMixin:
             relative = path.relative_to(root).as_posix()
         except ValueError:
             raise ValueError('只能操作 B1K-2026 的单次评估目录') from None
-        if not re.fullmatch(r'(train[0-9]{3,}|train_official|official)/step[0-9]{6,}/eval/task[0-9]{3}/eval[0-9]{3,}', relative):
+        if not is_evaluation_directory(relative):
             raise ValueError('只能操作 B1K-2026 的单次评估目录')
         if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_dir():
             raise ValueError('评估目录不存在或含有软链接')

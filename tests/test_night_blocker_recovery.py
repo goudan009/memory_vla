@@ -59,6 +59,18 @@ class RecoveryTests(unittest.TestCase):
         self.rows[0]['depends_on'] = ['b']
         self.assertEqual(self.pick()[0][0]['id'], 'c')
 
+    def test_diagnostic_budget_is_bounded_across_the_whole_plan(self):
+        self.rows = [dict(id=ident, state='blocked', priority=index)
+                     for index, ident in enumerate(('a', 'c', 'd'))]
+        for minute in (0, 10, 20, 30):
+            candidates, _ = r.select(self.rows, self.journal, 'p', self.now+timedelta(minutes=minute))
+            self.assertTrue(candidates)
+            self.journal['blocker_diagnoses'] = r.claim(
+                self.journal, 'p', candidates, self.now+timedelta(minutes=minute))
+        candidates, hints = r.select(self.rows, self.journal, 'p', self.now+timedelta(minutes=40))
+        self.assertFalse(candidates)
+        self.assertEqual(hints['d'], 'plan_diagnosis_budget_exhausted')
+
 
 if __name__ == '__main__':
     unittest.main()

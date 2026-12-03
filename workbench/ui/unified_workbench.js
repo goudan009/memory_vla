@@ -42,18 +42,18 @@ function identity(r){return r.policy_identity||r.configuration?.policy_identity|
 // Only a positively verified identical recipe merges into the formal training.
 function continuationIdentity(j){
  if(j.benchmark!=='b1k2026'||j.category!=='additive_training'||typeof j.training_run_id!=='string')return null;
- const m=String(j.run||'').match(/^(b1k2026__v0__v00__train\d{3,})__append(\d{3})$/);
+ const m=String(j.run||'').match(/^(b1k2026__v0__v00__train\d{3,})__(append|correction)(\d{3})$/);
  if(!m||m[1]!==j.training_run_id)return null;
  // Older remote job snapshots may omit experiment_continuation.  The
  // canonical output layout plus the exact parent training_run_id is already
  // sufficient to verify that this is an additive execution of that Train.
  const trainSegment=m[1].match(/(train\d+)$/)?.[1];
- const expectedSuffix=trainSegment?'/'+trainSegment+'/continuations/append'+m[2]:'';
+ const expectedSuffix=trainSegment?'/'+trainSegment+'/continuations/'+m[2]+m[3]:'';
  const layoutVerified=typeof j.output==='string'&&j.output.replace(/\/+$/,'').endsWith(expectedSuffix);
  if(!layoutVerified)return null;
  const e=j.experiment_continuation;
  if(e?.parent_run&&e.parent_run!==m[1])return null;
- return { ...(e?.parent_run===m[1]?e:{same_parameters:null}),run:m[1],phase:m[2],lineage_verified:true};
+ return { ...(e?.parent_run===m[1]?e:{same_parameters:null}),run:m[1],kind:m[2],phase:m[3],lineage_verified:true};
 }
 function executionForPath(n,path){
  const matches=(n.executions||[n.raw]).filter(j=>typeof j?.output==='string'&&
@@ -64,7 +64,7 @@ function nativeCheckpointOwner(candidates,path){
  const exact=candidates.filter(n=>(checkpointByTraining.get(n.id)||[]).some(c=>c.path===path)||executionForPath(n,path));
  if(exact.length===1)return exact[0];
  if(exact.length>1)return null;
- return candidates.length===1&&!candidates[0].continuation&&!/\/continuations\/append\d+\//.test(path)?candidates[0]:null;
+ return candidates.length===1&&!candidates[0].continuation&&!/\/continuations\/(?:append|correction)\d+\//.test(path)?candidates[0]:null;
 }
 function evaluationPresentation(n){
  const r=n.raw||{},adapter=window.workbenchBenchmarks?.get(n.benchmark)?.results,record=adapter?.normalize?adapter.normalize(n.benchmark==='libero'?{job:r}:r):r;
@@ -95,14 +95,14 @@ function rebuild(){
   for(const n of [...nodes.values()]){
     if(!n.continuation)continue;
     const parent=nodes.get(jsonKey('train',n.device,n.continuation.run,n.arm));
-    if(!parent||parent.benchmark!==n.benchmark||parent.version!==n.version||parent.engineering||parent.continuation||parent.raw.category!=='formal_training'||typeof parent.raw.output!=='string'||n.raw.output.replace(/\/+$/,'')!==parent.raw.output.replace(/\/+$/,'')+'/continuations/append'+n.continuation.phase)continue;
+    if(!parent||parent.benchmark!==n.benchmark||parent.version!==n.version||parent.engineering||parent.continuation||parent.raw.category!=='formal_training'||typeof parent.raw.output!=='string'||n.raw.output.replace(/\/+$/,'')!==parent.raw.output.replace(/\/+$/,'')+'/continuations/'+n.continuation.kind+n.continuation.phase)continue;
     n.sourceTrainId=parent.id;
     // An unverified lineage must remain visible as its own record; merging it
     // would invent a parent relationship from incomplete metadata.
     if(n.continuation.same_parameters===null&&!n.continuation.lineage_verified)continue;
     // An additive phase is another execution of the same Train, even when
     // its phase-level recipe changes (for example a new learning rate).  It
-    // lives below the parent's `continuations/appendNNN` directory and must
+    // lives below the parent's continuation-attempt directory and must
     // not become a second Train in the experiment tree.  Keep the complete
     // execution record so checkpoint ownership, paths and phase parameters
     // remain addressable after the visual merge.

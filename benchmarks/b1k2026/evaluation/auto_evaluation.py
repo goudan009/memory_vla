@@ -137,6 +137,7 @@ class B1K2026AutoAdapter:
                 continue
             evaluation_paths = list(root.glob("step*/eval/task*/eval*/evaluation.json"))
             evaluation_paths.extend(root.glob("continuations/append*/step*/eval/task*/eval*/evaluation.json"))
+            evaluation_paths.extend(root.glob("continuations/correction*/step*/eval/task*/eval*/evaluation.json"))
             for evaluation_path in evaluation_paths:
                 try:
                     evaluation = json.loads(evaluation_path.read_text())

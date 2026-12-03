@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 from urllib.request import ProxyHandler, build_opener
 
 SAFE_EXACT = {
@@ -123,6 +124,30 @@ def ensure_clean(root):
         raise Deferred('local_uncommitted_changes')
 
 
+def merge_tree(root, ours, theirs):
+    """Build a three-way merge tree with a temporary Git index."""
+    base = git(root, 'merge-base', ours, theirs).strip()
+    with tempfile.TemporaryDirectory(prefix='workbench-merge-') as temporary:
+        env = dict(__import__('os').environ, GIT_INDEX_FILE=str(Path(temporary) / 'index'))
+        result = subprocess.run(['git', '-C', str(root), 'read-tree', '-m',
+                                 base, ours, theirs], env=env, text=True,
+                                capture_output=True, timeout=120)
+        if result.returncode:
+            raise Deferred('merge_preflight_unavailable')
+        unmerged = subprocess.run(['git', '-C', str(root), 'ls-files', '-u'],
+                                  env=env, text=True, capture_output=True,
+                                  timeout=120)
+        if unmerged.returncode:
+            raise Deferred('merge_preflight_unavailable')
+        if unmerged.stdout.strip():
+            raise Deferred('merge_conflict_agent_required')
+        tree = subprocess.run(['git', '-C', str(root), 'write-tree'], env=env,
+                              text=True, capture_output=True, timeout=120)
+        if tree.returncode or not re.fullmatch(r'[0-9a-f]{40,64}', tree.stdout.strip()):
+            raise Deferred('merge_preflight_unavailable')
+        return tree.stdout.strip()
+
+
 def merge_target(root, target, base='http://127.0.0.1:8765'):
     """Caller holds the shared Git lock. Never push from this function."""
     ensure_clean(root)
@@ -138,14 +163,7 @@ def merge_target(root, target, base='http://127.0.0.1:8765'):
         raise Deferred('runtime_update_waiting_for_idle', risky)
     divergent = common != head
     if divergent:
-        # Git >=2.38: preflight conflicts without touching index/worktree.
-        result = subprocess.run(['git', '-C', str(root), 'merge-tree',
-                                 '--write-tree', head, target],
-                                text=True, capture_output=True, timeout=120)
-        if result.returncode == 1:
-            raise Deferred('merge_conflict_agent_required')
-        if result.returncode:
-            raise Deferred('merge_preflight_unavailable')
+        merge_tree(root, head, target)
     ensure_clean(root)
     if git(root, 'rev-parse', 'HEAD').strip() != head:
         raise Deferred('head_changed')

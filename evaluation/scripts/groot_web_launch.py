@@ -882,8 +882,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 if runner_state == 'paused':
                     status['state'] = 'paused'
             canonical_root = self.root / 'Output/B1k2026/v0/v00'
-            canonical = output.is_relative_to(canonical_root) and re.fullmatch(
-                r'(train[0-9]{3,}|official)/step[0-9]{6,}/eval/task[0-9]{3}/eval[0-9]{3,}',
+            from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
+            canonical = output.is_relative_to(canonical_root) and is_evaluation_directory(
                 output.relative_to(canonical_root).as_posix())
             status['management'] = dict(append=True, delete=True, pause=True) if canonical and plan.get('version') == 'V_0_0' else {}
             status['environment_count'] = len(plan.get('request', {}).get('policy_endpoints') or

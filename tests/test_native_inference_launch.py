@@ -45,9 +45,10 @@ def test_independent_policy_preview_does_not_allocate_an_evaluation(setup):
     assert spec['task_name'] == 'turning_on_radio'
 
 
-def test_native_options_exposes_additive_phase_checkpoints(setup, monkeypatch, tmp_path):
+@pytest.mark.parametrize('attempt', ['append001','correction001'])
+def test_native_options_exposes_additive_phase_checkpoints(setup, monkeypatch, tmp_path, attempt):
     launch, _ = setup
-    root = launch.root / 'Output/B1k2026/v0/v00/train007/continuations/append001'
+    root = launch.root / 'Output/B1k2026/v0/v00/train007/continuations'/attempt
     checkpoint_path = root / 'step009000/checkpoint'
     checkpoint_path.mkdir(parents=True)
     (root / 'job.json').write_text(json.dumps({'run_id': 'b1k2026__v0__v00__train007'}))
@@ -64,8 +65,9 @@ def test_native_options_exposes_additive_phase_checkpoints(setup, monkeypatch, t
                for row in rows)
 
 
-def test_remote_native_options_merges_additive_phase_checkpoints(tmp_path, monkeypatch):
-    root = tmp_path / 'Output/B1k2026/v0/v00/train007/continuations/append001'
+@pytest.mark.parametrize('attempt', ['append001','correction001'])
+def test_remote_native_options_merges_additive_phase_checkpoints(tmp_path, monkeypatch, attempt):
+    root = tmp_path / 'Output/B1k2026/v0/v00/train007/continuations'/attempt
     checkpoint_path = root / 'step009000/checkpoint'
     checkpoint_path.mkdir(parents=True)
     (root / 'job.json').write_text(json.dumps({'run_id': 'b1k2026__v0__v00__train007'}))

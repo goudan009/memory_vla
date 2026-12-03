@@ -15,9 +15,9 @@ def job_id(plan):
 
 
 def split_job_id(value):
-    match = re.fullmatch(r'(b1k2026__v0__v00__train\d{3,})(?:__append(\d{3}))?', value or '')
+    match = re.fullmatch(r'(b1k2026__v0__v00__train\d{3,})(?:__(append|correction)(\d{3}))?', value or '')
     if match and match[2]:
-        return match[1], 'append' + match[2]
+        return match[1], match[2] + match[3]
     return value, None
 
 
@@ -29,6 +29,11 @@ def prior_plan_path(job, step):
     if type(step) is not int or step < 1:
         raise ValueError('invalid prior training step')
     return Path(job) / f'job-before-step{step:06d}.json'
+
+
+def continuation_job_files(parent):
+    phases = Path(parent) / 'continuations'
+    return sorted((*phases.glob('append*/job.json'), *phases.glob('correction*/job.json')))
 
 
 def checkpoint_recipe(plan, checkpoint):
@@ -265,7 +270,8 @@ def validate_stage_continuation(plan, manifest):
     from benchmarks.b1k2026.training.stage_submission import validate_stage_training_plan
     phase = plan['continuation']
     root = Path(phase['parent_checkpoint']).parents[1]
-    parent_path = prior_plan_path(root, phase['parent_step']) if in_place(plan) else root / 'job.json'
+    parent_path = Path(phase.get('parent_job_path')) if phase.get('parent_job_path') else (
+        prior_plan_path(root, phase['parent_step']) if in_place(plan) else root / 'job.json')
     # Preview is read-only: before committing, the previous recipe is still
     # the current job.json. Once archived, require the exact immutable bytes.
     if in_place(plan) and not parent_path.exists():
@@ -297,19 +303,66 @@ def prepare(manager, request):
     allowed = {'run','run_id','arm','mode','expected_checkpoint','additional_steps',
                'learning_rate','scheduler','warmup_ratio','notes','preview','enqueue',
                'gpus','microbatch','gradient_accumulation_steps','effective_batch',
-               'checkpoint_interval','checkpoint_steps'}
+               'checkpoint_interval','checkpoint_steps','correction_id','correction_parent_step'}
     if set(request) - allowed:
         raise ValueError('unsupported additive training fields; parent recipe is retained')
     if type(request.get('preview', False)) is not bool:
         raise ValueError('preview must be boolean')
-    parent, original = manager._job(request)
+    correction_id = request.get('correction_id')
+    if correction_id is not None and (not isinstance(correction_id, str)
+            or correction_id != 'inplace'
+            and re.fullmatch(r'(?:append|correction)\d{3}', correction_id) is None):
+        raise ValueError('correction_id must be inplace or an explicit appendNNN/correctionNNN attempt')
+    # A correction is an explicit, audited takeover.  It never treats a
+    # paused bad phase as the parent: the immutable pre-phase record and its
+    # exact checkpoint are the only accepted source.
+    lookup = dict(request)
+    if correction_id and correction_id != 'inplace':
+        base, _ = split_job_id(request.get('run', request.get('run_id')))
+        lookup['run'] = base
+    parent, current = manager._job(lookup)
+    original = current
+    archived_parent = None
+    if correction_id and correction_id != 'inplace':
+        parent_step = request.get('correction_parent_step')
+        if type(parent_step) is not int or parent_step < 1:
+            raise ValueError('correction_parent_step must identify the immutable parent')
+        current_status = json.loads((parent/'status.json').read_text())
+        if current_status.get('state') not in ('paused','failed','complete') or current_status.get('worker_alive'):
+            raise ValueError('correction requires the prior attempt to be paused and exited')
+        archived_parent = prior_plan_path(parent, parent_step)
+        if archived_parent.is_symlink():
+            raise ValueError('correction parent record must not be a symlink')
+        if archived_parent.is_file():
+            original = json.loads(archived_parent.read_text())
+        elif (current.get('continuation') is None
+              and current.get('optimizer_steps') == parent_step
+              and current_status.get('state') == 'complete'
+              and not (parent/'job.json').is_symlink()):
+            # Legacy independent attempts (appendNNN) left the base job.json
+            # unchanged. It is the exact parent record when no in-place
+            # correction snapshot exists; pin its hash for the later start.
+            original = current
+        else:
+            raise ValueError('correction requires an archived original parent record')
+        target = parent/'continuations'/correction_id
+        if target.exists():
+            raise ValueError('correction attempt already exists; inspect the existing attempt')
     if not original.get('formal_training') or (original.get('continuation') and not in_place(original)):
         raise ValueError('additive training starts from a completed formal training record')
-    row = next(r for r in manager.snapshot()['jobs'] if r['run'] == job_id(original))
-    if row['state'] != 'complete' or row['worker_alive']:
+    row = next(r for r in manager.snapshot()['jobs'] if r['run'] == job_id(current))
+    if correction_id and correction_id != 'inplace':
+        if row['state'] not in ('paused','failed','complete') or row['worker_alive']:
+            raise ValueError('correction requires a completed, exited prior attempt')
+    elif row['state'] != 'complete' or row['worker_alive']:
         raise ValueError('additive training requires a completed, exited parent')
     index = json.loads((parent/'checkpoint_index.json').read_text())
     checkpoint = Path(index['checkpoint']).resolve(strict=True)
+    if correction_id and correction_id != 'inplace':
+        expected = Path(request.get('expected_checkpoint','')).resolve()
+        if expected != (parent / f'step{original.get("optimizer_steps", 0):06d}' / 'checkpoint').resolve():
+            raise ValueError('correction must explicitly select the immutable original checkpoint')
+        checkpoint = expected
     if checkpoint.parent.parent != parent.resolve() or checkpoint.name != 'checkpoint':
         raise ValueError('completed checkpoint must belong to this Train directory')
     if request.get('expected_checkpoint') != str(checkpoint):
@@ -356,9 +409,19 @@ def prepare(manager, request):
     if digest(original['request']['data_manifest']) != original['data_manifest_sha256']:
         raise ValueError('parent data manifest changed')
     phases = parent/'continuations'
-    if any((p/'job.json').is_file() for p in phases.glob('append*')):
+    prior_attempts = continuation_job_files(parent)
+    if not correction_id and prior_attempts:
         raise ValueError('a continuation already exists; inspect/resume that phase first')
-    phase = dict(storage='in-place-v1', parent_checkpoint=str(checkpoint), parent_checkpoint_sha256=identity['checkpoint_sha256'],
+    if correction_id:
+        for attempt in prior_attempts:
+            status_file = attempt.parent/'status.json'
+            try:
+                legacy_status = json.loads(status_file.read_text())
+            except (OSError, ValueError, TypeError) as error:
+                raise ValueError('prior continuation must be paused and exited before correction') from error
+            if legacy_status.get('state') not in ('paused','failed','complete') or legacy_status.get('worker_alive'):
+                raise ValueError('prior continuation must be paused and exited before correction')
+    phase = dict(storage='in-place-v1' if correction_id in (None, 'inplace') else 'correction-v1', parent_checkpoint=str(checkpoint), parent_checkpoint_sha256=identity['checkpoint_sha256'],
         parent_recipe_sha256=original['recipe_sha256'], parent_step=identity['optimizer_step'],
         training_state_sha256=identity['training_state_sha256'],
         additional_steps=additional, learning_rate=lr, scheduler=scheduler, warmup_ratio=warmup,
@@ -381,10 +444,16 @@ def prepare(manager, request):
     if stage:
         from benchmarks.b1k2026.training.stage_submission import STAGE_SOURCE_FILES
         source_files = list(dict.fromkeys(source_files + list(STAGE_SOURCE_FILES)))
-    phase['parent_job_sha256'] = digest(parent / 'job.json')
+    parent_record = archived_parent if archived_parent and archived_parent.is_file() else parent / 'job.json'
+    phase['parent_job_sha256'] = digest(parent_record)
+    if correction_id and correction_id != 'inplace':
+        phase['parent_job_path'] = str(parent_record)
+        phase['correction_id'] = correction_id
     plan = copy.deepcopy(original)
-    plan.update(continuation=phase, workbench_job_id=original['run_id'],
-        output=str(parent), adapter_root=str(manager.root),
+    correction_output = parent/'continuations'/correction_id if correction_id and correction_id != 'inplace' else parent
+    correction_job_id = (original['run_id'] + '__' + correction_id) if correction_id and correction_id != 'inplace' else original['run_id']
+    plan.update(continuation=phase, workbench_job_id=correction_job_id,
+        output=str(correction_output), adapter_root=str(manager.root),
         adapter_source_sha256={name:digest(manager.root/name) for name in source_files},
         gpus=gpus, gpu=gpus[0], batch=batch,
         optimizer_steps=identity['optimizer_step']+additional, formal_training=True,
@@ -414,6 +483,22 @@ def start(manager, request):
     plan = prepare(manager, request)
     directory = Path(plan['output'])
     phase = plan['continuation']
+    if phase.get('storage') == 'correction-v1':
+        directory.mkdir(parents=True, exist_ok=False)
+        parent_record = Path(phase['parent_job_path'])
+        if hashlib.sha256(parent_record.read_bytes()).hexdigest() != phase['parent_job_sha256']:
+            raise ValueError('immutable correction parent changed after preview')
+        manifest_path = Path(plan['request']['data_manifest']).resolve(strict=True)
+        atomic(directory / 'data_manifest.json', json.loads(manifest_path.read_text()))
+        atomic(directory / 'job.json', plan)
+        atomic(directory / 'run.json', dict(schema='b1k2026-run-v1', benchmark='b1k2026',
+            run_id=plan['run_id'], version=plan['version'], method_family=plan['method_family'],
+            tasks=plan['tasks'], workbench_job_id=plan['workbench_job_id'], output=str(directory),
+            source_revision=plan['source_revision'], config_sha256=plan['recipe_sha256'],
+            data_manifest='data_manifest.json', data_manifest_sha256=plan['data_manifest_sha256'],
+            data_manifest_source=str(manifest_path), formal_training=True,
+            formal_training_number=plan.get('formal_training_number'), notes=plan['request']['notes']))
+        return manager._spawn(directory, plan, Path(phase['parent_checkpoint']))
     current = directory / 'job.json'
     before = current.read_bytes()
     if hashlib.sha256(before).hexdigest() != phase['parent_job_sha256']:

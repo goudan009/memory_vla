@@ -1,0 +1,319 @@
+{
+  "schema": "b1k2026-evaluation-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train009",
+  "checkpoint_id": "b1k2026__v0__v00__train009__step020000",
+  "checkpoint_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+  "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+  "task_id": 40,
+  "task": "make_microwave_popcorn",
+  "protocol": "b1k2026_websocket",
+  "training_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "evaluation_data": {
+    "protocol": "task040-official-playback-native-v1",
+    "source_episode_id": 8180,
+    "bundle_sha256": "bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8",
+    "legacy_equivalence_verified": false
+  },
+  "instance": 0,
+  "attempt": 1,
+  "seed": 42,
+  "workbench_job_id": "4f069ed91379",
+  "state": "complete",
+  "metrics": [],
+  "artifacts": [
+    "env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4",
+    "env01/videos/env01-ep8180-f3033-f3300-r002-a01.mp4",
+    "env01/videos/env01-ep8180-f3033-f3300-r003-a01.mp4",
+    "env01/videos/env01-ep8180-f3033-f3300-r004-a01.mp4",
+    "env01/videos/env01-ep8180-f3033-f3300-r005-a01.mp4",
+    "env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4",
+    "env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4",
+    "env02/videos/env02-ep8180-f3033-f3300-r003-a01.mp4",
+    "env02/videos/env02-ep8180-f3033-f3300-r004-a01.mp4",
+    "env02/videos/env02-ep8180-f3033-f3300-r005-a01.mp4",
+    "stage_diagnostics.json"
+  ],
+  "resume_history": [],
+  "stage_protocol": "diagnostic-stage-v1",
+  "engineering_smoke": false,
+  "engineering_id": null,
+  "research_denominator_eligible": true,
+  "native_episode_keys": [],
+  "returncode": 0,
+  "stage_summary": {
+    "protocol": "diagnostic-stage-v1",
+    "units": [
+      {
+        "execution": "independent",
+        "planned": 10,
+        "invalid": 0,
+        "valid": 10,
+        "success": 0,
+        "success_rate": 0.0
+      }
+    ],
+    "stages": [
+      {
+        "execution": "independent",
+        "stage_id": "task040_b57d225aa65a",
+        "valid": 10,
+        "invalid": 0,
+        "success": 0,
+        "failed": 10,
+        "not_reached": 0,
+        "attempted": 10,
+        "planned_success_rate": 0.0,
+        "attempted_success_rate": 0.0
+      }
+    ],
+    "transitions": [],
+    "planned_units": 10,
+    "recorded_units": 10,
+    "remaining_units": 0,
+    "invalid_attempts": 0
+  },
+  "stage_records": [
+    {
+      "unit_id": "env01-ep8180-f3033-f3300-r001-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 487.7506702770479,
+      "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r001-a01.mp4"
+    },
+    {
+      "unit_id": "env01-ep8180-f3033-f3300-r002-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 44,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 487.5350218960084,
+      "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r002-a01.mp4"
+    },
+    {
+      "unit_id": "env01-ep8180-f3033-f3300-r003-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 46,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 512.5046624327078,
+      "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r003-a01.mp4"
+    },
+    {
+      "unit_id": "env01-ep8180-f3033-f3300-r004-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 48,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 501.5393579257652,
+      "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r004-a01.mp4"
+    },
+    {
+      "unit_id": "env01-ep8180-f3033-f3300-r005-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 50,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 508.4617903986946,
+      "video_ref": "env01/videos/env01-ep8180-f3033-f3300-r005-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f3033-f3300-r001-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 496.6870969571173,
+      "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r001-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f3033-f3300-r002-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 45,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 488.62304350780323,
+      "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r002-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f3033-f3300-r003-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 47,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 508.96722515812144,
+      "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r003-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f3033-f3300-r004-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 49,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 503.84278428694233,
+      "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r004-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f3033-f3300-r005-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_b57d225aa65a",
+          "occurrence_id": "skill_7",
+          "status": "failed",
+          "steps": 534,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 534,
+      "state_ref": "native-state:91526346d54a1922bc8c31c36acd32a1fd159543c1b7494c40ba41e68f5de6d9",
+      "sequence_success": false,
+      "seed": 51,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 511.80589320510626,
+      "video_ref": "env02/videos/env02-ep8180-f3033-f3300-r005-a01.mp4"
+    }
+  ],
+  "completed_at": "2026-12-03 03:45:15"
+}

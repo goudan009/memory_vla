@@ -501,7 +501,7 @@ def publish_reports_without_checkout(root):
     includes both histories and is pushed normally, never with force. A later
     idle sync fast-forwards the checkout. Conflicts are not silently resolved.
     """
-    from scripts.workbench_git_sync import Deferred
+    from scripts.workbench_git_sync import Deferred, merge_tree
     head = git(root, 'rev-parse', 'HEAD')
     remote = git(root, 'rev-parse', 'refs/remotes/origin/main')
     common = git(root, 'merge-base', head, remote)
@@ -517,13 +517,7 @@ def publish_reports_without_checkout(root):
     if head == common:
         return dict(status='deferred', reason='runtime_update_waiting_for_idle',
                     reports='already_on_remote')
-    result = subprocess.run(['git', '-C', str(root), 'merge-tree', '--write-tree',
-                             remote, head], capture_output=True, text=True, timeout=120)
-    if result.returncode:
-        raise Deferred('report_merge_requires_agent')
-    tree = result.stdout.splitlines()[0]
-    if not re.fullmatch(r'[0-9a-f]{40,64}', tree):
-        raise Deferred('report_merge_tree_invalid')
+    tree = merge_tree(root, remote, head)
     commit = git(root, 'commit-tree', tree, '-p', remote, '-p', head,
                  '-m', 'reports: publish evidence without applying runtime changes')
     if git(root, 'rev-parse', 'HEAD') != head:

@@ -1,9 +1,9 @@
 {
-  "checked_at": "2026-12-02T19:01:13.839883+00:00",
-  "local_after": "38e0f2e314020ba02bdb2a2da1ef14776292c341",
-  "local_before": "38e0f2e314020ba02bdb2a2da1ef14776292c341",
+  "checked_at": "2026-12-03T01:51:51.787637+00:00",
+  "local_after": "d7527a50d400b388cf83463712093a8e03abb30f",
+  "local_before": "d7527a50d400b388cf83463712093a8e03abb30f",
   "reason": "local_uncommitted_changes",
-  "remote": "38e0f2e314020ba02bdb2a2da1ef14776292c341",
+  "remote": "19b381f01d300d9afb2447f5146c5f80f1fea44b",
   "schema": 1,
   "status": "deferred"
 }

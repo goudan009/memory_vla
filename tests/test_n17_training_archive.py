@@ -107,7 +107,7 @@ class NativeArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             run='b1k2026__v0__v00__train004'
-            marker=root/'Output/B1k2026/v0/v00/train004/step002000/eval/task040/eval001/evaluation.json'
+            marker=root/'Output/B1k2026/v0/v00/train004/continuations/correction001/step009000/eval/task040/eval001/evaluation.json'
             value=dict(run_id=run,checkpoint_id=run+'__step002000',checkpoint_sha256='hash',
                        workbench_job_id='eval-job',state='complete',metrics=[dict(success=False,q_score=0)])
             archive.write(marker,archive.encoded(value))

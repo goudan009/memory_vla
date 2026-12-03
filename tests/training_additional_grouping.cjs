@@ -13,4 +13,9 @@ assert.equal(display.trainingGroups([rows[0],{device:'local',job:append}]).lengt
 assert.equal(display.trainingGroups([rows[0],{device:'a100',job:{...append,output:'/different/train007/continuations/append001'}}]).length,2);
 assert.equal(display.trainingGroups([rows[0],{device:'a100',job:{...append,experiment_continuation:{parent_run:'wrong'}}}]).length,2);
 assert.equal(display.trainingGroups([rows[1]]).length,1);
+const correction={...append,run:run+'__correction001',output:parent.output+'/continuations/correction001',state:'paused'};
+groups=display.trainingGroups([{device:'a100',job:parent},{device:'a100',job:correction}]);
+assert.equal(groups.length,1);
+assert.deepEqual(groups[0].executions.map(j=>j.run),[run,correction.run]);
+assert.equal(display.trainingGroups([{device:'a100',job:parent},{device:'a100',job:{...correction,output:parent.output+'/continuations/append001'}}]).length,2);
 console.log('PASS: additive phase identity and formal Train ownership');

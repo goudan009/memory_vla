@@ -10,11 +10,11 @@
   const versionLabel=value=>String(value??'未登记版本').replace(/^V_?(\d+(?:_\d+)*)$/i,(_,v)=>'V'+v.replaceAll('_','.'));
   function continuationIdentity(job){
     if(job?.benchmark!=='b1k2026'||job.category!=='additive_training'||typeof job.training_run_id!=='string')return null;
-    const m=String(job.run||'').match(/^(b1k2026__v0__v00__train\d{3,})__append(\d{3})$/);
+    const m=String(job.run||'').match(/^(b1k2026__v0__v00__train\d{3,})__(append|correction)(\d{3})$/);
     if(!m||m[1]!==job.training_run_id||job.experiment_continuation?.parent_run&&job.experiment_continuation.parent_run!==m[1])return null;
-    const suffix='/'+m[1].match(/train\d+$/)[0]+'/continuations/append'+m[2];
+    const suffix='/'+m[1].match(/train\d+$/)[0]+'/continuations/'+m[2]+m[3];
     if(typeof job.output!=='string'||!job.output.replace(/\/+$/,'').endsWith(suffix))return null;
-    return {run:m[1],phase:m[2]};
+    return {run:m[1],kind:m[2],phase:m[3]};
   }
   function trainingGroups(rows){
     const key=(device,run,arm)=>JSON.stringify([device,run,arm]);
@@ -23,7 +23,7 @@
       const c=continuationIdentity(row.job);if(!c)continue;
       const root=map.get(key(row.device,c.run,row.job.arm));
       if(!root||root.job.benchmark!=='b1k2026'||root.job.category!=='formal_training'||root.job.version!==row.job.version)continue;
-      if(row.job.output.replace(/\/+$/,'')!==root.job.output?.replace(/\/+$/,'')+'/continuations/append'+c.phase)continue;
+      if(row.job.output.replace(/\/+$/,'')!==root.job.output?.replace(/\/+$/,'')+'/continuations/'+c.kind+c.phase)continue;
       root.executions.push(row.job);map.delete(key(row.device,row.job.run,row.job.arm));
     }
     return [...map.values()].map(row=>{

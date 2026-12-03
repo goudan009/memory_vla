@@ -17,6 +17,23 @@ EVAL_DIR = re.compile(r"eval\d{3,}")
 TASK_DIR = re.compile(r"task\d{3,}")
 
 
+def is_evaluation_directory(relative: str, *, allow_legacy: bool = False) -> bool:
+    """One layout contract for native controls and published artifact readers.
+
+    Existing append outputs remain readable without moving active evaluations.
+    Preflight and task-less historical layouts are only for read-only readers.
+    """
+    training = r"train[0-9]{3,}/(?:continuations/(?:append|correction)[0-9]{3,}/)?"
+    if allow_legacy:
+        training = r"train[0-9]{3,}/(?:(?:(?:continuations/(?:append|correction)[0-9]{3,})|preflight[0-9]{3})/)?"
+    task = r"eval/task[0-9]{3,}/"
+    if allow_legacy:
+        task = rf"(?:{task})?"
+    return bool(re.fullmatch(
+        rf"(?:{training}|train_official/|official/)step[0-9]{{6,}}/{task}eval[0-9]{{3,}}",
+        relative))
+
+
 def project_root_from_output(output) -> Path:
     """Resolve the repository root from a canonical B1K-2026 job output path."""
     path = Path(output).resolve()
