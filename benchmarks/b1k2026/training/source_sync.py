@@ -91,7 +91,7 @@ def publish(manager, manifest, root):
         return prepared["path"]
     stage=prepared["path"]
     try:
-        result=subprocess.run(["rsync","-rt","--timeout=30","--from0","--files-from=-",
+        result=subprocess.run(["rsync","-a","--timeout=30","--from0","--files-from=-",
             "-e","ssh -o BatchMode=yes -o ConnectTimeout=5","--",
             str(manager.root)+"/",manager.host+":"+stage+"/"],
             input=("\0".join(manifest["files"])+"\0").encode(),
