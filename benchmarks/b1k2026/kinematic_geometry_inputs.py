@@ -391,7 +391,7 @@ def select_observations(batch, indices):
 def attach_fresh_adapter(model, reference):
     """Called after the native generic checkpoint has loaded without mismatches."""
     import torch
-    from .kinematic_spatial_residual import KinematicSpatialResidual
+    from gr00t.model.gr00t_n1d7.kinematic_spatial_residual import KinematicSpatialResidual
     geometry = load_reference(reference)
     if model.action_head.kinematic_spatial is not None:
         raise ValueError("fresh adapter cannot replace an existing adapter")
@@ -439,3 +439,93 @@ def batch_evidence(batch, image_order, merge_size):
             raise ValueError("geometry evidence does not align with native image tokens")
         output.append(dict(views=counts,body_valid=bool(geom["body_valid"][i])))
     return output
+
+
+def verify_usd_mounts(provider):
+    """Run on the real simulation machine, not on a guessed USD substitute.
+
+    Gf uses row-vector matrices; convert to column-vector SE(3). Camera
+    local coordinates use -Z forward and +Y up, optical +Z forward/+Y down.
+    The USD file is already SHA-pinned by the provider. Composed link and
+    camera prims must refer to the same actual robot asset.
+    """
+    from pxr import Usd, UsdGeom
+    usd = _asset(provider.path.parent,provider.spec["usd"])
+    stage = Usd.Stage.Open(str(usd))
+    if stage is None:
+        raise ValueError("cannot open actual R1Pro USD asset")
+    cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+    meters = float(UsdGeom.GetStageMetersPerUnit(stage))
+    report = {}
+    for key,c in provider.spec["cameras"].items():
+        lp = stage.GetPrimAtPath(c["usd_link_prim"])
+        cp = stage.GetPrimAtPath(c["usd_camera_prim"])
+        if not lp.IsValid() or not cp.IsValid() or not cp.IsA(UsdGeom.Camera):
+            raise ValueError(f"actual USD camera/link prim not found: {key}")
+        if not cp.GetPath().HasPrefix(lp.GetPath()):
+            raise ValueError(f"USD camera is not mounted under declared link: {key}")
+        world_from_link = np.array(cache.GetLocalToWorldTransform(lp),dtype=np.float64).T
+        world_from_camera = np.array(cache.GetLocalToWorldTransform(cp),dtype=np.float64).T
+        relative = np.linalg.inv(world_from_link) @ world_from_camera
+        relative[:3,3] *= meters
+        optical = np.diag([1.,-1.,-1.,1.])
+        computed = rigid(relative@optical,f"{key} USD optical mount")
+        expected = rigid(c["link_from_optical"],f"{key} declared mount")
+        m,deg = compare_pose(computed,expected)
+        if m > 1e-4 or deg > .02:
+            raise ValueError(f"USD mount mismatch {key}: {m:.6g}m {deg:.6g}deg")
+        camera = UsdGeom.Camera(cp)
+        report[key] = dict(usd_link_prim=str(lp.GetPath()),usd_camera_prim=str(cp.GetPath()),
+            stage_meters_per_unit=meters,link_from_optical=computed.tolist(),
+            focal_length=camera.GetFocalLengthAttr().Get(),
+            horizontal_aperture=camera.GetHorizontalApertureAttr().Get(),
+            vertical_aperture=camera.GetVerticalApertureAttr().Get(),
+            horizontal_aperture_offset=camera.GetHorizontalApertureOffsetAttr().Get(),
+            vertical_aperture_offset=camera.GetVerticalApertureOffsetAttr().Get(),
+            translation_error_m=m,rotation_error_deg=deg)
+    return report
+
+
+def verify_recorded_conventions(provider, metadata_rows):
+    """Disambiguate pose direction/order/optical axes against actual FK.
+
+    Require multiple distinct real configurations. Candidate optical axes
+    are the declared optical basis and the two standard camera conventions.
+    Reject ambiguity instead of choosing the lowest error blindly.
+    """
+    if len(metadata_rows) < 3:
+        raise ValueError("need >=3 real state/pose rows for convention verification")
+    raw = np.stack([r["raw_state"] for r in metadata_rows])
+    if np.unique(raw,axis=0).shape[0] < 3:
+        raise ValueError("pose convention rows must have distinct states")
+    fk = [provider.fk(r["raw_state"])[0] for r in metadata_rows]
+    results = {}
+    for key,c in provider.spec["cameras"].items():
+        expected = [p[provider.link_indices[c["link"]]].astype(np.float64)
+                    @ np.asarray(c["link_from_optical"]) for p in fk]
+        declared = np.asarray(c["recorded_camera_from_optical"],dtype=np.float64)
+        axes = [np.eye(4),np.diag([1.,-1.,-1.,1.])]
+        if not any(np.allclose(declared,a) for a in axes):
+            axes.append(declared)
+        trials = []
+        for direction in ("base_from_camera","camera_from_base"):
+            for order in ("xyzw","wxyz"):
+                for i,a in enumerate(axes):
+                    errors = [compare_pose(pose7_to_base_optical(row["recorded_poses"][key],
+                                       direction,order,a), exp)
+                              for row,exp in zip(metadata_rows,expected)]
+                    m,deg = np.max(errors,axis=0)
+                    trials.append(dict(direction=direction,quaternion_order=order,
+                        camera_from_optical=a.tolist(),max_translation_m=float(m),
+                        max_rotation_deg=float(deg),passed=bool(m<=provider.spec["pose_tolerance_m"]
+                                                            and deg<=provider.spec["pose_tolerance_deg"])))
+        passing = [x for x in trials if x["passed"]]
+        if len(passing)!=1:
+            raise ValueError(f"recorded pose convention ambiguous/unverified for {key}: {trials}")
+        winner=passing[0]
+        if (winner["direction"] != c["recorded_direction"] or
+                winner["quaternion_order"] != c["quaternion_order"] or
+                not np.allclose(winner["camera_from_optical"],declared)):
+            raise ValueError(f"declared recorded convention differs from real evidence: {key}: {winner}")
+        results[key] = dict(verified=winner,candidates=trials)
+    return results
