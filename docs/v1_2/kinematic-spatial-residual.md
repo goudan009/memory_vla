@@ -101,3 +101,12 @@ recovery. Never resume 008 with changed architecture. Formal results
 require video review.
 No history/state supervision yet. Graph-only vs calibrated geometry vs
 old six-group ablations remain separate hypotheses, not proven gains.
+
+## Real geometry data-path follow-up
+
+The isolated data plumbing and reproduction entry are described in
+[real geometry acceptance](kinematic-geometry-acceptance.md). The graph/action
+residual and matched 20k plan above remain unchanged. Real calibration,
+real training/inference sample receipts, native BF16 action identity,
+gradients and reload must pass before formal launch. No active deployment
+or Train008 is to be synchronized/modified during this acceptance.
