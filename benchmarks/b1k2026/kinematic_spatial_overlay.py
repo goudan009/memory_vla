@@ -66,9 +66,9 @@ def render(source_root):
     src = replace(src, "        # Dropout state features (training only): zero out dropped states.\n",
         "        do_dropout = None\n"
         "        # Dropout state features (training only): zero out dropped states.\n")
-    src = replace(src, "        # Embed noised action trajectory.\n",
+    src = replace(src, "        # Embed noised action trajectory.\n        actions = action_input.action\n",
         "        spatial = self._prepare_kinematic_spatial(backbone_output, action_input, do_dropout)\n"
-        "        # Embed noised action trajectory.\n")
+        "        # Embed noised action trajectory.\n        actions = action_input.action\n")
     src = replace(src, "        pred_actions = pred[:, -actions.shape[1] :]\n",
         "        pred_actions = pred[:, -actions.shape[1] :]\n"
         "        if self.kinematic_spatial is not None:\n"
