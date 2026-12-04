@@ -329,7 +329,9 @@ def load_reference(reference):
         raise ValueError("verified geometry manifest must exist at its absolute path")
     if hashlib.sha256(p.read_bytes()).hexdigest() != reference["sha256"]:
         raise ValueError("geometry manifest hash mismatch")
-    return R1ProGeometry(p)
+    provider = R1ProGeometry(p)
+    verify_intrinsic_evidence(provider)
+    return provider
 
 
 def dataset_geometry_enabled():
