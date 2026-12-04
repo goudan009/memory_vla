@@ -82,10 +82,22 @@ Proposed first scientific experiment: original pretrained N1.7 (not random,
 not 00920k or 40k), exact 008 grab phase data/split and original recipe:
 effective batch64, seed42, state_dropout0.2, frozen vision/LLM, native
 projector/diffusion/VLLN tuning, actual horizon40/16 supervised, matched
-optimizer and schedule. 6000-step exploratory budget, save 2/4/6k, compare
-existing 008 4k/6k (2k unavailable) on the same ten certified held-out
-states. Full training recipe/version registration and launch only after
-native validation. Preserve 008 pause checkpoint; never resume it under
-changed architecture or optimizer. Formal results require video review.
+optimizer and schedule. 20000-step primary budget (user approved 2026-12-04); save complete states at
+4k, 6k, 12k, 20k. Use the matched existing Train008 4k/6k/12k checkpoints
+and its new 20k continuation on the same ten certified held-out states.
+4k/6k are early checks, not grounds to declare the final method ineffective;
+stop early only for demonstrable invalid behavior, safety or training failure.
+Compare effective examples, initialization, LR history and actual optimizer
+updates; matching the final step alone does not prove identical recipes.
+Recover the existing Train008 pause checkpoint using the original optimizer,
+RNG and data cursor and set its total target to 20k (not 24k and not 20k
+additional steps), retaining the original 12k checkpoint and all results.
+Do not start a duplicate worker if the existing continuation is still active;
+use the standard workbench pause/retarget/restart path and verify receipts.
+Full new-method registration and launch only after native validation. Use
+A100 GPU3 for Train008 and GPU2 for the new method if available; protect other
+users and active evaluations, prioritize 4090 simulation after verified
+recovery. Never resume 008 with changed architecture. Formal results
+require video review.
 No history/state supervision yet. Graph-only vs calibrated geometry vs
 old six-group ablations remain separate hypotheses, not proven gains.
