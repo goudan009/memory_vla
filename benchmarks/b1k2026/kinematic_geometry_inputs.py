@@ -529,3 +529,33 @@ def verify_recorded_conventions(provider, metadata_rows):
             raise ValueError(f"declared recorded convention differs from real evidence: {key}: {winner}")
         results[key] = dict(verified=winner,candidates=trials)
     return results
+
+
+def verify_intrinsic_evidence(provider):
+    """Compare the manifest with exported actual camera calibration.
+
+    The evidence file is captured from real sensor calibration (or documented
+    recording-resolution transform), never CAMERA_EXTRINSICS. Its hash is
+    bound to the geometry manifest and therefore to both model and processor.
+    """
+    record = provider.spec["evidence"]["camera_intrinsics"]
+    if not isinstance(record,dict):
+        raise ValueError("intrinsics need a hash-pinned actual calibration export")
+    path = _asset(provider.path.parent,record)
+    measured = json.loads(path.read_text())
+    if set(measured["cameras"]) != set(CAMERA_KEYS):
+        raise ValueError("actual calibration export must include all three views")
+    report = {}
+    for key,c in provider.spec["cameras"].items():
+        report[key] = {}
+        for hw,matrix in c["intrinsics_by_hw"].items():
+            entry = measured["cameras"][key][hw]
+            if not entry.get("source") or not entry.get("resolution_evidence"):
+                raise ValueError(f"missing intrinsic measurement provenance {key} {hw}")
+            actual = finite(entry["intrinsic"],(3,3),f"{key} measured intrinsic")
+            declared = finite(matrix,(3,3),f"{key} configured intrinsic")
+            if not np.allclose(actual,declared,rtol=1e-7,atol=1e-5):
+                raise ValueError(f"actual-resolution calibration mismatch: {key} {hw}")
+            report[key][hw] = dict(intrinsic=actual.tolist(),source=entry["source"],
+                                   resolution_evidence=entry["resolution_evidence"])
+    return report
