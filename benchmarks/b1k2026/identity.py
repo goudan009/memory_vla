@@ -5,32 +5,34 @@ import re
 from pathlib import Path
 
 
-RUN_ID = re.compile(r"^b1k2026__v0__v00__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
+RUN_ID = re.compile(r"^b1k2026__v0__(?P<version>v00|v01)__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
 CHECKPOINT_ID = re.compile(
-    r"^(?P<run>b1k2026__v0__v00__train\d{3,})__step(?P<step>\d{6,})$"
+    r"^(?P<run>b1k2026__v0__v(?:00|01)__train\d{3,})__step(?P<step>\d{6,})$"
 )
 
 
-def run_id(train_number: int) -> str:
+def run_id(train_number: int, version="v00") -> str:
     if type(train_number) is not int or train_number < 1:
         raise ValueError("train_number must be a positive integer")
-    return f"b1k2026__v0__v00__train{train_number:03d}"
+    if version not in ("v00", "v01"):
+        raise ValueError("unsupported B1K-2026 method version")
+    return f"b1k2026__v0__{version}__train{train_number:03d}"
 
 
 def parse_run_id(value: str) -> dict[str, str | int]:
     match = RUN_ID.fullmatch(value or "")
     if not match:
-        raise ValueError("B1K-2026 run ID must be b1k2026__v0__v00__trainNNN")
-    return {"benchmark": "b1k2026", "model_family": "v0", "model_version": "v00",
+        raise ValueError("B1K-2026 run ID must be b1k2026__v0__v00/v01__trainNNN")
+    return {"benchmark": "b1k2026", "model_family": "v0", "model_version": match["version"],
             "train_id": f"train{int(match['train']):03d}", "train_number": int(match["train"]),
             "preflight_id": (f"preflight{int(match['preflight']):03d}" if match['preflight'] else None),
-            "model_version_id": "V_0_0"}
+            "model_version_id": "V_0_1" if match["version"] == "v01" else "V_0_0"}
 
 
-def preflight_id(train_number: int, preflight_number: int) -> str:
+def preflight_id(train_number: int, preflight_number: int, version="v00") -> str:
     if type(preflight_number) is not int or preflight_number < 1:
         raise ValueError("preflight_number must be a positive integer")
-    return f"{run_id(train_number)}__preflight{preflight_number:03d}"
+    return f"{run_id(train_number, version)}__preflight{preflight_number:03d}"
 
 
 def checkpoint_id(value: str, optimizer_step: int) -> str:
@@ -84,7 +86,8 @@ def validate_training_slot(version_root, value, *, engineering, accept_preflight
             raise ValueError('use the next Workbench allocated training identity')
     else:
         evidence = parse_run_id(accept_preflight or '')
-        if (evidence['train_id'] != identity['train_id'] or not evidence['preflight_id']
+        if (evidence['model_version'] != identity['model_version']
+                or evidence['train_id'] != identity['train_id'] or not evidence['preflight_id']
                 or not ((parent / evidence['preflight_id']).is_dir()
                         or (root / 'preflight_evidence' / (accept_preflight + '.json')).is_file())):
             raise ValueError('formal training requires a preflight from the same training reservation')
