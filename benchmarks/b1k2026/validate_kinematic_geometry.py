@@ -40,6 +40,23 @@ def seed_all(seed):
         torch.cuda.manual_seed_all(seed)
 
 
+def seed_native_transform(transform, seed):
+    """Reset immediately before each sample; support native 1.x and 2.x RNGs."""
+    seed_all(seed)
+    setter = getattr(transform, "set_random_seed", None)
+    if callable(setter):
+        setter(seed)
+        return
+    import albumentations as A
+    # 1.4.18 ReplayCompose uses global Python/numpy RNGs, unlike v2.
+    # The subsequent assert_native_batch still verifies exact native encoding.
+    if A.__version__ != "1.4.18" or not isinstance(transform, A.ReplayCompose):
+        raise ValueError("unverified native augmentation RNG API: " + A.__version__)
+    state_setter = getattr(transform, "set_random_state", None)
+    if callable(state_setter):
+        state_setter(np.random.default_rng(seed), random.Random(seed))
+
+
 def receipt_identity(args):
     return dict(reference={"path":str(Path(args.manifest).resolve()),"sha256":args.manifest_sha256},
                 train_job_sha256=sha(args.train_job) if args.train_job else None,
@@ -129,14 +146,10 @@ def prepare(args, ref):
     df=loader.load_episode(i,needed_video_indices=[frame])
     processor.train()
     baseline.train()
-    seed_all(42)
-    # Albumentations v2 owns per-compose RNGs in addition to global RNG.
-    # Fix both actual native pipelines for this comparison only.
-    processor.train_image_transform.set_random_seed(42)
-    baseline.train_image_transform.set_random_seed(42)
+    seed_native_transform(processor.train_image_transform,42)
     sample=dataset.get_datapoint(df,frame)
-    seed_all(42)
     dataset.processor=baseline
+    seed_native_transform(baseline.train_image_transform,42)
     native_sample=dataset.get_datapoint(df,frame)
     dataset.processor=processor
     train_batch=processor.collator([sample])
