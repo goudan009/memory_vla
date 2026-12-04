@@ -119,9 +119,51 @@ def pause_requested(job, step):
     return step >= json.loads(path.read_text()).get('stop_after_step', 0)
 
 
+def prepare_geometry_source(source, overlay, reference, *, training):
+    """Use only a separately materialized, verified pinned native package.
+
+    Called before any GR00T module import. The canonical source and live
+    deployments are never modified. This helper is also used by the isolated
+    real-sample acceptance entry, which cannot start a training job.
+    """
+    from benchmarks.b1k2026.contracts import inspect_upstream
+    from benchmarks.b1k2026.kinematic_geometry_overlay import verify_materialized
+    from benchmarks.b1k2026.kinematic_geometry_inputs import load_reference
+    inspect_upstream(source)
+    root = verify_materialized(source, overlay)
+    provider = load_reference(reference)
+    for name,module in tuple(sys.modules.items()):
+        if name == 'gr00t' or name.startswith('gr00t.'):
+            file = getattr(module,'__file__',None)
+            if file and root not in Path(file).resolve().parents:
+                raise ValueError('native package imported before isolated geometry setup: '+name)
+    if str(root) in sys.path:
+        sys.path.remove(str(root))
+    sys.path.insert(0,str(root))
+    if training:
+        os.environ['R1PRO_GEOMETRY_DATASET'] = 'verified-v1'
+    else:
+        os.environ.pop('R1PRO_GEOMETRY_DATASET',None)
+    return root,provider
+
+
+def prepare_geometry_worker(plan):
+    """Explicit new-method request only; never change V0.0 or its resume."""
+    request = plan['request']
+    geometry = request.get('kinematic_geometry')
+    if geometry is None:
+        return Path(plan['upstream']),None
+    if plan.get('version') != 'V_0_1':
+        raise ValueError('geometry input may not be enabled on an existing method/run')
+    if not isinstance(geometry,dict) or set(geometry) != {'reference','overlay'}:
+        raise ValueError('geometry request needs verified reference and isolated overlay')
+    return prepare_geometry_source(plan['upstream'],geometry['overlay'],
+                                   geometry['reference'],training=True)
+
+
 def native_config(job, plan, manifest, resume_checkpoint=None):
     """Build the pinned upstream configuration without loading model/GPU state."""
-    upstream = Path(plan['upstream'])
+    upstream, geometry = prepare_geometry_worker(plan)
     request = plan['request']
     sys.path.insert(0, str(upstream))
     from gr00t.configs.base_config import get_default_config
@@ -142,6 +184,9 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
     config.model.reproject_vision = False
     config.model.backbone_trainable_params_fp32 = True
     config.model.use_relative_action = True
+    if geometry is not None:
+        config.model.kinematic_spatial_config = geometry.model_spec()
+        config.model.kinematic_geometry_spec = request['kinematic_geometry']['reference']
     for key in ('global_batch_size', 'gradient_accumulation_steps', 'dataloader_num_workers',
                 'learning_rate', 'weight_decay', 'warmup_ratio', 'max_steps', 'save_steps'):
         setattr(config.training, key, getattr(ft, key))
