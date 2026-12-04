@@ -38,6 +38,10 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    from .geometry_capture import MODE as GEOMETRY_CAPTURE
+    if request.get('mode') == GEOMETRY_CAPTURE:
+        from .geometry_capture import prepare as prepare_geometry_capture
+        return prepare_geometry_capture(manager, request, SOURCES)
     from workbench.jobs.benchmarks import local_gpus
     if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification', 'capture_job'}:
         raise ValueError('unsupported stage restoration preflight fields')
