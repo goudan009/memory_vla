@@ -18,6 +18,10 @@ class CameraView:
     intrinsic: np.ndarray
     base_from_optical: np.ndarray
     original_from_augmented: np.ndarray
+    # Optional intermediate real-image domains in augmented coordinates.
+    # Needed when rotation or padding after cropping creates invalid pixels
+    # whose inverse map still lies inside the original image rectangle.
+    valid_domains: tuple = ()
 
 
 def _matrix(value, shape, name):
@@ -72,6 +76,14 @@ def view_rays(view, grid, spatial_merge_size):
     uv = original[:, :2]
     valid = ((uv[:, 0] >= -.5) & (uv[:, 0] < w0 - .5)
              & (uv[:, 1] >= -.5) & (uv[:, 1] < h0 - .5))
+    for hw, inverse in view.valid_domains:
+        dh, dw = _hw(hw)
+        domain = _matrix(inverse, (3, 3), "intermediate pixel transform")
+        if not np.allclose(domain[2], [0, 0, 1], atol=1e-6):
+            raise ValueError("intermediate pixel transform must be affine")
+        uv_domain = aug @ domain.T
+        valid &= ((uv_domain[:, 0] >= -.5) & (uv_domain[:, 0] < dw - .5)
+                  & (uv_domain[:, 1] >= -.5) & (uv_domain[:, 1] < dh - .5))
     local = np.linalg.solve(k, original.T).T
     direction = local @ r.T
     direction /= np.linalg.norm(direction, axis=-1, keepdims=True)
