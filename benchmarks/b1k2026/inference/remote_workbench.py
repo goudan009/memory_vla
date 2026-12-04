@@ -21,6 +21,8 @@ def _canonicalize_migrated_paths(value):
 
 
 class RemoteNativeInferenceManager:
+    auto_source_sync = True
+
     def __init__(self, launch, training):
         self.launch, self.training = launch, training
         self.host = training.host
