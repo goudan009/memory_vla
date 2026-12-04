@@ -130,6 +130,10 @@ def prepare(args, ref):
     processor.train()
     baseline.train()
     seed_all(42)
+    # Albumentations v2 owns per-compose RNGs in addition to global RNG.
+    # Fix both actual native pipelines for this comparison only.
+    processor.train_image_transform.set_random_seed(42)
+    baseline.train_image_transform.set_random_seed(42)
     sample=dataset.get_datapoint(df,frame)
     seed_all(42)
     dataset.processor=baseline
@@ -144,7 +148,8 @@ def prepare(args, ref):
         image_traces={k:dict(original_hw=v.original_hw,augmented_hw=v.augmented_hw,
                             original_from_augmented=v.original_from_augmented.tolist())
                       for k,v in sample["kinematic_sample"]["views"].items()},
-        native_encoding_exact=True)
+        native_encoding_exact=True,
+        actual_patch_order=verify_actual_patch_order(processor,sample,train_batch,image_order,qwen))
     if not bool(train_batch["inputs"]["kinematic_geometry"]["body_valid"].all()):
         raise ValueError("chosen real training sample was natively dropped; choose another seed/real anchor for gradient acceptance")
 
@@ -184,10 +189,80 @@ def prepare(args, ref):
         image_traces={k:dict(original_hw=v.original_hw,augmented_hw=v.augmented_hw,
                             original_from_augmented=v.original_from_augmented.tolist())
                       for k,v in obs_samples[0]["kinematic_sample"]["views"].items()},
-        native_encoding_exact=True)
+        native_encoding_exact=True,
+        actual_patch_order=verify_actual_patch_order(processor,obs_samples[0],obs_batch,image_order,qwen))
     report=dict(training=training_report,inference=inference_report,pose_conventions=convention_report,
                 qwen=qwen,source_revision=original["source_revision"])
     return report,(config,original,processor,policy,processed,train_batch,obs_batch,native_obs_batch)
+
+
+def verify_actual_patch_order(processor, sample, batch, image_order, qwen):
+    """Numerically check actual Qwen merged-cell ordering on real RGB pixels.
+
+    Capture the real resize output of the installed image processor; then
+    process all actual merged-cell crops without a second resize. Compare
+    their concatenated pixel_values to the native complete image. This also
+    compares the actual per-image output to the native collated stream.
+    No synthetic images, guessed square grids, or assumed transpose order.
+    """
+    import torch
+    ip=processor.collator.processor.image_processor
+    images=sample["vlm_content"]["images"]
+    packed=batch["inputs"]
+    grids=packed["image_grid_thw"].cpu()
+    actual_pixels=packed["pixel_values"].cpu()
+    if len(images)!=len(image_order) or len(grids)!=len(images):
+        raise ValueError("actual per-image pixel/token order count mismatch")
+    merge,patch=qwen["merge_size"],qwen["patch_size"]
+    cell=merge*patch
+    report=[]
+    offset=0
+    for i,(key,img) in enumerate(zip(image_order,images)):
+        captured=[]
+        original_resize=ip.resize
+        had_instance="resize" in vars(ip)
+        previous=vars(ip).get("resize")
+        def capture(*args,**kwargs):
+            result=original_resize(*args,**kwargs)
+            if not isinstance(result,torch.Tensor):
+                raise ValueError("unverified installed Qwen resize output type")
+            captured.append(result.detach().cpu().clone())
+            return result
+        ip.resize=capture
+        try:
+            whole=ip(images=[img],return_tensors="pt")
+        finally:
+            if had_instance:
+                ip.resize=previous
+            else:
+                del ip.resize
+        t,h,w=map(int,grids[i].tolist())
+        if t!=1 or h%merge or w%merge or len(captured)!=1:
+            raise ValueError(f"unverified single-frame resize/grid for {key}")
+        resized=captured[0]
+        if resized.ndim==4 and resized.shape[0]==1:
+            resized=resized[0]
+        if resized.ndim!=3 or tuple(resized.shape)!=(3,h*patch,w*patch):
+            raise ValueError(f"actual Qwen resize shape does not match grid: {key} {tuple(resized.shape)}")
+        if whole["image_grid_thw"].cpu().tolist()!=[[t,h,w]]:
+            raise ValueError("single-image and collated actual grids differ")
+        n=t*h*w
+        full=whole["pixel_values"].cpu()
+        torch.testing.assert_close(full,actual_pixels[offset:offset+n],rtol=0,atol=0)
+        offset+=n
+        crops=[resized[:,y:y+cell,x:x+cell].contiguous()
+               for y in range(0,h*patch,cell) for x in range(0,w*patch,cell)]
+        actual_cells=ip(images=crops,do_resize=False,return_tensors="pt")
+        if actual_cells["image_grid_thw"].cpu().tolist()!=[[1,merge,merge]]*len(crops):
+            raise ValueError("Qwen cell probe did not preserve actual cell sizes")
+        cells=actual_cells["pixel_values"].cpu()
+        torch.testing.assert_close(cells,full,rtol=0,atol=0,
+                                   msg=f"native merged-cell row-major pixel order differs: {key}")
+        report.append(dict(view=key,actual_resized_hw=list(resized.shape[-2:]),
+                           grid=[t,h,w],checked_merged_cells=len(crops),max_abs_error=0.0))
+    if offset!=len(actual_pixels):
+        raise ValueError("unused native image patches")
+    return report
 
 
 def assert_native_batch(candidate, baseline):
