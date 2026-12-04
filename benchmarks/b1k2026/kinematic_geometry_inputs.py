@@ -243,7 +243,7 @@ class R1ProGeometry:
     def sample(self, metadata, traces, body_valid):
         """Build per-sample data before native VLM tokenization.
 
-        traces: exact view-name -> (raw_hw, augmented_hw, raw_from_augmented).
+        traces: exact view-name -> (raw_hw, augmented_hw, raw_from_augmented, domains).
         Training requires recorded robot2cam_pose for cross-check. Serving
         uses the identical FK + asset mounts, with raw observation q.
         """
@@ -255,7 +255,7 @@ class R1ProGeometry:
             raise ValueError("missing actual image traces")
         views, checks = {}, {}
         for key,c in self.spec["cameras"].items():
-            hw,aug_hw,inv = traces[key]
+            hw,aug_hw,inv,domains = traces[key]
             hw = tuple(hw)
             # Exact calibrated resolution only; no assumed scaling.
             cal = c["intrinsics_by_hw"].get(f"{hw[0]}x{hw[1]}")
@@ -273,7 +273,7 @@ class R1ProGeometry:
                     raise ValueError(f"recorded pose/FK mismatch {key}: {m:.6f}m {deg:.4f}deg")
             # Use the same FK camera pose on both paths after verifying the
             # recorded reference (never use future or privileged object data).
-            views[key] = CameraView(hw,aug_hw,k,expected,inv)
+            views[key] = CameraView(hw,aug_hw,k,expected,inv,domains)
         return dict(pose=pose,dynamic=dynamic,body_valid=bool(body_valid),
                     views=views,recorded_fk_errors=checks)
 
@@ -318,3 +318,124 @@ def pack_samples(samples, grids, input_ids, attention_mask, image_token_id, merg
                 for k in ("pose","dynamic","body_valid")}
     geometry.update({k:torch.from_numpy(v) for k,v in rays.items()})
     return geometry
+
+
+def load_reference(reference):
+    """A checkpoint/plan refers to an immutable reviewed manifest, not env defaults."""
+    if not isinstance(reference,dict) or set(reference) != {"path","sha256"}:
+        raise ValueError("geometry reference requires manifest path and SHA256")
+    p = Path(reference["path"])
+    if not p.is_absolute() or not p.is_file():
+        raise ValueError("verified geometry manifest must exist at its absolute path")
+    if hashlib.sha256(p.read_bytes()).hexdigest() != reference["sha256"]:
+        raise ValueError("geometry manifest hash mismatch")
+    return R1ProGeometry(p)
+
+
+def dataset_geometry_enabled():
+    import os
+    return os.environ.get("R1PRO_GEOMETRY_DATASET") == "verified-v1"
+
+
+def assert_raw_state_groups(states, metadata):
+    """Exact association with the same raw observation, not normalized state."""
+    slices = {"base_qvel":(0,3),"left_arm":(3,10),"left_gripper":(24,26),
+              "right_arm":(28,35),"right_gripper":(49,51),"torso":(53,57)}
+    raw = finite(metadata["raw_state"],(61,),"raw state").astype(np.float32)
+    for key,(a,b) in slices.items():
+        val = np.asarray(states[key])
+        if val.shape != (1,b-a) or not np.array_equal(val[0].astype(np.float32),raw[a:b]):
+            raise ValueError(f"raw observation/state group mismatch: {key}")
+
+
+def qwen_parameters(processor, reference):
+    """Pin installed image processor code and use actual native patch/merge settings."""
+    import inspect
+    import importlib.metadata
+    ip = processor.image_processor
+    spec = reference.spec["qwen"]
+    actual = dict(transformers_version=importlib.metadata.version("transformers"),
+        image_processor_class=type(ip).__name__,
+        image_processor_module=type(ip).__module__,
+        image_processor_sha256=hashlib.sha256(Path(inspect.getfile(type(ip))).read_bytes()).hexdigest(),
+        patch_size=int(ip.patch_size),merge_size=int(ip.merge_size),
+        image_token_id=int(processor.tokenizer.convert_tokens_to_ids(processor.image_token)))
+    for key,value in actual.items():
+        if spec.get(key) != value:
+            raise ValueError(f"unverified installed Qwen processor field {key}: {value!r}")
+    if spec.get("layout") != "single-frame-resize-only-merged-row-major":
+        raise ValueError("Qwen resize and merge ordering must be verified")
+    if any(getattr(ip,key,False) for key in ("do_center_crop","do_random_crop","do_pad")):
+        raise ValueError("untracked Qwen image crop/pad")
+    return actual
+
+
+def inference_metadata(raw, original_hw, wrapper_hw):
+    raw = finite(raw,(61,),"inference raw proprio").astype(np.float32)
+    if set(original_hw) != set(CAMERA_KEYS):
+        raise ValueError("missing native camera observation")
+    return dict(source="inference",raw_state=raw,
+                previous={k:(tuple(hw),wrapper_resize_inverse(hw,wrapper_hw))
+                          for k,hw in original_hw.items()})
+
+
+def select_observations(batch, indices):
+    """Select nested native modalities plus geometry metadata by batch index."""
+    if isinstance(batch,dict):
+        return {k:select_observations(v,indices) for k,v in batch.items()}
+    if isinstance(batch,list):
+        return [batch[int(i)] for i in indices]
+    return batch[indices]
+
+
+def attach_fresh_adapter(model, reference):
+    """Called after the native generic checkpoint has loaded without mismatches."""
+    import torch
+    from .kinematic_spatial_residual import KinematicSpatialResidual
+    geometry = load_reference(reference)
+    if model.action_head.kinematic_spatial is not None:
+        raise ValueError("fresh adapter cannot replace an existing adapter")
+    config = geometry.model_spec()
+    with torch.no_grad():
+        adapter = KinematicSpatialResidual(visual_dim=model.config.backbone_embedding_dim,
+                                            hidden_dim=model.config.hidden_size,**config)
+        # Keep parameters in the same precision/device as the native expert.
+        parameter = next(model.action_head.parameters())
+        adapter.to(device=parameter.device,dtype=parameter.dtype)
+        adapter.reset_fresh_adapter()
+    adapter.requires_grad_(True)
+    model.action_head.kinematic_spatial = adapter
+    model.config.kinematic_spatial_config = config
+    model.config.kinematic_geometry_spec = reference
+    if hasattr(model.action_head,"config"):
+        model.action_head.config.kinematic_spatial_config = config
+    return geometry
+
+
+def batch_evidence(batch, image_order, merge_size):
+    """Per-camera counts from actual collated input, not an estimated square grid."""
+    batch = batch["inputs"] if "inputs" in batch else batch
+    geom = batch["kinematic_geometry"]
+    grids = batch["image_grid_thw"].detach().cpu().numpy()
+    mask = batch["kinematic_image_mask"].detach().cpu().numpy()
+    valid = geom["ray_valid"].detach().cpu().numpy()
+    if len(grids) != len(mask)*len(image_order):
+        raise ValueError("real geometry evidence grid count mismatch")
+    output = []
+    for i,row in enumerate(mask):
+        positions = np.flatnonzero(row)
+        counts = []
+        start = 0
+        for j,key in enumerate(image_order):
+            t,h,w = map(int,grids[i*len(image_order)+j])
+            n = t*h*w//(merge_size*merge_size)
+            loc = positions[start:start+n]
+            start += n
+            count = int(valid[i,loc].sum())
+            if count == 0:
+                raise ValueError(f"no valid image rays for {key}")
+            counts.append(dict(view=key,image_grid_thw=[t,h,w],image_tokens=n,valid_rays=count))
+        if start != len(positions) or (valid[i]&~row).any():
+            raise ValueError("geometry evidence does not align with native image tokens")
+        output.append(dict(views=counts,body_valid=bool(geom["body_valid"][i])))
+    return output
