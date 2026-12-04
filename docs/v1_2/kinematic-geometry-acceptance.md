@@ -212,3 +212,60 @@ evidence. No 20k until cloud author and user have reviewed the real results
 and a legal new method identity is separately accepted. Do not change
 network architecture, action mapping, training budget, or current deployed
 workers to make an acceptance test pass.
+
+
+## Bounded native capture entry (follow-up)
+
+The real-input blocker from v082 is addressed by a new mode on the existing
+`b1k2026_stage_restore` preview/start lifecycle:
+```json
+{"kind":"b1k2026_stage_restore","mode":"native_geometry_capture","episode":8180,
+ "gpu":0,"max_actions":1,"capture_job":"<actual completed 8180 certification job>",
+ "notes":"V0.1 real geometry acceptance: pre-action observation and camera calibration"}
+```
+Select an actually idle authorized 4090 (not necessarily GPU0). Here
+`capture_job` specifically means an already completed **physical certification**
+job, not an unverified playback capture. Use the existing stage catalog
+pointer and verify the exact bundle. The request's budget 1 is an existing
+interface constraint; the mode executes **zero control actions**. No policy
+service is contacted. Keep existing resource/preview gates.
+
+New `geometry_capture.py` restores the certified grasp occurrence using
+the existing load_raw_scene/OfficialSceneStore path, verifies preconditions,
+refreshes the renderer and exports native four-array NPZ, actual live K and
+projection/view matrices, real joint index and controller mappings, and
+robot-only USD mounting evidence. A second independent process uses the
+pinned official replay_obs camera config (read from the actual source),
+measures the actual 720/480 recording-resolution calibration and exits
+at the first before-action callback. Combined calibration is emitted
+only if both children pass. This is calibration of the reconstructed
+official recording profile, not proof of historical encoded dataset optics:
+verify recorded dataset provenance and multi-state recorded poses/FK before
+using it. No old hard-coded K or assumed resize scaling is used.
+
+Outputs in the engineering job directory:
+- native_observation.npz + native_observation_receipt.json
+- native_camera_calibration.json (serving)
+- native_robot_evidence.json + robot-only.usda
+- recording_camera_calibration.json (official recording profile)
+- geometry_camera_calibration.json (combined, with explicit historical
+  calibration not-yet-verified flag)
+- restore.native_geometry_capture.json,
+  restore.native_geometry_recording_calibration.json, restore.json.
+
+New regression:
+```bash
+R1PRO_BEHAVIOR_SOURCE=/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8 \
+python3 -m pytest -q -p no:cacheprovider tests/test_b1k2026_geometry_capture.py
+```
+
+Cloud changes touch only routing in restore_workbench.py and restore_probe.py
+and add the capture module/test. These two routing files may have local
+held-out-exact extensions not present in GitHub main. Integrate the small
+geometry-specific additions into the existing local source without replacing
+other changes or modifying physical certification implementations. Check all
+source hashes/actual routes, use the registered Workbench lifecycle, and
+do not overwrite any live remote deployment, restart active jobs, or
+modify existing bundles. If control service reload is required, only use
+the existing safe management-only reload when it preserves all active jobs;
+otherwise report the exact blocker. Do not fabricate capture evidence.
