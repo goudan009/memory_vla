@@ -43,28 +43,80 @@ class V12RemoteTrainingManager(TrainingManager):
         return {}
 
     def manifest(self):
+        from .source_sync import file_manifest
         paths = list((self.root/'src/v1_2_groot_baseline').rglob('*.py'))
         paths += list((self.root/'benchmarks/b1k2026').rglob('*.py'))
         paths += [self.root/p for p in ['benchmarks/__init__.py','workbench/__init__.py',
             'workbench/jobs/__init__.py','train/run_identity.py','workbench/jobs/training_queue.py',
             'workbench/jobs/benchmarks.py','workbench/jobs/benchmark_worker.py']]
-        for task in (self.root/'Output').glob('test_*/experiment_*/task.md'):
-            paths.append(task)
-            paths.extend((task.parent/'workflow').glob('plan-v*.json'))
-        benchmark_task = self.root/'Output/B1k2026/v0/v00/task.md'
-        if benchmark_task.is_file():
-            paths.append(benchmark_task)
-            paths.extend((benchmark_task.parent/'workflow').glob('plan-v*.json'))
-        hashes = {str(p.relative_to(self.root)):hashlib.sha256(p.read_bytes()).hexdigest()
-                  for p in sorted(paths) if not any(part in SKIP for part in p.parts)}
-        return dict(digest=hashlib.sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest(),
-                    files=hashes, local_source=str(self.root))
+        return file_manifest(self.root,[p for p in paths if not any(part in SKIP for part in p.parts)])
+
+    def metadata_manifest(self):
+        from .source_sync import file_manifest
+        paths=[]
+        for task in [*(self.root/'Output').glob('test_*/experiment_*/task.md'),
+                     self.root/'Output/B1k2026/v0/v00/task.md']:
+            if task.is_file():
+                paths.append(task)
+                paths.extend((task.parent/'workflow').glob('plan-v*.json'))
+        return file_manifest(self.root,paths) if paths else None
+
+    def current_source(self):
+        state=self.sync_state()
+        digest=state.get('digest')
+        expected=str(Path(self.live).parent/'b1k2026_snapshots'/str(digest))
+        if state.get('source_snapshot')==expected and digest and len(digest)==64:
+            return expected
+        # Existing services and strict old resumes retain the old live source
+        # until the first successful publication. It is never overwritten.
+        return self.live
+
+    def current_metadata(self):
+        state=self.sync_state()
+        digest=state.get('metadata_digest')
+        expected=str(Path(self.live).parent/'b1k2026_metadata'/str(digest))
+        if state.get('metadata_snapshot')==expected and digest and len(digest)==64:
+            return expected
+        return self.live
+
+    def _sync(self, force=False, *, metadata=True, verify=False):
+        from .source_sync import publish
+        manifest=self.manifest()
+        previous=self.sync_state()
+        root=Path(self.live).parent
+        need_source=(force or verify or previous.get('digest')!=manifest['digest']
+                     or previous.get('state')!='synced' or self.current_source()==self.live)
+        meta=self.metadata_manifest() if metadata else None
+        need_meta=meta is not None and (force or verify or
+            previous.get('metadata_digest')!=meta['digest'] or self.current_metadata()==self.live)
+        if not (need_source or need_meta):
+            return previous
+        self._save(state='syncing',error=None)
+        try:
+            changes={}
+            if need_source:
+                source=publish(self,manifest,root/'b1k2026_snapshots')
+                changes.update(digest=manifest['digest'],source_snapshot=source,
+                               live_source=source,file_count=len(manifest['files']))
+            if need_meta:
+                source=publish(self,meta,root/'b1k2026_metadata')
+                changes.update(metadata_digest=meta['digest'],metadata_snapshot=source)
+            import datetime
+            self._save(**changes,state='synced',error=None,last_synced=datetime.datetime.now().isoformat())
+            return self.sync_state()
+        except Exception as error:
+            self._save(state='error',error=str(error))
+            raise
+
+    def ensure_source(self, *, metadata=False):
+        # Caller holds the existing sync/start lock.
+        return self._sync(metadata=metadata,verify=True)
 
     def _remote(self, action, payload=None, **ignored):
         settings = dict(self.device['b1k2026'], device_id='a100', label=self.label)
         settings['experiment_root'] = settings['project']
-        settings['identity_root'] = self.live
-        settings['control_root'] = self.live
+        settings['identity_root'] = self.current_metadata()
+        settings['control_root'] = self.current_source()
         settings['queue_root'] = self.device.get('paths',{}).get('training',
             '/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training')
         code = r"""
@@ -91,7 +143,7 @@ if (ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not No
         and (not marker.is_file() or PAYLOAD['expected_adapter_source_sha256'] !=
              json.loads(marker.read_text()).get('adapter_source_sha256'))):
     manifest=json.loads((live/'web_source_manifest.json').read_text())
-    candidate=live.parent/'b1k2026_snapshots'/manifest['digest']
+    candidate=Path(SNAPSHOT_ROOT)/manifest['digest']
     if not candidate.exists():
         candidate.parent.mkdir(parents=True,exist_ok=True)
         shutil.copytree(live,candidate)
@@ -101,7 +153,7 @@ if (ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not No
     root=candidate
 if ACTION in ('start','validation_start') or (ACTION=='resume' and PAYLOAD.get('mode')=='additional'):
     manifest=json.loads((live/'web_source_manifest.json').read_text())
-    root=live.parent/'b1k2026_snapshots'/manifest['digest']
+    root=Path(SNAPSHOT_ROOT)/manifest['digest']
     if not root.exists():
         root.parent.mkdir(parents=True,exist_ok=True)
         shutil.copytree(live,root)
@@ -121,7 +173,8 @@ except Exception as error:
     print(json.dumps({'error':str(error)}));sys.exit(1)
 """
         prefix = '\n'.join(k+'='+repr(v) for k,v in
-                           dict(LIVE=self.live,ACTION=action,PAYLOAD=payload or {},SETTINGS=settings,
+                           dict(LIVE=self.current_source(),SNAPSHOT_ROOT=str(Path(self.live).parent/'b1k2026_snapshots'),
+                                ACTION=action,PAYLOAD=payload or {},SETTINGS=settings,
                                 REMOTE_MANAGER_IMPORT=REMOTE_MANAGER_IMPORT).items())+'\n'
         return json.loads(self._ssh('python3 -',prefix+code,timeout=900 if action in ('prepare','start','resume') else 180))
 
@@ -144,20 +197,33 @@ except Exception as error:
     def snapshot(self):
         return self._remote('snapshot')
 
-    def prepare(self, request): return self._remote('prepare',request)
+    def prepare(self, request):
+        with self.lock:
+            self.ensure_source(metadata=True)
+            return self._remote('prepare',request)
     def start(self, request):
         with self.lock:
-            if self.manifest()['digest'] != self.sync_state().get('digest'):
-                raise ValueError('B1K-2026 code changed; synchronize and preview again')
+            self.ensure_source(metadata=True)
             return self._remote('start',request)
-    def resume(self, request): return self._remote('resume',request)
+    def resume(self, request):
+        with self.lock:
+            if request.get('mode')=='additional' or request.get('expected_adapter_source_sha256') is not None:
+                self.ensure_source(metadata=True)
+            return self._remote('resume',request)
     def detail(self, request): return self._remote('detail',request)
     def migration_preview(self, request): return self._remote('migration_preview',request)
     def migrate_continuation(self, request):
         with self.lock:
+            self.ensure_source(metadata=True)
             return self._remote('migrate_continuation',request)
-    def validation_preview(self, request): return self._remote('validation_preview',request)
-    def validation_start(self, request): return self._remote('validation_start',request)
+    def validation_preview(self, request):
+        with self.lock:
+            self.ensure_source(metadata=True)
+            return self._remote('validation_preview',request)
+    def validation_start(self, request):
+        with self.lock:
+            self.ensure_source(metadata=True)
+            return self._remote('validation_start',request)
     def validation_stop(self, request): return self._remote('validation_stop',request)
     def stop(self, request): return self._remote('stop',request)
     pause = stop
