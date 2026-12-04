@@ -146,10 +146,17 @@ class TransferService:
 
     def recipes(self):
         path = self.project / 'configs/workbench_transfers.json'
-        if not path.is_file():
-            return {}
+        items = json.loads(path.read_text()).get('recipes', []) if path.is_file() else []
+        # Locally registered experiment artifacts use the same transfer backend.
+        # This directory is not a browser-supplied path or arbitrary SSH route.
+        registrations = self.project / 'outputs/resource_transfer_recipes'
+        if registrations.is_dir():
+            for registration in sorted(registrations.glob('artifact-*.recipe.json')):
+                if registration.is_symlink():
+                    raise ValueError('artifact registration must be a real file')
+                items.extend(json.loads(registration.read_text()).get('recipes', []))
         result, targets = {}, set()
-        for item in json.loads(path.read_text()).get('recipes', []):
+        for item in items:
             key = item['id']
             if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,79}', key) or key in result:
                 raise ValueError('invalid or duplicate transfer recipe')
@@ -167,7 +174,7 @@ class TransferService:
                 if not re.fullmatch(r'[\w.-]+/[\w.-]+', item.get('repo_id','')) or not re.fullmatch(r'[a-f0-9]{40}', resource['revision']):
                     raise ValueError('HF cache requires an explicit repository and commit')
                 recipe.update(hub_cache=item['hub_cache'],repo_id=item['repo_id'])
-            if recipe['kind'] not in ('weights', 'dataset', 'source', 'environment'):
+            if recipe['kind'] not in ('weights', 'dataset', 'source', 'environment', 'artifact'):
                 raise ValueError('invalid resource kind')
             for keypath in ('source', 'target'):
                 p = Path(recipe[keypath])
@@ -196,6 +203,76 @@ class TransferService:
             recipe['job_id'] = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()[:20]
             result[item['id']] = recipe
         return result
+
+    def register_artifact(self, source, files, target_host='a100'):
+        """Local administrator registration of an explicit immutable file set.
+
+        No arbitrary remote destination or shell command. Only local experiment
+        outputs can be registered; the destination is derived from configured
+        B1K2026 project and the actual manifest identity. Existing preview,
+        SHA256 verification, worker, locks, staging, and publication are reused.
+        """
+        source=Path(source)
+        if not source.is_absolute():
+            source=self.project/source
+        if source.resolve()!=source or not source.is_dir() or source.is_symlink():
+            raise ValueError('artifact source must be an existing real directory')
+        allowed=[self.project/'outputs',self.project/'Output/B1k2026']
+        if not any(source.is_relative_to(root) for root in allowed):
+            raise ValueError('artifact source must belong to existing experiment outputs')
+        if target_host not in ('a100','a6000'):
+            raise ValueError('select a configured target device')
+        self.host(target_host)
+        device=self.devices[target_host]
+        project=Path(device.get('b1k2026',{}).get('project',''))
+        if not project.is_absolute() or '..' in project.parts:
+            raise ValueError('target B1K2026 project not configured')
+        if not isinstance(files,list) or not files or len(files)>128:
+            raise ValueError('explicit file list required (1–128 experiment artifacts)')
+        rows=[]
+        seen=set()
+        for name in sorted(files):
+            rel=Path(name)
+            if (rel.is_absolute() or '..' in rel.parts or not rel.parts or
+                    any(x.startswith('.') for x in rel.parts) or rel in seen):
+                raise ValueError('invalid or duplicate artifact filename')
+            seen.add(rel)
+            p=source/rel
+            if p.resolve()!=p or not p.is_file() or p.is_symlink():
+                raise ValueError('missing or linked artifact: '+str(p))
+            before=p.stat()
+            h=hashlib.sha256()
+            with p.open('rb') as stream:
+                for block in iter(lambda:stream.read(1024**2),b''):
+                    h.update(block)
+            after=p.stat()
+            if (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
+                raise ValueError('artifact changed while registering: '+str(p))
+            rows.append(dict(path=rel.as_posix(),bytes=after.st_size,sha256=h.hexdigest()))
+        manifest=dict(resources=[dict(name='artifact',files=rows)])
+        identity=hashlib.sha256(json.dumps(dict(source=str(source),target_host=target_host,
+                                                files=rows),sort_keys=True).encode()).hexdigest()
+        key='artifact-'+identity[:24]
+        root=self.project/'outputs/resource_transfer_recipes'
+        root.mkdir(parents=True,exist_ok=True)
+        manifest_path=root/(key+'.manifest.json')
+        recipe_path=root/(key+'.recipe.json')
+        target=project/'outputs'/key
+        recipe=dict(recipes=[dict(id=key,source_host='4090',source=str(source),
+            target_host=target_host,target=str(target),kind='artifact',
+            manifest=manifest_path.relative_to(self.project).as_posix(),resource='artifact')])
+        # Serialize registration with other registrations. Never rewrite a
+        # registered file set; changed bytes naturally produce another ID.
+        with (root/'.registration.lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            for p,value in ((manifest_path,manifest),(recipe_path,recipe)):
+                if p.exists():
+                    if p.is_symlink() or json.loads(p.read_text())!=value:
+                        raise ValueError('immutable artifact registration conflict')
+                else:
+                    atomic(p,value)
+        return dict(recipe_id=key,source=str(source),target=str(target),
+                    target_host=target_host,file_count=len(rows),total_bytes=sum(r['bytes'] for r in rows))
 
     def rpc(self, host, recipe, action):
         if host == '4090':
@@ -304,3 +381,17 @@ if __name__ == '__main__':
         root = Path(sys.argv[2])
         devices = json.loads((root / 'configs/workbench_devices.json').read_text())
         TransferService(root, devices).worker(sys.argv[3], int(sys.argv[4]))
+    elif len(sys.argv)>1 and sys.argv[1]=='--register-artifact':
+        import argparse
+        parser=argparse.ArgumentParser(description='Register local experiment artifact files for verified transfer')
+        parser.add_argument('--register-artifact',action='store_true')
+        parser.add_argument('--project',type=Path,default=Path(__file__).resolve().parents[2])
+        parser.add_argument('--source',required=True)
+        parser.add_argument('--file',action='append',required=True,dest='files')
+        parser.add_argument('--target-host',choices=['a100','a6000'],default='a100')
+        args=parser.parse_args()
+        devices=json.loads((args.project/'configs/workbench_devices.json').read_text())
+        print(json.dumps(TransferService(args.project,devices).register_artifact(
+            args.source,args.files,args.target_host),ensure_ascii=False,indent=2))
+    else:
+        raise SystemExit('use --register-artifact or existing Workbench transfer API')
