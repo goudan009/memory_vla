@@ -17,9 +17,11 @@ class TreeExchange(nn.Module):
         super().__init__()
         child = [i for i, p in enumerate(parents) if p >= 0]
         parent = [parents[i] for i in child]
-        self.register_buffer("child", torch.tensor(child, dtype=torch.long))
-        self.register_buffer("parent", torch.tensor(parent, dtype=torch.long))
-        degree = torch.ones(len(parents))
+        self._child, self._parent = tuple(child), tuple(parent)
+        self._node_count = len(parents)
+        self.register_buffer("child", torch.tensor(child, dtype=torch.long, device="cpu"))
+        self.register_buffer("parent", torch.tensor(parent, dtype=torch.long, device="cpu"))
+        degree = torch.ones(len(parents), device="cpu")
         for p, c in zip(parent, child):
             degree[p] += 1
             degree[c] += 1
@@ -30,6 +32,15 @@ class TreeExchange(nn.Module):
                                 nn.Linear(width, width))
         self.local = nn.Linear(width, width)
         self.norm = nn.LayerNorm(width)
+
+    def restore_static(self, device):
+        self.child = torch.tensor(self._child, dtype=torch.long, device=device)
+        self.parent = torch.tensor(self._parent, dtype=torch.long, device=device)
+        degree = [1] * self._node_count
+        for p, c in zip(self._parent, self._child):
+            degree[p] += 1
+            degree[c] += 1
+        self.degree = torch.tensor(degree, dtype=torch.float32, device=device)
 
     def forward(self, x, relative_pose):
         p, c = x[:, self.parent], x[:, self.child]
@@ -68,6 +79,7 @@ class KinematicSpatialResidual(nn.Module):
         if (n < 2 or parents[0] != -1 or
                 any(not 0 <= p < i for i, p in enumerate(parents) if i)):
             raise ValueError("need one root and topologically ordered tree")
+        node_attrs = torch.as_tensor(node_attrs, dtype=torch.float32, device="cpu")
         if node_attrs.ndim != 2 or node_attrs.shape[0] != n:
             raise ValueError("node attribute table does not match tree")
         if not action_to_node or any(i < -1 or i >= n for i in action_to_node):
@@ -76,9 +88,11 @@ class KinematicSpatialResidual(nn.Module):
             raise ValueError("invalid feature dimensions")
         self.n, self.a, self.width, self.heads = n, len(action_to_node), width, heads
         self.dynamic_dim = dynamic_dim
-        self.register_buffer("node_attrs", node_attrs.float().clone())
+        self._attrs = tuple(tuple(row) for row in node_attrs.tolist())
+        self._mapping = tuple(n if i == -1 else i for i in action_to_node)
+        self.register_buffer("node_attrs", node_attrs.clone())
         self.register_buffer("action_to_node", torch.tensor(
-            [n if i == -1 else i for i in action_to_node], dtype=torch.long))
+            self._mapping, dtype=torch.long, device="cpu"))
         self.node_in = nn.Linear(node_attrs.shape[1] + dynamic_dim + 12, width)
         self.language = nn.Linear(visual_dim, width, bias=False)
         self.global_in = nn.Linear(2 * width, width)
@@ -119,6 +133,13 @@ class KinematicSpatialResidual(nn.Module):
             if isinstance(m, (nn.Linear, nn.LayerNorm, nn.Embedding)):
                 m.reset_parameters()
         nn.init.zeros_(self.out.weight)
+        # HF can materialize missing checkpoint buffers with empty storage.
+        # Restore only deterministic schema buffers from the locked config.
+        device = self.out.weight.device
+        self.node_attrs = torch.tensor(self._attrs, dtype=torch.float32, device=device)
+        self.action_to_node = torch.tensor(self._mapping, dtype=torch.long, device=device)
+        for layer in (*self.body_tree, *self.fused_tree):
+            layer.restore_static(device)
 
     def prepare(self, *, visual, image_mask, attention_mask, pose,
                 dynamic, ray_origin, ray_direction, ray_valid, body_valid):
