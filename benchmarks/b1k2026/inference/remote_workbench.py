@@ -62,7 +62,7 @@ except Exception as error:
     print(json.dumps({'error': str(error)})); sys.exit(1)
 '''
         prefix = '\n'.join(k + '=' + repr(v) for k, v in dict(
-            SOURCE=self.training.live, SETTINGS=settings, HOST=self.bind_host,
+            SOURCE=self.training.current_source(), SETTINGS=settings, HOST=self.bind_host,
             ACTION=action, PAYLOAD=payload or {}).items()) + '\n'
         value = json.loads(self.training._ssh('python3 -', prefix + code, timeout=300))
         return value
@@ -118,18 +118,19 @@ except Exception as error:
             for row in jobs])
 
     def prepare(self, request):
-        return self._call('prepare', request)
+        with self.training.lock:
+            self.training.ensure_source()
+            return self._call('prepare', request)
 
     def start(self, request):
-        # Sync remains the shared Workbench code deployment, never a model copy.
-        if self.training.manifest()['digest'] != self.training.sync_state().get('digest'):
-            raise ValueError('请先通过工作台同步 N1.7 源码，再预览并启动推理')
-        return self._call('start', request)
+        with self.training.lock:
+            self.training.ensure_source()
+            return self._call('start', request)
 
     def start_for_evaluation(self, payload):
-        if self.training.manifest()['digest'] != self.training.sync_state().get('digest'):
-            raise ValueError('请先同步 N1.7 源码')
-        return self._call('start_for_evaluation', payload)
+        with self.training.lock:
+            self.training.ensure_source()
+            return self._call('start_for_evaluation', payload)
 
     def resolve(self, host, port):
         if host != self.bind_host:
@@ -149,7 +150,11 @@ except Exception as error:
                     checkpoint, value.get('training_identity') or {})
             except (OSError, ValueError, KeyError, TypeError):
                 value['training_scope'] = {'kind': 'unknown', 'label': '阶段待核实'}
-        value['external_verifier'] = dict(ssh_host=self.host, source=self.training.live,
+        # New services advertise the immutable source used by their worker.
+        # Legacy services remain bound to the original live tree, which the
+        # new publisher never overwrites.
+        source = value.get('adapter_source') or self.training.live
+        value['external_verifier'] = dict(ssh_host=self.host, source=source,
             project=self.training.device['b1k2026']['project'])
         return value
 
@@ -180,6 +185,8 @@ if len(matches) != 1 or process_ticks(EXTERNAL['pid']) != EXTERNAL['start_ticks'
 job = matches[0]
 if job['checkpoint_sha256'] != SHA:
     raise ValueError('remote checkpoint changed after preview')
+if job.get('adapter_source') and job['adapter_source'] != SOURCE:
+    raise ValueError('remote policy source snapshot changed after preview')
 if TRAINING is not None and inspect_inference_checkpoint(job['checkpoint']) != TRAINING:
     raise ValueError('remote training checkpoint identity changed')
 print('verified')
