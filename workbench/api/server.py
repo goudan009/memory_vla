@@ -2130,6 +2130,16 @@ def main() -> int:
     Handler.service_monitor = ServiceMonitor(args.policy_monitor_host,
         additional_hosts={key:device['host'] for key,device in devices.items() if key!='a100'})
     Handler.service_monitor.start()
+    def all_evaluation_consumers():
+        records=[]
+        for manager in [Handler.launch_manager, *Handler.evaluation_devices.values()]:
+            rows=manager.snapshot()
+            rows=rows.get('jobs') if isinstance(rows,dict) else rows
+            if not isinstance(rows,list):
+                raise ValueError('evaluation consumer state unavailable')
+            records.extend(rows)
+        return records
+    Handler.evaluation_pipeline.start_reaper(all_evaluation_consumers)
     if Handler.b1k2026_training is not None and 'a100' in Handler.native_inference_devices:
         from workbench.jobs.auto_evaluation import AutoEvaluation
         from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
@@ -2158,6 +2168,7 @@ def main() -> int:
         inference_record.parent.mkdir(parents=True,exist_ok=True)
         inference_record.write_text(json.dumps(dict(host=args.policy_monitor_host,jobs=Handler.inference_manager.jobs),ensure_ascii=False))
         server.server_close()
+        Handler.evaluation_pipeline.close()
         if Handler.auto_evaluation:
             Handler.auto_evaluation.close()
         Handler.service_monitor.close()
