@@ -157,7 +157,8 @@ class EvaluationPipeline:
                 policy_manager = self.inference_for(request["inference_device"], benchmark)
                 if evaluation["policy_host"] != policy_manager.bind_host:
                     raise ValueError("推理主机与评估配置不一致")
-                if benchmark == "b1k2026" and request["inference_device"] == "a100":
+                if (benchmark == "b1k2026" and request["inference_device"] == "a100"
+                        and not getattr(policy_manager,"auto_source_sync",False)):
                     self._update(key, message="同步已登记的 N1.7 源码")
                     phase = "source_sync"
                     self.sync_native()
@@ -286,6 +287,10 @@ class EvaluationPipeline:
                     if e["state"] in terminal:
                         continue
                     policies=e.get("policy_identities") or [e.get("policy_identity") or {}]
+                    if e.get("kind")=="b1k2026_websocket" and not any(p.get("host") and p.get("port") is not None for p in policies):
+                        # Incomplete restored native consumer metadata is not proof of idleness.
+                        in_use=True
+                        break
                     if any(p.get("host")==host and p.get("port")==port for p in policies):
                         in_use=True
                         break
