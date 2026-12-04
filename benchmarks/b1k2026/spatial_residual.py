@@ -47,7 +47,11 @@ class R1ProSpatialResidual(nn.Module):
         self.hidden = nn.Linear(hidden_dim, width)
         self.heads = nn.ModuleList(nn.Linear(width, ae - aa, bias=False)
                                    for _, _, _, aa, ae in GROUPS)
-        self.reset_parameters()
+        # HF may construct the new branch on meta before weight loading.
+        # Fresh-base callers must reset after materialization; reload callers
+        # must preserve the learned state dict.
+        if not any(p.is_meta for p in self.parameters()):
+            self.reset_parameters()
 
     @torch.no_grad()
     def reset_parameters(self):
