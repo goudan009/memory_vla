@@ -47,7 +47,6 @@ def render(source_root):
         "        if config.kinematic_spatial_config is not None:\n"
         "            from .kinematic_spatial_residual import KinematicSpatialResidual\n"
         "            spec = dict(config.kinematic_spatial_config)\n"
-        "            spec['node_attrs'] = torch.as_tensor(spec['node_attrs'], dtype=torch.float32)\n"
         "            self.kinematic_spatial = KinematicSpatialResidual(\n"
         "                visual_dim=config.backbone_embedding_dim, hidden_dim=config.hidden_size, **spec)\n")
     src = replace(src, "    def forward(self, backbone_output: BatchFeature, action_input: BatchFeature) -> BatchFeature:\n",
@@ -86,6 +85,13 @@ def render(source_root):
         "                    hidden=model_output[:, -self.action_horizon:], noisy_action=actions,\n"
         "                    base_velocity=pred_velocity, flow_time=actions.new_full((batch_size,), t_cont),\n"
         "                    prepared=spatial)\n")
+    src = replace(src, "        action_inputs = tree.map_structure(to_device_with_dtype, action_inputs)\n",
+        "        geometry = action_inputs.pop('kinematic_geometry', None)\n"
+        "        action_inputs = tree.map_structure(to_device_with_dtype, action_inputs)\n"
+        "        if geometry is not None:\n"
+        "            # Keep calibrated physical geometry in its original float precision.\n"
+        "            action_inputs['kinematic_geometry'] = tree.map_structure(\n"
+        "                lambda x: x.to(self.device), geometry)\n")
     module_path = str(Path(model_path).with_name("kinematic_spatial_residual.py"))
     result = {cfg_path: cfg, model_path: src,
               module_path: Path(__file__).with_name("kinematic_spatial_residual.py").read_text()}
