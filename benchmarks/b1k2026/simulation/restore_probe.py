@@ -19,7 +19,7 @@ from benchmarks.b1k2026.simulation.official_replay import MODES as OFFICIAL_MODE
 from benchmarks.b1k2026.simulation.official_stage_certify import MODES as OFFICIAL_CERT_MODES, CERTIFY, CALIBRATE
 
 from benchmarks.b1k2026.simulation.official_failure_trace import MODE as FAILURE_TRACE
-from benchmarks.b1k2026.simulation.geometry_capture import MODE as GEOMETRY_CAPTURE
+from benchmarks.b1k2026.simulation.geometry_capture import MODES as GEOMETRY_MODES, MODE as GEOMETRY_CAPTURE, RECORDING as GEOMETRY_RECORDING
 
 
 def write(path, result):
@@ -48,9 +48,9 @@ def worker(spec, output, native_mode):
         gm.HEADLESS = True
         gm.USE_GPU_DYNAMICS = False  # same pinned native evaluator setting
         gm.ENABLE_TRANSITION_RULES = True
-        if native_mode == GEOMETRY_CAPTURE:
-            from benchmarks.b1k2026.simulation.geometry_capture import run
-            result=run(spec,output,write)
+        if native_mode in GEOMETRY_MODES:
+            from benchmarks.b1k2026.simulation.geometry_capture import run,run_recording
+            result=(run if native_mode==GEOMETRY_CAPTURE else run_recording)(spec,output,write)
             report=json.loads(output.read_text())
             return result
         if native_mode == FAILURE_TRACE:
@@ -151,7 +151,7 @@ def worker(spec, output, native_mode):
     except Exception as exc:
         # Preserve partial official replay evidence rather than overwriting it
         # with the empty outer report on a mid-trajectory schema failure.
-        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,GEOMETRY_CAPTURE) and output.is_file():
+        if native_mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES) and output.is_file():
             report = json.loads(output.read_text())
         report.update(passed=False, exception_type=type(exc).__name__, error=str(exc), traceback=traceback.format_exc())
     finally:
@@ -168,7 +168,7 @@ def main():
     parser.add_argument('--spec', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--worker', action='store_true')
-    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, GEOMETRY_CAPTURE))
+    parser.add_argument('--native-mode', choices=('legacy_initial_state', 'native_scene_action_rebuild', 'native_stage_certification', *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE, *GEOMETRY_MODES))
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     from benchmarks.b1k2026.data.manifest import digest
@@ -233,20 +233,36 @@ def main():
                 code = native.wait()
             aggregate.setdefault('timeouts', []).append(mode)
         child = json.loads(target.read_text()) if target.is_file() else {}
-        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,GEOMETRY_CAPTURE):
+        if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE,*GEOMETRY_MODES):
             aggregate['attempts'].append(dict(mode=mode,outcome='probe_passed' if code==0 and child.get('passed') is True else 'failed',
                 child_report=target.name,error=child.get('error'),execution_verified=False))
         else:
             aggregate['attempts'].extend(child.get('attempts') or [dict(mode=mode,
                 outcome='failed', error=child.get('error', 'native worker produced no attempt record'))])
         aggregate.setdefault('native_returncodes', {})[mode] = code
-        if mode in (*OFFICIAL_MODES,CALIBRATE,FAILURE_TRACE,GEOMETRY_CAPTURE) and code==0 and child.get('passed') is True:
+        if mode in (*OFFICIAL_MODES,CALIBRATE,FAILURE_TRACE,*GEOMETRY_MODES) and code==0 and child.get('passed') is True:
             aggregate.update(passed=True,official_probe_mode=mode,execution_verified=False,
                 physical_equivalence_verified=False)
         if mode in ('native_stage_certification',CERTIFY) and code==0 and child.get('passed') is True:
             aggregate.update(passed=True,scene_protocol=child['scene_protocol'],
                 bundle_sha256=child['bundle_sha256'],certified_stage_ids=child['certified_stage_ids'])
         write(args.output, aggregate)
+    if spec['modes']==list(GEOMETRY_MODES):
+        # Both distinct native measurements must complete. No partial
+        # serving-only result is presented as complete geometry calibration.
+        aggregate['passed']=False
+        if not stopping and all(aggregate.get('native_returncodes',{}).get(m)==0 for m in GEOMETRY_MODES):
+            try:
+                children=[json.loads(args.output.with_name(args.output.stem+'.'+m+'.json').read_text())
+                          for m in GEOMETRY_MODES]
+                if not all(c.get('passed') is True and c.get('control_actions')==0 for c in children):
+                    raise ValueError('geometry capture child evidence incomplete')
+                from benchmarks.b1k2026.simulation.geometry_capture import combine_calibration
+                aggregate['combined_calibration']=combine_calibration(args.output.parent)
+                aggregate['passed']=True
+            except Exception as exc:
+                aggregate['error']=str(exc)
+        write(args.output,aggregate)
     return 130 if stopping else 0 if aggregate['passed'] else 1
 
 
