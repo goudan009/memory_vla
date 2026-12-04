@@ -169,6 +169,16 @@ PATCHES = {
   ]
 }
 
+# Resolve the exact local HF snapshot before Transformers' tokenizer loader
+# sees a hub repo ID. This prevents its optional model_info probe in offline
+# mode without changing the native tokenizer or image processor.
+PATCHES["gr00t/model/gr00t_n1d7/processing_gr00t_n1d7.py"].append((
+    "    return Qwen3VLProcessor.from_pretrained(model_name, **transformers_loading_kwargs)\n",
+    "    from benchmarks.b1k2026.offline_processor import local_processor_source\n"
+    "    source, loading = local_processor_source(model_name, transformers_loading_kwargs)\n"
+    "    return Qwen3VLProcessor.from_pretrained(source, **loading)\n",
+))
+
 CONFIG = "gr00t/configs/model/gr00t_n1d7.py"
 MODEL = "gr00t/model/gr00t_n1d7/gr00t_n1d7.py"
 
