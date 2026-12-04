@@ -26,6 +26,8 @@ class EvaluationPipeline:
         self.timeout, self.interval = timeout, interval
         self.lock = threading.RLock()
         self.records = {}
+        self.release_event = threading.Event()
+        self.release_thread = None
         if directory.exists():
             for path in directory.glob("*.json"):
                 try:
@@ -179,7 +181,8 @@ class EvaluationPipeline:
                 self._update(key, state="loading", message="加载模型，等待推理就绪",
                              service=dict(host=started.get("host", policy_manager.bind_host), port=started["port"],
                                           pid=started["pid"], start_ticks=started.get("start_ticks"),
-                                          checkpoint=started.get("checkpoint")))
+                                          checkpoint=started.get("checkpoint"),
+                                          owned=bool(started.get("evaluation_owned") and not started.get("reused"))))
                 phase = "inference_snapshot"
                 deadline = time.monotonic() + self.timeout
                 while time.monotonic() < deadline:
@@ -212,3 +215,101 @@ class EvaluationPipeline:
             self._update(key, state="failed", message=str(error)[:2000] or type(error).__name__,
                          error_phase=phase, error_type=type(error).__name__,
                          error_traceback=traceback.format_exc()[-12000:])
+
+
+    def start_reaper(self, evaluation_snapshots, interval=30):
+        """Use the existing control-plane lock and persistent pipeline records.
+
+        Only services actually created by a native pipeline are auto-owned.
+        Manual services, unknown identities, and interrupted submissions remain
+        available for explicit review. No GPU-utilization based process killing.
+        """
+        if self.release_thread is not None:
+            return
+        def loop():
+            while not self.release_event.wait(interval):
+                try:
+                    self.reap_native_services(evaluation_snapshots)
+                except Exception:
+                    # A failed observation never authorizes release.
+                    continue
+        self.release_thread=threading.Thread(target=loop,daemon=True,name="native-policy-release")
+        self.release_thread.start()
+
+    def close(self):
+        self.release_event.set()
+
+    @staticmethod
+    def _endpoints(job):
+        req=job.get("request",{}).get("evaluation",{})
+        return req.get("policy_endpoints") or [{"host":req.get("policy_host"),"port":req.get("policy_port")}]
+
+    def reap_native_services(self, evaluation_snapshots):
+        terminal={"complete","failed","cancelled","stopped"}
+        # Do not poll remote services unless an owned pipeline has reached
+        # a release candidate state. Serializing with all start/stop calls
+        # prevents stopping a service during a new consumer submission.
+        with self.resource_lock, self.lock:
+            candidates=[p for p in self.records.values() if p.get("benchmark")=="b1k2026"
+                        and p.get("service",{}).get("owned") is True
+                        and not p.get("service_released")
+                        and p.get("state") in ("submitted","failed")]
+            if not candidates:
+                return
+            evaluations=evaluation_snapshots()
+            if not isinstance(evaluations,list) or any(not isinstance(x,dict) or
+                    not isinstance(x.get("state"),str) for x in evaluations):
+                raise ValueError("evaluation consumer state unavailable")
+            by_id={e.get("id"):e for e in evaluations if e.get("id")}
+            def active_pipeline(p):
+                if p.get("state") in ACTIVE or p.get("state")=="interrupted":
+                    return True
+                if p.get("state")=="submitted":
+                    # Unknown evaluation receipt or paused consumer: preserve.
+                    return by_id.get(p.get("evaluation_id"),{}).get("state") not in terminal
+                if p.get("state")=="failed" and p.get("error_phase") in ("evaluation_start","evaluation_receipt"):
+                    return True
+                return False
+            for owner in candidates:
+                service=owner["service"]
+                if active_pipeline(owner) or not all(service.get(k) is not None
+                        for k in ("host","port","pid","start_ticks","checkpoint")):
+                    continue
+                host,port=service["host"],service["port"]
+                if any(active_pipeline(p) and any(e.get("host")==host and e.get("port")==port
+                        for e in self._endpoints(p)) for p in self.records.values()):
+                    continue
+                # All evaluation devices, including direct launches and shared
+                # endpoint lists. Paused consumers retain their service.
+                in_use=False
+                for e in evaluations:
+                    if e["state"] in terminal:
+                        continue
+                    policies=e.get("policy_identities") or [e.get("policy_identity") or {}]
+                    if any(p.get("host")==host and p.get("port")==port for p in policies):
+                        in_use=True
+                        break
+                if in_use:
+                    continue
+                manager=self.inference_for(owner["request"]["inference_device"],"b1k2026")
+                snapshot=manager.snapshot()
+                rows=snapshot.get("jobs") if isinstance(snapshot,dict) else snapshot
+                if not isinstance(rows,list) or any(not isinstance(row,dict) for row in rows):
+                    continue
+                identity={k:service[k] for k in ("pid","start_ticks","port","checkpoint")}
+                matches=[row for row in rows if all(row.get(k)==v for k,v in identity.items())]
+                if len(matches)!=1:
+                    continue
+                row=matches[0]
+                if row.get("state") in ("stopped","failed","exited","complete"):
+                    self._update(owner["id"],service_released=True,service_release_state=row["state"])
+                    continue
+                if row.get("state")=="stopping":
+                    continue
+                if row.get("evaluation_owned") is not True or row.get("state") not in ("ready","loading"):
+                    continue
+                try:
+                    manager.stop(identity)
+                    self._update(owner["id"],service_release_state="stopping",service_release_error=None)
+                except Exception as exc:
+                    self._update(owner["id"],service_release_error=str(exc)[:500])
