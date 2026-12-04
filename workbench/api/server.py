@@ -2131,14 +2131,9 @@ def main() -> int:
         additional_hosts={key:device['host'] for key,device in devices.items() if key!='a100'})
     Handler.service_monitor.start()
     def all_evaluation_consumers():
-        records=[]
-        for manager in [Handler.launch_manager, *Handler.evaluation_devices.values()]:
-            rows=manager.snapshot()
-            rows=rows.get('jobs') if isinstance(rows,dict) else rows
-            if not isinstance(rows,list):
-                raise ValueError('evaluation consumer state unavailable')
-            records.extend(rows)
-        return records
+        # Native B1K2026 evaluations are restricted to this local simulator
+        # manager. Do not block their cleanup on unrelated/offline legacy hosts.
+        return Handler.launch_manager.snapshot()
     Handler.evaluation_pipeline.start_reaper(all_evaluation_consumers)
     if Handler.b1k2026_training is not None and 'a100' in Handler.native_inference_devices:
         from workbench.jobs.auto_evaluation import AutoEvaluation
