@@ -157,7 +157,7 @@ def sensor_map(robot,roles):
     return result
 
 
-def capture_observation(env,robot,roles,render):
+def capture_observation(env,robot,roles,render,*,include_proprio=True):
     """Exactly the four raw observation arrays consumed by N1.7 wrapper."""
     import numpy as np
     from omnigibson.eval.utils.eval_utils import flatten_obs_dict
@@ -170,14 +170,16 @@ def capture_observation(env,robot,roles,render):
         render()
     observations,_=env.get_obs()
     flat=flatten_obs_dict(observations[0])
-    proprio_key=f"{robot.name}::proprio"
-    q=finite_array(flat[proprio_key],(61,),"raw proprio")
-    if q.dtype!=np.float32:
-        raise ValueError(f"unexpected native proprio dtype {q.dtype}")
-    direct,_=robot.get_proprioception()
-    if not np.array_equal(q,array(direct)):
-        raise ValueError("actual policy proprio differs from robot readback")
-    data={proprio_key:q.copy()}
+    data={}
+    if include_proprio:
+        proprio_key=f"{robot.name}::proprio"
+        q=finite_array(flat[proprio_key],(61,),"raw proprio")
+        if q.dtype!=np.float32:
+            raise ValueError(f"unexpected native proprio dtype {q.dtype}")
+        direct,_=robot.get_proprioception()
+        if not np.array_equal(q,array(direct)):
+            raise ValueError("actual policy proprio differs from robot readback")
+        data[proprio_key]=q.copy()
     calibration={}
     for key in VIEWS:
         obs_key=f"{robot.name}::{roles[key]}::rgb"
@@ -433,7 +435,7 @@ def run_recording(spec,output,write):
         roles={key:robot.name+":"+link for key,link in
             {"head":"zed_link:Camera:0","left_wrist":"left_realsense_link:Camera:0",
              "right_wrist":"right_realsense_link:Camera:0"}.items()}
-        data,calibration=capture_observation(env.env,robot,roles,og.sim.render)
+        data,calibration=capture_observation(env.env,robot,roles,og.sim.render,include_proprio=False)
         for key in VIEWS:
             expected=f"{RECORDING_HW[key][0]}x{RECORDING_HW[key][1]}"
             if set(calibration[key])!={expected}:
