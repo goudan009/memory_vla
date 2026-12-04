@@ -176,6 +176,10 @@ class B1K2026AutoAdapter:
 
     def release(self, pipeline):
         service = pipeline.get("service")
+        if service and "owned" in service:
+            # New pipeline receipts use the consumer-aware shared reaper.
+            # A reused manual service is never stopped by this adapter.
+            return
         if service and all(service.get(k) is not None for k in ("pid", "start_ticks", "port", "checkpoint")):
             self.inference.stop({k: service[k] for k in ("pid", "start_ticks", "port", "checkpoint")})
 
