@@ -182,7 +182,7 @@ def prepare(args, ref):
             samples.append(p([{"type":MessageType.EPISODE_STEP.value,"content":step}]))
         return policy,processed,samples,p.collator(samples)
     policy,processed,obs_samples,obs_batch=observation_batch(processor)
-    _,_,_,native_obs_batch=observation_batch(baseline)
+    baseline_policy,baseline_processed,_,native_obs_batch=observation_batch(baseline)
     assert_native_batch(obs_batch,native_obs_batch)
     inference_report=dict(provenance=obs_receipt,image_order=image_order,
         counts=batch_evidence(obs_batch,image_order,qwen["merge_size"]),
@@ -193,7 +193,7 @@ def prepare(args, ref):
         actual_patch_order=verify_actual_patch_order(processor,obs_samples[0],obs_batch,image_order,qwen))
     report=dict(training=training_report,inference=inference_report,pose_conventions=convention_report,
                 qwen=qwen,source_revision=original["source_revision"])
-    return report,(config,original,processor,policy,processed,train_batch,obs_batch,native_obs_batch)
+    return report,(config,original,processor,policy,processed,train_batch,obs_batch,native_obs_batch,baseline_policy,baseline_processed)
 
 
 def verify_actual_patch_order(processor, sample, batch, image_order, qwen):
@@ -279,55 +279,83 @@ def model_acceptance(args,ref,prepared):
     import torch
     from transformers import AutoModel,AutoProcessor
     from .contracts import checkpoint_digest
-    config,original,processor,policy,processed,train_batch,obs_batch,native_obs_batch=prepared
+    config,original,processor,policy,processed,train_batch,obs_batch,native_obs_batch,baseline_policy,baseline_processed=prepared
     base=Path(original["request"]["base_checkpoint"])
     if checkpoint_digest(base)!=original["request"]["base_sha256"]:
         raise ValueError("original N1.7 base weight identity mismatch")
     if torch.device(args.device).type!="cuda":
         raise ValueError("real full-model acceptance requires explicitly assigned free CUDA device")
-    seed_all(42)
-    model,info=AutoModel.from_pretrained(base,
-        tune_llm=config.model.tune_llm,tune_visual=config.model.tune_visual,
-        tune_projector=config.model.tune_projector,tune_diffusion_model=config.model.tune_diffusion_model,
-        tune_vlln=config.model.tune_vlln,state_dropout_prob=config.model.state_dropout_prob,
-        backbone_trainable_params_fp32=config.model.backbone_trainable_params_fp32,
-        load_bf16=config.model.load_bf16,
-        transformers_loading_kwargs={"trust_remote_code":True,"local_files_only":True},
-        output_loading_info=True,local_files_only=True)
-    missing=info.get("missing_keys",[])
-    if any("mask_token" not in k for k in missing) or info.get("unexpected_keys") or info.get("mismatched_keys"):
-        raise ValueError(f"original native weight load mismatch: {info}")
-    if any("mask_token" in k for k in missing) and model.action_head.mask_token is not None:
-        with torch.no_grad():
-            model.action_head.mask_token.data.copy_(.02*torch.randn_like(model.action_head.mask_token))
-    if model.action_head.kinematic_spatial is not None:
-        raise ValueError("base checkpoint unexpectedly contains candidate weights")
-    model.to(args.device).eval()
-    # Pretrained path before attaching candidate: identical native model,
-    # native input encoding and actual same captured observation.
+
+    def load_base():
+        seed_all(42)
+        model,info=AutoModel.from_pretrained(base,
+            tune_llm=config.model.tune_llm,tune_visual=config.model.tune_visual,
+            tune_projector=config.model.tune_projector,tune_diffusion_model=config.model.tune_diffusion_model,
+            tune_vlln=config.model.tune_vlln,state_dropout_prob=config.model.state_dropout_prob,
+            backbone_trainable_params_fp32=config.model.backbone_trainable_params_fp32,
+            load_bf16=config.model.load_bf16,
+            transformers_loading_kwargs={"trust_remote_code":True,"local_files_only":True},
+            output_loading_info=True,local_files_only=True)
+        missing=info.get("missing_keys",[])
+        if any("mask_token" not in k for k in missing) or info.get("unexpected_keys") or info.get("mismatched_keys"):
+            raise ValueError(f"original native weight load mismatch: {info}")
+        if any("mask_token" in k for k in missing) and model.action_head.mask_token is not None:
+            with torch.no_grad():
+                model.action_head.mask_token.data.copy_(.02*torch.randn_like(model.action_head.mask_token))
+        if model.action_head.kinematic_spatial is not None:
+            raise ValueError("base checkpoint unexpectedly contains candidate weights")
+        return model
+
     def actions(m,batch):
         m.eval()
         seed_all(1234)
         with torch.inference_mode():
             return m.get_action(**batch)["action_pred"].float().cpu()
+
+    def serving_actions(m,p,raw_processed):
+        # This is the real native Gr00tPolicy collation, BF16 conversion,
+        # full flow integration and physical action decoding path.
+        p.model=m
+        try:
+            m.eval()
+            seed_all(1234)
+            return p._get_action(raw_processed)[0]
+        finally:
+            del p.model
+
+    def attach(m):
+        native={k:(id(p),p.requires_grad) for k,p in m.named_parameters()}
+        attach_fresh_adapter(m,ref)
+        for k,p in m.named_parameters():
+            if k in native and (id(p),p.requires_grad)!=native[k]:
+                raise ValueError("native parameter identity/trainable flag changed")
+        if torch.count_nonzero(m.action_head.kinematic_spatial.out.weight).item()!=0:
+            raise ValueError("candidate output not zero at initialization")
+        return native
+
+    # Native serving precision. Re-load the original base for gradient
+    # testing afterwards; never cast the training weights to BF16 and back.
+    model=load_base().to(device=args.device,dtype=torch.bfloat16).eval()
     before=actions(model,native_obs_batch)
-    native_parameters={k:(id(p),p.requires_grad) for k,p in model.named_parameters()}
-    attach_fresh_adapter(model,ref)
-    adapter=model.action_head.kinematic_spatial
-    for k,p in model.named_parameters():
-        if k in native_parameters and (id(p),p.requires_grad)!=native_parameters[k]:
-            raise ValueError("native parameter identity/trainable flag changed")
-    if torch.count_nonzero(adapter.out.weight).item()!=0:
-        raise ValueError("candidate output not zero at initialization")
+    decoded_before=serving_actions(model,baseline_policy,baseline_processed)
+    attach(model)
     after=actions(model,obs_batch)
     torch.testing.assert_close(before,after,rtol=0,atol=0)
-    def decode(p,a):
-        return p.decode_action(a.numpy(),policy.embodiment_tag,processed["state"])
-    a,b=decode(processor,before),decode(processor,after)
-    for k in a:
-        np.testing.assert_array_equal(a[k],b[k])
-    # Same real sample, native flow target and native dropout. Two diagnostic
-    # backwards; only adapter parameters updated, never formal 20k training.
+    decoded_after=serving_actions(model,policy,processed)
+    if set(decoded_before)!=set(decoded_after):
+        raise ValueError("native decoded action groups changed")
+    for k in decoded_before:
+        np.testing.assert_array_equal(decoded_before[k],decoded_after[k])
+    del model
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    # Fresh original base in native training precision. Real native
+    # dropout and native FM labels/masks are retained.
+    model=load_base().to(args.device)
+    native_parameters=attach(model)
+    adapter=model.action_head.kinematic_spatial
+    initial_training_actions=actions(model,obs_batch)
     model.train()
     opt=torch.optim.AdamW(adapter.parameters(),lr=float(config.training.learning_rate))
     grad_report=[]
@@ -345,26 +373,35 @@ def model_acceptance(args,ref,prepared):
                 if not torch.isfinite(p.grad).all():
                     raise ValueError("nonfinite adapter gradient: "+name)
                 grad[name]=float(p.grad.float().norm())
-        native_nonzero=any(p.grad is not None and torch.isfinite(p.grad).all() and
-                           p.grad.detach().abs().max()>0 for k,p in model.named_parameters()
-                           if k in native_parameters and p.requires_grad)
+        native_nonzero=False
+        for k,p in model.named_parameters():
+            if k in native_parameters and p.requires_grad and p.grad is not None:
+                if not torch.isfinite(p.grad).all():
+                    raise ValueError("nonfinite native gradient: "+k)
+                native_nonzero |= bool(p.grad.detach().abs().max()>0)
         if not native_nonzero or not grad.get("out.weight",0):
             raise ValueError("no actual nonzero native/adapter gradient (check both native dropout masks)")
         if n==1 and not all(any(v>0 for k,v in grad.items() if k.startswith(prefix))
                             for prefix in ("geometry.","body_tree.","fused_tree.","k.","v.")):
             raise ValueError("real spatial branch did not receive second-step gradients")
-        grad_report.append(dict(loss=float(loss.detach()),adapter_grad_norms=grad,native_nonzero=bool(native_nonzero)))
+        grad_report.append(dict(loss=float(loss.detach()),adapter_grad_norms=grad,native_nonzero=native_nonzero))
         opt.step()
     model.zero_grad(set_to_none=True)
     updated=actions(model,obs_batch)
-    if torch.equal(updated,after):
+    if torch.equal(updated,initial_training_actions):
         raise ValueError("adapter update produced no changed final action")
     checkpoint=Path(args.output)/"isolated-reload-checkpoint"
     if checkpoint.exists():
         raise ValueError("refusing to overwrite isolated checkpoint")
     model.save_pretrained(checkpoint)
     processor.save_pretrained(checkpoint)
-    del opt,adapter,model,result,loss
+    saved_adapter={k:v.detach().cpu().clone() for k,v in adapter.state_dict().items()}
+    # Capture the actual serving output before unloading the saved model.
+    # Casting now does not change the saved native training-precision weights.
+    model.to(dtype=torch.bfloat16)
+    updated_serving=serving_actions(model,policy,processed)
+    # The loop variables may retain references to GPU parameters.
+    del opt,adapter,model,result,loss,p
     gc.collect()
     torch.cuda.empty_cache()
     reloaded,info=AutoModel.from_pretrained(checkpoint,output_loading_info=True,local_files_only=True,
@@ -379,7 +416,11 @@ def model_acceptance(args,ref,prepared):
             reloaded_processor.kinematic_geometry_spec!=ref or
             reloaded.config.kinematic_spatial_config!=reloaded_processor.geometry_provider.model_spec()):
         raise ValueError("reload changed verified geometry schema")
-    # Use the actual native observation processing and fresh collator again.
+    actual_adapter=reloaded.action_head.kinematic_spatial.state_dict()
+    if set(actual_adapter)!=set(saved_adapter):
+        raise ValueError("candidate reload state keys changed")
+    for k,v in saved_adapter.items():
+        torch.testing.assert_close(v,actual_adapter[k].cpu(),rtol=0,atol=0)
     policy.processor=reloaded_processor
     policy.collate_fn=reloaded_processor.collator
     from gr00t.data.types import MessageType
@@ -395,10 +436,16 @@ def model_acceptance(args,ref,prepared):
             torch.testing.assert_close(v,reload_batch["inputs"][k],rtol=0,atol=0)
     reload_actions=actions(reloaded,reload_batch)
     torch.testing.assert_close(updated,reload_actions,rtol=0,atol=0)
+    reloaded.to(dtype=torch.bfloat16)
+    reload_serving=serving_actions(reloaded,policy,processed)
+    for k in updated_serving:
+        np.testing.assert_array_equal(updated_serving[k],reload_serving[k])
     return dict(base_checkpoint=str(base),base_sha256=original["request"]["base_sha256"],
                 zero_residual_final_action_max_abs=float((before-after).abs().max()),
-                decoded_actions_exact=True,gradient_checks=grad_report,
+                decoded_actions_exact=True,serving_precision="bfloat16",
+                gradient_checks=grad_report,reload_adapter_exact=True,
                 reload_final_action_max_abs=float((updated-reload_actions).abs().max()),
+                reload_decoded_actions_exact=True,
                 checkpoint=str(checkpoint),formal_training_started=False)
 
 
