@@ -202,6 +202,33 @@ def robot_evidence(robot,sensors):
     root_p,root_q=robot.get_position_orientation()
     joint_names=list(robot.joints)
     positions=array(robot.get_joint_positions())
+    raw,_=robot.get_proprioception()
+    raw=array(raw)
+    if positions.shape!=(len(joint_names),):
+        raise ValueError("actual robot joint index layout changed")
+    # The pinned Robot._get_proprioception_dict builds these exact groups
+    # from the actual control indices. Verify their numeric values against
+    # the actual 61D observation, rather than guessing URDF joint ordering.
+    groups={"left_arm":(3,10,robot.arm_control_idx["left"]),
+            "left_gripper":(24,26,robot.gripper_control_idx["left"]),
+            "right_arm":(28,35,robot.arm_control_idx["right"]),
+            "right_gripper":(49,51,robot.gripper_control_idx["right"]),
+            "torso":(53,57,robot.trunk_control_idx)}
+    mapping={}
+    group_evidence={}
+    for key,(a,b,idx) in groups.items():
+        indices=array(idx).astype(int)
+        if indices.shape!=(b-a,) or not np.array_equal(raw[a:b],positions[indices]):
+            raise ValueError("actual physical joint/proprio mapping mismatch: "+key)
+        names=[joint_names[i] for i in indices]
+        mapping.update({n:a+j for j,n in enumerate(names)})
+        group_evidence[key]=dict(raw_slice=[a,b],joint_indices=indices.tolist(),
+                                 joint_names=names,raw_values=raw[a:b].tolist())
+    controller_evidence={}
+    for key,indices in robot.controller_action_idx.items():
+        joint_indices=array(robot.controller_joint_idx[key]).astype(int)
+        controller_evidence[key]=dict(action_indices=array(indices).tolist(),
+                joint_indices=joint_indices.tolist(),joint_names=[joint_names[i] for i in joint_indices])
     links={}
     for name,link in robot.links.items():
         p,q=link.get_position_orientation()
@@ -231,7 +258,9 @@ def robot_evidence(robot,sensors):
     return dict(robot_name=robot.name,robot_model=robot.model,stage_meters_per_unit=units,
         robot_world_position=array(root_p).tolist(),robot_world_quaternion=array(root_q).tolist(),
         joint_names=joint_names,joint_positions=positions.tolist(),links=links,mounts=mounts,
-        proprio_groups=list(robot._proprio_obs))
+        proprio_groups=list(robot._proprio_obs),raw_joint_state_indices=mapping,
+        proprio_joint_groups=group_evidence,controller_evidence=controller_evidence,
+        eef_link_names=dict(robot.eef_link_names))
 
 
 def export_robot_stage(robot,path):
@@ -447,6 +476,6 @@ def combine_calibration(root):
     path.write_text(json.dumps(dict(cameras=combined,recording_provenance=recording,
         serving_calibration_sha256=digest(root/"native_camera_calibration.json"),
         recording_calibration_sha256=digest(root/"recording_camera_calibration.json"),
-        historical_dataset_calibration_verified=False),indent=2)+"\\n")
+        historical_dataset_calibration_verified=False),indent=2)+"\n")
     return dict(path=path.name,sha256=digest(path),
         historical_dataset_calibration_verified=False)
