@@ -110,7 +110,12 @@ class NativeInferenceManager:
         if check_port:
             self._check_port(spec['port'])
         argv = policy_command(spec)
+        adapter_source = str(Path(__file__).resolve().parents[3])
+        # Bind the execution source in the service identity. The checkpoint
+        # and upstream source/environment fields remain unchanged.
+        spec['adapter_source'] = adapter_source
         return dict(command=shlex.join(argv), argv=argv, serve_spec=spec, host=self.bind_host,
+                    adapter_source=adapter_source,
                     port=spec['port'], checkpoint=str(checkpoint), gpu_index=spec['gpu_index'],
                     log=str(self.record.parent / f"native-policy-{spec['port']}.log"))
 
@@ -167,6 +172,7 @@ class NativeInferenceManager:
                     stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
             spec = prepared['serve_spec']
             job = dict(prepared, pid=proc.pid, start_ticks=process_ticks(proc.pid), state='loading',
+                       evaluation_owned=evaluation is not None,
                        version=spec['version'], benchmark='b1k2026', method=spec['method'],
                        task_name=spec['task_name'], language=spec['language'],
                        checkpoint_sha256=spec['checkpoint_sha256'],
@@ -217,7 +223,8 @@ class NativeInferenceManager:
             spec['training_scope'] = checkpoint_scope(
                 checkpoint, spec.get('training_identity') or {})
         return dict(spec, serve_spec=spec, state='ready',
-                    pid=job['pid'], start_ticks=job['start_ticks'], binding='observed_process')
+                    pid=job['pid'], start_ticks=job['start_ticks'], binding='observed_process',
+                    adapter_source=job.get('adapter_source'))
 
     def stop(self, request):
         if set(request) != {'pid', 'start_ticks', 'port', 'checkpoint'}:
