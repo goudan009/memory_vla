@@ -5,6 +5,7 @@ and OfficialSceneStore. Does not query any model or execute control actions.
 Only robot proprio, RGB, sensor calibration and robot/camera frames are
 exported; no simulator object-state data is added to policy inputs.
 """
+import ast
 import importlib.util
 import json
 from datetime import datetime, timezone
@@ -16,6 +17,8 @@ import subprocess
 from benchmarks.b1k2026.data.manifest import digest
 
 MODE = "native_geometry_capture"
+RECORDING = "native_geometry_recording_calibration"
+MODES = (MODE, RECORDING)
 GRAB_STAGE = "task040_1967bff4ce71"
 VIEWS = ("head", "left_wrist", "right_wrist")
 RECORDING_HW = {"head": (720,720), "left_wrist": (480,480), "right_wrist": (480,480)}
@@ -83,7 +86,7 @@ def prepare(manager, request, restore_sources):
     spec = dict(schema_version=1,protocol="task040-native-geometry-capture-v1",
         requests=frozen["requests"],registry_sha256=registry.sha256,
         behavior_revision=revision,behavior_root=str(native["behavior_root"]),
-        python=str(native["behavior_python"]),gpu=gpu,max_actions=1,modes=[MODE],
+        python=str(native["behavior_python"]),gpu=gpu,max_actions=1,modes=list(MODES),
         source_sha256={name:digest(manager.root/name) for name in sources},
         geometry_capture=dict(job_id=job,bundle_sha256=resolved["sha256"],
                               occurrence_id=row["occurrence_id"],state_ref=row["state_ref"]))
@@ -318,3 +321,132 @@ def run(spec,output,write):
         reason="Actual native serving observation/calibration captured; recording-resolution calibration requires separate verified source.")
     write(output,report)
     return 0
+
+
+def recording_sensor_config(script):
+    """Read the actual official recording configuration, not legacy K."""
+    tree=ast.parse(Path(script).read_text())
+    matches=[node.value for node in ast.walk(tree) if isinstance(node,ast.Assign)
+             and any(isinstance(t,ast.Name) and t.id=="robot_sensor_config" for t in node.targets)]
+    if len(matches)!=1:
+        raise ValueError("official recording camera configuration changed")
+    config=ast.literal_eval(matches[0])
+    default=config["VisionSensor"]["sensor_kwargs"]
+    head=config["zed_link:Camera:0"]["sensor_kwargs"]
+    if ((default["image_height"],default["image_width"])!=RECORDING_HW["left_wrist"]
+            or (head["image_height"],head["image_width"])!=RECORDING_HW["head"]):
+        raise ValueError("official recording resolution differs from actual dataset metadata")
+    return config
+
+
+def run_recording(spec,output,write):
+    """Separate native playback process, actual official recording optics.
+
+    The official playback wrapper supplies the recording camera setup. Stop
+    at its first before-action callback, before any recorded action is
+    executed. Do not declare that this measures historical dataset optics
+    until the caller cross-checks dataset provenance and camera poses.
+    """
+    import omnigibson as og
+    from omnigibson.macros import gm
+    from omnigibson.envs import HDF5PlaybackWrapper
+    from omnigibson.eval.utils.eval_utils import PROPRIOCEPTION_INDICES,flatten_obs_dict
+    from .official_raw import matching_group
+    from .official_replay import callback_boundary,EndProbe
+    project=Path(__file__).resolve().parents[3]
+    frozen=spec["geometry_capture"]
+    registry,resolved,row=resolve_bundle(project,frozen["job_id"])
+    if (resolved["sha256"]!=frozen["bundle_sha256"] or registry.sha256!=spec["registry_sha256"]
+            or row["state_ref"]!=frozen["state_ref"]):
+        raise ValueError("recording calibration source identity changed")
+    bundle=resolved["bundle"]
+    raw=bundle["raw_request"]
+    source=bundle["official_source"]
+    if digest(source["path"])!=source["sha256"] or not source["same_as_audited_raw"]:
+        raise ValueError("official recording raw source mismatch")
+    group=matching_group(source["path"],raw["raw_path"],raw["raw_group"])
+    script=Path(spec["behavior_root"])/"OmniGibson/scripts/learning/replay_obs.py"
+    config=recording_sensor_config(script)
+    module_spec=importlib.util.spec_from_file_location("geometry_official_replay_obs",script)
+    official=importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(official)
+    task=official._get_task_name_from_task_id(40)
+    scene=official._load_challenge_available_tasks()[task][0]["scene_model"]
+    full=official._find_full_scene_file(task,scene)
+    rooms=official._load_room_instances(task)
+    target=output.parent/"geometry-recording-playback.hdf5"
+    if target.exists():
+        raise ValueError("fresh isolated recording calibration output required")
+    gm.ENABLE_TRANSITION_RULES=False
+    gm.VISUAL_ONLY=True
+    report=dict(mode=RECORDING,passed=False,execution_verified=False,control_actions=0,
+        source_job=frozen["job_id"],bundle_sha256=resolved["sha256"],
+        recording_script_sha256=digest(script),sensor_config=config,
+        official_source_sha256=source["sha256"],matched_group=group)
+    write(output,report)
+    env=HDF5PlaybackWrapper.create_from_hdf5(input_path=source["path"],output_path=str(target),
+        full_scene_file=full,load_room_instances=rooms,robot_sensor_config=config,
+        robot_proprio_keys=list(PROPRIOCEPTION_INDICES["R1Pro"].keys()),
+        robot_obs_modalities=["proprio","rgb","depth_linear"],
+        n_render_iterations=1,flush_every_n_steps=0,flush_every_n_traj=1,
+        include_contacts=False,include_robot_control=False,include_task=True,overwrite=False)
+    env.load_observation_space()
+    count=0
+    def callback():
+        nonlocal count
+        frame,phase=callback_boundary(count,env.current_episode_step_count)
+        count+=1
+        if phase!="before_action":
+            return
+        if frame!=0:
+            raise ValueError("recording calibration missed first before-action boundary")
+        robot=env.robots[0][0]
+        roles={key:robot.name+":"+link for key,link in
+            {"head":"zed_link:Camera:0","left_wrist":"left_realsense_link:Camera:0",
+             "right_wrist":"right_realsense_link:Camera:0"}.items()}
+        data,calibration=capture_observation(env.env,robot,roles,og.sim.render)
+        for key in VIEWS:
+            expected=f"{RECORDING_HW[key][0]}x{RECORDING_HW[key][1]}"
+            if set(calibration[key])!={expected}:
+                raise ValueError("actual recording camera resolution changed: "+key)
+        path=output.parent/"recording_camera_calibration.json"
+        if path.exists():
+            raise ValueError("fresh recording calibration output required")
+        write(path,dict(cameras=calibration,profile="official_recording_reconstruction",
+                        recording_script_sha256=digest(script),sensor_config=config,
+                        official_source_sha256=source["sha256"]))
+        report.update(passed=True,recording_calibration_sha256=digest(path),
+                      recording_calibration=calibration,callback_frame=frame)
+        write(output,report)
+        raise EndProbe()
+    try:
+        env.playback_episode(episode_id=int(group.split("_")[1]),record_data=False,
+            post_state_update_callback=callback)
+    except EndProbe:
+        pass
+    return 0 if report["passed"] else 1
+
+
+def combine_calibration(root):
+    """Combine actual measurements only after both isolated processes passed."""
+    import numpy as np
+    root=Path(root)
+    serving=json.loads((root/"native_camera_calibration.json").read_text())
+    recording=json.loads((root/"recording_camera_calibration.json").read_text())
+    combined={}
+    for key in VIEWS:
+        entries=dict(serving["cameras"][key])
+        for hw,value in recording["cameras"][key].items():
+            if hw in entries and not np.allclose(entries[hw]["intrinsic"],value["intrinsic"],rtol=1e-6,atol=1e-4):
+                raise ValueError("same-resolution recording/serving intrinsics differ: "+key)
+            entries[hw]=value
+        combined[key]=entries
+    path=root/"geometry_camera_calibration.json"
+    if path.exists():
+        raise ValueError("fresh combined calibration output required")
+    path.write_text(json.dumps(dict(cameras=combined,recording_provenance=recording,
+        serving_calibration_sha256=digest(root/"native_camera_calibration.json"),
+        recording_calibration_sha256=digest(root/"recording_camera_calibration.json"),
+        historical_dataset_calibration_verified=False),indent=2)+"\\n")
+    return dict(path=path.name,sha256=digest(path),
+        historical_dataset_calibration_verified=False)
