@@ -15,6 +15,7 @@ VERSION = "V_1_2"
 # VERSION remains the historical identity imported by the retired 2025 candidates.
 # New native 2026 jobs use the user's concrete version within the V0 family.
 B1K2026_VERSION = "V_0_0"
+B1K2026_VERSIONS = ("V_0_0", "V_0_1")
 B1K2026_DISPLAY_VERSION = "V0_0"
 B1K2026_FAMILY = "V0"
 FORK_URL = "https://github.com/wensi-ai/Isaac-GR00T"
@@ -230,7 +231,7 @@ def _native_eval_spec(*, python, behavior_root, output, endpoint, instance, roll
         raise ValueError("must bind a verified ready official 2026 radio service")
     if endpoint.get('benchmark', 'b1k2026') != 'b1k2026':
         raise ValueError('native endpoint belongs exclusively to benchmark b1k2026')
-    if endpoint.get("version") not in (B1K2026_VERSION, VERSION) or not re.fullmatch(r"[0-9a-f]{64}",str(endpoint.get("checkpoint_sha256",""))):
+    if endpoint.get("version") not in (*B1K2026_VERSIONS, VERSION) or not re.fullmatch(r"[0-9a-f]{64}",str(endpoint.get("checkpoint_sha256",""))):
         raise ValueError("bind actual V1.2 official checkpoint hash before evaluation")
     if not isinstance(endpoint.get("host"),str) or not endpoint["host"].strip() or type(endpoint.get("port")) is not int or not 1<=endpoint["port"]<=65535:
         raise ValueError("invalid observed policy endpoint")
@@ -272,10 +273,12 @@ def inspect_inference_checkpoint(checkpoint):
     checkpoint = absolute(checkpoint)
     identity = read(checkpoint / 'b1k2026_training.json')
     run_id = identity.get('run_id', '')
-    valid_run_id = (re.fullmatch(r'b1k2026__v0__v00__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)
-                    or re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id))
+    version = identity.get('version')
+    prefix = {'V_0_0': 'v00', 'V_0_1': 'v01'}.get(version)
+    valid_run_id = (re.fullmatch(r'b1k2026__v0__' + str(prefix) + r'__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)
+                    or (version == B1K2026_VERSION and re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)))
     invalid_identity = [name for name, valid in (
-        ('version', identity.get('version') == B1K2026_VERSION),
+        ('version', version in B1K2026_VERSIONS),
         ('benchmark', identity.get('benchmark') == 'b1k2026'),
         ('complete', identity.get('complete') is True),
         ('parameter_update_verified', identity.get('parameter_update_verified') is True),
@@ -289,7 +292,16 @@ def inspect_inference_checkpoint(checkpoint):
         raise ValueError('self-trained task whitelist missing or unsupported')
     if not isinstance(identity.get('checkpoint_sha256'), str) or not re.fullmatch(r'[0-9a-f]{64}', identity['checkpoint_sha256']):
         raise ValueError('missing published checkpoint digest')
-    inspect_checkpoint(checkpoint, role='trained_2026')
+    native = inspect_checkpoint(checkpoint, role='trained_2026')
+    config = read(checkpoint/'config.json')
+    processor = read(Path(native['processor'])/'processor_config.json')['processor_kwargs']
+    ref = config.get('kinematic_geometry_spec')
+    spatial = config.get('kinematic_spatial_config')
+    if version == 'V_0_1':
+        if not isinstance(ref, dict) or set(ref) != {'path','sha256'} or not spatial or processor.get('kinematic_geometry_spec') != ref:
+            raise ValueError('V0.1 checkpoint missing matching model/processor geometry')
+    elif ref is not None or spatial is not None or processor.get('kinematic_geometry_spec') is not None:
+        raise ValueError('geometry checkpoint may not masquerade as V0.0')
     return identity
 
 
@@ -314,6 +326,37 @@ def inspect_training_checkpoint(checkpoint):
     return identity
 
 
+def geometry_runtime(checkpoint, identity, upstream):
+    """Bind the trained geometry, not a new calibration or a fresh adapter."""
+    checkpoint = absolute(checkpoint)
+    plan = read(checkpoint.parent.parent/'job.json')
+    for field in ('run_id','version','data_manifest_sha256','recipe_sha256','source_revision','adapter_source_sha256'):
+        if plan.get(field) != identity.get(field):
+            raise ValueError('V0.1 training plan identity mismatch: '+field)
+    geometry = plan['request']['kinematic_geometry']
+    if set(geometry) != {'reference','overlay'}:
+        raise ValueError('V0.1 runtime requires exact published geometry reference and overlay')
+    reference = geometry['reference']
+    if reference != read(checkpoint/'config.json').get('kinematic_geometry_spec'):
+        raise ValueError('V0.1 checkpoint/plan reference mismatch')
+    path = absolute(reference['path'])
+    if file_sha256(path) != reference['sha256']:
+        raise ValueError('V0.1 geometry manifest changed')
+    overlay = absolute(geometry['overlay'])
+    from benchmarks.b1k2026.kinematic_geometry_overlay import verify_materialized
+    verify_materialized(upstream, overlay)
+    # Compare all geometry implementation hashes recorded in the training identity.
+    adapter = Path(__file__).resolve().parents[2]
+    sources = {}
+    for name, sha in identity['adapter_source_sha256'].items():
+        if name.startswith('benchmarks/b1k2026/kinematic_') or name.endswith('/offline_processor.py'):
+            if file_sha256(adapter/name) != sha:
+                raise ValueError('trained geometry implementation differs: '+name)
+            sources[name] = sha
+    return dict(reference=reference, overlay=str(overlay), upstream=str(absolute(upstream)),
+                overlay_sha256=file_sha256(overlay/'kinematic_geometry_overlay.json'), source_sha256=sources)
+
+
 def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
                        task_index, verified_sha256):
     from benchmarks.b1k2026.data.audit import TASKS
@@ -326,6 +369,10 @@ def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
         host=host,port=port,gpu_index=gpu_index,verified_sha256=verified_sha256,
         role='trained_2026',method='self_trained',task=TASKS[task_index])
     spec['training_identity'] = identity
+    spec['version'] = identity['version']
+    spec['display_version'] = 'V0.1' if identity['version'] == 'V_0_1' else B1K2026_DISPLAY_VERSION
+    if identity['version'] == 'V_0_1':
+        spec['kinematic_runtime'] = geometry_runtime(checkpoint, identity, upstream)
     return spec
 
 
@@ -334,7 +381,8 @@ def trained_eval_spec(*, python, behavior_root, output, endpoint, instance, roll
     identity = endpoint.get('training_identity', {})
     if (endpoint.get('method') != 'self_trained' or not identity.get('complete')
             or endpoint.get('task_name') not in [TASKS[i] for i in identity.get('tasks', []) if i in TASKS]
-            or endpoint.get('checkpoint_sha256') != identity.get('checkpoint_sha256')):
+            or endpoint.get('checkpoint_sha256') != identity.get('checkpoint_sha256')
+            or endpoint.get('version') != identity.get('version')):
         raise ValueError('must bind the exact self-trained task/checkpoint identity')
     return _native_eval_spec(python=python,behavior_root=behavior_root,output=output,
                              endpoint=endpoint,instance=instance,rollouts=rollouts,seed=seed)
