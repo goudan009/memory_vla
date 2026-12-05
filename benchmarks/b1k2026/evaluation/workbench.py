@@ -116,11 +116,13 @@ class B1K2026EvaluationMixin:
     def checkpoint_evaluations(self, checkpoint, host, run):
         """Find canonical descendants, including completed outputs after a reload."""
         result = []
-        root = self.root / 'Output/B1k2026/v0/v00'
-        markers = list(root.glob('train*/step*/eval/task*/eval*/job.json'))
-        markers.extend(root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
-        markers.extend(root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))
-        markers.extend(root.glob('official/step*/eval/task*/eval*/job.json'))
+        roots = [self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01')]
+        markers = []
+        for root in roots:
+            markers.extend(root.glob('train*/step*/eval/task*/eval*/job.json'))
+            markers.extend(root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
+            markers.extend(root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))
+            markers.extend(root.glob('official/step*/eval/task*/eval*/job.json'))
         for marker in sorted(markers):
             folder = marker.parent.relative_to(self.root).as_posix()
             output, plan = self.native_run(folder)
@@ -145,7 +147,10 @@ class B1K2026EvaluationMixin:
             job = next((j for j in self.jobs if 'b1k2026/' + j['id'] == reference), None)
             reference = job['plan']['output'] if job else ''
         path = self.root / reference
-        root = self.root / 'Output/B1k2026/v0/v00'
+        root = next((self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01')
+                     if path.is_relative_to(self.root / 'Output/B1k2026/v0' / v)), None)
+        if root is None:
+            raise ValueError('只能操作 B1K-2026 的单次评估目录')
         try:
             relative = path.relative_to(root).as_posix()
         except ValueError:
@@ -156,7 +161,7 @@ class B1K2026EvaluationMixin:
             raise ValueError('评估目录不存在或含有软链接')
         plan = json.loads((path / 'job.json').read_text())
         if (plan.get('kind') != 'b1k2026_websocket' or Path(plan.get('output', '')).resolve() != path
-                or plan.get('version') != 'V_0_0'):
+                or plan.get('version') != {'v00':'V_0_0','v01':'V_0_1'}[root.name]):
             raise ValueError('原生评估身份不匹配')
         return path, plan
 
@@ -246,7 +251,7 @@ class B1K2026EvaluationMixin:
         saved = old.get('request')
         if not saved:
             identity = old['policy_identity']
-            saved = dict(version='V_0_0', benchmark='b1k2026', protocol='b1k2026_websocket',
+            saved = dict(version=old['version'], benchmark='b1k2026', protocol='b1k2026_websocket',
                 task=old['task_id'], instance=old.get('instance', 0), seed=old.get('seed', 0),
                 gpu_index=old.get('gpu_index', int(old.get('gpus', [0])[0])), notes=old['notes'],
                 model_role=old.get('model_role', 'official' if old.get('official') else 'self_trained'),
@@ -405,8 +410,10 @@ class B1K2026EvaluationMixin:
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
-        if canonical_version(request.get('version')) != v12_contracts.B1K2026_VERSION:
-            raise ValueError('B1K-2026 当前具体版本为 V0_0（V_0_0），V0 是 baseline 系列')
+        version = canonical_version(request.get('version'))
+        if version not in v12_contracts.B1K2026_VERSIONS:
+            raise ValueError('B1K-2026 requires exact V0.0 or V0.1')
+        version_root = self.root / 'Output/B1k2026/v0' / {'V_0_0':'v00','V_0_1':'v01'}[version]
         if request.get('benchmark', 'b1k2026') != 'b1k2026':
             raise ValueError('V0_0 belongs exclusively to benchmark b1k2026')
         if request.get('protocol') != v12_contracts.B1K2026:
@@ -425,6 +432,8 @@ class B1K2026EvaluationMixin:
         if task not in B1K2026_TASK_IDS:
             raise ValueError('unsupported B1K-2026 task')
         task_id = B1K2026_TASK_IDS[task]
+        if role == 'official' and version != 'V_0_0':
+            raise ValueError('official reference belongs to V0.0')
         if role == 'official' and task != 'turning_on_radio':
             raise ValueError('官方 radio 权重只允许 turning_on_radio')
         if role == 'official' and any(k in request for k in ('checkpoint', 'checkpoint_sha256')):
@@ -437,7 +446,7 @@ class B1K2026EvaluationMixin:
             if task not in TASKS.values() or not request.get('checkpoint') or not request.get('checkpoint_sha256'):
                 raise ValueError('explicit supported task and exact self-trained checkpoint/hash required')
             checkpoint = Path(request['checkpoint']).resolve(strict=not remote)
-            if not checkpoint.is_relative_to(self.root / 'Output/B1k2026/v0/v00'):
+            if not checkpoint.is_relative_to(version_root):
                 raise ValueError('new B1K-2026 evaluations require a canonical Output/B1k2026 checkpoint; legacy output is read-only')
             if remote:
                 training = observed.get('training_identity')
@@ -448,6 +457,8 @@ class B1K2026EvaluationMixin:
                 training = v12_contracts.inspect_inference_checkpoint(checkpoint)
                 if training['checkpoint_sha256'] != request['checkpoint_sha256']:
                     raise ValueError('published checkpoint identity mismatch')
+            if training.get('version') != version:
+                raise ValueError('requested version and checkpoint version differ')
             task_index = next(i for i, name in TASKS.items() if name == task)
             if task_index not in training['tasks']:
                 raise ValueError('requested task was not in this training manifest')
@@ -503,20 +514,19 @@ class B1K2026EvaluationMixin:
                 raise ValueError('Task0 任务语言元数据不匹配')
             language.update(text_prompt=radio[0]['task'], task_index=0,
                             metadata=str(metadata), metadata_sha256=hashlib.sha256(raw).hexdigest())
-        version_root = self.root / 'Output/B1k2026/v0/v00'
         if continuation:
             output = continuation['output']
         elif training:
             output = next_task_eval_directory(checkpoint, task_id)
         else:
             output = next_task_eval_directory(version_root, task_id, official=True)
-        endpoint = dict(host=host, port=port, state='ready', version=v12_contracts.B1K2026_VERSION,
+        endpoint = dict(host=host, port=port, state='ready', version=version,
                         benchmark='b1k2026',
                         method='official', task_name='turning_on_radio', protocol=v12_contracts.B1K2026,
                         checkpoint_sha256=config['checkpoint_sha256'])
         if remote:
             spec = dict(observed['serve_spec'])
-            if (spec.get('task_name') != task or spec.get('method') != role
+            if (spec.get('version') != version or spec.get('task_name') != task or spec.get('method') != role
                     or spec.get('checkpoint_sha256') != request.get('checkpoint_sha256', config['checkpoint_sha256'])):
                 raise ValueError('所选远端服务与请求的任务、权重或来源不一致')
             endpoint.update(method=spec['method'], task_name=spec['task_name'],
@@ -567,8 +577,8 @@ class B1K2026EvaluationMixin:
         note = request.get('notes') or (None if training else 'B1K-2026 / V0_0 / N1.7：official radio, RTC off')
         if not isinstance(note, str) or not 1 <= len(note) <= 200:
             raise ValueError('B1K-2026 notes 必须是 1–200 字符')
-        plan = dict(kind='b1k2026_websocket', version=v12_contracts.B1K2026_VERSION,
-                    benchmark='b1k2026', display_version=v12_contracts.B1K2026_DISPLAY_VERSION,
+        plan = dict(kind='b1k2026_websocket', version=version,
+                    benchmark='b1k2026', display_version=spec['display_version'],
                     method_family=v12_contracts.B1K2026_FAMILY,
                     protocol=v12_contracts.B1K2026, task_id=task, group=role,
                     instance=instance, rollouts=rollouts, output=str(output),
