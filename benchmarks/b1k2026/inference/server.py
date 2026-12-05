@@ -58,7 +58,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--official-script', required=True)
     parser.add_argument('--text-prompt')
+    parser.add_argument('--kinematic-runtime')
     args, upstream_args = parser.parse_known_args()
+    if args.kinematic_runtime:
+        import json
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.contracts import file_sha256
+        from benchmarks.b1k2026.training.worker import prepare_geometry_source
+        runtime = json.loads(args.kinematic_runtime)
+        root = Path(__file__).resolve().parents[3]
+        for name, sha in runtime['source_sha256'].items():
+            if file_sha256(root/name) != sha:
+                raise ValueError('trained geometry source changed: '+name)
+        if file_sha256(Path(runtime['overlay'])/'kinematic_geometry_overlay.json') != runtime['overlay_sha256']:
+            raise ValueError('trained geometry overlay changed')
+        prepare_geometry_source(runtime['upstream'], runtime['overlay'], runtime['reference'], training=False)
     from gr00t.eval import eval_b1k_wrapper
     from gr00t.policy import websocket_b1k_server
 
