@@ -45,8 +45,9 @@ class NativeInferenceManager:
             entries.append(dict(path=str(config['checkpoint']), label='官方 Radio 权重',
                         model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256']))
         checkpoint_indexes = list((self.root / 'training/b1k2026').glob('*/checkpoint_index.json'))
-        artifact_root = self.root / 'Output/B1k2026/v0/v00'
-        if artifact_root.is_dir():
+        for artifact_root in (self.root / 'Output/B1k2026/v0/v00', self.root / 'Output/B1k2026/v0/v01'):
+            if not artifact_root.is_dir():
+                continue
             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))
             checkpoint_indexes.extend(artifact_root.glob('train*/step*/checkpoint/b1k2026_training.json'))
             # Additive phases publish checkpoints below the parent run's
@@ -67,12 +68,12 @@ class NativeInferenceManager:
                 entries.append(dict(path=item['checkpoint'], model_role='self_trained',
                     checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],
                     language_mode=item['language_mode'],
-                    run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
+                    version=item.get('version', 'V_0_0'), run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
                     label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item['optimizer_step']}"))
         return dict(benchmark='b1k2026', host=self.bind_host, gpus=self._gpus(),
             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
             session_isolation='connection-v1', max_envs_per_service=4,
-            checkpoints=[dict(c, version='V_0_0', method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
+            checkpoints=[dict(c, version=c.get('version','V_0_0'), method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
 
     @staticmethod
     def _gpus():
@@ -103,6 +104,7 @@ class NativeInferenceManager:
             identity = inspect_inference_checkpoint(checkpoint)
             payload.update(checkpoint=str(checkpoint), checkpoint_sha256=identity['checkpoint_sha256'], engineering_only=True)
             payload['language_mode'] = identity['language_mode']
+            payload['version'] = identity['version']
         spec = self.launch._v12_prepare(payload, policy_only=True)
         gpus = self._gpus()
         if not any(g['index'] == spec['gpu_index'] for g in gpus):
