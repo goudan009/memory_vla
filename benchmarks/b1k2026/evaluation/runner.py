@@ -59,13 +59,19 @@ def policy_command(serve):
     argv = list(serve['argv'])
     language = serve.get('language', {})
     isolated = serve.get('session_isolation') == 'connection-v1'
+    runtime = serve.get('kinematic_runtime')
+    if (serve.get('version') == 'V_0_1') != bool(runtime):
+        raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')
+    if runtime and not isolated:
+        raise ValueError('geometry requires connection-local temporal state')
     if isolated or language.get('mode') in ('task_description', 'native_tasks'):
         script = str(Path(serve['cwd']) / 'scripts/b1k/serve_b1k.py')
         if argv[1:3] != ['-u', script]:
             raise ValueError('unexpected native policy server script')
         entry = (Path(__file__).parents[1] / 'inference/server.py') if isolated else Path(__file__).with_name('server.py')
         prompt = ['--text-prompt', language['text_prompt']] if language.get('mode') in ('task_description', 'native_tasks') else []
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *argv[3:]]
+        geometry = ['--kinematic-runtime', json.dumps(runtime, sort_keys=True)] if runtime else []
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *argv[3:]]
     return argv
 
 
