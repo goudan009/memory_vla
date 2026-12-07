@@ -94,3 +94,35 @@ def test_symlink_and_ambiguous_trace_rejected(tmp_path):
     with pytest.raises(ValueError,match="ambiguous"): read(tmp_path,dict(row,video_ref=None))
     trace.unlink();trace.symlink_to(other)
     with pytest.raises(ValueError,match="symlink"): read(tmp_path,row)
+
+
+def test_full_task_native_conditions_and_env_binding(tmp_path):
+    directory=tmp_path/"env02"
+    (directory/"json").mkdir(parents=True)
+    (directory/"progress").mkdir()
+    def conditions(a,b):
+        return [dict(id=0,label="door closed",satisfied=a,ever_satisfied=True),
+                dict(id=1,label="switch on",satisfied=b,ever_satisfied=b)]
+    native=dict(instance_id=301,rollout_id=0,steps=12,success=False,
+                workbench=dict(task_conditions=conditions(False,False),
+                               progress_timeline="progress/301_0.jsonl"))
+    (directory/"json"/"301_0.json").write_text(json.dumps(native))
+    path=directory/"progress"/"301_0.jsonl"
+    path.write_text("\n".join(json.dumps(dict(action_steps=t,task_conditions=conditions(a,False)))
+                             for t,a in [(2,True),(7,False),(12,False)]))
+    row=dict(key="native:env02/json/301_0.json",instance_id=301,rollout_id=0,steps=12,success=False)
+    d=read(tmp_path,row)
+    assert d["scope"]=="full_task" and d["summary"]["control_steps"]==12
+    assert [e["tick"] for e in d["condition_events"]]==[2,7]
+    assert d["task_conditions"][0]["ever_satisfied"] and not d["task_conditions"][0]["satisfied"]
+    assert d["curves"]=={} and d["video_sync"] is None
+    # A sibling environment must never be chosen using the source instance.
+    path.unlink()
+    (tmp_path/"progress").mkdir()
+    (tmp_path/"progress"/"301_0.jsonl").write_text(json.dumps(dict(action_steps=12,task_conditions=conditions(False,False))))
+    assert read(tmp_path,row)["condition_events"]==[]
+    with pytest.raises(ValueError,match="identity"):read(tmp_path,dict(row,instance_id=302))
+    # Reused or overwritten logs are not certified as a coherent time axis.
+    path.write_text("\n".join(json.dumps(dict(action_steps=t,task_conditions=conditions(a,False)))
+                             for t,a in [(7,True),(2,False),(12,False)]))
+    assert read(tmp_path,row)["condition_events"]==[]
