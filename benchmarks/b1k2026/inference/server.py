@@ -71,8 +71,14 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     from benchmarks.b1k2026.evaluation.spatial_runtime import install_observer
                     install_observer(wrapper, *diagnostic)
                 if residual:
-                    from benchmarks.b1k2026.evaluation.spatial_ablation import install
-                    install(wrapper, *residual)
+                    if residual[2] == 'bound':
+                        if diagnostic or behavior:
+                            raise ValueError('bound diagnostic mode is isolated from other diagnostics')
+                        from benchmarks.b1k2026.evaluation.bound_spatial_capture import install
+                        install(wrapper, residual[0], residual[1])
+                    else:
+                        from benchmarks.b1k2026.evaluation.spatial_ablation import install
+                        install(wrapper, *residual)
                 if behavior is not None:
                     import json
                     from pathlib import Path
@@ -118,7 +124,7 @@ def main():
     parser.add_argument('--kinematic-runtime')
     parser.add_argument('--spatial-diagnostics')
     parser.add_argument('--diagnostic-checkpoint-sha')
-    parser.add_argument('--residual-diagnostic', choices=('paired', 'lambda0', 'lambda1'))
+    parser.add_argument('--residual-diagnostic', choices=('paired', 'lambda0', 'lambda1', 'bound'))
     parser.add_argument('--residual-diagnostic-output')
     parser.add_argument('--behavior-seed', type=int)
     parser.add_argument('--behavior-seed-output')
