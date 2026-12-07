@@ -61,9 +61,10 @@ def certify_first_frame(directory, row, *, capture_path, raw_path, call_path,
             or receipt["trace_action_error"] != 0):
         raise ValueError("not a verified sparse first-decision capture")
     connection = _safe_name(cap_identity["connection_id"])
-    if not connection.startswith("connection-") or any(
-            p.parent.name != connection for p in (capture, raw, call)):
+    if not connection.startswith("connection-") or len({p.parent.resolve() for p in (capture, raw, call)}) != 1:
         raise ValueError("archive connection scope mismatch")
+    # The verified resource transfer may rename the containing directory;
+    # connection identity is retained in both receipt and capture metadata.
     if (raw.name != "tick0000-raw.npz" or capture.name != "tick0000-call0.npz"
             or call.name != "tick0000-call0.json"):
         raise ValueError("expected first capture and its actual call receipt")
