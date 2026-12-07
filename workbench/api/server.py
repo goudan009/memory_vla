@@ -1396,6 +1396,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path).path
+        if route in ('/api/episode-diagnostics', '/api/episode-diagnostics/image'):
+            try:
+                from workbench.artifacts import episode_diagnostics
+                query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+                scope=query.get('run','')
+                key=query.get('episode_key','')
+                if not scope.startswith('b1k2026/') or not key.startswith('native:'):
+                    raise ValueError('诊断读取需要真实 B1K2026 回合身份')
+                directory,rows=episode_artifacts.resolve(scope,self.launch_manager.root,
+                    self.launch_manager,self.benchmark_manager)
+                matches=[row for row in rows if row.get('key')==key]
+                if len(matches)!=1:
+                    raise ValueError('找不到唯一的已结束回合')
+                row=matches[0]
+                if route.endswith('/image'):
+                    body=episode_diagnostics.image(directory,row,query.get('frame',''))
+                    self.send_response(200)
+                    self.send_header('Content-Type','image/png')
+                    self.send_header('X-Content-Type-Options','nosniff')
+                    self.send_header('Cache-Control','private, no-cache')
+                    self.send_header('Content-Length',str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self._json(episode_diagnostics.read(directory,row))
+            except (ValueError,OSError,TypeError,KeyError,AttributeError) as error:
+                self._json({'error':str(error)},400)
+            return
         if route == '/api/training/auto-evaluation':
             self._json(self.auto_evaluation.snapshot() if self.auto_evaluation else {'available': False, 'plans': []})
             return
