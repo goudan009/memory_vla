@@ -1,0 +1,317 @@
+{
+  "source_commit": "dd463620ffbe069b697e295440b404fabd772f81",
+  "checks": {
+    "initial": {
+      "width": 1440,
+      "episode": 1,
+      "target": {
+        "run": "b1k2026/2dddb45f6bd5",
+        "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+      },
+      "tabs": [
+        "L1 行为",
+        "L2 视觉",
+        "L3 网络",
+        "L4 因果"
+      ],
+      "strip": 1,
+      "buttons": 10,
+      "tableClosed": true,
+      "duplicateIDs": []
+    },
+    "columns": {
+      "columns": "481.167px",
+      "left": [
+        {
+          "id": "",
+          "top": 536.3499755859375,
+          "bottom": 857.13330078125,
+          "width": 481.16668701171875
+        },
+        {
+          "id": "preview-panel",
+          "top": 0,
+          "bottom": 0,
+          "width": 0
+        },
+        {
+          "id": "episode-shared-timeline",
+          "top": 865.13330078125,
+          "bottom": 926.13330078125,
+          "width": 481.16668701171875
+        },
+        {
+          "id": "episode-video-events",
+          "top": 934.13330078125,
+          "bottom": 1036.9166412353516,
+          "width": 481.16668701171875
+        },
+        {
+          "id": "episode-note-panel",
+          "top": 1048.9166259765625,
+          "bottom": 1093.9166259765625,
+          "width": 481.16668701171875
+        }
+      ],
+      "right": {
+        "x": 822.1666870117188,
+        "y": 536.3499755859375,
+        "width": 564.8333129882812,
+        "height": 149.79998779296875,
+        "top": 536.3499755859375,
+        "right": 1387,
+        "bottom": 686.1499633789062,
+        "left": 822.1666870117188
+      },
+      "overflow": false
+    },
+    "l1_action": {
+      "view": "action",
+      "paths": 1,
+      "caption": "空间定位动作质量物理交互闭环纠错执行动作关节位置关节速度底盘升降左臂左夹爪右臂右夹爪通道 1通道 2通道 3通道 4通道 5通道 6通道 7右臂 · 执行通道 1（原生控制单位）-4.73-2.230.2640477954 步记录为执行后控制步对应的控制指令；已过 TE，不是原始 Chunk 或实测关节角。高级统计 · 执行动作差分 RMS原始预测、解码 Chunk、TE 前后及越限证据尚未统一发布。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+    },
+    "l1_position": {
+      "view": "position",
+      "paths": 1,
+      "caption": "空间定位动作质量物理交互闭环纠错执行动作关节位置关节速度记录索引 0记录索引 1记录索引 2记录索引 3记录索引 4记录索引 5记录索引 6记录索引 7记录索引 8记录索引 9记录索引 10记录索引 11记录索引 12记录索引 13记录索引 14记录索引 15记录索引 16记录索引 17记录索引 18记录索引 19记录索引 20记录索引 21记录索引 22记录索引 23记录索引 24记录索引 25记录索引 26记录索引 27实测关节位置 · 索引 0（原生单位）01.372.730477954 步未绑定可靠的关节名称、类型和物理上下限；不将索引猜成机器人关节编号。高级统计 · 执行动作差分 RMS原始预测、解码 Chunk、TE 前后及越限证据尚未统一发布。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "selectOptions": 28
+    },
+    "l1_velocity": {
+      "view": "velocity",
+      "paths": 1,
+      "caption": "空间定位动作质量物理交互闭环纠错执行动作关节位置关节速度记录索引 0记录索引 1记录索引 2记录索引 3记录索引 4记录索引 5记录索引 6记录索引 7记录索引 8记录索引 9记录索引 10记录索引 11记录索引 12记录索引 13记录索引 14记录索引 15记录索引 16记录索引 17记录索引 18记录索引 19记录索引 20记录索引 21记录索引 22记录索引 23记录索引 24记录索引 25记录索引 26记录索引 27实测关节速度 · 索引 0（原生单位）-0.1230.02690.1770477954 步未绑定可靠的关节名称、类型和物理上下限；不将索引猜成机器人关节编号。高级统计 · 执行动作差分 RMS原始预测、解码 Chunk、TE 前后及越限证据尚未统一发布。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "selectOptions": 28
+    },
+    "l1_physical": {
+      "paths": 1,
+      "caption": "空间定位动作质量物理交互闭环纠错物体抬升高度（cm）-0.00002980.000470.000970477954 步是否抓住物体（仿真抓持判据）0954 步抓持未抓持未知实际碰撞接触未采集；抓持判据不代表双指接触。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+    },
+    "l1_recovery": "空间定位动作质量物理交互闭环纠错缺少绑定的目标距离，暂不能判断偏离后的恢复、停滞或误差累积。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+    "timeline_to_video": {
+      "tick": 37,
+      "time": 1.2333333333333334,
+      "duration": 31.8,
+      "end": 954,
+      "label": "控制时间轴Step 37 / 954录像与控制步按进度近似联动 · 非逐帧标定；热图取最近采集帧。"
+    },
+    "video_to_timeline": {
+      "tick": 477,
+      "time": 15.9,
+      "range": "477"
+    },
+    "events": [
+      {
+        "label": "开始 · Step 0",
+        "tag": "circle"
+      },
+      {
+        "label": "结束 · Step 954",
+        "tag": "circle"
+      }
+    ],
+    "event_click": {
+      "tick": 0,
+      "time": 0
+    },
+    "tab_tick_preserved": 37,
+    "l2_real": {
+      "identity": {
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "seed": 42,
+        "attempt": 2,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 2,
+        "source_episode_id": 8182,
+        "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+        "trace_sha256": "89f6f38bd81051f83d77c3988b551ee5a8001ba1e218c513579b4f89a636efed"
+      },
+      "target": {
+        "run": "b1k2026/2dddb45f6bd5",
+        "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+      },
+      "presentationCount": 0,
+      "caption": "‹采集 Step 0 · 1/1 · 偏移 -37 步 (-1.23 s)›右臂左臂全局λ0真实右臂Query（有效残差关闭；非TCP）数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "images": [
+        {
+          "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv01-ep8182-f1712-f2189-r001-a01&frame=lambda0-right_arm-tick0-v112",
+          "width": 1210,
+          "height": 1320
+        }
+      ],
+      "tick": 37
+    },
+    "1920_columns": {
+      "width": 1920,
+      "overflow": false,
+      "left": {
+        "x": 513,
+        "y": 536.3499755859375,
+        "width": 530.8333129882812,
+        "height": 598.1166381835938,
+        "top": 536.3499755859375,
+        "right": 1043.8333129882812,
+        "bottom": 1134.4666137695312,
+        "left": 513
+      },
+      "right": {
+        "x": 1057.8333740234375,
+        "y": 536.3499755859375,
+        "width": 623.1666870117188,
+        "height": 842.8333129882812,
+        "top": 536.3499755859375,
+        "right": 1681.0000610351562,
+        "bottom": 1379.1832885742188,
+        "left": 1057.8333740234375
+      }
+    },
+    "l3": {
+      "caption": "网络残差未采集数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "images": 0,
+      "advanced": 0
+    },
+    "l4": {
+      "caption": "受控配对实验本回合未绑定通过身份核验的配对干预产物。模块开关、目标变位、遮挡与阶段接管需核验独立条件记录；不按实例编号猜测配对。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "images": 0,
+      "advanced": 0
+    },
+    "tree_leaves": {
+      "records": 48,
+      "episodeElements": 0,
+      "sample": [
+        {
+          "text": "拿起 · 爆米花袋、台面已完成配对评估组 · 10态阶段单元 0/10",
+          "children": 0
+        },
+        {
+          "text": "拿起 · 爆米花袋、台面已暂停eval_012阶段单元 —",
+          "children": 0
+        },
+        {
+          "text": "拿起 · 爆米花袋、台面已完成配对评估组 · 10态阶段单元 0/10",
+          "children": 0
+        },
+        {
+          "text": "拿起 · 爆米花袋、台面已完成配对评估组 · 10态阶段单元 0/10",
+          "children": 0
+        }
+      ]
+    },
+    "rapid_switch": {
+      "index": 7,
+      "target": {
+        "run": "b1k2026/7900866c3b9f",
+        "episode_key": "native:env01-ep8191-f1332-f1761-r001-a01"
+      },
+      "source": 8191,
+      "unit": "env01-ep8191-f1332-f1761-r001-a01",
+      "video": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval011&path=env01%2Fvideos%2Fenv01-ep8191-f1332-f1761-r001-a01.mp4",
+      "active": [
+        "○单元 7"
+      ]
+    },
+    "uncollected_visual": {
+      "target": {
+        "run": "b1k2026/0f40e7c54a44",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "frames": 0,
+      "message": "视觉关注未采集数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "imageCount": 0
+    },
+    "config": {
+      "configVisible": true,
+      "membershipInside": true,
+      "membershipVisible": true,
+      "configChars": 1003
+    },
+    "full_task_default_first": true,
+    "same_instance_distinct_rounds": [
+      {
+        "index": 2,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_1.json",
+        "video": "env01/videos/make_microwave_popcorn_301_1.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_1.mp4"
+      },
+      {
+        "index": 6,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_0.json",
+        "video": "env02/videos/make_microwave_popcorn_302_0.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_0.mp4"
+      },
+      {
+        "index": 3,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_2.json",
+        "video": "env01/videos/make_microwave_popcorn_301_2.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_2.mp4"
+      },
+      {
+        "index": 10,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_4.json",
+        "video": "env02/videos/make_microwave_popcorn_302_4.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_4.mp4"
+      },
+      {
+        "index": 1,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_0.json",
+        "video": "env01/videos/make_microwave_popcorn_301_0.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_0.mp4"
+      },
+      {
+        "index": 9,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_3.json",
+        "video": "env02/videos/make_microwave_popcorn_302_3.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_3.mp4"
+      }
+    ],
+    "old_video": {
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain009%2Fcontinuations%2Fcorrection001%2Fstep030000%2Feval%2Ftask040%2Feval001&path=env02%2Fvideos%2Fmake_microwave_popcorn_302_3.mp4",
+      "width": 672,
+      "height": 448,
+      "error": null,
+      "http": 206,
+      "range": "bytes 0-1023/865538"
+    },
+    "notes": {
+      "visible": true,
+      "value": "",
+      "expected": "",
+      "enabled": true
+    },
+    "review": {
+      "visible": true,
+      "stageOptions": 10,
+      "status": "待标注",
+      "saveEnabled": false
+    },
+    "statistics": {
+      "open": true,
+      "rows": 53
+    },
+    "browser_errors": []
+  },
+  "screenshots": [
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/01-1440-l1-spatial.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/02-1440-l1-action.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/02-1440-l1-position.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/02-1440-l1-velocity.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/03-1440-l1-physical.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/04-1440-l2-real-legacy.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/05-1440-l2-real-detail.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/06-1920-l2-real-legacy.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/07-1920-network.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/07-1920-intervention.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/08-1440-uncollected.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/09-1440-expanded-table.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/10-1440-configuration.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/11-1440-full-task.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/12-1440-notes.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/13-1440-review.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-l1-l4-dd463620-20261207/14-1440-statistics.png"
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "inference-native-local": {
+    "before": 2,
+    "after": 2,
+    "identical_job_ids_and_states": true
+  },
+  "training-a100": {
+    "before": 10,
+    "after": 10,
+    "identical_job_ids_and_states": true
+  },
+  "inference-native-a100": {
+    "before": 63,
+    "after": 63,
+    "identical_job_ids_and_states": true
+  },
+  "training-native-a100": {
+    "before": 16,
+    "after": 16,
+    "identical_job_ids_and_states": true
+  },
+  "native-evaluations": {
+    "before": 99,
+    "after": 99,
+    "identical_job_ids_and_states": true
+  },
+  "remote_gpu_before": {
+    "hostname": "gpuserver",
+    "checked_at": "21:00:59",
+    "ok": true,
+    "processes": [],
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA A100-SXM4-80GB",
+        "total_mb": 81920,
+        "used_mb": 70579,
+        "utilization": 100
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA A100-SXM4-80GB",
+        "total_mb": 81920,
+        "used_mb": 70579,
+        "utilization": 100
+      },
+      {
+        "index": 2,
+        "name": "NVIDIA A100-SXM4-80GB",
+        "total_mb": 81920,
+        "used_mb": 32,
+        "utilization": 0
+      },
+      {
+        "index": 3,
+        "name": "NVIDIA A100-SXM4-80GB",
+        "total_mb": 81920,
+        "used_mb": 36,
+        "utilization": 0
+      }
+    ],
+    "host": "172.28.62.17",
+    "last_seen": "2026-12-07 20:59:57"
+  },
+  "remote_gpu_after": {
+    "hostname": "gpuserver",
+    "checked_at": "21:02:02",
+    "ok": true,
+    "processes": [],
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA A100-SXM4-80GB",
+        "total_mb": 81920,
+        "used_mb": 70579,
+        "utilization": 100
+      },
+      {
+        "index": 1,
+        "name": "NVIDIA A100-SXM4-80GB",
+        "total_mb": 81920,
+        "used_mb": 70579,
+        "utilization": 100
+      },
+      {
+        "index": 2,
+        "name": "NVIDIA A100-SXM4-80GB",
+        "total_mb": 81920,
+        "used_mb": 32,
+        "utilization": 0
+      },
+      {
+        "index": 3,
+        "name": "NVIDIA A100-SXM4-80GB",
+        "total_mb": 81920,
+        "used_mb": 36,
+        "utilization": 0
+      }
+    ],
+    "host": "172.28.62.17",
+    "last_seen": "2026-12-07 21:01:01"
+  }
+}
