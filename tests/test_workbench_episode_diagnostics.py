@@ -126,3 +126,53 @@ def test_full_task_native_conditions_and_env_binding(tmp_path):
     path.write_text("\n".join(json.dumps(dict(action_steps=t,task_conditions=conditions(a,False)))
                              for t,a in [(7,True),(2,False),(12,False)]))
     assert read(tmp_path,row)["condition_events"]==[]
+
+
+def test_motion_peaks_are_calculated_before_sampling_and_no_anomaly_labels():
+    from workbench.artifacts.episode_diagnostics import motion_variation
+    m=motion_variation([[0,0],[1,.2],[0,.4],[2,.4]],[0,1,2,3],30,max_bins=2)
+    assert m["kind"]=="peak_abs_measured_acceleration"
+    assert m["thresholds"] is None
+    assert m["bins"][0]["values"]==pytest.approx([30,6])
+    assert m["bins"][1]["values"]==pytest.approx([60,0])
+    with pytest.raises(ValueError,match="consecutive"):
+        motion_variation([[0],[1]],[0,2])
+
+def test_native_common_motion_terminal_receipt(tmp_path):
+    from benchmarks.b1k2026.evaluation.common_motion import MotionRecorder
+    directory=tmp_path/"env01"
+    (directory/"json").mkdir(parents=True)
+    recorder=MotionRecorder(directory,301,0)
+    for tick in (1,2,3):
+        recorder.record(tick,[tick,.1],[tick*.1],[float(tick%2)])
+    receipt=recorder.finish(3)
+    assert receipt and recorder.finish(3)==receipt
+    native=dict(instance_id=301,rollout_id=0,steps=3,success=False,
+                workbench=dict(common_motion=receipt))
+    target=directory/"json"/"301_0.json"
+    target.write_text(json.dumps(native))
+    row=dict(key="native:env01/json/301_0.json",instance_id=301,rollout_id=0,steps=3,success=False)
+    d=read(tmp_path,row)
+    assert d["scope"]=="full_task"
+    assert d["curves"]["action_control_tick"]==[1,2,3]
+    assert d["curves"]["control_tick"]==[1,2,3]
+    assert d["curves"]["joint_positions"][1]==pytest.approx([.2])
+    assert d["summary"]["physical_action_groups"]=={"native":{"indices":[0,1]}}
+    assert d["motion_variation"]["thresholds"] is None
+    assert d["motion_variation"]["bins"][0]["values"]==[1]
+    assert "bag_lift_m" not in d["curves"]
+    # Optional diagnostic corruption must not make the native result unusable.
+    recorder.path.write_text(recorder.path.read_text()+"\n")
+    broken=read(tmp_path,row)
+    assert broken["available"] and broken["curves"]=={}
+    assert any("身份未核验" in x for x in broken["notes"])
+
+def test_motion_recorder_action_only_and_invalid_ticks(tmp_path):
+    from benchmarks.b1k2026.evaluation.common_motion import MotionRecorder
+    a=MotionRecorder(tmp_path,7,0)
+    a.record(1,[1,2]);a.record(2,[2,3])
+    assert a.finish(2)["joint_source"] is None
+    b=MotionRecorder(tmp_path,7,0)
+    b.record(2,[1,2])
+    assert b.finish(2) is None and b.error
+    assert a.path!=b.path
