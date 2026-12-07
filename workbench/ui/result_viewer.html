@@ -1282,6 +1282,9 @@
     #page-results .diag-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%}
     #page-results .diag-tabs button{padding:7px 4px;white-space:normal}
     #page-results .diag-subheading{font-size:12px;font-weight:600;color:var(--ink);margin:6px 0}
+    #page-results .diag-condition-list{display:grid;gap:5px;margin-top:6px}
+    #page-results .diag-condition-row{display:grid;gap:3px;padding:7px 8px;background:var(--wb-subtle);border-radius:4px;font-size:11px;overflow-wrap:anywhere}
+    #page-results .diag-condition-row small{color:var(--muted);font-size:10px}
     #page-results .diag-question{font-size:11px;color:var(--muted);margin:4px 0 8px}
     #page-results .diag-inline-facts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
     #page-results .diag-inline-facts span{font-size:11px;padding:5px 8px;border-radius:4px;background:var(--wb-subtle)}
@@ -4308,11 +4311,14 @@
     return node;
   }
   function diagnosticTarget(r,episode){
-    if(!r||!episode||r._benchmark!=='b1k2026'||episode.valid!==true||!episode._annotation_key)return null;
+    if(!r||!episode||r._benchmark!=='b1k2026'||!episode._annotation_key)return null;
+    if(resultIsStage(r)?episode.valid!==true:episode.valid===false||typeof episode.success!=='boolean')return null;
     const run=episode._diagnostic_run||r._folder;
     if(typeof run!=='string'||!/^b1k2026\/[^/]+$/.test(run))return null;
     const raw=episode._diagnostic_episode_key||episode._annotation_key;
-    return {run,episode_key:raw.startsWith('native:')?raw:'native:'+raw};
+    const key=raw.startsWith('native:')?raw:'native:'+raw;
+    if(!resultIsStage(r)&&!/^native:(?:env[0-9]+\/)?json\/[^/]+\.json$/.test(key))return null;
+    return {run,episode_key:key};
   }
   function renderDiagnosticEpisodeStrip(r,episode,enabled){
     const strip=$('diagnostic-episode-strip'),fold=$('result-episode-table-fold');
@@ -4647,9 +4653,54 @@
     for(const [label,value] of items)if(value!=null&&value!=='—')row.append(diagnosticNode('span',label+' '+value));
     if(row.children.length)body.append(row);
   }
+  function diagFullConditions(body,data,s,draw){
+    const conditions=data.task_conditions||[],events=data.condition_events||[],end=data.summary?.control_steps;
+    if(!conditions.length){diagEmpty(body,'该完整任务没有保存可核验的原生任务条件');return;}
+    body.append(diagnosticNode('div','任务条件变化 · 不是语义阶段或综合评分','diag-subheading'));
+    if(events.length&&diagFinite(end)&&end>0){
+      const el=diagChart(body,'原生条件时间轴 · 点击事件查看录像');
+      // Numeric labels keep the chart compact; full labels appear below.
+      const h=conditions.length*23+31,{add}=diagSvg(el,'任务条件首次达成与失效时刻',420,h),left=36,right=412;
+      const x=t=>left+Math.max(0,Math.min(end,t))/end*(right-left);
+      conditions.forEach((c,i)=>{
+        const y=7+i*23;
+        add('text',{x:29,y:y+10,'text-anchor':'end','font-size':10,fill:'currentColor'},i+1);
+        add('rect',{x:left,y,width:right-left,height:12,rx:2,fill:'#e1e7ef'});
+        const series=events.flatMap(e=>e.conditions.filter(v=>v.id===c.id).map(v=>({tick:e.tick,...v})));
+        series.forEach((v,j)=>{
+          const stop=series[j+1]?.tick??end;
+          if(v.satisfied)add('rect',{x:x(v.tick),y,width:Math.max(1,x(stop)-x(v.tick)),height:12,rx:1,fill:'#668dbd'});
+          const circle=add('circle',{cx:x(v.tick),cy:y+6,r:3.5,fill:v.satisfied?'#365f95':'#9b7881',tabindex:0,role:'button','aria-label':c.label+' · Step '+v.tick});
+          const title=document.createElementNS('http://www.w3.org/2000/svg','title');title.textContent='Step '+v.tick+' · '+(v.satisfied?'满足':'未满足');circle.append(title);
+          const seek=()=>{s.tick=v.tick;diagnosticSeekVideo(s,s.tick);draw();};
+          circle.style.cursor='pointer';circle.addEventListener('click',seek);circle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek();}});
+        });
+      });
+      add('line',{x1:x(s.tick),x2:x(s.tick),y1:2,y2:h-22,stroke:'#6b829f','stroke-dasharray':'3 3'});
+      add('text',{x:left,y:h-7,'font-size':9,fill:'currentColor'},'0');add('text',{x:right,y:h-7,'text-anchor':'end','font-size':9,fill:'currentColor'},end+' 步');
+      body.append(diagnosticNode('div','蓝色：条件满足；灰色：未确认或未满足。标记为真实日志变化，不代表阶段顺序。','diag-question'));
+    }else body.append(diagnosticNode('div',data.condition_timeline_status||'未采集条件时间轴，仅显示终态','diag-question'));
+    const list=diagnosticNode('div',null,'diag-condition-list');
+    conditions.forEach((c,i)=>{
+      const row=diagnosticNode('div',null,'diag-condition-row');
+      const status=c.satisfied?'终态满足':c.ever_satisfied?'曾满足、终态失效':'未观察到满足';
+      row.append(diagnosticNode('strong',String(i+1)+'. '+status),diagnosticNode('span',c.label));
+      const series=events.flatMap(e=>e.conditions.filter(v=>v.id===c.id).map(v=>({tick:e.tick,...v})));
+      const first=series.find(v=>v.satisfied),lost=series.find((v,j)=>j>0&&!v.satisfied&&series[j-1].satisfied);
+      if(first||lost)row.append(diagnosticNode('small',[first?'首次满足 Step '+first.tick:'',lost?'首次失效 Step '+lost.tick:''].filter(Boolean).join(' · ')));
+      list.append(row);
+    });body.append(list);
+  }
   function diagBehavior(body,data,s,draw){
     const c=data.curves||{},summary=data.summary||{};
-    diagSwitch(body,[['spatial','空间定位'],['quality','动作质量'],['physical','物理交互'],['recovery','闭环纠错']],s.behaviorView,v=>{s.behaviorView=v;draw();},'L1 行为诊断');
+    if(data.scope==='full_task'){
+      const choices=[['conditions','任务条件'],['quality','动作质量'],['spatial','空间定位'],['physical','物理交互'],['recovery','闭环纠错']];
+      if(!s.fullViewInitialized){s.behaviorView='conditions';s.fullViewInitialized=true;}
+      diagSwitch(body,choices,s.behaviorView,v=>{s.behaviorView=v;draw();},'L1 行为诊断');
+      if(s.behaviorView==='conditions'){diagFullConditions(body,data,s,draw);return;}
+      if(s.behaviorView!=='quality'){diagEmpty(body,'该完整任务尚未绑定此类任务对象、物理状态或参考位姿数据。');return;}
+      if(!Array.isArray(c.applied_physical_action)&&!Array.isArray(c.joint_positions)){diagEmpty(body,'历史完整任务未采集动作或关节时序，不能从录像反推。');return;}
+    }else diagSwitch(body,[['spatial','空间定位'],['quality','动作质量'],['physical','物理交互'],['recovery','闭环纠错']],s.behaviorView,v=>{s.behaviorView=v;draw();},'L1 行为诊断');
     if(s.behaviorView==='spatial'){
       if(diagLine(body,'夹爪到有效抓取参考位姿的距离（cm）',c.control_tick,c.grasp_distance_m,100,s.tick)){
         diagFactRow(body,[['最近',diagFinite(summary.min_grasp_distance_m)?diagnosticNumber(summary.min_grasp_distance_m,100)+' cm':null],['最终',diagFinite(summary.final_grasp_distance_m)?diagnosticNumber(summary.final_grasp_distance_m,100)+' cm':null]]);
