@@ -110,3 +110,67 @@ def render_capture(capture_path,raw_path,output,*,control_tick,
                     for k,(heat,valid,_) in m.items()},
             camera_mass={k:info["camera_mass"] for k,(_,_,info) in m.items()},scale_max=scale)
     return frames,dict(control_tick=control_tick,original=original,queries=queries,network=network)
+
+
+def publish_verified_capture(directory,row,*,control_tick,capture_path,raw_path,
+                             capture_sha256,raw_sha256,camera_map,query_nodes):
+    """Publish only after the caller independently verifies source binding.
+
+    For historical V112, require an existing certified attention PNG at this
+    same tick. The caller must match capture/raw hashes to the V112 verified
+    receipt, actual wire observations and executed action. Do NOT use this
+    function to certify a new historical tick. Existing manifests/PNGs stay
+    readable throughout; the manifest replacement is atomic.
+    """
+    import os
+    import tempfile
+    from .episode_diagnostics import _terminal,_manifest,_presentation,MAX_FRAMES,MAX_MANIFEST
+    binding=_terminal(directory,row)
+    if binding is None:
+        raise ValueError("registered valid terminal unit required")
+    trace,stem,identity=binding
+    parent,manifest=_manifest(trace,stem,identity)
+    if manifest is None or not any(f["kind"]=="attention" and f["control_tick"]==control_tick for f in manifest["frames"]):
+        raise ValueError("no already certified attention tick in this unit")
+    if any(p["control_tick"]==control_tick for p in manifest.get("presentation",[])):
+        raise ValueError("presentation already published at this tick")
+    parent=Path(parent)
+    manifest_path=parent/"manifest.json"
+    original=manifest_path.read_bytes()
+    created=[]
+    with tempfile.TemporaryDirectory(dir=parent,prefix=".presentation-stage-") as td:
+        staging=Path(td)/"render"
+        frames,entry=render_capture(capture_path,raw_path,staging,
+            control_tick=control_tick,capture_sha256=capture_sha256,raw_sha256=raw_sha256,
+            camera_map=camera_map,query_nodes=query_nodes)
+        merged=dict(manifest,frames=manifest["frames"]+frames,
+            presentation=manifest.get("presentation",[])+[entry],
+            presentation_sources=manifest.get("presentation_sources",[])+[
+                dict(control_tick=control_tick,capture_sha256=capture_sha256,raw_sha256=raw_sha256,
+                     camera_map=camera_map,query_nodes=query_nodes)])
+        ids=[f["id"] for f in merged["frames"]]
+        if len(ids)!=len(set(ids)) or len(ids)>MAX_FRAMES:
+            raise ValueError("duplicate or excessive published frames")
+        _presentation(merged,merged["frames"],row["steps"])
+        payload=json.dumps(merged,ensure_ascii=False,allow_nan=False,separators=(",",":")).encode("utf-8")
+        if len(payload)>MAX_MANIFEST:
+            raise ValueError("oversized presentation manifest")
+        pending=Path(td)/"manifest.json";pending.write_bytes(payload)
+        # Single authorized publisher per episode. Check concurrent changes
+        # before adding artifacts and again immediately before replacing.
+        if manifest_path.read_bytes()!=original:
+            raise ValueError("manifest changed during rendering")
+        try:
+            for frame in frames:
+                path=parent/frame["file"]
+                os.link(staging/frame["file"],path)
+                created.append(path)
+            if manifest_path.read_bytes()!=original:
+                raise ValueError("manifest changed during publication")
+            os.replace(pending,manifest_path)
+        except BaseException:
+            # Prior manifest still points to its original files.
+            for path in created:path.unlink(missing_ok=True)
+            raise
+    return dict(identity=identity,control_tick=control_tick,images=len(frames),
+                manifest_sha256=file_sha(manifest_path))
