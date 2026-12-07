@@ -165,10 +165,14 @@ def main():
             assert b.js("return resultStageName({_raw:{stage_plan:{stage_labels:{a:'open door · microwave_hjjxmi_0'}}}},'a')") == '打开门 · 微波炉'
             assert b.js("return resultNatureOf({_raw:{engineering_smoke:true}})") == 'engineering'
             assert b.js("return resultNatureOf({_raw:{notes:'工程测试',step:3}})") == 'unknown'
-            # 96b4649 intentionally moved membership editing out of the result overview.
-            # Keep the legacy editor's data-contract regression without restoring that UI.
+            # Membership belongs inside configuration, and must survive a refresh there.
             b.wait("return !!resultGraph")
             assert b.js("return document.getElementById('result-membership').hidden")
+            b.js("document.querySelector('[data-result-extra=config]').click()")
+            assert b.js("return !document.getElementById('result-config-panel').hidden&&!document.getElementById('result-membership').hidden"), 'Configuration must expose research membership'
+            b.js("renderDetails(selected)")
+            assert b.js("return !document.getElementById('result-membership').hidden"), 'Refresh must retain the configuration membership editor'
+            b.js("document.querySelector('[data-result-extra=config]').click()")
             b.js("renderResultMembership(selected)")
             b.wait("return document.getElementById('result-research-select').selectedOptions[0]?.textContent.includes('阶段拆解 / 专项训练')")
             assert b.js("return resultNatureOf(window.workbenchResults.current())") == 'research'
@@ -183,6 +187,7 @@ def main():
                 b.wait("return !!document.getElementById('layout-probe').contentWindow.workbenchResults?.current()")
                 assert b.js("const d=document.getElementById('layout-probe').contentDocument;return d.documentElement.scrollWidth<=d.documentElement.clientWidth+1"), width
                 assert b.js("const d=document.getElementById('layout-probe').contentDocument;return d.querySelector('#runs .result-record').getBoundingClientRect().height<=76"), width
+                assert b.js("const d=document.getElementById('layout-probe').contentDocument;return d.defaultView.getComputedStyle(d.querySelector('#episode-analysis-grid>.media-grid')).gridTemplateColumns.split(' ').filter(Boolean).length===1"), 'Video and controls must share one column at width ' + str(width)
                 b.js("document.getElementById('layout-probe').remove()")
             assert not writes, writes
             b.js("document.getElementById('result-research-save').click()")

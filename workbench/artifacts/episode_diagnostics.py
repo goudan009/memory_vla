@@ -219,10 +219,21 @@ def read(directory,row):
     held=curves["held"]
     events=[i for i in range(n) if i==0 or held[i]!=held[i-1]]
     sampled={k:_downsample(curves[k],indices) for k in ("control_tick","bag_lift_m","held")}
+    # State t follows execution of action t-1. Preserve the distinct time
+    # axes instead of assigning state and command samples the same identity.
+    for k in ("joint_positions","joint_velocities"):
+        sampled[k]=_downsample(curves[k],indices)
+    action_indices=sorted(set(min(i,n-2) for i in indices))
+    sampled["action_control_tick"]=[i+1 for i in action_indices]
+    sampled["applied_physical_action"]=_downsample(curves["applied_physical_action"],action_indices)
+    # Joint-state ordering and action-channel ordering are not interchangeable.
+    # Action-group indices are supplied by the existing native action analyzer.
+    # Do not infer joint names, physical limits or a predicted action chunk.
     geometry=curves.get("grasp_reference")
     if isinstance(geometry,list) and len(geometry)==n:
         sampled["grasp_distance_m"]=[geometry[i]["distance_m"] if geometry[i] is not None else None for i in indices]
         sampled["grasp_angle_deg"]=[geometry[i]["angle_deg"] if geometry[i] is not None else None for i in indices]
+        sampled["grasp_object_frame_error_m"]=[geometry[i]["object_frame_error_m"] if geometry[i] is not None else None for i in indices]
     frames=[{k:f[k] for k in ("id","kind","control_tick","label")}
             for f in (manifest or {}).get("frames",[])]
     if any(f["control_tick"]>n-1 for f in frames):

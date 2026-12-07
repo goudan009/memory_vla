@@ -1277,7 +1277,19 @@
     @media(max-width:1050px){#page-results #episode-analysis-grid{grid-template-columns:minmax(0,1fr)}}
     /* Playback and diagnostic workspace: keep related controls together. */
     #page-results #episode-analysis-grid:has(#episode-diagnostic-panel:not([hidden])){grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:14px;align-items:start}
-    #page-results #episode-analysis-grid>.media-grid{background:transparent;padding:0;display:grid;gap:8px;align-content:start}
+    #page-results #episode-analysis-grid>.media-grid{background:transparent;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;min-width:0}
+    #page-results #episode-analysis-grid>.media-grid>*{min-width:0;max-width:100%}
+    #page-results .diag-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%}
+    #page-results .diag-tabs button{padding:7px 4px;white-space:normal}
+    #page-results .diag-subheading{font-size:12px;font-weight:600;color:var(--ink);margin:6px 0}
+    #page-results .diag-question{font-size:11px;color:var(--muted);margin:4px 0 8px}
+    #page-results .diag-inline-facts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+    #page-results .diag-inline-facts span{font-size:11px;padding:5px 8px;border-radius:4px;background:var(--wb-subtle)}
+    #page-results .diag-camera-pair{display:grid;gap:5px;min-width:0}
+    #page-results .diag-camera-pair figure{margin:0;min-width:0}
+    #page-results .diag-camera-pair img{display:block;width:100%;height:auto;object-fit:contain}
+    #page-results .diag-advanced{margin-top:8px;border-top:1px solid var(--wb-border,var(--line));padding-top:7px}
+    #page-results .diag-advanced>summary{cursor:pointer;font-size:11px;color:var(--muted)}
     #page-results #episode-analysis-grid>.media-grid>.video-panel{padding:0!important;background:transparent;min-height:0;height:auto}
     #page-results #pane-media #video-player[hidden],#page-results #pane-media #video-empty[hidden],#page-results #pane-media #video-feedback[hidden],#page-results #pane-media #preview-panel[hidden],#page-results #episode-action-overview[hidden]{display:none!important}
     #page-results #pane-media #video-player{width:100%;height:auto;max-height:440px;min-height:0;aspect-ratio:auto;object-fit:contain;background:#182535;border-radius:6px}
@@ -1830,17 +1842,6 @@
         <div class="video-panel" id="preview-panel" hidden><div class="preview-head"><span id="preview-title" hidden>相机回放</span><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">三路相机</span></label></div><div id="preview-status" class="subtle" role="status" hidden></div><div id="preview-environments" hidden></div></div>
         <div id="episode-shared-timeline" hidden></div>
         <div id="episode-video-events" hidden></div>
-        <div id="episode-action-overview" hidden></div>
-        </div>
-        <section id="episode-diagnostic-panel" aria-label="回合诊断" hidden>
-          <div class="diag-heading"><div class="diag-tabs" role="group" aria-label="诊断视图">
-            <button type="button" data-diag-tab="behavior" aria-pressed="true">行为分析</button>
-            <button type="button" data-diag-tab="visual" aria-pressed="false">视觉关注</button>
-            <button type="button" data-diag-tab="network" aria-pressed="false">网络分析</button>
-          </div><span class="subtle" id="episode-diagnostic-status" role="status"></span></div>
-          <div id="episode-diagnostic-body"></div>
-        </section>
-        </div>
         <details class="result-fold" id="episode-note-panel" hidden>
           <summary>回合备注 <span id="episode-note-state" class="subtle"></span></summary>
           <div class="result-fold-body">
@@ -1848,6 +1849,18 @@
           <div class="review-actions"><button id="episode-note-save" type="button">保存</button><button id="episode-note-clear" type="button">清空</button><span id="episode-note-message" class="subtle" role="status"></span></div>
           </div>
         </details>
+        </div>
+        <section id="episode-diagnostic-panel" aria-label="回合诊断" hidden>
+          <div class="diag-heading"><div class="diag-tabs" role="group" aria-label="诊断视图">
+            <button type="button" data-diag-tab="behavior" aria-pressed="true">L1 行为</button>
+            <button type="button" data-diag-tab="visual" aria-pressed="false">L2 视觉</button>
+            <button type="button" data-diag-tab="network" aria-pressed="false">L3 网络</button>
+            <button type="button" data-diag-tab="intervention" aria-pressed="false">L4 因果</button>
+          </div><span class="subtle" id="episode-diagnostic-status" role="status"></span></div>
+          <div id="episode-diagnostic-body"></div>
+        </section>
+        </div>
+
         <details class="result-fold" id="review-box" hidden>
           <summary>人工标注 <span class="review-status pending" id="review-status">待标注</span></summary>
           <div class="result-fold-body"><div class="review-fields">
@@ -4328,11 +4341,11 @@
     if(diagnosticSelection?.key===key&&key!==null)return;
     if(diagnosticAbort)diagnosticAbort.abort();
     diagnosticGeneration++;
-    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',query:'right_arm',mode:'fused',tick:0,flow:'effective_delta'}:null;
+    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'spatial',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta'}:null;
     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();
     $('episode-video-events').hidden=true;$('episode-video-events').replaceChildren();
     $('episode-shared-timeline').hidden=true;$('episode-shared-timeline').replaceChildren();
-    $('episode-action-overview').hidden=true;$('episode-action-overview').replaceChildren();
+
     $('episode-diagnostic-status').textContent='';
     if(target)loadEpisodeDiagnostic();
   }
@@ -4379,7 +4392,7 @@
   }
   function diagHeld(parent,events,steps){
     if(!Array.isArray(events)||!events.length||!diagFinite(steps)||steps<=0)return;
-    const el=diagChart(parent,'接触与抓持状态'),{add}=diagSvg(el,'抓持状态时间轴',420,30);
+    const el=diagChart(parent,'是否抓住物体（仿真抓持判据）'),{add}=diagSvg(el,'抓持状态时间轴',420,30);
     for(let i=0;i<events.length;i++){
       const e=events[i],end=events[i+1]?.tick??steps;
       if(!diagFinite(e.tick)||!diagFinite(end)||end<e.tick)continue;
@@ -4391,7 +4404,7 @@
     for(const [label,color] of [['抓持','#3979c9'],['未抓持','#c4cedc'],['未知','#e4e9f0']]){
       const span=diagnosticNode('span'),i=diagnosticNode('i');i.style.background=color;span.append(i,document.createTextNode(label));key.append(span);
     }el.append(key);
-    if(!diagFinite(diagnosticSelection?.data?.summary?.physical_contact_rate))el.append(diagnosticNode('div','接触：未采集','diag-key'));
+    if(!diagFinite(diagnosticSelection?.data?.summary?.physical_contact_rate))el.append(diagnosticNode('div','实际碰撞接触未采集；抓持判据不代表双指接触。','diag-key'));
   }
   function diagChannelCharts(parent,groups){
     if(!groups)return;
@@ -4416,16 +4429,18 @@
     const root=$('episode-video-events');root.replaceChildren();root.hidden=true;
     const s=data.summary||{},end=s.control_steps;
     if(!data.available||!diagFinite(end)||end<=0)return;
-    root.hidden=false;root.append(diagnosticNode('div','动作事件','diag-chart-title'));
+    root.hidden=false;root.append(diagnosticNode('div','关键事件','diag-chart-title'));
     const {add}=diagSvg(root,'已记录的真实控制步事件',420,63),x=t=>14+t/end*392;
     add('line',{x1:14,x2:406,y1:20,y2:20,stroke:'#c9d7e8','stroke-width':3});
     const points=[[0,'开始'],[end,'结束']];
     const entered=s.first_reference_region_tick;
     if(diagFinite(entered)&&entered>0&&entered<end)points.push([entered,'进入参考区']);
     const held=(data.held_events||[]).find(e=>e.held===true);
-    if(held&&held.tick>0&&held.tick<end)points.push([held.tick,'抓持']);
+    if(held&&held.tick>0&&held.tick<end)points.push([held.tick,'抓住物体']);
     points.forEach(([t,label],i)=>{
-      add('circle',{cx:x(t),cy:20,r:4,fill:i<2?'#9faec0':'#477fbe'});
+      const dot=add('circle',{cx:x(t),cy:20,r:5,fill:i<2?'#9faec0':'#477fbe',tabindex:0,role:'button','aria-label':label+' · Step '+t});
+      const seek=()=>{const s=diagnosticSelection;if(!s?.draw)return;s.tick=t;diagnosticSeekVideo(s,t);s.draw();};
+      dot.style.cursor='pointer';dot.addEventListener('click',seek);dot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek();}});
       add('text',{x:x(t),y:i===3?56:40,'text-anchor':i===0?'start':i===1?'end':'middle','font-size':10,fill:'currentColor','fill-opacity':.75},label);
     });
   }
@@ -4434,10 +4449,8 @@
     const s=data.summary||{};
     const distance=s.min_grasp_distance_m;
     const episode=syncMedia(selected)?.episode;
-    const fields=[['最近参考距离',diagnosticNumber(distance,100),'cm'],['最大抬升',diagnosticNumber(s.bag_max_lift_m,100),'cm'],
-      ['目标接触率',diagnosticNumber(s.physical_contact_rate,100,1),'%'],['建立抓持',s.ever_held===true?'是':s.ever_held===false?'否':'—',''],
-      ['执行步数',diagFinite(s.control_steps)?String(s.control_steps):'—',''],
-      ['实际耗时',resultTime(episode?.duration_s),'']];
+    const fields=[['最近目标距离',diagnosticNumber(distance,100),'cm'],['最终目标距离',diagnosticNumber(s.final_grasp_distance_m,100),'cm'],['最大物体抬升',diagnosticNumber(s.bag_max_lift_m,100),'cm'],
+      ['执行步数',diagFinite(s.control_steps)?String(s.control_steps):'—',''],['实际耗时',resultTime(episode?.duration_s),'']].filter(f=>f[1]!=='—');
     for(const [label,value,unit] of fields){
       const el=diagnosticNode('div',null,'diag-kpi'),strong=diagnosticNode('strong',value==='—'?'—':value+(unit?' '+unit:''));
       if(value==='—'){strong.classList.add('missing');strong.title='未采集或未认证';}
@@ -4489,12 +4502,17 @@
     const now=performance.now();
     if(s.tab==='behavior'){
       if(!p.paused&&!p.seeking&&now-(s.lastPlaybackDraw||0)<140)return;
+    }else if(s.tab==='intervention'){return;
     }else{
       const frames=s.tab==='visual'?[...(s.data?.presentation||[]),...(s.data?.frames||[]).filter(f=>f.kind==='attention')]:
         [...(s.data?.presentation||[]).filter(f=>f.network),...(s.data?.frames||[]).filter(f=>f.kind==='residual')];
       const ticks=frames.map(f=>f.control_tick).filter(diagFinite);
       const sample=ticks.length?nearestDiagnosticTick(ticks,tick):null;
-      if(sample===s.lastDisplayedSample)return;
+      if(sample===s.lastDisplayedSample){
+        const label=$('episode-diagnostic-body').querySelector('.diag-time span');
+        if(label&&sample!==null){const delta=sample-tick,hz=s.data?.summary?.control_hz;label.textContent='采集 Step '+sample+' · 偏移 '+(delta>0?'+':'')+delta+' 步'+(diagFinite(hz)&&hz>0?' ('+(delta/hz).toFixed(2)+' s)':'');}
+        return;
+      }
     }
     s.lastPlaybackDraw=now;s.draw();
   }
@@ -4533,7 +4551,9 @@
     const prev=diagnosticNode('button','‹'),next=diagnosticNode('button','›');
     prev.type=next.type='button';prev.title='上一采集时刻';next.title='下一采集时刻';prev.disabled=index<=0;next.disabled=index>=ticks.length-1;
     const choose=i=>{selection.tick=ticks[i];diagnosticSeekVideo(selection,selection.tick);draw();};prev.onclick=()=>choose(index-1);next.onclick=()=>choose(index+1);
-    const label=diagnosticNode('span','采集 Step '+frameTick+' · '+(index+1)+'/'+ticks.length+(frameTick!==selection.tick?' · 最近采集帧':''));
+    const delta=frameTick-selection.tick,hz=selection.data?.summary?.control_hz;
+    const offset=delta===0?' · 当前采集帧':' · 偏移 '+(delta>0?'+':'')+delta+' 步'+(diagFinite(hz)&&hz>0?' ('+(delta/hz).toFixed(2)+' s)':'');
+    const label=diagnosticNode('span','采集 Step '+frameTick+' · '+(index+1)+'/'+ticks.length+offset);
     bar.append(prev,label,next);parent.append(bar);
     // Seeking the video is not certified by a control-frequency alone.
     if(ticks.length===1)label.title='仅有一个实际采集时刻';
@@ -4566,8 +4586,14 @@
       if(queries.length)diagSwitch(body,queries.map(k=>[k,diagNames[k]]),s.query,v=>{s.query=v;draw();},'身体部件');
       diagSwitch(body,modes,s.mode,v=>{s.mode=v;draw();},'图像视图');
       const current=views[s.mode],ids=s.mode==='original'?p.original:current.images;
+      body.append(diagnosticNode('div','V0.1 结构检索注意力 · 非原生 DiT','diag-question'));
       const grid=diagnosticNode('div',null,'diag-camera-grid');body.append(grid);
-      for(const k of diagCameras)diagImage(grid,ids[k],diagNames[k],s);
+      for(const k of diagCameras){
+        const pair=diagnosticNode('div',null,'diag-camera-pair');grid.append(pair);
+        diagImage(pair,p.original[k],diagNames[k]+' · 原图',s);
+        if(current)diagImage(pair,ids[k],s.mode==='semantic'?'语义注意力':'融合注意力',s);
+      }
+      body.append(diagnosticNode('div','原生 DiT 注意力与目标区域占比未发布可核验数据。','diag-question'));
       if(current){
         const key=diagnosticNode('div',null,'diag-key');key.append(document.createTextNode('0'),diagnosticNode('i',null,'diag-gradient'),document.createTextNode(Number(current.scale_max.toPrecision(3)).toString()+' · 共用色标'));body.append(key);
         diagBars(body,'相机注意力分配',diagCameras.map(k=>[k,current.camera_mass[k]]),1,v=>(v*100).toFixed(1)+'%');
@@ -4596,11 +4622,15 @@
     }
     diagTimeline(body,frames.map(f=>f.control_tick).sort((a,b)=>a-b),s,draw);
     const p=frames.find(f=>f.control_tick===nearestDiagnosticTick(frames.map(f=>f.control_tick),s.tick));
-    diagSwitch(body,[['raw_delta','原始残差'],['effective_delta','实际施加'],['native_velocity','原生流速度']],s.flow,v=>{s.flow=v;draw();},'网络分量');
+    body.append(diagnosticNode('div','模块开启 / 关闭后的物理 Action Chunk','diag-subheading'));
+    diagEmpty(body,'当前回合未绑定同观测、同初始噪声的物理动作配对产物');
+    const advanced=diagnosticNode('details',null,'diag-advanced');advanced.open=s.networkAdvanced===true;
+    advanced.addEventListener('toggle',()=>{s.networkAdvanced=advanced.open;});
+    advanced.append(diagnosticNode('summary','高级诊断 · 去噪残差矩阵（归一化空间）'));body.append(advanced);
+    const controls=diagnosticNode('div');advanced.append(controls);
+    diagSwitch(controls,[['raw_delta','原始残差'],['effective_delta','实际施加'],['native_velocity','原生流速度']],s.flow,v=>{s.flow=v;s.networkAdvanced=true;draw();},'网络分量');
     const rows=p.network[s.flow],all=diagGroups.flatMap(k=>rows[k]),max=Math.max(...all,0),denom=max||1;
-    const averages=diagGroups.map(k=>[k,Math.sqrt(rows[k].reduce((a,b)=>a+b*b,0)/rows[k].length)]);
-    diagBars(body,'分部件 RMS · 归一化空间',averages,denom,v=>v.toFixed(3));
-    const el=diagChart(body,'Flow Matching 步序'),n=rows.base.length,{add}=diagSvg(el,'去噪步与各身体部件残差矩阵',420,145);
+    const el=diagChart(advanced,'Flow Matching 步序'),n=rows.base.length,{add}=diagSvg(el,'去噪步与各身体部件残差矩阵',420,145);
     const w=348/n;
     diagGroups.forEach((k,i)=>{
       add('text',{x:57,y:17+i*19,'text-anchor':'end','font-size':10,fill:'currentColor','fill-opacity':.7},diagNames[k]);
@@ -4612,12 +4642,67 @@
     for(const j of [...new Set([0,Math.floor((n-1)/2),n-1])])add('text',{x:63+(j+.5)*w,y:134,'font-size':9,'text-anchor':'middle',fill:'currentColor'},j+1);
     const key=diagnosticNode('div','0 — '+Number(max.toPrecision(3))+' · 归一化 Flow Velocity，非关节速度','diag-key');el.append(key);
   }
+  function diagFactRow(body,items){
+    const row=diagnosticNode('div',null,'diag-inline-facts');
+    for(const [label,value] of items)if(value!=null&&value!=='—')row.append(diagnosticNode('span',label+' '+value));
+    if(row.children.length)body.append(row);
+  }
+  function diagBehavior(body,data,s,draw){
+    const c=data.curves||{},summary=data.summary||{};
+    diagSwitch(body,[['spatial','空间定位'],['quality','动作质量'],['physical','物理交互'],['recovery','闭环纠错']],s.behaviorView,v=>{s.behaviorView=v;draw();},'L1 行为诊断');
+    if(s.behaviorView==='spatial'){
+      if(diagLine(body,'夹爪到有效抓取参考位姿的距离（cm）',c.control_tick,c.grasp_distance_m,100,s.tick)){
+        diagFactRow(body,[['最近',diagFinite(summary.min_grasp_distance_m)?diagnosticNumber(summary.min_grasp_distance_m,100)+' cm':null],['最终',diagFinite(summary.final_grasp_distance_m)?diagnosticNumber(summary.final_grasp_distance_m,100)+' cm':null]]);
+        const xyz=c.grasp_object_frame_error_m;
+        if(Array.isArray(xyz))for(let j=0;j<3;j++)diagLine(body,'物体坐标系 '+['X','Y','Z'][j]+' 偏差（cm）',c.control_tick,xyz.map(v=>Array.isArray(v)?v[j]:null),100,s.tick);
+        if(c.grasp_angle_deg)diagLine(body,'抓取姿态误差（°）',c.control_tick,c.grasp_angle_deg,1,s.tick);
+      }else diagEmpty(body,'缺少经验证的抓取参考位姿及夹爪几何绑定，暂无法计算距离或方向误差。');
+      return;
+    }
+    if(s.behaviorView==='physical'){
+      diagLine(body,'物体抬升高度（cm）',c.control_tick,c.bag_lift_m,100,s.tick);
+      diagHeld(body,data.held_events,summary.control_steps);return;
+    }
+    if(s.behaviorView==='recovery'){
+      if(!diagLine(body,'目标距离收敛趋势（cm）',c.control_tick,c.grasp_distance_m,100,s.tick))diagEmpty(body,'缺少绑定的目标距离，暂不能判断偏离后的恢复、停滞或误差累积。');
+      else diagFactRow(body,[['首次进入参考区',diagFinite(summary.first_reference_region_tick)?'Step '+summary.first_reference_region_tick:null]]);
+      return;
+    }
+    diagSwitch(body,[['action','执行动作'],['position','关节位置'],['velocity','关节速度']],s.jointView,v=>{s.jointView=v;draw();},'动作质量数据');
+    if(s.jointView==='action'){
+      const groups=summary.physical_action_groups||{},valid=diagGroups.filter(k=>Array.isArray(groups[k]?.indices)&&groups[k].indices.length);
+      if(!valid.length||!Array.isArray(c.applied_physical_action)){diagEmpty(body,'执行动作曲线未发布');return;}
+      if(!valid.includes(s.actionGroup))s.actionGroup=valid[0];
+      diagSwitch(body,valid.map(k=>[k,diagNames[k]]),s.actionGroup,v=>{s.actionGroup=v;s.actionChannel=0;draw();},'动作部件');
+      const ix=groups[s.actionGroup].indices;if(s.actionChannel>=ix.length)s.actionChannel=0;
+      diagSwitch(body,ix.map((v,i)=>[String(i),'通道 '+(i+1)]),String(s.actionChannel),v=>{s.actionChannel=Number(v);draw();},'部件动作通道');
+      diagLine(body,diagNames[s.actionGroup]+' · 执行通道 '+(s.actionChannel+1)+'（原生控制单位）',c.action_control_tick,c.applied_physical_action.map(row=>row?.[ix[s.actionChannel]]),1,s.tick);
+      body.append(diagnosticNode('div','记录为执行后控制步对应的控制指令；已过 TE，不是原始 Chunk 或实测关节角。','diag-question'));
+    }else{
+      const values=s.jointView==='position'?c.joint_positions:c.joint_velocities;
+      if(!Array.isArray(values)||!Array.isArray(values[0])||!values[0].length){diagEmpty(body,'实测关节曲线未发布');return;}
+      if(s.jointChannel>=values[0].length)s.jointChannel=0;
+      const select=diagnosticNode('select');select.setAttribute('aria-label','实测关节记录索引');
+      for(let j=0;j<values[0].length;j++){const option=diagnosticNode('option','记录索引 '+j);option.value=String(j);select.append(option);}
+      select.value=String(s.jointChannel);select.onchange=()=>{s.jointChannel=Number(select.value);draw();};body.append(select);
+      diagLine(body,(s.jointView==='position'?'实测关节位置':'实测关节速度')+' · 索引 '+s.jointChannel+'（原生单位）',c.control_tick,values.map(row=>row?.[s.jointChannel]),1,s.tick);
+      body.append(diagnosticNode('div','未绑定可靠的关节名称、类型和物理上下限；不将索引猜成机器人关节编号。','diag-question'));
+    }
+    const advanced=diagnosticNode('details',null,'diag-advanced');advanced.open=s.actionAdvanced===true;advanced.addEventListener('toggle',()=>{s.actionAdvanced=advanced.open;});
+    advanced.append(diagnosticNode('summary','高级统计 · 执行动作差分 RMS'));
+    if(advanced.open)diagChannelCharts(advanced,summary.physical_action_groups);
+    advanced.addEventListener('toggle',()=>{if(advanced.open&&advanced.children.length===1)diagChannelCharts(advanced,summary.physical_action_groups);});body.append(advanced);
+    body.append(diagnosticNode('div','原始预测、解码 Chunk、TE 前后及越限证据尚未统一发布。','diag-question'));
+  }
+  function diagIntervention(body){
+    body.append(diagnosticNode('div','受控配对实验','diag-subheading'));
+    diagEmpty(body,'本回合未绑定通过身份核验的配对干预产物。');
+    body.append(diagnosticNode('div','模块开关、目标变位、遮挡与阶段接管需核验独立条件记录；不按实例编号猜测配对。','diag-question'));
+  }
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
     selection.data=data;diagOverview(data);diagEvents(data);
-    const actionOverview=$('episode-action-overview');actionOverview.replaceChildren();
-    if(data.available)diagChannelCharts(actionOverview,data.summary?.physical_action_groups);
-    actionOverview.hidden=!actionOverview.children.length;
+
     function draw(){
       if(diagnosticSelection!==selection)return;
       const body=$('episode-diagnostic-body');body.replaceChildren();
@@ -4626,14 +4711,8 @@
       if(!data.available){diagEmpty(body,data.reason||'本回合未采集');return;}
       if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
-      else{
-        const c=data.curves||{},s=data.summary||{};
-        if(!diagLine(body,'夹爪参考距离（cm）',c.control_tick,c.grasp_distance_m,100,selection.tick))diagEmpty(body,'夹爪参考距离未采集');
-        diagLine(body,'物体抬升高度（cm）',c.control_tick,c.bag_lift_m,100,selection.tick);
-        if(c.grasp_angle_deg)diagLine(body,'抓取姿态误差（°）',c.control_tick,c.grasp_angle_deg,1,selection.tick);
-        diagHeld(body,data.held_events,s.control_steps);
-
-      }
+      else if(selection.tab==='intervention')diagIntervention(body);
+      else diagBehavior(body,data,selection,draw);
       const note=diagnosticNode('details');note.append(diagnosticNode('summary','数据说明','diag-key'),diagnosticNode('div','按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。','diag-key'));body.append(note);
     }
     selection.draw=draw;draw();diagnosticFromVideo();
@@ -4769,7 +4848,7 @@
   $('episode-note-save').onclick=()=>void saveEpisodeNote();
   $('episode-note-clear').onclick=()=>void saveEpisodeNote(true);
   let resultExtra='';
-  function setResultExtra(name){resultExtra=name;for(const key of ['metrics','config','log'])$('result-'+key+'-panel').hidden=key!==name;document.querySelectorAll('[data-result-extra]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.resultExtra===name)));if(name==='log'&&selected){renderResultLogs(selected);if(selected._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(selected._raw);}}
+  function setResultExtra(name){resultExtra=name;for(const key of ['metrics','config','log'])$('result-'+key+'-panel').hidden=key!==name;document.querySelectorAll('[data-result-extra]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.resultExtra===name)));if(name==='config')renderResultMembership(selected);if(name==='log'&&selected){renderResultLogs(selected);if(selected._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(selected._raw);}}
   document.querySelectorAll('[data-result-extra]').forEach(b=>b.onclick=()=>setResultExtra(resultExtra===b.dataset.resultExtra?'':b.dataset.resultExtra));
   function renderDetailTabs() {
     const run=selected?._folder??null;
@@ -4921,6 +5000,7 @@
     if(!r._stage_summary&&r._metric_fields)metricHost.insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="metrics"><summary>耗时、移动距离与回合指标</summary>'+renderEvaluationMetrics(r)+'</details>');
     for(const panel of [...$('details').querySelectorAll('details[data-metric-panel]'),...metricHost.querySelectorAll('details[data-metric-panel]')])panel.open=openMetrics.has(panel.dataset.metricPanel);
     renderResultConfiguration(r,facts);
+    if(resultExtra==='config')renderResultMembership(r);
     if(resultExtra==='log'){renderResultLogs(r);if(r._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(r._raw);}
   }
 
