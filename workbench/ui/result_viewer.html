@@ -4400,7 +4400,7 @@
       const min=Math.min(...valid),i=values.findIndex(v=>diagFinite(v)&&v*scale===min);
       if(i>=0)add('circle',{cx:x(ticks[i]),cy:y(values[i]),r:3,fill:diagColor,stroke:'white','stroke-width':.8});
     }
-    if(diagFinite(selectedTick))add('line',{x1:x(selectedTick),x2:x(selectedTick),y1:top,y2:bottom,stroke:'currentColor','stroke-opacity':.4,'stroke-dasharray':'3 3'});
+    if(diagFinite(selectedTick))add('line',{x1:x(selectedTick),x2:x(selectedTick),y1:top,y2:bottom,stroke:'currentColor','stroke-opacity':.4,'stroke-dasharray':'3 3','data-curve-cursor':'true','data-curve-end':last});
     for(const t of [...new Set([0,Math.round(last/2),last])])add('text',{x:x(t),y:101,'text-anchor':t===0?'start':t===last?'end':'middle','font-size':9,fill:'currentColor','fill-opacity':.65},t===last?t+' 步':t);
     return true;
   }
@@ -4515,6 +4515,20 @@
     // diagnostic images as the player advances.
     const now=performance.now();
     if(s.tab==='behavior'){
+      if(s.behaviorView==='quality'&&!p.paused&&!p.seeking){
+        // Moving the cursor should not reconstruct thousands of SVG cells,
+        // erase focused controls, or repeatedly decode the same heatmap.
+        const body=$('episode-diagnostic-body');
+        for(const cursor of body.querySelectorAll('[data-motion-cursor]')){
+          const x=44+Math.max(0,Math.min(1,tick/Number(cursor.dataset.motionEnd)))*368;
+          cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);
+        }
+        for(const cursor of body.querySelectorAll('[data-curve-cursor]')){
+          const x=43+Math.max(0,Math.min(1,tick/Number(cursor.dataset.curveEnd)))*369;
+          cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);
+        }
+        return;
+      }
       if(!p.paused&&!p.seeking&&now-(s.lastPlaybackDraw||0)<140)return;
     }else{
       const frames=s.tab==='visual'?[...(s.data?.presentation||[]),...(s.data?.frames||[]).filter(f=>f.kind==='attention')]:
@@ -4721,13 +4735,14 @@
       add('text',{x:38,y:y+10,'font-size':9,'text-anchor':'end',fill:'currentColor'},'索引 '+j);
       for(const b of bins){
         const v=b.values[j],ratio=peak?v/peak:0;
-        const cell=add('rect',{x:x(b.start_tick-1),y,width:Math.max(.6,x(b.end_tick)-x(b.start_tick-1)-.7),height:rowH-2,rx:.5,fill:'#507fb9','fill-opacity':.08+.84*ratio,tabindex:0,role:'button','aria-label':'关节索引 '+j+'，控制步 '+b.start_tick+'–'+b.end_tick+'，峰值 '+v.toPrecision(4)});
-        const tip=document.createElementNS('http://www.w3.org/2000/svg','title');tip.textContent='索引 '+j+' · Step '+b.start_tick+'–'+b.end_tick+' · '+v.toPrecision(4);cell.append(tip);
-        const seek=()=>{s.jointView='velocity';s.jointChannel=j;s.tick=b.start_tick;diagnosticSeekVideo(s,s.tick);draw();};
+        const peakTick=Number.isInteger(b.peak_ticks?.[j])&&b.peak_ticks[j]>=b.start_tick&&b.peak_ticks[j]<=b.end_tick?b.peak_ticks[j]:null;
+        const cell=add('rect',{x:x(b.start_tick-1),y,width:Math.max(.6,x(b.end_tick)-x(b.start_tick-1)-.7),height:rowH-2,rx:.5,fill:'#507fb9','fill-opacity':.08+.84*ratio,tabindex:0,role:'button','aria-label':'关节索引 '+j+'，控制步 '+b.start_tick+'–'+b.end_tick+'，峰值 '+v.toPrecision(4)+(peakTick!==null?'，峰值步 '+peakTick:'')});
+        const tip=document.createElementNS('http://www.w3.org/2000/svg','title');tip.textContent='索引 '+j+' · Step '+b.start_tick+'–'+b.end_tick+' · '+v.toPrecision(4)+(peakTick!==null?' · 峰值 Step '+peakTick:'');cell.append(tip);
+        const seek=()=>{s.jointView='velocity';s.jointChannel=j;s.tick=peakTick??b.start_tick;diagnosticSeekVideo(s,s.tick);draw();};
         cell.addEventListener('click',seek);cell.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek();}});
       }
     }
-    add('line',{x1:x(s.tick),x2:x(s.tick),y1:top,y2:height-20,stroke:'currentColor','stroke-opacity':.5,'stroke-dasharray':'3 3','pointer-events':'none'});
+    add('line',{x1:x(s.tick),x2:x(s.tick),y1:top,y2:height-20,stroke:'currentColor','stroke-opacity':.5,'stroke-dasharray':'3 3','pointer-events':'none','data-motion-cursor':'true','data-motion-end':end});
     for(const t of [0,Math.round(end/2),end])add('text',{x:x(t),y:height-7,'font-size':9,'text-anchor':t===0?'start':t===end?'end':'middle',fill:'currentColor'},t);
     el.append(diagnosticNode('div',(m.kind==='peak_abs_measured_acceleration'?'按已验证频率计算加速度。':'频率未验证，仅显示每控制步速度变化。')+' 每行独立色标；深色代表该关节相对高变化，不等于抖动异常。点击格子查看原始关节速度与录像。','diag-motion-caption'));
   }
