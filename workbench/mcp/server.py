@@ -467,7 +467,7 @@ async def send_message(
         if track_result:
             if not message.strip():
                 raise ValueError("message must not be empty")
-            outgoing = f"[MemoryVLA request_id={request_id}]\\n{message}"
+            outgoing = f"[MemoryVLA request_id={request_id}]\n{message}"
         result = await cloudcli.send_message(session_id, outgoing)
         if track_result and result.get("submitted") is True:
             result["tracked"] = True
