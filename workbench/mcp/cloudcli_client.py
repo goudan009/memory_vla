@@ -771,7 +771,7 @@ class CloudCLIClient:
             matches = [
                 i for i, m in enumerate(messages)
                 if m.get("role") == "user" and isinstance(m.get("content"), str)
-                and m["content"].split("\\n", 1)[0] == marker
+                and m["content"].split("\n", 1)[0] == marker
             ]
             latest["running"] = running
             if len(matches) > 1:
