@@ -231,6 +231,46 @@ def motion_variation(velocities, ticks, control_hz=None, max_bins=100):
                 channel_count=count,bins=bins,thresholds=None)
 
 
+def _read_common_motion(parent, native, receipt):
+    """Trust only a hash-bound artifact referenced by this native terminal result."""
+    from benchmarks.b1k2026.evaluation.common_motion import SCHEMA as MOTION_SCHEMA
+    if not isinstance(receipt,dict) or receipt.get("schema")!=MOTION_SCHEMA:
+        raise ValueError("invalid common motion receipt")
+    identity=dict(instance_id=native.get("instance_id"),rollout_id=native.get("rollout_id"))
+    steps=native.get("steps")
+    if receipt.get("identity")!=identity or receipt.get("steps")!=steps:
+        raise ValueError("common motion terminal identity mismatch")
+    relative=receipt.get("relative","")
+    if not re.fullmatch(r"diagnostics/common/[0-9a-f]{32}\.jsonl",relative):
+        raise ValueError("invalid common motion artifact path")
+    path=_file(parent,relative,MAX_TRACE)
+    if _sha(path)!=receipt.get("sha256"):
+        raise ValueError("common motion content mismatch")
+    rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if len(rows)!=steps+2 or rows[0]!=dict(event="start",schema=MOTION_SCHEMA,identity=identity) or rows[-1]!=dict(event="stop",steps=steps):
+        raise ValueError("incomplete common motion trace")
+    def finite_vector(v):
+        return isinstance(v,list) and bool(v) and all(type(x) in (float,int) and math.isfinite(x) for x in v)
+    actions=[];q=[];dq=[];layout=None
+    for tick,record in enumerate(rows[1:-1],1):
+        a=record.get("action");p=record.get("joint_positions");v=record.get("joint_velocities")
+        if record.get("event")!="step" or record.get("tick")!=tick or not finite_vector(a):
+            raise ValueError("invalid common motion sample")
+        if not ((p is None and v is None) or (finite_vector(p) and finite_vector(v) and len(p)==len(v))):
+            raise ValueError("invalid common joint sample")
+        shape=(len(a),len(p) if p is not None else None)
+        if layout is None:layout=shape
+        if layout!=shape:raise ValueError("common motion layout changed")
+        actions.append(a)
+        if p is not None:q.append(p);dq.append(v)
+    ticks=list(range(1,steps+1))
+    ids=sorted(set(round(i*(steps-1)/max(1,min(steps,MAX_POINTS)-1)) for i in range(min(steps,MAX_POINTS))))
+    curves=dict(action_control_tick=[ticks[i] for i in ids],applied_physical_action=[actions[i] for i in ids])
+    if q:
+        curves.update(control_tick=[ticks[i] for i in ids],joint_positions=[q[i] for i in ids],joint_velocities=[dq[i] for i in ids])
+    return curves,motion_variation(dq,ticks) if dq else None,layout
+
+
 def _full_episode(directory, row):
     """Resolve official full-task diagnostics from the native result identity.
 
@@ -317,12 +357,23 @@ def _full_episode(directory, row):
                     timeline_status="条件日志与终态不一致或缺少可核对记录"
     # Native progress is a diagnostic clue only; do not infer temporal order
     # from BDDL condition ordering or give credit for invalid conditions.
+    curves={};variation=None
+    notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。"]
+    if extra.get("common_motion"):
+        try:
+            curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"])
+            summary["physical_joint_count"]=layout[1]
+            # Generic channel indices only: the raw command and measured joint
+            # layout are separate unless verified metadata is published.
+            summary["physical_action_groups"]={"native":dict(indices=list(range(layout[0])))}
+            identity["motion_sha256"]=extra["common_motion"]["sha256"]
+        except (ValueError,OSError,KeyError,TypeError,OverflowError) as exc:
+            notes.append("动作时序身份未核验："+str(exc))
+    else:notes.append("该回合未记录通用动作时序。")
     return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,
-                summary=summary,curves={},held_events=[],frames=[],presentation=[],video_sync=None,
+                summary=summary,curves=curves,motion_variation=variation,held_events=[],frames=[],presentation=[],video_sync=None,
                 task_conditions=list(final.values()),condition_events=events,
-                condition_timeline_status=timeline_status,
-                notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。",
-                       "旧完整任务未采集的关节、动作、视觉及网络数据不可补零。"])
+                condition_timeline_status=timeline_status,notes=notes)
 
 
 def read(directory,row):
