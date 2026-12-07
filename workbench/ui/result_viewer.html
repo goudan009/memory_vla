@@ -988,6 +988,14 @@
     #page-results #pane-media .result-fold>summary::before{content:'›';font-size:15px;color:var(--muted);font-weight:400}
     #page-results #pane-media .result-fold[open]>summary::before{transform:rotate(90deg)}
     #page-results #pane-media .result-fold>summary .review-status{margin-left:auto;font-size:10px}
+    #episode-diagnostic-body{display:grid;gap:9px;font-size:12px;min-width:0}
+    #episode-diagnostic-body .diagnostic-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0}
+    #episode-diagnostic-body .diagnostic-facts div{min-width:0}
+    #episode-diagnostic-body dt{font-size:11px;color:var(--muted)}
+    #episode-diagnostic-body dd{margin:2px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    #episode-diagnostic-body svg{width:100%;height:auto;display:block}
+    #episode-diagnostic-body img{display:block;max-width:100%;height:auto;border-radius:5px}
+    #episode-diagnostic-body select{width:100%;min-width:0}
     #page-results #pane-media .result-fold-body{padding:0 0 10px}
     #page-results #pane-media .review-fields select{height:32px;padding:5px 7px}
     #page-results #pane-media .review-manage{font-size:10px}
@@ -1730,6 +1738,10 @@
         <div class="video-panel"><div id="video-empty" class="subtle" role="status">暂无录像</div><video id="video-player" aria-label="回合录像" controls preload="metadata" playsinline hidden></video><div id="video-feedback" class="subtle" role="status" hidden>录像加载失败。<button id="video-retry" type="button">重新加载录像</button></div></div>
         <div class="video-panel" id="preview-panel" hidden><div class="preview-head"><span id="preview-title" hidden>相机回放</span><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">三路相机</span></label></div><div id="preview-status" class="subtle" role="status" hidden></div><div id="preview-environments" hidden></div></div>
         </div>
+        <details class="result-fold" id="episode-diagnostic-panel" hidden>
+          <summary>行为与网络诊断 <span class="subtle" id="episode-diagnostic-status"></span></summary>
+          <div class="result-fold-body" id="episode-diagnostic-body" aria-live="polite"></div>
+        </details>
         <details class="result-fold" id="episode-note-panel" hidden>
           <summary>回合备注 <span id="episode-note-state" class="subtle"></span></summary>
           <div class="result-fold-body">
@@ -4171,6 +4183,131 @@
     if(!options.some(o=>o.key===mediaChoice))mediaChoice=options[0]?.key??null;
     return options.find(o=>o.key===mediaChoice);
   }
+  let diagnosticSelection=null, diagnosticGeneration=0, diagnosticAbort=null;
+  function diagnosticNode(tag,text,className){
+    const node=document.createElement(tag);
+    if(text!=null)node.textContent=text;
+    if(className)node.className=className;
+    return node;
+  }
+  function diagnosticTarget(r,episode){
+    if(!r||!episode||r._benchmark!=='b1k2026'||episode.valid!==true||
+        !episode._annotation_key)return null;
+    // Grouped views may provide an explicit source-job identity. Never use
+    // a synthetic batch ID as the artifact owner.
+    const run=episode._diagnostic_run||r._folder;
+    if(typeof run!=='string'||!/^b1k2026\/[^/]+$/.test(run))return null;
+    const raw=episode._diagnostic_episode_key||episode._annotation_key;
+    const key=raw.startsWith('native:')?raw:'native:'+raw;
+    return {run,episode_key:key};
+  }
+  function syncEpisodeDiagnostic(r,episode){
+    const panel=$('episode-diagnostic-panel'),body=$('episode-diagnostic-body');
+    const target=diagnosticTarget(r,episode),key=target?JSON.stringify(target):null;
+    if(diagnosticSelection?.key===key&&key!==null)return;
+    if(diagnosticAbort)diagnosticAbort.abort();
+    diagnosticGeneration++;
+    diagnosticSelection=target?{key,target,loaded:false,pending:false}:null;
+    panel.open=false;panel.hidden=!target;body.replaceChildren();
+    $('episode-diagnostic-status').textContent='';
+  }
+  function diagnosticNumber(x,scale=1,digits=2){
+    return typeof x==='number'&&Number.isFinite(x)?(x*scale).toFixed(digits):'未采集';
+  }
+  function renderDiagnosticCurve(body,curves){
+    const ticks=curves?.control_tick, ys=curves?.bag_lift_m;
+    if(!Array.isArray(ticks)||!Array.isArray(ys)||ticks.length!==ys.length||
+       ticks.length<2||ticks.some(v=>!Number.isFinite(v))||ys.some(v=>!Number.isFinite(v)))return;
+    const title=diagnosticNode('span','物体抬升高度（cm）','subtle');body.append(title);
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 320 110');svg.setAttribute('role','img');
+    svg.setAttribute('aria-label','物体抬升高度随控制步变化');
+    const min=Math.min(0,...ys)*100,max=Math.max(0,...ys)*100,span=Math.max(max-min,0.01);
+    const last=Math.max(1,ticks.at(-1));
+    function element(name,attrs,text){
+      const node=document.createElementNS(ns,name);
+      for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));
+      if(text!=null)node.textContent=text;
+      svg.append(node);return node;
+    }
+    for(let i=0;i<3;i++){
+      const y=10+i*36;
+      element('line',{x1:38,y1:y,x2:310,y2:y,stroke:'currentColor','stroke-opacity':.12});
+      element('text',{x:32,y:y+3,'text-anchor':'end','font-size':9,fill:'currentColor'},(max-i*span/2).toFixed(1));
+    }
+    element('polyline',{points:ticks.map((t,i)=>(38+t/last*272)+','+(10+(max-ys[i]*100)/span*72)).join(' '),
+      fill:'none',stroke:'var(--wb-accent, #3979c9)','stroke-width':1.8});
+    element('text',{x:38,y:99,'font-size':9,fill:'currentColor'},'0');
+    element('text',{x:310,y:99,'text-anchor':'end','font-size':9,fill:'currentColor'},last+' 步');
+    body.append(svg);
+  }
+  function renderEpisodeDiagnostic(data,target){
+    const body=$('episode-diagnostic-body');body.replaceChildren();
+    if(!data.available){
+      body.append(diagnosticNode('div',data.reason||'未采集诊断数据','subtle'));
+      $('episode-diagnostic-status').textContent='未采集';return;
+    }
+    $('episode-diagnostic-status').textContent='已采集';
+    const s=data.summary||{},facts=diagnosticNode('dl',null,'diagnostic-facts');
+    const fields=[
+      ['控制步数',s.control_steps==null?'未采集':String(s.control_steps)],
+      ['最大抬升（cm）',diagnosticNumber(s.bag_max_lift_m,100)],
+      ['夹爪参考距离（cm）',diagnosticNumber(s.min_grasp_distance_m,100)],
+      ['是否建立抓持',s.ever_held===true?'是':s.ever_held===false?'否':'未知'],
+      ['抓持时间（s）',diagnosticNumber(s.held_longest_confirmed_s)],
+      ['物理接触率（%）',diagnosticNumber(s.physical_contact_rate,100)]
+    ];
+    for(const [label,value] of fields){
+      const group=diagnosticNode('div');
+      group.append(diagnosticNode('dt',label),diagnosticNode('dd',value));facts.append(group);
+    }
+    body.append(facts);renderDiagnosticCurve(body,data.curves);
+    const frames=Array.isArray(data.frames)?data.frames:[];
+    if(frames.length){
+      const label=diagnosticNode('label','视觉 / 残差关键帧','subtle');
+      const picker=diagnosticNode('select');picker.setAttribute('aria-label','诊断关键帧');
+      for(const f of frames){
+        const opt=diagnosticNode('option',f.control_tick+' 步 · '+f.label);opt.value=f.id;picker.append(opt);
+      }
+      const img=diagnosticNode('img');img.alt='真实诊断关键帧';img.loading='lazy';
+      const state=diagnosticNode('span',null,'subtle');
+      const load=()=>{
+        const frame=frames.find(f=>f.id===picker.value);if(!frame)return;
+        state.textContent='控制步 '+frame.control_tick+' · 尚未认证录像帧同步';
+        img.src='/api/episode-diagnostics/image?'+new URLSearchParams({...target,frame:frame.id});
+      };
+      img.onerror=()=>{state.textContent='关键帧不可读取，请核对产物';};
+      picker.onchange=load;body.append(label,picker,img,state);load();
+    }else body.append(diagnosticNode('div','本回合未发布视觉或残差关键帧','subtle'));
+    body.append(diagnosticNode('div','未采集不代表数值为零；诊断指标不替代正式成功判据。','subtle'));
+  }
+  async function loadEpisodeDiagnostic(){
+    const selection=diagnosticSelection;if(!selection||selection.loaded||selection.pending)return;
+    const generation=diagnosticGeneration;
+    selection.pending=true;
+    const controller=new AbortController();diagnosticAbort=controller;
+    const timer=setTimeout(()=>controller.abort(),15000);
+    $('episode-diagnostic-status').textContent='读取中';
+    try{
+      const response=await fetch('/api/episode-diagnostics?'+new URLSearchParams(selection.target),
+        {cache:'no-store',signal:controller.signal});
+      const data=await response.json();
+      if(!response.ok||data.error)throw Error(data.error||'读取失败');
+      if(generation!==diagnosticGeneration)return;
+      renderEpisodeDiagnostic(data,selection.target);selection.loaded=true;
+    }catch(error){
+      if(generation!==diagnosticGeneration)return;
+      $('episode-diagnostic-status').textContent='读取失败';
+      const retry=diagnosticNode('button','重试');retry.type='button';retry.onclick=loadEpisodeDiagnostic;
+      $('episode-diagnostic-body').replaceChildren(diagnosticNode('span',String(error.message||error),'subtle'),retry);
+    }finally{
+      clearTimeout(timer);selection.pending=false;
+      if(diagnosticAbort===controller)diagnosticAbort=null;
+    }
+  }
+  $('episode-diagnostic-panel').addEventListener('toggle',()=>{
+    if($('episode-diagnostic-panel').open)loadEpisodeDiagnostic();
+  });
   function renderEpisodeSelection(r) {
     const stageOptions=resultStageOptions(r),stagePicker=$('result-stage-picker');
     if(resultStage&&!stageOptions.includes(resultStage))resultStage='';
@@ -4186,6 +4323,7 @@
       stagePicker._signature=stageSignature;
     }
     const choice=syncMedia(r),episode=choice?.episode,stage=resultIsStage(r);
+    syncEpisodeDiagnostic(r,episode);
     const identity=JSON.stringify([r?._folder,episode?._annotation_key??choice?.key]);
     if(inspectorIdentity!==identity){inspectorIdentity=identity;$('review-box').open=false;$('episode-note-panel').open=false;}
     $('result-inspector-title').textContent=episode?(stage?'阶段单元 ':'回合 ')+episode.episode_index:choice?.file?'未关联录像':'回合详情';
