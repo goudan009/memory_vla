@@ -1275,6 +1275,26 @@
     #page-results #result-config-panel .result-membership{padding:6px 0 10px;margin-bottom:8px}
     #page-results #pane-media .result-fold{margin:0}
     @media(max-width:1050px){#page-results #episode-analysis-grid{grid-template-columns:minmax(0,1fr)}}
+    /* Playback and diagnostic workspace: keep related controls together. */
+    #page-results #episode-analysis-grid:has(#episode-diagnostic-panel:not([hidden])){grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:14px;align-items:start}
+    #page-results #episode-analysis-grid>.media-grid{background:transparent;padding:0;display:grid;gap:8px;align-content:start}
+    #page-results #episode-analysis-grid>.media-grid>.video-panel{padding:0!important;background:transparent;min-height:0;height:auto}
+    #page-results #pane-media #video-player[hidden],#page-results #pane-media #video-empty[hidden],#page-results #pane-media #video-feedback[hidden],#page-results #pane-media #preview-panel[hidden],#page-results #episode-action-overview[hidden]{display:none!important}
+    #page-results #pane-media #video-player{width:100%;height:auto;max-height:440px;min-height:0;aspect-ratio:auto;object-fit:contain;background:#182535;border-radius:6px}
+    #page-results #episode-shared-timeline{position:static;box-shadow:none;border:0;border-radius:6px;padding:9px 10px;background:var(--wb-subtle)}
+    #page-results #episode-shared-timeline .diag-time{gap:8px}
+    #page-results #episode-shared-timeline .diag-time-label{font-size:10px;line-height:1.4}
+    #page-results #episode-video-events{background:var(--wb-subtle);border-radius:6px;padding:8px 10px}
+    #page-results #episode-action-overview{padding:9px 10px;background:var(--wb-subtle);border-radius:6px;min-width:0}
+    #page-results #episode-action-overview .diag-channel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:5px}
+    #page-results #episode-action-overview .diag-chart{min-width:0;background:var(--wb-surface);padding:5px;border-radius:4px}
+    #page-results #episode-action-overview .diag-chart-title{font-size:11px;font-weight:600;color:var(--ink)}
+    #page-results #episode-action-overview svg{display:block;width:100%;height:auto;max-height:76px}
+    #page-results #episode-diagnostic-body .diag-chart>svg{max-height:none}
+    #page-results #episode-diagnostic-body .diag-chart{padding:8px 10px}
+    #page-results #episode-diagnostic-body .diag-empty{background:transparent;border:1px dashed var(--wb-border,var(--line));padding:12px}
+    #page-results #pane-media .result-fold{margin-top:4px}
+    @media(max-width:1050px){#page-results #episode-analysis-grid:has(#episode-diagnostic-panel:not([hidden])){grid-template-columns:minmax(0,1fr)}}
     /* Launch management: direct service controls, visible blockers, consistent compact navigation. */
     #page-launch .launch-sidebar>.section-head{padding:14px 14px 0}
     #page-launch .launch-nav{padding:10px 12px 8px}
@@ -1808,7 +1828,9 @@
         <div class="media-grid">
         <div class="video-panel"><div id="video-empty" class="subtle" role="status">暂无录像</div><video id="video-player" aria-label="回合录像" controls preload="metadata" playsinline hidden></video><div id="video-feedback" class="subtle" role="status" hidden>录像加载失败。<button id="video-retry" type="button">重新加载录像</button></div></div>
         <div class="video-panel" id="preview-panel" hidden><div class="preview-head"><span id="preview-title" hidden>相机回放</span><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">三路相机</span></label></div><div id="preview-status" class="subtle" role="status" hidden></div><div id="preview-environments" hidden></div></div>
+        <div id="episode-shared-timeline" hidden></div>
         <div id="episode-video-events" hidden></div>
+        <div id="episode-action-overview" hidden></div>
         </div>
         <section id="episode-diagnostic-panel" aria-label="回合诊断" hidden>
           <div class="diag-heading"><div class="diag-tabs" role="group" aria-label="诊断视图">
@@ -1819,7 +1841,6 @@
           <div id="episode-diagnostic-body"></div>
         </section>
         </div>
-        <div id="episode-shared-timeline" hidden></div>
         <details class="result-fold" id="episode-note-panel" hidden>
           <summary>回合备注 <span id="episode-note-state" class="subtle"></span></summary>
           <div class="result-fold-body">
@@ -4311,6 +4332,7 @@
     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();
     $('episode-video-events').hidden=true;$('episode-video-events').replaceChildren();
     $('episode-shared-timeline').hidden=true;$('episode-shared-timeline').replaceChildren();
+    $('episode-action-overview').hidden=true;$('episode-action-overview').replaceChildren();
     $('episode-diagnostic-status').textContent='';
     if(target)loadEpisodeDiagnostic();
   }
@@ -4437,6 +4459,49 @@
   function nearestDiagnosticTick(ticks,tick){
     return ticks.reduce((best,t)=>Math.abs(t-tick)<Math.abs(best-tick)||(Math.abs(t-tick)===Math.abs(best-tick)&&t<best)?t:best,ticks[0]);
   }
+  // Legacy recordings do not carry a certified frame-to-control-step map.
+  // Use the actual media duration, never evaluation wall-clock duration, for
+  // an explicitly approximate, bidirectional playback position.
+  function diagnosticVideo(s){
+    const p=$('video-player'),choice=syncMedia(selected);
+    return diagnosticSelection===s&&detailTab==='media'&&selected?._folder===videoRun&&
+      choice?.episode?.video_file===videoFile&&!!videoFile&&!p.hidden&&!p.error&&
+      p.readyState>=1&&diagFinite(p.duration)&&p.duration>0?p:null;
+  }
+  function diagnosticSeekVideo(s,tick){
+    const p=diagnosticVideo(s),end=$('episode-shared-timeline')._end;
+    if(!p||!diagFinite(end)||end<=0)return;
+    const time=Math.max(0,Math.min(p.duration,tick/end*p.duration));
+    if(Math.abs(p.currentTime-time)>.015){try{p.currentTime=time;}catch{}}
+  }
+  function diagnosticFromVideo(){
+    const s=diagnosticSelection,host=$('episode-shared-timeline');
+    if(!s?.draw||host.hidden||host._selection!==s||s.scrubbing)return;
+    const p=diagnosticVideo(s),end=host._end;
+    if(!p||!diagFinite(end)||end<=0)return;
+    const tick=Math.max(0,Math.min(end,Math.round(p.currentTime/p.duration*end)));
+    if(tick===s.tick)return;
+    s.tick=tick;
+    const range=host.querySelector('input'),out=host.querySelector('output');
+    if(range)range.value=String(tick);if(out)out.textContent='Step '+tick+' / '+end;
+    // Redraw curves at a bounded rate and avoid reloading identical sparse
+    // diagnostic images as the player advances.
+    const now=performance.now();
+    if(s.tab==='behavior'){
+      if(!p.paused&&!p.seeking&&now-(s.lastPlaybackDraw||0)<140)return;
+    }else{
+      const frames=s.tab==='visual'?[...(s.data?.presentation||[]),...(s.data?.frames||[]).filter(f=>f.kind==='attention')]:
+        [...(s.data?.presentation||[]).filter(f=>f.network),...(s.data?.frames||[]).filter(f=>f.kind==='residual')];
+      const ticks=frames.map(f=>f.control_tick).filter(diagFinite);
+      const sample=ticks.length?nearestDiagnosticTick(ticks,tick):null;
+      if(sample===s.lastDisplayedSample)return;
+    }
+    s.lastPlaybackDraw=now;s.draw();
+  }
+  function updateDiagnosticVideoLabel(s){
+    const host=$('episode-shared-timeline'),note=host.querySelector('.diag-time-label');
+    if(note)note.textContent=diagnosticVideo(s)?'录像与控制步按进度近似联动 · 非逐帧标定；热图取最近采集帧。':'录像未就绪或不可用 · 可独立查看控制步。';
+  }
   function renderSharedDiagnosticTimeline(data,s,draw){
     const host=$('episode-shared-timeline');
     const ticks=[...(data.curves?.control_tick||[]),...(data.frames||[]).map(f=>f.control_tick),...(data.presentation||[]).map(f=>f.control_tick)].filter(diagFinite);
@@ -4445,22 +4510,29 @@
     if(host.hidden){host.replaceChildren();return;}
     s.tick=Math.max(0,Math.min(end,s.tick));
     if(host._selection===s&&host._end===end&&host.firstChild){
-      host.querySelector('input').value=String(s.tick);host.querySelector('output').textContent='Step '+s.tick+' / '+end;return;
+      host.querySelector('input').value=String(s.tick);host.querySelector('output').textContent='Step '+s.tick+' / '+end;updateDiagnosticVideoLabel(s);return;
     }
     host._selection=s;host._end=end;host.replaceChildren();
     const bar=diagnosticNode('div',null,'diag-time'),label=diagnosticNode('strong','控制时间轴'),range=diagnosticNode('input'),out=diagnosticNode('output','Step '+s.tick+' / '+end);
     range.type='range';range.min='0';range.max=String(end);range.step='1';range.value=String(s.tick);range.setAttribute('aria-label','统一控制时间轴');
-    range.oninput=()=>{out.textContent='Step '+range.value+' / '+end;};
-    range.onchange=()=>{s.tick=Number(range.value);draw();};
-    bar.append(label,range,out);host.append(bar,diagnosticNode('div','视觉及网络展示最近实际采集帧；录像帧同步尚未认证。','diag-time-label'));
+    range.onpointerdown=()=>{s.scrubbing=true;diagnosticVideo(s)?.pause();};
+    range.oninput=()=>{
+      s.scrubbing=true;s.tick=Number(range.value);out.textContent='Step '+s.tick+' / '+end;
+      diagnosticSeekVideo(s,s.tick);
+      const now=performance.now();if(now-(s.lastScrubDraw||0)>120){s.lastScrubDraw=now;draw();}
+    };
+    const finish=()=>{s.tick=Number(range.value);diagnosticSeekVideo(s,s.tick);s.scrubbing=false;draw();};
+    range.onchange=finish;range.onpointerup=()=>{if(s.scrubbing)finish();};range.onpointercancel=()=>{if(s.scrubbing)finish();};range.onblur=()=>{if(s.scrubbing)finish();};
+    bar.append(label,range,out);host.append(bar,diagnosticNode('div','','diag-time-label'));updateDiagnosticVideoLabel(s);
   }
   function diagTimeline(parent,ticks,selection,draw){
     if(!ticks.length)return;
     const frameTick=nearestDiagnosticTick(ticks,selection.tick);
+    selection.lastDisplayedSample=frameTick;
     const index=ticks.indexOf(frameTick),bar=diagnosticNode('div',null,'diag-time');
     const prev=diagnosticNode('button','‹'),next=diagnosticNode('button','›');
     prev.type=next.type='button';prev.title='上一采集时刻';next.title='下一采集时刻';prev.disabled=index<=0;next.disabled=index>=ticks.length-1;
-    const choose=i=>{selection.tick=ticks[i];draw();};prev.onclick=()=>choose(index-1);next.onclick=()=>choose(index+1);
+    const choose=i=>{selection.tick=ticks[i];diagnosticSeekVideo(selection,selection.tick);draw();};prev.onclick=()=>choose(index-1);next.onclick=()=>choose(index+1);
     const label=diagnosticNode('span','采集 Step '+frameTick+' · '+(index+1)+'/'+ticks.length+(frameTick!==selection.tick?' · 最近采集帧':''));
     bar.append(prev,label,next);parent.append(bar);
     // Seeking the video is not certified by a control-frequency alone.
@@ -4543,6 +4615,9 @@
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
     selection.data=data;diagOverview(data);diagEvents(data);
+    const actionOverview=$('episode-action-overview');actionOverview.replaceChildren();
+    if(data.available)diagChannelCharts(actionOverview,data.summary?.physical_action_groups);
+    actionOverview.hidden=!actionOverview.children.length;
     function draw(){
       if(diagnosticSelection!==selection)return;
       const body=$('episode-diagnostic-body');body.replaceChildren();
@@ -4557,11 +4632,11 @@
         diagLine(body,'物体抬升高度（cm）',c.control_tick,c.bag_lift_m,100,selection.tick);
         if(c.grasp_angle_deg)diagLine(body,'抓取姿态误差（°）',c.control_tick,c.grasp_angle_deg,1,selection.tick);
         diagHeld(body,data.held_events,s.control_steps);
-        diagChannelCharts(body,s.physical_action_groups);
+
       }
       const note=diagnosticNode('details');note.append(diagnosticNode('summary','数据说明','diag-key'),diagnosticNode('div','按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。','diag-key'));body.append(note);
     }
-    selection.draw=draw;draw();
+    selection.draw=draw;draw();diagnosticFromVideo();
     $('episode-diagnostic-status').textContent=data.available?'':'未采集';
   }
   document.querySelectorAll('[data-diag-tab]').forEach(b=>b.onclick=()=>{
@@ -5543,6 +5618,9 @@
   };
   $('video-player').onloadeddata=()=>{$('video-feedback').hidden=true;replayReady=true;drawReplayFrames();};
   for(const event of ['ontimeupdate','onseeked','onplay','onpause']) $('video-player')[event]=drawReplayFrames;
+  for(const event of ['loadedmetadata','loadeddata','timeupdate','seeked','pause','ended','error']){
+    $('video-player').addEventListener(event,()=>{const s=diagnosticSelection;if(s){updateDiagnosticVideoLabel(s);diagnosticFromVideo();}});
+  }
   $('video-player').onerror=()=>{if(!videoFile)return;replayReady=false;$('video-feedback').hidden=false;$('preview-environments').hidden=true;if(replayEnabled) $('preview-status').textContent='本集录像加载失败，可点击重新加载录像。';};
   $('video-retry').onclick=()=>{if(!videoFile)return;$('video-feedback').hidden=true;replayReady=false;$('video-player').load();};
   if(typeof window!=='undefined') window.addEventListener('pagehide',stopPreview);
