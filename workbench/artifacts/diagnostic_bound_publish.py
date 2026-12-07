@@ -52,9 +52,16 @@ def publish(directory, archive, *, job_id, unit_id, attempt_index=1, verify_only
     directory=Path(directory).resolve(strict=True)
     archive=Path(archive).resolve(strict=True)
     job=_json(_file(directory,'job.json',MAX_MANIFEST))
-    if job.get('id',job.get('job_id'))!=job_id:
+    if job.get('job_id')!=job_id:
         raise ValueError('registered job identity mismatch')
-    records=_json(_file(directory,'stage_diagnostics.json',MAX_MANIFEST))['records']
+    from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
+    plan=job['stage_plan']
+    config=plan.get('bound_diagnostic')
+    if not config or job.get('policy_identity',{}).get('residual_diagnostic')!='bound':
+        raise ValueError('job is not a registered bound diagnostic evaluation')
+    artifact=read_stage_artifact(directory,plan,include_records=True)
+    if artifact is None:raise ValueError('no finalized native stage artifact')
+    records=artifact['records']
     matches=[r for r in records if r.get('unit_id')==unit_id
              and r.get('attempt_index',1)==attempt_index and r.get('valid') is True]
     if len(matches)!=1:
@@ -76,8 +83,14 @@ def publish(directory, archive, *, job_id, unit_id, attempt_index=1, verify_only
             if (not HEX.fullmatch(rid) or rid in requests or req['identity']['control_tick']!=tick):
                 raise ValueError('ambiguous simulator request')
             requests[rid]=req
-    if not 0<len(requests)<=MAX_SAMPLES:
-        raise ValueError('no independent diagnostic requests or sample budget exceeded')
+    skipped=[r['control_tick'] for r in events if r.get('event')=='decision_skipped']
+    request_ticks=[req['identity']['control_tick'] for req in requests.values()]
+    stride=config.get('stride')
+    if type(stride) is not int or stride!=10 or config.get('max_samples')!=MAX_SAMPLES:
+        raise ValueError('unsupported frozen diagnostic sampling configuration')
+    expected=list(range(0,row['steps'],stride))
+    if not 0<len(requests)<=MAX_SAMPLES or sorted(request_ticks+skipped)!=expected:
+        raise ValueError('missing, repeated or out-of-budget simulator sampling ticks')
     found={}
     for con in sorted(archive.iterdir()):
         if con.is_symlink() or not con.is_dir() or not con.name.startswith('connection-'):
@@ -93,6 +106,7 @@ def publish(directory, archive, *, job_id, unit_id, attempt_index=1, verify_only
         raise ValueError('transfer incomplete: missing independently recorded requests')
     certified=[]
     no_native=[]
+    parity_checks=[]
     for rid,req in sorted(requests.items(),key=lambda x:x[1]['identity']['control_tick']):
         con,p=found[rid]
         absent=p/'no_native_call.json'
@@ -131,12 +145,17 @@ def publish(directory, archive, *, job_id, unit_id, attempt_index=1, verify_only
             ev=validate_execution(receipt,trace,row,job_id=job_id,
                                   checkpoint_sha256=identity['checkpoint_sha256'],capture_path=cap)
             ev.update(native_call=i,physical_chunks_sha256=complete['physical_chunks_sha256'])
+            parity=receipt.get('first_capture_parity')
+            if parity is not None:
+                if not isinstance(parity,dict) or not parity or any(v is not True for v in parity.values()):
+                    raise ValueError('native capture parity was not verified')
+                parity_checks.append(req['identity']['control_tick'])
             call_evidence.append(ev)
         certified.append((req['identity']['control_tick'],p,raw,complete,call_evidence))
-    if not certified:
-        raise ValueError('no actual fresh native capture')
+    if not certified or not parity_checks:
+        raise ValueError('no actual fresh native capture with native parity evidence')
     result=dict(identity=identity,recorded_request_count=len(requests),
-                captured_ticks=[v[0] for v in certified],te_only_ticks=no_native)
+                captured_ticks=[v[0] for v in certified],te_only_ticks=no_native,client_cached_ticks=skipped)
     if verify_only:
         return result
     parent=trace.parent.parent/'diagnostics'
@@ -169,7 +188,7 @@ def publish(directory, archive, *, job_id, unit_id, attempt_index=1, verify_only
         manifest=dict(schema=SCHEMA,identity=identity,control_hz=None,frames=frames,
             presentation=presentation,presentation_sources=sources,
             diagnostic_sampling=dict(request_count=len(requests),captured_ticks=result['captured_ticks'],
-                                    te_only_ticks=no_native,scope='structural_adapter_not_native_DiT'))
+                                    te_only_ticks=no_native,client_cached_ticks=skipped,scope='structural_adapter_not_native_DiT'))
         _presentation(manifest,frames,row['steps'])
         payload=json.dumps(manifest,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode()
         if len(payload)>MAX_MANIFEST:raise ValueError('manifest budget exceeded')
