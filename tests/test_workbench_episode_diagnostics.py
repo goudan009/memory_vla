@@ -51,6 +51,14 @@ def test_trace_is_bound_to_real_env_and_attempt(tmp_path):
     assert d["summary"]["physical_contact_rate"] is None
     assert d["held_events"]==[{"tick":0,"held":False},{"tick":2,"held":True},{"tick":3,"held":False}]
     assert d["video_sync"] is None
+    curves=d["curves"]
+    assert curves["control_tick"]==[0,1,2,3]
+    assert curves["joint_positions"]==[[0,0],[.01,0],[.02,0],[.03,0]]
+    assert curves["joint_velocities"]==[[.3,0]]*4
+    assert curves["action_control_tick"]==[1,2,3]
+    assert curves["applied_physical_action"]==[[.1]*23]*3
+    assert "grasp_object_frame_error_m" not in curves
+    assert "grasp_distance_m" not in curves
 
 def test_unavailable_or_invalid(tmp_path):
     row,trace=fixture(tmp_path)
