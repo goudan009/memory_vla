@@ -990,7 +990,7 @@
     #page-results #pane-media .result-fold>summary .review-status{margin-left:auto;font-size:10px}
     /* Wide episode workspace, using the existing A2 theme tokens. */
     #page-results .result-content-grid:has(#episode-diagnostic-panel:not([hidden])){grid-template-columns:minmax(0,1fr)}
-    #page-results #pane-episodes.diagnostic-compact #details{display:none}
+    #page-results #pane-episodes.diagnostic-compact #result-episode-table-fold:not([open]) #details{display:none}
     #diagnostic-episode-strip{display:flex;gap:5px;flex-wrap:wrap;padding:4px 0 2px}
     #diagnostic-episode-strip[hidden],#episode-video-events[hidden]{display:none!important}
     #diagnostic-episode-strip button{flex:1 0 64px;min-height:30px;padding:3px 6px;font-size:11px;white-space:nowrap;border:1px solid var(--line);border-radius:5px;background:var(--wb-surface)}
@@ -1250,6 +1250,31 @@
     #page-results .result-log-options .result-log-tools{border:0;padding:5px 0 0}
     #page-results .result-log-sources:empty{display:none}
     @media(max-width:540px){#page-results .summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    /* Episode-first analysis workspace. The directory stops at evaluation sets. */
+    #page-results #result-episode-table-fold>summary{font-size:11px;color:var(--muted);cursor:pointer;padding:5px 0}
+    #page-results #result-episode-table-fold[hidden],#page-results #episode-shared-timeline[hidden],#page-results #result-close-inspector[hidden]{display:none!important}
+    #page-results #diagnostic-episode-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:5px;max-height:132px;overflow:auto}
+    #page-results #diagnostic-episode-strip button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:32px;border:1px solid var(--wb-border,var(--line));background:var(--wb-subtle);color:var(--ink)}
+    #page-results #diagnostic-episode-strip button[aria-pressed=true]{border-color:var(--wb-accent);background:var(--wb-selected,var(--soft));color:var(--wb-accent)}
+    #page-results #diagnostic-episode-strip .episode-dot{font-size:10px;color:var(--muted)}
+    #page-results #diagnostic-episode-strip .episode-dot.success{color:var(--wb-accent)}
+    #page-results #diagnostic-episode-strip .episode-dot.failed{color:#a66262}
+    #page-results #pane-episodes .details{padding-top:4px}
+    #page-results .result-content-grid:has(#pane-media:not([hidden])){grid-template-columns:minmax(0,1fr);gap:6px}
+    #page-results #pane-media{margin:0;border:0}
+    #page-results #episode-analysis-grid{grid-template-columns:minmax(0,37fr) minmax(0,63fr);align-items:start;padding:6px 0 8px;gap:12px}
+    #page-results #episode-analysis-grid:has(#episode-diagnostic-panel[hidden]){grid-template-columns:minmax(0,1fr)}
+    #page-results #episode-diagnostic-overview{padding:8px 0;grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+    #page-results #pane-media .result-inspector-head,#page-results #pane-media .episode-summary{padding-left:0;padding-right:0}
+    #page-results #episode-diagnostic-body .diag-chart>svg{max-height:164px}
+    #page-results #episode-diagnostic-body .diag-channel-grid .diag-chart>svg{max-height:72px}
+    #page-results #episode-shared-timeline{position:sticky;bottom:0;z-index:2;background:var(--wb-surface);border-top:1px solid var(--wb-border,var(--line));padding:8px 10px;display:grid;gap:5px;box-shadow:0 -3px 10px #223a5410}
+    #page-results #episode-shared-timeline .diag-time{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px}
+    #page-results #episode-shared-timeline input{flex:1;min-width:100px;accent-color:var(--wb-accent)}
+    #page-results #episode-shared-timeline .diag-time-label{font-size:11px;color:var(--muted)}
+    #page-results #result-config-panel .result-membership{padding:6px 0 10px;margin-bottom:8px}
+    #page-results #pane-media .result-fold{margin:0}
+    @media(max-width:1050px){#page-results #episode-analysis-grid{grid-template-columns:minmax(0,1fr)}}
     /* Launch management: direct service controls, visible blockers, consistent compact navigation. */
     #page-launch .launch-sidebar>.section-head{padding:14px 14px 0}
     #page-launch .launch-nav{padding:10px 12px 8px}
@@ -1769,15 +1794,14 @@
       <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-compare-open" type="button">统计表格</button></div><details class="result-tree-filter"><summary>查找与筛选 <span id="result-filter-active" class="subtle" hidden>已筛选</span></summary><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" hidden aria-hidden="true" tabindex="-1"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-filter-label">状态</div><div class="result-state-tabs" id="result-state-tabs" role="group" aria-label="运行状态"></div><div class="result-filter-label">评估方式</div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div></details><div class="result-kind-tabs result-nature-tabs" role="group" aria-label="实验性质"><button data-result-nature="all" aria-pressed="true">全部</button><button data-result-nature="research" aria-pressed="false">科研</button><button data-result-nature="engineering" aria-pressed="false">工程</button><button data-result-nature="unknown" aria-pressed="false">未分类</button></div><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
       <section aria-label="选中运行详情">
         <div class="detail-heading"><div><div id="detail-path" class="eyebrow">选择一次评估</div><h2 id="detail-title">运行详情</h2><div id="detail-subtitle" class="subtle"></div></div><div class="heading-status"><span id="detail-status"></span><span id="detail-mode" class="subtle"></span><div class="result-header-tools"><button type="button" id="result-export-analysis">导出 JSON</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div></div></div>
-        <div class="result-membership" id="result-membership" hidden><label for="result-research-select">所属训练的研究归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存训练归属</button><a id="result-research-manage" href="/workbench">管理所属训练 ↗</a><span id="result-research-message" role="status"></span></div>
         
         <div class="summary" id="summary"></div>
         <div id="result-duration-brief" hidden></div><details id="result-live-fold" hidden><summary>当前环境</summary><div id="result-environments" class="result-environments" hidden></div></details>
         <div id="result-stage-picker" role="group" aria-label="阶段筛选" hidden></div>
         <div class="result-content-grid">
-          <div id="pane-episodes" aria-label="回合记录"><div class="details" id="details"></div><div id="diagnostic-episode-strip" aria-label="回合选择" hidden></div></div>
+          <div id="pane-episodes" aria-label="回合记录"><div id="diagnostic-episode-strip" aria-label="回合选择" hidden></div><details id="result-episode-table-fold"><summary>回合明细表</summary><div class="details" id="details"></div></details></div>
           <div id="pane-media" aria-label="回合详情" hidden>
-          <div class="result-inspector-head"><h3 id="result-inspector-title">回合详情</h3><button type="button" id="result-close-inspector">关闭</button></div>
+          <div class="result-inspector-head"><h3 id="result-inspector-title">回合详情</h3><button type="button" id="result-close-inspector" hidden>收起详情</button></div>
         <div class="episode-summary" id="episode-summary" aria-live="polite"></div>
         <div id="episode-diagnostic-overview" hidden></div>
         <div class="episode-analysis-grid" id="episode-analysis-grid">
@@ -1795,10 +1819,7 @@
           <div id="episode-diagnostic-body"></div>
         </section>
         </div>
-        <details class="result-fold" id="episode-diagnostic-panel" hidden>
-          <summary>行为与网络诊断 <span class="subtle" id="episode-diagnostic-status"></span></summary>
-          <div class="result-fold-body" id="episode-diagnostic-body" aria-live="polite"></div>
-        </details>
+        <div id="episode-shared-timeline" hidden></div>
         <details class="result-fold" id="episode-note-panel" hidden>
           <summary>回合备注 <span id="episode-note-state" class="subtle"></span></summary>
           <div class="result-fold-body">
@@ -1822,7 +1843,7 @@
         <div class="result-info" id="pane-info">
         <nav class="result-extra-nav" aria-label="附加信息"><button type="button" data-result-extra="metrics" aria-controls="result-metrics-panel" aria-expanded="false">详细指标</button><button type="button" data-result-extra="config" aria-controls="result-config-panel" aria-expanded="false">评估配置</button><button type="button" data-result-extra="log" aria-controls="result-log-panel" aria-expanded="false">运行日志</button></nav>
         <div class="result-extra-panel" id="result-metrics-panel" hidden></div>
-        <div class="result-extra-panel" id="result-config-panel" hidden><div class="details" id="configuration-details"></div><details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details></div>
+        <div class="result-extra-panel" id="result-config-panel" hidden><div class="result-membership" id="result-membership" hidden><label for="result-research-select">所属训练的研究归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存训练归属</button><a id="result-research-manage" href="/workbench">管理所属训练 ↗</a><span id="result-research-message" role="status"></span></div><div class="details" id="configuration-details"></div><details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details></div>
         <div class="result-extra-panel" id="result-log-panel" hidden><div id="log"></div></div>
         </div>
       </section>
@@ -4260,17 +4281,21 @@
     return {run,episode_key:raw.startsWith('native:')?raw:'native:'+raw};
   }
   function renderDiagnosticEpisodeStrip(r,episode,enabled){
-    const strip=$('diagnostic-episode-strip');
+    const strip=$('diagnostic-episode-strip'),fold=$('result-episode-table-fold');
+    const rows=filteredResultEpisodes(r);
+    enabled=!!r&&rows.length>0;
     $('pane-episodes').classList.toggle('diagnostic-compact',enabled);strip.hidden=!enabled;
-    if(!enabled){strip.replaceChildren();strip._key=null;return;}
-    const rows=mediaEpisodes(r).filter(e=>!resultStage||episodeStageIds(e).includes(resultStage));
-    const key=JSON.stringify([r._folder,episode._annotation_key,rows.map(e=>[e.episode_index,e._annotation_key,e.source_episode_id,e.instance_id,e.success,e.valid])]);
+    if(fold._run!==r?._folder){fold._run=r?._folder;fold.open=!enabled;}
+    if(!enabled){strip.replaceChildren();strip._key=null;fold.open=true;return;}
+    const key=JSON.stringify([r._folder,episode?.episode_index,episode?._annotation_key,detailTab,rows.map(e=>[e.episode_index,e._annotation_key,e.source_episode_id,e.instance_id,e.success,e.valid])]);
     if(strip._key===key)return;strip._key=key;strip.replaceChildren();
     for(const e of rows){
-      const id=e.source_episode_id??e.instance_id??e.episode_index;
-      const b=diagnosticNode('button',(e.valid===false?'× ':e.success===true?'● ':'○ ')+String(id));
-      b.type='button';b.title='回合 '+e.episode_index+' · '+episodeOutcome(r,e);
-      b.setAttribute('aria-pressed',String(e._annotation_key===episode._annotation_key));
+      const outcome=episodeOutcome(r,e),id=e.episode_index;
+      const b=diagnosticNode('button'),dot=diagnosticNode('span',outcome==='成功'?'●':outcome==='失败'?'○':outcome==='无效'?'×':'·','episode-dot '+(outcome==='成功'?'success':outcome==='失败'?'failed':''));
+      dot.setAttribute('aria-hidden','true');
+      b.append(dot,document.createTextNode((resultIsStage(r)?'单元 ':'回合 ')+String(id)));
+      b.type='button';b.title=outcome+' · 实例 '+(e.source_episode_id??e.instance_id??'—')+' · '+resultTime(e.duration_s);
+      b.setAttribute('aria-pressed',String(detailTab==='media'&&!!episode&&e.episode_index===episode.episode_index&&e._annotation_key===episode._annotation_key));
       b.onclick=()=>chooseEpisode(e.episode_index,false);strip.append(b);
     }
   }
@@ -4285,6 +4310,7 @@
     diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',query:'right_arm',mode:'fused',tick:0,flow:'effective_delta'}:null;
     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();
     $('episode-video-events').hidden=true;$('episode-video-events').replaceChildren();
+    $('episode-shared-timeline').hidden=true;$('episode-shared-timeline').replaceChildren();
     $('episode-diagnostic-status').textContent='';
     if(target)loadEpisodeDiagnostic();
   }
@@ -4385,10 +4411,11 @@
     const root=$('episode-diagnostic-overview');root.replaceChildren();root.hidden=!data.available;if(!data.available)return;
     const s=data.summary||{};
     const distance=s.min_grasp_distance_m;
+    const episode=syncMedia(selected)?.episode;
     const fields=[['最近参考距离',diagnosticNumber(distance,100),'cm'],['最大抬升',diagnosticNumber(s.bag_max_lift_m,100),'cm'],
       ['目标接触率',diagnosticNumber(s.physical_contact_rate,100,1),'%'],['建立抓持',s.ever_held===true?'是':s.ever_held===false?'否':'—',''],
       ['执行步数',diagFinite(s.control_steps)?String(s.control_steps):'—',''],
-      ['视觉采集时刻',String(new Set((data.frames||[]).filter(f=>f.kind==='attention').map(f=>f.control_tick)).size),'']];
+      ['实际耗时',resultTime(episode?.duration_s),'']];
     for(const [label,value,unit] of fields){
       const el=diagnosticNode('div',null,'diag-kpi'),strong=diagnosticNode('strong',value==='—'?'—':value+(unit?' '+unit:''));
       if(value==='—'){strong.classList.add('missing');strong.title='未采集或未认证';}
@@ -4407,16 +4434,35 @@
     const cap=diagnosticNode('figcaption',label);img.onerror=()=>{cap.textContent=label+' · 读取失败';};
     figure.append(img,cap);parent.append(figure);
   }
+  function nearestDiagnosticTick(ticks,tick){
+    return ticks.reduce((best,t)=>Math.abs(t-tick)<Math.abs(best-tick)||(Math.abs(t-tick)===Math.abs(best-tick)&&t<best)?t:best,ticks[0]);
+  }
+  function renderSharedDiagnosticTimeline(data,s,draw){
+    const host=$('episode-shared-timeline');
+    const ticks=[...(data.curves?.control_tick||[]),...(data.frames||[]).map(f=>f.control_tick),...(data.presentation||[]).map(f=>f.control_tick)].filter(diagFinite);
+    const end=diagFinite(data.summary?.control_steps)?Math.max(data.summary.control_steps,...ticks,0):Math.max(...ticks,0);
+    host.hidden=!data.available||end<=0;
+    if(host.hidden){host.replaceChildren();return;}
+    s.tick=Math.max(0,Math.min(end,s.tick));
+    if(host._selection===s&&host._end===end&&host.firstChild){
+      host.querySelector('input').value=String(s.tick);host.querySelector('output').textContent='Step '+s.tick+' / '+end;return;
+    }
+    host._selection=s;host._end=end;host.replaceChildren();
+    const bar=diagnosticNode('div',null,'diag-time'),label=diagnosticNode('strong','控制时间轴'),range=diagnosticNode('input'),out=diagnosticNode('output','Step '+s.tick+' / '+end);
+    range.type='range';range.min='0';range.max=String(end);range.step='1';range.value=String(s.tick);range.setAttribute('aria-label','统一控制时间轴');
+    range.oninput=()=>{out.textContent='Step '+range.value+' / '+end;};
+    range.onchange=()=>{s.tick=Number(range.value);draw();};
+    bar.append(label,range,out);host.append(bar,diagnosticNode('div','视觉及网络展示最近实际采集帧；录像帧同步尚未认证。','diag-time-label'));
+  }
   function diagTimeline(parent,ticks,selection,draw){
     if(!ticks.length)return;
-    if(!ticks.includes(selection.tick))selection.tick=ticks[0];
-    const index=ticks.indexOf(selection.tick),bar=diagnosticNode('div',null,'diag-time');
+    const frameTick=nearestDiagnosticTick(ticks,selection.tick);
+    const index=ticks.indexOf(frameTick),bar=diagnosticNode('div',null,'diag-time');
     const prev=diagnosticNode('button','‹'),next=diagnosticNode('button','›');
     prev.type=next.type='button';prev.title='上一采集时刻';next.title='下一采集时刻';prev.disabled=index<=0;next.disabled=index>=ticks.length-1;
     const choose=i=>{selection.tick=ticks[i];draw();};prev.onclick=()=>choose(index-1);next.onclick=()=>choose(index+1);
-    const range=diagnosticNode('input');range.type='range';range.min='0';range.max=String(ticks.length-1);range.step='1';range.value=String(index);range.disabled=ticks.length<=1;range.setAttribute('aria-label','已采集控制步');range.onchange=()=>choose(Number(range.value));
-    const label=diagnosticNode('span','Step '+selection.tick+' · '+(index+1)+'/'+ticks.length);
-    bar.append(prev,range,next,label);parent.append(bar);
+    const label=diagnosticNode('span','采集 Step '+frameTick+' · '+(index+1)+'/'+ticks.length+(frameTick!==selection.tick?' · 最近采集帧':''));
+    bar.append(prev,label,next);parent.append(bar);
     // Seeking the video is not certified by a control-frequency alone.
     if(ticks.length===1)label.title='仅有一个实际采集时刻';
   }
@@ -4439,7 +4485,8 @@
     const ticks=[...new Set([...structured.map(f=>f.control_tick),...legacy.map(f=>f.control_tick)])].sort((a,b)=>a-b);
     if(!ticks.length){diagEmpty(body,'视觉关注未采集');return;}
     diagTimeline(body,ticks,s,draw);
-    const p=structured.find(f=>f.control_tick===s.tick);
+    const frameTick=nearestDiagnosticTick(ticks,s.tick);
+    const p=structured.find(f=>f.control_tick===frameTick);
     if(p){
       const queries=diagQueries.filter(k=>p.queries[k]);if(!queries.includes(s.query))s.query=queries[0];
       const views=p.queries[s.query]||{},modes=[['original','原始图像'],...['semantic','fused'].filter(k=>views[k]).map(k=>[k,k==='semantic'?'语义注意力':'融合注意力'])];
@@ -4456,7 +4503,7 @@
     }else{
       // Historical certified composite images remain available; do not crop
       // them into invented camera images or estimate their attention mass.
-      const frames=legacy.filter(f=>f.control_tick===s.tick),groups=[...new Set(frames.map(diagLegacyQuery))];
+      const frames=legacy.filter(f=>f.control_tick===frameTick),groups=[...new Set(frames.map(diagLegacyQuery))];
       if(!groups.includes(s.query))s.query=groups[0];
       diagSwitch(body,groups.map(k=>[k,diagNames[k]||'其他']),s.query,v=>{s.query=v;draw();},'身体部件');
       const selectedFrames=frames.filter(f=>diagLegacyQuery(f)===s.query);
@@ -4471,11 +4518,12 @@
       const old=(data.frames||[]).filter(f=>f.kind==='residual');
       if(!old.length){diagEmpty(body,'网络残差未采集');return;}
       diagTimeline(body,[...new Set(old.map(f=>f.control_tick))].sort((a,b)=>a-b),s,draw);
-      for(const f of old.filter(f=>f.control_tick===s.tick))diagImage(body,f.id,f.label,s);
+      const frameTick=nearestDiagnosticTick([...new Set(old.map(f=>f.control_tick))],s.tick);
+      for(const f of old.filter(f=>f.control_tick===frameTick))diagImage(body,f.id,f.label,s);
       return;
     }
     diagTimeline(body,frames.map(f=>f.control_tick).sort((a,b)=>a-b),s,draw);
-    const p=frames.find(f=>f.control_tick===s.tick);
+    const p=frames.find(f=>f.control_tick===nearestDiagnosticTick(frames.map(f=>f.control_tick),s.tick));
     diagSwitch(body,[['raw_delta','原始残差'],['effective_delta','实际施加'],['native_velocity','原生流速度']],s.flow,v=>{s.flow=v;draw();},'网络分量');
     const rows=p.network[s.flow],all=diagGroups.flatMap(k=>rows[k]),max=Math.max(...all,0),denom=max||1;
     const averages=diagGroups.map(k=>[k,Math.sqrt(rows[k].reduce((a,b)=>a+b*b,0)/rows[k].length)]);
@@ -4499,6 +4547,7 @@
       if(diagnosticSelection!==selection)return;
       const body=$('episode-diagnostic-body');body.replaceChildren();
       document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===selection.tab)));
+      renderSharedDiagnosticTimeline(data,selection,draw);
       if(!data.available){diagEmpty(body,data.reason||'本回合未采集');return;}
       if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
@@ -4509,12 +4558,6 @@
         if(c.grasp_angle_deg)diagLine(body,'抓取姿态误差（°）',c.control_tick,c.grasp_angle_deg,1,selection.tick);
         diagHeld(body,data.held_events,s.control_steps);
         diagChannelCharts(body,s.physical_action_groups);
-        if(diagFinite(s.control_steps)&&s.control_steps>0){
-          const bar=diagnosticNode('div',null,'diag-time'),range=diagnosticNode('input'),out=diagnosticNode('span','Step '+selection.tick+' / '+s.control_steps);
-          range.type='range';range.min='0';range.max=String(s.control_steps);range.step='1';range.value=String(selection.tick);
-          range.setAttribute('aria-label','行为控制时间轴');range.oninput=()=>{out.textContent='Step '+range.value+' / '+s.control_steps;};
-          range.onchange=()=>{selection.tick=Number(range.value);draw();};bar.append(range,out);body.append(bar);
-        }
       }
       const note=diagnosticNode('details');note.append(diagnosticNode('summary','数据说明','diag-key'),diagnosticNode('div','按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。','diag-key'));body.append(note);
     }
@@ -4655,7 +4698,8 @@
   document.querySelectorAll('[data-result-extra]').forEach(b=>b.onclick=()=>setResultExtra(resultExtra===b.dataset.resultExtra?'':b.dataset.resultExtra));
   function renderDetailTabs() {
     const run=selected?._folder??null;
-    if(detailRun!==run){detailRun=run;detailTab='episodes';stopPreview();$('video-player').pause();setResultExtra('');$('result-live-fold').open=false;$('result-note-panel').open=false;}
+    if(detailRun!==run){detailRun=run;detailTab=mediaOptions(selected).length?'media':'episodes';stopPreview();$('video-player').pause();setResultExtra('');$('result-live-fold').open=false;$('result-note-panel').open=false;}
+    if(selected&&detailTab==='episodes'&&filteredResultEpisodes(selected).length&&!$('result-episode-table-fold').open)detailTab='media';
     $('pane-episodes').hidden=false;
     $('pane-media').hidden=!selected||detailTab!=='media';
     $('pane-info').hidden=!selected;
@@ -5001,7 +5045,7 @@
   function resetResultFilters(){resultKind='all';resultNature='all';}
   function resultStageOptions(r){return resultIsStage(r)?[...new Set([...resultStageIds(r),...mediaEpisodes(r).flatMap(episodeStageIds)])]:[];}
   function filteredResultEpisodes(r){const eps=mediaEpisodes(r);return resultIsStage(r)&&resultStage?eps.filter(e=>episodeStageIds(e).includes(resultStage)):eps;}
-  function chooseResultStage(id){resultStage=resultStage===id?'':id;resultStageRun=selected?._folder;mediaChoice=null;mediaEpisodeIdentity=null;detailRun=selected?._folder;detailTab='episodes';stopPreview();$('video-player').pause();render();}
+  function chooseResultStage(id){resultStage=resultStage===id?'':id;resultStageRun=selected?._folder;mediaChoice=null;mediaEpisodeIdentity=null;detailRun=selected?._folder;detailTab=mediaOptions(selected).length?'media':'episodes';stopPreview();$('video-player').pause();render();}
 
 
   function visibleRuns() {
