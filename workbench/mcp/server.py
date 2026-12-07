@@ -21,10 +21,12 @@ try:
     )
     from .workbench_client import WorkbenchClient, WorkbenchError
     from .git_reader import get_status as read_git_status, get_diff as read_git_diff
+    from .git_sync import sync_git as run_git_sync, validate_commit
 except ImportError:
     from cloudcli_client import CloudCLIClient, CloudCLIError, PROJECT_PATH
     from workbench_client import WorkbenchClient, WorkbenchError
     from git_reader import get_status as read_git_status, get_diff as read_git_diff
+    from git_sync import sync_git as run_git_sync, validate_commit
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -412,6 +414,35 @@ async def _run_write(
     result = {"request_id": request_id, **result}
     ledger.finish(request_id, result)
     return result
+
+
+@mcp.tool(
+    name="sync_git",
+    title="Trigger safe local Git sync",
+    description=(
+        "Start the existing local Git synchronization service for main and "
+        "check whether the specified full GitHub commit is in local HEAD. "
+        "Respects the shared lock, dirty-worktree and runtime protections. "
+        "No forced overwrite, push, deployment or service restart. "
+        "Pending/deferred is not synchronized; check get_git_status."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=False, destructiveHint=False,
+        idempotentHint=True, openWorldHint=True,
+    ),
+)
+async def sync_git(expected_commit: str, request_id: str) -> dict[str, Any]:
+    try:
+        expected_commit = validate_commit(expected_commit)
+    except ValueError as exc:
+        return _error_result(exc)
+    async def trigger():
+        return await asyncio.to_thread(run_git_sync, Path(PROJECT_PATH), expected_commit)
+    return await _run_write(
+        request_id,
+        {"tool": "sync_git", "expected_commit": expected_commit},
+        trigger,
+    )
 
 
 @mcp.tool(
