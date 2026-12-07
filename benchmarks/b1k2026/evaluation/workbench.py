@@ -413,7 +413,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
-        allowed.update({'engineering_smoke', 'engineering_id'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -562,6 +562,15 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
+        bound_capture = request.get('diagnostic_capture', False)
+        if type(bound_capture) is not bool:
+            raise ValueError('diagnostic_capture must be a boolean')
+        if bound_capture != (spec.get('residual_diagnostic') == 'bound'):
+            raise ValueError('diagnostic capture must match the explicitly selected bound inference service')
+        if bound_capture and (not existing or not training or version != 'V_0_1' or stage_selection is None
+                or continuation or rollouts != 1 or request.get('policy_endpoints') is not None
+                or request.get('engineering_smoke') is not True or not record_video):
+            raise ValueError('first bound diagnostic mode requires one new recorded Task40 engineering stage unit with a ready bound service')
         if not continuation and output.exists() and (not output.is_dir() or any(output.iterdir())):
             raise ValueError('B1K-2026 评估输出必须是全新目录：' + str(output))
         output.mkdir(parents=True, exist_ok=True)
@@ -738,6 +747,14 @@ class B1K2026EvaluationMixin:
                 if len(sources)>1:
                     diagnostic.update(source_episode_id=None,bundle_job=None,bundle_sha256=None,
                         source_episode_ids=sources)
+            if bound_capture:
+                from .bound_stage_client import SCHEMA, STRIDE, MAX_SAMPLES, SOURCE_FILES
+                from benchmarks.b1k2026.data.manifest import digest
+                units=diagnostic['units']
+                if len(units)!=1 or units[0]['execution']!='independent' or sum(units[0]['budgets'].values())>STRIDE*MAX_SAMPLES:
+                    raise ValueError('bound diagnostic sample budget requires one independent stage with at most 960 controls')
+                diagnostic['bound_diagnostic']=dict(schema=SCHEMA,stride=STRIDE,max_samples=MAX_SAMPLES,
+                    source_sha256={name:digest(self.root/name) for name in SOURCE_FILES})
             smoke=request.get('engineering_smoke',False)
             if type(smoke) is not bool or (smoke and not re.fullmatch(r'eng[0-9]{3,}',request.get('engineering_id',''))):
                 raise ValueError('engineering smoke requires an independent engineering_id')
