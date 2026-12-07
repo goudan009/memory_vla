@@ -224,8 +224,9 @@ def motion_variation(velocities, ticks, control_hz=None, max_bins=100):
         stop=min(start+width,len(ticks))
         if any(ticks[i]-ticks[i-1]!=1 for i in range(start,stop)):
             raise ValueError("motion variation requires consecutive control samples")
-        peaks=[max(abs(velocities[i][j]-velocities[i-1][j])*hz for i in range(start,stop)) for j in range(count)]
-        bins.append(dict(start_tick=ticks[start],end_tick=ticks[stop-1],values=peaks))
+        peak_indices=[max(range(start,stop),key=lambda i:abs(velocities[i][j]-velocities[i-1][j])) for j in range(count)]
+        peaks=[abs(velocities[i][j]-velocities[i-1][j])*hz for j,i in enumerate(peak_indices)]
+        bins.append(dict(start_tick=ticks[start],end_tick=ticks[stop-1],values=peaks,peak_ticks=[ticks[i] for i in peak_indices]))
     return dict(kind="peak_abs_measured_acceleration" if control_hz else "peak_abs_measured_velocity_change",
                 unit="native_velocity_per_second" if control_hz else "native_velocity_per_control_step",
                 channel_count=count,bins=bins,thresholds=None)
@@ -238,7 +239,10 @@ def _read_common_motion(parent, native, receipt):
         raise ValueError("invalid common motion receipt")
     identity=dict(instance_id=native.get("instance_id"),rollout_id=native.get("rollout_id"))
     steps=native.get("steps")
-    if receipt.get("identity")!=identity or receipt.get("steps")!=steps:
+    actual_identity=receipt.get("identity")
+    if (not isinstance(actual_identity,dict) or actual_identity!=identity or
+            any(type(actual_identity.get(k)) is not type(v) for k,v in identity.items()) or
+            type(receipt.get("steps")) is not int or receipt.get("steps")!=steps):
         raise ValueError("common motion terminal identity mismatch")
     relative=receipt.get("relative","")
     if not re.fullmatch(r"diagnostics/common/[0-9a-f]{32}\.jsonl",relative):
@@ -254,7 +258,7 @@ def _read_common_motion(parent, native, receipt):
     actions=[];q=[];dq=[];layout=None
     for tick,record in enumerate(rows[1:-1],1):
         a=record.get("action");p=record.get("joint_positions");v=record.get("joint_velocities")
-        if record.get("event")!="step" or record.get("tick")!=tick or not finite_vector(a):
+        if record.get("event")!="step" or type(record.get("tick")) is not int or record.get("tick")!=tick or not finite_vector(a):
             raise ValueError("invalid common motion sample")
         if not ((p is None and v is None) or (finite_vector(p) and finite_vector(v) and len(p)==len(v))):
             raise ValueError("invalid common joint sample")
@@ -288,8 +292,10 @@ def _full_episode(directory, row):
     result_path=_file(directory,rel,MAX_MANIFEST)
     native=_json(result_path)
     for k in ("instance_id","rollout_id","steps","success"):
-        if native.get(k)!=row.get(k):
+        if type(native.get(k)) is not type(row.get(k)) or native.get(k)!=row.get(k):
             raise ValueError("full-task result identity changed")
+    if type(native.get("success")) is not bool:
+        return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态结果")
     steps=native.get("steps")
     if type(steps) is not int or steps<1:
         return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态控制步")
@@ -349,7 +355,7 @@ def _full_episode(directory, row):
                              for i,c in current.items() if not prior or any(c[k]!=prior[i][k] for k in ("satisfied","ever_satisfied"))]
                     if changes:events.append(dict(tick=t,conditions=changes))
                     prior=current
-                if valid and prior==final and final:
+                if valid and prior==final and final and previous==steps:
                     timeline_status="已核对终态的原生条件变化日志"
                     identity["progress_sha256"]=_sha(trace)
                 else:
