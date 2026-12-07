@@ -36,6 +36,7 @@ class RemoteSnapshotCompatibilityTest(unittest.TestCase):
         manager = V12RemoteTrainingManager.__new__(V12RemoteTrainingManager)
         manager.device = {'b1k2026': {'project': '/project', 'training': '/training'}}
         manager.live, manager.label = '/live', 'A100'
+        manager.sync_state = Mock(return_value={})
         manager._ssh = Mock(return_value='{}')
         for action in ('snapshot', 'detail', 'resume', 'delete_checkpoint'):
             manager._remote(action, {'run': 'b1k2026__v0__v00__train001__append001'})

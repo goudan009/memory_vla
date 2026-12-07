@@ -137,6 +137,16 @@ def publish_verified_capture(directory,row,*,control_tick,capture_path,raw_path,
     parent=Path(parent)
     manifest_path=parent/"manifest.json"
     original=manifest_path.read_bytes()
+    original_sha=hashlib.sha256(original).hexdigest()
+    for frame in manifest["frames"]:
+        from .episode_diagnostics import _file, MAX_PNG
+        existing=_file(parent,frame["file"],MAX_PNG)
+        if file_sha(existing)!=frame["sha256"]:
+            raise ValueError("existing published image digest mismatch")
+    with np.load(capture_path,allow_pickle=False) as cap:
+        meta=json.loads(str(cap["metadata_json"].item()))
+    if meta.get("identity",{}).get("checkpoint_sha256")!=identity["checkpoint_sha256"]:
+        raise ValueError("capture does not belong to terminal checkpoint")
     created=[]
     with tempfile.TemporaryDirectory(dir=parent,prefix=".presentation-stage-") as td:
         staging=Path(td)/"render"
@@ -167,6 +177,11 @@ def publish_verified_capture(directory,row,*,control_tick,capture_path,raw_path,
                 created.append(path)
             if manifest_path.read_bytes()!=original:
                 raise ValueError("manifest changed during publication")
+            backup=parent/("manifest-before-presentation-"+original_sha+".json")
+            if not backup.exists():
+                os.link(manifest_path,backup)
+            elif file_sha(backup)!=original_sha:
+                raise ValueError("manifest backup mismatch")
             os.replace(pending,manifest_path)
         except BaseException:
             # Prior manifest still points to its original files.
@@ -174,3 +189,23 @@ def publish_verified_capture(directory,row,*,control_tick,capture_path,raw_path,
             raise
     return dict(identity=identity,control_tick=control_tick,images=len(frames),
                 manifest_sha256=file_sha(manifest_path))
+
+def main():
+    import argparse
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--directory",required=True,type=Path)
+    p.add_argument("--row",required=True,type=Path,help="actual independently verified terminal record")
+    p.add_argument("--capture",required=True,type=Path)
+    p.add_argument("--raw",required=True,type=Path)
+    p.add_argument("--binding",required=True,type=Path,help="verified V112 certificate source hashes, tick and exact camera/node mapping")
+    a=p.parse_args()
+    b=json.loads(a.binding.read_text())
+    result=publish_verified_capture(a.directory,json.loads(a.row.read_text()),
+        control_tick=b["control_tick"],capture_path=a.capture,raw_path=a.raw,
+        capture_sha256=b["capture_sha256"],raw_sha256=b["raw_sha256"],
+        camera_map=b["camera_map"],query_nodes=b["query_nodes"])
+    print(json.dumps(result,ensure_ascii=False))
+
+
+if __name__=="__main__":
+    main()

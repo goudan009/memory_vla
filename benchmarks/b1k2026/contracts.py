@@ -274,10 +274,11 @@ def inspect_inference_checkpoint(checkpoint):
     identity = read(checkpoint / 'b1k2026_training.json')
     run_id = identity.get('run_id', '')
     version = identity.get('version')
-    valid_run_id = (re.fullmatch(r'b1k2026__v0__v(?:00|01)__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)
-                    or re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id))
+    prefix = {'V_0_0': 'v00', 'V_0_1': 'v01'}.get(version)
+    valid_run_id = (re.fullmatch(r'b1k2026__v0__' + str(prefix) + r'__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)
+                    or (version == B1K2026_VERSION and re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)))
     invalid_identity = [name for name, valid in (
-        ('version', identity.get('version') == ('V_0_1' if run_id.startswith('b1k2026__v0__v01__') else B1K2026_VERSION)),
+        ('version', version in B1K2026_VERSIONS),
         ('benchmark', identity.get('benchmark') == 'b1k2026'),
         ('complete', identity.get('complete') is True),
         ('parameter_update_verified', identity.get('parameter_update_verified') is True),

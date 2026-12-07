@@ -48,6 +48,8 @@ def seed_native_transform(transform, seed):
         setter(seed)
         return
     import albumentations as A
+    # 1.4.18 ReplayCompose uses global Python/numpy RNGs, unlike v2.
+    # The subsequent assert_native_batch still verifies exact native encoding.
     if A.__version__ != "1.4.18" or not isinstance(transform, A.ReplayCompose):
         raise ValueError("unverified native augmentation RNG API: " + A.__version__)
     state_setter = getattr(transform, "set_random_state", None)
