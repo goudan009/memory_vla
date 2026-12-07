@@ -4316,9 +4316,9 @@
       if(!Array.isArray(values)||!values.length||values.some(v=>!diagFinite(v)||v<0))continue;
       const el=diagChart(grid,diagNames[name]),{add}=diagSvg(el,diagNames[name]+' 执行动作变化量',200,62);
       // Each native control group has its own scale; no cross-unit comparison.
-      const max=Math.max(...values,1e-12),w=170/values.length;
+      const max=Math.max(...values,0),denom=max||1,w=170/values.length;
       values.forEach((v,i)=>{
-        const h=v/max*31,rect=add('rect',{x:23+i*w,y:40-h,width:Math.max(1,w-4),height:h,rx:1,fill:diagColor});
+        const h=v/denom*31,rect=add('rect',{x:23+i*w,y:40-h,width:Math.max(1,w-4),height:h,rx:1,fill:diagColor});
         const tt=document.createElementNS('http://www.w3.org/2000/svg','title');tt.textContent=String(v);rect.append(tt);
         add('text',{x:23+(i+.5)*w-2,y:52,'text-anchor':'middle','font-size':8,fill:'currentColor','fill-opacity':.7},i+1);
       });
@@ -4422,15 +4422,15 @@
     diagTimeline(body,frames.map(f=>f.control_tick).sort((a,b)=>a-b),s,draw);
     const p=frames.find(f=>f.control_tick===s.tick);
     diagSwitch(body,[['raw_delta','原始残差'],['effective_delta','实际施加'],['native_velocity','原生流速度']],s.flow,v=>{s.flow=v;draw();},'网络分量');
-    const rows=p.network[s.flow],all=diagGroups.flatMap(k=>rows[k]),max=Math.max(...all,1e-12);
+    const rows=p.network[s.flow],all=diagGroups.flatMap(k=>rows[k]),max=Math.max(...all,0),denom=max||1;
     const averages=diagGroups.map(k=>[k,Math.sqrt(rows[k].reduce((a,b)=>a+b*b,0)/rows[k].length)]);
-    diagBars(body,'分部件 RMS · 归一化空间',averages,max,v=>v.toFixed(3));
+    diagBars(body,'分部件 RMS · 归一化空间',averages,denom,v=>v.toFixed(3));
     const el=diagChart(body,'Flow Matching 步序'),n=rows.base.length,{add}=diagSvg(el,'去噪步与各身体部件残差矩阵',420,145);
     const w=348/n;
     diagGroups.forEach((k,i)=>{
       add('text',{x:57,y:17+i*19,'text-anchor':'end','font-size':10,fill:'currentColor','fill-opacity':.7},diagNames[k]);
       rows[k].forEach((v,j)=>{
-        const rect=add('rect',{x:63+j*w,y:4+i*19,width:Math.max(.5,w-1),height:15,rx:1,fill:diagColor,'fill-opacity':.06+.9*v/max});
+        const rect=add('rect',{x:63+j*w,y:4+i*19,width:Math.max(.5,w-1),height:15,rx:1,fill:diagColor,'fill-opacity':.06+.9*v/denom});
         const title=document.createElementNS('http://www.w3.org/2000/svg','title');title.textContent=diagNames[k]+' / '+(j+1)+' : '+v.toPrecision(4);rect.append(title);
       });
     });
