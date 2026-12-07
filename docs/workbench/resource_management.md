@@ -34,3 +34,81 @@ Agent 新训练经 HTTP/CLI 提交时必须显式填写 `initiator=agent`、简�
 资源管理默认显示数据与权重；下载任务、磁盘空间分别为独立视图。下载状态摘要仅显示关键字段，原始 JSON 在详情中，已完成或已有目标可打开预填登记窗口，仍需确认后登记。训练页把低频配置与次要操作折叠；原始参数和证据仍可查看。任务对比打开时仅显示比较视图，关闭返回单次结果。旧历史对比入口保留兼容。上述 UI 改动不改变资源、训练或评估的后端参数与作业身份。
 
 实验管理保留节点图，默认详情只显示所选节点的状态、进度、结果及相关操作；路径、原始编号和摘要收进折叠的技术信息。2026 规范 checkpoint 可选择仅回收权重（可撤销、保留评估），或永久删除权重及全部下级评估、录像和记录。合并删除必须经 `/api/training/checkpoint-delete`，显式传 `include_evaluations=true`、`permanent=true`，先 `preview=true` 核对完整清单，再携带 `expected_checkpoint`、`expected_subtree` 和 `confirm=true` 确认。任何活动推理/评估依赖或预览后目录变化均拒绝；执行中跨机失败返回部分完成结果及 `outputs/checkpoint_deletions/` 回执。不得通过直接删除父目录替代此流程；历史记录不扩大清理范围。
+
+
+## B1K-2026 source snapshots and experiment artifacts
+
+B1K-2026 remote code publication now uses the existing SSH transport but
+does not update `deployments/b1k2026_live`. The live tree is retained for
+legacy processes. Runtime files are hashed, transferred to a fresh staging
+directory and atomically published under `deployments/b1k2026_snapshots/<digest>`.
+Existing matching snapshots are verified and reused. A failed copy or hash
+check must not change any old snapshot. The task.md and plan-v*.json files
+are separately published under `b1k2026_metadata/<digest>`; changes to
+research plans do not invalidate runtime code. Training and inference
+preview/start automatically ensure the required source; strict old resumes
+continue using the original frozen run source. New native inference service
+records include the actual adapter source. Do not delete old snapshots
+while any job/receipt refers to them.
+
+For local experiment evidence (including geometry captures), register an
+explicit immutable file set from a real directory under outputs or
+Output/B1k2026. This adds a local-only registered artifact recipe to the
+existing transfer service; it does not introduce a new file copier or
+arbitrary remote destination API:
+
+```bash
+python3 -m workbench.resources.transfers --register-artifact \
+  --source /actual/project/outputs/actual-acceptance-bundle \
+  --target-host a100 \
+  --file native_observation.npz \
+  --file native_observation_receipt.json \
+  --file geometry_camera_calibration.json
+```
+
+Use the actual source and list every required file explicitly. The output
+contains the recipe_id and configured target path. For a geometry input
+acceptance bundle include the real URDF, robot-only USD, measured calibration,
+verified manifest, asset receipt and original observation/provenance as
+needed. Use relative asset references within the bundle and execute asset
+acceptance on that actual manifest before copying; do not rewrite old
+receipts or change the manifest hash without revalidation. The receiver
+must verify the transferred files and use the exact original Train008
+processor/statistics and training split. Recording-profile intrinsics are
+not proof of historical dataset calibration.
+
+Then call the existing resource transfer-preview / transfer-start (with
+expected_job_id) / transfer-status lifecycle. The registered target is
+derived from the configured device project and artifact identity, never
+supplied by browser clients. Registration does not start a transfer; a
+completed SHA-verified publication is required. Re-registering identical
+files reuses the recipe; different bytes produce a new identity. No
+arbitrary path writes or overwrite of prior verified artifacts.
+
+Native unified evaluation pipelines mark a service as evaluation-owned only
+when they actually start a new process. The existing Workbench control
+process checks these receipts every 30 seconds, stops the exact process
+through the normal stop interface after all known consumers end, and
+records the eventual terminal state. Active/queued/submitting/paused,
+interrupted or unknown consumers protect the service. Manually started
+or reused services are not automatically claimed. Multi-batch manually
+managed experiments still explicitly release their service after their
+last planned batch, not between batches.
+
+### Local acceptance / rollout
+
+Do not deploy while existing evaluation processes depend on mutable local
+source. Use the existing shared Git lock and merge/isolated sync rules;
+preserve heldout-exact and other local modifications. Run:
+```bash
+python3 -m unittest discover -s tests -p 'test_b1k2026_stable_operations.py'
+```
+Also run the existing native training/inference, evaluation pipeline,
+auto-evaluation and resource-transfer regressions in the actual repository.
+Then, using the existing management-only service reload mechanism, verify
+old records are retained, source preview/start selects a new verified
+snapshot, changing only a plan leaves runtime digest unchanged, and a real
+registered artifact reaches the target with SHA256 verification. Verify a
+new evaluation-owned service actually stops once its last consumer ends;
+no live process may be stopped simply to exercise a test. No new research
+training or GPU benchmark is authorized by these engineering changes.

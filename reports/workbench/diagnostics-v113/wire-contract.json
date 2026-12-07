@@ -1,0 +1,4145 @@
+{
+  "mode": "CPU exact installed AST + actual msgpack + in-memory mock transport; NOT live inference/rollout",
+  "versions": {
+    "python": "/nvme3/envs/b1k2026-sim/bin/python",
+    "torch": "2.7.1+cu126",
+    "msgpack": "1.2.4",
+    "msgpack_file": "/nvme3/envs/b1k2026-sim/lib/python3.11/site-packages/msgpack/__init__.py",
+    "websockets": "16.1",
+    "websockets_file": "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages/websockets/__init__.py",
+    "numpy": "1.26.4",
+    "cuda_initialized": false
+  },
+  "source_sha256": {
+    "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/policies.py": "a67678af902b3fc5e5ce74d477839bcabeaf0927d9113e370abda2838ed39c69",
+    "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/utils/network_utils.py": "a9cc50bd502e1a4599db353f7afbd22d371bd5aa0ba22b6dfc412b09de4e91d1",
+    "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/evaluator.py": "5885dceea636ce206accbb26d153b90c3004e3d5e959eced27529487c18ae870",
+    "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/policy/websocket_b1k_server.py": "a8102bddf32c67c60fc2f5d01ef596efdd585709f34226b029eeed6f9d6c6556"
+  },
+  "decisions": 46,
+  "rows": [
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "source": 8182,
+      "tick": 0,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 42,
+        "source_episode_id": 8182,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "75cbbc88e6dc59822da10fe9d3a2a56d10a7524fcc5fa36ff56a7cf26d7d37d5",
+      "archived_raw_sha256": "7cccb30986ef588cd17afe3a452832c5c5960089ab3976f1627557d12b7e2a21",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "1a8f184bbef54a5462362460c63352981b8ef63cf7c58124e21ef956d1612c3f"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "ceca62348e87bec3f54127aba1673893b62b1a474d86d54f99d35285da9546d7"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "0d69089ce0b276d3ccc9941ade21cebc20f930320b1a53002b31318d11c8384c"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "71fd8d01396d3fe43fa5f5a6fa054083e3697944a076b66532521591a076ceca"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b26694ce979cd2fb022630a7aae75e26bc8063b1f0c4afc645250eacfe652421"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "6010bcc2d67caa90da333d8319aa134bf04669a3566ff678c4fd1d648ae22599",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1344
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "a167cdd285e8e89ba3593dea8682a9cd5fc9f49052a6525a456ed1935fde7c85"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "source": 8182,
+      "tick": 60,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 42,
+        "source_episode_id": 8182,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "bf4b71581d0fb037bc78047d0853d5163008ab371a84afac9cbc4fab9bdf7039",
+      "archived_raw_sha256": "c9d668996be962b6b330e83f5a264a35977fd6e992afb9031cb3f1da4c14d9e6",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "9bd8b2da1bde860a2272df64b16023297b9f1877f6279f44cf1e00d549a04f2d"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "80fe7ab9be41ee74901f4c3f73c3c62f847154ff30a064c145436394d43a0aec"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "a24b140b0c6560b76928b938f7a2c198f825f183c9bafb54fbfde02500f7c418"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "46a70999e6fbfa8c718dac979f521a8f41d7a53023b3b627c7c6b01d1f2acd86"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "1c6d2c4543b18e48c8a85f17ef56b1f582b7bf7ddec5665b8d8e5325071aa0d7"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "452d2a620ec93e5191a0b031271bc6a35748e5106bfbcc5dca5a1a3843984009",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1345
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "aaf0f7c3642648ec26e22f3558960857242ddcb8f4cb5d5a00686ccaf6e8e65b"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "source": 8182,
+      "tick": 180,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 42,
+        "source_episode_id": 8182,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "4445f453836d17c42fbf129a9455465669c833c0e4360666f16488e6b11eb33a",
+      "archived_raw_sha256": "b5f0dc685a35eb321203406b635063fafcb85ff4dcbe02bd50ac4e62c28ce67b",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "fe8e3849f050cbe829d51ff83ee63a90a2e6c07db8626e74120f75d5654fdc21"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "3592df241d4b65722a364d6a3a5b1589eaaa825bc828fdffb2cafc69393faf69"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "0592abedf1778aad2cbbedb36d0bbc74a11582ee1d5f6ffff42b727cb1ed35ac"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "dff345aedca279f38a0c1b4adb13ba377a2b7fe5e5edf43d5d0713501d2c4094"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c553172bf1ac020fa46ebf0c88e0302b386f2268f7a0b4881820602142e562f1"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "1f3237863d549f0d7b69215e1cde440f3997aa1405c491ce926909c4c1922fb7",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "bce1385745fd894c8214d8bb236f86c0cfefae820e3174967f1c1731ba0ba60a"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "source": 8182,
+      "tick": 360,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 42,
+        "source_episode_id": 8182,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "113433df4af3ae0323e42a8c6dff9fd54ad37d9953cef48afe80858f88ec5976",
+      "archived_raw_sha256": "9f6415bcd4daeb90578e918e0e664e056f8695b94ea375669f17de9c10edea52",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "2e464c68e12550ed8202871b065fa887d519ea849b457a616d66b1a04e026ba3"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "4e593fbce9898d1ed5f0dae4c8bad94f6f99464ec2d62971e822c56e52a3d909"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "105d8a8f3824727eb84340b6ce26c44738129746da957492633018576d0a1042"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "93b0a1751b51302ec53039661046a908e527dfb3e35444e444946e4edad5da33"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "98f1be4efc241d0271a87832de6afc29c949a78c1ecbfb8532d8bc20f1e159f1"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "5028c300ecd215a49275bc5d9e9304c4f87853510642086653e2feb272db3e70",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "5bf923b3d36b40d2db594695dd3f47b88140583312f36583c886e60c83a85628"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "source": 8182,
+      "tick": 720,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 42,
+        "source_episode_id": 8182,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 720
+      },
+      "request_id": "26f1480d41d191346a94b604ca855bd934d6d0e282a89bbe8113b1ddada5992a",
+      "archived_raw_sha256": "e9b70e039224050061abc60a5e229759f8288872627e6a37ce4b2e091f201ea0",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "af5cb9b020e411fada4312aac68e51c9ac854643851bf5b5c9d53ad3ec512610"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "1c9c32f379178a873017adf62efbfa5415373079b71886b4e193973baee5c36d"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "aebdda2ce48c3e43bfb9a351c3c7cf5c6b5d0b4d5a56e3ef6c07eb8e764ca130"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "ac942d8745763c0b1d85deaeaa1e383c0d9f6d21da62b5f116ec8f07b4643739"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "8521ecaec2955b08bf665b8908f57f60e04745761a5cf11c8994b769a785f979"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "716ba48e72866e3e984ccdc664eec673db23874553dd512c91066a4057286d0d",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "6d55aede3f8587fbcb7349144324b638656563e1adcc64c9b918be1c583ef929"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "source": 8188,
+      "tick": 0,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 43,
+        "source_episode_id": 8188,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "0ac09fcf92c1603833d2c1199f00be64e23c38a8170f8cb2ace5dc875454b47a",
+      "archived_raw_sha256": "88ec3a803c4a9336b2fca1513eff953ad0db556c1e4aafad180548f428c5b6d8",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "541d3e4ead8087e17a4099881d3312bc6b973eea82c56ba1d0166ca32eb84cea"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "4d8ee9874750632b7b6b72382fb6274aa5b50e5819456aecd8ee1c362fe508a4"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b268de9629d8fa7c456f6126d65122e1048b62d3e51299b774ab90e869c5ea2f"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b16862d8a0445101f8e09501726eec7874109e04d262c7152c43ad216132d3e0"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c65169ab56e73da76d7db742bbf70774e93208020fde7c20fa3fc1bc8fb2d1a9"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "52ddb885fb47f47e9abc9ff8e1e4e2de7bd2ccb15d80244dd5c186353235d4b2",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1343
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "26b2dc7731a17399ddcd8c6d7373f039f3d5002ec5f894e4fd779dd248f8a864"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "source": 8188,
+      "tick": 60,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 43,
+        "source_episode_id": 8188,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "60cdc65fba1d3158071acd4606c77a2c57ae63c02bfa8fcc1be9cc9e4ab0e981",
+      "archived_raw_sha256": "d05d8331c697e2960e0f6abe2295fac2a396595be6889a9173cc8b0136119373",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "2d47c7ac7a0da7859cd9ad8d7e194a149689b4ca5308389510f078991bb6bf3a"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "11ecb0cc4332e31574e9c782448e3e29589fedcb8014eb58836c0eaa9bc96836"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "723f1d20f4a57c91e6d409154d25a925f42cd112ef9133944f9089001bea8f99"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "ed375d0cb28b02fbac35e7cfcccba47697a275400215cf46bcbd8bc80a86c8a5"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "5570b154514ae20f8ce2986184f77d30d317916e37b76ab6cfe0ca4c42f1efc1"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "0619ec985fe180617696cdd1615396a379d281510fdd6559ee6e51edf82d4196",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1344
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "28a5b1013653e4755ae27f3dcdd6c6d75d6fe62433f5a7c4d5ecb28034d11de7"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "source": 8188,
+      "tick": 180,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 43,
+        "source_episode_id": 8188,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "d190cf6eb20c0c84eccc7116cb0fd52f7395f117e8c7899a4dd81f01a2814f93",
+      "archived_raw_sha256": "d3345c7ff7b879301dcc2b71fb52018626e021360328687da7f2d7ab7d55aa02",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "e322e83faab7f73583b83d105aa2185a070d25b35d4fcbd59342d6f3a925f647"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "d46717982fae38705ed0a07dc402f5ed2660dabd08590e7d2539b9b6bd7fa03c"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "48729f1a50df16bc043feb00b3831f2a6d5d26378a44ee91bbcee0f202ce9afc"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "82c0f8ab9e53a3743b393408ef54bafbd19915fda86d7ccb0f360027c66d5f01"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "5589bc433db1441a1c96f1f09702ba475fcba875ae547bf52d8fbff149371217"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "949ccb0b6de4bc94fef4971afc6035244d9401074de0f7aefd6ad5413ea5fab7",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1345
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "02d1f1678092094dd160b7d72e9132d74463654c5211620d15a09ce28cc1ec1f"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "source": 8188,
+      "tick": 360,
+      "identity": {
+        "job_id": "2dddb45f6bd5",
+        "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+        "attempt": 2,
+        "attempt_index": 2,
+        "seed": 43,
+        "source_episode_id": 8188,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "9ef9607905a8b238f63760cc8bbecec6f122aaaa2ba1d568224ae2c8a2b801a7",
+      "archived_raw_sha256": "75427bad394b74da382ccc09941a4b1a8a6ce1ca29f188bb82b7160f651d4aaf",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "fe543513fab0c8a2f7a3f5e7445a06b9b1626be28ff3faeada3c3936a034c5fb"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "e78ec322f32ac68da48a9008865ad8a80986159b8ebfae6a61e7844254483d4c"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c405ad6eb5cc262fb061705799993d9dc923b0e63dca3079edc65a0f99027363"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "ead5d25d26dcdf01c68944f1889215a8fac69972915895316607268cc205b416"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "cc5ee834506f92a46aceb29a6b835421f2dcbf682bdc870c26c0d150b3539061"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "94b4cf9bd248399eb7193f415c2939a4f3a2cd146deb9c0c92d32229ac35b20a",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1345
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "44df83cb567a32f46aaf9fae131b917114d6056be4fd64b10d566054e1788afe"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "8da3174da770",
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "source": 8187,
+      "tick": 0,
+      "identity": {
+        "job_id": "8da3174da770",
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8187,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "7d0fcc6f39ec90e2a04fbf941d966d790dde84e15be73e3228ba3f7156ed6e92",
+      "archived_raw_sha256": "a696b0176d8736af939754c08fe776cc0c9ddcd47f04a29283f92021bc757d27",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "61871b8f1bac7f6f41c29df486e33116574737b4760c3dd6791570e716e3af6b"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "daf6c7ead54f0b4baff811a80a53d6f696aea9ab9a957370ba98b62a4e168213"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b9d65c2a97b451a8c12f763c44f24e8e4b8a262382eabfcc5639c7ccac4179da"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "34555c78e2b494924053654d65e97127e60a2b706c1766641a7bdde22b918011"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "80fbe534660565fad9f48c964ca5c6e5d0c134f5d81f03900355b0e35dd0ddd1"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "1b3813169f37c3e9be523aabf9947a943205880c791b5fc291d01a82260d9aac",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1338
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "d5494957a99e4e76c94149ede4320e57f9b28b0bdb9ed8a4f6d7932a699a3632"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "8da3174da770",
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "source": 8187,
+      "tick": 60,
+      "identity": {
+        "job_id": "8da3174da770",
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8187,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "b410ee2f1a009c499befc67712df3dd9a46732605a154b4f12fc201f431bd211",
+      "archived_raw_sha256": "36bf4d4a7aad7e80afe4b816fdcd57f1c000b35158154206d71d28c0bbf57109",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "13ae4508d5365e00d6b98362fb67a78bf8b2cf82929e66fc996ae55ee7fa8c16"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "6aaf5215f1a20ca222b54035c2da744600ef936ee916607a43bed6920b84e99c"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "d7fd3bc843d780a7e359d503d66a183af6a38c3249383092c441596b01729e4a"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c9971b31c6325832e2c497edcc351cb3732cee2104ef41fd63d15061b4454665"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "903e826498c22741365f419faa69490c253a26268965938d16c495f7592f0104"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "5dff16312a2d9f31cb41f0ab5617dae9d0f4e8b8d4ff6a3d91bcd8506faff801",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1339
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "39996b2be6f507e0573212aad754ff5b9ea8c67489edb59356d1560e99c19176"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "8da3174da770",
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "source": 8187,
+      "tick": 180,
+      "identity": {
+        "job_id": "8da3174da770",
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8187,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "1734a89dfba1daf205344a833417292362e1103d78219271e4f1ed1ca65e0bd0",
+      "archived_raw_sha256": "d55d36b848ba04808ab6829723447ffb91496eabbda7dbf31a0d0e2a7fa05cf1",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "c49b4166b4a1d4bade85a09e7d9e8fd88e0c310bb207a30773549fac72da3fde"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "c2e5cfea8b4557a2755e1d840cceca81c9d23290848af0e00601cada309a3a28"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "f3118e062b652990ce43db249cad21eecbe275b566e64e68c43e9d6f051df7df"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "243ff3dea9d38c9ce9c4ef147da4f55e6511275f5eef20c8c76872c37f62ce9f"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "7f4c68d6e180ef98c0a2dff3538dc64d2ea0aa164f352ed2b6bfdf349f717837"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "57c2e4cd7bf7442c2f21edf10b13f87379f643504a3b667cdc6fc36b37275225",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "82db24583ce2d90c15998e566faa8e184e18e22291f69c6b5fc9607d86e26b78"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "8da3174da770",
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "source": 8187,
+      "tick": 360,
+      "identity": {
+        "job_id": "8da3174da770",
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8187,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "1bfba9a96f66a5f42f21eaa90e1a6d55980b795413f72d59fa1b23a44ff7f7f5",
+      "archived_raw_sha256": "9aa28c6f58a9488e5ad0ccd4e75f5b9c774d82fbca6e15ffd7fc97fff404289e",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "372a4542d0719f12488cef518002b54db3eb0719fcdc64d8425832d5efd3e274"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "3d021c65d0d2519729543f27ec28de3ef84bfe5634a6fbf9d2b4bf051b92b736"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "bfd2ac23b24e8606fc1564ccdfca55238e21c970012dbb65b2154290f793a61d"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "6f0a0ae89e7f3759ed4edcab34a60397255def357fc834611d96496a70ce5ae4"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "4b984fc5400d25a9d60c197f603708c4de4f3a25bb8586cde882890c11b6480c"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "aac51461d24fa3e6dda92da38857d59d426ca5abebe282221e8f87347877ec78",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "e83027c977525a9b7a3772f25df6eeb6e018692ae3545362cf7afcff264e5d80"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "8da3174da770",
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "source": 8187,
+      "tick": 720,
+      "identity": {
+        "job_id": "8da3174da770",
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8187,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 720
+      },
+      "request_id": "f4347a85672e8d14de390e67f5525d3d7dc8f2bcb9247d2afcd57b435529e0bf",
+      "archived_raw_sha256": "9b8f80bbf3f60ccf6a3ce4a0ecfa1a885b6184eac46117acf3c9222f69b98a42",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "aadda570666c792e39a8c11056010f9d939fe60201dd65fecb24ffdd30f511bb"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "84b14fa1a00783d48699451b2b1ea7cf234d47df09345df5b20ba608447d62f0"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "dffc4864de6a9374ab725b87a547fb8f38edfb73948b2e961c81eea96b75487f"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "5a036093307cb9457a6d5f314d2f0764b8ae8470dd6265ea56c0be1dda4e6b88"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "61ac723d130946a2151fc6c8654de05774930176aba12d15b9e9f8f52bdf25a5"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "be5d3da21616123ebc3b1db02398a74aea55c50717df55aa974aa17145236943",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "82889fbe577eb3e44574b41faae9c5eb20d79ab0549d1544ff0a09eabbdd0d74"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "source": 8181,
+      "tick": 0,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8181,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "3628c92ce55efbd1dd6f97c61734062fbe354b65e6d55a8390e7c7ad6369f332",
+      "archived_raw_sha256": "3b6b64ed4c1a5414968e4df2dcef44cd8a66402492ed7e7cb96116e244089045",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "4b00a77b10764969e1651bed5971f0d26a473b2372a2f715a076336471ae47dc"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "4fd98fa12cc434b859207246d99dfbec31efec1628f64453d0cfd5ee7f428aa2"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "10374f3aba974842fd1e0874233c56a9c4c23dc9e97d7fccc8ab1129d0acb78a"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "818e53911feabbbe4ebdc6b4801b460f2ff359a884324902881121f7d2d4894b"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "439ca56e8d1765cc5e48295f69699ebff31a16247c261def8d349b89b1fc8f45"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "a5d8d7d0dc2331c8809669fe4e355efa8f041c930f0e3e6a5323cec5c7c42a6a",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1344
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "5ba4840ce4ede7b1ab48a4a5ad2cbe5cf7c52f7984210bbc6baccce177393e3f"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "source": 8181,
+      "tick": 60,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8181,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "2a6002bfec8cd6d2ac4e8992c18fa656582025274ad908a4e9d56cdcb85354ee",
+      "archived_raw_sha256": "ca0f49370aa31f872440c0c96ac1b3cfd55e2231278c8c19b2f237b3249447eb",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "8807d49ba654440398bbb9fdb6b7d691fcd7be3de5e8e006c66a09f155bae4d0"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "a0e98c039dbdba93251bba6a0e88d34779dbe99c3a48ec2d1872a63cb35a7aed"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "2ec934354d6e454d941801295e2c65b73eaa7292fb72394734bdc85ce0c3dbfb"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "30561be5cbcd5887c46055f6424cba24932e29d9f9c4fd60dce4f7e8cbddd093"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "5cd870c160f8fb598f211c0a9d6ffdd0a91bd1cf0603165a1694b643f5a59ee6"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "310760c635a790f03dabf116869aa0c811e56813f2fdc2c7de0fb59fd810c617",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1345
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "6c3f868d3c10732ac71bd99e10818761c41f7c8c0385ae4d73456e7ef3ff6b31"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "source": 8181,
+      "tick": 180,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8181,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "b829f3041208b716bc7393aa7ba6c5acbd54f1f66d513e8018c4e75641ec9e33",
+      "archived_raw_sha256": "781aae221e4b8abdb64285a129b80fdeb517d28dbc62a38c6377b42706fef7f1",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "7e778278f012181ec11cfaa368cb25c8a392b8f33189167c3a9650e3194ecdeb"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "e215d021e5681ed34da44da6fe45e141f2b735b4d65e166fff8eebcd4813265e"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "42ee584af1a1ddd7a71b7ebbe6b9c2b4f5bc6dc8005db5fb3bff4e68ed2e4dc2"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b1be40a066c6d02f6ed83c583938e27fdfa3c1768f8b164af7803c0e6e689d92"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "540093203a9118474cc261d706719ef64ae87fa5b4a14342a0c03ef6dc26a5a2"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "4f474a1f7d9d9be6f30a239cbd0fa5e381932bfd08267a1be754b1d24d79a787",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "56aa28bdecfd8a1dfcfbc3a997e67317d707841f579f56626d92c90af51e69fb"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "source": 8181,
+      "tick": 360,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8181,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "cca611f429331103bdeea267822ec15e3f6159d14709ea3cb3a56a1f47d06e69",
+      "archived_raw_sha256": "5feeb46de1fd03e8dde56257913c5a9f87a3968a86e90ce29113a73effe436e3",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "61ceb52b9679b677b727e179fbfd893e0f9384166700ade04165b786eaf63f91"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "cee9b179c82f1a97793e097b5253209a69bc3760882999c3e717fafe4dcd2652"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b5b6376f43230d5824ecfeb2591f970cae679e9d1fbee40ab1ab6905db6a4377"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "6695bf338fb71b15211c0dfc23e8026e26a82c9bdb4c16901f8767d85d3b6032"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c1092ee34250a50080c4b49b15a2a8dda6c8e6ab7f86d0e2bf93cd323420fded"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "3beebbfb01f9b6f164c54caadf7c10e9abe9b3e5b1576f2618f3f08b5e768079",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "c31cd3d290a8204452b2ea6269a0154b93f0abf68857af7664ccacc821c03903"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "source": 8186,
+      "tick": 0,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8186,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "0c33602ec0aa6c58371d54067d480b840de31e6aa8330dd05a635e5564fa6c22",
+      "archived_raw_sha256": "ecb149158f50fcd25f38cb7650d8c3afdabfcab86e0ac5c0a3c7b6fca3129130",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "feaa3eb87c30367409494393f8339d09a82559209e4386c5aac98d3db1841eb2"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "b740518b7d87a908b67fc15f0a5f298dc8af5cc5f915ac539d9bc574350d7392"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "1977d7ffe2f38f73d149c1b1086caf61de1a5467c9e318809b7eec3cf01e71fd"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "6e190d1f064d11499823bbb503007c7b1363fb5f6609eab5cd55ffc7b1528a9d"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b08379db1de603ae07090211bfdc61d7365d8483d862d241e760964b61868b42"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "eb35283afc1c8d6c379904dbb7a2f789ad34767abc600d15474ee330207bee51",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1344
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "3b2b089d2c3e205a7ab372878e7756a0ccfa0696aa7dda9e5764d28a0f5d50c8"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "source": 8186,
+      "tick": 60,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8186,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "96c766e414560ed164b2458cd67e0e8ad014530bb2eadccc2cdca26869647dd0",
+      "archived_raw_sha256": "0067e6922aad056c989837196ed2615238a4afa9306db17c92e7a727c35a8828",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "359d6532ebff59857da18ef68a3c18197a045ea8c9ed42f92d37ac6bf65bec13"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "78a9736993f72f1a71c3190fa321009a4c67f765ab4b23890c03745e94673a2b"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b7c74f7d63ed72c3b06ca6620750278b4e3e80a76e41b6d32313c0613f7764ed"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "568a76c9a126a54526ccf7decbc36235e843ed8cc662d3f9c26d1d0726a34d88"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "25d6907648961edae98ec809bf6639d2d89025427b4a2c352f46caf2320869e2"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "03c3a4755108330940bc269abb8c1f875b64f027f7bc3fa2396688e38cfcc837",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1345
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "9e95611cd7406c30b283e6af7d5b030e443b89498712d255a2542bca64d86710"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "source": 8186,
+      "tick": 180,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8186,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "9c8c58567cf34e5d426e6e0c204d38e3868b4447bcb5ecd45b29f0f0379e9f51",
+      "archived_raw_sha256": "0a4a9f31f5a65e132562e4c5089646c63b131d664ca49f8a9b8bff8918447b96",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "4e529e54387804e57bd347df986452152f88add192531ba0c1c140ae4697e9da"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "8882c0c1a729071ed415eaf789b3e55322672dc1ee026b94173c64c4ca91c40f"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "aaee7c6303fb222dc6fd3c09b77c11f5b67014d22ea1776bf01abbde24c2312e"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "4c99480dd339521d8cbdc0d57ba705b2baa68442073f731ce4b565b168ed0bc0"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "443a5d896d27c2af9952f8ee40c392e96153dea73938d550fcf424a4ac4e2909"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "199e44cb31ad09086aa06a696145d9cbb31ffe7b758a79a2042d8d88f06d54c1",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "5902a7e7e9c970bbbdc3cfc8a053b2d67ce68f0b38fd7e3325aed59dcd386017"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "source": 8186,
+      "tick": 360,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8186,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "6c5d4b2e7012be5649f2f8203c687d6b90fc68541421d4995a9a5317863c3e1d",
+      "archived_raw_sha256": "ac40ccc3b38506c4ad2341f4304758962cbecb1a8806d2a8dfb69caa559d0857",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "815ae96776b983eed10bed26e813457ad7402586e4169c774d18b2f3ccb4508e"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "6ad16bfcc92d60b278f0781d703e41998c1d1d681a4ca2f123541ca28753c182"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "8d19e3248541d029132b0696f0d16f96aef9c0131308a43ac0f39c15c461716b"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "af528a99a8bce219c57be3fab9bf2831645684209cb0d33cf0b389f50fccd9e2"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "120a1249d4459dfa61fcc6b24359b44832ca50c894e5b0f1a83bf2d94c280d81"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "45358949f2014c651833c05ecc0143cdc116455712a9d78f9abddc3bca4c28a7",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "81be84d9ba9d2412566a3589f39bad021432c9f25e2ade52006b9a6a69651210"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "source": 8186,
+      "tick": 720,
+      "identity": {
+        "job_id": "114749c1dc03",
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8186,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 720
+      },
+      "request_id": "469214d75ef053c3baa25fe6933a3bee6fe87368bd26c5db1f5c397323733233",
+      "archived_raw_sha256": "09d2c12aba9db78f0abdf512bdfa3c8832e389e4b79b4ded862541b6d9227e84",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "05b38e154f47a6cdecf4f7c3a201b113130d79e3c38119be3394e5f46d763bc3"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "86b27a61ae6f663c5c812d5e6f55e6b20f83050ae487cdcfb0ddbcbcb3a33b74"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "7c0bf8f366001e56f9065ea6da85de9adcc5dbced36d66b92edb953c965b2d57"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "85d2b00b24b7f4734bba7da373dd0aa9b7ddfb68d861a2e08602bbe7f6498b64"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "56ddbca4f08813b83814f5d07535fdf85d33e2452b1791183a07b0dada080fac"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "1fd3638c6645188170652c9e86e9970e91edfc4d30cd0743b37126f5ae185f3e",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "ceed5df27d9ad36110be57667939552d6e489667e6a886ce2402f8d7ffe38b1e"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "ea9d153f9261",
+      "unit_id": "ep8190-f1267-f1642-r001-a01",
+      "source": 8190,
+      "tick": 0,
+      "identity": {
+        "job_id": "ea9d153f9261",
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8190,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "a2fdc1727f28f990c73a9fa537f4fe99594421a1f7335fe7d78fe1ca50112858",
+      "archived_raw_sha256": "ca03be906e89cc5074262f7b2bf66d751e5af1762146c06550feb576cd6a4401",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "570d0a1d6e1e10d9629d69f8134ea90e733b16ec3f6d4a40b97b66583f217f0d"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "e985338fca1878689cb354f5d23f66a9cc539c8d8a78e99d4ae90d91a143a96f"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "081906cee01c6a3ce32f9de7b283789ff681ce5ba344ebfbaa258a2dc0023b52"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "dc4f70b8b22da6ff96a305dd175c2f7f2e46c68d909f19885e2751df52e2849e"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "3ba6409a5835b088343e41925693b990a88434e2352a027cdf6657a97f89f434"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "e0a1e1650a9bad4c527fda079ccfbb755b28c12f489f5a65fa8d9e2747594f84",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1338
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "f8bd9e7b852200724f27d4cd02e8fc326062c03fa7587266117d705881b9f751"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "ea9d153f9261",
+      "unit_id": "ep8190-f1267-f1642-r001-a01",
+      "source": 8190,
+      "tick": 60,
+      "identity": {
+        "job_id": "ea9d153f9261",
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8190,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "4c71127d8c0de38e9eafd9fd9c5c31136f91d3b7b5e3a5aee2cf7633514224a7",
+      "archived_raw_sha256": "964a7c077dee1faf52157ace092e409c9130474dcb3e9c2a5f55e6fb4d385bde",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "8cd1a4b6596a6366187ca7644297228cea3882ea99acb3283ec8f97e97a4607f"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "c0b6fb31f73282a9dac12933b4d554b1a2094126816e33db5c4abaaca4c3e0bc"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "dad57b7187b7a2a36c716d2dc8cfcc41b7277211d848c4973dadab5790c9a6b7"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b05a3fcc8a21d1168e8ebd89ca1163b2a445f23e581da3e2a2f5c35fd7287eb6"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "de2b8288795a1b60e53dec84a4c447b1b0f24e1e20401cc0274eae1c24011953"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "cee49bdf4e1dfe83c2b6c99a5c32ba909f0d23144ba2b1787d0e2abe86f99422",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1339
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "69dab6161789cff67f4c40b7c689e9e78f0d672686be7cffde548094c50d4a3f"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "ea9d153f9261",
+      "unit_id": "ep8190-f1267-f1642-r001-a01",
+      "source": 8190,
+      "tick": 180,
+      "identity": {
+        "job_id": "ea9d153f9261",
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8190,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "9e3c7cb48df2884503bcb3582705006d05db91ae1bd457514fa6ca12f13a7d1c",
+      "archived_raw_sha256": "9583b3e7bdb6443dd0c90326b3639f0a914340633979c12ee6349db973194c41",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "4f0b10f992ea9c3a8c6123229e49e9b991cf2752228f9928e945324da1f82d07"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "c7bedc227ae848fe12fbd66608137426fe75ef03fb3147d5aaa2b72442d5e9f9"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "2913f9084d8d08bd304b5fec524d8f2750759755fdf8686f9e0b198009580be7"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "b1c476c66a926fc06dc3dd3670436b006c8964df0c71b2a5b50bef20f356923c"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c2e2f078d6f1d375bdc39111ca96296714caebe2da04d280998de51d6a36dd0c"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "f38786c743dca311400fe36d353943eb15af85e6d7bd682a1a2800d16aad7382",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "b0dce0abd1aa4fdbda0ecd34e6677921288bfb1205df6cb733de5c53106fc90b"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "ea9d153f9261",
+      "unit_id": "ep8190-f1267-f1642-r001-a01",
+      "source": 8190,
+      "tick": 360,
+      "identity": {
+        "job_id": "ea9d153f9261",
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8190,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "825a144c001f5b1828940ed386ceb5531d3cd2f7229bc9fa7d5cc406dadd52f9",
+      "archived_raw_sha256": "fb0894de21e915b8bb81877c268b925a5253788dbb89421804958fc84ee44acb",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "b9ec64c4995921d6c6ac2b8ac6ba6610bc2461916a27d04355be823c5467bac0"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "886fdcd5f00d5d39e1b5c618055ae0c16df0736c9bf86144207b342050109c88"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "f3f7db083c87141e0e35a66543a2ede44bcda92197e3cc5cba0fb58d40eef705"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "24346ffa66f6cbd9a15fef43318dc365ae321902b06d88eedbc4475d36b64437"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "01fe7c30acbe900d6cb379b284ec5be04c60895678e47ccc2cc8b1e21795b2bd"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "d7bc6d4a70b9a749e37aa93e097f1153e673df23cd41d632af33e3d6d528ebfd",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "c074a83aac04ac2bbce3693bddefba281cb22ff9535e399b66623971ca1875f3"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "ea9d153f9261",
+      "unit_id": "ep8190-f1267-f1642-r001-a01",
+      "source": 8190,
+      "tick": 720,
+      "identity": {
+        "job_id": "ea9d153f9261",
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8190,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 720
+      },
+      "request_id": "4b921eea9606f5ba07964ac49d1ef3a9dec44b6c9ca6d2265ae3ed1dc042ca3b",
+      "archived_raw_sha256": "238b2ee032d1329bce715fd3abbd1ef5098f68d1d267dce358111bd441f7200c",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "0953f17590ca09be3637d774f925034fdbaeadab579f91ea6fed5883aceca7d8"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "59b467b8702c0884d959a926eb1201f67a1dfdcafbedd10eff9a0f43e56b8980"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c11ce56760da26c2f2ef02d943254e7577705d6839e796305e0b748856896034"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "0e3cfbc7117571121c0747f7e88fc885a4777f8f8b62c86246874ad911781a54"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "e8f24b2cdf7377c4d8a374fd7498ee234543d711d1275dc08e26681c73cea548"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "796617894ec13fb727f193bb8ec6aa4442c7f0359b6451f22f8e1583a985b3c6",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "35f386d3b580895ef81bf41799e7f094db33c44f50ab20ea11e0d8df2133d88a"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source": 8191,
+      "tick": 0,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8191,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "145084656d37e2c652f0c29c347867c4e9535139a4323cb5f05d72ce28ddba3f",
+      "archived_raw_sha256": "ead5d5e14ae0281897c84d3ffb1e20cf6695f8f1e245a990665d984bbda3463e",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "7702902d9bee2c78009a61476c1db07929ddf746a3803b28aae1a1edf55c9342"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "e04bc696443970ca0090eb2cb4be4356e2b6099ac46798ff21fceb09923462ee"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "5bca1ba330cdbb3fb9620675ca1e3dda1204b66b28b16e4003a25b946addc655"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "f0cc560400a0960b7a6f68c27ff6bcd1e7c52c5294c4f5cc1f8bab50c31d8d16"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "08abc7a56ffd61c09ece94dda5479fe7f928a1d27f29bb4c2bc8ce4dfe45a918"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "ffcf4e6271786deeb4c64dc0c08369f43b44e04822c85ee3008b9c9a6b95c90f",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1344
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "cb055a233fa9f909f4ff6d4dad6c623a2789eb7957c96609af8aebafca5e7617"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source": 8191,
+      "tick": 60,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8191,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "15193c92e0bb75b8bbe08e134d9cfec3d292616d59782cb01e13d400c93ed45b",
+      "archived_raw_sha256": "76128c0485217c57bc8525376ee5c5fbdf593aae28a4c3a7c904fb6ab501d914",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "26214c9ed36e6bad85202d356ea2afcbdf6224644e4fd6be08c7e9f153c5aece"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "a57e1a0f43a51e45f53a4335f15fe8a38d4bf3b791977010f1b55582db3998ff"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "1ee66c2241e2a51bb0d7a5e63c4d5e19fac115df5dcdc10cb941dcac3511d9c7"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "909761068e993899bb2e2475bcbc62e54c28d78cdcc14fa4f7c7b45ade04f0b8"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "d9b7447b9c7db4fa781c5fe2dececa048d93855070adebd90cffcb20436d15b8"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "dda80bbf7821e00353dd71136446b85b3f26a252eaa0c7015bde1b3bdb5e90a3",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1345
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "f2b4069bce3eb3073ca7b37384a85441df668ebcc369e49f38d715b99f563db4"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source": 8191,
+      "tick": 180,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8191,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "33c64e5c3371b0de394e0dc00bba55554b8938a2213fdbb64a9f8199b3220687",
+      "archived_raw_sha256": "9f8f2c00b7b68e096ee3a9896ccf2627c84ac8a97d3cc454766ca5f206044678",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "67193b6bd29e2b038a352b787ad98106de0b412048c2e56c8a6354ff15c3ba26"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "f607c4d5c9838eb5cdbf7b49c5434596aaee5bfbc4c6ef60ec5f6cb214091517"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "68e049dd9e5f390e05cef1f5559d4472d1df8298c21121547f97132e2d995ffe"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c78b6e60129a8f834292cde09033bf353fb989d24256b9b5730f76bcfb2142ad"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "f0263251046953403ff33dd1ecfaa5491afa3cd04735048e36f3b38cf36cdce0"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "5b4b1e85607ac1f883bf2043d6765ebb10ad87c43bfc5bdde78681ecec6c2971",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "d896218bad6bd0286cef31ea23fff26a81aca074f93729ab49e8b8458ab5489f"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source": 8191,
+      "tick": 360,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8191,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "9b60274371aaa3507838590dc891ca34faacc319da61a31fcd69819ad3112d05",
+      "archived_raw_sha256": "594fc5b1ff7e63c8e9541dbc62d18aba4fc9844b84e0436d0e3e1656cd622e6b",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "9ff2c5935b1745cf25c1ecf00fdfb0caa4291994837397672adbbbd36c7b8703"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "54517cf4f74d9e59f76b0501f84e5e20b0e81a6d18ba0f61a78aedb2f2c9fdf5"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "a696fd9630b4f42ac22cba456d4530f50448f5ef98e325eb085c34badaa17a1e"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "4a207c86f6a52ac785dfb35b2aeb1b468341e8886484e8f59958ff199284bac6"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "ed94c1e30ae74684076ff6ea22c16f23520ab0adc6eb90c6bd6738aedeead55b"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "961e2647df43ca7919d24222cc6c99feb06d8239f8a2329ebd18d4d165dd0c65",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "2ba7111f29180eef3b21512817962463b15b448d812ec734b83433a386eb6508"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source": 8191,
+      "tick": 720,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8191,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 720
+      },
+      "request_id": "a663132c289a12f624d136c1519b21619395c1927ba5204e63d215e9962d156f",
+      "archived_raw_sha256": "c7799387761ecc27d93420cfafe2996d1bc0cde3449e8c5e9680117fd5560aa5",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "461a3c2ef8735da9b73a989734d165fa2b201493719f876818b7697cd230603e"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "2f960b691aa67d3b5fec87a2b23e9148606373f30ba20f1b9dc3660924b3e646"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "006ab167891768d6dc5164ae23d718861b27e10a2b1f9d632abeb8fc92fbce02"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "f3824e621df84f02501f262b6f6aa0eee0346300a4720fff17e553ea897b9ce2"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "834d92004db8eafc042affdb3f79da52b5a4f2a1b57a220c922bc83867b15b40"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "de37d09aaa346db003245a23abf8b0640352afeee50898e2fcb437db0091d8ca",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "5f4a74da94d85fc0274b13fc19c4c24202fbc9246b07869b8d33e1e694388522"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "source": 8192,
+      "tick": 0,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8192,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "c4eb46f2c1e965ff5f91b5f6194c87ac367606b562dedc31d822bf2e0c9ad6ea",
+      "archived_raw_sha256": "94270cf1059e960e51b7eb68d9c4d96a96a71dda2f42999b68757277e8746ee1",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "f86f4061417665006d1a9e95c280fc482bdf719670ab8c96973e7485ca95ec6b"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "361bdc4eeda8068821ab0e2476acc0d2e9b3642be842ab79232fb63296c299f3"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "d7086a0670c10a5c536c25b17039df49a3ac03981eff533b50f4ff3fce6a24ad"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "6744d8aa510e29c1982a7614a1dbed67413b8cd4773dc717f37b836fbc67c0d4"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "402b9cdff68a36fc2e0152b8a5dee735dc10cd86db9f5a7fe40448229c4a36be"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "217f1d5aeb5ab38f144482db8fd1ed9f846c90a464393038a0f615b092d4f2c8",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1344
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "be3b8d0b26f6577141437f9e18359c88d9dde966d6e022dec173f74fd9e5532d"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "source": 8192,
+      "tick": 60,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8192,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "2e0b5be05b5cfe38ae6bb127c820bdd231e4de420fe0a159007ce7eafe625050",
+      "archived_raw_sha256": "17aa97a51ca6b3fb91cbb806d1c47d0661c6d68abdb385abdda0d14e23b260da",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "4daf90ba387ab7b66f067e29ed16853bcb6f6fb34cf3751c7bd087e177b27ea0"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "7e8a1a3757aae19f4aaaaf40aa72cad16895801e8c4d8fea7d2a1913bd590dab"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "a1a20a687795a0f75442e97830e954a46820317e2a16e8878f39b262e03f600a"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "d795ee833e3d7846ee338f02e7f5c64d87733cdfb67f3970a3b9a0d93d9dd7c9"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "53cc9407d8c468b45f74ae4346656de88fb500e3a9eba1acaff894a0f80cf963"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "1ba0850ec3039ff5f3939bb527721e9806716018742739a55b21ad3c128aa562",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1345
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "7536165687904b38aa9fcfc9e824f9932d17806e4c323baffed7db6ee1d678c0"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "source": 8192,
+      "tick": 180,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8192,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "a8db8998346c4c92e8aec269f22d16e1b2e3b1c4eb44b334d6aeceac889a0b93",
+      "archived_raw_sha256": "7c3e58774dc3b45286b43c0692d4bb51655c0fc61c4f01f5fa5273f33cfe9c92",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "0db8c782905dead6724ba0d339be19bdc3abab8eef9f8da91bda78aa3df977e7"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "d44354618ea5a5bc3c82720543f876dfcbfdc57e5a6fec30c4ae51faee647b92"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "7b18d27dfbbda3d55945555472d92fffde19f552f528e208a4015733e445eb5a"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c688a875ea74617a246b28cd902d77fd8523f08c784b4839827998dc20b1b5d8"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "cd274a0287523067e1cf0088399f24c5cb3d7e665c624a150091744699dbc1a0"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "d527ed7b428d60664ceb7fe5aba8211f561e6a459de3dac36d7e5225f286fe7b",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "4005a131be007b74e415e77883640a6f3a4317ffa82979707a3c5db7d3bf442c"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "source": 8192,
+      "tick": 360,
+      "identity": {
+        "job_id": "7900866c3b9f",
+        "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 43,
+        "source_episode_id": 8192,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "befd3e067349982e8533424e9f301b910fb87f7371ce65f055e94d9ecf8755ab",
+      "archived_raw_sha256": "fabbe92bbc2e56e1dd1f231ccd2bd304c3575d1f2241c24a98be8277fef01460",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "57a5dc8a0e59ec4cd73209308ba0d0cbc4d295ae9f42b44277febe821e98f93f"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "fdfef6287fa0ba8c7fba538fd6133a36ce60fa824a1f08c19db474f1ffa37b98"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "36b470600924b94c58c57ea1f129f4a774245e22629edf1e0dbc3ce1c651d46e"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "44226f4b979eee9990acad8014d18acda6c7e3fb6a9db6ab791c1dbb259b0c12"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "17fd914d73ee0b1a78a454b592ebc1b220da3d6bff834c5145041dc460209f59"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "bfd04b28786b8d4ad3d44ce6fed89119b899eb70d47474abd7aadceb1b76b29a",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1346
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "44af2780f7c4e686be0345d2ca3bdf0b404d4bfae3fec0dd89fffa28e9884165"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "6b545287738e",
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "source": 8183,
+      "tick": 0,
+      "identity": {
+        "job_id": "6b545287738e",
+        "unit_id": "ep8183-f1182-f1483-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8183,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "ace6ecf004f065c439df0fdd31b53e3dd9b2dacc74aa89aa509330232f885a0a",
+      "archived_raw_sha256": "e8ff529bee8a1c21b7b99a78e4490daee1798dadb3d2f5605d724eb6d72b2225",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "379b22f6b8e561920d62a384f0751da4a18c9537c5f1e07e9410121c1b6d6e3d"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "627a27c973375c311011dcd888b058a24efa56c6959c8aa39af5786a79b07e2a"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "34d7483fb9d481ab9df9e7b1759f3db3c8c3cbfe09ef699bc8535b7905fc10be"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "64063d4b1025977c0b3c720e9c28ba6888a52ea3d848ecb8cb2d5d604fc581e4"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "339dc2a3b7f781d6247845cfeff0d4439c4121d5639a49155cc687b2d2949ff0"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "d119ee80915fe13df079aa7b68c3f54eb1f69ee6fd3b136600510e73cfacf9fd",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1338
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "2d36f36e058d0d775acdf908fe7b62aa6a4cfa8ee2c71557fd214d7e872c258c"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "6b545287738e",
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "source": 8183,
+      "tick": 60,
+      "identity": {
+        "job_id": "6b545287738e",
+        "unit_id": "ep8183-f1182-f1483-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8183,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "cf0e6f991c1f67535df8b10c31bfcf07747013ce8f2ca947fb5b72ce5848b712",
+      "archived_raw_sha256": "e5d524a354d15ab50d710cc4a377b8f779c004891c67dca02f6a668884ab9e82",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "58715e6c4fa4185df5bfd32fcef4f86631bf0a389e3721b14141fa1a4f9efef7"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "eae7c7031e3e94f96862051abdb2423956b820412c7ff438e68d85bd6cfcb2ea"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "5954b7f9de1bc142d8c8717abac168f29d6a2827056f16e25e0d27895e5e833b"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "422feb579e6c21b38027631bd27cc3fd9d263238f41d764d3a74d400f72c418a"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "4d222f59c04eed02050051e3a436b6e0e1f3ed003e8533a7c3e2e39f2919c315"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "ac3825a872c909c556d6a559f3bf73bdf438d1272ca58b43999a56620faa3b9f",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1339
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "54b0e7e19e9b5038aa68bea2370435ef34adeb2438fee34cd82d8c2ba6ea334b"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "6b545287738e",
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "source": 8183,
+      "tick": 180,
+      "identity": {
+        "job_id": "6b545287738e",
+        "unit_id": "ep8183-f1182-f1483-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8183,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "e8e1f2eec4e2912fb1d1fe71634fbfebf79aa52c57261f677a0ab1ae26c4a113",
+      "archived_raw_sha256": "bd28c64c13182ac7f5986dd261984b91712f78a7d20696760f4855a583f20129",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "5d422d1b99b954b618a1e171394370b1165e21ca3992ac64c4bf15a0d548b340"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "e821119678d75eea1aa18a631675adeecd323f607b258910d4d06825db093184"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "e3542d23c0f06c7982ae0d67c27ae40d7852441f4e5bf67a2b3a24b007a6f68d"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "27af2d82500f4a324a1bcd2ea659a060d31c1ed891e86816c4118a65375e45bb"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "8c7d2f5446aa2f29478d4a2224f95e89ae35f40581d7c0c6093ba3db974757c6"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "0031cae80e7e921c06ada0e638172b8ff52ef3fd05c140f1e75f531c0c1f1e08",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "b2d21036fa3c94365c7fd3416654a20650d17298ff12e2e3ecfacfed20ff26cd"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "6b545287738e",
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "source": 8183,
+      "tick": 360,
+      "identity": {
+        "job_id": "6b545287738e",
+        "unit_id": "ep8183-f1182-f1483-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8183,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "3c4d9f9bfb511e8a84771fe9b0151b3d3c672a823adcc6410682cbecee48c59e",
+      "archived_raw_sha256": "cd0cd3e4ac88b127bfed6d38d45a5385c3dd72ac932051e34439abaf7b091636",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "6e782644f8455e56ac424bd0386f6877e7f2f4b448c84a4514f9c668d34be5d1"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "9fb12e4d943a176ab7ff6cbea8db3d509aaac33d1faafefc47685aa3cef97982"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "dd959bb6c483d8d60e70891d4f98059e511df57afff994fc54d60ce99936889e"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "3284739bcddc7c095a7ad483caeefd55693ee76cef77ed089eb569a6f00c5cb3"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "bcda3edc033f0fda27365d5bbe7ccc43fbca349c6831233b0d50123eb9ea3c1c"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "4b199be153a7cb8107caa62d6f6e0018d216554a4de04bf2aaf58f41c7c65e6e",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "7c21bde385cf5a40e3b78404fe03d7e46ef32ecf1bd548d86ddf36f329fb6906"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "e4042735121f",
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "source": 8185,
+      "tick": 0,
+      "identity": {
+        "job_id": "e4042735121f",
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8185,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 0
+      },
+      "request_id": "c53c0bee09d9ecf90b9e5de42392b0a7293f66302ed30a7dac8c774a29d173f9",
+      "archived_raw_sha256": "cd57871c6f4f0f9d160264ffe944f6cdcb43a59e4658cd8407b8529447bd06a7",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "eec004eff7d5c595253a12d24e8e428eacccaf188edc81250dce07f05fc47658"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "182f520cc500fb55f633f3cbbfd11701c3c61c2a4d468daa4ebf8265126477f0"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "d017d841198c669adeb3b5a3cf0e1f53cd3b4446b0a97eb5e3671c80740d6bcc"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "c647328a3f07795dcddefade45cdaba74bf38b5723e2dcba91f16f51d75cb04e"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "e3f1de6ae6cf68fbc889bedea13422783834cde42075fdfb2964783360d1c3fb"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "721dbab1b9b830495819aeadee3786c9f69ac7cc8744645474799c0fe854487d",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1338
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "72a104b24798ab22f25374e0fb43d9ca88539cbb9942cbedf8626fe568cf6fc6"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true,
+      "prebatch_tag_rejected": "invalid diagnostic request tag encoding",
+      "historical_promotion_rejected": "missing or ambiguous independent decision_observation event"
+    },
+    {
+      "job_id": "e4042735121f",
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "source": 8185,
+      "tick": 60,
+      "identity": {
+        "job_id": "e4042735121f",
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8185,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 60
+      },
+      "request_id": "0aa5a2aad703d8e50eeb1332ba62af1b095c1bb340b51fd5cd47aceb723bb125",
+      "archived_raw_sha256": "6ecf6e986d07f17a8167caa42cc165e749089388790c7a76675d024c4fe415a8",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "d9be17a2e2d1d1804ddd9372252dbe08df3b7c2ea60bcc24477cc1de4e10d38a"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "da21f3d27ba1746f89834218be60a098f56ab48cff4721333d74391ec17553e8"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "7d708bc8a58520ab9fc6ad6ecc03ea5b923626dd9d13f2b44e7626b919956275"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "eac42efdbefaaebf7f2a0abdbbfb4ff483deaed7c42752991629fe08739c1857"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "d3161bcad68284431f5e21a213f8c17be30753cd5c9e54ed11efafce69afd16f"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "35e4852f5f2249f9e81dacbbbd558131b430f817b779a6d95853b79c95f7c890",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1339
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "7adff888069fc658157e656cb0c525a249b417e093a05dbd2fe725b5b7411ccb"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "e4042735121f",
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "source": 8185,
+      "tick": 180,
+      "identity": {
+        "job_id": "e4042735121f",
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8185,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 180
+      },
+      "request_id": "7c61fba257d1cee5f1ea4ee638b55b70ddb56eea2371ec48c6e85a44c0b27814",
+      "archived_raw_sha256": "3823e241b73ad2921142c99cf59b35913b81953e0a3367d2771ffd9c47e4d599",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "395e8d3ac55d4dc4a37ddd5234eebaff707995ed2eb2e809e7014fdb349d4591"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "6651b9a344b1e89a256b13bd426a483b78da5e1556907409769cbe558158ae9f"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "2c3d1e17682baaeaf22bc1f370c8bb86c4de7220e4333d212c759d6e48e39fc0"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "00cb241f11fa5d48f5f123ad92aef25a8531e89136235d12cbfd87f491f6b218"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "9635972daf5e97174a89687b765d2961c9d0002d4ca3bb7f94ce804af9ed1447"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "d81de68a794297de3dc28e188e92017a02d524da951dc812e00ff7ab10d74e59",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "45b042120aa300953ec316299ee091d2c9f85ce2bf399b0dd9821d3ae4c13fb3"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "e4042735121f",
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "source": 8185,
+      "tick": 360,
+      "identity": {
+        "job_id": "e4042735121f",
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8185,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 360
+      },
+      "request_id": "64e95e3b05652f4139b8eeb12684427723648d0d82196de6ff7c9cce5410efa0",
+      "archived_raw_sha256": "ce8bb5374c5aad40ed99d7f5bd482de7104a8718aec69af2e14679b384b4c33f",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "bfd050c3c5e988d4e77848d752e7290c21e26c2f00fef45b38f372aa3888f099"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "c23c924c9fb05f689be11e0b2e32e2120be168892fdc87c6482f5b6f90199e53"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "6164037bcfe68289fbcc82814b7cb2c6ce072377eadd36ae97d56362f8290e6e"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "d25f6dfae030c6f556536cbabb4d4c3752a9fe5e47f17c9a435e6f1e62eac21e"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "020da2769c7fc6fd5486ceaa61440c1dda57056228e8b6c3324c8002d0519e51"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "3e2f728d900afbf025165a0497dc1aeeff81d437d51bb493ea0be696ae988b92",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "6d37f1c4cc0c82120e2c78ebac03c34cfe2fc8ab73232afbb9688ca84f917a3b"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    },
+    {
+      "job_id": "e4042735121f",
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "source": 8185,
+      "tick": 720,
+      "identity": {
+        "job_id": "e4042735121f",
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "attempt": 1,
+        "attempt_index": 1,
+        "seed": 42,
+        "source_episode_id": 8185,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "control_tick": 720
+      },
+      "request_id": "1a33a94e3b8cb8e87f4ba8545325eae342c2ab432dd7ebad49e166561901b402",
+      "archived_raw_sha256": "cfc2349c06ade2433f343d417a651d19d2e8001f943719dc693e497c887d37d7",
+      "fields": {
+        "robot_r1::cam_rel_poses": {
+          "shape": [
+            1,
+            21
+          ],
+          "dtype": "<f4",
+          "sha256": "ed8004ae4b914e50277de35d2d7def3c0956882cd31ba643da9acd78b0bf4abd"
+        },
+        "robot_r1::proprio": {
+          "shape": [
+            1,
+            61
+          ],
+          "dtype": "<f4",
+          "sha256": "bbf0bb5029c454e59c71c0f9b54b8d29c0c2e923fed54b207c4233fda40c53d0"
+        },
+        "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "209c7182d904fba5f78a0725beebe063812fffd4de2fc7a2c93446d7e866e59c"
+        },
+        "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "6cff83a95f4d2f5be9adbb2b14218122307e0955e011a02befe98be94cb829c8"
+        },
+        "robot_r1::robot_r1:zed_link:Camera:0::rgb": {
+          "shape": [
+            1,
+            224,
+            224,
+            4
+          ],
+          "dtype": "|u1",
+          "sha256": "234b2a4ec1c9bf204c3335f317d056214ffd4c11b5a036583ee52a25b2922879"
+        },
+        "task_id": {
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "<i8",
+          "sha256": "552a4a6608d384327b0410f4da0f5da26e1e983f02e8d6ca1e115cd89bef0829"
+        }
+      },
+      "observation_sha256": "6ab3870926c9154a98149ff6cc32bd2a7525e6d738a371a9ace2e13ff6ac38ed",
+      "tag_dtype": "|u1",
+      "tag_shape": [
+        1340
+      ],
+      "returned_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "<f4",
+        "sha256": "f15f094ceeb30a63d8e9b07f1ee28547af63c0ecbba40b31126027daec2e4e5b"
+      },
+      "request_ids_equal": true,
+      "tag_stripped_before_stub": true,
+      "cpu_mock_transport": true
+    }
+  ],
+  "cloud_test_failure": {
+    "shared_action_list": true,
+    "actual_message": "model action mismatch"
+  },
+  "caveats": [
+    "No production wiring yet",
+    "historical observations not promoted to new contract",
+    "request_id/tag are CPU diagnostic evidence only, never backfilled into original traces"
+  ]
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "path": "workbench/artifacts/episode_diagnostics.py",
+    "commit": "c247680",
+    "before_sha256": "5b0c00bc88fb55a29d4b21e960698f5e4c2b1a6ce71d07decf9c337fbcef91dc",
+    "after_sha256": "d8a86f01029b725f3e5469fe7869600355931001c81b85100c4d6fd0d4299291",
+    "exact_cloud": true
+  },
+  {
+    "path": "workbench/artifacts/diagnostic_presentation.py",
+    "commit": "b1e3db2",
+    "before_sha256": null,
+    "after_sha256": "3b8e7c704bac8778b6f549ea390b6a9cc0963bb585dfa6f43f176c6f8738ff30",
+    "exact_cloud": true
+  },
+  {
+    "path": "tests/test_workbench_diagnostic_presentation.py",
+    "commit": "c3fa2ff",
+    "before_sha256": null,
+    "after_sha256": "d7db718a5a55127c651651efc538409921884e666daca32a33e21ea823165580",
+    "exact_cloud": true
+  },
+  {
+    "path": "tests/test_b1k2026_decision_binding.py",
+    "commit": "75853cd",
+    "before_sha256": "5caf669418cfa9ffd8446774a2a29bf26640ba2a133e9938b12be166432295aa",
+    "after_sha256": "bd16a137f4c35bc6c04b9fab0020a6246e2d188aa880539ab043d54b34fa3122",
+    "exact_cloud": true
+  },
+  {
+    "path": "workbench/ui/result_viewer.html",
+    "commit": "16b67a2",
+    "before_sha256": "d168341003abdc0eb2df5fba83dbb8b756c49e236b98d5a62d4e04d72e0d195e",
+    "after_sha256": "d73748a0dec8047d34e521699fc884982a0e12e23026139650026f8f4f53466e",
+    "exact_cloud": false
+  }
+]

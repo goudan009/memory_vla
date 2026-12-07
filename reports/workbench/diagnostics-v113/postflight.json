@@ -1,0 +1,29 @@
+{
+  "untouched_execution_sources": {
+    "count": 7,
+    "mismatches": []
+  },
+  "v112_artifacts": {
+    "count": 41,
+    "mismatches": []
+  },
+  "installed_sources": {
+    "count": 8,
+    "mismatches": []
+  },
+  "cloud_exact": {
+    "benchmarks/b1k2026/evaluation/decision_binding.py": true,
+    "tests/test_b1k2026_decision_binding.py": true
+  },
+  "service": "MainPID=2155542\nNRestarts=0\nActiveState=active\nSubState=running\n",
+  "service_unchanged": true,
+  "jobs_http": 200,
+  "paused": [
+    {
+      "id": "2978a76a4f85",
+      "state": "paused",
+      "pid": 0,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval012"
+    }
+  ]
+}

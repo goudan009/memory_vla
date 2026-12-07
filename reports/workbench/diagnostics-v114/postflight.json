@@ -1,0 +1,54 @@
+{
+  "service": "MainPID=2155542\nNRestarts=0\nKillMode=process\nActiveState=active\nSubState=running\n",
+  "html_http": 200,
+  "served_html_equals_backup": true,
+  "v112_artifacts": {
+    "count": 41,
+    "mismatches": []
+  },
+  "preserved_execution_sources": {
+    "count": 7,
+    "mismatches": []
+  },
+  "paused": [
+    {
+      "id": "2978a76a4f85",
+      "state": "paused",
+      "pid": 0
+    }
+  ],
+  "active_state_jobs": [],
+  "nonzero_pid_terminal_records": [
+    {
+      "id": "9fa746a2d250",
+      "state": "failed",
+      "pid": 263853
+    },
+    {
+      "id": "6c6e74ee73ef",
+      "state": "complete",
+      "pid": 241241
+    },
+    {
+      "id": "eaebd419d542",
+      "state": "complete",
+      "pid": 213353
+    },
+    {
+      "id": "3c3f2993f3df",
+      "state": "complete",
+      "pid": 121579
+    },
+    {
+      "id": "8aded4481097",
+      "state": "complete",
+      "pid": 4146868
+    }
+  ],
+  "new_production_images": 0,
+  "reload_performed": false,
+  "live_api_verified_old_images": 31,
+  "live_episode_api_http200_count": 10,
+  "backend_candidate_on_disk_not_reloaded": true,
+  "gpu_model_simulation_or_training_started": false
+}

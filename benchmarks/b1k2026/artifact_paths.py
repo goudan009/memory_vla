@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ARTIFACT_ROOT = Path("Output/B1k2026/v0/v00")
-RUN_ID = re.compile(r"^b1k2026__v0__v00__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
+RUN_ID = re.compile(r"^b1k2026__v0__(?P<version>v00|v01)__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
 LEGACY_RUN_ID = re.compile(r"^v0_0__test(?P<test>\d{2})__exp(?P<exp>\d{2})__run(?P<run>\d{3,})(?:__preflight(?P<preflight>\d{3}))?$")
 TRAIN_DIR = re.compile(r"train\d{3,}")
 STEP_DIR = re.compile(r"step\d{6,}")
@@ -44,7 +44,11 @@ def project_root_from_output(output) -> Path:
 
 
 def artifact_root_from_output(output) -> Path:
-    return project_root_from_output(output) / ARTIFACT_ROOT
+    project = project_root_from_output(output)
+    relative = Path(output).resolve().relative_to(project)
+    if relative.parts[:4] == ("Output", "B1k2026", "v0", "v01"):
+        return project / "Output/B1k2026/v0/v01"
+    return project / ARTIFACT_ROOT
 
 
 def identity_parts(run_id: str) -> dict[str, str | None]:
@@ -60,12 +64,20 @@ def identity_parts(run_id: str) -> dict[str, str | None]:
                 preflight=(f"{int(match['preflight']):03d}" if match['preflight'] else None), legacy=None)
 
 
+def version_artifact_root(project_root, run_id: str) -> Path:
+    match = RUN_ID.fullmatch(run_id or "")
+    version = match["version"] if match else "v00"
+    # Reject unknown identities rather than silently redirecting their output.
+    identity_parts(run_id)
+    return Path(project_root).resolve() / "Output/B1k2026/v0" / version
+
+
 def train_directory(project_root, run_id: str, *, training_number: int | None = None) -> Path:
     parts = identity_parts(run_id)
     ordinal = training_number if training_number is not None else int(parts["train"])
     if type(ordinal) is not int or ordinal < 1:
         raise ValueError("training artifact number must be a positive integer")
-    return Path(project_root).resolve() / ARTIFACT_ROOT / f"train{ordinal:03d}"
+    return version_artifact_root(project_root, run_id) / f"train{ordinal:03d}"
 
 
 def run_directory(project_root, run_id: str, *, training_number: int | None = None) -> Path:
@@ -78,7 +90,7 @@ def run_directory(project_root, run_id: str, *, training_number: int | None = No
 def find_run_directory(project_root, legacy_training_root, run_id: str) -> Path:
     """Find exactly one new or legacy run directory; never infer an ID mapping."""
     identity_parts(run_id)
-    root = Path(project_root).resolve() / ARTIFACT_ROOT
+    root = version_artifact_root(project_root, run_id)
     candidates = []
     if root.is_dir():
         candidates.extend(root.glob("train*/job.json"))

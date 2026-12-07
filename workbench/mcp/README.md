@@ -85,6 +85,15 @@ session with `POST /api/providers/sessions`, then uses the authenticated
 WebSocket `chat.send` path with `acceptEdits`. For the installed Codex runtime,
 that maps to `workspace-write` with `approvalPolicy=never`.
 
+Network access is a separate host permission. Each chat starts or resumes a
+fresh Codex exec process; `acceptEdits` selects the sandbox but does not pass a
+network override. Do not remove it to inherit UI permissions: the installed
+runtime's locally modified default can disable sandboxing. See
+[Codex network permissions](../../docs/workbench/mcp-codex-permissions.md) for
+configuration precedence, the host/port allowlist distinction, administrator
+handoff, validation, and rollback. No network permission change is deployed by
+this documentation.
+
 The model and reasoning effort are read from `~/.codex/config.toml`; no model
 name is hardcoded. `MEMORY_VLA_CODEX_CONFIG` can point at another local config.
 

@@ -1,0 +1,15 @@
+{
+ "schema":"memory-vla-agent-plan-v1","version":"v077","parent_plan":"v076",
+ "created_at":"2026-12-04T09:40:00+08:00","author":"Codex /root single executor",
+ "goal":"验证云端44d74f2 spatial residual候选；本地仅运行CPU/必要真实模型测试并只读核对008配方与最小接入缺口。",
+ "approval":{"status":"approved","source":"本轮用户明确授权必要测试；正式V0.1 6k须真实模型验证及合法工作台入口均通过","constraints":"A100GPU2测试，GPU3保护008；4090禁仿真，不用A1000/1/Ada，不新增Agent，不写网络或启动器"},
+ "mainline":["cloud-files","cpu-overlay","native-model-validation","recipe-integration-handoff"],
+ "nodes":[
+  {"id":"cloud-files","category":"engineering","after":[],"acceptance":"只读固定commit三文件；无覆盖本地未提交内容/活动源码"},
+  {"id":"cpu-overlay","category":"engineering","after":["cloud-files"],"acceptance":"云端CPU测试与固定上游blob/七锚点overlay校验，保存真实结果"},
+  {"id":"native-model-validation","category":"engineering","after":["cpu-overlay"],"acceptance":"已有合规入口/云端验收代码可用时隔离通用N1.7基座GPU2验证：packed state、shape/dtype/mask、reset、零残差全积分、两次更新、保存重载；无入口则精确反馈，不编造通过"},
+  {"id":"recipe-integration-handoff","category":"engineering","after":["cloud-files"],"parallel_branches":["cpu-overlay"],"acceptance":"读取008原始state_dropout/tune_vlln/horizon/Batch/LR/seed/初始化与2k4k6k；准确文件行号与工作台注册/入口阻塞交云端，不本地新增网络/启动器"}
+ ],
+ "formal_training":"not_submitted; only after real-model validation and registered V0.1 Workbench entry",
+ "change_reason":"用户授权候选并行试验，云端写代码，本地必要验收；不因候选改动008或4090驱动。"
+}

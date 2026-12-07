@@ -100,8 +100,14 @@ def validate_stage_training_plan(plan, manifest):
             or not set(STAGE_SOURCE_FILES) <= set(plan.get('adapter_source_sha256', {}))):
         raise ValueError('frozen stage-specific execution/source plan required')
     request = plan['request']
+    if request.get('paired_baseline') is not None:
+        from .paired_baseline import verify_reference
+        verify_reference(plan)
     if request.get('engineering_only') is False:
-        if plan.get('continuation'):
+        if plan.get('version')=='V_0_1':
+            from .geometry_submission import validate_geometry_stage
+            validate_geometry_stage(plan)
+        elif plan.get('continuation'):
             from .continuation import validate_stage_continuation
             validate_stage_continuation(plan, manifest)
         else:

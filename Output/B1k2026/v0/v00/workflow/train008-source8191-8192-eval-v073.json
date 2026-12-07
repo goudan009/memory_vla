@@ -1,0 +1,34 @@
+{
+  "benchmark": "b1k2026",
+  "device": "local",
+  "version": "V_0_0",
+  "protocol": "b1k2026_websocket",
+  "task": "make_microwave_popcorn",
+  "instance": 11,
+  "instances": [11, 12],
+  "seed": 42,
+  "rollouts": 1,
+  "gpu_index": 0,
+  "environment_gpus": [0, 0],
+  "policy_host": "172.28.62.17",
+  "policy_port": 5583,
+  "policy_endpoints": [
+    {"host": "172.28.62.17", "port": 5583},
+    {"host": "172.28.62.17", "port": 5583}
+  ],
+  "use_existing_policy": true,
+  "record_video": true,
+  "notes": "V0.0/v073 Train00812k：held-out8191/8192两个不同validation物理起点各1回合；须各自原动作认证通过后预览提交；不重复8183等已评状态；视频待人工核查",
+  "attempt": 1,
+  "model_role": "self_trained",
+  "language_mode": "task_description",
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step012000/checkpoint",
+  "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+  "engineering_only": true,
+  "stage_selection": {
+    "stage_ids": ["task040_1967bff4ce71"],
+    "execution": "independent",
+    "language": "task",
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+  }
+}

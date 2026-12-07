@@ -1,0 +1,20 @@
+{
+  "schema": "b1k2026-run-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train021",
+  "version": "V_0_0",
+  "method_family": "V0",
+  "tasks": [
+    40
+  ],
+  "workbench_job_id": "b1k2026__v0__v00__train021",
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "config_sha256": "bd7b22b9b3f0d251b0680d87979e6560088437f64e2fd615711edce7e267e94f",
+  "data_manifest": "data_manifest.json",
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "data_manifest_source": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+  "formal_training": true,
+  "formal_training_number": 21,
+  "notes": "V0.0 / 原通用N1.7：严格匹配V0.1抓袋20k，仅去除几何残差"
+}

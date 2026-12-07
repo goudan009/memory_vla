@@ -1,0 +1,19 @@
+{
+ "schema":"b1k2026-strict-resume-stop-receipt-v1","plan":"v079","checked_at_host":"2026-12-04T11:19:17.578192",
+ "run":"b1k2026__v0__v00__train008","device":"a100","gpu":3,"pid":2070782,"process_start":"1469357271",
+ "frozen_stop_control":"optimizer-step-v1","original_recipe_steps":24000,"actual_stop_target":20000,
+ "resume_checkpoint":"/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step014000/checkpoint",
+ "checkpoint_sha256":"b1a9a701fad67fa8f34af29e7e5a9febea012df9b76e62f2e43894ee4aa9974e",
+ "preview":{"engineering_revision":false,"discarded_unsaved_steps":0,"optimizer_step":14000},
+ "resume_event_at":"2026-12-04T11:15:56.992722","resume_events_count":1,
+ "stop_api":{"state":"pause_requested","stop_after_step":20000},
+ "remote_pause_request":{"requested_at":"2026-12-04T11:16:47.912956","stop_after_step":20000},
+ "state":"running","step":14013,"worker_alive":true,"lr_used":0.00001,"effective_batch":64,"microbatch":8,"accumulation":8,
+ "dataset_cursor":{"epoch":0,"shard":888,"offset":147,"samples":896832},
+ "restore_cursor":{"epoch":0,"shard":887,"offset":320,"samples":896000},
+ "last_step_seconds":2.4341773986816406,"early_recent_n":12,"early_mean_step_seconds":4.599020063877106,
+ "early_eta_hours":7.6484258673,"eta_caveat":"initial12updates include shard stall; recent ordinary step2.43s, prior50mean3.34s; provisional4–8h plus saves, not stable ETA",
+ "cuda_peak_bytes":36921530368,"research_graph_revision":59,
+ "notes":"仅抓袋阶段训练；实际20k完整保存停止（原配方预算24k保留，v079）",
+ "source_recipe_unchanged":true,"new_training_submitted":false,"strict_resume_submitted":true
+}

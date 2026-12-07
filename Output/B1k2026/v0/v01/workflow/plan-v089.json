@@ -1,0 +1,14 @@
+{
+ "version":"v089","goal":"真实V0.1入口准备及获历史K科学决策后20k正式对照",
+ "reason":"用户授权补齐本地最小接入，复用v088而不重复；历史K重建替代尚未批准",
+ "created_at":"2026-12-05","author":"original-research-agent",
+ "mainline":["integration","preview","formal-training"],
+ "nodes":[
+ {"id":"integration","title":"V0.1正式入口接入","after":[],"acceptance":"隔离CPU/真实指纹/部署回执，V0.0保持，复用真实v088 inputs/model"},
+ {"id":"preview","title":"锁定20k正式配置","after":["integration"],"acceptance":"真实prepare通过，2x8x4=64，原008阶段/语言/配方，保存4/6/12/20k，K缺证显式禁止start"},
+ {"id":"historical-k","title":"历史K科学决策","after":[],"acceptance":"历史发布批次确证，或用户明确批准本次用官方回放重建标定；不假造确证"},
+ {"id":"formal-training","title":"V0.1抓袋20k正式对照","after":["preview","historical-k"],"acceptance":"真实工作台start后核对PID/rank/首步/LR/batch/ETA，完整状态保存；没有科学授权不启动"}],
+ "budget":{"steps":20000,"effective_batch":64,"seed":42,"gpus":[2,3],"microbatch":8,"accumulation":4,"checkpoint_steps":[4000,6000,12000,20000]},
+ "engineering_evidence":"../v00/workflow/geometry-acceptance-v088.json",
+ "scientific_authorization":"20k已授权；历史K替代未授权"
+}

@@ -1,0 +1,30 @@
+{
+  "files": [
+    {
+      "commit": "973ceb95f4c16fa4016a49199d11faeec050f579",
+      "path": "benchmarks/b1k2026/evaluation/decision_binding.py",
+      "bytes": 11878,
+      "sha256": "37fdb5beaebb11d4b44efa1832eaaefe129e975c6aa68a09626136a61691a685",
+      "exact": true
+    },
+    {
+      "commit": "36d6434d2a59e617df4421e684c90e837a05468d",
+      "path": "tests/test_b1k2026_decision_binding.py",
+      "bytes": 5651,
+      "sha256": "5caf669418cfa9ffd8446774a2a29bf26640ba2a133e9938b12be166432295aa",
+      "exact": true
+    }
+  ],
+  "read_only_git_objects": true,
+  "git_writes": false,
+  "actual_source_sha256": {
+    "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/policies.py": "a67678af902b3fc5e5ce74d477839bcabeaf0927d9113e370abda2838ed39c69",
+    "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/utils/network_utils.py": "a9cc50bd502e1a4599db353f7afbd22d371bd5aa0ba22b6dfc412b09de4e91d1",
+    "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/evaluator.py": "5885dceea636ce206accbb26d153b90c3004e3d5e959eced27529487c18ae870",
+    "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/gr00t/policy/websocket_b1k_server.py": "a8102bddf32c67c60fc2f5d01ef596efdd585709f34226b029eeed6f9d6c6556",
+    "/nvme3/projects/memory_vla/benchmarks/b1k2026/evaluation/spatial_ablation.py": "98c6805b5c37d960476bcea807b92da7d57eb7238b0112170ad77a9f8e1ea4be",
+    "/nvme3/projects/memory_vla/benchmarks/b1k2026/inference/server.py": "f4680f33300341a1b8f3c9ede47492d2b6d48991aa6b9681b465df666ada5e00",
+    "/nvme3/projects/memory_vla/benchmarks/b1k2026/evaluation/stage_native.py": "f8494800c6e42d43e226db2d8f6c06cdaaaba91f8f6604386828a9dee88d82b5",
+    "/nvme3/projects/memory_vla/benchmarks/b1k2026/evaluation/isaac_stage_backend.py": "0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb"
+  }
+}

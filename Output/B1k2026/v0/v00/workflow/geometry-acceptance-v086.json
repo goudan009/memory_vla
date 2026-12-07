@@ -1,0 +1,78 @@
+{
+  "plan_version": "v086",
+  "checked_at": "2026-12-04T22:18:00+08:00",
+  "cloud_commit": "e3910b9509a8baa9c405daa2f1fec3de16094a08",
+  "category": "engineering-then-approved-research",
+  "topic_id": "rg-eng-eval",
+  "scheme_id": "rg-eng-stage",
+  "report": "geometry-acceptance-v086.md",
+  "stages": {
+    "isolate-regressions": {
+      "state": "passed",
+      "new_tests": 8,
+      "geometry_tests": 18,
+      "compatibility": {"passed":129,"skipped":4,"includes_new_tests":true},
+      "post_deploy_focused": {"passed":55,"overlaps_compatibility":true},
+      "initial_compatibility": {"passed":118,"failed":3,"skipped":4,"cause":"cloud isolated copy omitted local verified scheduler/recovery extensions; preserved local implementation and applied cloud increment; final passed"}
+    },
+    "safe-deploy": {
+      "state":"complete",
+      "service_pid":313218,
+      "management_reloads":1,
+      "source_files":126,
+      "source_digest":"b7299a3cbf1b21cac13dfa1c9800c5787d09f17444b6475e21c2b9faa897b2fa",
+      "metadata_digest":"713117fc82f5496420cdd46acdfa6e5e3c85c96bbc715857ea4737d844d5ed06",
+      "legacy_live_overwritten":false
+    },
+    "artifact-transfer": {
+      "state":"complete",
+      "recipe_id":"artifact-93a57250ac2dff277e971e07",
+      "job_id":"1129e6369e5ec5482ad1",
+      "worker_pid":315031,
+      "worker_finished":true,
+      "verified_files":11,
+      "verified_bytes":131574293,
+      "target_host":"a100",
+      "target":"/nvme3/projects/memory_vla/outputs/artifact-93a57250ac2dff277e971e07"
+    },
+    "real-assets-inputs": {
+      "state":"failed-inputs",
+      "assets_passed":true,
+      "manifest_sha256":"d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e",
+      "asset_receipt_sha256":"a5523b931ed61eada70b141dc3d81a3ff5ea342252cfeba146823c41b682ac5a",
+      "inputs_exit_code":1,
+      "inputs_receipt":"/nvme3/projects/memory_vla/outputs/geometry-v086-inputs-e391/receipt.json",
+      "inputs_receipt_sha256":"1d5740b296b5e59717dd5a87d5edc1f2e418580c980a446f0efa1f55bf80d608",
+      "error":"OfflineModeIsEnabled: Cannot reach https://huggingface.co/api/models/nvidia/Cosmos-Reason2-2B: offline mode is enabled.",
+      "failure_source":"validate_kinematic_geometry.py:89 -> native processing_gr00t_n1d7.py:87 -> transformers/tokenization_utils_base.py:2438/2432 model_info",
+      "historical_dataset_calibration_verified":false,
+      "real_grid_token_ray_counts":null,
+      "real_native_encoding_equal":null
+    },
+    "real-model": {"state":"not-started","reason":"real inputs failed; historical K proof outstanding","gpu_used":null,"bf16_action_difference":null,"gradients":null,"reload":null},
+    "formal-training": {
+      "state":"not-started",
+      "authorized":true,
+      "target_optimizer_steps":20000,
+      "effective_batch":64,
+      "save_steps_requested":[4000,6000,12000,20000],
+      "reason":"real acceptance incomplete; MODEL_VERSIONS lacks V_0_1, B1K identity and workbench paths fixed v00",
+      "model_versions":{},
+      "formal_training_available":false,
+      "job_id":null,
+      "worker_pid":null,
+      "first_step":null,
+      "measured_eta":null
+    },
+    "receipt":{"state":"complete"}
+  },
+  "resources": {
+    "a100_gpu2":{"used_mib":32,"free_mib":81120},
+    "a100_gpu3":{"used_mib":36,"free_mib":81117},
+    "new_gpu_processes":0,
+    "a100_disk_free_display":"153GiB",
+    "prior_008_full_checkpoint_bytes":25548253708,
+    "other_user_pid_untouched":2438073
+  },
+  "git":{"committed":false,"reason":".git read-only; git status LFS clean attempted read-only tmp write; no permission changes or retries"}
+}

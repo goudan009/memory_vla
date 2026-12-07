@@ -1,0 +1,139 @@
+{
+  "schema": "b1k2026-stage-preregistration-v1",
+  "plan": "v075",
+  "run_id": "b1k2026__v0__v00__train008",
+  "target_step": 24000,
+  "state": "registered_in_workflow_not_scheduler",
+  "blocking_reason": "Existing auto-evaluation and each stage worker bind a single source per environment; ten-source batch unsupported. 4090 GPU devices unavailable (nvidia-smi exit18).",
+  "stage_id": "task040_1967bff4ce71",
+  "split": "validation",
+  "language": "original_task",
+  "temporal_ensemble": true,
+  "rtc": false,
+  "inference_device": "a100",
+  "inference_gpus": [
+    2
+  ],
+  "simulation_device": "local",
+  "simulation_gpus": [
+    0,
+    1
+  ],
+  "environments_per_gpu": 2,
+  "valid_rollouts_per_source": 1,
+  "roster": [
+    {
+      "source_episode_id": 8182,
+      "task_instance_id": 282,
+      "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+      "seed": 42,
+      "certification_job": "20261203-225624-749955a8",
+      "bundle_sha256": "f8ac08f659576e6b4669b482fe71605f87ff2f827c94471acb67887e784ca9f7",
+      "control_step_budget": 954,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003",
+      "baseline_unit_id": "env01-ep8182-f1712-f2189-r001-a01"
+    },
+    {
+      "source_episode_id": 8188,
+      "task_instance_id": 288,
+      "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+      "seed": 43,
+      "certification_job": "20261203-225624-a7a4046c",
+      "bundle_sha256": "07a979fb498ef7991ab4873df309fb853ba66c57cdb8bd0ffd5129aabefa5887",
+      "control_step_budget": 484,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003",
+      "baseline_unit_id": "env02-ep8188-f891-f1133-r001-a01"
+    },
+    {
+      "source_episode_id": 8181,
+      "task_instance_id": 281,
+      "state_ref": "native-state:fda58e9fd1bd70202002c0609a4b426f953e6fc69ed00d8088a1b2a30cb91095",
+      "seed": 42,
+      "certification_job": "20261204-015053-be4f1208",
+      "bundle_sha256": "29bb6b1e38dfa962b65a16b6df18cec10bd73571255e72a32c5c8881cfa4a15c",
+      "control_step_budget": 686,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004",
+      "baseline_unit_id": "env01-ep8181-f1506-f1849-r001-a01"
+    },
+    {
+      "source_episode_id": 8186,
+      "task_instance_id": 286,
+      "state_ref": "native-state:9d3eacc03ffbfd7d08af8b954e1384974a786041b3022c324b8a3ad4b7bc6bf9",
+      "seed": 43,
+      "certification_job": "20261204-013150-f4ac4895",
+      "bundle_sha256": "7fb313baf70d3a0f32dd7fa366b4c60f9bdad167e35d385a541c1e6f372f6b7a",
+      "control_step_budget": 970,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004",
+      "baseline_unit_id": "env02-ep8186-f1608-f2093-r001-a01"
+    },
+    {
+      "source_episode_id": 8183,
+      "task_instance_id": 283,
+      "state_ref": "native-state:4a639e21bfb615441c4a46e99c3a8b7c942376b1a3c089383a7f1b928638461d",
+      "seed": 42,
+      "certification_job": "20261204-015959-4c650dd5",
+      "bundle_sha256": "504e46c62422fab79325881c7623896be915912b549aad9ac95f3686d6cf0633",
+      "control_step_budget": 602,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval005",
+      "baseline_unit_id": "ep8183-f1182-f1483-r001-a01"
+    },
+    {
+      "source_episode_id": 8190,
+      "task_instance_id": 291,
+      "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+      "seed": 42,
+      "certification_job": "20261204-023326-1f6f3dc2",
+      "bundle_sha256": "6f562d6d3a8f7c0c4c9aac39c114c9e7f908da79f667142a3f659c0b45484495",
+      "control_step_budget": 750,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006",
+      "baseline_unit_id": "env01-ep8190-f1267-f1642-r001-a01"
+    },
+    {
+      "source_episode_id": 8187,
+      "task_instance_id": 287,
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "seed": 43,
+      "certification_job": "20261204-023859-73068e34",
+      "bundle_sha256": "9f164acdc848fcbf117f0606a1f90ebbaaead663420251efe739b26e8f681a3e",
+      "control_step_budget": null,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006",
+      "baseline_unit_id": "env02-ep8187-f1808-f2229-r001-a01"
+    },
+    {
+      "source_episode_id": 8185,
+      "task_instance_id": 285,
+      "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+      "seed": 42,
+      "certification_job": "20261204-030124-8111b6f9",
+      "bundle_sha256": "88df5f322d1f8cd2b5a1a6156149ca7df4e6843646737accaaf8031d2f32a004",
+      "control_step_budget": 1102,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval007",
+      "baseline_unit_id": "ep8185-f1622-f2173-r001-a01"
+    },
+    {
+      "source_episode_id": 8191,
+      "task_instance_id": 292,
+      "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+      "seed": 42,
+      "certification_job": "20261204-041205-0ce212ff",
+      "bundle_sha256": "b692b97a3ce52cf25de68a1fab05746784ca9381ce3f676634b25f847ab8bd50",
+      "control_step_budget": 858,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval008",
+      "baseline_unit_id": "env01-ep8191-f1332-f1761-r001-a01"
+    },
+    {
+      "source_episode_id": 8192,
+      "task_instance_id": 293,
+      "state_ref": "native-state:3159bf9177e2810738760868f7c2a105542efbf349cae56a834f1fabdd935e38",
+      "seed": 43,
+      "certification_job": "20261204-041206-3740305e",
+      "bundle_sha256": "0f2ea8791912fa21df7f31fcb228f1ce38f16088b146e4c2bc288e458c12ee82",
+      "control_step_budget": 616,
+      "baseline_result": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval008",
+      "baseline_unit_id": "env02-ep8192-f1207-f1515-r001-a01"
+    }
+  ],
+  "step18000": "save only; evaluation only if scientifically needed",
+  "step24000": "single logical batch; no automatic continuation after24k",
+  "step40000_train009": "manual decision; not scheduled"
+}

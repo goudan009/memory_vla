@@ -1,0 +1,8 @@
+index, uuid, name, memory.total [MiB], memory.used [MiB], utilization.gpu [%]
+0, GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70, NVIDIA A100-SXM4-80GB, 81920 MiB, 70581 MiB, 100 %
+1, GPU-a9b38e95-c9d0-2d81-d4cc-793682058936, NVIDIA A100-SXM4-80GB, 81920 MiB, 70581 MiB, 100 %
+2, GPU-996ed9bb-ef43-12e7-2d63-be949b64988b, NVIDIA A100-SXM4-80GB, 81920 MiB, 32 MiB, 0 %
+3, GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82, NVIDIA A100-SXM4-80GB, 81920 MiB, 36 MiB, 0 %
+gpu_uuid, pid, process_name
+GPU-182f3808-2eaa-8d68-36cf-47cc6a008d70, 1482753, /nvme3/data_dyd/serf/envs/robotwin2-pi05-aloha/bin/python
+GPU-a9b38e95-c9d0-2d81-d4cc-793682058936, 1482753, /nvme3/data_dyd/serf/envs/robotwin2-pi05-aloha/bin/python

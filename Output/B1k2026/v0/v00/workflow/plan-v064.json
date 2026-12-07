@@ -1,0 +1,74 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v064",
+  "parent_plan": "v063",
+  "created_at": "2026-12-03T13:39:00+08:00",
+  "author": "Codex /root; single executor",
+  "goal": "4090仅运行仿真，0069k与官方Radio150k推理放A100 GPU2/3共卡；保持006/009训练及12k/25k待办。",
+  "reason": "用户明确改变推理排布并授权安全切换Radio；0069k可直接使用A100已完整发布权重，不再以缺少4090传输配方作为阻塞。",
+  "approval": {
+    "status": "approved",
+    "source": "2026-12-03用户最新明确授权",
+    "constraints": "不停止/重启/改参/迁移006与009训练，不触碰A100 GPU0/1、其他用户及Ada；单Agent；不绕过门禁、不重启工作台、不新增调度系统；最多一次有证据和测试的共卡门禁最小调整。"
+  },
+  "mainline": ["access-reconcile", "a100-inference006", "eval006-9k", "handoff"],
+  "nodes": [
+    {
+      "id": "access-reconcile",
+      "title": "恢复访问并核对遗留提交",
+      "after": [],
+      "parallel_branches": ["radio-remote-switch", "preserve-training-dependencies"],
+      "acceptance": "8765 services/jobs/inference/auto-evaluation及SSH正常；按job/PID/start_ticks/端口去重。若EPERM为会话权限限制，准确报告且不误判服务故障，不从旧本地回执推断实时进程状态。记录训练最近步耗时与显存峰值、A100 GPU2/3实时进程和空余>=8GiB及加载峰值余量。"
+    },
+    {
+      "id": "a100-inference006",
+      "title": "A100共卡启动0069k推理",
+      "after": ["access-reconcile"],
+      "category": "research",
+      "topic_id": "rg-v00-stage",
+      "scheme_id": "rg-8c5307b6-e4d7-4a21-82dd-db254e5bd25a",
+      "run_id": "b1k2026__v0__v00__train006__correction001",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train006/continuations/correction001/step009000/checkpoint",
+      "checkpoint_sha256": "a73dace769812b1a558a93de0db802d45114a5ad6730ec7f9aa09927fc0e3c81",
+      "preferred_inference_gpu": 2,
+      "fallback_inference_gpu": 3,
+      "acceptance": "复核9k发布及已有服务，经现有A100 inference preview/start启动，核对PID/端口/权重SHA/health与4090真实请求连通；保留训练冻结源码。记录推理延迟、训练步耗时及OOM；持续吞吐下降约15%以上或异常时先停新增推理，经工作台改用另一允许卡或顺序执行，绝不停训练。"
+    },
+    {
+      "id": "eval006-9k",
+      "title": "4090GPU0开门10有效回合",
+      "after": ["a100-inference006"],
+      "category": "research",
+      "topic_id": "rg-v00-stage",
+      "scheme_id": "rg-8c5307b6-e4d7-4a21-82dd-db254e5bd25a",
+      "reference_job": "52439c7ad5af",
+      "acceptance": "去重后复用v063认证stage task040_8f4e844fcf43、registry ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0、原任务语言、独立8180场景、seed42–51、TE on/RTC off与6k协议。4090GPU0实际空余>=32GiB用双环境5回合/环境合计10，否则单环境10回合。使用远端就绪推理，preview/start后核对真实job/PID/日志，不等待完成。"
+    },
+    {
+      "id": "radio-remote-switch",
+      "title": "Radio安全切换至A100推理",
+      "after": ["access-reconcile"],
+      "category": "engineering",
+      "topic_id": "rg-eng-eval",
+      "scheme_id": "rg-eng-lifecycle",
+      "existing_job": "3c3f2993f3df",
+      "existing_pipeline": "radio-native150k-20261203-seed42-v063",
+      "local_service": {"host": "127.0.0.1", "port": 5581, "pid_at_last_verified": 121089, "start_ticks_at_last_verified": 362403443},
+      "checkpoint_sha256": "cd97a22ff74bd91838350e18fe94b48e1902d407f1256f5d48eb20befe277dc3",
+      "preferred_inference_gpu": 3,
+      "acceptance": "实时查旧job是否已有有效成绩；先以A100已登记相同官方150k权重和原official_default/TE on RTC off配置preview/start并核对健康和4090可达性。已有回合完成则保留成绩，工作台停无依赖本地5581，仅做确有必要的下一配对回合；未完成且无安全热切换时，工作台pause保留有效成绩与中断证据，再用现有resume可换端点或新配对入口，重跑未完成seed42/索引0(实际301)。不同服务不混成单一有效回合，预算仍为当前1回合冒烟，不自动10回合；共卡性能约束与006相同。"
+    },
+    {
+      "id": "preserve-training-dependencies",
+      "title": "保护训练与12k25k待办",
+      "after": [],
+      "acceptance": "006 GPU2/PID3697969与009 GPU3/PID3909103仅作实时核对，不重启改参；保持00612k依赖a26530feda318aa7ba7148c4、00925k待办b12f4dfc81796727de622570，旧review不冒称自动排队。依赖后续提交也遵守本轮A100推理/4090仿真排布，不能为满足排布改动训练或盲改控制器。"
+    },
+    {
+      "id": "handoff",
+      "title": "提交核验与真实状态交接",
+      "after": ["eval006-9k"],
+      "acceptance": "逐项区分实跑与待办，记录真实job/PID/GPU/端口/日志/权重来源与训练性能证据；未知提交先对账，局部阻塞不停止独立任务。当前会话若网络restricted且Git只读则记录具体EPERM与未提交事实，不自行提权、不伪造实时状态。"
+    }
+  ]
+}

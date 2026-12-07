@@ -1,0 +1,478 @@
+{
+  "checks": [
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "tab": "behavior",
+      "layout": {
+        "width": 1440,
+        "height": 900,
+        "scrollWidth": 1428,
+        "clientWidth": 1428,
+        "video": 361.6166687011719,
+        "diagnostics": 646.38330078125,
+        "text": "夹爪参考距离未采集物体抬升高度（cm）-0.00003580.0004640.0009640421842 步抓持状态0842 步抓持未抓持未知分部件执行动作差分 RMS（原生控制单位）底盘0.1184899645655437510.091237251712087620.1058480176168037530.12升降0.01162872229107288910.01639619732765946720.00567554768690394530.001472141151882812540.016左臂0.175658947977895510.0490709659968857820.100721327232633230.3762766156346724640.1399584455448680850.1668286910832384760.1884243587428376470.38左夹爪010右臂0.238643759400042610.0796774078391450520.164483383774349130.41376426921402640.1937294650710527450.251197894564899860.2299303744620365770.41右夹爪0.409736383060142610.41"
+      },
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/candidate-1440x900-behavior.png",
+      "isolated_candidate": true
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "tab": "visual",
+      "layout": {
+        "width": 1440,
+        "height": 900,
+        "scrollWidth": 1428,
+        "clientWidth": 1428,
+        "video": 361.6166687011719,
+        "diagnostics": 646.38330078125,
+        "text": "‹›Step 0 · 1/1全局左臂右臂原始图像语义注意力融合注意力头部左腕右腕00.066 · 共用色标相机注意力分配头部3.2%左腕64.5%右腕32.3%"
+      },
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/candidate-1440x900-visual.png",
+      "isolated_candidate": true
+    },
+    {
+      "viewport": [
+        1440,
+        900
+      ],
+      "tab": "network",
+      "layout": {
+        "width": 1440,
+        "height": 900,
+        "scrollWidth": 1428,
+        "clientWidth": 1428,
+        "video": 361.6166687011719,
+        "diagnostics": 646.38330078125,
+        "text": "‹›Step 0 · 1/1原始残差实际施加原生流速度分部件 RMS · 归一化空间底盘0.000升降0.000左臂0.000左夹爪0.000右臂0.000右夹爪0.000Flow Matching 步序底盘底盘 / 1 : 0.000底盘 / 2 : 0.000底盘 / 3 : 0.000底盘 / 4 : 0.000升降升降 / 1 : 0.000升降 / 2 : 0.000升降 / 3 : 0.000升降 / 4 : 0.000左臂左臂 / 1 : 0.000左臂 / 2 : 0.000左臂 / 3 : 0.000左臂 / 4 : 0.000左夹爪左夹爪 / 1 : 0.000左夹爪 / 2 : 0.000左夹爪 / 3 : 0.000左夹爪 / 4 : 0.000右臂右臂 / 1 : 0.000右臂 / 2 : 0.000右臂 / 3 : 0.000右臂 / 4 : 0.000右夹爪右夹爪 / 1 : 0.000右夹爪 / 2 : 0.000右夹爪 / 3 : 0.000右夹爪 / 4 : 0.0001240 — 0 · 归一化 Flow Velocity，非关节速度"
+      },
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/candidate-1440x900-network.png",
+      "isolated_candidate": true
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "tab": "behavior",
+      "layout": {
+        "width": 1920,
+        "height": 1080,
+        "scrollWidth": 1908,
+        "clientWidth": 1908,
+        "video": 401.58331298828125,
+        "diagnostics": 714.4166870117188,
+        "text": "夹爪参考距离未采集物体抬升高度（cm）-0.00003580.0004640.0009640421842 步抓持状态0842 步抓持未抓持未知分部件执行动作差分 RMS（原生控制单位）底盘0.1184899645655437510.091237251712087620.1058480176168037530.12升降0.01162872229107288910.01639619732765946720.00567554768690394530.001472141151882812540.016左臂0.175658947977895510.0490709659968857820.100721327232633230.3762766156346724640.1399584455448680850.1668286910832384760.1884243587428376470.38左夹爪010右臂0.238643759400042610.0796774078391450520.164483383774349130.41376426921402640.1937294650710527450.251197894564899860.2299303744620365770.41右夹爪0.409736383060142610.41"
+      },
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/candidate-1920x1080-behavior.png",
+      "isolated_candidate": true
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "tab": "visual",
+      "layout": {
+        "width": 1920,
+        "height": 1080,
+        "scrollWidth": 1908,
+        "clientWidth": 1908,
+        "video": 401.58331298828125,
+        "diagnostics": 714.4166870117188,
+        "text": "‹›Step 0 · 1/1全局左臂右臂原始图像语义注意力融合注意力头部左腕右腕00.066 · 共用色标相机注意力分配头部3.2%左腕64.5%右腕32.3%"
+      },
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/candidate-1920x1080-visual.png",
+      "isolated_candidate": true
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "tab": "network",
+      "layout": {
+        "width": 1920,
+        "height": 1080,
+        "scrollWidth": 1908,
+        "clientWidth": 1908,
+        "video": 401.58331298828125,
+        "diagnostics": 714.4166870117188,
+        "text": "‹›Step 0 · 1/1原始残差实际施加原生流速度分部件 RMS · 归一化空间底盘0.000升降0.000左臂0.000左夹爪0.000右臂0.000右夹爪0.000Flow Matching 步序底盘底盘 / 1 : 0.000底盘 / 2 : 0.000底盘 / 3 : 0.000底盘 / 4 : 0.000升降升降 / 1 : 0.000升降 / 2 : 0.000升降 / 3 : 0.000升降 / 4 : 0.000左臂左臂 / 1 : 0.000左臂 / 2 : 0.000左臂 / 3 : 0.000左臂 / 4 : 0.000左夹爪左夹爪 / 1 : 0.000左夹爪 / 2 : 0.000左夹爪 / 3 : 0.000左夹爪 / 4 : 0.000右臂右臂 / 1 : 0.000右臂 / 2 : 0.000右臂 / 3 : 0.000右臂 / 4 : 0.000右夹爪右夹爪 / 1 : 0.000右夹爪 / 2 : 0.000右夹爪 / 3 : 0.000右夹爪 / 4 : 0.0001240 — 0 · 归一化 Flow Velocity，非关节速度"
+      },
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/candidate-1920x1080-network.png",
+      "isolated_candidate": true
+    },
+    {
+      "logical_group_member_switch": {
+        "diagnostic": {
+          "run": "b1k2026/2dddb45f6bd5",
+          "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+        },
+        "note": {
+          "run": "b1k2026/2dddb45f6bd5",
+          "episode_index": 1,
+          "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+        }
+      },
+      "back_to": {
+        "run": "b1k2026/8da3174da770",
+        "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      },
+      "stale_images": false
+    }
+  ],
+  "target": {
+    "group": {
+      "id": "v01-train001-20k-lambda0-three-v102",
+      "job_ids": [
+        "2dddb45f6bd5",
+        "8da3174da770",
+        "114749c1dc03",
+        "ea9d153f9261",
+        "7900866c3b9f",
+        "6b545287738e",
+        "e4042735121f"
+      ]
+    },
+    "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+    "target": {
+      "run": "b1k2026/8da3174da770",
+      "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+    },
+    "note": {
+      "run": "b1k2026/8da3174da770",
+      "episode_index": 1,
+      "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+    }
+  },
+  "video": {
+    "url": "http://127.0.0.1:44193/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval008&path=videos%2Fep8187-f1808-f2229-r001-a01.mp4",
+    "width": 672,
+    "height": 448,
+    "http": 206
+  },
+  "requests": [
+    {
+      "path": "/api/episode-diagnostics?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-global-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_arm-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-original",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-semantic-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-head",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-left_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_arm-fused-right_wrist",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv01-ep8182-f1712-f2189-r001-a01",
+      "status": 200
+    },
+    {
+      "path": "/api/episode-diagnostics?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01",
+      "status": 200
+    }
+  ],
+  "production": false,
+  "isolated_clone": true,
+  "refresh_diagnostic_requests": 0,
+  "benchmark_switch_diagnostic_requests": 0
+}

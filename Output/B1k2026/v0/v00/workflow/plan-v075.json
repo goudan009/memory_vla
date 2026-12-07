@@ -1,0 +1,21 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v075",
+  "parent_plan": "v074",
+  "created_at": "2026-12-04T08:34:00+08:00",
+  "author": "Codex /root single executor",
+  "goal": "定位008抓袋首次接近失败；先核对既有十态及示教，独立train-seen诊断与同配方12k至24k续训并行，保护预训练能力。",
+  "approval": {"status":"approved","source":"2026-12-04用户今日自动科研授权","constraints":"A100 GPU2推理/GPU3训练，4090两卡仅仿真且实测资源可用；不碰其他用户、A1000/1或Ada；00940k人工决定；不重复Radio/pi0.5；不新增Agent/巡检/调度器。"},
+  "mainline": ["verify-resources", "consolidate-results", "first-approach-comparison", "train-seen-restore", "train-seen-eval", "continue008", "eval008-24k", "report"],
+  "nodes": [
+    {"id":"verify-resources","category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage","after":[],"acceptance":"工作台和实际host核对GPU进程、磁盘及重复提交；本地GPU空列表视为未知，不绕门禁。"},
+    {"id":"consolidate-results","category":"engineering","after":["verify-resources"],"acceptance":"eval003–008十个不同来源1/10逻辑汇总，保留所有原job/video/ID；修复原生阶段统计0及陈旧状态覆盖，仅现有层及CPU定向测试。"},
+    {"id":"first-approach-comparison","category":"engineering","after":["consolidate-results"],"acceptance":"仅一次读取已有十态/原动作成功轨迹，区分EEF几何偏移与真实定位误差、首次偏差/纠偏、参考点/时间索引；无数据明确缺失，不大规模诊断。"},
+    {"id":"train-seen-restore","category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage","after":["verify-resources"],"parallel_branches":["continue008"],"acceptance":"最小独立train-seen诊断入口，仅实际008训练split2–3源；精确官方capture+同物理门禁短认证，不修改validation split/门禁；资源或工程不可靠则记录具体阻塞。"},
+    {"id":"train-seen-eval","category":"research","topic_id":"rg-v00-stage","scheme_id":"rg-v00-stage-bag","run_id":"b1k2026__v0__v00__train008","after":["train-seen-restore"],"acceptance":"原00812k同SHA/语言/TE on RTC off、A100GPU2:5583；每个认证train-seen源1次、独立非泛化汇总，双环境优先，视频待人工。"},
+    {"id":"continue008","category":"research","topic_id":"rg-v00-stage","scheme_id":"rg-v00-stage-bag","run_id":"b1k2026__v0__v00__train008","after":["verify-resources"],"acceptance":"GPU3真正空闲及完整12k恢复可靠时，原节点12k追加至24k，原Adam/RNG/数据游标、LR1e-5 constant/warmup0、Batch1x8x8=64、保存18k/24k；先preview/start，实查实际LR/恢复步/PID/游标，不从头训。"},
+    {"id":"eval008-24k","category":"research","run_id":"b1k2026__v0__v00__train008","after":["continue008"],"acceptance":"24k完整后同十个认证held-out物理状态各1次、同协议，单个预注册批次/内部调度；只用现有依赖能力，不另建调度器；18k仅必要诊断、不得自动追加训练。"},
+    {"id":"report","category":"engineering","after":["consolidate-results","first-approach-comparison"],"acceptance":"真实job/PID/资源/视频、缺口、用户首次定位/30k肘限位/右偏观察；网络方案只读零初始化视觉-本体残差，未证明原因不定性、不训练新架构；Git只读如实记未提交。"}
+  ],
+  "change_reason":"用户已明确新授权独立train-seen最小诊断路径及资源足够时008同配方24k续训；十态不重跑，逻辑汇总与统计纠正属既有工程范围。"
+}

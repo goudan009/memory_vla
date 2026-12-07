@@ -1,0 +1,22 @@
+{
+  "benchmark":"b1k2026","version":"V_0_0","run_id":"b1k2026__v0__v00__train008",
+  "checkpoint_step":12000,
+  "checkpoint_sha256":"9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+  "research_topic":"rg-v00-stage","research_scheme":"rg-v00-stage-bag",
+  "stage_id":"task040_1967bff4ce71","label":"pick up from · popcorn_bag_73, bar_byvbuc_0",
+  "distinct_from_place_in_stage":"task040_188a33b94c78",
+  "source_split":"validation","source_episode_id":8180,"raw_episode_id":402800,"task_instance_id":280,
+  "raw_path":"/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402800.hdf5",
+  "raw_group":"demo_0","raw_sha256":"a9ad4856b0756c1c81b09923657ef49d73617bc8aa9c01ec3413242aca9e5812",
+  "source_action_sha256":"a350d394ba325123afbe1f0d52c489e7180078cd9db55e7733b64a4a2a8f4d28",
+  "occurrence_id":"skill_3","start_action_index":1377,"end_action_index_exclusive":1840,
+  "certification_job_id":"20261201-020825-0ea0060c",
+  "bundle_sha256":"bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8",
+  "state_ref":"native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+  "original_action_replay":{"reused_existing_certification":true,"roundtrip_passed":true,"stability_passed":true,"initial_precondition_true":true,"initial_goal_false":true,"remainder_success":true,"replayed_actions":446,"hold_steps":3,"excluded_from_model_denominator":true},
+  "model_budget":{"total_valid":4,"environments":2,"per_environment":2,"evaluator_seeds":[142,143,144,145],"physical_state":"same immutable certified state before each unit","remote_policy_rng_per_episode_seeded":false},
+  "existing_equivalent_state_results":{"job_id":"8aded4481097","source_episode_id":8180,"seeds":"42–51","success":0,"valid":10,"note":"Previous batch also used this fixed unseen snapshot; not ten random physical states. New batch is a small repeat with explicit 3D metrics, not evidence from training states."},
+  "training_state_gap":{"certified_training_snapshots":0,"known_bundle_episodes":[8180],"existing_entry_limits":["snapshot_requests requires validation split","restore_workbench pinned to8180","official_raw fixed8180/raw402800","stage_bundle requires audited validation provenance"],"five_training_candidates":[8000,8001,8002,8003,8004],"candidates_are_not_certified":true},
+  "offset_diagnostic":{"state":"not_started","reason":"No supported legal object-intervention request; no fixed training snapshot. Do not mutate certified snapshots or task definition."},
+  "measurement":{"coordinates":"eef minus bag object origin; world and base frames; base+x forward,+y left,+z up","first_approach":"first eef distance <=0.10m","first_closing":"first observed mean finger joint decrease >=0.0001m/control tick; actual motion, not inferred intent","missing_event":"not observed, not zero error","policy_input_unchanged":true,"demonstration_event_comparison":"not yet available; replay success proof only"}
+}

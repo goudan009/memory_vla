@@ -1,0 +1,57 @@
+{
+  "schema": "b1k2026-train-seen-diagnostic-v1",
+  "plan": "v075",
+  "run_id": "b1k2026__v0__v00__train008",
+  "checkpoint": {
+    "step": 12000,
+    "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step012000/checkpoint",
+    "sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c"
+  },
+  "diagnostic_split": "train",
+  "candidate_sources": [
+    {
+      "source_episode_id": 8000,
+      "raw_episode_id": 400010,
+      "task_instance_id": 1,
+      "raw_hdf5": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00400010.hdf5",
+      "raw_sha256": "2114cab65783ee0908e72622a901ae6255dfd8d34d45b8790810784628839cfc",
+      "stage_id": "task040_1967bff4ce71",
+      "start_action_index": 1740,
+      "end_action_index_exclusive": 2146,
+      "annotation_sha256": "93ad04412a582ecda969ace966ec9cae2325f53307911f174ad7313a3c25557d"
+    },
+    {
+      "source_episode_id": 8001,
+      "raw_episode_id": 400020,
+      "task_instance_id": 2,
+      "raw_hdf5": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00400020.hdf5",
+      "raw_sha256": "b5a951b625b478da949e096af2a0b33d8e5c862b5bb086f8cd028c6c7e61815b",
+      "stage_id": "task040_1967bff4ce71",
+      "start_action_index": 2314,
+      "end_action_index_exclusive": 2613,
+      "annotation_sha256": "24a06e17aca6d420889b9fbb25aea3cbaacb190ba32ab78c3ebf85d648f47ac2"
+    },
+    {
+      "source_episode_id": 8002,
+      "raw_episode_id": 400030,
+      "task_instance_id": 3,
+      "raw_hdf5": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00400030.hdf5",
+      "raw_sha256": "09dc07e01903d6690e29d4e4c32175d415c8689b7067a0d6bf46825e7a1f184b",
+      "stage_id": "task040_1967bff4ce71",
+      "start_action_index": 1840,
+      "end_action_index_exclusive": 2130,
+      "annotation_sha256": "fb7795699883f3d861052c5ff566787d9d5227c96915c3f8ef8678577dae4750"
+    }
+  ],
+  "state": "blocked_before_capture",
+  "blocking_reasons": [
+    "Existing exact-capture/certification route is validation-only; no approved train-split restore submission was made.",
+    "4090 workbench local GPU query returns nvidia-smi exit18 and this session has no /dev/nvidia*; A100 GPU3 is occupied by the approved 008 continuation."
+  ],
+  "required_acceptance": [
+    "official exact state capture and original-action short replay pass without changing validation gates",
+    "2-3 distinct train-split sources, each separately certified and then one model rollout",
+    "reported separately from the ten held-out validation states"
+  ],
+  "execution": "not_submitted"
+}

@@ -367,7 +367,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             return self._task40_forward(request)
         if canonical_version(request.get('version')) == 'V_1_2':
             raise ValueError('V1.2 已移除；B1K-2026 从 V0.0 开始')
-        if canonical_version(request.get('version')) == v12_contracts.B1K2026_VERSION:
+        if canonical_version(request.get('version')) in v12_contracts.B1K2026_VERSIONS:
             return self._v12_prepare(request)
         argv = self.argv(request)
         identity=None
@@ -881,11 +881,11 @@ class LaunchManager(B1K2026EvaluationMixin):
                     runner_state = None
                 if runner_state == 'paused':
                     status['state'] = 'paused'
-            canonical_root = self.root / 'Output/B1k2026/v0/v00'
+            canonical_root = self.root / 'Output/B1k2026/v0' / ('v01' if plan.get('version') == 'V_0_1' else 'v00')
             from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
             canonical = output.is_relative_to(canonical_root) and is_evaluation_directory(
                 output.relative_to(canonical_root).as_posix())
-            status['management'] = dict(append=True, delete=True, pause=True) if canonical and plan.get('version') == 'V_0_0' else {}
+            status['management'] = dict(append=True, delete=True, pause=True) if canonical and plan.get('version') in v12_contracts.B1K2026_VERSIONS else {}
             status['environment_count'] = len(plan.get('request', {}).get('policy_endpoints') or
                                               plan.get('parallel_environments') or [None])
             status.update(record_video=plan.get('record_video'), video_steps_per_render=plan.get('video_steps_per_render'),
@@ -896,7 +896,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             for key in fields:
                 status[key] = plan.get(key) if plan.get(key) is not None else archived.get(key)
             artifact_reference = (output.relative_to(self.root).as_posix()
-                                  if output.is_relative_to(self.root / 'Output/B1k2026/v0/v00')
+                                  if output.is_relative_to(canonical_root)
                                   else output.name)
             status['artifacts'] = v12_artifacts(output, artifact_reference=artifact_reference)
             from benchmarks.b1k2026.evaluation.workbench import stage_job_summary

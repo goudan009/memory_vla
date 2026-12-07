@@ -326,6 +326,24 @@
       "source_sha256": "9f189422ba6f389f12180eb4ac71c6c4af1412a69aa55d5f66615b0f2ecb3058",
       "module_acceptance": "PASS: CPU tests 9/9; existing traces 50/50; 36713 steps; 30 video candidates readable; frontend and automatic archive pending",
       "report": "Output/B1k2026/engineering/workbench-reliability/action-review.md"
+    },
+    {
+      "eng_id": "eng029",
+      "kind": "evaluation_acceptance",
+      "purpose": "核实真实抓取物理量与同态行为差异",
+      "tested_version": "behavior-v109",
+      "status": "partial",
+      "agent_session": "d2471469-9fd5-4b0c-a533-52af65e92d33",
+      "agent_updated_at": "2026-12-07T04:16:22+08:00",
+      "device": "local",
+      "gpu": 0,
+      "job_id": "20261207-040623-0cdd58c9",
+      "job_ids": ["20261207-032425-4e246708", "20261207-033433-6dc3fe01", "20261207-035146-5b7837a4", "20261207-040623-0cdd58c9"],
+      "source_sha256": "1fb3d6b9a07e41480c7cb8ad4be81886c41d809b13b16a7109d3af7a5f7e1a4b",
+      "module_acceptance": "v109有界任务完成：唯一RGBA检查修复后较早1740起点295步正控与原认证逐步完全一致；Train021/Train001原lambda1各60步有效、均0/1成功，60/60实际noise SHA一致；同物理与状态输入但首RGB像素不同，不作因果排名。CPU固定入口74通过，owner服务回归89单列；CSV/图/NPZ/录像/最小diff归档，自有GPU0/A1003资源释放。eng029整体历史物理接触与多train参考缺口仍保留。",
+      "historical_reports": ["Output/B1k2026/engineering/behavior-diagnostics/report-v107.md", "Output/B1k2026/engineering/behavior-diagnostics/report-v108.md"],
+      "previous_report": "Output/B1k2026/engineering/behavior-diagnostics/report-v108.md",
+      "report": "Output/B1k2026/engineering/behavior-diagnostics/report-v109.md"
     }
   ]
 }

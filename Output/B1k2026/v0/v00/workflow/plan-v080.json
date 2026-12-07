@@ -1,0 +1,21 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v080",
+  "parent_plan": "v079",
+  "created_at": "2026-12-04T11:27:00+08:00",
+  "goal": "保留008同run实际20k停止；核对20k十态配对依赖，以原认证十态协议提交一次14k中间读数，不改变正式12k/20k对照。",
+  "approval": {"status": "approved", "source": "用户本轮明确授权8765非重复14k中间闭环及20k十态依赖", "constraints": "唯一Agent；不改代码/网络/正式协议；GPU2保留5583，独立14k推理；GPU3原训练及20k stop不变；4090仅仿真；不重试8000"},
+  "mainline": ["dependency20k", "inference14k", "intermediate14k", "receipt"],
+  "nodes": [
+    {"id": "dependency20k", "category": "scientific_execution", "after": [], "acceptance": "查询去重；仅现有依赖接口能表达十来源/原seed才登记，否则保留20k发布后原入口提交待办，不登记错误重复状态", "state": "manual_submission_required", "evidence": "GET auto-evaluation无008；workbench/jobs/auto_evaluation.py validate_config无来源列表；evaluation/auto_evaluation.py request选择单认证来源"},
+    {"id": "inference14k", "category": "scientific_execution", "after": [], "parallel_branches": ["dependency20k"], "acceptance": "现有推理preview/start，A100GPU2独立端口，确切14k SHA、TE on/RTC off，保留5583", "state": "blocked_source_sync", "evidence": "preview成功；start拒绝：请先通过工作台同步 N1.7 源码，再预览并启动推理。查询无5584进程，未重复提交或改部署目录。"},
+    {"id": "intermediate14k", "category": "scientific_execution", "after": ["inference14k"], "acceptance": "原十态名单每来源仅1回合；先两卡各双环境4个不重叠起点，原语言/seed/认证预算不变；其余原入口后续提交；所有job关联同一逻辑中间读数，未提交不称排队"},
+    {"id": "receipt", "category": "scientific_execution", "after": ["intermediate14k"], "acceptance": "真实job/PID/GPU/日志及首回合进度，训练继续且20k停止不变，视频待人工复核，不长等"}
+  ],
+  "research_scope": {"topic_id": "rg-v00-stage", "scheme_id": "rg-v00-stage-bag", "run_id": "b1k2026__v0__v00__train008", "version": "V_0_0", "checkpoint_step": 14000, "checkpoint_sha256": "b1a9a701fad67fa8f34af29e7e5a9febea012df9b76e62f2e43894ee4aa9974e"},
+  "protocol_roster": "train008-24k-tenstate-prereg-v075.json#roster",
+  "formal_target_step": 20000,
+  "formal_dependency_state": "not_registered_in_scheduler_cross_source_unsupported",
+  "remaining_work": "20k完整发布后原入口同十态配对；14k全部十来源尚未提交，先解决部署摘要不一致且保留5583，再走现有入口，禁止重复固定状态凑数。",
+  "git": "main；.git只读，未提交，不改权限"
+}

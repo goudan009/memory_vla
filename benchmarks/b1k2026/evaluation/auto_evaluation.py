@@ -11,15 +11,15 @@ def free_mib(row):
     return float(row["total_mb"]) - float(row["used_mb"])
 
 
-def choose_sim(gpus, reserved, episodes):
+def choose_sim(gpus, reserved, episodes, require_dual=False):
     for index in (0, 1):
         row = next((g for g in gpus if g["index"] == index), None)
         if not row or index in reserved:
             continue
         free = free_mib(row)
-        if free > 32 * 1024 and episodes % 2 == 0:
+        if free >= 32 * 1024 and episodes % 2 == 0:
             return index, 2
-        if free >= 10 * 1024:
+        if not require_dual and free >= 10 * 1024:
             return index, 1
     return None
 
@@ -60,6 +60,25 @@ class B1K2026AutoAdapter:
 
     def training_jobs(self):
         return rows(self.training.snapshot())
+
+    def recovery_identity(self, job):
+        detail = self.training.detail(dict(device='a100', run=job['id'], arm=job.get('arm', 'baseline')))
+        configuration = detail.get('configuration') or {}
+        continuation = configuration.get('continuation') or {}
+        identity = dict(parent_checkpoint=continuation.get('parent_checkpoint'),
+                        parent_checkpoint_sha256=continuation.get('parent_checkpoint_sha256'),
+                        parent_step=continuation.get('parent_step'),
+                        data_manifest_sha256=configuration.get('data_manifest_sha256'),
+                        recipe_sha256=configuration.get('recipe_sha256'))
+        if not all(identity.values()) or configuration.get('output') != job.get('output'):
+            raise ValueError('缺少可核对的原训练 parent/manifest/recipe 身份')
+        return identity
+
+    def associated_evaluations(self, plan, step, job, evaluations):
+        checkpoint = str(Path(job['output']) / f'step{int(step):06d}' / 'checkpoint')
+        return [e for e in evaluations if e.get('checkpoint') == checkpoint
+                or (e.get('_run_id', e.get('run_id')) == plan['run']
+                    and e.get('_optimizer_step', e.get('optimizer_step')) == int(step))]
 
     def catalog(self):
         catalog = dict(self.inference.options())
@@ -176,6 +195,10 @@ class B1K2026AutoAdapter:
 
     def release(self, pipeline):
         service = pipeline.get("service")
+        if service and "owned" in service:
+            # New pipeline receipts use the consumer-aware shared reaper.
+            # A reused manual service is never stopped by this adapter.
+            return
         if service and all(service.get(k) is not None for k in ("pid", "start_ticks", "port", "checkpoint")):
             self.inference.stop({k: service[k] for k in ("pid", "start_ticks", "port", "checkpoint")})
 
@@ -210,38 +233,69 @@ class B1K2026AutoAdapter:
         for e in evaluations:
             if matching_result(e, sha, selection, c['episodes'], c['seed'], instance):
                 return dict(existing=e.get('id'))
+        if plan.get('training_identity') and self.associated_evaluations(plan, checkpoint['optimizer_step'], job, evaluations):
+            raise ValueError('该步已有评估记录，人工核对原作业；不重复启动')
         reserved = set()
         for e in evaluations:
             if e.get("state") in ("queued", "starting", "running", "stopping"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
-        sim = choose_sim(local_gpus(), reserved, c["episodes"])
+        sim = choose_sim(local_gpus(), reserved, c["episodes"], c.get('require_dual_environment', False))
         if sim is None:
             return None
         policy_jobs = rows(self.inference.snapshot())
         occupied_gpus = {j.get('gpu_index') for j in policy_jobs if j.get('state') not in ('failed','stopped','exited','complete')}
-        # Do not start a second model on the same GPU; never use another live
-        # training run's GPU implicitly. The owning run's GPUs are eligible.
+        # Only the explicitly authorized pool may colocate models. Never use
+        # another training run's GPU implicitly. Prefer cards without training.
         own = set(job.get('gpus', [])) if job.get('worker_alive') else set()
-        unrelated = {g for peer in self.training_jobs() if peer.get('id') != job.get('id')
-                     and (peer.get('worker_alive') or peer.get('state') in ('queued','waiting_for_gpus','starting','running'))
-                     for g in peer.get('gpus', [])}
-        candidates = [g for g in catalog['gpus'] if free_mib(g) > 8 * 1024
-                      and g['index'] not in occupied_gpus and (g['index'] not in unrelated or g['index'] in own)]
+        active_training = [peer for peer in self.training_jobs()
+                           if peer.get('worker_alive') or peer.get('state') in ('queued','waiting_for_gpus','starting','running')]
+        training_gpus = {g for peer in active_training for g in peer.get('gpus', [])} | own
+        unrelated = {g for peer in active_training if peer.get('id') != job.get('id') for g in peer.get('gpus', [])}
+        authorized = c.get('inference_gpus')
+        reusable = None
+        for service in policy_jobs:
+            spec = service.get('serve_spec') or {}
+            if (service.get('state') != 'ready' or service.get('gpu_index') not in (authorized if authorized is not None else [c.get('inference_gpu')])
+                    or service.get('checkpoint') != checkpoint['path'] or service.get('checkpoint_sha256') != sha
+                    or service.get('task_name') != 'make_microwave_popcorn'
+                    or service.get('language', {}).get('mode') != checkpoint['language_mode']
+                    or spec.get('source', {}).get('root') != catalog['source_dir']
+                    or not service.get('argv') or service['argv'][0] != catalog['python_path']):
+                continue
+            # The formal prepare also verifies session capacity and live identity.
+            from benchmarks.b1k2026.inference.sessions import check_capacity
+            try:
+                check_capacity([dict(spec, host=catalog['host'], port=service['port'],
+                                     pid=service.get('pid'), start_ticks=service.get('start_ticks'))] * sim[1],
+                               [e for e in evaluations if e.get('state') in ('running','starting','queued','stopping')])
+            except ValueError:
+                continue
+            reusable = service
+            break
+        # N1.7 models measured ~6.6GiB resident in this setup; retain at least
+        # 8GiB plus 2GiB loading/allocator headroom for a newly loaded model.
+        minimum_free = (10 if authorized is not None else 8) * 1024
+        candidates = [g for g in catalog['gpus'] if free_mib(g) >= minimum_free
+                      and (g['index'] not in occupied_gpus or authorized is not None)
+                      and (g['index'] not in unrelated or g['index'] in own)]
         if "inference_gpu" in c:
             candidates = [g for g in candidates if g["index"] == c["inference_gpu"]]
-        training_gpus = own
-        candidates.sort(key=lambda g: (g["index"] not in training_gpus, -free_mib(g), g["index"]))
-        if not candidates:
+        if 'inference_gpus' in c:
+            candidates = [g for g in candidates if g['index'] in c['inference_gpus']]
+        candidates.sort(key=lambda g: (g['index'] in training_gpus,
+            c['inference_gpus'].index(g['index']) if authorized is not None else 0,
+            -free_mib(g), g['index']))
+        if not candidates and reusable is None:
             return None
         gpu, n = sim
         key = "auto-" + hashlib.sha256(json.dumps([plan["run"], checkpoint["optimizer_step"], sha, c], sort_keys=True).encode()).hexdigest()[:32]
         occupied = {j.get("port") for j in policy_jobs if j.get("state") not in ("failed", "stopped")}
-        port = next((p for p in range(5580, 5680) if p not in occupied), None)
+        port = reusable['port'] if reusable else next((p for p in range(5580, 5680) if p not in occupied), None)
         if port is None:
             return None
         task = "make_microwave_popcorn"
         host = catalog["host"]
-        inference = dict(checkpoint=checkpoint["path"], gpu_index=candidates[0]["index"], port=port,
+        inference = None if reusable else dict(checkpoint=checkpoint["path"], gpu_index=candidates[0]["index"], port=port,
                          source_dir=catalog["source_dir"], python_path=catalog["python_path"],
                          task=task, language_mode=checkpoint["language_mode"])
         evaluation = dict(version="V_0_0", benchmark="b1k2026", protocol="b1k2026_websocket",

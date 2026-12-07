@@ -1,0 +1,17 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v076",
+  "parent_plan": "v075",
+  "created_at": "2026-12-04T09:33:00+08:00",
+  "author": "Codex /root single executor",
+  "goal": "优先只读定位4090宿主GPU查询异常；本地只做必要运行验证，代码交云端；保护远端008训练和推理。",
+  "approval": {"status": "approved", "source": "用户本轮明确授权只读宿主定位；仅环境/路径问题可安全局部修复；不重启宿主、不卸载驱动、不干预他人作业"},
+  "mainline": ["host-diagnosis", "conditional-recovery", "verify-two-gpus", "resume-v075"],
+  "nodes": [
+    {"id":"host-diagnosis","category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage","after":[],"acceptance":"对比沙箱与真实宿主service环境；采集nvidia-smi stdout/stderr/退出码、加载/磁盘模块、NVML、PCI设备、更新/启动时间；权限缺口如实记录"},
+    {"id":"conditional-recovery","category":"engineering","after":["host-diagnosis"],"acceptance":"仅明确可安全修复的服务环境/查询路径问题可局部处理；实际驱动不匹配交管理员，不停止其他进程或擅自重启；本地不写新代码"},
+    {"id":"verify-two-gpus","category":"engineering","after":["conditional-recovery"],"acceptance":"宿主nvidia-smi退出0且8765返回两卡真实显存；随后已有入口短仿真增量验收；不能以ok=true空卡列表宣称恢复"},
+    {"id":"resume-v075","category":"research","after":["verify-two-gpus"],"acceptance":"续接v075独立train-seen2–3来源及24k十态单逻辑批；不自动00940k，不扩建网络或新Agent；远端008训练持续独立推进"}
+  ],
+  "change_reason": "用户明确优先4090宿主异常，取代重复评估/巡检；v075训练与科研选择不变。"
+}

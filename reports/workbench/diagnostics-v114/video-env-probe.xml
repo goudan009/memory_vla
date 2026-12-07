@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.781" timestamp="2026-12-07T19:33:39.399728+08:00" hostname="server-4090"><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[complete-1]" time="0.698"><failure message="AssertionError: {&#10;    &quot;mode&quot;: &quot;single1&quot;,&#10;    &quot;preset&quot;: &quot;official-eval&quot;,&#10;    &quot;model_name&quot;: &quot;groot&quot;,&#10;    &quot;device&quot;: &quot;local&quot;,&#10;    &quot;naming_schema&quot;: &quot;groot-runs-v2&quot;,&#10;    &quot;evaluation_id&quot;: &quot;task26_eval01&quot;,&#10;    &quot;policy_identity&quot;: {&#10;      &quot;binding&quot;: &quot;unlinked&quot;&#10;    },&#10;    &quot;method&quot;: null,&#10;    &quot;version&quot;: &quot;V_1&quot;,&#10;    &quot;group&quot;: &quot;baseline&quot;,&#10;    &quot;protocol&quot;: {&#10;      &quot;id&quot;: &quot;unrecorded&quot;,&#10;      &quot;sha256&quot;: null&#10;    },&#10;    &quot;run_tag&quot;: null,&#10;    &quot;task_id&quot;: 26,&#10;    &quot;n_envs_per_gpu&quot;: 1,&#10;    &quot;instances&quot;: {&#10;      &quot;0&quot;: [&#10;        0,&#10;        1&#10;      ]&#10;    },&#10;    &quot;base_seed&quot;: 0,&#10;    &quot;seed_source&quot;: &quot;0&quot;,&#10;    &quot;seed_mode&quot;: &quot;sequence&quot;,&#10;    &quot;episodes_per_gpu&quot;: 2,&#10;    &quot;commands&quot;: [&#10;      [&#10;        &quot;bash&quot;,&#10;        &quot;/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/scripts/run_groot_priority_eval.sh&quot;,&#10;        &quot;--preset&quot;,&#10;        &quot;official-eval&quot;,&#10;        &quot;--tasks&quot;,&#10;        &quot;26&quot;,&#10;        &quot;--gpu-index&quot;,&#10;        &quot;0&quot;,&#10;        &quot;--n-envs&quot;,&#10;        &quot;1&quot;,&#10;        &quot;--episodes&quot;,&#10;        &quot;2&quot;,&#10;        &quot;--instance-ids&quot;,&#10;        &quot;0&quot;,&#10;        &quot;1&quot;,&#10;        &quot;--seed&quot;,&#10;        &quot;0&quot;,&#10;        &quot;--seed-mode&quot;,&#10;        &quot;sequence&quot;,&#10;        &quot;--limit-env-episodes&quot;,&#10;        &quot;--action-steps&quot;,&#10;        &quot;8&quot;,&#10;        &quot;--policy-host&quot;,&#10;        &quot;172.28.62.17&quot;,&#10;        &quot;--policy-port&quot;,&#10;        &quot;5556&quot;,&#10;        &quot;--appdata-path&quot;,&#10;        &quot;/nvme3/tmp/memory_vla/groot_runtime_gpu0/appdata&quot;,&#10;        &quot;--run-tag&quot;,&#10;        &quot;task26_eval01&quot;,&#10;        &quot;--output-root&quot;,&#10;        &quot;/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01/.runtime/gpu0&quot;,&#10;        &quot;--public-output-dir&quot;,&#10;        &quot;/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01&quot;,&#10;        &quot;--record-video&quot;,&#10;        &quot;--video-steps-per-render&quot;,&#10;        &quot;24&quot;,&#10;        &quot;--gpu-wait-interval&quot;,&#10;        &quot;30.0&quot;&#10;      ]&#10;    ],&#10;    &quot;repetitions&quot;: 1,&#10;    &quot;episodes_per_round&quot;: 2,&#10;    &quot;episode_layout&quot;: {},&#10;    &quot;output&quot;: &quot;/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01&quot;,&#10;    &quot;task_outputs&quot;: {&#10;      &quot;0&quot;: &quot;.runtime/gpu0/groot_n1d6_task026_assembling_gift_baskets_task26_eval01_gpu0&quot;&#10;    },&#10;    &quot;synchronized_start&quot;: false,&#10;    &quot;policy_server&quot;: &quot;172.28.62.17:5556&quot;,&#10;    &quot;action_chunk&quot;: 8,&#10;    &quot;record_video&quot;: true,&#10;    &quot;video_steps_per_render&quot;: 24,&#10;    &quot;video_fps&quot;: 20,&#10;    &quot;video_speedup&quot;: 16.0,&#10;    &quot;viewer_enabled&quot;: true,&#10;    &quot;task40_stage_trace&quot;: false,&#10;    &quot;runner_max_episode_steps&quot;: 999999999,&#10;    &quot;diagnostics&quot;: false,&#10;    &quot;wait_for_gpu&quot;: false,&#10;    &quot;gpu_wait_interval&quot;: 30.0&#10;  }&#10;  GPU0: bash /tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/scripts/run_groot_priority_eval.sh --preset official-eval --tasks 26 --gpu-index 0 --n-envs 1 --episodes 2 --instance-ids 0 1 --seed 0 --seed-mode sequence --limit-env-episodes --action-steps 8 --policy-host 172.28.62.17 --policy-port 5556 --appdata-path /nvme3/tmp/memory_vla/groot_runtime_gpu0/appdata --run-tag task26_eval01 --output-root /tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01/.runtime/gpu0 --public-output-dir /tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01 --record-video --video-steps-per-render 24 --gpu-wait-interval 30.0&#10;  GPU0 queue_pid=10 log=/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01/gpu0.log&#10;  GPU0: 2026-12-07 19:33:39 QUEUE_STOP could not verify GPU0: ValueError('not enough values to unpack (expected 2, got 1)')&#10;  FINISHED ok=False statuses={'0': 'blocked_before_task'} output=/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01&#10;  No simulation started on a blocked GPU. Continue after it becomes idle:&#10;    ./evaluation/scripts/run_groot_eval.sh --resume-from /tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01&#10;  &#10;assert (1 == 0) == ('complete' == 'complete'&#10; +  where 1 = CompletedProcess(args=['bash', '/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/scr...pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01\n', stderr='').returncode&#10;  &#10;    complete)">tests/test_groot_video_pipeline.py:180: in test_real_rollout_archives_every_failed_episode_as_playable_mp4
+    assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+E   AssertionError: {
+E       "mode": "single1",
+E       "preset": "official-eval",
+E       "model_name": "groot",
+E       "device": "local",
+E       "naming_schema": "groot-runs-v2",
+E       "evaluation_id": "task26_eval01",
+E       "policy_identity": {
+E         "binding": "unlinked"
+E       },
+E       "method": null,
+E       "version": "V_1",
+E       "group": "baseline",
+E       "protocol": {
+E         "id": "unrecorded",
+E         "sha256": null
+E       },
+E       "run_tag": null,
+E       "task_id": 26,
+E       "n_envs_per_gpu": 1,
+E       "instances": {
+E         "0": [
+E           0,
+E           1
+E         ]
+E       },
+E       "base_seed": 0,
+E       "seed_source": "0",
+E       "seed_mode": "sequence",
+E       "episodes_per_gpu": 2,
+E       "commands": [
+E         [
+E           "bash",
+E           "/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/scripts/run_groot_priority_eval.sh",
+E           "--preset",
+E           "official-eval",
+E           "--tasks",
+E           "26",
+E           "--gpu-index",
+E           "0",
+E           "--n-envs",
+E           "1",
+E           "--episodes",
+E           "2",
+E           "--instance-ids",
+E           "0",
+E           "1",
+E           "--seed",
+E           "0",
+E           "--seed-mode",
+E           "sequence",
+E           "--limit-env-episodes",
+E           "--action-steps",
+E           "8",
+E           "--policy-host",
+E           "172.28.62.17",
+E           "--policy-port",
+E           "5556",
+E           "--appdata-path",
+E           "/nvme3/tmp/memory_vla/groot_runtime_gpu0/appdata",
+E           "--run-tag",
+E           "task26_eval01",
+E           "--output-root",
+E           "/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01/.runtime/gpu0",
+E           "--public-output-dir",
+E           "/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01",
+E           "--record-video",
+E           "--video-steps-per-render",
+E           "24",
+E           "--gpu-wait-interval",
+E           "30.0"
+E         ]
+E       ],
+E       "repetitions": 1,
+E       "episodes_per_round": 2,
+E       "episode_layout": {},
+E       "output": "/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01",
+E       "task_outputs": {
+E         "0": ".runtime/gpu0/groot_n1d6_task026_assembling_gift_baskets_task26_eval01_gpu0"
+E       },
+E       "synchronized_start": false,
+E       "policy_server": "172.28.62.17:5556",
+E       "action_chunk": 8,
+E       "record_video": true,
+E       "video_steps_per_render": 24,
+E       "video_fps": 20,
+E       "video_speedup": 16.0,
+E       "viewer_enabled": true,
+E       "task40_stage_trace": false,
+E       "runner_max_episode_steps": 999999999,
+E       "diagnostics": false,
+E       "wait_for_gpu": false,
+E       "gpu_wait_interval": 30.0
+E     }
+E     GPU0: bash /tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/scripts/run_groot_priority_eval.sh --preset official-eval --tasks 26 --gpu-index 0 --n-envs 1 --episodes 2 --instance-ids 0 1 --seed 0 --seed-mode sequence --limit-env-episodes --action-steps 8 --policy-host 172.28.62.17 --policy-port 5556 --appdata-path /nvme3/tmp/memory_vla/groot_runtime_gpu0/appdata --run-tag task26_eval01 --output-root /tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01/.runtime/gpu0 --public-output-dir /tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01 --record-video --video-steps-per-render 24 --gpu-wait-interval 30.0
+E     GPU0 queue_pid=10 log=/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01/gpu0.log
+E     GPU0: 2026-12-07 19:33:39 QUEUE_STOP could not verify GPU0: ValueError('not enough values to unpack (expected 2, got 1)')
+E     FINISHED ok=False statuses={'0': 'blocked_before_task'} output=/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01
+E     No simulation started on a blocked GPU. Continue after it becomes idle:
+E       ./evaluation/scripts/run_groot_eval.sh --resume-from /tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01
+E     
+E   assert (1 == 0) == ('complete' == 'complete'
+E    +  where 1 = CompletedProcess(args=['bash', '/tmp/pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/scr...pytest-of-1024201092WYH/pytest-109/test_real_rollout_archives_eve0/evaluation/V_1/baseline/task26_eval01\n', stderr='').returncode
+E     
+E       complete)</failure></testcase></testsuite></testsuites>

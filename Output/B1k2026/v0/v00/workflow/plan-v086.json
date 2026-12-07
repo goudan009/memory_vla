@@ -1,0 +1,23 @@
+{
+  "schema":"memory-vla-agent-plan-v1",
+  "version":"v086",
+  "parent_plan":"v085",
+  "created_at":"2026-12-04",
+  "category":"engineering-then-research",
+  "goal":"固定e391新版工程部署、真实几何与模型验收，通过合法V0.1入口启动抓袋20k",
+  "approval":{"status":"approved","source":"本轮用户明确授权工程同步/安全部署/正式artifact传输/空闲A100GPU3真实验收及通过后直接启动20k"},
+  "code_commit":"e3910b9509a8baa9c405daa2f1fec3de16094a08",
+  "mainline":["isolate-regressions","safe-deploy","artifact-transfer","real-assets-inputs","real-model","formal-training","receipt"],
+  "nodes":[
+    {"id":"isolate-regressions","after":[],"category":"engineering","acceptance":"固定commit隔离同步；8项新工程测试和必要旧回归实际通过；保留本地改动"},
+    {"id":"safe-deploy","after":["isolate-regressions"],"category":"engineering","acceptance":"云端已有稳定快照/artifact代码最小合入；无活动可变源码消费者；安全管理reload，不改网络"},
+    {"id":"artifact-transfer","after":["safe-deploy"],"category":"engineering","acceptance":"真实v083文件集经既有register/preview/start/status；目标逐文件SHA通过"},
+    {"id":"real-assets-inputs","after":["artifact-transfer"],"category":"engineering","acceptance":"实际URDF/USD/FK、历史K来源、真实训练/推理输入/token/rays契约通过，不能用合成替代"},
+    {"id":"real-model","after":["real-assets-inputs"],"category":"engineering","acceptance":"授权空闲GPU3，原通用基座BF16零残差全积分/物理动作等价、真实梯度两次更新及保存重载通过"},
+    {"id":"formal-training","after":["real-model"],"category":"research","acceptance":"合法V0.1已登记且正式preview/start；原基座/008抓袋split及配方，有效batch64，总20k，保存4/6/12/20k；实际PID/首步/LR/ETA"},
+    {"id":"receipt","after":[],"category":"engineering","acceptance":"分别记录CPU/部署/传输/真实验收/身份及训练事实与精确阻塞，供Dot接手"}
+  ],
+  "parallel_branches":[{"nodes":["real-assets-inputs","formal-identity-readonly"],"note":"身份只读核对不阻塞可执行验收；正式训练仍依赖全部真实验收"}],
+  "constraints":["single existing Agent","only A100GPU2/3 authorized; prefer3","no other users/A1000/1/Ada touched","no architecture/recipe edits","no repeat008eval/Radio/pi0.5","no fake geometry or gate bypass"],
+  "git":"main .git只读，保留本地修改；不能提交，不改权限"
+}

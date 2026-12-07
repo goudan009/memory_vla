@@ -1,0 +1,26 @@
+{
+  "schema":"b1k2026-logical-stage-batch-v1",
+  "plan":"v102-p0",
+  "logical_batch":"v01-train001-20k-lambda0-three-v102",
+  "diagnostic_protocol":"v102-residual-lambda0-closed-loop-v1",
+  "planned_valid":10,
+  "submitted_valid_budget":10,
+  "recorded_valid":10,
+  "recorded_success":0,
+  "recorded_invalid":2,
+  "state":"complete",
+  "checkpoint_sha256":"925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+  "reference_logical_batch":"v01-train001-20k-tenstate-v095",
+  "lambda_value":0,
+  "note":"已训练V0.1内部残差消融，非Train021/非正式泛化重测；三态实测运动/距离变差后按plan-v004扩至十态；逻辑ID保留原值。历史lambda1同场景seed协议，策略噪声未记录。视频待人工核查。",
+  "parts":[
+    {"part":1,"job_id":"2dddb45f6bd5","output":"Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007","sources":[8182,8188],"seeds":[42,43],"budgets":[954,484],"state":"complete"},
+    {"part":2,"job_id":"8da3174da770","output":"Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008","sources":[8187],"seeds":[43],"budgets":[842],"state":"complete"},
+    {"part":3,"job_id":"114749c1dc03","pid":1527436,"output":"Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009","sources":[8181,8186],"seeds":[42,43],"budgets":[686,970],"state":"complete"},
+    {"part":4,"job_id":"ea9d153f9261","pid":1538132,"output":"Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010","sources":[8190],"seeds":[42],"budgets":[750],"state":"complete"},
+    {"part":5,"job_id":"7900866c3b9f","pid":1547228,"output":"Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011","sources":[8191,8192],"seeds":[42,43],"budgets":[858,616],"state":"complete"},
+    {"part":6,"job_id":"6b545287738e","pid":1560468,"output":"Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013","sources":[8183],"seeds":[42],"budgets":[602],"state":"complete","gpu":1,"replaces_interrupted_job":"2978a76a4f85"},
+    {"part":7,"job_id":"e4042735121f","pid":1568001,"output":"Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014","sources":[8185],"seeds":[42],"budgets":[1102],"state":"complete","gpu":1}
+  ],
+  "interrupted_attempts":[{"job_id":"2978a76a4f85","pid":1550544,"output":"Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval012","sources":[8183],"seeds":[42],"budget":602,"state":"paused","returncode":1,"last_control_tick":216,"valid":0,"gpu":0,"reason":"工程新提交竞态；正式pause让出GPU0，保留全部原始证据"}]
+}

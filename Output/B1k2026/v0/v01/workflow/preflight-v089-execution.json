@@ -1,0 +1,1701 @@
+{
+  "status": {
+    "state": "complete",
+    "step": 4,
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/preflight001/step000004/checkpoint",
+    "pid": 215401
+  },
+  "identity": {
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/preflight001/step000004/checkpoint",
+    "benchmark": "b1k2026",
+    "version": "V_0_1",
+    "display_version": "V0_1",
+    "method_family": "V0",
+    "run_id": "b1k2026__v0__v01__train001__preflight001",
+    "test_id": null,
+    "experiment_id": null,
+    "artifact_path": "Output/B1k2026/v0/v01/train001/preflight001",
+    "optimizer_step": 4,
+    "tasks": [
+      40
+    ],
+    "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "adapter_source_sha256": {
+      "benchmarks/b1k2026/training/worker.py": "9c8c3fc56045a8c3da111456c3a7c5b7b9e53b9b4a419d72a860a69e6be811b9",
+      "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+      "benchmarks/b1k2026/training/sampling.py": "22b2aab27822d353f08602d94d0e4f799f8a02c340ccc8f3ef1e01d9eb4f3837",
+      "benchmarks/b1k2026/training/global_sampling.py": "0a51febd93636f9eaf7319880ada1710f6dca55514a403f5e96c285721439ed1",
+      "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+      "benchmarks/b1k2026/training/continuation.py": "66b5fc232a347460aa477ef4b82bccd9271a091a7cb21e0271f1eb76df7ae40d",
+      "benchmarks/b1k2026/training/resume.py": "a589b884ef33d60f46afdbf56311e060412f418f6c94be5c6f73d7ddbb2d2708",
+      "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+      "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+      "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+      "benchmarks/b1k2026/capabilities.py": "89fbe2836de9d1dc17f1dd991f69e8d3c23f93de74e50ae2ebb1ab63dd7f79a5",
+      "benchmarks/b1k2026/contracts.py": "76bd3449e52288cac8d1ccec795ef132eaef7272f6828aa8f76cec857073afe6",
+      "benchmarks/b1k2026/training/config.py": "190cfd9cdc54c5e062d187db425ae49c68e22d11383824f8840f3e54974d6855",
+      "benchmarks/b1k2026/training/workbench.py": "737e1f3939dbf20fd70666c07f2e8f7f0e3a81e57084c7411940a25d9fdcf13e",
+      "benchmarks/b1k2026/training/remote_workbench.py": "073f0ebd1e8b88dbff281402c47e07da756321e0992ac4c0dff2e65ee2ca43ab",
+      "train/run_identity.py": "e6012501d7dbd3e1a01d4daaa9baa27c20395a536bf958e7a453de1467fa6150",
+      "benchmarks/b1k2026/identity.py": "02786cf06ab71c97dc9b0a62565c3ba9bfe78f0cb8d5e58f0ea0ea72ab778aca",
+      "benchmarks/b1k2026/artifact_paths.py": "46e480183689d29167bf03b039adcb2f6170bcc22f2b02f272d43c2fcf064df0",
+      "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452",
+      "benchmarks/b1k2026/training/acceptance.py": "5cc2aa84acdf96758912114e72819a27b91f0216696f93e545a580079fa148bd",
+      "benchmarks/b1k2026/training/stage_acceptance.py": "79ac8bf57c42e3f3accda6003523cf2bf6d9e6e51b9300cd84a540a8c1053bf2",
+      "benchmarks/b1k2026/training/stage_worker.py": "2b1d92c803aa37b3237f493a50ebf180b2f04d6d625f2d07165b6f128d8c33ff",
+      "benchmarks/b1k2026/training/stage_binding.py": "ca9cdec3d566d33c89b47b789b0f5a5bd8393edc82efc25b994cb67aab7cbc3c",
+      "benchmarks/b1k2026/training/stage_sampling.py": "ad7bec3cc95df04dd582811fed76b70371164cf97f1197969574db1c08832429",
+      "benchmarks/b1k2026/training/stage_resume.py": "78fec38da17cdb3fd8868549d8b2c2467e4e0cd8f30d9d647ac5fa42f41fdd3d",
+      "benchmarks/b1k2026/training/stage_submission.py": "5781aa52b3d6ad1d5beaf7215ba416493b6b7a39171880a891758e83b9d598f0",
+      "benchmarks/b1k2026/training/stage_validation.py": "7ada7063ddac3c9a490848aab9f67d1d50463fdb6d913b6c28f0c0272bccf351",
+      "benchmarks/b1k2026/training/validation.py": "cbafe59712981083ece792ee8563d146ad1a6de5104112f444aec63c3241e71b",
+      "benchmarks/b1k2026/training/validation_workbench.py": "856443909871a903cf4d12fdbec468e42c089ec9d1c9ef0e2411258272f2d76c",
+      "benchmarks/b1k2026/stages/registry.py": "e441810585ebc641bd61b07c7415838161ed1446598c8d1d98fa37e8bd79f898",
+      "benchmarks/b1k2026/stages/request.py": "7056c087a3e13fb1664e3217f90d5d7c173470f23f1fe08eb4fe951ebb456ca4",
+      "benchmarks/b1k2026/stages/planning.py": "a6224a819f8061d826d1fb09871beeacffbf32db95f979c2f325afc9ee2a6eaa",
+      "benchmarks/b1k2026/kinematic_spatial_residual.py": "6388dd3658fe847a01f762483c016039c855a0fe6bad359de03f0ed3b0182810",
+      "benchmarks/b1k2026/kinematic_camera_geometry.py": "347ece35dbf031443e4ccfba033656be988df53c551e1629c1e07b35f784358d",
+      "benchmarks/b1k2026/kinematic_geometry_inputs.py": "977e9ee71dd13457bf3d0d6c303ca5d1579039306d11e233005f610db8f8331c",
+      "benchmarks/b1k2026/kinematic_geometry_overlay.py": "6aeb60723025399043b8749695d0caf6eccba44b3163d2db940207f8baee0471",
+      "benchmarks/b1k2026/kinematic_spatial_overlay.py": "ef469fba4260e3029104f9f8c70e70be5719b482f11877d370ca168ea77e741a",
+      "benchmarks/b1k2026/kinematic_pixel_trace.py": "987f9eb846a0e4e5e3ecca79bbff3317eef666821530d186d2c7802bc5f017a0",
+      "benchmarks/b1k2026/offline_processor.py": "452009e5845e031d3fe2fe658e83fc615d14754f68a2438984908ccafa35307a",
+      "benchmarks/b1k2026/training/geometry_submission.py": "2b0b8eb470180587b8e72c0cc3231f53bd861c05528cd1308fda03100ef5f17a"
+    },
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "recipe_sha256": "dc360d87d91e9d23695ce08bd8b3f9f560a4eb6b575d4b4f6c04471f99be3fed",
+    "language_mode": "task_description",
+    "task_prompts": {
+      "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+    },
+    "training_state_sha256": {
+      "optimizer.pt": "d957911af995ec910d0832afaec2a47a8ffea4e37d16e956ed9d1e82c8fe0310",
+      "scheduler.pt": "872799983e1d88dc8ca34ab6b61f8bf87577da495c6adc4b67a81b3205184a4d",
+      "trainer_state.json": "6100934da617c87a68d90c0050e0ccd600d37304332d78b39fb6f4e0753d42bf",
+      "rng_state_0.pth": "431b17bda5c6a034d23931db629c1ba1901f30f63b7d735156fb5a1c5cb150f8",
+      "dataset_state_rank0.json": "91d2080add6ee38b70e93865a00d360a3021f18c32c396c6f4698ac90153fae7",
+      "rng_state_1.pth": "721c2416ee804d97a202c2a459a0cdbeb8d90ad2bf224a743045245831b921b9",
+      "dataset_state_rank1.json": "591b1c3549be5d76c589dc9fe7bce7e7ebdafd0926fc05268c653132a09c89fa"
+    },
+    "checkpoint_sha256": "6cd05aa602785a5b96dd0d2d68b8cd97bef08711cce9a523c897151c88b70929",
+    "complete": true,
+    "world_size": 2,
+    "batch": {
+      "world_size": 2,
+      "microbatch": 8,
+      "accumulation": 4,
+      "effective": 64
+    },
+    "rank_update_verified": [
+      0,
+      1
+    ],
+    "parameter_update_verified": true,
+    "training_protocol": "n17-stage-preflight-v1",
+    "stage_binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c"
+  },
+  "resume_events": [
+    {
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/preflight001/step000002/checkpoint",
+      "step": 2,
+      "rank": 0,
+      "optimizer_entries": 619,
+      "optimizer_max_step": 2.0,
+      "scheduler": {
+        "base_lrs": [
+          1e-05,
+          1e-05
+        ],
+        "last_epoch": 2,
+        "_step_count": 3,
+        "_get_lr_called_within_step": false,
+        "_last_lr": [
+          1e-05,
+          1e-05
+        ],
+        "lr_lambdas": [
+          null,
+          null
+        ]
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 64,
+        "samples": 64
+      },
+      "training_state_sha256": {
+        "optimizer.pt": "724b3673da0a2f0343308811c97ceadada93b5eba43706e90b61c042bf99ba76",
+        "scheduler.pt": "7735daf0368f528d7469fbbfae1be7072cfb4c74faebd4b89b8c878b7d65aabb",
+        "trainer_state.json": "33a1bb0fd542fcdd2ff6d294d888a4b83d2af7121254790d899ca526cc7f5909",
+        "rng_state_0.pth": "add220a9b21d072da743792fa7297f08fba46b4e326bace3bc4385b31b8c7fd0",
+        "dataset_state_rank0.json": "1e4fd1592f4bd087de53ed74abcd2aed4c11ea442bc47865401282f35af39134",
+        "rng_state_1.pth": "46565e5807be961b324846bfb82a5a9448ccfe6e8ce38abf263b22993da80d11",
+        "dataset_state_rank1.json": "fed559b815fa6017d275ab6bfc349ae4b4036b548135e77e00bc677124c12d3c"
+      }
+    },
+    {
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/preflight001/step000002/checkpoint",
+      "step": 2,
+      "rank": 1,
+      "optimizer_entries": 619,
+      "optimizer_max_step": 2.0,
+      "scheduler": {
+        "base_lrs": [
+          1e-05,
+          1e-05
+        ],
+        "last_epoch": 2,
+        "_step_count": 3,
+        "_get_lr_called_within_step": false,
+        "_last_lr": [
+          1e-05,
+          1e-05
+        ],
+        "lr_lambdas": [
+          null,
+          null
+        ]
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 64,
+        "samples": 64
+      },
+      "training_state_sha256": {
+        "optimizer.pt": "724b3673da0a2f0343308811c97ceadada93b5eba43706e90b61c042bf99ba76",
+        "scheduler.pt": "7735daf0368f528d7469fbbfae1be7072cfb4c74faebd4b89b8c878b7d65aabb",
+        "trainer_state.json": "33a1bb0fd542fcdd2ff6d294d888a4b83d2af7121254790d899ca526cc7f5909",
+        "rng_state_0.pth": "add220a9b21d072da743792fa7297f08fba46b4e326bace3bc4385b31b8c7fd0",
+        "dataset_state_rank0.json": "1e4fd1592f4bd087de53ed74abcd2aed4c11ea442bc47865401282f35af39134",
+        "rng_state_1.pth": "46565e5807be961b324846bfb82a5a9448ccfe6e8ce38abf263b22993da80d11",
+        "dataset_state_rank1.json": "fed559b815fa6017d275ab6bfc349ae4b4036b548135e77e00bc677124c12d3c"
+      }
+    }
+  ],
+  "metrics": [
+    {
+      "step": 1,
+      "rank": 0,
+      "elapsed_seconds": 83.50962352752686,
+      "lr_used": 1e-05,
+      "lr": 1e-05,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009933886118233204,
+        "action_head.state_encoder.layer1.W": 0.00028962292708456516,
+        "action_head.action_encoder.W1.W": 0.0020205797627568245,
+        "action_head.action_decoder.layer1.W": 0.20871159434318542,
+        "action_head.vlln.weight": 0.0003702387912198901,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0002129388158209622,
+        "action_head.position_embedding.weight": 0.0007177195511758327,
+        "action_head.kinematic_spatial.out.weight": 0.10735007375478745
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 9.998679161071777e-06,
+        "action_head.state_encoder.layer1.W": 9.993091225624084e-06,
+        "action_head.action_encoder.W1.W": 9.996816515922546e-06,
+        "action_head.action_decoder.layer1.W": 9.998679161071777e-06,
+        "action_head.vlln.weight": 1.0013580322265625e-05,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 1.0013580322265625e-05,
+        "action_head.position_embedding.weight": 9.998679161071777e-06,
+        "action_head.kinematic_spatial.out.weight": 9.999996109399945e-06
+      },
+      "samples": 64,
+      "step_seconds": 83.50962352752686,
+      "data_wait_seconds": 66.91568833775818,
+      "batches": 8,
+      "samples_per_second": 0.76689065799265,
+      "cuda_peak_bytes": 38562391552,
+      "cuda_allocated_bytes": 32068465152,
+      "cuda_reserved_bytes": 39516635136,
+      "cuda_peak_reserved_bytes": 39516635136,
+      "observation_stride": 1,
+      "effective_anchors": 68665,
+      "flow_statistics": [
+        [
+          12703.4482421875,
+          11776.0
+        ],
+        [
+          1540.361572265625,
+          1536.0
+        ],
+        [
+          2205.1103515625,
+          2048.0
+        ],
+        [
+          3564.50341796875,
+          3584.0
+        ],
+        [
+          485.6633605957031,
+          512.0
+        ],
+        [
+          3812.61474609375,
+          3584.0
+        ],
+        [
+          1095.194091796875,
+          512.0
+        ]
+      ],
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.009933886118233204,
+          "scalar_abs_delta": 9.998679161071777e-06
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.00028962292708456516,
+          "scalar_abs_delta": 9.993091225624084e-06
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0020205797627568245,
+          "scalar_abs_delta": 9.996816515922546e-06
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.20871159434318542,
+          "scalar_abs_delta": 9.998679161071777e-06
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.0003702387912198901,
+          "scalar_abs_delta": 1.0013580322265625e-05
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.0002129388158209622,
+          "scalar_abs_delta": 1.0013580322265625e-05
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0007177195511758327,
+          "scalar_abs_delta": 9.998679161071777e-06
+        },
+        "action_head.kinematic_spatial": {
+          "parameter": "action_head.kinematic_spatial.out.weight",
+          "gradient_norm": 0.10735007375478745,
+          "scalar_abs_delta": 9.999996109399945e-06
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 32,
+        "samples": 32
+      },
+      "global_gradient_norm": 0.3705419898033142,
+      "compute_seconds": 20.255237268283963,
+      "rank_metrics": [
+        {
+          "step": 1,
+          "rank": 0,
+          "elapsed_seconds": 83.50962352752686,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009933886118233204,
+            "action_head.state_encoder.layer1.W": 0.00028962292708456516,
+            "action_head.action_encoder.W1.W": 0.0020205797627568245,
+            "action_head.action_decoder.layer1.W": 0.20871159434318542,
+            "action_head.vlln.weight": 0.0003702387912198901,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0002129388158209622,
+            "action_head.position_embedding.weight": 0.0007177195511758327,
+            "action_head.kinematic_spatial.out.weight": 0.10735007375478745
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 9.998679161071777e-06,
+            "action_head.state_encoder.layer1.W": 9.993091225624084e-06,
+            "action_head.action_encoder.W1.W": 9.996816515922546e-06,
+            "action_head.action_decoder.layer1.W": 9.998679161071777e-06,
+            "action_head.vlln.weight": 1.0013580322265625e-05,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 1.0013580322265625e-05,
+            "action_head.position_embedding.weight": 9.998679161071777e-06,
+            "action_head.kinematic_spatial.out.weight": 9.999996109399945e-06
+          },
+          "samples": 32,
+          "step_seconds": 83.50962352752686,
+          "data_wait_seconds": 63.25438625924289,
+          "batches": 4,
+          "samples_per_second": 0.3831893696593184,
+          "cuda_peak_bytes": 38562391552,
+          "cuda_allocated_bytes": 32068465152,
+          "cuda_reserved_bytes": 39516635136,
+          "cuda_peak_reserved_bytes": 39516635136,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12703.4482421875,
+              11776.0
+            ],
+            [
+              1540.361572265625,
+              1536.0
+            ],
+            [
+              2205.1103515625,
+              2048.0
+            ],
+            [
+              3564.50341796875,
+              3584.0
+            ],
+            [
+              485.6633605957031,
+              512.0
+            ],
+            [
+              3812.61474609375,
+              3584.0
+            ],
+            [
+              1095.194091796875,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.009933886118233204,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.00028962292708456516,
+              "scalar_abs_delta": 9.993091225624084e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0020205797627568245,
+              "scalar_abs_delta": 9.996816515922546e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.20871159434318542,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.0003702387912198901,
+              "scalar_abs_delta": 1.0013580322265625e-05
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.0002129388158209622,
+              "scalar_abs_delta": 1.0013580322265625e-05
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0007177195511758327,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.kinematic_spatial": {
+              "parameter": "action_head.kinematic_spatial.out.weight",
+              "gradient_norm": 0.10735007375478745,
+              "scalar_abs_delta": 9.999996109399945e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 32,
+            "samples": 32
+          },
+          "global_gradient_norm": 0.3705419898033142,
+          "compute_seconds": 20.255237268283963
+        },
+        {
+          "step": 1,
+          "rank": 1,
+          "elapsed_seconds": 83.39820837974548,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009933886118233204,
+            "action_head.state_encoder.layer1.W": 0.00028962292708456516,
+            "action_head.action_encoder.W1.W": 0.0020205797627568245,
+            "action_head.action_decoder.layer1.W": 0.20871159434318542,
+            "action_head.vlln.weight": 0.0003702387912198901,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0002129388158209622,
+            "action_head.position_embedding.weight": 0.0007177195511758327,
+            "action_head.kinematic_spatial.out.weight": 0.10735007375478745
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 9.998679161071777e-06,
+            "action_head.state_encoder.layer1.W": 9.993091225624084e-06,
+            "action_head.action_encoder.W1.W": 9.996816515922546e-06,
+            "action_head.action_decoder.layer1.W": 9.998679161071777e-06,
+            "action_head.vlln.weight": 1.0013580322265625e-05,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 1.0013580322265625e-05,
+            "action_head.position_embedding.weight": 9.998679161071777e-06,
+            "action_head.kinematic_spatial.out.weight": 9.999996109399945e-06
+          },
+          "samples": 32,
+          "step_seconds": 83.39820837974548,
+          "data_wait_seconds": 66.91568833775818,
+          "batches": 4,
+          "samples_per_second": 0.38370128833333167,
+          "cuda_peak_bytes": 38562391552,
+          "cuda_allocated_bytes": 32068465152,
+          "cuda_reserved_bytes": 39516635136,
+          "cuda_peak_reserved_bytes": 39516635136,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12746.5537109375,
+              11776.0
+            ],
+            [
+              1571.1248779296875,
+              1536.0
+            ],
+            [
+              2175.205810546875,
+              2048.0
+            ],
+            [
+              3562.85009765625,
+              3584.0
+            ],
+            [
+              485.81842041015625,
+              512.0
+            ],
+            [
+              3866.86328125,
+              3584.0
+            ],
+            [
+              1084.6915283203125,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.009933886118233204,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.00028962292708456516,
+              "scalar_abs_delta": 9.993091225624084e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0020205797627568245,
+              "scalar_abs_delta": 9.996816515922546e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.20871159434318542,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.0003702387912198901,
+              "scalar_abs_delta": 1.0013580322265625e-05
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.0002129388158209622,
+              "scalar_abs_delta": 1.0013580322265625e-05
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0007177195511758327,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.kinematic_spatial": {
+              "parameter": "action_head.kinematic_spatial.out.weight",
+              "gradient_norm": 0.10735007375478745,
+              "scalar_abs_delta": 9.999996109399945e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 32,
+            "samples": 32
+          },
+          "global_gradient_norm": 0.3705419898033142,
+          "compute_seconds": 16.4825200419873
+        }
+      ],
+      "sampling_equivalent_epoch": 0.0009320614578023739,
+      "gradient_clipped": false,
+      "gradient_clipping_ratio": 0.0,
+      "flow_loss": {
+        "total": 1.0805877187977666,
+        "base": 1.0128536621729534,
+        "torso": 1.0694131255149841,
+        "left_arm": 0.9943294525146484,
+        "left_gripper": 0.9487126767635345,
+        "right_arm": 1.0713557515825545,
+        "right_gripper": 2.128794550895691
+      }
+    },
+    {
+      "step": 2,
+      "rank": 0,
+      "elapsed_seconds": 85.08375930786133,
+      "lr_used": 1e-05,
+      "lr": 1e-05,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009673913940787315,
+        "action_head.state_encoder.layer1.W": 0.00023865561524871737,
+        "action_head.action_encoder.W1.W": 0.0015579917235299945,
+        "action_head.action_decoder.layer1.W": 0.17116734385490417,
+        "action_head.vlln.weight": 0.00029044802067801356,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00022270187037065625,
+        "action_head.position_embedding.weight": 0.0006226098048500717,
+        "action_head.kinematic_spatial.node_in.weight": 3.458007995504886e-06
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 6.3478946685791016e-06,
+        "action_head.state_encoder.layer1.W": 9.84196231001988e-06,
+        "action_head.action_encoder.W1.W": 9.819865226745605e-06,
+        "action_head.action_decoder.layer1.W": 9.939074516296387e-06,
+        "action_head.vlln.weight": 9.834766387939453e-06,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 5.364418029785156e-06,
+        "action_head.position_embedding.weight": 8.098781108856201e-06,
+        "action_head.kinematic_spatial.node_in.weight": 7.227063179016113e-06
+      },
+      "samples": 128,
+      "step_seconds": 1.5741357803344727,
+      "data_wait_seconds": 0.27809333242475986,
+      "batches": 8,
+      "samples_per_second": 40.73669641679015,
+      "cuda_peak_bytes": 43506012160,
+      "cuda_allocated_bytes": 32068663808,
+      "cuda_reserved_bytes": 43880808448,
+      "cuda_peak_reserved_bytes": 43880808448,
+      "observation_stride": 1,
+      "effective_anchors": 68665,
+      "flow_statistics": [
+        [
+          12820.525390625,
+          11776.0
+        ],
+        [
+          1596.929931640625,
+          1536.0
+        ],
+        [
+          2074.284912109375,
+          2048.0
+        ],
+        [
+          3820.24267578125,
+          3584.0
+        ],
+        [
+          527.7862548828125,
+          512.0
+        ],
+        [
+          3730.238525390625,
+          3584.0
+        ],
+        [
+          1071.04296875,
+          512.0
+        ]
+      ],
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.009673913940787315,
+          "scalar_abs_delta": 6.3478946685791016e-06
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.00023865561524871737,
+          "scalar_abs_delta": 9.84196231001988e-06
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0015579917235299945,
+          "scalar_abs_delta": 9.819865226745605e-06
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.17116734385490417,
+          "scalar_abs_delta": 9.939074516296387e-06
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.00029044802067801356,
+          "scalar_abs_delta": 9.834766387939453e-06
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.00022270187037065625,
+          "scalar_abs_delta": 5.364418029785156e-06
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0006226098048500717,
+          "scalar_abs_delta": 8.098781108856201e-06
+        },
+        "action_head.kinematic_spatial": {
+          "parameter": "action_head.kinematic_spatial.node_in.weight",
+          "gradient_norm": 3.458007995504886e-06,
+          "scalar_abs_delta": 7.227063179016113e-06
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 64,
+        "samples": 64
+      },
+      "global_gradient_norm": 0.32398292422294617,
+      "compute_seconds": 1.3522589579224586,
+      "rank_metrics": [
+        {
+          "step": 2,
+          "rank": 0,
+          "elapsed_seconds": 85.08375930786133,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009673913940787315,
+            "action_head.state_encoder.layer1.W": 0.00023865561524871737,
+            "action_head.action_encoder.W1.W": 0.0015579917235299945,
+            "action_head.action_decoder.layer1.W": 0.17116734385490417,
+            "action_head.vlln.weight": 0.00029044802067801356,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00022270187037065625,
+            "action_head.position_embedding.weight": 0.0006226098048500717,
+            "action_head.kinematic_spatial.node_in.weight": 3.458007995504886e-06
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 6.3478946685791016e-06,
+            "action_head.state_encoder.layer1.W": 9.84196231001988e-06,
+            "action_head.action_encoder.W1.W": 9.819865226745605e-06,
+            "action_head.action_decoder.layer1.W": 9.939074516296387e-06,
+            "action_head.vlln.weight": 9.834766387939453e-06,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 5.364418029785156e-06,
+            "action_head.position_embedding.weight": 8.098781108856201e-06,
+            "action_head.kinematic_spatial.node_in.weight": 7.227063179016113e-06
+          },
+          "samples": 64,
+          "step_seconds": 1.5741357803344727,
+          "data_wait_seconds": 0.221876822412014,
+          "batches": 4,
+          "samples_per_second": 20.328614849984945,
+          "cuda_peak_bytes": 43506012160,
+          "cuda_allocated_bytes": 32068663808,
+          "cuda_reserved_bytes": 43880808448,
+          "cuda_peak_reserved_bytes": 43880808448,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12820.525390625,
+              11776.0
+            ],
+            [
+              1596.929931640625,
+              1536.0
+            ],
+            [
+              2074.284912109375,
+              2048.0
+            ],
+            [
+              3820.24267578125,
+              3584.0
+            ],
+            [
+              527.7862548828125,
+              512.0
+            ],
+            [
+              3730.238525390625,
+              3584.0
+            ],
+            [
+              1071.04296875,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.009673913940787315,
+              "scalar_abs_delta": 6.3478946685791016e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.00023865561524871737,
+              "scalar_abs_delta": 9.84196231001988e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0015579917235299945,
+              "scalar_abs_delta": 9.819865226745605e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.17116734385490417,
+              "scalar_abs_delta": 9.939074516296387e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.00029044802067801356,
+              "scalar_abs_delta": 9.834766387939453e-06
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.00022270187037065625,
+              "scalar_abs_delta": 5.364418029785156e-06
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0006226098048500717,
+              "scalar_abs_delta": 8.098781108856201e-06
+            },
+            "action_head.kinematic_spatial": {
+              "parameter": "action_head.kinematic_spatial.node_in.weight",
+              "gradient_norm": 3.458007995504886e-06,
+              "scalar_abs_delta": 7.227063179016113e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 64,
+            "samples": 64
+          },
+          "global_gradient_norm": 0.32398292422294617,
+          "compute_seconds": 1.3522589579224586
+        },
+        {
+          "step": 2,
+          "rank": 1,
+          "elapsed_seconds": 84.96621465682983,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009673913940787315,
+            "action_head.state_encoder.layer1.W": 0.00023865561524871737,
+            "action_head.action_encoder.W1.W": 0.0015579917235299945,
+            "action_head.action_decoder.layer1.W": 0.17116734385490417,
+            "action_head.vlln.weight": 0.00029044802067801356,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00022270187037065625,
+            "action_head.position_embedding.weight": 0.0006226098048500717,
+            "action_head.kinematic_spatial.node_in.weight": 3.458007995504886e-06
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 6.3478946685791016e-06,
+            "action_head.state_encoder.layer1.W": 9.84196231001988e-06,
+            "action_head.action_encoder.W1.W": 9.819865226745605e-06,
+            "action_head.action_decoder.layer1.W": 9.939074516296387e-06,
+            "action_head.vlln.weight": 9.834766387939453e-06,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 5.364418029785156e-06,
+            "action_head.position_embedding.weight": 8.098781108856201e-06,
+            "action_head.kinematic_spatial.node_in.weight": 7.227063179016113e-06
+          },
+          "samples": 64,
+          "step_seconds": 1.5680062770843506,
+          "data_wait_seconds": 0.27809333242475986,
+          "batches": 4,
+          "samples_per_second": 20.408081566805212,
+          "cuda_peak_bytes": 43506012160,
+          "cuda_allocated_bytes": 32068663808,
+          "cuda_reserved_bytes": 43880808448,
+          "cuda_peak_reserved_bytes": 43880808448,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12753.6083984375,
+              11776.0
+            ],
+            [
+              1542.149169921875,
+              1536.0
+            ],
+            [
+              2109.26806640625,
+              2048.0
+            ],
+            [
+              3820.2880859375,
+              3584.0
+            ],
+            [
+              527.8345947265625,
+              512.0
+            ],
+            [
+              3701.491455078125,
+              3584.0
+            ],
+            [
+              1052.576904296875,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.009673913940787315,
+              "scalar_abs_delta": 6.3478946685791016e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.00023865561524871737,
+              "scalar_abs_delta": 9.84196231001988e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0015579917235299945,
+              "scalar_abs_delta": 9.819865226745605e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.17116734385490417,
+              "scalar_abs_delta": 9.939074516296387e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.00029044802067801356,
+              "scalar_abs_delta": 9.834766387939453e-06
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.00022270187037065625,
+              "scalar_abs_delta": 5.364418029785156e-06
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0006226098048500717,
+              "scalar_abs_delta": 8.098781108856201e-06
+            },
+            "action_head.kinematic_spatial": {
+              "parameter": "action_head.kinematic_spatial.node_in.weight",
+              "gradient_norm": 3.458007995504886e-06,
+              "scalar_abs_delta": 7.227063179016113e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 64,
+            "samples": 64
+          },
+          "global_gradient_norm": 0.32398292422294617,
+          "compute_seconds": 1.2899129446595907
+        }
+      ],
+      "sampling_equivalent_epoch": 0.0018641229156047478,
+      "gradient_clipped": false,
+      "gradient_clipping_ratio": 0.0,
+      "flow_loss": {
+        "total": 1.0858582621035369,
+        "base": 1.0218356450398762,
+        "torso": 1.0213752388954163,
+        "left_arm": 1.0659222602844238,
+        "left_gripper": 1.0308797359466553,
+        "right_arm": 1.0367926870073592,
+        "right_gripper": 2.073847532272339
+      }
+    },
+    {
+      "step": 3,
+      "rank": 0,
+      "elapsed_seconds": 181.9923174381256,
+      "lr_used": 1e-05,
+      "lr": 1e-05,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009527767077088356,
+        "action_head.state_encoder.layer1.W": 0.0001225011219503358,
+        "action_head.action_encoder.W1.W": 0.0017268649535253644,
+        "action_head.action_decoder.layer1.W": 0.2098117619752884,
+        "action_head.vlln.weight": 0.00043490249663591385,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0004160916432738304,
+        "action_head.position_embedding.weight": 0.0007266146130859852,
+        "action_head.kinematic_spatial.node_in.weight": 7.793136319378391e-06
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 1.993030309677124e-06,
+        "action_head.state_encoder.layer1.W": 4.215165972709656e-06,
+        "action_head.action_encoder.W1.W": 6.346963346004486e-06,
+        "action_head.action_decoder.layer1.W": 9.981915354728699e-06,
+        "action_head.vlln.weight": 9.894371032714844e-06,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 7.510185241699219e-06,
+        "action_head.position_embedding.weight": 6.631016731262207e-07,
+        "action_head.kinematic_spatial.node_in.weight": 8.091330528259277e-06
+      },
+      "samples": 192,
+      "step_seconds": 96.90855813026428,
+      "data_wait_seconds": 69.38895659148693,
+      "batches": 8,
+      "samples_per_second": 0.6623982699360256,
+      "cuda_peak_bytes": 43518804992,
+      "cuda_allocated_bytes": 32070513152,
+      "cuda_reserved_bytes": 43840962560,
+      "cuda_peak_reserved_bytes": 43840962560,
+      "observation_stride": 1,
+      "effective_anchors": 68665,
+      "flow_statistics": [
+        [
+          12554.2421875,
+          11776.0
+        ],
+        [
+          1613.55908203125,
+          1536.0
+        ],
+        [
+          2217.107421875,
+          2048.0
+        ],
+        [
+          3693.6357421875,
+          3584.0
+        ],
+        [
+          498.6903076171875,
+          512.0
+        ],
+        [
+          3578.088134765625,
+          3584.0
+        ],
+        [
+          953.16162109375,
+          512.0
+        ]
+      ],
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.009527767077088356,
+          "scalar_abs_delta": 1.993030309677124e-06
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.0001225011219503358,
+          "scalar_abs_delta": 4.215165972709656e-06
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0017268649535253644,
+          "scalar_abs_delta": 6.346963346004486e-06
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.2098117619752884,
+          "scalar_abs_delta": 9.981915354728699e-06
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.00043490249663591385,
+          "scalar_abs_delta": 9.894371032714844e-06
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.0004160916432738304,
+          "scalar_abs_delta": 7.510185241699219e-06
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0007266146130859852,
+          "scalar_abs_delta": 6.631016731262207e-07
+        },
+        "action_head.kinematic_spatial": {
+          "parameter": "action_head.kinematic_spatial.node_in.weight",
+          "gradient_norm": 7.793136319378391e-06,
+          "scalar_abs_delta": 8.091330528259277e-06
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 96,
+        "samples": 96
+      },
+      "global_gradient_norm": 0.38040414452552795,
+      "compute_seconds": 32.501781810075045,
+      "rank_metrics": [
+        {
+          "step": 3,
+          "rank": 0,
+          "elapsed_seconds": 181.9923174381256,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009527767077088356,
+            "action_head.state_encoder.layer1.W": 0.0001225011219503358,
+            "action_head.action_encoder.W1.W": 0.0017268649535253644,
+            "action_head.action_decoder.layer1.W": 0.2098117619752884,
+            "action_head.vlln.weight": 0.00043490249663591385,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0004160916432738304,
+            "action_head.position_embedding.weight": 0.0007266146130859852,
+            "action_head.kinematic_spatial.node_in.weight": 7.793136319378391e-06
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 1.993030309677124e-06,
+            "action_head.state_encoder.layer1.W": 4.215165972709656e-06,
+            "action_head.action_encoder.W1.W": 6.346963346004486e-06,
+            "action_head.action_decoder.layer1.W": 9.981915354728699e-06,
+            "action_head.vlln.weight": 9.894371032714844e-06,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 7.510185241699219e-06,
+            "action_head.position_embedding.weight": 6.631016731262207e-07,
+            "action_head.kinematic_spatial.node_in.weight": 8.091330528259277e-06
+          },
+          "samples": 96,
+          "step_seconds": 96.90855813026428,
+          "data_wait_seconds": 64.40677632018924,
+          "batches": 4,
+          "samples_per_second": 0.33020819437830934,
+          "cuda_peak_bytes": 43518804992,
+          "cuda_allocated_bytes": 32070513152,
+          "cuda_reserved_bytes": 43840962560,
+          "cuda_peak_reserved_bytes": 43840962560,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12554.2421875,
+              11776.0
+            ],
+            [
+              1613.55908203125,
+              1536.0
+            ],
+            [
+              2217.107421875,
+              2048.0
+            ],
+            [
+              3693.6357421875,
+              3584.0
+            ],
+            [
+              498.6903076171875,
+              512.0
+            ],
+            [
+              3578.088134765625,
+              3584.0
+            ],
+            [
+              953.16162109375,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.009527767077088356,
+              "scalar_abs_delta": 1.993030309677124e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.0001225011219503358,
+              "scalar_abs_delta": 4.215165972709656e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0017268649535253644,
+              "scalar_abs_delta": 6.346963346004486e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.2098117619752884,
+              "scalar_abs_delta": 9.981915354728699e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.00043490249663591385,
+              "scalar_abs_delta": 9.894371032714844e-06
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.0004160916432738304,
+              "scalar_abs_delta": 7.510185241699219e-06
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0007266146130859852,
+              "scalar_abs_delta": 6.631016731262207e-07
+            },
+            "action_head.kinematic_spatial": {
+              "parameter": "action_head.kinematic_spatial.node_in.weight",
+              "gradient_norm": 7.793136319378391e-06,
+              "scalar_abs_delta": 8.091330528259277e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 96,
+            "samples": 96
+          },
+          "global_gradient_norm": 0.38040414452552795,
+          "compute_seconds": 32.501781810075045
+        },
+        {
+          "step": 3,
+          "rank": 1,
+          "elapsed_seconds": 181.41415071487427,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009527767077088356,
+            "action_head.state_encoder.layer1.W": 0.0001225011219503358,
+            "action_head.action_encoder.W1.W": 0.0017268649535253644,
+            "action_head.action_decoder.layer1.W": 0.2098117619752884,
+            "action_head.vlln.weight": 0.00043490249663591385,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0004160916432738304,
+            "action_head.position_embedding.weight": 0.0007266146130859852,
+            "action_head.kinematic_spatial.node_in.weight": 7.793136319378391e-06
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 1.993030309677124e-06,
+            "action_head.state_encoder.layer1.W": 4.215165972709656e-06,
+            "action_head.action_encoder.W1.W": 6.346963346004486e-06,
+            "action_head.action_decoder.layer1.W": 9.981915354728699e-06,
+            "action_head.vlln.weight": 9.894371032714844e-06,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 7.510185241699219e-06,
+            "action_head.position_embedding.weight": 6.631016731262207e-07,
+            "action_head.kinematic_spatial.node_in.weight": 8.091330528259277e-06
+          },
+          "samples": 96,
+          "step_seconds": 96.33039140701294,
+          "data_wait_seconds": 69.38895659148693,
+          "batches": 4,
+          "samples_per_second": 0.3321900755577162,
+          "cuda_peak_bytes": 43518804992,
+          "cuda_allocated_bytes": 32070513152,
+          "cuda_reserved_bytes": 43840962560,
+          "cuda_peak_reserved_bytes": 43840962560,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12662.455078125,
+              11776.0
+            ],
+            [
+              1600.1962890625,
+              1536.0
+            ],
+            [
+              2223.864501953125,
+              2048.0
+            ],
+            [
+              3694.968505859375,
+              3584.0
+            ],
+            [
+              499.0633544921875,
+              512.0
+            ],
+            [
+              3583.366943359375,
+              3584.0
+            ],
+            [
+              1060.9954833984375,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.009527767077088356,
+              "scalar_abs_delta": 1.993030309677124e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.0001225011219503358,
+              "scalar_abs_delta": 4.215165972709656e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0017268649535253644,
+              "scalar_abs_delta": 6.346963346004486e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.2098117619752884,
+              "scalar_abs_delta": 9.981915354728699e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.00043490249663591385,
+              "scalar_abs_delta": 9.894371032714844e-06
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.0004160916432738304,
+              "scalar_abs_delta": 7.510185241699219e-06
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0007266146130859852,
+              "scalar_abs_delta": 6.631016731262207e-07
+            },
+            "action_head.kinematic_spatial": {
+              "parameter": "action_head.kinematic_spatial.node_in.weight",
+              "gradient_norm": 7.793136319378391e-06,
+              "scalar_abs_delta": 8.091330528259277e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 96,
+            "samples": 96
+          },
+          "global_gradient_norm": 0.38040414452552795,
+          "compute_seconds": 26.94143481552601
+        }
+      ],
+      "sampling_equivalent_epoch": 0.0027961843734071214,
+      "gradient_clipped": false,
+      "gradient_clipping_ratio": 0.0,
+      "flow_loss": {
+        "total": 1.0706817792809529,
+        "base": 1.0461443265279133,
+        "torso": 1.0842216610908508,
+        "left_arm": 1.0307762622833252,
+        "left_gripper": 0.9743688106536865,
+        "right_arm": 0.9990869249616351,
+        "right_gripper": 1.9669502973556519
+      }
+    },
+    {
+      "step": 4,
+      "rank": 0,
+      "elapsed_seconds": 183.4167594909668,
+      "lr_used": 1e-05,
+      "lr": 1e-05,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.008578171022236347,
+        "action_head.state_encoder.layer1.W": 6.880135333631188e-05,
+        "action_head.action_encoder.W1.W": 0.0016720821149647236,
+        "action_head.action_decoder.layer1.W": 0.1989670991897583,
+        "action_head.vlln.weight": 0.00036485210875980556,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00024326877610292286,
+        "action_head.position_embedding.weight": 0.0005742551875300705,
+        "action_head.kinematic_spatial.node_in.weight": 1.0291477337887045e-05
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 5.412846803665161e-06,
+        "action_head.state_encoder.layer1.W": 3.4514814615249634e-06,
+        "action_head.action_encoder.W1.W": 9.678275091573596e-06,
+        "action_head.action_decoder.layer1.W": 9.987503290176392e-06,
+        "action_head.vlln.weight": 9.745359420776367e-06,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 8.165836334228516e-06,
+        "action_head.position_embedding.weight": 9.655952453613281e-06,
+        "action_head.kinematic_spatial.node_in.weight": 8.672475814819336e-06
+      },
+      "samples": 256,
+      "step_seconds": 1.4244420528411865,
+      "data_wait_seconds": 0.22262591868638992,
+      "batches": 8,
+      "samples_per_second": 45.067023884973224,
+      "cuda_peak_bytes": 43518804992,
+      "cuda_allocated_bytes": 32070513152,
+      "cuda_reserved_bytes": 43840962560,
+      "cuda_peak_reserved_bytes": 43840962560,
+      "observation_stride": 1,
+      "effective_anchors": 68665,
+      "flow_statistics": [
+        [
+          12622.587890625,
+          11776.0
+        ],
+        [
+          1642.6690673828125,
+          1536.0
+        ],
+        [
+          2180.318603515625,
+          2048.0
+        ],
+        [
+          3696.2392578125,
+          3584.0
+        ],
+        [
+          477.68060302734375,
+          512.0
+        ],
+        [
+          3555.38623046875,
+          3584.0
+        ],
+        [
+          1070.2933349609375,
+          512.0
+        ]
+      ],
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.008578171022236347,
+          "scalar_abs_delta": 5.412846803665161e-06
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 6.880135333631188e-05,
+          "scalar_abs_delta": 3.4514814615249634e-06
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0016720821149647236,
+          "scalar_abs_delta": 9.678275091573596e-06
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.1989670991897583,
+          "scalar_abs_delta": 9.987503290176392e-06
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.00036485210875980556,
+          "scalar_abs_delta": 9.745359420776367e-06
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.00024326877610292286,
+          "scalar_abs_delta": 8.165836334228516e-06
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0005742551875300705,
+          "scalar_abs_delta": 9.655952453613281e-06
+        },
+        "action_head.kinematic_spatial": {
+          "parameter": "action_head.kinematic_spatial.node_in.weight",
+          "gradient_norm": 1.0291477337887045e-05,
+          "scalar_abs_delta": 8.672475814819336e-06
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 128,
+        "samples": 128
+      },
+      "global_gradient_norm": 0.3640032708644867,
+      "compute_seconds": 1.2076681051403284,
+      "rank_metrics": [
+        {
+          "step": 4,
+          "rank": 0,
+          "elapsed_seconds": 183.4167594909668,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.008578171022236347,
+            "action_head.state_encoder.layer1.W": 6.880135333631188e-05,
+            "action_head.action_encoder.W1.W": 0.0016720821149647236,
+            "action_head.action_decoder.layer1.W": 0.1989670991897583,
+            "action_head.vlln.weight": 0.00036485210875980556,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00024326877610292286,
+            "action_head.position_embedding.weight": 0.0005742551875300705,
+            "action_head.kinematic_spatial.node_in.weight": 1.0291477337887045e-05
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 5.412846803665161e-06,
+            "action_head.state_encoder.layer1.W": 3.4514814615249634e-06,
+            "action_head.action_encoder.W1.W": 9.678275091573596e-06,
+            "action_head.action_decoder.layer1.W": 9.987503290176392e-06,
+            "action_head.vlln.weight": 9.745359420776367e-06,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 8.165836334228516e-06,
+            "action_head.position_embedding.weight": 9.655952453613281e-06,
+            "action_head.kinematic_spatial.node_in.weight": 8.672475814819336e-06
+          },
+          "samples": 128,
+          "step_seconds": 1.4244420528411865,
+          "data_wait_seconds": 0.22262591868638992,
+          "batches": 4,
+          "samples_per_second": 22.464936313957402,
+          "cuda_peak_bytes": 43518804992,
+          "cuda_allocated_bytes": 32070513152,
+          "cuda_reserved_bytes": 43840962560,
+          "cuda_peak_reserved_bytes": 43840962560,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12622.587890625,
+              11776.0
+            ],
+            [
+              1642.6690673828125,
+              1536.0
+            ],
+            [
+              2180.318603515625,
+              2048.0
+            ],
+            [
+              3696.2392578125,
+              3584.0
+            ],
+            [
+              477.68060302734375,
+              512.0
+            ],
+            [
+              3555.38623046875,
+              3584.0
+            ],
+            [
+              1070.2933349609375,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.008578171022236347,
+              "scalar_abs_delta": 5.412846803665161e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 6.880135333631188e-05,
+              "scalar_abs_delta": 3.4514814615249634e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0016720821149647236,
+              "scalar_abs_delta": 9.678275091573596e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.1989670991897583,
+              "scalar_abs_delta": 9.987503290176392e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.00036485210875980556,
+              "scalar_abs_delta": 9.745359420776367e-06
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.00024326877610292286,
+              "scalar_abs_delta": 8.165836334228516e-06
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0005742551875300705,
+              "scalar_abs_delta": 9.655952453613281e-06
+            },
+            "action_head.kinematic_spatial": {
+              "parameter": "action_head.kinematic_spatial.node_in.weight",
+              "gradient_norm": 1.0291477337887045e-05,
+              "scalar_abs_delta": 8.672475814819336e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 128,
+            "samples": 128
+          },
+          "global_gradient_norm": 0.3640032708644867,
+          "compute_seconds": 1.2018161341547966
+        },
+        {
+          "step": 4,
+          "rank": 1,
+          "elapsed_seconds": 182.8299491405487,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.008578171022236347,
+            "action_head.state_encoder.layer1.W": 6.880135333631188e-05,
+            "action_head.action_encoder.W1.W": 0.0016720821149647236,
+            "action_head.action_decoder.layer1.W": 0.1989670991897583,
+            "action_head.vlln.weight": 0.00036485210875980556,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00024326877610292286,
+            "action_head.position_embedding.weight": 0.0005742551875300705,
+            "action_head.kinematic_spatial.node_in.weight": 1.0291477337887045e-05
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 5.412846803665161e-06,
+            "action_head.state_encoder.layer1.W": 3.4514814615249634e-06,
+            "action_head.action_encoder.W1.W": 9.678275091573596e-06,
+            "action_head.action_decoder.layer1.W": 9.987503290176392e-06,
+            "action_head.vlln.weight": 9.745359420776367e-06,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 8.165836334228516e-06,
+            "action_head.position_embedding.weight": 9.655952453613281e-06,
+            "action_head.kinematic_spatial.node_in.weight": 8.672475814819336e-06
+          },
+          "samples": 128,
+          "step_seconds": 1.4157984256744385,
+          "data_wait_seconds": 0.20813032053411007,
+          "batches": 4,
+          "samples_per_second": 22.602087571015826,
+          "cuda_peak_bytes": 43518804992,
+          "cuda_allocated_bytes": 32070513152,
+          "cuda_reserved_bytes": 43840962560,
+          "cuda_peak_reserved_bytes": 43840962560,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12583.0947265625,
+              11776.0
+            ],
+            [
+              1606.552490234375,
+              1536.0
+            ],
+            [
+              2176.45703125,
+              2048.0
+            ],
+            [
+              3697.163818359375,
+              3584.0
+            ],
+            [
+              477.7783203125,
+              512.0
+            ],
+            [
+              3578.77001953125,
+              3584.0
+            ],
+            [
+              1046.3729248046875,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.008578171022236347,
+              "scalar_abs_delta": 5.412846803665161e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 6.880135333631188e-05,
+              "scalar_abs_delta": 3.4514814615249634e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0016720821149647236,
+              "scalar_abs_delta": 9.678275091573596e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.1989670991897583,
+              "scalar_abs_delta": 9.987503290176392e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.00036485210875980556,
+              "scalar_abs_delta": 9.745359420776367e-06
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.00024326877610292286,
+              "scalar_abs_delta": 8.165836334228516e-06
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0005742551875300705,
+              "scalar_abs_delta": 9.655952453613281e-06
+            },
+            "action_head.kinematic_spatial": {
+              "parameter": "action_head.kinematic_spatial.node_in.weight",
+              "gradient_norm": 1.0291477337887045e-05,
+              "scalar_abs_delta": 8.672475814819336e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 128,
+            "samples": 128
+          },
+          "global_gradient_norm": 0.3640032708644867,
+          "compute_seconds": 1.2076681051403284
+        }
+      ],
+      "sampling_equivalent_epoch": 0.0037282458312094956,
+      "gradient_clipped": false,
+      "gradient_clipping_ratio": 0.0,
+      "flow_loss": {
+        "total": 1.0702141056890073,
+        "base": 1.0576893091201782,
+        "torso": 1.0636659264564514,
+        "left_arm": 1.0314457416534424,
+        "left_gripper": 0.9330653548240662,
+        "right_arm": 0.9952784946986607,
+        "right_gripper": 2.067056894302368
+      }
+    }
+  ],
+  "batch": {
+    "world_size": 2,
+    "microbatch": 8,
+    "accumulation": 4,
+    "effective": 64
+  },
+  "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/3964519a0e685fc77f2fd2fd978253644a37d9f606ec7f915de5ec1947b937a2",
+  "source_sha256": {
+    "benchmarks/b1k2026/training/worker.py": "9c8c3fc56045a8c3da111456c3a7c5b7b9e53b9b4a419d72a860a69e6be811b9",
+    "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+    "benchmarks/b1k2026/training/sampling.py": "22b2aab27822d353f08602d94d0e4f799f8a02c340ccc8f3ef1e01d9eb4f3837",
+    "benchmarks/b1k2026/training/global_sampling.py": "0a51febd93636f9eaf7319880ada1710f6dca55514a403f5e96c285721439ed1",
+    "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+    "benchmarks/b1k2026/training/continuation.py": "66b5fc232a347460aa477ef4b82bccd9271a091a7cb21e0271f1eb76df7ae40d",
+    "benchmarks/b1k2026/training/resume.py": "a589b884ef33d60f46afdbf56311e060412f418f6c94be5c6f73d7ddbb2d2708",
+    "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+    "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+    "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+    "benchmarks/b1k2026/capabilities.py": "89fbe2836de9d1dc17f1dd991f69e8d3c23f93de74e50ae2ebb1ab63dd7f79a5",
+    "benchmarks/b1k2026/contracts.py": "76bd3449e52288cac8d1ccec795ef132eaef7272f6828aa8f76cec857073afe6",
+    "benchmarks/b1k2026/training/config.py": "190cfd9cdc54c5e062d187db425ae49c68e22d11383824f8840f3e54974d6855",
+    "benchmarks/b1k2026/training/workbench.py": "737e1f3939dbf20fd70666c07f2e8f7f0e3a81e57084c7411940a25d9fdcf13e",
+    "benchmarks/b1k2026/training/remote_workbench.py": "073f0ebd1e8b88dbff281402c47e07da756321e0992ac4c0dff2e65ee2ca43ab",
+    "train/run_identity.py": "e6012501d7dbd3e1a01d4daaa9baa27c20395a536bf958e7a453de1467fa6150",
+    "benchmarks/b1k2026/identity.py": "02786cf06ab71c97dc9b0a62565c3ba9bfe78f0cb8d5e58f0ea0ea72ab778aca",
+    "benchmarks/b1k2026/artifact_paths.py": "46e480183689d29167bf03b039adcb2f6170bcc22f2b02f272d43c2fcf064df0",
+    "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452",
+    "benchmarks/b1k2026/training/acceptance.py": "5cc2aa84acdf96758912114e72819a27b91f0216696f93e545a580079fa148bd",
+    "benchmarks/b1k2026/training/stage_acceptance.py": "79ac8bf57c42e3f3accda6003523cf2bf6d9e6e51b9300cd84a540a8c1053bf2",
+    "benchmarks/b1k2026/training/stage_worker.py": "2b1d92c803aa37b3237f493a50ebf180b2f04d6d625f2d07165b6f128d8c33ff",
+    "benchmarks/b1k2026/training/stage_binding.py": "ca9cdec3d566d33c89b47b789b0f5a5bd8393edc82efc25b994cb67aab7cbc3c",
+    "benchmarks/b1k2026/training/stage_sampling.py": "ad7bec3cc95df04dd582811fed76b70371164cf97f1197969574db1c08832429",
+    "benchmarks/b1k2026/training/stage_resume.py": "78fec38da17cdb3fd8868549d8b2c2467e4e0cd8f30d9d647ac5fa42f41fdd3d",
+    "benchmarks/b1k2026/training/stage_submission.py": "5781aa52b3d6ad1d5beaf7215ba416493b6b7a39171880a891758e83b9d598f0",
+    "benchmarks/b1k2026/training/stage_validation.py": "7ada7063ddac3c9a490848aab9f67d1d50463fdb6d913b6c28f0c0272bccf351",
+    "benchmarks/b1k2026/training/validation.py": "cbafe59712981083ece792ee8563d146ad1a6de5104112f444aec63c3241e71b",
+    "benchmarks/b1k2026/training/validation_workbench.py": "856443909871a903cf4d12fdbec468e42c089ec9d1c9ef0e2411258272f2d76c",
+    "benchmarks/b1k2026/stages/registry.py": "e441810585ebc641bd61b07c7415838161ed1446598c8d1d98fa37e8bd79f898",
+    "benchmarks/b1k2026/stages/request.py": "7056c087a3e13fb1664e3217f90d5d7c173470f23f1fe08eb4fe951ebb456ca4",
+    "benchmarks/b1k2026/stages/planning.py": "a6224a819f8061d826d1fb09871beeacffbf32db95f979c2f325afc9ee2a6eaa",
+    "benchmarks/b1k2026/kinematic_spatial_residual.py": "6388dd3658fe847a01f762483c016039c855a0fe6bad359de03f0ed3b0182810",
+    "benchmarks/b1k2026/kinematic_camera_geometry.py": "347ece35dbf031443e4ccfba033656be988df53c551e1629c1e07b35f784358d",
+    "benchmarks/b1k2026/kinematic_geometry_inputs.py": "977e9ee71dd13457bf3d0d6c303ca5d1579039306d11e233005f610db8f8331c",
+    "benchmarks/b1k2026/kinematic_geometry_overlay.py": "6aeb60723025399043b8749695d0caf6eccba44b3163d2db940207f8baee0471",
+    "benchmarks/b1k2026/kinematic_spatial_overlay.py": "ef469fba4260e3029104f9f8c70e70be5719b482f11877d370ca168ea77e741a",
+    "benchmarks/b1k2026/kinematic_pixel_trace.py": "987f9eb846a0e4e5e3ecca79bbff3317eef666821530d186d2c7802bc5f017a0",
+    "benchmarks/b1k2026/offline_processor.py": "452009e5845e031d3fe2fe658e83fc615d14754f68a2438984908ccafa35307a",
+    "benchmarks/b1k2026/training/geometry_submission.py": "2b0b8eb470180587b8e72c0cc3231f53bd861c05528cd1308fda03100ef5f17a"
+  }
+}

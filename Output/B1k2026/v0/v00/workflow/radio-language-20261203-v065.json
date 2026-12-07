@@ -1,0 +1,29 @@
+{
+  "id": "radio-task-language-20261203-v065",
+  "benchmark": "b1k2026",
+  "device": "local",
+  "inference_device": "a100",
+  "inference": null,
+  "evaluation": {
+    "version": "V_0_0",
+    "benchmark": "b1k2026",
+    "protocol": "b1k2026_websocket",
+    "task": "turning_on_radio",
+    "instance": 0,
+    "instances": [0, 1],
+    "seed": 42,
+    "rollouts": 1,
+    "gpu_index": 1,
+    "environment_gpus": [1, 1],
+    "policy_host": "172.28.62.17",
+    "policy_port": 5582,
+    "policy_endpoints": [{"host":"172.28.62.17","port":5582},{"host":"172.28.62.17","port":5582}],
+    "use_existing_policy": true,
+    "video_steps_per_render": 3,
+    "record_video": true,
+    "notes": "V0.0 官方Radio150k：正确任务语言对照，双环境2回合，A100推理",
+    "attempt": 1,
+    "model_role": "official",
+    "language_mode": "task_description"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "version": "v111",
+  "category": "engineering",
+  "theme": "工作台结果诊断发布",
+  "scheme": "复用V110验收后仅重载8765并在线只读验收",
+  "authorization": "用户明确授权8765发布；不启动训练、推理或评估；不触碰外部GPU任务",
+  "nodes": [
+    {"id":"safety","after":[],"parallel":["frame-audit"],"acceptance":"服务管理进程、KillMode、活动作业、暂停2978a76a4f85持久恢复和无活跃worker核实"},
+    {"id":"publish","after":["safety"],"parallel":[],"acceptance":"精确备份当前源码及记录；现有systemd正常restart仅管理进程；健康及真实GET200"},
+    {"id":"live-browser","after":["publish"],"parallel":["handoff"],"acceptance":"Firefox真实API、逻辑组source/unit、曲线/缺失值、视频206、刷新无诊断请求、跨benchmark切换"},
+    {"id":"frame-audit","after":[],"parallel":["safety"],"acceptance":"46帧实际来源/绑定缺口列证据；仅严格绑定帧允许发布"},
+    {"id":"handoff","after":["safety"],"parallel":["live-browser"],"acceptance":"现有入口函数/字段/实际请求、最小diff和未验收项归档"},
+    {"id":"receipt","after":["live-browser","frame-audit","handoff"],"parallel":[],"acceptance":"HTTP/真实浏览器/暂停记录保留/外部资源未干扰分别回执；不Git写"}
+  ]
+}

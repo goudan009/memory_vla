@@ -45,8 +45,9 @@ class NativeInferenceManager:
             entries.append(dict(path=str(config['checkpoint']), label='官方 Radio 权重',
                         model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256']))
         checkpoint_indexes = list((self.root / 'training/b1k2026').glob('*/checkpoint_index.json'))
-        artifact_root = self.root / 'Output/B1k2026/v0/v00'
-        if artifact_root.is_dir():
+        for artifact_root in (self.root / 'Output/B1k2026/v0/v00', self.root / 'Output/B1k2026/v0/v01'):
+            if not artifact_root.is_dir():
+                continue
             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))
             checkpoint_indexes.extend(artifact_root.glob('train*/step*/checkpoint/b1k2026_training.json'))
             # Additive phases publish checkpoints below the parent run's
@@ -67,12 +68,12 @@ class NativeInferenceManager:
                 entries.append(dict(path=item['checkpoint'], model_role='self_trained',
                     checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],
                     language_mode=item['language_mode'],
-                    run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
+                    version=item.get('version', 'V_0_0'), run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
                     label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item['optimizer_step']}"))
         return dict(benchmark='b1k2026', host=self.bind_host, gpus=self._gpus(),
             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
             session_isolation='connection-v1', max_envs_per_service=4,
-            checkpoints=[dict(c, version='V_0_0', method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
+            checkpoints=[dict(c, version=c.get('version','V_0_0'), method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
 
     @staticmethod
     def _gpus():
@@ -85,7 +86,7 @@ class NativeInferenceManager:
         return gpus
 
     def prepare(self, request, *, check_port=True):
-        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode'}
+        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
         config = self.launch._v12_config()
@@ -103,14 +104,41 @@ class NativeInferenceManager:
             identity = inspect_inference_checkpoint(checkpoint)
             payload.update(checkpoint=str(checkpoint), checkpoint_sha256=identity['checkpoint_sha256'], engineering_only=True)
             payload['language_mode'] = identity['language_mode']
+            payload['version'] = identity['version']
         spec = self.launch._v12_prepare(payload, policy_only=True)
         gpus = self._gpus()
         if not any(g['index'] == spec['gpu_index'] for g in gpus):
             raise ValueError('所选推理 GPU 不存在')
         if check_port:
             self._check_port(spec['port'])
+        diagnostic = request.get('spatial_diagnostics', False)
+        if type(diagnostic) is not bool:
+            raise ValueError('spatial_diagnostics must be an explicit boolean')
+        if diagnostic:
+            if spec.get('version') != 'V_0_1':
+                raise ValueError('spatial diagnostic requires trained V0.1 runtime')
+            spec['spatial_diagnostics'] = str(self.launch.root / 'outputs' / ('spatial-diagnostics-port'+str(spec['port'])))
+        residual = request.get('residual_diagnostic')
+        if residual is not None:
+            from benchmarks.b1k2026.evaluation.spatial_ablation import MODES
+            if residual not in MODES or spec.get('version') != 'V_0_1' or diagnostic:
+                raise ValueError('explicit isolated V0.1 residual diagnostic mode required; do not combine observers')
+            spec['residual_diagnostic'] = residual
+            spec['residual_diagnostic_output'] = str(self.launch.root / 'outputs' / ('spatial-lambda-port'+str(spec['port'])))
+        if 'behavior_seed' in request:
+            from .server import validate_behavior_seed_spec, BEHAVIOR_SEED_SCHEDULE
+            spec['behavior_seed'] = request['behavior_seed']
+            validate_behavior_seed_spec(spec)
+            spec['behavior_seed_schedule'] = BEHAVIOR_SEED_SCHEDULE
+            spec['behavior_seed_output'] = str(self.root / 'Output/B1k2026/engineering/behavior-diagnostics'
+                                               / 'inference-noise' / spec['checkpoint_sha256'])
         argv = policy_command(spec)
+        adapter_source = str(Path(__file__).resolve().parents[3])
+        # Bind the execution source in the service identity. The checkpoint
+        # and upstream source/environment fields remain unchanged.
+        spec['adapter_source'] = adapter_source
         return dict(command=shlex.join(argv), argv=argv, serve_spec=spec, host=self.bind_host,
+                    adapter_source=adapter_source,
                     port=spec['port'], checkpoint=str(checkpoint), gpu_index=spec['gpu_index'],
                     log=str(self.record.parent / f"native-policy-{spec['port']}.log"))
 
@@ -167,6 +195,7 @@ class NativeInferenceManager:
                     stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
             spec = prepared['serve_spec']
             job = dict(prepared, pid=proc.pid, start_ticks=process_ticks(proc.pid), state='loading',
+                       evaluation_owned=evaluation is not None,
                        version=spec['version'], benchmark='b1k2026', method=spec['method'],
                        task_name=spec['task_name'], language=spec['language'],
                        checkpoint_sha256=spec['checkpoint_sha256'],
@@ -217,7 +246,8 @@ class NativeInferenceManager:
             spec['training_scope'] = checkpoint_scope(
                 checkpoint, spec.get('training_identity') or {})
         return dict(spec, serve_spec=spec, state='ready',
-                    pid=job['pid'], start_ticks=job['start_ticks'], binding='observed_process')
+                    pid=job['pid'], start_ticks=job['start_ticks'], binding='observed_process',
+                    adapter_source=job.get('adapter_source'))
 
     def stop(self, request):
         if set(request) != {'pid', 'start_ticks', 'port', 'checkpoint'}:

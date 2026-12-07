@@ -1,0 +1,12 @@
+{
+  "version":"v094","continues":"v093","category":"engineering",
+  "goal":"修复真实结果视频URL并按显式逻辑批次展示十态",
+  "mainline":["reproduce-video-url","fix-video-reference","explicit-batch-read-model","cpu-browser-http-acceptance"],
+  "nodes":[
+    {"id":"reproduce-video-url","after":[],"acceptance":"真实API广告URL404与规范完整目录206对照"},
+    {"id":"fix-video-reference","after":["reproduce-video-url"],"acceptance":"V0.0/V0.1广告URL均支持真实Range206"},
+    {"id":"explicit-batch-read-model","after":["fix-video-reference"],"acceptance":"显式manifest及同权重/阶段/语言/协议身份核验，单组十回合，原六job不变"},
+    {"id":"cpu-browser-http-acceptance","after":["explicit-batch-read-model"],"acceptance":"CPU/前端回归、真实API及视频GET；有浏览器才声明浏览器验收"}
+  ],
+  "limits":{"gpu_jobs":0,"modify_training_snapshot":false,"move_videos":false,"new_agents":0}
+}

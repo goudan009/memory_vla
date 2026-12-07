@@ -1,0 +1,60 @@
+{
+  "version": "v100",
+  "continues": "v099",
+  "category": "research",
+  "topic_id": "rg-v00-stage",
+  "scheme_id": "rg-v00-paired-v01",
+  "approval": "用户2026-12-06 13:38明确接续Train021最终20k十态评估",
+  "run_id": "b1k2026__v0__v00__train021",
+  "goal": "原生V0.0与V0.1同20k同十态严格配对闭环",
+  "mainline": [
+    "reconcile",
+    "native-service",
+    "paired-tenstate-20k",
+    "summary-release"
+  ],
+  "nodes": [
+    {
+      "id": "reconcile",
+      "after": [],
+      "acceptance": "无重复；20k完整实体和SHA、原生无geometry、GPU2/双4090资源确认"
+    },
+    {
+      "id": "native-service",
+      "after": [
+        "reconcile"
+      ],
+      "acceptance": "正式preview/start，GPU2:5585健康及真实23维首请求"
+    },
+    {
+      "id": "paired-tenstate-20k",
+      "after": [
+        "native-service"
+      ],
+      "acceptance": "原十态state_ref/seed/budget/原语言/TE on RTC off/官方FOV；10有效终局，显式逻辑批次"
+    },
+    {
+      "id": "summary-release",
+      "after": [
+        "paired-tenstate-20k"
+      ],
+      "acceptance": "原10视频Range206及解码、API统一分组、与V0.1同20k客观比较、正式关闭无消费者服务"
+    }
+  ],
+  "parallel": [
+    [
+      "gpu0-evaluation",
+      "gpu1-evaluation"
+    ]
+  ],
+  "limits": {
+    "new_agents": 0,
+    "new_training": 0,
+    "code_changes": false,
+    "protected_training_gpus": [
+      0,
+      1
+    ]
+  },
+  "git": "read-only; not committed"
+}

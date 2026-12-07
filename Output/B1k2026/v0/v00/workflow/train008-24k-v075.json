@@ -1,0 +1,19 @@
+{
+  "device": "a100",
+  "benchmark": "b1k2026",
+  "run": "b1k2026__v0__v00__train008",
+  "arm": "baseline",
+  "mode": "additional",
+  "preview": true,
+  "expected_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step012000/checkpoint",
+  "additional_steps": 12000,
+  "learning_rate": 0.00001,
+  "scheduler": "constant",
+  "warmup_ratio": 0,
+  "gpus": [3],
+  "microbatch": 8,
+  "gradient_accumulation_steps": 8,
+  "effective_batch": 64,
+  "checkpoint_steps": [18000,24000],
+  "notes": "V0.0/v075 抓袋专项：原12k完整Adam/RNG/采样游标同配方追加至24k；GPU3单卡Batch64，保留18k/24k。"
+}

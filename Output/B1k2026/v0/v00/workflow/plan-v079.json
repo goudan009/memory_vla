@@ -1,0 +1,15 @@
+{
+ "schema":"memory-vla-agent-plan-v1","version":"v079","parent_plan":"v078",
+ "created_at":"2026-12-04T11:12:00+08:00","author":"Codex /root single executor",
+ "goal":"按用户明确方案原24k配方严格恢复008，标准未来步暂停功能限定实际累计20k完整保存；直接文本交云端真实geometry契约。",
+ "approval":{"status":"approved","source":"用户本轮明确resume不传steps，再stop step20000；不等待云端改代码","constraints":"GPU3仅008，GPU2保留5583；不改recipe/worker/网络，不新Agent，不碰其他GPU/他人任务"},
+ "mainline":["resume008","stop20k","verify-progress"],
+ "nodes":[
+  {"id":"resume008","category":"engineering","after":[],"acceptance":"真实冻结plan.stop_control=optimizer-step-v1且未来stop可用；标准resume preview再实际提交，同run14k完整状态及原24k预算不变"},
+  {"id":"stop20k","category":"engineering","after":["resume008"],"acceptance":"starting/running worker后立即标准stop step20000；API及真实pause.request均stop_after_step20000，备注说明实际20k目标"},
+  {"id":"verify-progress","category":"scientific_execution","after":["stop20k"],"acceptance":"核对真实PID/GPU3/step增长/lr_used1e-5/Batch64/cursor及ETA，不等训练完成"},
+  {"id":"geometry-handoff","category":"engineering","after":[],"parallel_branches":["resume008"],"acceptance":"复用v078证据完整关键内容直接文本交接；不重跑6/6测试，不重试8000validation拒绝，新结构未接通不训练"}
+ ],
+ "research_scope":{"topic_id":"rg-v00-stage","scheme_id":"rg-v00-stage-bag","run_id":"b1k2026__v0__v00__train008"},
+ "change_reason":"用户明确授权复用现有future-step stop，消除v078对必须缩减内部预算的错误执行限制；旧配方24k但实际20k停止。"
+}

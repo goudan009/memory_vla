@@ -1,0 +1,59 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v074",
+  "parent_plan": "v073",
+  "created_at": "2026-12-04T04:03:00+08:00",
+  "author": "Codex /root single executor",
+  "goal": "沿用Train008 step012000同一权重与协议，取得至少10个不同有效held-out抓袋物理初态结果，并在需要时区分未见状态泛化与训练态可学性。",
+  "approval": {
+    "status": "approved",
+    "source": "用户明确继续实际执行并指定双4090采集/认证/评估、A100 GPU2推理",
+    "constraints": "4090仅仿真；008推理复用A100 GPU2:5583；009 GPU3训练原样保持；不占用A100 GPU0/1、Ada或其他用户作业；不重复已评状态、不降低认证门禁、不重训或扩建平台。"
+  },
+  "mainline": ["verify-current", "certify-8191-and-8192", "evaluate-new-states", "conditional-train-seen-control", "objective-video-report"],
+  "nodes": [
+    {
+      "id": "verify-current",
+      "category": "engineering",
+      "topic_id": "rg-eng-eval",
+      "scheme_id": "rg-eng-stage",
+      "after": [],
+      "acceptance": "通过8765只读核实8183/8187/8190已有模型回合、8191/8192精确采集回执、008权重服务、009训练与两张4090资源；不得重复已评物理状态。"
+    },
+    {
+      "id": "certify-8191-and-8192",
+      "category": "engineering",
+      "topic_id": "rg-eng-eval",
+      "scheme_id": "rg-eng-stage",
+      "after": ["verify-current"],
+      "parallel_branches": ["evaluate-new-states"],
+      "acceptance": "复用8191 capture job 20261204-033726-724a51e1 的精确抓袋边界1761及8192 capture job 20261204-034625-055d0358 的边界1515，在两张4090分别调用官方阶段认证、沿用既有物理判据和设置；仅认证通过后发布各自source bundle，失败保留证据并继续其他不同validation来源。"
+    },
+    {
+      "id": "evaluate-new-states",
+      "category": "research",
+      "topic_id": "rg-v00-stage",
+      "scheme_id": "rg-v00-stage-bag",
+      "run_id": "b1k2026__v0__v00__train008",
+      "after": ["certify-8191-and-8192"],
+      "acceptance": "只对未评且认证通过的不同物理来源各评1次；优先8191/8192双环境配对，若仅一个新来源通过则只跑该新态达到10个不同状态，不重跑8183补环境。锁定step012000 SHA9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c、原语言、TE on/RTC off、A100 GPU2:5583，两个4090仅仿真。"
+    },
+    {
+      "id": "conditional-train-seen-control",
+      "category": "research",
+      "topic_id": "rg-v00-stage",
+      "scheme_id": "rg-v00-stage-bag",
+      "run_id": "b1k2026__v0__v00__train008",
+      "after": ["evaluate-new-states"],
+      "condition": "至少10个不同有效held-out状态结果完成且仍普遍失败/无改善；现有合法路径可直接恢复真实008训练split起点，并且原动作正对照通过。",
+      "acceptance": "仅将2–3个真实训练split起点各评一次，明确标记train-seen而非泛化；复用同一12k checkpoint与评估协议。不放开validation门禁，不改代码或新建恢复框架；无现成合法入口则记录缺口并停止此支线。"
+    },
+    {
+      "id": "objective-video-report",
+      "category": "engineering",
+      "after": ["evaluate-new-states"],
+      "acceptance": "逐回合报告来源ID、认证/原动作正对照、有效性、控制步数、初始相对位姿、右EEF最近点和实际闭爪落点相对袋原点的signed xyz/cm与欧氏距离；未闭爪明确写不适用，最近点与终点分列，附真实视频入口并等待用户复核，不自行推断行为原因。"
+    }
+  ],
+  "change_reason": "v073期间8191/8192精确边界采集已完成；按用户新指令继续双卡认证和新增不同物理起点评估，并将训练态可学性比较限定为10个held-out结果后的条件分支。8183已有eval005，不能作为新起点重复计数。"
+}

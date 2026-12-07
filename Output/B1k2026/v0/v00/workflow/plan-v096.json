@@ -1,0 +1,27 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v096",
+  "parent_plan": "v089",
+  "created_at": "2026-12-06",
+  "author": "d2471469-9fd5-4b0c-a533-52af65e92d33",
+  "reason": "用户今晚明确授权第二盘安全迁移及严格配对V0.0基线，独立于v095评估执行",
+  "category": "engineering-then-research",
+  "goal": "安全迁移旧权重至实测第二盘并启动严格匹配V0.1的V0.0抓袋20k基线",
+  "approval": {"status": "approved", "source": "用户本轮明确授权空间迁移、最小入口修复、实际双卡配对训练；已有工程会话独立负责，不启动新Agent"},
+  "topic_id": "rg-v00-stage",
+  "scheme_id": "rg-v00-paired-v01",
+  "mainline": ["inventory", "paired-entry", "paired-preflight", "paired-training", "receipt"],
+  "nodes": [
+    {"id": "inventory", "title": "核实盘与真实作业归属", "category": "engineering", "after": [], "acceptance": "lsblk/findmnt/df确认A100 /nvme2独立设备、容量、账号可写；核对实际active Agents/jobs/GPU归属及合法下一个训练号"},
+    {"id": "archive", "title": "完整迁移旧权重并验证恢复", "category": "engineering", "after": ["inventory"], "acceptance": "本人已结束旧checkpoint清单，无活跃消费者；rsync暂存逐文件SHA256/大小校验、原子发布、归档定位/读/恢复验收后清理源副本；释放至少110GiB，目标120GiB"},
+    {"id": "paired-entry", "title": "接通严格配对基线入口", "category": "engineering", "after": ["inventory"], "acceptance": "仅显式配对V0.0配方获准constant1e-5/warmup0/20k/save4,6,12,20k；同冻结V0.1数据阶段/采样/批次，唯一移除geometry；旧规则回归保持"},
+    {"id": "paired-preflight", "title": "真实配对训练保存恢复预检", "category": "engineering", "after": ["archive", "paired-entry"], "acceptance": "同一正式预留身份下真实最小2→4步双rank严格保存恢复和阶段凭证，通过工作台preview/start/supervisor，无伪造验收"},
+    {"id": "paired-training", "title": "正式运行严格配对V0.0基线", "category": "research", "after": ["paired-preflight"], "acceptance": "正式合法Train编号，generic N1.7/180+20/seed42/同008抓袋/2x8x4=64/constant1e-5/warmup0/20k/4,6,12,20k保存；真实PID和首步/吞吐/ETA，接现有supervisor"},
+    {"id": "receipt", "title": "记录迁移和真实训练进展", "category": "engineering", "after": ["paired-training"], "acceptance": "实际迁移文件字节/哈希回执、diff/测试、训练ID/PID/首步；v095仅只读查询，不重复评估或干扰服务"}
+  ],
+  "parallel_branches": [{"nodes": ["archive", "paired-entry"], "note": "单Agent交错执行独立I/O与工程修复，不创建新会话"}],
+  "resources": {"archive_mount": "/nvme2", "archive_device": "/dev/nvme2n1p1", "preferred_gpus": [0, 1], "fallback_gpus": [2, 3], "protected_gpu": 2, "protected_inference_port": 5585},
+  "reference": {"run_id": "b1k2026__v0__v01__train001", "job_sha256": "d92984efeb1abb58992ac7e2dfa01e4490eb0393ceb4bad42a4c9ee0ba416783", "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786", "stage_binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c"},
+  "constraints": ["no new agents/sessions", "preserve v090/v092/v094 dirty extensions", "do not alter active immutable snapshots", "preserve unique weights/data/videos and Train008 hot weights", "no eval submission/service restart", "no scientific recipe changes"],
+  "git": "共享.git只读，不能提交；保留现有工作区，不改权限或创建分支"
+}

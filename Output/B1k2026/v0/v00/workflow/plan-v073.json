@@ -1,0 +1,58 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v073",
+  "parent_plan": "v072",
+  "created_at": "2026-12-04T03:43:00+08:00",
+  "author": "Codex /root single executor",
+  "goal": "在008 step012000同权重、同设置下继续扩大抓袋held-out物理初态；达到至少10个不同有效起点，并继续利用两张4090推进来源采集、认证和评估。",
+  "approval": {
+    "status": "approved",
+    "source": "用户本轮明确继续实际执行授权",
+    "constraints": "4090仅做采集/认证/仿真评估；00812k推理复用A100 GPU2:5583；009原GPU3训练保持不变；不触碰其他GPU/用户作业；不重复来源凑数、不放宽validation认证、不新训或扩建系统。"
+  },
+  "mainline": ["audit-active", "capture-8192", "certify-new", "evaluate-new", "objective-report"],
+  "nodes": [
+    {
+      "id": "audit-active",
+      "category": "engineering",
+      "topic_id": "rg-eng-eval",
+      "scheme_id": "rg-eng-stage",
+      "after": [],
+      "acceptance": "只读确认8191正在运行且无重复提交；确认8190/8187/8185终态、008模型推理5583和009训练GPU3身份；保留所有活动作业。"
+    },
+    {
+      "id": "capture-8192",
+      "category": "engineering",
+      "topic_id": "rg-eng-eval",
+      "scheme_id": "rg-eng-stage",
+      "after": ["audit-active"],
+      "parallel_branches": ["certify-new"],
+      "acceptance": "若无既有8192采集/认证且GPU0实测资源满足正式preview，在GPU0使用原native official_state_capture入口采集episode8192；保留本地审计validation split、原HDF SHA、抓袋边界和状态恢复证据。采集不是模型回合。"
+    },
+    {
+      "id": "certify-new",
+      "category": "engineering",
+      "topic_id": "rg-eng-eval",
+      "scheme_id": "rg-eng-stage",
+      "after": ["capture-8192"],
+      "parallel_branches": ["evaluate-new"],
+      "acceptance": "8191/8192采集成功后分别走现有official_stage_certification与原物理成功门槛；失败保留证据并继续用下一个不同validation来源补位，不将采集成功冒称认证。"
+    },
+    {
+      "id": "evaluate-new",
+      "category": "research",
+      "topic_id": "rg-v00-stage",
+      "scheme_id": "rg-v00-stage-bag",
+      "run_id": "b1k2026__v0__v00__train008",
+      "after": ["certify-new"],
+      "acceptance": "对新鲜认证且从未评估的不同来源各跑一次；仍绑定step012000 SHA9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c、原任务语言、TE on/RTC off、A100 GPU2:5583；优先同卡双环境，提交前4090空余至少32GiB。至少累计10个不同有效held-out物理初态，不重复已评来源。"
+    },
+    {
+      "id": "objective-report",
+      "category": "engineering",
+      "after": ["evaluate-new"],
+      "acceptance": "逐来源报告实际有效/成功/无效、有效控制步数、原动作正对照、初始相对位姿、显著闭爪落点EEF−袋原点signed xyz及欧氏距离或明确未闭爪/距离不适用、最近点与终点分列、视频路径待人工复核；不以最近点冒充落爪。"
+    }
+  ],
+  "change_reason": "v072后8190/8187及8185的模型评估已实际完成，8191采集已运行，8189原动作认证失败；按用户要求继续双4090并行，并以全新8192来源补足后续不同初态目标，不重复既有评估。"
+}

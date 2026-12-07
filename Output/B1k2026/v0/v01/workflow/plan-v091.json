@@ -1,0 +1,17 @@
+{
+  "version": "v091",
+  "goal": "有界CPU只读审计实际训推相机几何，不影响v090正式训练",
+  "reason": "用户要求区分正常FOV差异、历史K不确定性与真实实现错误",
+  "classification": {"category": "engineering", "topic": "训推几何一致性", "scheme": "冻结证据与少量真实图像审计"},
+  "mainline": ["frozen-camera-contract", "bounded-reprojection", "ray-sensitivity", "audit-report"],
+  "nodes": [
+    {"id": "frozen-camera-contract", "after": [], "acceptance": "读取实际manifest/export/冻结overlay；逐相机K/FOV/像素变换/token/FK误差"},
+    {"id": "bounded-reprojection", "after": ["frozen-camera-contract"], "acceptance": "3-5真实历史样本可行性检查；仅可靠可见3D对应才报告像素误差，否则明确不可量化"},
+    {"id": "ray-sensitivity", "after": ["frozen-camera-contract"], "acceptance": "实际token中心和真实FK下焦距±5/10%射线与几何bias输入变化"},
+    {"id": "audit-report", "after": ["bounded-reprojection", "ray-sensitivity"], "acceptance": "归档真实数值/少量图/证据限制及干预阈值；训练按方案B继续"}
+  ],
+  "parallel": [["bounded-reprojection", "ray-sensitivity"]],
+  "limits": {"gpu_jobs": 0, "training_changes": false, "production_source_changes": false, "new_agents": 0, "historical_K_must_remain_unverified_without_proof": true},
+  "preserve_run": "b1k2026__v0__v01__train001",
+  "evidence_reuse": ["v083 calibration/FK", "v088 real inputs/model", "v090 frozen formal request"]
+}

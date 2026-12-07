@@ -1,0 +1,21 @@
+{
+  "version": "v098",
+  "continues": "v096",
+  "category": "research",
+  "topic_id": "rg-v00-stage",
+  "scheme_id": "rg-v00-paired-v01",
+  "approval": "用户2026-12-06 05:12明确批准Train021 4k同十态及就绪后6k同十态",
+  "run_id": "b1k2026__v0__v00__train021",
+  "goal": "原生无几何严格匹配基线早期闭环，4k不同步数参考，6k与V0.1同训练步数配对",
+  "mainline": ["reconcile", "native-service", "paired-tenstate-4k", "summary-release", "paired-sixk-if-ready"],
+  "nodes": [
+    {"id": "reconcile", "after": [], "acceptance": "无重复评估；完整4k/SHA/无geometry；GPU2及双4090空闲，训练GPU0/1保持"},
+    {"id": "native-service", "after": ["reconcile"], "acceptance": "正式preview/start原生V0.0，无adapter/geometry，真实23维首请求"},
+    {"id": "paired-tenstate-4k", "after": ["native-service"], "acceptance": "原十态state_ref/seed/budget/语言/TE on RTC off/官方FOV，分波10有效终局"},
+    {"id": "summary-release", "after": ["paired-tenstate-4k"], "acceptance": "显式逻辑组10视频HTTP206/解码，比较已存V0.1并标不同步数；正式释放自有推理"},
+    {"id": "paired-sixk-if-ready", "after": ["summary-release"], "acceptance": "6k完整发布且无重复时同十态正式执行，独立逻辑组/精确SHA；训练不变"}
+  ],
+  "parallel": [["gpu0-evaluation", "gpu1-evaluation"]],
+  "limits": {"new_agents": 0, "new_training": 0, "code_changes": false, "protected_training_gpus": [0, 1]},
+  "git": "read-only; not committed"
+}

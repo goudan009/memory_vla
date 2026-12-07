@@ -1,0 +1,27 @@
+{
+  "services": {
+    "http": 200
+  },
+  "evaluation": {
+    "http": 200,
+    "active": [],
+    "ids_preserved": true
+  },
+  "benchmarks": {
+    "http": 200,
+    "active": [],
+    "ids_preserved": true
+  },
+  "training-a100": {
+    "http": 200,
+    "active": [],
+    "ids_preserved": true
+  },
+  "inference-a100": {
+    "http": 200,
+    "active": [],
+    "ids_preserved": true
+  },
+  "backup_unchanged": true,
+  "service": "MainPID=2155542\nExecMainStartTimestamp=Mon 2026-12-07 18:33:39 CST\nKillMode=process\nActiveState=active\nSubState=running\n"
+}

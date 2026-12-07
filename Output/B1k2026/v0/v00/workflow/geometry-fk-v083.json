@@ -1,0 +1,29 @@
+{
+  "kind": "partial_real_train_recorded_pose_fk",
+  "passed": true,
+  "full_inputs_acceptance": false,
+  "source_revision": "34a48873239d9b70436c36c40eb0a4a98199e022",
+  "manifest_sha256": "dc21007ec67a3905d284aa46cbccd92a46139da0072baf70138416b3a92b0507",
+  "actual_parquet": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/data/chunk-040/file-000.parquet",
+  "actual_parquet_sha256": "a4ff1ffd4b4279a66825a1cf1ab47064aea4d9c2795c1e5161a45b3c89315d80",
+  "matches_original_train008_manifest_file_digest": true,
+  "rows": [
+    {"episode_index": 8000, "frame_index": 1943},
+    {"episode_index": 8001, "frame_index": 2463},
+    {"episode_index": 8002, "frame_index": 1985}
+  ],
+  "state_shape": [61],
+  "pose_shape_per_camera": [7],
+  "verified_direction": "base_from_camera",
+  "verified_quaternion_order": "xyzw",
+  "verified_camera_from_optical": [[1,0,0,0],[0,-1,0,0],[0,0,-1,0],[0,0,0,1]],
+  "passing_convention_candidates_per_camera": 1,
+  "cameras": {
+    "head": {"max_translation_m": 0.0000013562769297337271, "max_rotation_deg": 0.008351447108428417},
+    "left_wrist": {"max_translation_m": 0.0000012260302725069946, "max_rotation_deg": 0.0030528467257395406},
+    "right_wrist": {"max_translation_m": 0.0000011577740950845763, "max_rotation_deg": 0.012771784663107837}
+  },
+  "historical_dataset_calibration_verified": false,
+  "full_inputs_grid_token_ray_counts": null,
+  "model_acceptance": "not_executed"
+}

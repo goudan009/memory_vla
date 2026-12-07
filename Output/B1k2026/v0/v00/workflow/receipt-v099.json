@@ -1,0 +1,92 @@
+{
+  "plan": "v099",
+  "category": "research",
+  "topic_id": "rg-v00-stage",
+  "scheme_id": "rg-v00-paired-v01",
+  "checked_at": "2026-12-06T10:18:00+08:00",
+  "run_id": "b1k2026__v0__v00__train021",
+  "checkpoint_step": 12000,
+  "checkpoint_sha256": "02dec2b7a4641406ed5ad67f7a5db42f14527ec8c339f7a3b123318b310e25b4",
+  "state": "complete",
+  "valid": 10,
+  "success": 0,
+  "failed": 10,
+  "invalid": 0,
+  "jobs": [
+    "e5310f5ae0d7",
+    "0e58931c9f62",
+    "a9399de20689",
+    "f20545c6ae9b",
+    "c57928a401d2",
+    "b08db58f5e2a"
+  ],
+  "source_count": 10,
+  "video_count": 10,
+  "video_http_range": {
+    "status": 206,
+    "bytes": 1024,
+    "passed": 10
+  },
+  "video_full_decode": {
+    "exit": 0,
+    "passed": 10
+  },
+  "logical_group": {
+    "id": "v00-train021-12k-tenstate-v099",
+    "status": "complete",
+    "episodes": 10,
+    "videos": 10
+  },
+  "comparison": {
+    "v01_train001_12k": {
+      "valid": 10,
+      "success": 0,
+      "invalid": 0
+    },
+    "paired_units_and_stage_source_equal": true,
+    "interpretation": "成功计数同为0/10；行为差异待人工视频核查"
+  },
+  "inference": {
+    "device": "a100",
+    "gpu": 2,
+    "port": 5585,
+    "pid": 2788024,
+    "start_ticks": 1485996775,
+    "state": "stopped",
+    "stop_request": "formal API submitted once; client timeout60s; subsequent read-only reconciliation confirmed complete",
+    "pid_exited": true,
+    "port_connect_ex": 111,
+    "gpu_used_mib": 32,
+    "gpu_free_mib": 81120
+  },
+  "training": {
+    "id": "b1k2026__v0__v00__train021",
+    "state": "running",
+    "step": 16069,
+    "total": 20000,
+    "worker_pid": 2110054,
+    "other_rank_pid": 2110055,
+    "worker_alive": true,
+    "gpus": [
+      0,
+      1
+    ],
+    "untouched": true
+  },
+  "storage": {
+    "a100_nvme3_free_bytes": 61732384768,
+    "video_volume_start_free_bytes": 1638969851904
+  },
+  "next_20k": {
+    "state": "pending_checkpoint_not_submitted",
+    "existing_jobs": [],
+    "approval": "existing same-tenstate authorization; dedup Dot/other clients before submission",
+    "protocol": "same ten sources/seed/budget/language/TE on RTC off/official FOV",
+    "queue": "No existing legal multi-source dependency queue; pending record is not scheduler registration",
+    "estimated_training_remaining": "约2小时，以实际后续吞吐和最终保存为准"
+  },
+  "code_changes": false,
+  "new_agents": 0,
+  "new_training": 0,
+  "git": "read-only; not committed"
+}

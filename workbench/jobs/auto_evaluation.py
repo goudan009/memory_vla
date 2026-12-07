@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import re
 import threading
 import time
 from pathlib import Path
@@ -11,7 +12,7 @@ ACTIVE = {"queued", "starting", "loading", "initializing"}
 
 
 def validate_config(config, training=None):
-    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu"}:
+    if not isinstance(config, dict) or set(config) - {"steps", "episodes", "scope", "stage_selection", "seed", "inference_gpu", "inference_gpus", "require_dual_environment"}:
         raise ValueError("自动评估配置不正确")
     steps = config.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > 64 or any(type(s) is not int or s <= 0 for s in steps) or len(set(steps)) != len(steps):
@@ -24,6 +25,13 @@ def validate_config(config, training=None):
         raise ValueError("自动评估回合、种子或范围不正确")
     if gpu is not None and (type(gpu) is not int or gpu < 0):
         raise ValueError("推理 GPU 不正确")
+    gpus = config.get('inference_gpus')
+    if gpus is not None and (gpu is not None or not isinstance(gpus, list) or not gpus
+                            or any(type(g) is not int or g < 0 for g in gpus) or len(set(gpus)) != len(gpus)):
+        raise ValueError('推理 GPU 优先顺序不正确')
+    dual = config.get('require_dual_environment', False)
+    if type(dual) is not bool or (dual and episodes % 2):
+        raise ValueError('双环境需要偶数回合预算')
     selection = config.get("stage_selection")
     if (scope == "stage") != isinstance(selection, dict):
         raise ValueError("分阶段评估需要明确阶段选择")
@@ -44,6 +52,10 @@ def validate_config(config, training=None):
         result["stage_selection"] = copy.deepcopy(selection)
     if gpu is not None:
         result["inference_gpu"] = gpu
+    if gpus is not None:
+        result['inference_gpus'] = list(gpus)
+    if dual:
+        result['require_dual_environment'] = True
     return result
 
 
@@ -104,6 +116,113 @@ class AutoEvaluation:
         with self.lock:
             return dict(available=True, last_error=self.last_error, plans=copy.deepcopy(list(self.plans.values())))
 
+    def recover(self, request):
+        """Explicit reviewed transition, never an overwrite or submission replay.
+
+        Recovery and ticks share the submission lock, including their reads, so
+        a stale tick cannot race the reviewed transition or create two receipts.
+        """
+        allowed = {'plan_id', 'request_id', 'reason', 'retry_steps', 'add_steps',
+                   'hold_steps', 'allocation', 'training_identity', 'preview',
+                   'confirm', 'expected_revision'}
+        if not isinstance(request, dict) or set(request) - allowed:
+            raise ValueError('恢复参数不正确')
+        if not re.fullmatch(r'[A-Za-z0-9_-]{12,80}', str(request.get('request_id', ''))):
+            raise ValueError('请提供唯一恢复请求标识')
+        reason = request.get('reason')
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 2000:
+            raise ValueError('请填写人工审核原因')
+        for field in ('preview', 'confirm'):
+            if type(request.get(field, False)) is not bool:
+                raise ValueError('预览和确认必须是开关')
+        if request.get('preview') and request.get('confirm'):
+            raise ValueError('请先预览再确认')
+        payload = {k: v for k, v in request.items() if k not in ('preview', 'confirm', 'expected_revision')}
+        digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+        with self.resource_lock, self.lock:
+            old = self.plans.get(request.get('plan_id'))
+            if old is None:
+                raise ValueError('自动评估计划不存在')
+            for event in old.get('recovery_history', []):
+                if event['request_id'] == request['request_id']:
+                    if event['request_sha256'] != digest:
+                        raise ValueError('恢复请求标识已用于其他内容')
+                    return copy.deepcopy(old)
+            retry, added, held = (request.get(k, []) for k in ('retry_steps', 'add_steps', 'hold_steps'))
+            for values in (retry, added, held):
+                if not isinstance(values, list) or any(type(s) is not int or s <= 0 for s in values) or len(set(values)) != len(values):
+                    raise ValueError('恢复步数不正确')
+            if (not retry and not added) or set(retry) & set(added) or not set(held) <= set(retry + added):
+                raise ValueError('请明确恢复、新增及人工决策步骤')
+            for step in retry:
+                item = old['items'].get(str(step), {})
+                if item.get('state') != 'review' or item.get('pipeline_id') or item.get('evaluation_id'):
+                    raise ValueError('只能恢复无提交收据的 review；活动、完成或未知提交须先核对')
+            if any(str(s) in old['items'] for s in added):
+                raise ValueError('新增步骤已存在，不得覆盖')
+            jobs = [j for j in self.adapter.training_jobs() if old['run'] in (j.get('id'), j.get('run'))]
+            if (len(jobs) != 1 or jobs[0].get('category') not in ('formal_training', 'additive_training')
+                    or jobs[0].get('state') != 'running' or not jobs[0].get('worker_alive')):
+                raise ValueError('审核恢复必须核对同一正式训练真实运行中')
+            job = jobs[0]
+            identity = self.adapter.recovery_identity(job)
+            if request.get('training_identity') != identity:
+                raise ValueError('训练来源或数据身份与审核不一致，请核对 parent/manifest/recipe SHA')
+            config = copy.deepcopy(old['config'])
+            allocation = request.get('allocation', {})
+            if not isinstance(allocation, dict) or set(allocation) - {'inference_gpus', 'require_dual_environment'}:
+                raise ValueError('仅可显式调整推理优先卡及双环境资源要求')
+            if allocation and any(i.get('pipeline_id') or i.get('evaluation_id') for i in old['items'].values()):
+                raise ValueError('已有提交的计划不得改变资源配置')
+            if 'inference_gpus' in allocation:
+                config.pop('inference_gpu', None)
+            config.update(allocation)
+            config['steps'] = sorted(set(config['steps'] + added))
+            config = validate_config(config)
+            if max(config['steps']) > job.get('max_steps', 0):
+                raise ValueError('计划步数超过训练预算')
+            interval = job.get('checkpoint_interval')
+            if interval and any(s % interval and s != job['max_steps'] for s in config['steps']):
+                raise ValueError('评估步数必须是正式训练保存点')
+            plan = copy.deepcopy(old)
+            plan['config'] = config
+            evaluations = self.adapter.evaluations()
+            pipelines = self.pipeline.snapshot('b1k2026')
+            for step in retry + added:
+                associated = self.adapter.associated_evaluations(plan, step, job, evaluations)
+                existing = self.adapter.find_existing(plan, step, evaluations)
+                if any(e.get('state') != 'complete' or e.get('id') != existing for e in associated):
+                    raise ValueError('已有评估或活动提交，须核对原作业，不重复派发')
+                if any(self._pipeline_for_step(p, job, step) for p in pipelines):
+                    raise ValueError('已有该权重的启动收据，不自动重发')
+                item = dict(step=step, state='waiting_checkpoint', message='人工审核恢复；等待完整发布权重和资源', updated_at=time.time())
+                if step in held:
+                    item.update(state='review', manual_gate=True, message='等待较早评估结果及人工决策；不会自动启动')
+                if existing:
+                    item.update(state='existing', evaluation_id=existing, message='回挂已有等价完成评估，不重新启动')
+                plan['items'][str(step)] = item
+            revision = hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest()
+            if request.get('preview') is True:
+                return dict(plan_id=old['id'], expected_revision=revision, training_identity=identity,
+                            worker_pid=job.get('pid'), config=config, items=plan['items'])
+            if request.get('confirm') is not True or request.get('expected_revision') != revision:
+                raise ValueError('计划已变化或尚未确认，请重新预览恢复')
+            plan['training_identity'] = identity
+            plan.setdefault('recovery_history', []).append(dict(
+                request_id=request['request_id'], request_sha256=digest, reason=reason,
+                reviewed_at=time.time(), worker_pid=job.get('pid'), training_identity=identity,
+                previous_config=old['config'], previous_items={str(s): old['items'][str(s)] for s in retry},
+                retry_steps=retry, add_steps=added, hold_steps=held, allocation=allocation))
+            self._save(plan)
+            self.plans[old['id']] = plan
+            return copy.deepcopy(plan)
+
+    @staticmethod
+    def _pipeline_for_step(pipeline, job, step):
+        checkpoint = (pipeline.get('request', {}).get('evaluation') or {}).get('checkpoint')
+        return bool(checkpoint and job.get('output') and
+                    checkpoint == str(Path(job['output']) / f'step{step:06d}' / 'checkpoint'))
+
     def _update(self, key, step, **changes):
         with self.lock:
             plan = self.plans[key]
@@ -155,10 +274,14 @@ class AutoEvaluation:
             self.stop_event.wait(self.interval)
 
     def tick(self):
+        with self.resource_lock:
+            self._tick()
+
+    def _tick(self):
         plans = self.snapshot()["plans"]
         if not any(
             i["state"] not in TERMINAL
-            or (i["state"] == "review" and not i.get("pipeline_id"))
+            or i["state"] == "review"
             for p in plans for i in p["items"].values()
         ):
             return
@@ -199,7 +322,16 @@ class AutoEvaluation:
                                          checkpoint_sha256=ckpt.get("checkpoint_sha256"),
                                          message="已回挂同范围、协议及回合数的完成评估")
                             continue
-                if item["state"] in TERMINAL or not item.get("pipeline_id"):
+                if item['state'] == 'review' and item.get('pipeline_id'):
+                    receipt = pipelines.get(item['pipeline_id']) or {}
+                    resumed = next((e for e in evaluations if e.get('id') == receipt.get('evaluation_id')
+                                    and e.get('state') == 'running'), None)
+                    if receipt.get('state') == 'submitted' and resumed:
+                        self._update(plan['id'], step, state='evaluating', evaluation_id=resumed['id'],
+                                     message='已回挂人工续跑的原评估；不重复提交')
+                if (item["state"] in TERMINAL and item['state'] != 'review') or not item.get("pipeline_id"):
+                    continue
+                if item['state'] == 'review':
                     continue
                 p = pipelines.get(item["pipeline_id"])
                 if p is None:
@@ -277,6 +409,8 @@ class AutoEvaluation:
                     break
                 try:
                     with self.resource_lock:
+                        if plan.get('training_identity') and self.adapter.recovery_identity(job) != plan['training_identity']:
+                            raise ValueError('审核后的训练来源或数据身份已变化，请重新核对')
                         request = self.adapter.request(plan, job, ckpt, catalog, self.adapter.evaluations())
                         if request is None:
                             self._update(plan["id"], step, state="waiting_resources", message="等待可用 GPU")

@@ -1,0 +1,18 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v066",
+  "parent_plan": "v065",
+  "created_at": "2026-12-03T16:20:00+08:00",
+  "author": "Codex /root; single executor",
+  "goal": "显式审核恢复009原自动评估计划，保留失败历史与防重；25k和30k等待完整权重及双环境资源，40k人工审阅后决定。",
+  "reason": "用户明确授权最小后端修复；现有register禁止覆盖且review无恢复入口。",
+  "approval": {"status":"approved","source":"本轮用户明确修复授权","constraints":"不改009训练及006/Radio进程；不直接编辑持久状态；仅核实安全后局部重载HTTP服务；main、不创建Agent。"},
+  "mainline": ["inspect", "repair", "deploy", "recover", "receipt"],
+  "nodes": [
+    {"id":"inspect","after":[],"category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-lifecycle","acceptance":"核实旧review、真实009原20k parent/manifest SHA、现有接口及worker持久恢复。"},
+    {"id":"repair","after":["inspect"],"parallel_branches":[],"acceptance":"仅修改现有依赖后端及CPU测试，显式preview/confirm、请求幂等、版本校验、历史、完整权重与资源排队、active/complete不重复、其他依赖不变。"},
+    {"id":"deploy","after":["repair"],"acceptance":"针对性CPU测试通过；确认KillMode=process、独立worker和持久监管恢复后才局部重载HTTP，不停止训练/评估。不确定则不重载，如实记录未部署。"},
+    {"id":"recover","after":["deploy"],"category":"research","topic_id":"rg-v00-lr","scheme_id":"rg-v00-lr-009-low","run_id":"b1k2026__v0__v00__train009__correction001","auto_plan_id":"b12f4dfc81796727de622570","acceptance":"正式API恢复同一25k依赖，追加30k；10有效、4090单卡双环境、seed42、TE on RTC off、A100GPU2优先GPU3备选；40k保持人工门槛，保留初次失败原因。"},
+    {"id":"receipt","after":["recover"],"acceptance":"回读真实计划/依赖或job ID、009继续推进、006/Radio身份不变；记录测试、实改、部署与未完成项。Git只读则保存文件但不伪称提交。"}
+  ]
+}

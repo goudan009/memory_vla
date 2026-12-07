@@ -1,0 +1,35 @@
+{
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "executable": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+  "world_size": 1,
+  "torch": "2.7.1+cu128",
+  "cuda": "12.8",
+  "packages": {
+    "transformers": "4.57.3",
+    "accelerate": "1.13.0",
+    "albumentations": "1.4.18",
+    "pyarrow": "23.0.1"
+  },
+  "upstream_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "adapter_source_sha256": {
+    "benchmarks/b1k2026/training/worker.py": "fa7aba131e46f108549046923e69ce26b473cec4b07bc17eada312fa3be3631b",
+    "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+    "benchmarks/b1k2026/training/sampling.py": "22b2aab27822d353f08602d94d0e4f799f8a02c340ccc8f3ef1e01d9eb4f3837",
+    "benchmarks/b1k2026/training/global_sampling.py": "0a51febd93636f9eaf7319880ada1710f6dca55514a403f5e96c285721439ed1",
+    "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+    "benchmarks/b1k2026/training/continuation.py": "66b5fc232a347460aa477ef4b82bccd9271a091a7cb21e0271f1eb76df7ae40d",
+    "benchmarks/b1k2026/training/resume.py": "a589b884ef33d60f46afdbf56311e060412f418f6c94be5c6f73d7ddbb2d2708",
+    "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+    "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+    "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+    "benchmarks/b1k2026/capabilities.py": "89fbe2836de9d1dc17f1dd991f69e8d3c23f93de74e50ae2ebb1ab63dd7f79a5",
+    "benchmarks/b1k2026/contracts.py": "c4239bd8fd95dc3f6bb98ad1759a6e89089d4b6ecf6d5616bcc19bfba2e2dc4d",
+    "benchmarks/b1k2026/training/config.py": "3526b03ec133eca0e8dfb62d3cde9b56463ae13f1b9bb053dd2348880c7bddc2",
+    "benchmarks/b1k2026/training/workbench.py": "44c1c27459fc2c66d3276e0001521c3a802ac699d3e9d17c03c11cd799ba390d",
+    "benchmarks/b1k2026/training/remote_workbench.py": "61b65d3d0d4443c672f5e69ea357d5d3114043cece8d4b9824480e0c3966da5b",
+    "train/run_identity.py": "3eb6b16dc049c5b63764b86d86574d2a258223e210c0152a684531ddba8fe23b",
+    "benchmarks/b1k2026/identity.py": "27d8c575321c4beb49e23c6cff1ea74dd8fac43365a890578acf3c41d734ca66",
+    "benchmarks/b1k2026/artifact_paths.py": "3743dcee9dd85e6ba3a5931f0aa7860e0d1bc432ad748b1550fbce7a62f24623",
+    "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+  }
+}

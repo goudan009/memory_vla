@@ -1,0 +1,26 @@
+{
+  "schema":"memory-vla-agent-plan-v1",
+  "version":"v085",
+  "parent_plan":"v084",
+  "created_at":"2026-12-04",
+  "category":"research",
+  "topic":"rg-v00-stage",
+  "scheme":"rg-v00-stage-bag",
+  "goal":"正式关闭旧12k推理、同步并启动00820k同十态配对抓袋评估",
+  "approval":{"status":"approved","source":"本轮用户明确允许停止5583及执行v084最小切换；要求完成全部消费者后正式关闭专用推理"},
+  "mainline":["consumers","stop-old","sync","serve20k","paired-eval","cleanup","receipt"],
+  "nodes":[
+    {"id":"consumers","after":[],"acceptance":"真实工作台/PID/连接无5583消费者；两4090每卡空余至少32GiB且无其他冲突"},
+    {"id":"stop-old","after":["consumers"],"acceptance":"正式stop，PID206403退出、A100GPU2释放"},
+    {"id":"sync","after":["stop-old"],"acceptance":"正式一次sync，回执digest对应本计划；无活动共享live消费者"},
+    {"id":"serve20k","after":["sync"],"acceptance":"正式preview/start GPU2:5584；Train008 step020000 SHA606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e，真实PID/健康/端口"},
+    {"id":"paired-eval","after":["serve20k"],"acceptance":"十不同原12k认证state与seed/预算/语言/TE on/RTC off对应；两4090各双环境，不重叠分批；统一逻辑批次train008-20k-tenstate-v085"},
+    {"id":"cleanup","after":["paired-eval"],"acceptance":"全部本批消费者终态后正式关闭专用推理；其他共享消费者活跃则保留并记录原因"},
+    {"id":"receipt","after":["paired-eval"],"acceptance":"实际job/PID/worker/首回合/吞吐及ETA；剩余提交和cleanup留给Dot同会话监督，不冒称自动排队"}
+  ],
+  "roster_reference":"train008-24k-tenstate-prereg-v075.json#roster",
+  "budget_correction":{"8187":842,"evidence":"12k eval006/job.json stage_plan.units source8187"},
+  "baseline_reference":"train008-12k-tenstate-v075.json",
+  "constraints":["single existing Agent","no other GPU/users touched","no14k/Radio/V0.1training","no network/workbench code edits","Train008 remains paused20000"],
+  "git":"main .git只读，未提交，不改权限"
+}

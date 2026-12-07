@@ -1,0 +1,1767 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="10" skipped="2" tests="107" time="20.642" timestamp="2026-12-07T19:32:56.088640+08:00" hostname="server-4090"><testcase classname="tests.test_workbench_diagnostic_presentation" name="test_real_array_renderer_and_api_contract" time="0.031" /><testcase classname="tests.test_workbench_diagnostic_presentation" name="test_archive_digest_and_explicit_node_names" time="0.004" /><testcase classname="tests.test_workbench_episode_diagnostics" name="test_trace_is_bound_to_real_env_and_attempt" time="0.002" /><testcase classname="tests.test_workbench_episode_diagnostics" name="test_unavailable_or_invalid" time="0.003" /><testcase classname="tests.test_workbench_episode_diagnostics" name="test_bound_manifest_and_image" time="0.007" /><testcase classname="tests.test_workbench_episode_diagnostics" name="test_symlink_and_ambiguous_trace_rejected" time="0.002" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_round_trip_and_no_model_metadata" time="0.001" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_any_actual_buffer_change_rejected[robot::head::rgb]" time="0.001" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_any_actual_buffer_change_rejected[robot::proprio]" time="0.001" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_any_actual_buffer_change_rejected[robot::cam_rel_poses]" time="0.001" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_shape_dtype_and_missing_camera_rejected" time="0.001" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_real_contract_needs_pre_observation_and_post_step" time="0.003" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_wrong_attempt_or_action_rejected" time="0.002" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_capture_internal_identity_checked" time="0.003" /><testcase classname="tests.test_b1k2026_decision_binding" name="test_paused_and_out_of_range_rejected" time="0.002" /><testcase classname="tests.test_b1k2026_behavior_diagnostics" name="test_native_state_and_action" time="0.001" /><testcase classname="tests.test_b1k2026_behavior_diagnostics" name="test_reference_object_frame" time="0.003" /><testcase classname="tests.test_b1k2026_behavior_diagnostics" name="test_incomplete_rejected" time="0.001" /><testcase classname="tests.test_b1k2026_behavior_diagnostics" name="test_report_no_overwrite" time="0.001" /><testcase classname="tests.test_episode_heatmap_publication_v112" name="test_actual_retry002_first_observation_passes" time="0.107" /><testcase classname="tests.test_episode_heatmap_publication_v112" name="test_actual_later_tick_action_match_is_not_enough" time="0.014" /><testcase classname="tests.test_episode_heatmap_publication_v112" name="test_wrong_actual_rgb_rejected" time="0.125" /><testcase classname="tests.test_episode_heatmap_publication_v112" name="test_wrong_checkpoint_rejected" time="0.002" /><testcase classname="tests.test_episode_heatmap_publication_v112" name="test_wrong_connection_rejected" time="0.002" /><testcase classname="tests.test_episode_heatmap_publication_v112" name="test_wrong_executed_action_rejected" time="0.107" /><testcase classname="tests.test_episode_heatmap_publication_v112" name="test_wrong_transfer_digest_rejected" time="0.002" /><testcase classname="tests.test_episode_heatmap_publication_v112" name="test_published_v111_and_all_source_files_preserved" time="0.049" /><testcase classname="tests.test_groot_live_videos" name="test_running_bundle_lists_sealed_videos_only_and_keeps_paths_after_archive[gpu0]" time="0.003" /><testcase classname="tests.test_groot_live_videos" name="test_running_bundle_lists_sealed_videos_only_and_keeps_paths_after_archive[gpu1_resume2]" time="0.002" /><testcase classname="tests.test_groot_live_videos" name="test_video_identity_remains_available_for_episodes_older_than_recent_table" time="0.002" /><testcase classname="tests.test_groot_live_videos" name="test_runtime_video_supports_range_requests_and_archive_without_exposing_recording" time="0.512" /><testcase classname="tests.test_groot_episode_results" name="test_each_episode_updates_results_and_keeps_invalid_attempts" time="0.014" /><testcase classname="tests.test_groot_episode_results" name="test_completed_episode_survives_runner_failure[1-False-failed]" time="0.005" /><testcase classname="tests.test_groot_episode_results" name="test_completed_episode_survives_runner_failure[-15-True-interrupted]" time="0.005" /><testcase classname="tests.test_groot_episode_results" name="test_debug_records_cannot_be_reported_as_official_success_rate" time="0.005" /><testcase classname="tests.test_groot_episode_results" name="test_recorder_saves_terminal_info_before_vector_autoreset" time="0.002"><skipped type="pytest.skip" message="could not import 'gymnasium': No module named 'gymnasium'">/nvme3/projects/memory_vla/tests/test_groot_episode_results.py:90: could not import 'gymnasium': No module named 'gymnasium'</skipped></testcase><testcase classname="tests.test_groot_episode_results" name="test_legacy_missing_q_is_not_zero_when_resuming" time="0.008" /><testcase classname="tests.test_groot_episode_results" name="test_two_envs_keep_terminal_q_separate" time="0.002"><skipped type="pytest.skip" message="could not import 'gymnasium': No module named 'gymnasium'">/nvme3/projects/memory_vla/tests/test_groot_episode_results.py:168: could not import 'gymnasium': No module named 'gymnasium'</skipped></testcase><testcase classname="tests.test_groot_video_names" name="test_episode_video_names_follow_public_number_across_gpus_and_resume" time="0.018" /><testcase classname="tests.test_groot_video_names" name="test_real_recorder_is_named_at_termination_and_keeps_identity_after_reset[21-shared-adapter]" time="3.005" /><testcase classname="tests.test_groot_video_names" name="test_real_recorder_is_named_at_termination_and_keeps_identity_after_reset[21-active-runner]" time="3.037" /><testcase classname="tests.test_groot_video_names" name="test_real_recorder_is_named_at_termination_and_keeps_identity_after_reset[40-shared-adapter]" time="3.275" /><testcase classname="tests.test_groot_video_names" name="test_real_recorder_is_named_at_termination_and_keeps_identity_after_reset[40-active-runner]" time="2.973" /><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[complete-1]" time="0.113"><failure message="AssertionError: Traceback (most recent call last):&#10;    File &quot;&lt;stdin&gt;&quot;, line 18, in &lt;module&gt;&#10;    File &quot;/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve0/scripts/groot_eval_output.py&quot;, line 11, in &lt;module&gt;&#10;      import b1k_metrics&#10;  ModuleNotFoundError: No module named 'b1k_metrics'&#10;  &#10;assert (1 == 0) == ('complete' == 'complete'&#10; +  where 1 = CompletedProcess(args=['bash', '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve0/evaluation/scr...eval_output.py&quot;, line 11, in &lt;module&gt;\n    import b1k_metrics\nModuleNotFoundError: No module named \'b1k_metrics\'\n').returncode&#10;  &#10;    complete)">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve0')
+n_envs = 1, ending = 'complete'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+                    assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+                    process.send_signal(signal.SIGTERM)
+                    process.wait(timeout=30)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            result = subprocess.CompletedProcess(command, process.returncode, (tmp_path / "launcher.log").read_text(), "")
+        else:
+            result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=90)
+        output = tmp_path / "evaluation/V_1/baseline/groot_task26_1"
+        log = (output / "gpu0.log").read_text() if (output / "gpu0.log").exists() else ""
+&gt;       assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+E       AssertionError: Traceback (most recent call last):
+E           File "&lt;stdin&gt;", line 18, in &lt;module&gt;
+E           File "/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve0/scripts/groot_eval_output.py", line 11, in &lt;module&gt;
+E             import b1k_metrics
+E         ModuleNotFoundError: No module named 'b1k_metrics'
+E         
+E       assert (1 == 0) == ('complete' == 'complete'
+E        +  where 1 = CompletedProcess(args=['bash', '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve0/evaluation/scr...eval_output.py", line 11, in &lt;module&gt;\n    import b1k_metrics\nModuleNotFoundError: No module named \'b1k_metrics\'\n').returncode
+E         
+E           complete)
+
+tests/test_groot_video_pipeline.py:180: AssertionError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[complete-2]" time="0.118"><failure message="AssertionError: Traceback (most recent call last):&#10;    File &quot;&lt;stdin&gt;&quot;, line 18, in &lt;module&gt;&#10;    File &quot;/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve1/scripts/groot_eval_output.py&quot;, line 11, in &lt;module&gt;&#10;      import b1k_metrics&#10;  ModuleNotFoundError: No module named 'b1k_metrics'&#10;  &#10;assert (1 == 0) == ('complete' == 'complete'&#10; +  where 1 = CompletedProcess(args=['bash', '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve1/evaluation/scr...eval_output.py&quot;, line 11, in &lt;module&gt;\n    import b1k_metrics\nModuleNotFoundError: No module named \'b1k_metrics\'\n').returncode&#10;  &#10;    complete)">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve1')
+n_envs = 2, ending = 'complete'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+                    assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+                    process.send_signal(signal.SIGTERM)
+                    process.wait(timeout=30)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            result = subprocess.CompletedProcess(command, process.returncode, (tmp_path / "launcher.log").read_text(), "")
+        else:
+            result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=90)
+        output = tmp_path / "evaluation/V_1/baseline/groot_task26_1"
+        log = (output / "gpu0.log").read_text() if (output / "gpu0.log").exists() else ""
+&gt;       assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+E       AssertionError: Traceback (most recent call last):
+E           File "&lt;stdin&gt;", line 18, in &lt;module&gt;
+E           File "/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve1/scripts/groot_eval_output.py", line 11, in &lt;module&gt;
+E             import b1k_metrics
+E         ModuleNotFoundError: No module named 'b1k_metrics'
+E         
+E       assert (1 == 0) == ('complete' == 'complete'
+E        +  where 1 = CompletedProcess(args=['bash', '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve1/evaluation/scr...eval_output.py", line 11, in &lt;module&gt;\n    import b1k_metrics\nModuleNotFoundError: No module named \'b1k_metrics\'\n').returncode
+E         
+E           complete)
+
+tests/test_groot_video_pipeline.py:180: AssertionError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[interrupt-1]" time="0.166"><failure message="AssertionError: Traceback (most recent call last):&#10;    File &quot;&lt;stdin&gt;&quot;, line 18, in &lt;module&gt;&#10;    File &quot;/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve2/scripts/groot_eval_output.py&quot;, line 11, in &lt;module&gt;&#10;      import b1k_metrics&#10;  ModuleNotFoundError: No module named 'b1k_metrics'&#10;  &#10;assert False&#10; +  where False = exists()&#10; +    where exists = (PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve2') / 'ready').exists">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve2')
+n_envs = 1, ending = 'interrupt'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+&gt;                   assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+E                   AssertionError: Traceback (most recent call last):
+E                       File "&lt;stdin&gt;", line 18, in &lt;module&gt;
+E                       File "/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve2/scripts/groot_eval_output.py", line 11, in &lt;module&gt;
+E                         import b1k_metrics
+E                     ModuleNotFoundError: No module named 'b1k_metrics'
+E                     
+E                   assert False
+E                    +  where False = exists()
+E                    +    where exists = (PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve2') / 'ready').exists
+
+tests/test_groot_video_pipeline.py:168: AssertionError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[interrupt-2]" time="0.126"><failure message="AssertionError: Traceback (most recent call last):&#10;    File &quot;&lt;stdin&gt;&quot;, line 18, in &lt;module&gt;&#10;    File &quot;/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve3/scripts/groot_eval_output.py&quot;, line 11, in &lt;module&gt;&#10;      import b1k_metrics&#10;  ModuleNotFoundError: No module named 'b1k_metrics'&#10;  &#10;assert False&#10; +  where False = exists()&#10; +    where exists = (PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve3') / 'ready').exists">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve3')
+n_envs = 2, ending = 'interrupt'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+&gt;                   assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+E                   AssertionError: Traceback (most recent call last):
+E                       File "&lt;stdin&gt;", line 18, in &lt;module&gt;
+E                       File "/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve3/scripts/groot_eval_output.py", line 11, in &lt;module&gt;
+E                         import b1k_metrics
+E                     ModuleNotFoundError: No module named 'b1k_metrics'
+E                     
+E                   assert False
+E                    +  where False = exists()
+E                    +    where exists = (PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve3') / 'ready').exists
+
+tests/test_groot_video_pipeline.py:168: AssertionError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[exception-1]" time="0.155"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve4/evaluation/V_1/baseline/groot_task26_1/results.json'">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve4')
+n_envs = 1, ending = 'exception'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+                    assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+                    process.send_signal(signal.SIGTERM)
+                    process.wait(timeout=30)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            result = subprocess.CompletedProcess(command, process.returncode, (tmp_path / "launcher.log").read_text(), "")
+        else:
+            result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=90)
+        output = tmp_path / "evaluation/V_1/baseline/groot_task26_1"
+        log = (output / "gpu0.log").read_text() if (output / "gpu0.log").exists() else ""
+        assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+&gt;       summary = json.loads((output / "results.json").read_text())
+
+tests/test_groot_video_pipeline.py:181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve4/evaluation/V_1/baseline/groot_task26_1/results.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+&gt;       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve4/evaluation/V_1/baseline/groot_task26_1/results.json'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[exception-2]" time="0.166"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve5/evaluation/V_1/baseline/groot_task26_1/results.json'">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve5')
+n_envs = 2, ending = 'exception'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+                    assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+                    process.send_signal(signal.SIGTERM)
+                    process.wait(timeout=30)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            result = subprocess.CompletedProcess(command, process.returncode, (tmp_path / "launcher.log").read_text(), "")
+        else:
+            result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=90)
+        output = tmp_path / "evaluation/V_1/baseline/groot_task26_1"
+        log = (output / "gpu0.log").read_text() if (output / "gpu0.log").exists() else ""
+        assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+&gt;       summary = json.loads((output / "results.json").read_text())
+
+tests/test_groot_video_pipeline.py:181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve5/evaluation/V_1/baseline/groot_task26_1/results.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+&gt;       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve5/evaluation/V_1/baseline/groot_task26_1/results.json'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[physx-1]" time="0.168"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve6/evaluation/V_1/baseline/groot_task26_1/results.json'">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve6')
+n_envs = 1, ending = 'physx'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+                    assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+                    process.send_signal(signal.SIGTERM)
+                    process.wait(timeout=30)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            result = subprocess.CompletedProcess(command, process.returncode, (tmp_path / "launcher.log").read_text(), "")
+        else:
+            result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=90)
+        output = tmp_path / "evaluation/V_1/baseline/groot_task26_1"
+        log = (output / "gpu0.log").read_text() if (output / "gpu0.log").exists() else ""
+        assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+&gt;       summary = json.loads((output / "results.json").read_text())
+
+tests/test_groot_video_pipeline.py:181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve6/evaluation/V_1/baseline/groot_task26_1/results.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+&gt;       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve6/evaluation/V_1/baseline/groot_task26_1/results.json'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[physx-2]" time="0.166"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve7/evaluation/V_1/baseline/groot_task26_1/results.json'">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve7')
+n_envs = 2, ending = 'physx'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+                    assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+                    process.send_signal(signal.SIGTERM)
+                    process.wait(timeout=30)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            result = subprocess.CompletedProcess(command, process.returncode, (tmp_path / "launcher.log").read_text(), "")
+        else:
+            result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=90)
+        output = tmp_path / "evaluation/V_1/baseline/groot_task26_1"
+        log = (output / "gpu0.log").read_text() if (output / "gpu0.log").exists() else ""
+        assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+&gt;       summary = json.loads((output / "results.json").read_text())
+
+tests/test_groot_video_pipeline.py:181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve7/evaluation/V_1/baseline/groot_task26_1/results.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+&gt;       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve7/evaluation/V_1/baseline/groot_task26_1/results.json'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[invalid-1]" time="0.166"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve8/evaluation/V_1/baseline/groot_task26_1/results.json'">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve8')
+n_envs = 1, ending = 'invalid'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+                    assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+                    process.send_signal(signal.SIGTERM)
+                    process.wait(timeout=30)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            result = subprocess.CompletedProcess(command, process.returncode, (tmp_path / "launcher.log").read_text(), "")
+        else:
+            result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=90)
+        output = tmp_path / "evaluation/V_1/baseline/groot_task26_1"
+        log = (output / "gpu0.log").read_text() if (output / "gpu0.log").exists() else ""
+        assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+&gt;       summary = json.loads((output / "results.json").read_text())
+
+tests/test_groot_video_pipeline.py:181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve8/evaluation/V_1/baseline/groot_task26_1/results.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+&gt;       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve8/evaluation/V_1/baseline/groot_task26_1/results.json'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError</failure></testcase><testcase classname="tests.test_groot_video_pipeline" name="test_real_rollout_archives_every_failed_episode_as_playable_mp4[invalid-2]" time="0.168"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve9/evaluation/V_1/baseline/groot_task26_1/results.json'">tmp_path = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve9')
+n_envs = 2, ending = 'invalid'
+
+    @pytest.mark.skipif(not PYTHON.exists() or not GROOT.is_dir(), reason="requires simulator Python and fixed GR00T checkout")
+    @pytest.mark.parametrize("n_envs", [1, 2])
+    @pytest.mark.parametrize("ending", ["complete", "interrupt", "exception", "physx", "invalid"])
+    def test_real_rollout_archives_every_failed_episode_as_playable_mp4(tmp_path, n_envs, ending):
+        scripts = tmp_path / "scripts"
+        scripts.mkdir()
+        for name in ("run_groot_priority_eval.sh", "groot_eval_results.py", "groot_eval_output.py", "groot_policy_lifecycle.py"):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        for name in ("groot_tasks.py", "groot_live_preview.py"):
+            shutil.copy2(ROOT / "evaluation/scripts" / name, scripts / name)
+        tools = tmp_path / "evaluation/scripts"
+        tools.mkdir(parents=True)
+        shutil.copy2(ROOT / "evaluation/scripts/run_groot_eval.sh", tools / "run_groot_eval.sh")
+        repo = tmp_path / "groot"
+        runner = repo / "gr00t/eval/rollout_policy.py"
+        runner.parent.mkdir(parents=True)
+        fixture = scripts / "video_pipeline_fixture.py"
+        fixture.write_text('''
+    import os
+    from pathlib import Path
+    import time
+    import gymnasium as gym
+    import numpy as np
+    from gr00t.eval import rollout_policy as r
+    
+    class TinyBehavior(gym.Env):
+        observation_space = gym.spaces.Dict({
+            **{f"video.{camera}": gym.spaces.Box(0, 255, (64, 64, 3), np.uint8)
+               for camera in ("head", "left", "right")},
+            "state.robot": gym.spaces.Box(-1, 1, (1,), np.float32),
+            "annotation.human.coarse_action": gym.spaces.Text(512),
+        })
+        action_space = gym.spaces.Dict({"action.robot": gym.spaces.Box(-1, 1, (1,), np.float32)})
+        def __init__(self, env_idx, total_n_envs):
+            print(f"VIDEO_TEST_ENV_PID {os.getpid()}", flush=True)
+            self.env_idx = env_idx
+            self._physx_crashed = False
+            self._all_test_instances = list(range(2 * total_n_envs))
+            self._instance_indices_this_env = np.array_split(np.arange(2 * total_n_envs), total_n_envs)[env_idx]
+            self._instance_idx_pointer = 0
+        def reset(self, **kwargs):
+            if self._physx_crashed:
+                return self.obs, {}  # Reproduce BEHAVIOR's permanently broken reset.
+            self._instance_idx_pointer += 1
+            assert self._instance_idx_pointer &lt;= 2, "invalid Episode was retried"
+            self.steps = 0
+            self.obs = {f"video.{camera}": np.full((64, 64, 3), 80, np.uint8)
+                        for camera in ("head", "left", "right")}
+            self.obs.update({"state.robot": np.zeros(1, np.float32),
+                             "annotation.human.coarse_action": "test"})
+            return self.obs, {}
+        def step(self, action):
+            self.steps += 1
+            assert self.steps &lt;= 193  # Native timeout must break the final chunk.
+            if (self.env_idx == 0 and self._instance_idx_pointer == 2 and self.steps &gt;= 121
+                    and os.environ["VIDEO_TEST_ENDING"] in ("physx", "invalid")):
+                self._physx_crashed = os.environ["VIDEO_TEST_ENDING"] == "physx"
+                return self.obs, 0., True, True, {
+                    "success": False, "valid": False, "q_score": 0., "task_progress": 0.,
+                }
+            return self.obs, 0., False, self.steps == 193, {
+                "success": False, "valid": True, "q_score": .25, "task_progress": 33.,
+            }
+    
+    def tiny_env(env_name, env_idx, total_n_envs):
+        return TinyBehavior(env_idx, total_n_envs)
+    
+    r.get_gym_env = tiny_env
+    real_create = r.create_eval_env
+    
+    def create_eval_env(**kwargs):
+        return real_create(**kwargs)
+    
+    class TinyPolicy:
+        def reset(self, options=None):
+            pass
+        def get_action(self, obs, options=None):
+            self.calls = getattr(self, "calls", 0) + 1
+            if self.calls == 42:
+                if os.environ["VIDEO_TEST_ENDING"] == "exception":
+                    raise RuntimeError("injected policy failure")
+                if os.environ["VIDEO_TEST_ENDING"] == "interrupt":
+                    Path(os.environ["VIDEO_TEST_READY"]).touch()
+                    time.sleep(1)
+            assert all(obs[f"video.{camera}"].shape[1:] == (1, 64, 64, 3)
+                       for camera in ("head", "left", "right"))
+            return {"action.robot": np.zeros((len(obs["state.robot"]), 8, 1), np.float32)}, {}
+    ''')
+        runner.write_text('''
+    import argparse
+    import os
+    import sys
+    sys.path.insert(0, os.environ["AUDIT_REAL_GROOT"])
+    import video_pipeline_fixture as fixture
+    from gr00t.eval import rollout_policy as r
+    r.create_eval_env = fixture.create_eval_env
+    r.create_gr00t_sim_policy = lambda *args, **kwargs: fixture.TinyPolicy()
+    if __name__ == "__main__":
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--env_name")
+        parser.add_argument("--n_envs", type=int)
+        parser.add_argument("--n_episodes", type=int)
+        parser.add_argument("--max_episode_steps", type=int)
+        args, _ = parser.parse_known_args()
+        assert args.max_episode_steps == 999999999
+        print("results:", r.run_gr00t_sim_policy(
+            env_name=args.env_name, n_episodes=args.n_episodes, n_envs=args.n_envs,
+            max_episode_steps=args.max_episode_steps, n_action_steps=8,
+            record_video=True, video_steps_per_render=96), flush=True)
+    ''')
+        wrapper = tmp_path / "fake_b1k_python"
+        wrapper.write_text(f'''#!{PYTHON}
+    import sys
+    import types
+    index = sys.argv.index("-c") + 1
+    code = sys.argv[index]
+    sys.argv = [sys.argv[0]] + sys.argv[index + 1:]
+    if "MODALITY_KEYS" in code:
+        print("PING True MODALITY_KEYS []")
+    else:
+        sys.modules["isaacsim"] = types.ModuleType("isaacsim")
+        exec(code)
+    ''')
+        wrapper.chmod(0o755)
+        smi = tmp_path / "nvidia-smi"
+        smi.write_text("#!/bin/sh\nprintf '0\\n'\n")
+        smi.chmod(0o755)
+        environment = {**os.environ,
+            "PROJECT_ROOT": str(tmp_path), "GROOT_REPO": str(repo),
+            "AUDIT_REAL_GROOT": str(GROOT), "B1K_PYTHON_LAUNCHER": str(wrapper),
+            "B1K_PYTHON": str(PYTHON), "OMNIGIBSON_ROOT": str(tmp_path),
+            "BDDL_ROOT": str(tmp_path), "BEHAVIOR_DATA": str(tmp_path),
+            "PYTHONNOUSERSITE": "1", "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+            "VIDEO_TEST_ENDING": ending, "VIDEO_TEST_READY": str(tmp_path / "ready"),
+        }
+        command = ["bash", str(tools / "run_groot_eval.sh"), "--mode", f"single{n_envs}",
+             "--gpu-index", "0", "--task", "26", "--episodes-per-gpu", str(n_envs * 2),
+             "--instances-gpu0", *map(str, range(n_envs * 2))]
+        if ending == "interrupt":
+            with (tmp_path / "launcher.log").open("w") as stream:
+                process = subprocess.Popen(command, env=environment, stdout=stream, stderr=subprocess.STDOUT)
+                try:
+                    deadline = time.monotonic() + 60
+                    while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() &lt; deadline:
+                        time.sleep(.02)
+                    assert (tmp_path / "ready").exists(), (tmp_path / "launcher.log").read_text()
+                    process.send_signal(signal.SIGTERM)
+                    process.wait(timeout=30)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+            result = subprocess.CompletedProcess(command, process.returncode, (tmp_path / "launcher.log").read_text(), "")
+        else:
+            result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=90)
+        output = tmp_path / "evaluation/V_1/baseline/groot_task26_1"
+        log = (output / "gpu0.log").read_text() if (output / "gpu0.log").exists() else ""
+        assert (result.returncode == 0) == (ending == "complete"), result.stdout + result.stderr + log
+&gt;       summary = json.loads((output / "results.json").read_text())
+
+tests/test_groot_video_pipeline.py:181: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.10/pathlib.py:1134: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve9/evaluation/V_1/baseline/groot_task26_1/results.json')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+&gt;       return self._accessor.open(self, mode, buffering, encoding, errors,
+                                   newline)
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pytest-of-1024201092WYH/pytest-108/test_real_rollout_archives_eve9/evaluation/V_1/baseline/groot_task26_1/results.json'
+
+/usr/lib/python3.10/pathlib.py:1119: FileNotFoundError</failure></testcase><testcase classname="tests.test_workbench_annotations" name="test_legacy_store_import_is_the_canonical_workbench_implementation" time="0.000" /><testcase classname="tests.test_workbench_annotations" name="test_legacy_import_shims_work_with_only_the_old_pythonpath" time="0.119" /><testcase classname="tests.test_workbench_annotations" name="test_isolation_persistence_and_clear" time="0.003" /><testcase classname="tests.test_workbench_annotations" name="test_episode_keys_are_native_ids" time="0.001" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_duplicate_instances_not_merged" time="0.002" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_missing_and_reordered_skills_remain_visible" time="0.002" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_ordinals_do_not_define_stage" time="0.001" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_overlap_zero_length_and_duplicate_rejected" time="0.001" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_raw_origin_and_gaps" time="0.001" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_repeated_category_has_distinct_context" time="0.001" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_same_object_at_wrong_semantic_position_not_coerced" time="0.001" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_template_tie_rejected" time="0.001" /><testcase classname="tests.test_b1k2026_stage_annotations.AnnotationTests" name="test_unknown_objects_are_not_coerced" time="0.001" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_v01_jobs_advertise_canonical_video_reference" time="0.008" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_native_controls_and_checkpoint_discovery_accept_continuations[train009/step020000/eval/task040/eval001]" time="0.006" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_native_controls_and_checkpoint_discovery_accept_continuations[train009/continuations/append001/step025000/eval/task040/eval001]" time="0.005" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_native_controls_and_checkpoint_discovery_accept_continuations[train009/continuations/append002/step030000/eval/task040/eval002]" time="0.005" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_native_controls_and_checkpoint_discovery_accept_continuations[train006/continuations/correction001/step009000/eval/task040/eval001]" time="0.005" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_native_controls_and_checkpoint_discovery_accept_continuations[train_official/step150000/eval/task000/eval001]" time="0.005" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_native_controls_and_checkpoint_discovery_accept_continuations[official/step000000/eval/task000/eval001]" time="0.005" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_shared_layout_does_not_accept_unrelated_directories[train009/step025000/checkpoint]" time="0.001" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_shared_layout_does_not_accept_unrelated_directories[train009/continuations/append001/step025000/checkpoint]" time="0.001" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_shared_layout_does_not_accept_unrelated_directories[train009/continuations/append001/../../step025000/eval/task040/eval001]" time="0.001" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_shared_layout_does_not_accept_unrelated_directories[train009/continuations/append001/continuations/append002/step025000/eval/task040/eval001]" time="0.001" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_shared_layout_does_not_accept_unrelated_directories[train009/step025000/eval/task040/eval001/more]" time="0.001" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_historical_artifact_layouts_do_not_enable_controls[train009/preflight001/step000004/eval001]" time="0.001" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_historical_artifact_layouts_do_not_enable_controls[train009/step025000/eval001]" time="0.001" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_all_published_artifacts_are_fetchable_and_videos_support_seeking[train009/step020000/eval/task040/eval001]" time="0.522" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_all_published_artifacts_are_fetchable_and_videos_support_seeking[train009/continuations/append001/step025000/eval/task040/eval001]" time="0.524" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_all_published_artifacts_are_fetchable_and_videos_support_seeking[train009/continuations/append002/step030000/eval/task040/eval002]" time="0.527" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_all_published_artifacts_are_fetchable_and_videos_support_seeking[train006/continuations/correction001/step009000/eval/task040/eval001]" time="0.524" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_all_published_artifacts_are_fetchable_and_videos_support_seeking[train009/preflight001/step000004/eval001]" time="0.520" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_all_published_artifacts_are_fetchable_and_videos_support_seeking[train_official/step150000/eval/task000/eval001]" time="0.523" /><testcase classname="tests.test_b1k2026_continuation_artifacts" name="test_all_published_artifacts_are_fetchable_and_videos_support_seeking[official/step000000/eval/task000/eval001]" time="0.524" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_native_rounds_recording_and_append_preserve_originals" time="0.016" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_resume_initial_interruption_without_valid_episode_keeps_original_seed" time="0.016" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_bound_stage_sidecar_is_ready_without_official_results" time="0.012" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_native_delete_requires_matching_preview_and_never_deletes_checkpoint" time="0.017" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_completed_job_refresh_preserves_archive_and_delete_confirmation" time="0.019" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_changed_episode_still_updates_archive_and_invalidates_delete_preview" time="0.016" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_added_missing_metric_fields_do_not_rewrite_historical_archive" time="0.011" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_native_video_sampling_keeps_policy_steps_and_seeds_distinct" time="0.001" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_native_result_api_keeps_progress_efficiency_and_protocol" time="0.010" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_append_start_preserves_job_identity_and_survives_reload" time="0.052" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_native_control_http_routes_and_active_deletion" time="0.516" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_dual_append_one_then_more_keeps_both_environments" time="0.043" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_stage_dual_uses_each_certified_source_and_keeps_provenance" time="0.040" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_native_worker_finishes_while_http_is_restarting[complete-0]" time="0.002" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_native_worker_finishes_while_http_is_restarting[paused-130]" time="0.002" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_native_worker_finishes_while_http_is_restarting[failed-1]" time="0.002" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_terminal_native_records_restore_without_in_memory_snapshot[paused]" time="0.012" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_terminal_native_records_restore_without_in_memory_snapshot[failed]" time="0.012" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_running_native_record_restores_from_live_process_without_snapshot" time="0.014" /><testcase classname="tests.test_b1k2026_evaluation_controls" name="test_parallel_pause_signals_each_environment_and_records_paused" time="0.004" /></testsuite></testsuites>

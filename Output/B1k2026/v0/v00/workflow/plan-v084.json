@@ -1,0 +1,76 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v084",
+  "parent_plan": "v083",
+  "created_at": "2026-12-04",
+  "category": "research",
+  "topic": "rg-v00-stage",
+  "scheme": "rg-v00-stage-bag",
+  "approval": {
+    "status": "approved_with_explicit_switch_boundary",
+    "source": "用户批准008总20k及同十态配对；若必须停止5583/覆盖共享live则先留证等确认"
+  },
+  "goal": "验收008实际20k完整暂停，核对十态配对并仅在不影响5583/共享部署时提交",
+  "mainline": [
+    "checkpoint",
+    "paired-roster",
+    "safe-entry",
+    "evaluate",
+    "receipt"
+  ],
+  "nodes": [
+    {
+      "id": "checkpoint",
+      "after": [],
+      "acceptance": "工作台paused20000、PID退出、完整模型/Adam/scheduler/RNG/cursor及发布身份一致"
+    },
+    {
+      "id": "paired-roster",
+      "after": [
+        "checkpoint"
+      ],
+      "acceptance": "十不同已认证state、相同12k seeds/预算/原语言/TE on RTC off，无重复"
+    },
+    {
+      "id": "safe-entry",
+      "after": [
+        "paired-roster"
+      ],
+      "acceptance": "正式入口能隔离启动20k且不停止5583/不覆盖活跃shared live；否则留证等待确认"
+    },
+    {
+      "id": "evaluate",
+      "after": [
+        "safe-entry"
+      ],
+      "acceptance": "仅入口合格后正式preview/start；可用4090各双环境，互不重叠十来源，同一逻辑汇总；真实job/PID/首回合/ETA"
+    },
+    {
+      "id": "geometry-readonly",
+      "after": [],
+      "parallel_with": [
+        "checkpoint",
+        "paired-roster",
+        "safe-entry"
+      ],
+      "acceptance": "只读核对正式传输配方/原processor副本；无合法路径则记录缺口，不绕传输/不猜K"
+    },
+    {
+      "id": "receipt",
+      "after": [
+        "checkpoint",
+        "paired-roster",
+        "safe-entry"
+      ],
+      "acceptance": "区分已完成/未提交，保留全部现作业，实际证据与切换步骤"
+    }
+  ],
+  "constraints": [
+    "single existing Agent",
+    "no14k/Radio/V0.1training",
+    "no network/workbench code edits",
+    "no stopping5583 or shared live overwrite without further explicit confirmation",
+    "A100 GPU0/1 and Ada/others untouched"
+  ],
+  "git": "main；.git只读，未提交，不改权限"
+}

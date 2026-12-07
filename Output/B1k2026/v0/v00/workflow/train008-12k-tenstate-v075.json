@@ -1,0 +1,575 @@
+{
+  "schema": "b1k2026-logical-evaluation-summary-v1",
+  "plan": "v075",
+  "research_scheme_id": "rg-v00-stage-bag",
+  "run_id": "b1k2026__v0__v00__train008",
+  "checkpoint_step": 12000,
+  "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+  "protocol": "diagnostic-stage-v1",
+  "stage_id": "task040_1967bff4ce71",
+  "split": "validation",
+  "aggregation": "post-hoc logical consolidation; no new job, no relocation, no rerun",
+  "state": "complete",
+  "planned": 10,
+  "valid": 10,
+  "success": 1,
+  "failed": 9,
+  "invalid": 0,
+  "success_rate": 0.1,
+  "manual_video_review": "pending; user eval003 observation retained in progress.md",
+  "coordinate_reference": "right_eef_link origin minus bag object origin, instantaneous robot-base +x forward,+y left,+z up; cm; not contact-center error",
+  "first_approach_definition": "First entry within 30cm of bag origin. Track minimum until first 10 consecutive ticks >=minimum+5cm, or terminal tick. Descriptive CPU measurement, not success criterion or demo-relative localization error.",
+  "demo_trajectory_gap": "certification retains successful original replay step count and boundary states, not dense EEF/contact-center trajectory; first demo-relative divergence and active-correction intention unobservable",
+  "records": [
+    {
+      "source_episode_id": 8182,
+      "task_instance_id": 282,
+      "raw_episode_id": 402820,
+      "job_id": "814293ae6092",
+      "eval": "eval003",
+      "valid": true,
+      "success": false,
+      "steps": 954,
+      "seed": 42,
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+      "video_ref": "env01/videos/env01-ep8182-f1712-f2189-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003",
+      "certification_job": "20261203-225624-749955a8",
+      "bundle_sha256": "f8ac08f659576e6b4669b482fe71605f87ff2f827c94471acb67887e784ca9f7",
+      "demo_success_steps": 387,
+      "demo_first_closing_command_tick": 349,
+      "initial_bag_base_cm": [
+        102.95035755697694,
+        10.308405270058934,
+        97.06969725947062
+      ],
+      "first_30cm_tick": 138,
+      "first_approach_minimum": {
+        "control_tick": 300,
+        "distance_to_bag_origin_cm": 16.54865144647121,
+        "eef_minus_bag_base_cm": [
+          -10.005972655257828,
+          -10.756851306313528,
+          7.617646858745249
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 301,
+        "distance_to_bag_origin_cm": 16.690149868377,
+        "eef_minus_bag_base_cm": [
+          -10.022305227669426,
+          -10.951965835313223,
+          7.626858321538194
+        ]
+      },
+      "nearest": {
+        "control_tick": 300,
+        "distance_to_bag_origin_cm": 16.54865144647121,
+        "eef_minus_bag_base_cm": [
+          -10.005972655257828,
+          -10.756851306313528,
+          7.617646858745249
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    },
+    {
+      "source_episode_id": 8188,
+      "task_instance_id": 288,
+      "raw_episode_id": 402880,
+      "job_id": "814293ae6092",
+      "eval": "eval003",
+      "valid": true,
+      "success": false,
+      "steps": 484,
+      "seed": 43,
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+      "video_ref": "env02/videos/env02-ep8188-f891-f1133-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003",
+      "certification_job": "20261203-225624-a7a4046c",
+      "bundle_sha256": "07a979fb498ef7991ab4873df309fb853ba66c57cdb8bd0ffd5129aabefa5887",
+      "demo_success_steps": 218,
+      "demo_first_closing_command_tick": 192,
+      "initial_bag_base_cm": [
+        114.53006219735255,
+        11.553172817057257,
+        97.0827194670374
+      ],
+      "first_30cm_tick": 86,
+      "first_approach_minimum": {
+        "control_tick": 267,
+        "distance_to_bag_origin_cm": 16.81771880060096,
+        "eef_minus_bag_base_cm": [
+          -1.7031645249226641,
+          -15.481987427523492,
+          6.343737416157672
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 268,
+        "distance_to_bag_origin_cm": 16.912151691616508,
+        "eef_minus_bag_base_cm": [
+          -1.68333444473031,
+          -15.370518263477443,
+          6.850871743294147
+        ]
+      },
+      "nearest": {
+        "control_tick": 267,
+        "distance_to_bag_origin_cm": 16.81771880060096,
+        "eef_minus_bag_base_cm": [
+          -1.7031645249226641,
+          -15.481987427523492,
+          6.343737416157672
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    },
+    {
+      "source_episode_id": 8181,
+      "task_instance_id": 281,
+      "raw_episode_id": 402810,
+      "job_id": "9f72e33fe849",
+      "eval": "eval004",
+      "valid": true,
+      "success": false,
+      "steps": 686,
+      "seed": 42,
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "state_ref": "native-state:fda58e9fd1bd70202002c0609a4b426f953e6fc69ed00d8088a1b2a30cb91095",
+      "video_ref": "env01/videos/env01-ep8181-f1506-f1849-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004",
+      "certification_job": "20261204-015053-be4f1208",
+      "bundle_sha256": "29bb6b1e38dfa962b65a16b6df18cec10bd73571255e72a32c5c8881cfa4a15c",
+      "demo_success_steps": 289,
+      "demo_first_closing_command_tick": 258,
+      "initial_bag_base_cm": [
+        113.53719512165983,
+        5.450777727716856,
+        97.07787152617213
+      ],
+      "first_30cm_tick": 106,
+      "first_approach_minimum": {
+        "control_tick": 372,
+        "distance_to_bag_origin_cm": 15.53886994992317,
+        "eef_minus_bag_base_cm": [
+          0.588697604594674,
+          -12.841656098775259,
+          8.7293641842548
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 373,
+        "distance_to_bag_origin_cm": 15.728714733458906,
+        "eef_minus_bag_base_cm": [
+          0.3740761713428003,
+          -13.049078041211018,
+          8.773488342798583
+        ]
+      },
+      "nearest": {
+        "control_tick": 372,
+        "distance_to_bag_origin_cm": 15.53886994992317,
+        "eef_minus_bag_base_cm": [
+          0.588697604594674,
+          -12.841656098775259,
+          8.7293641842548
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    },
+    {
+      "source_episode_id": 8186,
+      "task_instance_id": 286,
+      "raw_episode_id": 402860,
+      "job_id": "9f72e33fe849",
+      "eval": "eval004",
+      "valid": true,
+      "success": false,
+      "steps": 970,
+      "seed": 43,
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "state_ref": "native-state:9d3eacc03ffbfd7d08af8b954e1384974a786041b3022c324b8a3ad4b7bc6bf9",
+      "video_ref": "env02/videos/env02-ep8186-f1608-f2093-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004",
+      "certification_job": "20261204-013150-f4ac4895",
+      "bundle_sha256": "7fb313baf70d3a0f32dd7fa366b4c60f9bdad167e35d385a541c1e6f372f6b7a",
+      "demo_success_steps": 435,
+      "demo_first_closing_command_tick": 407,
+      "initial_bag_base_cm": [
+        95.02449103937396,
+        11.562020933180934,
+        97.08600803144599
+      ],
+      "first_30cm_tick": 190,
+      "first_approach_minimum": {
+        "control_tick": 226,
+        "distance_to_bag_origin_cm": 20.183540062722304,
+        "eef_minus_bag_base_cm": [
+          -3.529590206307481,
+          -19.781602793157774,
+          1.8988104453821049
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 227,
+        "distance_to_bag_origin_cm": 20.359241819540745,
+        "eef_minus_bag_base_cm": [
+          -3.7399959226805333,
+          -19.96483768475133,
+          1.384338173504332
+        ]
+      },
+      "nearest": {
+        "control_tick": 226,
+        "distance_to_bag_origin_cm": 20.183540062722304,
+        "eef_minus_bag_base_cm": [
+          -3.529590206307481,
+          -19.781602793157774,
+          1.8988104453821049
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    },
+    {
+      "source_episode_id": 8183,
+      "task_instance_id": 283,
+      "raw_episode_id": 402830,
+      "job_id": "c739d2d9eec0",
+      "eval": "eval005",
+      "valid": true,
+      "success": false,
+      "steps": 602,
+      "seed": 42,
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "state_ref": "native-state:4a639e21bfb615441c4a46e99c3a8b7c942376b1a3c089383a7f1b928638461d",
+      "video_ref": "videos/ep8183-f1182-f1483-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval005",
+      "certification_job": "20261204-015959-4c650dd5",
+      "bundle_sha256": "504e46c62422fab79325881c7623896be915912b549aad9ac95f3686d6cf0633",
+      "demo_success_steps": 269,
+      "demo_first_closing_command_tick": 254,
+      "initial_bag_base_cm": [
+        117.82764669071054,
+        -17.18955554712263,
+        97.0869226613154
+      ],
+      "first_30cm_tick": 119,
+      "first_approach_minimum": {
+        "control_tick": 158,
+        "distance_to_bag_origin_cm": 29.03638142490383,
+        "eef_minus_bag_base_cm": [
+          -10.740989347236585,
+          -24.666866616185853,
+          10.921918769892853
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 159,
+        "distance_to_bag_origin_cm": 29.077227152816803,
+        "eef_minus_bag_base_cm": [
+          -10.479469087151909,
+          -24.66020411738997,
+          11.293369471912069
+        ]
+      },
+      "nearest": {
+        "control_tick": 158,
+        "distance_to_bag_origin_cm": 29.03638142490383,
+        "eef_minus_bag_base_cm": [
+          -10.740989347236585,
+          -24.666866616185853,
+          10.921918769892853
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    },
+    {
+      "source_episode_id": 8190,
+      "task_instance_id": 291,
+      "raw_episode_id": 402910,
+      "job_id": "dc1ec465e57c",
+      "eval": "eval006",
+      "valid": true,
+      "success": false,
+      "steps": 750,
+      "seed": 42,
+      "unit_id": "env01-ep8190-f1267-f1642-r001-a01",
+      "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+      "video_ref": "env01/videos/env01-ep8190-f1267-f1642-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006",
+      "certification_job": "20261204-023326-1f6f3dc2",
+      "bundle_sha256": "6f562d6d3a8f7c0c4c9aac39c114c9e7f908da79f667142a3f659c0b45484495",
+      "demo_success_steps": 331,
+      "demo_first_closing_command_tick": 319,
+      "initial_bag_base_cm": [
+        102.57164514132471,
+        -1.24344012685208,
+        97.07687763443475
+      ],
+      "first_30cm_tick": null,
+      "first_approach_minimum": null,
+      "subsequent_nearest": null,
+      "nearest": {
+        "control_tick": 1,
+        "distance_to_bag_origin_cm": 100.19614810242636,
+        "eef_minus_bag_base_cm": [
+          -86.1055919039995,
+          -26.333141939518317,
+          -43.950686771884165
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    },
+    {
+      "source_episode_id": 8187,
+      "task_instance_id": 287,
+      "raw_episode_id": 402870,
+      "job_id": "dc1ec465e57c",
+      "eval": "eval006",
+      "valid": true,
+      "success": true,
+      "steps": 207,
+      "seed": 43,
+      "unit_id": "env02-ep8187-f1808-f2229-r001-a01",
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "video_ref": "env02/videos/env02-ep8187-f1808-f2229-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006",
+      "certification_job": "20261204-023859-73068e34",
+      "bundle_sha256": "9f164acdc848fcbf117f0606a1f90ebbaaead663420251efe739b26e8f681a3e",
+      "demo_success_steps": 357,
+      "demo_first_closing_command_tick": 341,
+      "initial_bag_base_cm": [
+        105.90509830579697,
+        -10.79002270766449,
+        97.07936007413034
+      ],
+      "first_30cm_tick": 104,
+      "first_approach_minimum": {
+        "control_tick": 166,
+        "distance_to_bag_origin_cm": 11.623899844039624,
+        "eef_minus_bag_base_cm": [
+          -1.4394874376560016,
+          -11.528851110421545,
+          0.3585021064435619
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 167,
+        "distance_to_bag_origin_cm": 11.853838984729538,
+        "eef_minus_bag_base_cm": [
+          -1.1792406911259703,
+          -11.794937009995342,
+          -0.04881958740694296
+        ]
+      },
+      "nearest": {
+        "control_tick": 166,
+        "distance_to_bag_origin_cm": 11.623899844039624,
+        "eef_minus_bag_base_cm": [
+          -1.4394874376560016,
+          -11.528851110421545,
+          0.3585021064435619
+        ]
+      },
+      "first_closure": {
+        "control_tick": 178,
+        "distance_to_bag_origin_cm": 12.571309059450375,
+        "eef_minus_bag_base_cm": [
+          -0.17109920379081028,
+          -12.183380177840114,
+          -3.0941560637153414
+        ]
+      },
+      "last_closure_endpoint": {
+        "control_tick": 203,
+        "distance_to_bag_origin_cm": 13.674763667906268,
+        "eef_minus_bag_base_cm": [
+          4.978575436833919,
+          -12.385495190027447,
+          -2.968584446711333
+        ]
+      },
+      "closure_status": "measured_closure"
+    },
+    {
+      "source_episode_id": 8185,
+      "task_instance_id": 285,
+      "raw_episode_id": 402850,
+      "job_id": "6c6ce242ee38",
+      "eval": "eval007",
+      "valid": true,
+      "success": false,
+      "steps": 1102,
+      "seed": 42,
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+      "video_ref": "videos/ep8185-f1622-f2173-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval007",
+      "certification_job": "20261204-030124-8111b6f9",
+      "bundle_sha256": "88df5f322d1f8cd2b5a1a6156149ca7df4e6843646737accaaf8031d2f32a004",
+      "demo_success_steps": 510,
+      "demo_first_closing_command_tick": 495,
+      "initial_bag_base_cm": [
+        94.84859369003577,
+        3.7106054867051617,
+        97.07788667982452
+      ],
+      "first_30cm_tick": 122,
+      "first_approach_minimum": {
+        "control_tick": 223,
+        "distance_to_bag_origin_cm": 15.940374569846623,
+        "eef_minus_bag_base_cm": [
+          -2.2766412012871924,
+          -15.529468220392278,
+          2.783533956272756
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 224,
+        "distance_to_bag_origin_cm": 16.019984335775746,
+        "eef_minus_bag_base_cm": [
+          -2.2547058760771015,
+          -15.560232087440065,
+          3.0716996248713797
+        ]
+      },
+      "nearest": {
+        "control_tick": 223,
+        "distance_to_bag_origin_cm": 15.940374569846623,
+        "eef_minus_bag_base_cm": [
+          -2.2766412012871924,
+          -15.529468220392278,
+          2.783533956272756
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    },
+    {
+      "source_episode_id": 8191,
+      "task_instance_id": 292,
+      "raw_episode_id": 402920,
+      "job_id": "0b59d83ecee1",
+      "eval": "eval008",
+      "valid": true,
+      "success": false,
+      "steps": 858,
+      "seed": 42,
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+      "video_ref": "env01/videos/env01-ep8191-f1332-f1761-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval008",
+      "certification_job": "20261204-041205-0ce212ff",
+      "bundle_sha256": "b692b97a3ce52cf25de68a1fab05746784ca9381ce3f676634b25f847ab8bd50",
+      "demo_success_steps": 421,
+      "demo_first_closing_command_tick": 389,
+      "initial_bag_base_cm": [
+        106.9520660291096,
+        3.997841416809235,
+        97.08262337415165
+      ],
+      "first_30cm_tick": 111,
+      "first_approach_minimum": {
+        "control_tick": 276,
+        "distance_to_bag_origin_cm": 12.092313213371451,
+        "eef_minus_bag_base_cm": [
+          -9.58927540680194,
+          -7.18162536599852,
+          1.6413683456854529
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 281,
+        "distance_to_bag_origin_cm": 12.17235855682912,
+        "eef_minus_bag_base_cm": [
+          -9.949751845452123,
+          -6.924396263780558,
+          1.1052220537641428
+        ]
+      },
+      "nearest": {
+        "control_tick": 276,
+        "distance_to_bag_origin_cm": 12.092313213371451,
+        "eef_minus_bag_base_cm": [
+          -9.58927540680194,
+          -7.18162536599852,
+          1.6413683456854529
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    },
+    {
+      "source_episode_id": 8192,
+      "task_instance_id": 293,
+      "raw_episode_id": 402930,
+      "job_id": "0b59d83ecee1",
+      "eval": "eval008",
+      "valid": true,
+      "success": false,
+      "steps": 616,
+      "seed": 43,
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "state_ref": "native-state:3159bf9177e2810738760868f7c2a105542efbf349cae56a834f1fabdd935e38",
+      "video_ref": "env02/videos/env02-ep8192-f1207-f1515-r001-a01.mp4",
+      "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval008",
+      "certification_job": "20261204-041206-3740305e",
+      "bundle_sha256": "0f2ea8791912fa21df7f31fcb228f1ce38f16088b146e4c2bc288e458c12ee82",
+      "demo_success_steps": 276,
+      "demo_first_closing_command_tick": 257,
+      "initial_bag_base_cm": [
+        133.82596257977667,
+        1.0348491598934333,
+        97.07753834490532
+      ],
+      "first_30cm_tick": 123,
+      "first_approach_minimum": {
+        "control_tick": 196,
+        "distance_to_bag_origin_cm": 18.318924025609004,
+        "eef_minus_bag_base_cm": [
+          -3.716608525291921,
+          -15.688393802255494,
+          8.697361965857727
+        ]
+      },
+      "subsequent_nearest": {
+        "control_tick": 201,
+        "distance_to_bag_origin_cm": 18.342618927207795,
+        "eef_minus_bag_base_cm": [
+          -4.042824583578197,
+          -16.031576882760195,
+          7.9432873347967785
+        ]
+      },
+      "nearest": {
+        "control_tick": 196,
+        "distance_to_bag_origin_cm": 18.318924025609004,
+        "eef_minus_bag_base_cm": [
+          -3.716608525291921,
+          -15.688393802255494,
+          8.697361965857727
+        ]
+      },
+      "first_closure": null,
+      "last_closure_endpoint": null,
+      "closure_status": "no_significant_measured_closure"
+    }
+  ]
+}

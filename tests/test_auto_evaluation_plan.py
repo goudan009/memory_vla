@@ -56,3 +56,21 @@ class AutoEvaluationTests(unittest.TestCase):
             item = auto.plans["plan"]["items"]["10000"]
             self.assertEqual(item["state"], "waiting_previous_evaluation")
             self.assertIn("Checkpoint 已发布", item["message"])
+
+    def test_review_reconciles_explicitly_resumed_same_job_without_resubmission(self):
+        class Pipeline:
+            def snapshot(self, benchmark):
+                return [dict(id='pipe-25000', state='submitted', evaluation_id='same-eval')]
+        class Adapter:
+            def evaluations(self):
+                return [dict(id='same-eval', state='running')]
+            def training_jobs(self):
+                return [dict(id='run009', state='running', worker_alive=True)]
+            def catalog(self):
+                return dict(checkpoints=[])
+        with tempfile.TemporaryDirectory() as directory:
+            auto = AutoEvaluation(Path(directory), Pipeline(), Adapter(), threading.RLock())
+            auto.plans['plan'] = dict(id='plan', run='run009', config={}, items={
+                '25000': dict(step=25000, state='review', pipeline_id='pipe-25000', evaluation_id='same-eval')})
+            auto.tick()
+            self.assertEqual(auto.plans['plan']['items']['25000']['state'], 'evaluating')

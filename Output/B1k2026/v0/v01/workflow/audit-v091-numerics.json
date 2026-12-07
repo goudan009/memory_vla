@@ -1,0 +1,4895 @@
+{
+  "audit": "v091",
+  "category": "engineering",
+  "cpu_only": true,
+  "training_modified": false,
+  "created_at": "2026-12-05T10:05:55.003432+08:00",
+  "manifest_sha256": "d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e",
+  "historical_dataset_calibration_verified": false,
+  "cameras": [
+    {
+      "mode": "training",
+      "camera": "head",
+      "raw_hw": [
+        720,
+        720
+      ],
+      "raw_K": [
+        [
+          306.0000085830689,
+          0.0,
+          360.0
+        ],
+        [
+          0.0,
+          306.0000085830689,
+          360.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "K_after_augmentation": [
+        [
+          114.62057934670784,
+          0.0,
+          131.37453132144492
+        ],
+        [
+          0.0,
+          114.62057934670784,
+          128.2140374942844
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "raw_FOV_xy_deg": [
+        99.27092526769461,
+        99.27092526769461
+      ],
+      "effective_FOV_xy_deg": [
+        96.28384887933572,
+        96.31182545292955
+      ],
+      "raw_from_augmented": [
+        [
+          2.669677734375,
+          0.0,
+          9.2723388671875
+        ],
+        [
+          0.0,
+          2.669677734375,
+          17.7098388671875
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "token_grid": [
+        8,
+        8
+      ],
+      "image_grid_thw": [
+        1,
+        16,
+        16
+      ],
+      "token_axis_span_deg": [
+        {
+          "min": 7.9367754676452975,
+          "max": 15.72281552516493,
+          "mean": 12.035481109916965
+        },
+        {
+          "min": 8.157901403528868,
+          "max": 15.624047732495258,
+          "mean": 12.038978181616194
+        }
+      ]
+    },
+    {
+      "mode": "training",
+      "camera": "left_wrist",
+      "raw_hw": [
+        480,
+        480
+      ],
+      "raw_K": [
+        [
+          388.6639453223744,
+          0.0,
+          240.0
+        ],
+        [
+          0.0,
+          388.6639453223744,
+          240.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "K_after_augmentation": [
+        [
+          218.37688889443697,
+          0.0,
+          131.4681755829904
+        ],
+        [
+          0.0,
+          218.37688889443697,
+          128.30768175582992
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "raw_FOV_xy_deg": [
+        63.39066324992683,
+        63.39066324992683
+      ],
+      "effective_FOV_xy_deg": [
+        60.74048491166234,
+        60.752260385167645
+      ],
+      "raw_from_augmented": [
+        [
+          1.77978515625,
+          0.0,
+          6.014892578125
+        ],
+        [
+          0.0,
+          1.77978515625,
+          11.639892578125
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "token_grid": [
+        8,
+        8
+      ],
+      "image_grid_thw": [
+        1,
+        16,
+        16
+      ],
+      "token_axis_span_deg": [
+        {
+          "min": 6.547876017291234,
+          "max": 8.355758893033556,
+          "mean": 7.592560613957793
+        },
+        {
+          "min": 6.625879825349724,
+          "max": 8.340887471659833,
+          "mean": 7.594032548145956
+        }
+      ]
+    },
+    {
+      "mode": "training",
+      "camera": "right_wrist",
+      "raw_hw": [
+        480,
+        480
+      ],
+      "raw_K": [
+        [
+          388.6639453223744,
+          0.0,
+          240.0
+        ],
+        [
+          0.0,
+          388.6639453223744,
+          240.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "K_after_augmentation": [
+        [
+          218.37688889443697,
+          0.0,
+          131.4681755829904
+        ],
+        [
+          0.0,
+          218.37688889443697,
+          128.30768175582992
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "raw_FOV_xy_deg": [
+        63.39066324992683,
+        63.39066324992683
+      ],
+      "effective_FOV_xy_deg": [
+        60.74048491166234,
+        60.752260385167645
+      ],
+      "raw_from_augmented": [
+        [
+          1.77978515625,
+          0.0,
+          6.014892578125
+        ],
+        [
+          0.0,
+          1.77978515625,
+          11.639892578125
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "token_grid": [
+        8,
+        8
+      ],
+      "image_grid_thw": [
+        1,
+        16,
+        16
+      ],
+      "token_axis_span_deg": [
+        {
+          "min": 6.547876017291234,
+          "max": 8.355758893033556,
+          "mean": 7.592560613957793
+        },
+        {
+          "min": 6.625879825349724,
+          "max": 8.340887471659833,
+          "mean": 7.594032548145956
+        }
+      ]
+    },
+    {
+      "mode": "inference",
+      "camera": "head",
+      "raw_hw": [
+        224,
+        224
+      ],
+      "raw_K": [
+        [
+          181.37650781710803,
+          0.0,
+          112.0
+        ],
+        [
+          0.0,
+          181.37650781710803,
+          112.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "K_after_augmentation": [
+        [
+          218.37688889443695,
+          0.0,
+          128.62874779541448
+        ],
+        [
+          0.0,
+          218.37688889443695,
+          128.62874779541448
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "raw_FOV_xy_deg": [
+        63.390663249926845,
+        63.390663249926845
+      ],
+      "effective_FOV_xy_deg": [
+        60.75177530212619,
+        60.75177530212619
+      ],
+      "raw_from_augmented": [
+        [
+          0.83056640625,
+          0.0,
+          5.165283203125
+        ],
+        [
+          0.0,
+          0.83056640625,
+          5.165283203125
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "token_grid": [
+        8,
+        8
+      ],
+      "image_grid_thw": [
+        1,
+        16,
+        16
+      ],
+      "token_axis_span_deg": [
+        {
+          "min": 6.617970577499513,
+          "max": 8.34255316940187,
+          "mean": 7.593971912765774
+        },
+        {
+          "min": 6.617970577499513,
+          "max": 8.34255316940187,
+          "mean": 7.593971912765774
+        }
+      ]
+    },
+    {
+      "mode": "inference",
+      "camera": "left_wrist",
+      "raw_hw": [
+        224,
+        224
+      ],
+      "raw_K": [
+        [
+          181.37650781710803,
+          0.0,
+          112.0
+        ],
+        [
+          0.0,
+          181.37650781710803,
+          112.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "K_after_augmentation": [
+        [
+          218.37688889443695,
+          0.0,
+          128.62874779541448
+        ],
+        [
+          0.0,
+          218.37688889443695,
+          128.62874779541448
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "raw_FOV_xy_deg": [
+        63.390663249926845,
+        63.390663249926845
+      ],
+      "effective_FOV_xy_deg": [
+        60.75177530212619,
+        60.75177530212619
+      ],
+      "raw_from_augmented": [
+        [
+          0.83056640625,
+          0.0,
+          5.165283203125
+        ],
+        [
+          0.0,
+          0.83056640625,
+          5.165283203125
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "token_grid": [
+        8,
+        8
+      ],
+      "image_grid_thw": [
+        1,
+        16,
+        16
+      ],
+      "token_axis_span_deg": [
+        {
+          "min": 6.617970577499513,
+          "max": 8.34255316940187,
+          "mean": 7.593971912765774
+        },
+        {
+          "min": 6.617970577499513,
+          "max": 8.34255316940187,
+          "mean": 7.593971912765774
+        }
+      ]
+    },
+    {
+      "mode": "inference",
+      "camera": "right_wrist",
+      "raw_hw": [
+        224,
+        224
+      ],
+      "raw_K": [
+        [
+          181.37650781710803,
+          0.0,
+          112.0
+        ],
+        [
+          0.0,
+          181.37650781710803,
+          112.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "K_after_augmentation": [
+        [
+          218.37688889443695,
+          0.0,
+          128.62874779541448
+        ],
+        [
+          0.0,
+          218.37688889443695,
+          128.62874779541448
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "raw_FOV_xy_deg": [
+        63.390663249926845,
+        63.390663249926845
+      ],
+      "effective_FOV_xy_deg": [
+        60.75177530212619,
+        60.75177530212619
+      ],
+      "raw_from_augmented": [
+        [
+          0.83056640625,
+          0.0,
+          5.165283203125
+        ],
+        [
+          0.0,
+          0.83056640625,
+          5.165283203125
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "token_grid": [
+        8,
+        8
+      ],
+      "image_grid_thw": [
+        1,
+        16,
+        16
+      ],
+      "token_axis_span_deg": [
+        {
+          "min": 6.617970577499513,
+          "max": 8.34255316940187,
+          "mean": 7.593971912765774
+        },
+        {
+          "min": 6.617970577499513,
+          "max": 8.34255316940187,
+          "mean": 7.593971912765774
+        }
+      ]
+    }
+  ],
+  "reused_fk8": {
+    "head": {
+      "direction": "base_from_camera",
+      "quaternion_order": "xyzw",
+      "camera_from_optical": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "max_translation_m": 1.4190907354585172e-06,
+      "max_rotation_deg": 0.013977598718628737,
+      "passed": true
+    },
+    "left_wrist": {
+      "direction": "base_from_camera",
+      "quaternion_order": "xyzw",
+      "camera_from_optical": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "max_translation_m": 8.391909571163427e-07,
+      "max_rotation_deg": 0.014076691201894222,
+      "passed": true
+    },
+    "right_wrist": {
+      "direction": "base_from_camera",
+      "quaternion_order": "xyzw",
+      "camera_from_optical": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "max_translation_m": 1.3519224879303002e-06,
+      "max_rotation_deg": 0.01045150531712384,
+      "passed": true
+    }
+  },
+  "sample_sources": [
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "raw_state": [
+        -1.4133217518974561e-05,
+        8.767148392507806e-05,
+        1.6601639799773693e-05,
+        -0.007799071725457907,
+        0.0041305688209831715,
+        -0.01504022441804409,
+        -0.03849249333143234,
+        0.3916047215461731,
+        -0.07793513685464859,
+        -0.007061755750328302,
+        0.0015986817888915539,
+        -4.8452799092046916e-05,
+        9.879967547021806e-05,
+        -0.0023593963123857975,
+        -0.00045729236444458365,
+        0.0021604946814477444,
+        -0.0015752727631479502,
+        0.18163466453552246,
+        0.25985240936279297,
+        0.5202673673629761,
+        -0.18697363138198853,
+        0.9801410436630249,
+        0.00046895889681763947,
+        0.066062331199646,
+        0.04998372867703438,
+        0.04999999329447746,
+        9.385375597048551e-05,
+        1.1680367606459185e-07,
+        -1.4669649600982666,
+        0.029380828142166138,
+        -0.055445827543735504,
+        -0.035624053329229355,
+        0.01635197550058365,
+        0.8416426777839661,
+        -0.10966061800718307,
+        -0.0035796179436147213,
+        -0.0009422052535228431,
+        -0.040986452251672745,
+        0.01896708272397518,
+        -0.0217729602009058,
+        -0.004240613430738449,
+        -0.0024196088779717684,
+        0.8365328311920166,
+        -0.2491908073425293,
+        1.0887609720230103,
+        0.012918012216687202,
+        0.9442287087440491,
+        -0.02797221764922142,
+        0.32784584164619446,
+        0.04999988526105881,
+        0.049929022789001465,
+        -1.1452091712271795e-05,
+        -3.859619391732849e-05,
+        0.8251866102218628,
+        -1.0844717025756836,
+        -0.2509281039237976,
+        0.00028503016801550984,
+        0.0016079350607469678,
+        0.000747302605304867,
+        0.0016011950792744756,
+        -0.0018128316150978208
+      ]
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "raw_state": [
+        -0.000632074719760567,
+        0.0004991167224943638,
+        0.00014811160508543253,
+        0.0007289228960871696,
+        -0.017490191385149956,
+        0.07324948906898499,
+        -0.03092392161488533,
+        0.21618607640266418,
+        -0.07559836655855179,
+        0.005000845529139042,
+        -0.0008963457075878978,
+        0.0028582136146724224,
+        -0.003332325257360935,
+        0.00022165791597217321,
+        -0.0001514502801001072,
+        0.0008781634387560189,
+        -0.00580967403948307,
+        0.17584800720214844,
+        0.24515008926391602,
+        0.522793173789978,
+        -0.14514745771884918,
+        0.9874281287193298,
+        -0.003464899957180023,
+        0.06249723210930824,
+        0.049987707287073135,
+        0.04999997094273567,
+        0.00017428350111003965,
+        -2.273318386869505e-06,
+        -1.1253886222839355,
+        0.17445863783359528,
+        -0.06672403216362,
+        -0.6992801427841187,
+        0.12955178320407867,
+        1.0446066856384277,
+        -0.108829066157341,
+        -0.003231080248951912,
+        0.003462310414761305,
+        -0.007423973176628351,
+        0.005624521989375353,
+        0.02891450747847557,
+        0.0009337305091321468,
+        0.0010064091766253114,
+        0.8128440380096436,
+        -0.18167877197265625,
+        1.1027220487594604,
+        -0.02201790362596512,
+        0.9190928936004639,
+        -0.027509424835443497,
+        0.39246243238449097,
+        0.049994613975286484,
+        0.04998183995485306,
+        -2.855234924936667e-06,
+        -3.821842256002128e-07,
+        0.8174948692321777,
+        -1.0704699754714966,
+        -0.22932744026184082,
+        0.0009271175367757678,
+        -0.00786445289850235,
+        0.004226531833410263,
+        0.0009658425115048885,
+        0.002222724724560976
+      ]
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "raw_state": [
+        -0.0008879071683622897,
+        -0.0002670921676326543,
+        -0.00021651468705385923,
+        -0.005720169749110937,
+        0.0024056348484009504,
+        0.03609175980091095,
+        -0.04176047071814537,
+        0.17424440383911133,
+        -0.08073176443576813,
+        0.006696396507322788,
+        0.0015635626623407006,
+        -0.0021166466176509857,
+        -0.0028384060133248568,
+        -0.0035014133900403976,
+        -0.0026903441175818443,
+        0.0007912673754617572,
+        0.0034872484393417835,
+        0.16786575317382812,
+        0.2598118782043457,
+        0.5298921465873718,
+        -0.10545612126588821,
+        0.9930829405784607,
+        0.008382349275052547,
+        0.05094121769070625,
+        0.0499868206679821,
+        0.05000000074505806,
+        6.689202564302832e-06,
+        0.00011888399603776634,
+        -1.37029230594635,
+        0.1745000034570694,
+        -0.18108023703098297,
+        -0.19824807345867157,
+        0.27974867820739746,
+        0.7826852202415466,
+        0.1201847717165947,
+        -0.0011072790948674083,
+        -6.123445928096771e-07,
+        -0.03129737824201584,
+        -0.000231399288168177,
+        -0.045886848121881485,
+        -0.006949834991246462,
+        0.004498056136071682,
+        0.8469491004943848,
+        -0.12585067749023438,
+        1.0811941623687744,
+        -0.09830678999423981,
+        0.923855185508728,
+        0.051490116864442825,
+        0.3663006126880646,
+        0.049949247390031815,
+        0.049999918788671494,
+        -2.452019543852657e-06,
+        6.0728940297849476e-05,
+        0.7944348454475403,
+        -1.028261661529541,
+        -0.2592190206050873,
+        0.0009655410540290177,
+        -0.0031705249566584826,
+        0.003994713071733713,
+        0.0012841681018471718,
+        -0.002780050737783313
+      ]
+    }
+  ],
+  "reprojection_feasibility": [
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "camera": "head",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.zed_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 1943,
+      "decoder_next_frame": 1944.0,
+      "task_instance": 1,
+      "raw_episode": 400010,
+      "RGB_shape": [
+        720,
+        720,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "right_gripper_link",
+          "visible_in_frame_vertices": 1306,
+          "bbox_xy": [
+            [
+              445.75100358903717,
+              388.87996895238217
+            ],
+            [
+              501.8870272355318,
+              427.9903126348225
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link1",
+          "visible_in_frame_vertices": 2627,
+          "bbox_xy": [
+            [
+              439.4246896723738,
+              404.1556343126021
+            ],
+            [
+              472.6608711269586,
+              430.93047099869057
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link2",
+          "visible_in_frame_vertices": 2627,
+          "bbox_xy": [
+            [
+              472.9500892081953,
+              411.2118859944715
+            ],
+            [
+              503.2958476211521,
+              430.30861029077545
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8000-frame1943-head-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "camera": "left_wrist",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 1943,
+      "decoder_next_frame": 1944.0,
+      "task_instance": 1,
+      "raw_episode": 400010,
+      "RGB_shape": [
+        480,
+        480,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "left_gripper_finger_link1",
+          "visible_in_frame_vertices": 225,
+          "bbox_xy": [
+            [
+              0.21048958663388648,
+              266.06273690451576
+            ],
+            [
+              51.28993575070843,
+              338.1075163342221
+            ]
+          ]
+        },
+        {
+          "link": "left_gripper_finger_link2",
+          "visible_in_frame_vertices": 139,
+          "bbox_xy": [
+            [
+              448.94549562189786,
+              265.3806932972564
+            ],
+            [
+              479.3839637811279,
+              331.04606007702625
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8000-frame1943-left_wrist-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "camera": "right_wrist",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 1943,
+      "decoder_next_frame": 1944.0,
+      "task_instance": 1,
+      "raw_episode": 400010,
+      "RGB_shape": [
+        480,
+        480,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "right_gripper_finger_link1",
+          "visible_in_frame_vertices": 225,
+          "bbox_xy": [
+            [
+              0.13858584117697717,
+              266.06320166377
+            ],
+            [
+              51.22550708130079,
+              338.10804137282696
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link2",
+          "visible_in_frame_vertices": 140,
+          "bbox_xy": [
+            [
+              448.664813705737,
+              265.38138596286626
+            ],
+            [
+              479.77914867341354,
+              331.04694562503863
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8000-frame1943-right_wrist-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "camera": "head",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.zed_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 6342,
+      "decoder_next_frame": 6343.0,
+      "task_instance": 2,
+      "raw_episode": 400020,
+      "RGB_shape": [
+        720,
+        720,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "right_gripper_link",
+          "visible_in_frame_vertices": 1306,
+          "bbox_xy": [
+            [
+              418.3182206917417,
+              400.0857604083447
+            ],
+            [
+              475.10369842802777,
+              438.2649711543028
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link1",
+          "visible_in_frame_vertices": 2627,
+          "bbox_xy": [
+            [
+              412.02413101524064,
+              412.01627716911065
+            ],
+            [
+              445.7064021475479,
+              435.8648151749181
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link2",
+          "visible_in_frame_vertices": 2627,
+          "bbox_xy": [
+            [
+              446.04530280216215,
+              416.65317989197445
+            ],
+            [
+              476.78558432623066,
+              435.1316397076464
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8001-frame2463-head-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "camera": "left_wrist",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 6342,
+      "decoder_next_frame": 6343.0,
+      "task_instance": 2,
+      "raw_episode": 400020,
+      "RGB_shape": [
+        480,
+        480,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "left_gripper_finger_link1",
+          "visible_in_frame_vertices": 225,
+          "bbox_xy": [
+            [
+              0.19276596603567034,
+              266.06278163583636
+            ],
+            [
+              51.27404897765012,
+              338.1075582479168
+            ]
+          ]
+        },
+        {
+          "link": "left_gripper_finger_link2",
+          "visible_in_frame_vertices": 139,
+          "bbox_xy": [
+            [
+              448.9454188189898,
+              265.38078555392696
+            ],
+            [
+              479.3838866739233,
+              331.0461623370003
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8001-frame2463-left_wrist-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "camera": "right_wrist",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 6342,
+      "decoder_next_frame": 6343.0,
+      "task_instance": 2,
+      "raw_episode": 400020,
+      "RGB_shape": [
+        480,
+        480,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "right_gripper_finger_link1",
+          "visible_in_frame_vertices": 225,
+          "bbox_xy": [
+            [
+              0.16199885963536126,
+              266.06292630894416
+            ],
+            [
+              51.24649706130677,
+              338.10775265095856
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link2",
+          "visible_in_frame_vertices": 140,
+          "bbox_xy": [
+            [
+              448.8738459948123,
+              265.38080360467893
+            ],
+            [
+              479.99643714456147,
+              331.0462698627754
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8001-frame2463-right_wrist-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "camera": "head",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.zed_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 10262,
+      "decoder_next_frame": 10263.0,
+      "task_instance": 3,
+      "raw_episode": 400030,
+      "RGB_shape": [
+        720,
+        720,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "right_gripper_link",
+          "visible_in_frame_vertices": 1306,
+          "bbox_xy": [
+            [
+              397.0866993580415,
+              391.41046180297275
+            ],
+            [
+              450.2353592110547,
+              429.8722458190527
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link1",
+          "visible_in_frame_vertices": 2627,
+          "bbox_xy": [
+            [
+              388.7321199178536,
+              403.9266058937877
+            ],
+            [
+              423.07663325699406,
+              428.9446768207009
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link2",
+          "visible_in_frame_vertices": 2627,
+          "bbox_xy": [
+            [
+              423.59062754294484,
+              408.00527255351557
+            ],
+            [
+              449.8049602608588,
+              425.94392261936844
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8002-frame1985-head-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "camera": "left_wrist",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.left_realsense_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 10262,
+      "decoder_next_frame": 10263.0,
+      "task_instance": 3,
+      "raw_episode": 400030,
+      "RGB_shape": [
+        480,
+        480,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "left_gripper_finger_link1",
+          "visible_in_frame_vertices": 225,
+          "bbox_xy": [
+            [
+              0.19676862214829324,
+              266.0628051283856
+            ],
+            [
+              51.27764949336977,
+              338.1076012890473
+            ]
+          ]
+        },
+        {
+          "link": "left_gripper_finger_link2",
+          "visible_in_frame_vertices": 139,
+          "bbox_xy": [
+            [
+              448.9455232516206,
+              265.38072712072955
+            ],
+            [
+              479.3839930054978,
+              331.0460876634058
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8002-frame1985-left_wrist-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "camera": "right_wrist",
+      "video": "/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001/train/videos/observation.rgb.right_realsense_link_camera_0/chunk-040/file-000.mp4",
+      "video_frame_offset": 10262,
+      "decoder_next_frame": 10263.0,
+      "task_instance": 3,
+      "raw_episode": 400030,
+      "RGB_shape": [
+        480,
+        480,
+        3
+      ],
+      "mesh_envelopes": [
+        {
+          "link": "right_gripper_finger_link1",
+          "visible_in_frame_vertices": 225,
+          "bbox_xy": [
+            [
+              0.36355448441319577,
+              266.06255952933935
+            ],
+            [
+              51.427083301794916,
+              338.10723539428596
+            ]
+          ]
+        },
+        {
+          "link": "right_gripper_finger_link2",
+          "visible_in_frame_vertices": 139,
+          "bbox_xy": [
+            [
+              448.945200901797,
+              265.3808525277372
+            ],
+            [
+              479.38365924994486,
+              331.0462495845241
+            ]
+          ]
+        }
+      ],
+      "overlay": "v091-episode8002-frame1985-right_wrist-mesh-candidate.png",
+      "reliable_correspondences": 0,
+      "pixel_error": null,
+      "normalized_pixel_error": null,
+      "limitation": "Candidate visual-mesh silhouette, not an occlusion-certified correspondence or joint-centre label."
+    }
+  ],
+  "sensitivity": [
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.750481128692627,
+        "p95": 3.016253447532654,
+        "max": 3.016944646835327
+      },
+      "cosine_abs_delta": {
+        "mean": 0.02410687412657422,
+        "p95": 0.0457486684210313,
+        "max": 0.052010958299760435
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.4540817934885386,
+        "p95": 3.628216199651396,
+        "max": 6.745886740428753
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 1.000933264853777,
+        "p95": 2.9347132904052526,
+        "max": 6.449179283962203
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.02410687412657422,
+          "p95": 0.0457486684210313,
+          "max": 0.052010958299760435
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0135400418397135,
+          "p95": 0.03420254849845372,
+          "max": 0.05708243376261146
+        },
+        "log1p_lateral": {
+          "mean": 0.006797194045703994,
+          "p95": 0.02066588331480637,
+          "max": 0.035551889484220944
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.3353605270385742,
+        "p95": 1.4690037965774536,
+        "max": 1.4691369533538818
+      },
+      "cosine_abs_delta": {
+        "mean": 0.011736791435076603,
+        "p95": 0.022233596427614757,
+        "max": 0.025409110577257338
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.7075857642608258,
+        "p95": 1.7689711814921572,
+        "max": 3.2794268210792676
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.48533781856397584,
+        "p95": 1.4268919638953963,
+        "max": 3.1174989876557757
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.011736791435076603,
+          "p95": 0.022233596427614757,
+          "max": 0.025409110577257338
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.00659074666818045,
+          "p95": 0.016722094020039047,
+          "max": 0.02796669083710568
+        },
+        "log1p_lateral": {
+          "mean": 0.0032952719893546223,
+          "p95": 0.010120237062777367,
+          "max": 0.01702784695202919
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 1.261299967765808,
+        "p95": 1.3974578380584717,
+        "max": 1.3975977897644043
+      },
+      "cosine_abs_delta": {
+        "mean": 0.011138420323538087,
+        "p95": 0.021169078897923674,
+        "max": 0.024248637815391272
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6709038968789979,
+        "p95": 1.688987211010426,
+        "max": 3.1011432274005157
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4571450748574369,
+        "p95": 1.3385902953881952,
+        "max": 2.9160722370697667
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.011138420323538087,
+          "p95": 0.021169078897923674,
+          "max": 0.024248637815391272
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006252944787828431,
+          "p95": 0.01597479486519874,
+          "max": 0.026820015375398576
+        },
+        "log1p_lateral": {
+          "mean": 0.0031044772121174686,
+          "p95": 0.009558623518752252,
+          "max": 0.015669400527003607
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 2.4538331031799316,
+        "p95": 2.7289089441299437,
+        "max": 2.729360818862915
+      },
+      "cosine_abs_delta": {
+        "mean": 0.021712625567312648,
+        "p95": 0.04129338424206852,
+        "max": 0.04737416198984967
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.307297540972579,
+        "p95": 3.3052090118303745,
+        "max": 6.033257598242714
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.887890714368962,
+        "p95": 2.600101550990658,
+        "max": 5.643447073033247
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.021712625567312648,
+          "p95": 0.04129338424206852,
+          "max": 0.04737416198984967
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.012188214765154097,
+          "p95": 0.03117173701815802,
+          "max": 0.05250799859262334
+        },
+        "log1p_lateral": {
+          "mean": 0.006031176460026958,
+          "p95": 0.018512815851069758,
+          "max": 0.030105909636120365
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2017555236816406,
+        "p95": 2.881833398342132,
+        "max": 2.927168846130371
+      },
+      "cosine_abs_delta": {
+        "mean": 0.017166755928396202,
+        "p95": 0.041263016941020934,
+        "max": 0.05043735144656247
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.0775313534069537,
+        "p95": 3.485735442954403,
+        "max": 4.5986195148969955
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.9369777602293621,
+        "p95": 2.434509976275353,
+        "max": 4.595325613601017
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.017166755928396202,
+          "p95": 0.041263016941020934,
+          "max": 0.05043735144656247
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.009849951183020204,
+          "p95": 0.03315974545498174,
+          "max": 0.04583097705432637
+        },
+        "log1p_lateral": {
+          "mean": 0.006517885953546546,
+          "p95": 0.01875385564916826,
+          "max": 0.03961796598775824
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0552587509155273,
+        "p95": 1.3916641891002652,
+        "max": 1.4156831502914429
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008190423916477108,
+        "p95": 0.019781092609721152,
+        "max": 0.02438302487502033
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.5142192555191419,
+        "p95": 1.6663170352505856,
+        "max": 2.219086267255932
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4521833126910637,
+        "p95": 1.178025801276511,
+        "max": 2.2174086004840774
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008190423916477108,
+          "p95": 0.019781092609721152,
+          "max": 0.02438302487502033
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004692573733953695,
+          "p95": 0.015829566819638208,
+          "max": 0.022094643474930634
+        },
+        "log1p_lateral": {
+          "mean": 0.0031428386777627207,
+          "p95": 0.008963014975845727,
+          "max": 0.018921227024777637
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9739606380462646,
+        "p95": 1.3016456246376036,
+        "max": 1.3270692825317383
+      },
+      "cosine_abs_delta": {
+        "mean": 0.007499379887402721,
+        "p95": 0.018194238833074805,
+        "max": 0.0228280482133658
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.471030232887991,
+        "p95": 1.5329405833664822,
+        "max": 2.0707455328174973
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.42106444180713865,
+        "p95": 1.0885164622968846,
+        "max": 2.0688066450991585
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.007499379887402721,
+          "p95": 0.018194238833074805,
+          "max": 0.0228280482133658
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004285248549438441,
+          "p95": 0.014505957090740929,
+          "max": 0.020572308973893658
+        },
+        "log1p_lateral": {
+          "mean": 0.002918627934301578,
+          "p95": 0.00837980439160769,
+          "max": 0.017336097207866163
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8752729892730713,
+        "p95": 2.520057320594787,
+        "max": 2.572681427001953
+      },
+      "cosine_abs_delta": {
+        "mean": 0.014388628905396078,
+        "p95": 0.03501682286260627,
+        "max": 0.04421263331758586
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.9039207956404064,
+        "p95": 2.947904655774458,
+        "max": 4.004573063322425
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.8133358261214928,
+        "p95": 2.112723228496222,
+        "max": 4.000341671381413
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.014388628905396078,
+          "p95": 0.03501682286260627,
+          "max": 0.04421263331758586
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.008212105602226526,
+          "p95": 0.027791909088148214,
+          "max": 0.039737257975084275
+        },
+        "log1p_lateral": {
+          "mean": 0.005629661533855779,
+          "p95": 0.01605745902732631,
+          "max": 0.033255018530682995
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.201768636703491,
+        "p95": 2.8819481015205377,
+        "max": 2.927168846130371
+      },
+      "cosine_abs_delta": {
+        "mean": 0.019874824173162355,
+        "p95": 0.04284599182483752,
+        "max": 0.04892980667683093
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.4423810495190754,
+        "p95": 3.676754855309275,
+        "max": 6.755605269810783
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.6332959052134651,
+        "p95": 2.4433870244607836,
+        "max": 5.960781379430635
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.019874824173162355,
+          "p95": 0.04284599182483752,
+          "max": 0.04892980667683093
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.013611466331420193,
+          "p95": 0.036099744981954236,
+          "max": 0.06667267533791704
+        },
+        "log1p_lateral": {
+          "mean": 0.0038906199392909954,
+          "p95": 0.015483021258466012,
+          "max": 0.03872168492668604
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0552432537078857,
+        "p95": 1.391783148050308,
+        "max": 1.4156831502914429
+      },
+      "cosine_abs_delta": {
+        "mean": 0.009554254501981446,
+        "p95": 0.020610963720511476,
+        "max": 0.023644032376504184
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6941045162136543,
+        "p95": 1.7664060653019724,
+        "max": 3.259180021611474
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.3027907528675629,
+        "p95": 1.1576816160491137,
+        "max": 2.847538748149747
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.009554254501981446,
+          "p95": 0.020610963720511476,
+          "max": 0.023644032376504184
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006551399101476756,
+          "p95": 0.017351537136613693,
+          "max": 0.032076584507799905
+        },
+        "log1p_lateral": {
+          "mean": 0.0018565731666467776,
+          "p95": 0.007417387736509582,
+          "max": 0.01831089674602271
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9739469885826111,
+        "p95": 1.3014145374298094,
+        "max": 1.3272167444229126
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008862230089191498,
+        "p95": 0.019131344242270396,
+        "max": 0.022209781533528372
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6449821589290317,
+        "p95": 1.6416090343676082,
+        "max": 3.0399599783742737
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.2782219609705679,
+        "p95": 1.0634161432974774,
+        "max": 2.610510017235479
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008862230089191498,
+          "p95": 0.019131344242270396,
+          "max": 0.022209781533528372
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0060897395642316365,
+          "p95": 0.01613164788752473,
+          "max": 0.02974238238730295
+        },
+        "log1p_lateral": {
+          "mean": 0.0016999739446510501,
+          "p95": 0.006722515863636561,
+          "max": 0.016497115456986178
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8752623796463013,
+        "p95": 2.520057320594787,
+        "max": 2.572681427001953
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01709868707325392,
+        "p95": 0.03683648449581957,
+        "max": 0.04310864012661972
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.2453745379353003,
+        "p95": 3.178532851989408,
+        "max": 5.877703294564007
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.5346271651186749,
+        "p95": 2.0456216434551533,
+        "max": 5.009321166583369
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01709868707325392,
+          "p95": 0.03683648449581957,
+          "max": 0.04310864012661972
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.011760088991293079,
+          "p95": 0.03109904362322674,
+          "max": 0.05733167372482692
+        },
+        "log1p_lateral": {
+          "mean": 0.0032615723058867087,
+          "p95": 0.012877839089105517,
+          "max": 0.031420138415554466
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.201521873474121,
+        "p95": 2.8871655821800224,
+        "max": 2.9190657138824463
+      },
+      "cosine_abs_delta": {
+        "mean": 0.020020517323243104,
+        "p95": 0.04032894297925593,
+        "max": 0.04845402387676945
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.1957625830046108,
+        "p95": 3.2984325921930098,
+        "max": 6.287247392087769
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.7198340321545711,
+        "p95": 2.249078712383264,
+        "max": 4.12432848146933
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.020020517323243104,
+          "p95": 0.04032894297925593,
+          "max": 0.04845402387676945
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.01127847492623619,
+          "p95": 0.03114245959078455,
+          "max": 0.057569305839498264
+        },
+        "log1p_lateral": {
+          "mean": 0.004953566336837122,
+          "p95": 0.015570070026518203,
+          "max": 0.03310774898889307
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0551514625549316,
+        "p95": 1.3947432100772854,
+        "max": 1.4113914966583252
+      },
+      "cosine_abs_delta": {
+        "mean": 0.009602925157257355,
+        "p95": 0.019395703770091866,
+        "max": 0.02334893425286172
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.5733038151016184,
+        "p95": 1.5875225084556321,
+        "max": 3.0274818079903176
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.34266546261403463,
+        "p95": 1.0812480863350822,
+        "max": 1.9516163269960307
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.009602925157257355,
+          "p95": 0.019395703770091866,
+          "max": 0.02334893425286172
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.005411196835080166,
+          "p95": 0.014964604158066414,
+          "max": 0.027887309233948
+        },
+        "log1p_lateral": {
+          "mean": 0.002361127850808788,
+          "p95": 0.007440808062398274,
+          "max": 0.015974405153150836
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9738154411315918,
+        "p95": 1.304721891880035,
+        "max": 1.3223422765731812
+      },
+      "cosine_abs_delta": {
+        "mean": 0.00887172306890219,
+        "p95": 0.018100114270173023,
+        "max": 0.021731200579021392
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.5292382886634452,
+        "p95": 1.4734537564931012,
+        "max": 2.81526846011067
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.3113222161992324,
+        "p95": 0.9948603066643247,
+        "max": 1.758679037856048
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.00887172306890219,
+          "p95": 0.018100114270173023,
+          "max": 0.021731200579021392
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.005001657202165573,
+          "p95": 0.014006427151626503,
+          "max": 0.026198802288360468
+        },
+        "log1p_lateral": {
+          "mean": 0.002148000868360386,
+          "p95": 0.006806021508788656,
+          "max": 0.014627612492637672
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8749943971633911,
+        "p95": 2.526480627059936,
+        "max": 2.5629236698150635
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01708635153620919,
+        "p95": 0.03510391961246906,
+        "max": 0.04207436516371746
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.0189235992904626,
+        "p95": 2.84636722370964,
+        "max": 5.436797576768493
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.5951348856467699,
+        "p95": 1.9263797583561004,
+        "max": 3.348513615738935
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01708635153620919,
+          "p95": 0.03510391961246906,
+          "max": 0.04207436516371746
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.00963508364175551,
+          "p95": 0.027319842669729005,
+          "max": 0.0508157381540999
+        },
+        "log1p_lateral": {
+          "mean": 0.0041086216812619425,
+          "p95": 0.01302466660656576,
+          "max": 0.027384278199292872
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2015225887298584,
+        "p95": 2.8871761322021476,
+        "max": 2.919132947921753
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01734109990866024,
+        "p95": 0.041689747098183905,
+        "max": 0.050562521362176
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.0932981675749598,
+        "p95": 3.533851796389609,
+        "max": 4.626519367335646
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.9331681619336001,
+        "p95": 2.417838546333606,
+        "max": 4.577969927446462
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01734109990866024,
+          "p95": 0.041689747098183905,
+          "max": 0.050562521362176
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.010009937704555744,
+          "p95": 0.033774372698367576,
+          "max": 0.046019971282243874
+        },
+        "log1p_lateral": {
+          "mean": 0.006478278519265463,
+          "p95": 0.018908084387401186,
+          "max": 0.03930342075574669
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0551410913467407,
+        "p95": 1.3947432100772854,
+        "max": 1.4113914966583252
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008273284453434572,
+        "p95": 0.01992427003740894,
+        "max": 0.024452248875271813
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.5217171726104276,
+        "p95": 1.6907146588193367,
+        "max": 2.232464686806246
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.45031590706706653,
+        "p95": 1.177453170292029,
+        "max": 2.2082645527280063
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008273284453434572,
+          "p95": 0.01992427003740894,
+          "max": 0.024452248875271813
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004768692371705754,
+          "p95": 0.016121631559918838,
+          "max": 0.02219490248932711
+        },
+        "log1p_lateral": {
+          "mean": 0.003123422040871258,
+          "p95": 0.009038798385246516,
+          "max": 0.018765945062873463
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9737839698791504,
+        "p95": 1.3047452986240384,
+        "max": 1.3224903345108032
+      },
+      "cosine_abs_delta": {
+        "mean": 0.0075744405812644185,
+        "p95": 0.018359821894391615,
+        "max": 0.022907125343342823
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.47786566218953086,
+        "p95": 1.559229672534368,
+        "max": 2.0830045098935823
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.41914753826871903,
+        "p95": 1.079416563711936,
+        "max": 2.0590023898666017
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.0075744405812644185,
+          "p95": 0.018359821894391615,
+          "max": 0.022907125343342823
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004354605850326297,
+          "p95": 0.014793992969813152,
+          "max": 0.020680427309361996
+        },
+        "log1p_lateral": {
+          "mean": 0.002898603666870248,
+          "p95": 0.008233397976014856,
+          "max": 0.017185825207244876
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8749806880950928,
+        "p95": 2.5265990495681754,
+        "max": 2.563000202178955
+      },
+      "cosine_abs_delta": {
+        "mean": 0.014531500151336038,
+        "p95": 0.035290387457827754,
+        "max": 0.044378313385478374
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.9169472603834893,
+        "p95": 2.9972980314716713,
+        "max": 4.0280312615052605
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.8096191960741013,
+        "p95": 2.095138976466232,
+        "max": 3.9802875538098
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.014531500151336038,
+          "p95": 0.035290387457827754,
+          "max": 0.044378313385478374
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.008344340042197364,
+          "p95": 0.02836385350690429,
+          "max": 0.0399588565674949
+        },
+        "log1p_lateral": {
+          "mean": 0.005590874586766736,
+          "p95": 0.015758225475386887,
+          "max": 0.0329600860848788
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2015206813812256,
+        "p95": 2.8872229337692255,
+        "max": 2.9189987182617188
+      },
+      "cosine_abs_delta": {
+        "mean": 0.019881227016284288,
+        "p95": 0.04260992900678263,
+        "max": 0.04873848423293692
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.4444384610298264,
+        "p95": 3.689395055604406,
+        "max": 6.75978390609373
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.6320810104555853,
+        "p95": 2.452986577206484,
+        "max": 5.885998109092883
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.019881227016284288,
+          "p95": 0.04260992900678263,
+          "max": 0.04873848423293692
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.013635401053235793,
+          "p95": 0.03640012968225979,
+          "max": 0.06676570917701305
+        },
+        "log1p_lateral": {
+          "mean": 0.0038836433124773643,
+          "p95": 0.015473904199091781,
+          "max": 0.0380835231625396
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.055145263671875,
+        "p95": 1.3946247577667232,
+        "max": 1.4113914966583252
+      },
+      "cosine_abs_delta": {
+        "mean": 0.009556886139682955,
+        "p95": 0.020567789976577353,
+        "max": 0.02363554764717357
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6950690248087968,
+        "p95": 1.7772362795741792,
+        "max": 3.262482704624059
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.3021963119767479,
+        "p95": 1.1727534440001484,
+        "max": 2.812512275071599
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.009556886139682955,
+          "p95": 0.020567789976577353,
+          "max": 0.02363554764717357
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006562737013643683,
+          "p95": 0.017430994296068945,
+          "max": 0.03213659994607415
+        },
+        "log1p_lateral": {
+          "mean": 0.0018531291872377605,
+          "p95": 0.007351631303587569,
+          "max": 0.018016662143129247
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9738223552703857,
+        "p95": 1.3045953333377835,
+        "max": 1.3224903345108032
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008864283165179822,
+        "p95": 0.019146038492035444,
+        "max": 0.02225285112524711
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6458408289345261,
+        "p95": 1.654096160293328,
+        "max": 3.0451529342000683
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.2776153042550551,
+        "p95": 1.0681025820392764,
+        "max": 2.5792925268719458
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008864283165179822,
+          "p95": 0.019146038492035444,
+          "max": 0.02225285112524711
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006100005227359818,
+          "p95": 0.016206453558294698,
+          "max": 0.02982265425600658
+        },
+        "log1p_lateral": {
+          "mean": 0.0016965392477641353,
+          "p95": 0.006677281550457603,
+          "max": 0.016393575254490367
+        }
+      }
+    },
+    {
+      "episode": 8000,
+      "frame": 1943,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.874986171722412,
+        "p95": 2.526611137390136,
+        "max": 2.5629236698150635
+      },
+      "cosine_abs_delta": {
+        "mean": 0.017103209781786657,
+        "p95": 0.03687607378906427,
+        "max": 0.04320773276970005
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.2470169392427264,
+        "p95": 3.1873788548983493,
+        "max": 5.8895475882007275
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.5334574199194827,
+        "p95": 2.045744448034287,
+        "max": 4.950036729625218
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.017103209781786657,
+          "p95": 0.03687607378906427,
+          "max": 0.04320773276970005
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.01177984004587016,
+          "p95": 0.03129767027931209,
+          "max": 0.05750706075549705
+        },
+        "log1p_lateral": {
+          "mean": 0.003255045830890252,
+          "p95": 0.012758095837274108,
+          "max": 0.03134926173297198
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.7504734992980957,
+        "p95": 3.016263175010681,
+        "max": 3.0168795585632324
+      },
+      "cosine_abs_delta": {
+        "mean": 0.024200839088668744,
+        "p95": 0.04545049675213936,
+        "max": 0.052267461908462556
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.4342660677585513,
+        "p95": 3.512731092257688,
+        "max": 6.727728876802108
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 1.0034891894463431,
+        "p95": 2.888789818850962,
+        "max": 6.424998936816539
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.024200839088668744,
+          "p95": 0.04545049675213936,
+          "max": 0.052267461908462556
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.013364483934803792,
+          "p95": 0.033105875545587575,
+          "max": 0.056592485250795965
+        },
+        "log1p_lateral": {
+          "mean": 0.00685993785385219,
+          "p95": 0.020113523621579074,
+          "max": 0.03517772566249877
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.3353601694107056,
+        "p95": 1.4691169798374175,
+        "max": 1.4692702293395996
+      },
+      "cosine_abs_delta": {
+        "mean": 0.011782597983315126,
+        "p95": 0.022043273269410413,
+        "max": 0.02549087954863746
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.698118116931816,
+        "p95": 1.726328893040474,
+        "max": 3.271069227677381
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.48693211288723887,
+        "p95": 1.4113904563283874,
+        "max": 3.1051685570027576
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.011782597983315126,
+          "p95": 0.022043273269410413,
+          "max": 0.02549087954863746
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006507072005875989,
+          "p95": 0.01611501073562366,
+          "max": 0.027731903348891085
+        },
+        "log1p_lateral": {
+          "mean": 0.003329321517045949,
+          "p95": 0.009831964966618579,
+          "max": 0.016846768867127326
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 1.2612924575805664,
+        "p95": 1.3974578380584717,
+        "max": 1.3975977897644043
+      },
+      "cosine_abs_delta": {
+        "mean": 0.011182213623391533,
+        "p95": 0.02095578804743975,
+        "max": 0.024248991333165236
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6622589258584969,
+        "p95": 1.65844538686402,
+        "max": 3.0940345854545193
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4588300208106374,
+        "p95": 1.328951506458005,
+        "max": 2.9034330793598406
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.011182213623391533,
+          "p95": 0.02095578804743975,
+          "max": 0.024248991333165236
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006176956563632858,
+          "p95": 0.01544214632968205,
+          "max": 0.026604599676202212
+        },
+        "log1p_lateral": {
+          "mean": 0.0031384671274447768,
+          "p95": 0.009361058160700528,
+          "max": 0.015499586951306932
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 2.453833818435669,
+        "p95": 2.7289089441299437,
+        "max": 2.729504108428955
+      },
+      "cosine_abs_delta": {
+        "mean": 0.021797979124907035,
+        "p95": 0.04085333149905479,
+        "max": 0.04730431777578249
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.290723169485396,
+        "p95": 3.2375666670949013,
+        "max": 6.020118863069801
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.8912664564052641,
+        "p95": 2.580735398751612,
+        "max": 5.617994912888291
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.021797979124907035,
+          "p95": 0.04085333149905479,
+          "max": 0.04730431777578249
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.012042938790380752,
+          "p95": 0.030203893227493464,
+          "max": 0.052095444273549285
+        },
+        "log1p_lateral": {
+          "mean": 0.006098395531044468,
+          "p95": 0.018240855856124435,
+          "max": 0.02977677752339991
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.201770782470703,
+        "p95": 2.881843876838684,
+        "max": 2.927168846130371
+      },
+      "cosine_abs_delta": {
+        "mean": 0.016974125496348705,
+        "p95": 0.04103862871099412,
+        "max": 0.05050909979503483
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.018611507835892,
+        "p95": 3.2204686346716453,
+        "max": 4.519030409566405
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.9458653893714679,
+        "p95": 2.3515887958002835,
+        "max": 4.427530962321202
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.016974125496348705,
+          "p95": 0.04103862871099412,
+          "max": 0.05050909979503483
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.009307272569937894,
+          "p95": 0.0308015694317371,
+          "max": 0.04493794397827504
+        },
+        "log1p_lateral": {
+          "mean": 0.006682683988490859,
+          "p95": 0.01842960152683945,
+          "max": 0.038965413418214356
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0552690029144287,
+        "p95": 1.3916858613491057,
+        "max": 1.4158215522766113
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008091888368673786,
+        "p95": 0.019697222872913867,
+        "max": 0.024404945557994752
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.4854592204681581,
+        "p95": 1.5390681156908934,
+        "max": 2.179872142940731
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4562266907506599,
+        "p95": 1.1415835647188057,
+        "max": 2.147454652151018
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008091888368673786,
+          "p95": 0.019697222872913867,
+          "max": 0.024404945557994752
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004428443263359387,
+          "p95": 0.014667243424160469,
+          "max": 0.021650516285353763
+        },
+        "log1p_lateral": {
+          "mean": 0.0032222282336175985,
+          "p95": 0.008885484223946678,
+          "max": 0.01869495901263607
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9739786386489868,
+        "p95": 1.301391291618347,
+        "max": 1.3273643255233765
+      },
+      "cosine_abs_delta": {
+        "mean": 0.007397128078357694,
+        "p95": 0.01813866178469481,
+        "max": 0.022826817903641012
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.4435542875351959,
+        "p95": 1.4124052834146044,
+        "max": 2.0327687880630663
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4248681287311334,
+        "p95": 1.0748119258425475,
+        "max": 2.0159206008825095
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.007397128078357694,
+          "p95": 0.01813866178469481,
+          "max": 0.022826817903641012
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0040342907876071985,
+          "p95": 0.013375611304834601,
+          "max": 0.02013623266749373
+        },
+        "log1p_lateral": {
+          "mean": 0.002997093357639901,
+          "p95": 0.008345442591565567,
+          "max": 0.017237420230650335
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8752622604370117,
+        "p95": 2.520057320594787,
+        "max": 2.572681427001953
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01418122718667728,
+        "p95": 0.034857317079933836,
+        "max": 0.04419136071931154
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.850126963703948,
+        "p95": 2.7096136108532898,
+        "max": 3.9299302378319467
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.8202967219650515,
+        "p95": 2.0859289822406035,
+        "max": 3.9059650300915933
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01418122718667728,
+          "p95": 0.034857317079933836,
+          "max": 0.04419136071931154
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.007722107843740996,
+          "p95": 0.02561797435851519,
+          "max": 0.038875831461036486
+        },
+        "log1p_lateral": {
+          "mean": 0.0057814503637367435,
+          "p95": 0.016071430077621435,
+          "max": 0.03313302003753418
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.201749801635742,
+        "p95": 2.881833398342132,
+        "max": 2.927168846130371
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01981609565252876,
+        "p95": 0.042855925607867384,
+        "max": 0.050017395407332826
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.3640595197953407,
+        "p95": 3.4817979411199196,
+        "max": 6.636034993077544
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.6101984218106613,
+        "p95": 2.3140743940996966,
+        "max": 5.622152830463955
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01981609565252876,
+          "p95": 0.042855925607867384,
+          "max": 0.050017395407332826
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.01293438345181079,
+          "p95": 0.0342772831627985,
+          "max": 0.06624895663147651
+        },
+        "log1p_lateral": {
+          "mean": 0.0038413095402770017,
+          "p95": 0.01476914261649892,
+          "max": 0.03369456718490815
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0553038120269775,
+        "p95": 1.391923779249191,
+        "max": 1.4155449867248535
+      },
+      "cosine_abs_delta": {
+        "mean": 0.0095246982935265,
+        "p95": 0.02057184842300442,
+        "max": 0.024235617207670285
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6563463714056934,
+        "p95": 1.6728146998485138,
+        "max": 3.1943391567522017
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.29201314231499914,
+        "p95": 1.111354915470053,
+        "max": 2.6812165718468672
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.0095246982935265,
+          "p95": 0.02057184842300442,
+          "max": 0.024235617207670285
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0062251914121009755,
+          "p95": 0.016371604000622875,
+          "max": 0.03185958856084176
+        },
+        "log1p_lateral": {
+          "mean": 0.0018354981420144157,
+          "p95": 0.007145035547127199,
+          "max": 0.0159274778266576
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9739826917648315,
+        "p95": 1.301668870449066,
+        "max": 1.3270692825317383
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008833036873085186,
+        "p95": 0.01905727889487846,
+        "max": 0.022783633015929367
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6098166708488255,
+        "p95": 1.5583635094742476,
+        "max": 2.9795960851858982
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.2686942254155733,
+        "p95": 1.0145975678216734,
+        "max": 2.4507188174460737
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008833036873085186,
+          "p95": 0.01905727889487846,
+          "max": 0.022783633015929367
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.005786317258592461,
+          "p95": 0.015367525099066175,
+          "max": 0.029728033760448337
+        },
+        "log1p_lateral": {
+          "mean": 0.0016843339903492877,
+          "p95": 0.006523186381266588,
+          "max": 0.01435334046953185
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8752591609954834,
+        "p95": 2.5201352357864373,
+        "max": 2.5726048946380615
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01704126085352413,
+        "p95": 0.036847062716821255,
+        "max": 0.04420833941098304
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.1774428927156813,
+        "p95": 3.0149046041548724,
+        "max": 5.767665952514944
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.5165698187647352,
+        "p95": 1.937847401355386,
+        "max": 4.6964894362190535
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01704126085352413,
+          "p95": 0.036847062716821255,
+          "max": 0.04420833941098304
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.011174280807217005,
+          "p95": 0.029678031647142687,
+          "max": 0.05748044128726327
+        },
+        "log1p_lateral": {
+          "mean": 0.0032342653556966337,
+          "p95": 0.012518993912369103,
+          "max": 0.027429371472249886
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2015109062194824,
+        "p95": 2.8871655821800224,
+        "max": 2.919132947921753
+      },
+      "cosine_abs_delta": {
+        "mean": 0.020097911760237345,
+        "p95": 0.040183293579338974,
+        "max": 0.05007382138797031
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.1856318415831435,
+        "p95": 3.2685652799596343,
+        "max": 6.2796089392729515
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.7337155363759523,
+        "p95": 2.2956703968514347,
+        "max": 4.086972547523016
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.020097911760237345,
+          "p95": 0.040183293579338974,
+          "max": 0.05007382138797031
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.01120069511108673,
+          "p95": 0.030867485041350035,
+          "max": 0.057212411649574746
+        },
+        "log1p_lateral": {
+          "mean": 0.00512505197092847,
+          "p95": 0.01645960982529393,
+          "max": 0.030433410234815814
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.055105447769165,
+        "p95": 1.394646573066711,
+        "max": 1.4112528562545776
+      },
+      "cosine_abs_delta": {
+        "mean": 0.009639081820901499,
+        "p95": 0.019384643228536502,
+        "max": 0.024158284585268974
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.5684896825509028,
+        "p95": 1.5807134532993206,
+        "max": 3.0241473843961697
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.3495174749858431,
+        "p95": 1.0989695970759579,
+        "max": 1.9334251858967866
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.009639081820901499,
+          "p95": 0.019384643228536502,
+          "max": 0.024158284585268974
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0053745324011117085,
+          "p95": 0.014931186862454648,
+          "max": 0.027720733118584917
+        },
+        "log1p_lateral": {
+          "mean": 0.0024456033233255254,
+          "p95": 0.007877842690904316,
+          "max": 0.014781882969619034
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9738319516181946,
+        "p95": 1.304491978883743,
+        "max": 1.3223422765731812
+      },
+      "cosine_abs_delta": {
+        "mean": 0.00890349244652747,
+        "p95": 0.01806271715906363,
+        "max": 0.022533457491189318
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.524861413692854,
+        "p95": 1.4685017769748034,
+        "max": 2.812738593879527
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.31812254086631664,
+        "p95": 1.0216951435262995,
+        "max": 1.7414404624325863
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.00890349244652747,
+          "p95": 0.01806271715906363,
+          "max": 0.022533457491189318
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004968819902609622,
+          "p95": 0.014125885947161687,
+          "max": 0.026053518633662676
+        },
+        "log1p_lateral": {
+          "mean": 0.0022312552815906754,
+          "p95": 0.007209392445549134,
+          "max": 0.013940795470379436
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8749666213989258,
+        "p95": 2.5264685392379755,
+        "max": 2.5627713203430176
+      },
+      "cosine_abs_delta": {
+        "mean": 0.017145794153403865,
+        "p95": 0.035021639502105684,
+        "max": 0.043567442914936166
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.0105297220379552,
+        "p95": 2.8366421679727756,
+        "max": 5.432394936984703
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.6079359236917562,
+        "p95": 1.9744191803326996,
+        "max": 3.314953764215267
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.017145794153403865,
+          "p95": 0.035021639502105684,
+          "max": 0.043567442914936166
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.009572524096950285,
+          "p95": 0.027314723630950402,
+          "max": 0.050544071123559575
+        },
+        "log1p_lateral": {
+          "mean": 0.004267141214282941,
+          "p95": 0.013812123187734629,
+          "max": 0.027063617602154616
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2015295028686523,
+        "p95": 2.8872229337692255,
+        "max": 2.919132947921753
+      },
+      "cosine_abs_delta": {
+        "mean": 0.017150782638032578,
+        "p95": 0.04157296799521282,
+        "max": 0.0506686146319753
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.0336370948379305,
+        "p95": 3.277850123813176,
+        "max": 4.53866652840329
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.9431234274885822,
+        "p95": 2.3487697812195973,
+        "max": 4.345880030783573
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.017150782638032578,
+          "p95": 0.04157296799521282,
+          "max": 0.0506686146319753
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.00945700576261111,
+          "p95": 0.03134119673217717,
+          "max": 0.045157276118547404
+        },
+        "log1p_lateral": {
+          "mean": 0.006646430730498005,
+          "p95": 0.018240182831700952,
+          "max": 0.03902330160229621
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0551772117614746,
+        "p95": 1.394506102800369,
+        "max": 1.4113914966583252
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008176227524081618,
+        "p95": 0.01986823978441482,
+        "max": 0.024490801385724403
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.49264291918608705,
+        "p95": 1.564770163556237,
+        "max": 2.1901338306275164
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4551795838671399,
+        "p95": 1.1349965093842656,
+        "max": 2.1116198329203058
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008176227524081618,
+          "p95": 0.01986823978441482,
+          "max": 0.024490801385724403
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004499936461202492,
+          "p95": 0.014959404299381121,
+          "max": 0.021765231074960242
+        },
+        "log1p_lateral": {
+          "mean": 0.0032073044316329523,
+          "p95": 0.008946943965236303,
+          "max": 0.018653856789344336
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9738052487373352,
+        "p95": 1.3047452986240384,
+        "max": 1.3224903345108032
+      },
+      "cosine_abs_delta": {
+        "mean": 0.007474023864369889,
+        "p95": 0.01829244015243358,
+        "max": 0.02292167915169977
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.4501319560421403,
+        "p95": 1.439707068287501,
+        "max": 2.0436400333474936
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4236898525601624,
+        "p95": 1.0684031637107996,
+        "max": 1.9863015279593055
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.007474023864369889,
+          "p95": 0.01829244015243358,
+          "max": 0.02292167915169977
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004099614943070954,
+          "p95": 0.013679362532315817,
+          "max": 0.02025767047686286
+        },
+        "log1p_lateral": {
+          "mean": 0.002980956129456775,
+          "p95": 0.008217298871044415,
+          "max": 0.017116703565362587
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8749785423278809,
+        "p95": 2.5265990495681754,
+        "max": 2.56284761428833
+      },
+      "cosine_abs_delta": {
+        "mean": 0.014327665309881847,
+        "p95": 0.03515236205088554,
+        "max": 0.04438737555381978
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.8626725149663259,
+        "p95": 2.766307113798061,
+        "max": 3.9520486461405824
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.8178167422866178,
+        "p95": 2.079062716361524,
+        "max": 3.8508645249406475
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.014327665309881847,
+          "p95": 0.03515236205088554,
+          "max": 0.04438737555381978
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.00784667976737352,
+          "p95": 0.026166192753872393,
+          "max": 0.03912263278019176
+        },
+        "log1p_lateral": {
+          "mean": 0.005748335927573913,
+          "p95": 0.015893987452835878,
+          "max": 0.032855710526373164
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2014963626861572,
+        "p95": 2.8871761322021476,
+        "max": 2.9190657138824463
+      },
+      "cosine_abs_delta": {
+        "mean": 0.019799173860195602,
+        "p95": 0.04288294625613326,
+        "max": 0.049940329136296244
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.3640359053895177,
+        "p95": 3.481353752348798,
+        "max": 6.645210185282169
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.6096670119174475,
+        "p95": 2.3336792207090786,
+        "max": 5.56223814431921
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.019799173860195602,
+          "p95": 0.04288294625613326,
+          "max": 0.049940329136296244
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.012937015450956749,
+          "p95": 0.03425988429791228,
+          "max": 0.06635712072311711
+        },
+        "log1p_lateral": {
+          "mean": 0.00384003798551325,
+          "p95": 0.014998060828063597,
+          "max": 0.033498696708510245
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.055116891860962,
+        "p95": 1.3946247577667232,
+        "max": 1.4113914966583252
+      },
+      "cosine_abs_delta": {
+        "mean": 0.009516589503846862,
+        "p95": 0.0205978072243148,
+        "max": 0.024187385001181685
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.656341599473705,
+        "p95": 1.6800183749687614,
+        "max": 3.199886563387233
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.29173216690506115,
+        "p95": 1.11811235873846,
+        "max": 2.6527967918546502
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.009516589503846862,
+          "p95": 0.0205978072243148,
+          "max": 0.024187385001181685
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006226571514640569,
+          "p95": 0.016481518569065757,
+          "max": 0.031925472361398366
+        },
+        "log1p_lateral": {
+          "mean": 0.0018347536945038504,
+          "p95": 0.007134898668415213,
+          "max": 0.015910245541543522
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9737997055053711,
+        "p95": 1.304721891880035,
+        "max": 1.3224903345108032
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008825486035535379,
+        "p95": 0.019115636374199652,
+        "max": 0.022719980248452135
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6098119904957151,
+        "p95": 1.5642338291723845,
+        "max": 2.98133344609135
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.26840380917175277,
+        "p95": 1.0295075400669151,
+        "max": 2.4392918578207246
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008825486035535379,
+          "p95": 0.019115636374199652,
+          "max": 0.022719980248452135
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.005787659681063966,
+          "p95": 0.0153120538102588,
+          "max": 0.02975394159012791
+        },
+        "log1p_lateral": {
+          "mean": 0.0016835144777245013,
+          "p95": 0.006490591783522681,
+          "max": 0.014431164941270502
+        }
+      }
+    },
+    {
+      "episode": 8001,
+      "frame": 2463,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8749606609344482,
+        "p95": 2.5264685392379755,
+        "max": 2.5627713203430176
+      },
+      "cosine_abs_delta": {
+        "mean": 0.017027030672097907,
+        "p95": 0.03682605543701848,
+        "max": 0.044068976238863605
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.1774080428020544,
+        "p95": 3.0207667468775012,
+        "max": 5.7728248711541585
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.5159951605438596,
+        "p95": 1.9813218766995933,
+        "max": 4.688845531441155
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.017027030672097907,
+          "p95": 0.03682605543701848,
+          "max": 0.044068976238863605
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.011176712793565373,
+          "p95": 0.02947483859097604,
+          "max": 0.05755186044617969
+        },
+        "log1p_lateral": {
+          "mean": 0.003232722340796313,
+          "p95": 0.012410598575476217,
+          "max": 0.02755771361253867
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.7504806518554688,
+        "p95": 3.0161983251571653,
+        "max": 3.0168795585632324
+      },
+      "cosine_abs_delta": {
+        "mean": 0.024372862937797602,
+        "p95": 0.04490426901966524,
+        "max": 0.05216211666788248
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.4484374514031664,
+        "p95": 3.559460805673227,
+        "max": 6.8658775792870275
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 1.0388407456790039,
+        "p95": 2.9228602713526133,
+        "max": 6.579566565136064
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.024372862937797602,
+          "p95": 0.04490426901966524,
+          "max": 0.05216211666788248
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.013465329651823281,
+          "p95": 0.03293389240880529,
+          "max": 0.058779316615439114
+        },
+        "log1p_lateral": {
+          "mean": 0.007102181454771831,
+          "p95": 0.020434224690062508,
+          "max": 0.036723860148487386
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.3353850841522217,
+        "p95": 1.4691169798374175,
+        "max": 1.4692702293395996
+      },
+      "cosine_abs_delta": {
+        "mean": 0.011862659888820268,
+        "p95": 0.021848189587137787,
+        "max": 0.025403519035450794
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.7047942834238955,
+        "p95": 1.7439612363571333,
+        "max": 3.33656645971645
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.504496909097782,
+        "p95": 1.4185924279010749,
+        "max": 3.182186821651811
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.011862659888820268,
+          "p95": 0.021848189587137787,
+          "max": 0.025403519035450794
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0065536889210078015,
+          "p95": 0.016050300087237818,
+          "max": 0.02878751501141885
+        },
+        "log1p_lateral": {
+          "mean": 0.0034505198094404665,
+          "p95": 0.00993156753314528,
+          "max": 0.017593057210859575
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 1.2613108158111572,
+        "p95": 1.3974578380584717,
+        "max": 1.3975977897644043
+      },
+      "cosine_abs_delta": {
+        "mean": 0.011250986002475592,
+        "p95": 0.02079127358247984,
+        "max": 0.024102202336306083
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6681480009716648,
+        "p95": 1.6601102973117983,
+        "max": 3.1531687156734822
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4761123014110451,
+        "p95": 1.353631247216755,
+        "max": 2.979433271076548
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.011250986002475592,
+          "p95": 0.02079127358247984,
+          "max": 0.024102202336306083
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0062163942021162604,
+          "p95": 0.015451920244087161,
+          "max": 0.027587446750006794
+        },
+        "log1p_lateral": {
+          "mean": 0.0032594022024209227,
+          "p95": 0.009523893062853589,
+          "max": 0.016196192022837286
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "head",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 2.453827142715454,
+        "p95": 2.7289089441299437,
+        "max": 2.729360818862915
+      },
+      "cosine_abs_delta": {
+        "mean": 0.021925624920990296,
+        "p95": 0.04051069827418072,
+        "max": 0.04696028769530536
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.301800177028224,
+        "p95": 3.24692496896761,
+        "max": 6.1327344309120235
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.9254360165492997,
+        "p95": 2.6297765430430555,
+        "max": 5.768633640994003
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.021925624920990296,
+          "p95": 0.04051069827418072,
+          "max": 0.04696028769530536
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.01211551718912121,
+          "p95": 0.030420458178849488,
+          "max": 0.053991672268474344
+        },
+        "log1p_lateral": {
+          "mean": 0.006338877407585942,
+          "p95": 0.0186097940262423,
+          "max": 0.031124175766363726
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2017505168914795,
+        "p95": 2.881854319572448,
+        "max": 2.9271018505096436
+      },
+      "cosine_abs_delta": {
+        "mean": 0.016837606573117024,
+        "p95": 0.0408341442555668,
+        "max": 0.050442977780429984
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.0170006820075068,
+        "p95": 3.2063469624423973,
+        "max": 4.563041259715028
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.991135078901279,
+        "p95": 2.427970638929072,
+        "max": 4.345725894610217
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.016837606573117024,
+          "p95": 0.0408341442555668,
+          "max": 0.050442977780429984
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.009229005952382487,
+          "p95": 0.02988120728232757,
+          "max": 0.04527795578742619
+        },
+        "log1p_lateral": {
+          "mean": 0.007011497640302231,
+          "p95": 0.018629222800220686,
+          "max": 0.03911676098232633
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0552661418914795,
+        "p95": 1.3916858613491057,
+        "max": 1.4155449867248535
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008020754994132717,
+        "p95": 0.01953425644510532,
+        "max": 0.02436657266271447
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.48417576611556556,
+        "p95": 1.5270816649295094,
+        "max": 2.2009271768555827
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.47917615041276457,
+        "p95": 1.1685141504165997,
+        "max": 2.1100332992240873
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008020754994132717,
+          "p95": 0.01953425644510532,
+          "max": 0.02436657266271447
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004386259417375325,
+          "p95": 0.01421221445626153,
+          "max": 0.021807626302636426
+        },
+        "log1p_lateral": {
+          "mean": 0.0033936752654038275,
+          "p95": 0.008924054432161283,
+          "max": 0.01880181706261587
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9739605188369751,
+        "p95": 1.3016456246376036,
+        "max": 1.3270692825317383
+      },
+      "cosine_abs_delta": {
+        "mean": 0.0073229951033566875,
+        "p95": 0.017906299398196504,
+        "max": 0.022780175093934804
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.44161069563205246,
+        "p95": 1.3930164774299858,
+        "max": 2.0520820892359737
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.44559373915903067,
+        "p95": 1.0861387716831206,
+        "max": 1.9777780242585974
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.0073229951033566875,
+          "p95": 0.017906299398196504,
+          "max": 0.022780175093934804
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.003988415479863958,
+          "p95": 0.012924675808417385,
+          "max": 0.020270839305063126
+        },
+        "log1p_lateral": {
+          "mean": 0.0031527849872605824,
+          "p95": 0.008233606059627696,
+          "max": 0.017481412298229193
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "left_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8752778768539429,
+        "p95": 2.520200896263122,
+        "max": 2.5726048946380615
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01403171047764833,
+        "p95": 0.03448541762634105,
+        "max": 0.04409144872207245
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.8457656099804353,
+        "p95": 2.670469605607456,
+        "max": 3.966960557828081
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.8604499315810784,
+        "p95": 2.122260164199638,
+        "max": 3.8270782620036248
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01403171047764833,
+          "p95": 0.03448541762634105,
+          "max": 0.04409144872207245
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.007628149179751158,
+          "p95": 0.0247292829834869,
+          "max": 0.039125430762334046
+        },
+        "log1p_lateral": {
+          "mean": 0.006085326313390411,
+          "p95": 0.015900725109092073,
+          "max": 0.03367039956052516
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.201770305633545,
+        "p95": 2.881833398342132,
+        "max": 2.927168846130371
+      },
+      "cosine_abs_delta": {
+        "mean": 0.019702380975840837,
+        "p95": 0.04328526352575132,
+        "max": 0.05046136959669773
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.368431490085357,
+        "p95": 3.4480984534698873,
+        "max": 6.6773460662111095
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.6245307541989097,
+        "p95": 2.4214059057168336,
+        "max": 5.7344463433108945
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.019702380975840837,
+          "p95": 0.04328526352575132,
+          "max": 0.05046136959669773
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.012955468558518576,
+          "p95": 0.03413989376328571,
+          "max": 0.06653871073246037
+        },
+        "log1p_lateral": {
+          "mean": 0.00393875761719671,
+          "p95": 0.015352800644149981,
+          "max": 0.03573940735664832
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0552566051483154,
+        "p95": 1.391783148050308,
+        "max": 1.4155449867248535
+      },
+      "cosine_abs_delta": {
+        "mean": 0.009468349515206899,
+        "p95": 0.020780648157406233,
+        "max": 0.024377803083429905
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6583050473910044,
+        "p95": 1.6621127658812185,
+        "max": 3.2239385874784254
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.2990796406707977,
+        "p95": 1.1651910299161128,
+        "max": 2.737506148201263
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.009468349515206899,
+          "p95": 0.020780648157406233,
+          "max": 0.024377803083429905
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006233153270562428,
+          "p95": 0.01641574118705836,
+          "max": 0.032080748550008004
+        },
+        "log1p_lateral": {
+          "mean": 0.001882669969878248,
+          "p95": 0.007341272372445214,
+          "max": 0.01696806278979851
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9739476442337036,
+        "p95": 1.3014145374298094,
+        "max": 1.3270692825317383
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008777412491739514,
+        "p95": 0.019220189775689747,
+        "max": 0.022793560303494442
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6113715395285207,
+        "p95": 1.5490608074732168,
+        "max": 3.011349605915159
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.2755451389631079,
+        "p95": 1.0702140680784344,
+        "max": 2.506497878811431
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008777412491739514,
+          "p95": 0.019220189775689747,
+          "max": 0.022793560303494442
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.005789829892094305,
+          "p95": 0.015247228426108638,
+          "max": 0.029859925236107573
+        },
+        "log1p_lateral": {
+          "mean": 0.0017286534496090153,
+          "p95": 0.006779577840286988,
+          "max": 0.015429197182486087
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "training",
+      "camera": "right_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8752639293670654,
+        "p95": 2.5200693726539605,
+        "max": 2.572528839111328
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01693118876866628,
+        "p95": 0.03707689966777309,
+        "max": 0.04411909349832184
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.1802162095221609,
+        "p95": 2.99316140134251,
+        "max": 5.826142940740597
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.5300471528399928,
+        "p95": 2.0514485371816105,
+        "max": 4.813405728671139
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01693118876866628,
+          "p95": 0.03707689966777309,
+          "max": 0.04411909349832184
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.011177713913642705,
+          "p95": 0.02939577627807413,
+          "max": 0.05765587054535869
+        },
+        "log1p_lateral": {
+          "mean": 0.003320276059433878,
+          "p95": 0.012954385113137346,
+          "max": 0.029492435011782114
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.201512336730957,
+        "p95": 2.887212419509887,
+        "max": 2.9190657138824463
+      },
+      "cosine_abs_delta": {
+        "mean": 0.020075172142533963,
+        "p95": 0.04011246177117434,
+        "max": 0.049004092345606154
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.1875836096948378,
+        "p95": 3.271226972167914,
+        "max": 6.375599832781232
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.7748969729869557,
+        "p95": 2.4813241478297248,
+        "max": 4.263453238264803
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.020075172142533963,
+          "p95": 0.04011246177117434,
+          "max": 0.049004092345606154
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.011184568983104715,
+          "p95": 0.030996533229810073,
+          "max": 0.058993329790535176
+        },
+        "log1p_lateral": {
+          "mean": 0.005452434894301091,
+          "p95": 0.01786014059447509,
+          "max": 0.029413322076317777
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0551204681396484,
+        "p95": 1.3947650253772732,
+        "max": 1.4112528562545776
+      },
+      "cosine_abs_delta": {
+        "mean": 0.00962455845145187,
+        "p95": 0.01929506399740802,
+        "max": 0.02360722834508927
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.5692047494444629,
+        "p95": 1.5807936705337533,
+        "max": 3.0691496772624838
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.3693673350374586,
+        "p95": 1.1913558025730993,
+        "max": 2.018748790879088
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.00962455845145187,
+          "p95": 0.01929506399740802,
+          "max": 0.02360722834508927
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0053646953290846745,
+          "p95": 0.01490541475408648,
+          "max": 0.028563320678251736
+        },
+        "log1p_lateral": {
+          "mean": 0.002604112192977874,
+          "p95": 0.00861577980200584,
+          "max": 0.014321811142347235
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9737878441810608,
+        "p95": 1.3046984672546382,
+        "max": 1.3224903345108032
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008884837207818318,
+        "p95": 0.018009968861594366,
+        "max": 0.021959938601329942
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.5251859550106087,
+        "p95": 1.4722643814255365,
+        "max": 2.8525888296104696
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.33754668256209,
+        "p95": 1.107492257393601,
+        "max": 1.8213127063492207
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008884837207818318,
+          "p95": 0.018009968861594366,
+          "max": 0.021959938601329942
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004956546972698323,
+          "p95": 0.013908369843479977,
+          "max": 0.026809263771082892
+        },
+        "log1p_lateral": {
+          "mean": 0.002388950595427703,
+          "p95": 0.007994398066466818,
+          "max": 0.013588567381046968
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "head",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8749514818191528,
+        "p95": 2.5264685392379755,
+        "max": 2.56284761428833
+      },
+      "cosine_abs_delta": {
+        "mean": 0.017105213662536537,
+        "p95": 0.034826514370672856,
+        "max": 0.04261319628977284
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.010857493319602,
+        "p95": 2.8414778319276524,
+        "max": 5.507651815712389
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.6463396410050288,
+        "p95": 2.139942745086537,
+        "max": 3.469652205052509
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.017105213662536537,
+          "p95": 0.034826514370672856,
+          "max": 0.04261319628977284
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.009546099287310804,
+          "p95": 0.026991906890143386,
+          "max": 0.05197717416317005
+        },
+        "log1p_lateral": {
+          "mean": 0.0045808649529527415,
+          "p95": 0.015444941489991496,
+          "max": 0.026481715848081983
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2015175819396973,
+        "p95": 2.887291038036346,
+        "max": 2.919132947921753
+      },
+      "cosine_abs_delta": {
+        "mean": 0.017015671328720613,
+        "p95": 0.04108386439416598,
+        "max": 0.05063058519215209
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.0322636723927967,
+        "p95": 3.2593208652825356,
+        "max": 4.593189542253917
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.9903509387114603,
+        "p95": 2.4265747261113706,
+        "max": 4.341333375781269
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.017015671328720613,
+          "p95": 0.04108386439416598,
+          "max": 0.05063058519215209
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.00937867016882955,
+          "p95": 0.03048788448222378,
+          "max": 0.04561719486108945
+        },
+        "log1p_lateral": {
+          "mean": 0.0069886543263241,
+          "p95": 0.01835539316210999,
+          "max": 0.038143516749189504
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.0551389455795288,
+        "p95": 1.394646573066711,
+        "max": 1.4113914966583252
+      },
+      "cosine_abs_delta": {
+        "mean": 0.00810541294572778,
+        "p95": 0.019664695961028746,
+        "max": 0.024466072046914804
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.49143833311596774,
+        "p95": 1.5560851495021646,
+        "max": 2.216490984412278
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.47831395961713,
+        "p95": 1.1676351763230195,
+        "max": 2.0918013521130305
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.00810541294572778,
+          "p95": 0.019664695961028746,
+          "max": 0.024466072046914804
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004457412175954369,
+          "p95": 0.01452723284095897,
+          "max": 0.021982811366331442
+        },
+        "log1p_lateral": {
+          "mean": 0.003377831890142377,
+          "p95": 0.008904370684876371,
+          "max": 0.018465916864845056
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9737738370895386,
+        "p95": 1.3046187400817868,
+        "max": 1.3223422765731812
+      },
+      "cosine_abs_delta": {
+        "mean": 0.007399189993337593,
+        "p95": 0.018091247560148294,
+        "max": 0.022887723656158234
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.4481633974301093,
+        "p95": 1.4207442240494448,
+        "max": 2.068284913730345
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.4448505132802576,
+        "p95": 1.0857478860281544,
+        "max": 1.946317647424503
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.007399189993337593,
+          "p95": 0.018091247560148294,
+          "max": 0.022887723656158234
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.004052592581893386,
+          "p95": 0.013231304294589574,
+          "max": 0.020452927663573872
+        },
+        "log1p_lateral": {
+          "mean": 0.0031388797762168276,
+          "p95": 0.008191752140968081,
+          "max": 0.01745858805841452
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "left_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8749772310256958,
+        "p95": 2.5264685392379755,
+        "max": 2.5629236698150635
+      },
+      "cosine_abs_delta": {
+        "mean": 0.014177170448861874,
+        "p95": 0.0347458378350009,
+        "max": 0.0443123561736567
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.8583021972604346,
+        "p95": 2.7211082102319604,
+        "max": 3.9997281633925574
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.8584615340521804,
+        "p95": 2.1003851826311473,
+        "max": 3.7667507726726086
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.014177170448861874,
+          "p95": 0.0347458378350009,
+          "max": 0.0443123561736567
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.007750769462111469,
+          "p95": 0.025310902111266242,
+          "max": 0.03949311719094817
+        },
+        "log1p_lateral": {
+          "mean": 0.006052844632092814,
+          "p95": 0.015770552427362486,
+          "max": 0.03390394068102176
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 0.9,
+      "ray_angle_delta_deg": {
+        "mean": 2.2015140056610107,
+        "p95": 2.8872229337692255,
+        "max": 2.9189987182617188
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01967919376908304,
+        "p95": 0.04333295307879722,
+        "max": 0.05030709163636642
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.3684057469335211,
+        "p95": 3.462681121402849,
+        "max": 6.681473434760177
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.6236718821993019,
+        "p95": 2.4268914943571973,
+        "max": 5.692444132740659
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01967919376908304,
+          "p95": 0.04333295307879722,
+          "max": 0.05030709163636642
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.012958448930607252,
+          "p95": 0.03424246317045815,
+          "max": 0.06657354253786935
+        },
+        "log1p_lateral": {
+          "mean": 0.0039353703896855925,
+          "p95": 0.015320943328461433,
+          "max": 0.03599560072612479
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 0.95,
+      "ray_angle_delta_deg": {
+        "mean": 1.055129051208496,
+        "p95": 1.394506102800369,
+        "max": 1.4113914966583252
+      },
+      "cosine_abs_delta": {
+        "mean": 0.009457146649473476,
+        "p95": 0.02078221429879655,
+        "max": 0.024292685624717383
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6583002281032472,
+        "p95": 1.6650865907865484,
+        "max": 3.225672982527694
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.29866021819441596,
+        "p95": 1.1634884167518678,
+        "max": 2.7299676013690877
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.009457146649473476,
+          "p95": 0.02078221429879655,
+          "max": 0.024292685624717383
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.006234705982879249,
+          "p95": 0.016427149013485385,
+          "max": 0.032112946027215206
+        },
+        "log1p_lateral": {
+          "mean": 0.0018810129278094897,
+          "p95": 0.007324087114824803,
+          "max": 0.017101074599623345
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 1.05,
+      "ray_angle_delta_deg": {
+        "mean": 0.9738237857818604,
+        "p95": 1.3044685721397395,
+        "max": 1.3223422765731812
+      },
+      "cosine_abs_delta": {
+        "mean": 0.008767625501571834,
+        "p95": 0.019253630570635418,
+        "max": 0.02269638144174034
+      },
+      "along_abs_delta_cm": {
+        "mean": 0.6113721399750199,
+        "p95": 1.552214031768706,
+        "max": 3.0150776015785308
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.27510814544295215,
+        "p95": 1.065113369512849,
+        "max": 2.5179225720191045
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.008767625501571834,
+          "p95": 0.019253630570635418,
+          "max": 0.02269638144174034
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.0057914312520864625,
+          "p95": 0.015249443455125605,
+          "max": 0.02991506459876185
+        },
+        "log1p_lateral": {
+          "mean": 0.0017269679103526746,
+          "p95": 0.006642510292039883,
+          "max": 0.015517656951474279
+        }
+      }
+    },
+    {
+      "episode": 8002,
+      "frame": 1985,
+      "mode": "inference",
+      "camera": "right_wrist",
+      "focal_factor": 1.1,
+      "ray_angle_delta_deg": {
+        "mean": 1.8749641180038452,
+        "p95": 2.526456451416015,
+        "max": 2.56284761428833
+      },
+      "cosine_abs_delta": {
+        "mean": 0.01691356937537709,
+        "p95": 0.037151460024768414,
+        "max": 0.04391590065538989
+      },
+      "along_abs_delta_cm": {
+        "mean": 1.1802492386431978,
+        "p95": 3.0011508118298558,
+        "max": 5.835176972173883
+      },
+      "lateral_abs_delta_cm": {
+        "mean": 0.5292162052320106,
+        "p95": 2.044697229278414,
+        "max": 4.843184102616771
+      },
+      "actual_bias_feature_abs_delta": {
+        "cosine": {
+          "mean": 0.01691356937537709,
+          "p95": 0.037151460024768414,
+          "max": 0.04391590065538989
+        },
+        "log1p_distance": {
+          "mean": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        },
+        "asinh_along": {
+          "mean": 0.011181216848599592,
+          "p95": 0.0294655586714701,
+          "max": 0.05778383374349168
+        },
+        "log1p_lateral": {
+          "mean": 0.003317253051212779,
+          "p95": 0.01272903296694694,
+          "max": 0.029637201743217434
+        }
+      }
+    }
+  ],
+  "sensitivity_scope": "3 actual historical q, 64 real token centres/view, all real FK tree node origins; origins are bias inputs, NOT reprojection labels. Same q also used for serving-resolution sensitivity, not a new online capture.",
+  "mesh_sources": [
+    {
+      "link": "left_gripper_link",
+      "sha256": "5f3d6cd9e6108ccfe42f8f22944276ba531462f6fabd5888a38e3cffecf6f596"
+    },
+    {
+      "link": "left_gripper_finger_link1",
+      "sha256": "fd374bc0d08ed62484233858c88606daf2f9df93dd0bf97b01189f19cfb96931"
+    },
+    {
+      "link": "left_gripper_finger_link2",
+      "sha256": "0810e76e5383d60ecd83ce230a28dacf4e7a368fcdfee74bd5d858ecc73262d1"
+    },
+    {
+      "link": "right_gripper_link",
+      "sha256": "39dcdbd1878badad82f28ad9942af4f631749d891a6d07dc7fb933163f8cbfd9"
+    },
+    {
+      "link": "right_gripper_finger_link1",
+      "sha256": "176accc44e8d5af78e9fa8970261496447b327756f159765d872640c2e36cde3"
+    },
+    {
+      "link": "right_gripper_finger_link2",
+      "sha256": "ef6fda4c694c3863fa84240881997a49a4990e4e128a55505443593913bc6186"
+    }
+  ],
+  "conclusions_pending_visual_review": true
+}

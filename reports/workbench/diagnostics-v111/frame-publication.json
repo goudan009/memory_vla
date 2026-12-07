@@ -1,0 +1,39 @@
+{
+  "job_id": "8da3174da770",
+  "identity": {
+    "unit_id": "ep8187-f1808-f2229-r001-a01",
+    "seed": 43,
+    "attempt": 1,
+    "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+    "attempt_index": 1,
+    "source_episode_id": 8187,
+    "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+    "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+  },
+  "job_json_sha256": "fec2f2276c376cf4e6171e97b825248a79960662a900a09ce61852fb5d27f4fa",
+  "terminal_sha256": "c44b89ead36a93f05efb91f87fd06cb997123758ee80e3b9c12edfcf901f3323",
+  "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff",
+  "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-call0.json",
+  "receipt_sha256": "c92313a5be20b4e078f91fd3cf6869e5ce47710a3626cfade9f4b69c740a8f20",
+  "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-call0.npz",
+  "capture_sha256": "c8cfdc0e3bb76715344180bc8ab22b536a6a583804360d6faaa673bfa11d3558",
+  "raw_observation_sha256": "7087c5acb06bbbcbc49cce94de89aa110ffad7d02827db6644468305afc4fbd2",
+  "raw_archive_sha256": "a696b0176d8736af939754c08fe776cc0c9ddcd47f04a29283f92021bc757d27",
+  "checks": [
+    "transfer SHA/size",
+    "all three actual tick0 RGBA SHA",
+    "full observation SHA",
+    "checkpoint",
+    "registered terminal valid unit/attempt/seed",
+    "post-TE action == model_action == step1",
+    "lambda0 effective residual zero",
+    "actual raw30Hz + frozen source SHA"
+  ],
+  "plot_script_sha256": "23e2e93efcaf9e537fec5f946faf8896b2cdd96a8247cf48f5cdda43a5f420a1",
+  "png_sha256": "9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740",
+  "manifest_sha256": "a7b1165af4d2b979081d9295deea13ffb390554c050f4cd0d097585d722b9432",
+  "limits": [
+    "only one actual lambda0 first observation published",
+    "not lambda1 or causal pixel attribution; no target mask; no video frame sync"
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "definition": "Arithmetic mean of per-optimizer-step global masked velocity MSE; partial windows labelled.",
+  "windows": [
+    {
+      "first_step": 6001,
+      "last_step": 7000,
+      "recorded_steps": 1000,
+      "complete": true,
+      "mean_flow_loss": {
+        "total": 0.020689337510129677,
+        "base": 0.06635132083296777,
+        "torso": 0.012365233933087439,
+        "left_arm": 0.007022238232727562,
+        "left_gripper": 0.00646196840540506,
+        "right_arm": 0.015059909729553097,
+        "right_gripper": 0.06630285894311964
+      }
+    },
+    {
+      "first_step": 7001,
+      "last_step": 8000,
+      "recorded_steps": 1000,
+      "complete": true,
+      "mean_flow_loss": {
+        "total": 0.01902280608856159,
+        "base": 0.06314276934663458,
+        "torso": 0.010883217779453844,
+        "left_arm": 0.005844502976962506,
+        "left_gripper": 0.005267033549025655,
+        "right_arm": 0.013612529335809613,
+        "right_gripper": 0.06309710044739768
+      }
+    },
+    {
+      "first_step": 8001,
+      "last_step": 9000,
+      "recorded_steps": 1000,
+      "complete": true,
+      "mean_flow_loss": {
+        "total": 0.01811589789001834,
+        "base": 0.061447623757024596,
+        "torso": 0.009785265163518488,
+        "left_arm": 0.005042243211663195,
+        "left_gripper": 0.004447528681950644,
+        "right_arm": 0.012935673118169818,
+        "right_gripper": 0.0628887759395875
+      }
+    },
+    {
+      "first_step": 9001,
+      "last_step": 10000,
+      "recorded_steps": 1000,
+      "complete": true,
+      "mean_flow_loss": {
+        "total": 0.017296661352333827,
+        "base": 0.0604989272654057,
+        "torso": 0.009133261682698504,
+        "left_arm": 0.0045626756836261015,
+        "left_gripper": 0.004044048014795408,
+        "right_arm": 0.012069411199007724,
+        "right_gripper": 0.059324727579019965
+      }
+    },
+    {
+      "first_step": 10001,
+      "last_step": 11000,
+      "recorded_steps": 1000,
+      "complete": true,
+      "mean_flow_loss": {
+        "total": 0.016361239130730197,
+        "base": 0.05784726447860398,
+        "torso": 0.008253484844928608,
+        "left_arm": 0.004053816734547064,
+        "left_gripper": 0.003566920701880008,
+        "right_arm": 0.011426609102636591,
+        "right_gripper": 0.057822865708731117
+      }
+    },
+    {
+      "first_step": 11001,
+      "last_step": 12000,
+      "recorded_steps": 1000,
+      "complete": true,
+      "mean_flow_loss": {
+        "total": 0.016140023964254756,
+        "base": 0.058051998794078796,
+        "torso": 0.008308656890178099,
+        "left_arm": 0.003974490427412089,
+        "left_gripper": 0.0033839860478183255,
+        "right_arm": 0.011108120273798719,
+        "right_gripper": 0.05486766693368554
+      }
+    }
+  ]
+}

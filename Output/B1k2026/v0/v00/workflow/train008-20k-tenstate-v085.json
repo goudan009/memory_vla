@@ -1,0 +1,479 @@
+{
+  "schema": "b1k2026-logical-stage-batch-v1",
+  "plan": "v085",
+  "logical_batch": "train008-20k-tenstate-v085",
+  "planned_valid": 10,
+  "submitted_valid_budget": 10,
+  "recorded_valid": 10,
+  "state": "complete_inference_released",
+  "parts": [
+    {
+      "part": 1,
+      "state": "complete",
+      "baseline_eval": "eval003",
+      "sources": [
+        8182,
+        8188
+      ],
+      "seeds": [
+        42,
+        43
+      ],
+      "budgets": [
+        954,
+        484
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 2,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 0,
+        "environment_gpus": [
+          0,
+          0
+        ],
+        "instances": [
+          2,
+          8
+        ],
+        "policy_host": "172.28.62.17",
+        "policy_port": 5584,
+        "policy_endpoints": [
+          {
+            "host": "172.28.62.17",
+            "port": 5584
+          },
+          {
+            "host": "172.28.62.17",
+            "port": 5584
+          }
+        ],
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train00820k十态配对 v085 part01：8182/8188；同12k原seed/预算/语言 TE on RTC off；视频待人工核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step020000/checkpoint",
+        "checkpoint_sha256": "606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "job_id": "18c95e25cc3e",
+      "pid": 219994,
+      "native_worker_pids": [
+        220003,
+        220007
+      ],
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval001",
+      "results": [
+        {
+          "source_episode_id": 8182,
+          "valid": true,
+          "success": false,
+          "steps": 954
+        },
+        {
+          "source_episode_id": 8188,
+          "valid": true,
+          "success": false,
+          "steps": 484
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "state": "complete",
+      "baseline_eval": "eval004",
+      "sources": [
+        8181,
+        8186
+      ],
+      "seeds": [
+        42,
+        43
+      ],
+      "budgets": [
+        686,
+        970
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 1,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 1,
+        "environment_gpus": [
+          1,
+          1
+        ],
+        "instances": [
+          1,
+          6
+        ],
+        "policy_host": "172.28.62.17",
+        "policy_port": 5584,
+        "policy_endpoints": [
+          {
+            "host": "172.28.62.17",
+            "port": 5584
+          },
+          {
+            "host": "172.28.62.17",
+            "port": 5584
+          }
+        ],
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train00820k十态配对 v085 part02：8181/8186；同12k原seed/预算/语言 TE on RTC off；视频待人工核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step020000/checkpoint",
+        "checkpoint_sha256": "606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "job_id": "7a570e163462",
+      "pid": 222305,
+      "native_worker_pids": [
+        222317,
+        222318
+      ],
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval002",
+      "results": [
+        {
+          "source_episode_id": 8181,
+          "valid": true,
+          "success": false,
+          "steps": 686
+        },
+        {
+          "source_episode_id": 8186,
+          "valid": true,
+          "success": false,
+          "steps": 970
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "state": "complete",
+      "baseline_eval": "eval006",
+      "sources": [
+        8190,
+        8187
+      ],
+      "seeds": [
+        42,
+        43
+      ],
+      "budgets": [
+        750,
+        842
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 10,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 0,
+        "environment_gpus": [
+          0,
+          0
+        ],
+        "instances": [
+          10,
+          7
+        ],
+        "policy_host": "172.28.62.17",
+        "policy_port": 5584,
+        "policy_endpoints": [
+          {
+            "host": "172.28.62.17",
+            "port": 5584
+          },
+          {
+            "host": "172.28.62.17",
+            "port": 5584
+          }
+        ],
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train00820k十态配对 v085 part03：8190/8187；同12k原seed/预算/语言 TE on RTC off；视频待人工核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step020000/checkpoint",
+        "checkpoint_sha256": "606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "job_id": "75dd8e6f6771",
+      "pid": 285236,
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval003",
+      "results": [
+        {
+          "source_episode_id": 8190,
+          "valid": true,
+          "success": false,
+          "steps": 750
+        },
+        {
+          "source_episode_id": 8187,
+          "valid": true,
+          "success": true,
+          "steps": 511
+        }
+      ]
+    },
+    {
+      "part": 4,
+      "state": "complete",
+      "baseline_eval": "eval008",
+      "sources": [
+        8191,
+        8192
+      ],
+      "seeds": [
+        42,
+        43
+      ],
+      "budgets": [
+        858,
+        616
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 11,
+        "instances": [
+          11,
+          12
+        ],
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 1,
+        "environment_gpus": [
+          1,
+          1
+        ],
+        "policy_host": "172.28.62.17",
+        "policy_port": 5584,
+        "policy_endpoints": [
+          {
+            "host": "172.28.62.17",
+            "port": 5584
+          },
+          {
+            "host": "172.28.62.17",
+            "port": 5584
+          }
+        ],
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train00820k十态配对 v085 part04：8191/8192；同12k原seed/预算/语言 TE on RTC off；视频待人工核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step020000/checkpoint",
+        "checkpoint_sha256": "606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "job_id": "4ce307fa2515",
+      "pid": 285386,
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval004",
+      "results": [
+        {
+          "source_episode_id": 8191,
+          "valid": true,
+          "success": false,
+          "steps": 858
+        },
+        {
+          "source_episode_id": 8192,
+          "valid": true,
+          "success": false,
+          "steps": 616
+        }
+      ]
+    },
+    {
+      "part": 5,
+      "state": "complete",
+      "baseline_eval": "eval005",
+      "sources": [
+        8183
+      ],
+      "seeds": [
+        42
+      ],
+      "budgets": [
+        602
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 3,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 0,
+        "policy_host": "172.28.62.17",
+        "policy_port": 5584,
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train00820k十态配对 v085 part05：8183；同12k原seed/预算/语言 TE on RTC off；视频待人工核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step020000/checkpoint",
+        "checkpoint_sha256": "606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "job_id": "0237c8ce6d67",
+      "pid": 294943,
+      "native_worker_pids": [
+        294952
+      ],
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval005",
+      "results": [
+        {
+          "source_episode_id": 8183,
+          "valid": true,
+          "success": false,
+          "steps": 602
+        }
+      ]
+    },
+    {
+      "part": 6,
+      "state": "complete",
+      "baseline_eval": "eval007",
+      "sources": [
+        8185
+      ],
+      "seeds": [
+        42
+      ],
+      "budgets": [
+        1102
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 5,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 1,
+        "policy_host": "172.28.62.17",
+        "policy_port": 5584,
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train00820k十态配对 v085 part06：8185；同12k原seed/预算/语言 TE on RTC off；视频待人工核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step020000/checkpoint",
+        "checkpoint_sha256": "606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "job_id": "4de9b644b63b",
+      "pid": 296379,
+      "native_worker_pids": [
+        296385
+      ],
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval006",
+      "results": [
+        {
+          "source_episode_id": 8185,
+          "valid": true,
+          "success": false,
+          "steps": 1102
+        }
+      ]
+    }
+  ],
+  "cleanup": {
+    "state": "stopped",
+    "port": 5584,
+    "pid": 2794148,
+    "start_ticks": 1471944156,
+    "stop_http": 202,
+    "stop_response_time": "2026-12-04T21:50:00+08:00",
+    "no_active_evaluations": true,
+    "no_pipeline_consumers": true,
+    "no_established_connections_before_stop": true,
+    "pid_exists_after_stop": false,
+    "listeners_after_stop": [],
+    "gpu2_memory_before_mib": 6777,
+    "gpu2_memory_after_mib": 32,
+    "gpu2_memory_free_mib": 81120,
+    "gpu3_memory_after_mib": 36
+  },
+  "recorded_success": 1,
+  "recorded_failed": 9,
+  "recorded_invalid": 0,
+  "summary": "train008-20k-summary-v085.json",
+  "report": "train008-20k-results-v085.md"
+}

@@ -1,0 +1,11 @@
+{
+  "device": "a100",
+  "benchmark": "b1k2026",
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/checkpoint",
+  "gpu_index": 2,
+  "port": 5585,
+  "source_dir": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+  "python_path": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+  "task": "make_microwave_popcorn",
+  "language_mode": "task_description"
+}

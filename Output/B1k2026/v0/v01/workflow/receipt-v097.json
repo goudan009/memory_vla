@@ -1,0 +1,21 @@
+{
+  "plan": "v097",
+  "status": "complete",
+  "logical_batch": "v01-train001-6k-tenstate-v097",
+  "checkpoint_sha256": "62aa685b44ddca268d0439b7424fe5a4dca2c62b3ec23acba45b6fd908ea90aa",
+  "job_ids": ["afef9e474938", "70ad7bded531", "0d559ddc756b", "0ed20598304d", "27326e14a837", "54dbe1f8ad10"],
+  "valid": 10,
+  "success": 0,
+  "failed": 10,
+  "invalid": 0,
+  "videos": {"count": 10, "range_http": 206, "range_bytes": 1024, "full_decode_exit": 0, "human_review": "pending", "browser_acceptance": false},
+  "logical_API_aggregation": {"groups": 1, "episodes": 10, "videos": 10, "status": "complete"},
+  "dedicated_inference": {"gpu": "A100 GPU2", "port": 5585, "pid": 2150917, "start_ticks": 1483745825, "formal_stop_http": 202, "final_state": "stopped", "proc_absent": true, "port_connect_ex": 111, "gpu_used_mib": 32, "gpu_free_mib": 81120},
+  "baseline4k_followup": {"checked_at": "2026-12-06T04:01:07+08:00", "run": "b1k2026__v0__v00__train021", "state": "running", "step": 2560, "pid": 2110054, "worker_alive": true, "gpus": [0, 1], "checkpoint4000_published": false, "eval_duplicate_jobs": [], "evaluation_status": "pending_checkpoint_not_submitted_not_queued"},
+  "report": "paired-tenstate-v097-report.md",
+  "results": "train001-6k-summary-v097.json",
+  "git": "read-only; not committed",
+  "new_agents": 0,
+  "new_training": 0,
+  "code_changes": false
+}

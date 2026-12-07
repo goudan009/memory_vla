@@ -1,0 +1,17 @@
+{
+ "version":"v090",
+ "goal":"按用户批准方案B启动V0.1抓袋20k正式训练",
+ "reason":"用户明确批准官方回放重建真实标定；历史发布K未确证保留为限制，不再作为待审批门槛",
+ "created_at":"2026-12-05T09:25:02+08:00",
+ "author":"original-research-agent",
+ "mainline":["calibration-decision","formal-preview","formal-training"],
+ "nodes":[
+  {"id":"calibration-decision","title":"记录方案B真实科研批准","after":[],"acceptance":"实际授权原文/时间/manifest绑定，经既有artifact传输SHA核验；不改历史K=false"},
+  {"id":"formal-preview","title":"复用验收锁定正式配方","after":["calibration-decision"],"acceptance":"v088 inputs/model与v089归档严格恢复证据复用；GPU2/3/磁盘实测，正式preview通过"},
+  {"id":"formal-training","title":"V0.1抓袋20k正式对照","after":["formal-preview"],"acceptance":"现有工作台仅提交一次，核实真实job/PID/ranks、首步及连续步增长、LR/batch/吞吐与初步ETA"}
+ ],
+ "classification":{"category":"research","topic_id":"rg-v01-localization","scheme_id":"rg-v01-geometry-grasp","basis":"用户批准真实几何残差与原008同数据配方对照"},
+ "budget":{"steps":20000,"effective_batch":64,"seed":42,"gpus":[2,3],"microbatch":8,"accumulation":4,"learning_rate":0.00001,"checkpoint_steps":[4000,6000,12000,20000]},
+ "reuse":{"inputs_model":"../v00/workflow/geometry-acceptance-v088.json","strict_resume":"workflow/receipt-v089.json"},
+ "scientific_limitation":"历史发布K未确证；用户批准使用官方回放配置重建标定，不伪造历史确证"
+}

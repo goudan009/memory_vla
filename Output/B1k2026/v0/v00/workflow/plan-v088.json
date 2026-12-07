@@ -1,0 +1,17 @@
+{
+ "schema":"memory-vla-agent-plan-v1","version":"v088","parent_plan":"v087","created_at":"2026-12-05",
+ "category":"engineering-then-research","goal":"d10986a安装版兼容修复后持续真实inputs/model验收，合法入口就绪后原配方20k",
+ "approval":{"status":"approved","source":"用户明确授权隔离工程兼容/参数/cache/真实数据接口最小修复并实际重试；不改架构/动作/校准/科研配方"},
+ "code_commit":"d10986a043eac7f21d6d5cdc5dcb7153289d483e","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage",
+ "mainline":["sync-compat","real-inputs","real-model","formal-training","receipt"],
+ "nodes":[
+ {"id":"sync-compat","after":[],"acceptance":"云端文件blob核验、隔离测试、正式源码快照发布；保留全部已有修改"},
+ {"id":"real-inputs","after":["sync-compat"],"acceptance":"真实train/obs输入严格native equality、grid/mask/rays/FK通过；工程错误具体栈后最小修复重试，保留每次失败"},
+ {"id":"real-model","after":["real-inputs"],"acceptance":"GPU3原通用基座BF16零残差最终物理动作、真实梯度两更新、保存重载通过；不改网络/动作"},
+ {"id":"historical-evidence","after":[],"acceptance":"核对该发布批次原始配置/校准关联与证据等级，不假造历史K"},
+ {"id":"formal-training","after":["real-model","historical-evidence"],"acceptance":"云端合法V0.1入口及真实验收通过后正式preview/start；原基座/同008180/20抓袋split/batch64/20k/4,6,12,20k保存，核对PID/首步/吞吐"},
+ {"id":"receipt","after":[],"acceptance":"实际inputs/model/修复/资源/训练事实记录，Dot可接续"}],
+ "parallel_branches":[{"nodes":["real-inputs","historical-evidence","formal-identity-readonly"],"note":"身份与历史证据不阻断可执行工程验收"}],
+ "resources":{"model_gpu":3,"training_pool":[2,3],"four_gpu_condition":"全部归属授权且无他人作业，当前GPU0他人PID2438073故不使用0/1"},
+ "constraints":["single Agent","no architecture/scientific recipe changes","no invented calibration","no repeat008/Radio","preserve other jobs"],"git":".git只读，不提交不改权限"
+}

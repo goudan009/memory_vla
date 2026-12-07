@@ -1,0 +1,315 @@
+{
+  "schema": "memory-vla-isolated-geometry-acceptance-v1",
+  "plan": "v082",
+  "recorded_at": "2026-12-04T15:16:27+08:00",
+  "status": "PARTIAL_BLOCKED_REAL_CAPTURE",
+  "category": "engineering",
+  "topic_id": "rg-eng-eval",
+  "scheme_id": "rg-eng-stage",
+  "source": {
+    "commit": "8f461917050085af772148479a0ce0459d91fad0",
+    "isolated_directory": "/tmp/memory-vla-v082-8f461917-uvc2on",
+    "files": [
+      {
+        "path": "benchmarks/b1k2026/kinematic_camera_geometry.py",
+        "github_blob": "ea4396d7d6b467789dc528b0480ce206489113f2",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/kinematic_geometry_inputs.py",
+        "github_blob": "70829e79fd9ee23e372d3c8e04d1d8fedde04f78",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/kinematic_geometry_overlay.py",
+        "github_blob": "2e3edef116dab74e4d20ce97b180f264559807af",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/kinematic_pixel_trace.py",
+        "github_blob": "3e2e3b40e218e0143a4431f43411bb19dc2c3bd2",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/kinematic_spatial_overlay.py",
+        "github_blob": "10ca35857024a83f36d7e89872276668a5250b80",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/kinematic_spatial_residual.py",
+        "github_blob": "5247da51911839ed688518a6963a21bbd2909ba3",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/spatial_residual.py",
+        "github_blob": "5f15eb4bacc79cc788485eb0f18f7b14c0cbb48a",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/validate_kinematic_geometry.py",
+        "github_blob": "9b80f819aac8aa208d01e7001c34e1f31a56120f",
+        "verified_on_disk": true
+      },
+      {
+        "path": "tests/test_b1k2026_kinematic_camera_geometry.py",
+        "github_blob": "3f418df7e62daeaa5bcd90004a1bf84aa54f3ace",
+        "verified_on_disk": true
+      },
+      {
+        "path": "tests/test_b1k2026_kinematic_geometry_overlay.py",
+        "github_blob": "b2af8d5c03fec8d66765239cd897ed27b5a23c86",
+        "verified_on_disk": true
+      },
+      {
+        "path": "tests/test_b1k2026_kinematic_spatial_residual.py",
+        "github_blob": "83f537702f269f7463a88f33eca2815f2b308329",
+        "verified_on_disk": true
+      },
+      {
+        "path": "tests/test_b1k2026_spatial_residual.py",
+        "github_blob": "33630a94eb0b66b259edc797b70532ef3eea5ae0",
+        "verified_on_disk": true
+      },
+      {
+        "path": "docs/v1_2/kinematic-geometry-acceptance.md",
+        "github_blob": "1740a9de32d0ce248709cc724a166eb614c1481b",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/training/worker.py",
+        "github_blob": "c9295a64b4329c0d0a4980e02540de30e8737524",
+        "verified_on_disk": true
+      },
+      {
+        "path": "benchmarks/b1k2026/training/stage_worker.py",
+        "github_blob": "5e5428ac85e33fd1c63f43c2eafdf44dc4f5ffdc",
+        "verified_on_disk": true
+      }
+    ],
+    "shared_sources_modified": false,
+    "deployed": false,
+    "git_committed": false,
+    "git_reason": ".git read-only; no git mutation attempted"
+  },
+  "cpu": {
+    "status": "passed_available_cpu_environment",
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "elapsed_seconds": 2.48,
+    "interpreter": "/usr/bin/python3",
+    "python_version": "3.10.12",
+    "torch": "2.14.1+cpu",
+    "pytest": "9.1.1",
+    "command": "R1PRO_NATIVE_SOURCE=/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9 PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_b1k2026_kinematic_camera_geometry.py tests/test_b1k2026_kinematic_spatial_residual.py tests/test_b1k2026_spatial_residual.py tests/test_b1k2026_kinematic_geometry_overlay.py",
+    "raw_result": "18 passed in 2.48s",
+    "documented_interpreter_attempt": {
+      "exit_code": 1,
+      "error": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python: No module named pytest",
+      "packages_installed": false
+    },
+    "scope": "CPU and pinned-source integration only; not real calibration/model acceptance"
+  },
+  "overlay": {
+    "status": "materialized",
+    "exit_code": 0,
+    "patched_file_count": 10,
+    "source_root": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+    "directory": "/tmp/memory-vla-v082-8f461917-uvc2on/native-overlay",
+    "manifest_sha256": "7893fc1833a89eb903d3a38355bb64ab9e58eebfb79502ba8bc1f4856cc81c7c",
+    "canonical_upstream_modified": false
+  },
+  "assets": {
+    "status": "not_executed_missing_real_manifest_and_calibration",
+    "receipt": null,
+    "urdf": {
+      "path": "/nvme3/datasets/b1k2026-assets/data/omnigibson-robot-assets/models/r1pro/urdf/r1pro.urdf",
+      "sha256": "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+    },
+    "usd": {
+      "path": "/nvme3/datasets/b1k2026-assets/data/omnigibson-robot-assets/models/r1pro/usd/r1pro.usda",
+      "sha256": "6029617cdd3aefce981428058a1c82cffe6af20ae61dc5be1da7334342c3bc52"
+    },
+    "note": "Hashed genuine assets, not a passing USD-mount/intrinsic receipt."
+  },
+  "capture": {
+    "status": "not_started",
+    "job_id": null,
+    "pid": null,
+    "npz": null,
+    "calibration_export": null,
+    "reason": "Existing registered stage restore request and modes have no observation-only NPZ / three-camera calibration export. User forbids modifying workbench/production source; no alternate simulator submission or repeated replay was started.",
+    "allowed_fields": [
+      "kind",
+      "gpu",
+      "notes",
+      "episode",
+      "max_actions",
+      "mode",
+      "certification",
+      "capture_job"
+    ],
+    "source": "benchmarks/b1k2026/simulation/restore_workbench.py:43",
+    "existing_rgb_export": "benchmarks/b1k2026/simulation/official_replay.py:86 (PNG only; no raw proprio or K)",
+    "required_output": [
+      "four native observation arrays NPZ",
+      "source_job/snapshot_sha256/NPZ SHA/capture timestamp/dimensions",
+      "each sensor cameraProjection[4,4]/renderProductResolution[2]/intrinsic_matrix[3,3]",
+      "actual optical mount/direction/quaternion evidence"
+    ],
+    "eta": "No reliable ETA until supported bounded capture/export path exists."
+  },
+  "calibration_source": {
+    "file": "/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/sensors/vision_sensor.py",
+    "line": 909,
+    "projection_field": "camera_parameters.cameraProjection",
+    "projection_shape": [
+      4,
+      4
+    ],
+    "resolution_field": "camera_parameters.renderProductResolution",
+    "resolution_order": [
+      "width",
+      "height"
+    ],
+    "formula": "fx=P00*W/2; fy=P11*H/2; cx=(1-P02)*W/2; cy=(1-P12)*H/2",
+    "actual_runtime_projection": null,
+    "actual_runtime_K": null,
+    "legacy_intrinsics_scaled": false,
+    "optical_convention_required": "+X right, +Y down, +Z forward; USD camera -Z forward/+Y up must be verified via relative transform; not measured in this run."
+  },
+  "inputs": {
+    "status": "not_executed_capture_and_assets_prerequisites_missing",
+    "receipt": null,
+    "train_job": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/job.json",
+    "train_job_sha256": "a354dfd9a3a02ceef314c2e5fcd83301ceafc5326848de9cad2ad07118a6cf77",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "real_sample": {
+      "episode_index": 8000,
+      "raw_episode_id": 400010,
+      "frame_index": 1943,
+      "approved_grasp_interval": [
+        1740,
+        2146
+      ],
+      "path": "/nvme3/datasets/b1k2026-v0_0-task40-a100/train/data/chunk-040/file-000.parquet",
+      "raw_state_shape": [
+        61
+      ],
+      "pose_shape": [
+        7
+      ],
+      "dtype": "float32",
+      "source": "genuine training split; metadata only, no simulator/model input fabricated"
+    },
+    "processor_only_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step012000/checkpoint",
+    "model_initialization_if_later": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "camera_results": [
+      {
+        "view": "head",
+        "sensor_name_from_config": "robot_r1:zed_link:Camera:0",
+        "training_rgb_shape": [
+          720,
+          720,
+          3
+        ],
+        "runtime_rgb_shape": null,
+        "K": null,
+        "image_grid_thw": null,
+        "image_tokens": null,
+        "valid_rays": null
+      },
+      {
+        "view": "left_wrist",
+        "sensor_name_from_config": "robot_r1:left_realsense_link:Camera:0",
+        "training_rgb_shape": [
+          480,
+          480,
+          3
+        ],
+        "runtime_rgb_shape": null,
+        "K": null,
+        "image_grid_thw": null,
+        "image_tokens": null,
+        "valid_rays": null
+      },
+      {
+        "view": "right_wrist",
+        "sensor_name_from_config": "robot_r1:right_realsense_link:Camera:0",
+        "training_rgb_shape": [
+          480,
+          480,
+          3
+        ],
+        "runtime_rgb_shape": null,
+        "K": null,
+        "image_grid_thw": null,
+        "image_tokens": null,
+        "valid_rays": null
+      }
+    ],
+    "fk_recorded_pose_error": null,
+    "native_encoding_exact": null,
+    "actual_patch_order_verified": false,
+    "eta": "Dependent on capture/calibration manifest; not a running job."
+  },
+  "model": {
+    "status": "not_started_inputs_not_passed",
+    "gpu_assigned": null,
+    "zero_residual_difference": null,
+    "gradient_checks": null,
+    "reload_difference": null,
+    "formal_training_started": false
+  },
+  "environment": {
+    "host_readonly_unit": "memory-vla-v082-environment-check.service",
+    "exit_code": 0,
+    "host": "server-4090",
+    "gpus": [
+      {
+        "index": 0,
+        "uuid": "GPU-49fbbb98-a702-2adb-f148-a55b95f77252",
+        "used_mib": 588,
+        "free_mib": 47899
+      },
+      {
+        "index": 1,
+        "uuid": "GPU-5c0dd939-b099-8f50-60a4-48f1bab85bb0",
+        "used_mib": 31,
+        "free_mib": 48478
+      }
+    ],
+    "compute_apps": [],
+    "sandbox_gpu_view_not_host_fault": true,
+    "standalone_sim_python": {
+      "torch": false,
+      "pxr": false
+    },
+    "registered_launcher_py_paths_resolve_torch": true,
+    "registered_isaac_setup_resolves_isaacsim": true,
+    "note": "Bare simulator Python does not include registered launcher bootstrap; no claim the actual worker environment is broken."
+  },
+  "protected_jobs": {
+    "train008": {
+      "id": "b1k2026__v0__v00__train008",
+      "pid": 2070782,
+      "gpu": 3,
+      "state": "running",
+      "step": 18368,
+      "worker_alive": true,
+      "stop_after_step": 20000,
+      "original_budget": 24000,
+      "request_changed": false
+    },
+    "inference5583": {
+      "pid": 206403,
+      "gpu": 2,
+      "status": "existing preserved",
+      "memory_mib": 6736
+    },
+    "gpu0_1_a100_touched": false,
+    "new_gpu_jobs": 0
+  },
+  "raw_real_training_evidence": "rgb {\"observation.rgb.left_realsense_link_camera_0\": {\"dtype\": \"video\", \"shape\": [480, 480, 3]}, \"observation.rgb.right_realsense_link_camera_0\": {\"dtype\": \"video\", \"shape\": [480, 480, 3]}, \"observation.rgb.zed_link_camera_0\": {\"dtype\": \"video\", \"shape\": [720, 720, 3]}}\nsource /nvme3/datasets/b1k2026-v0_0-task40-a100/train/data/chunk-040/file-000.parquet episode_index 8000 frame 1943 episode_rows 3879\narrays {\"observation.state\": {\"shape\": [61], \"dtype\": \"float32\", \"values\": [-1.4133217518974561e-05, 8.767148392507806e-05, 1.6601639799773693e-05, -0.007799071725457907, 0.0041305688209831715, -0.01504022441804409, -0.03849249333143234, 0.3916047215461731, -0.07793513685464859, -0.007061755750328302, 0.0015986817888915539, -4.8452799092046916e-05, 9.879967547021806e-05, -0.0023593963123857975, -0.00045729236444458365, 0.0021604946814477444, -0.0015752727631479502, 0.18163466453552246, 0.25985240936279297, 0.5202673673629761, -0.18697363138198853, 0.9801410436630249, 0.00046895889681763947, 0.066062331199646, 0.04998372867703438, 0.04999999329447746, 9.385375597048551e-05, 1.1680367606459185e-07, -1.4669649600982666, 0.029380828142166138, -0.055445827543735504, -0.035624053329229355, 0.01635197550058365, 0.8416426777839661, -0.10966061800718307, -0.0035796179436147213, -0.0009422052535228431, -0.040986452251672745, 0.01896708272397518, -0.0217729602009058, -0.004240613430738449, -0.0024196088779717684, 0.8365328311920166, -0.2491908073425293, 1.0887609720230103, 0.012918012216687202, 0.9442287087440491, -0.02797221764922142, 0.32784584164619446, 0.04999988526105881, 0.049929022789001465, -1.1452091712271795e-05, -3.859619391732849e-05, 0.8251866102218628, -1.0844717025756836, -0.2509281039237976, 0.00028503016801550984, 0.0016079350607469678, 0.000747302605304867, 0.0016011950792744756, -0.0018128316150978208]}, \"observation.robot2cam_pose.zed_link_camera_0\": {\"shape\": [7], \"dtype\": \"float32\", \"values\": [0.20804429054260254, 2.4318695068359375e-05, 1.476775884628296, 0.40804219245910645, -0.407929003238678, -0.5774542689323425, 0.5776176452636719]}, \"observation.robot2cam_pose.left_realsense_link_camera_0\": {\"shape\": [7], \"dtype\": \"float32\", \"values\": [0.2186887264251709, 0.27938413619995117, 0.5913116931915283, -0.13365665078163147, 0.07466473430395126, -0.5580067038536072, 0.81559157371521]}, \"observation.robot2cam_pose.right_realsense_link_camera_0\": {\"shape\": [7], \"dtype\": \"float32\", \"values\": [0.8360140323638916, -0.24261713027954102, 1.170969843864441, 0.0633937194943428, -0.10023591667413712, -0.7158504128456116, 0.6881076693534851]}}\nmanifest_sha256 2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786\n"
+}

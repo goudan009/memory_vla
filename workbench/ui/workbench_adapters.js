@@ -63,7 +63,7 @@
     return result;
   }
   function evaluationLabels(records){
-    return new Map(records.map(r=>[r._folder,directory(r).at(-1).label]));
+    return new Map(records.map(r=>[r._folder,r._logical_batch?'配对评估组 · '+r.requested_episodes+'态':directory(r).at(-1).label]));
   }
   // A result inherits its exact training membership, never a similar ordinal/path.
   function researchMembership(record,graph,{inherit=true}={}){
@@ -164,6 +164,11 @@
       source_digest:rawIdentity.source_digest||rawIdentity.source?.revision};
     const artifacts=(j.artifacts||[]).filter(a=>{
       try{const base=root.location?.origin||'http://workbench.invalid',u=new URL(a.url,base);return u.origin===base&&u.pathname==='/api/launch/artifact';}catch{return false;}
+    }).map(a=>{
+      // Older running managers advertised only evalNNN for V0.1. Bind links to
+      // the registered owning directory, not a basename shared by checkpoints.
+      if(!/^Output\/B1k2026\/v0\/v0[01]\//.test(j.folder||''))return a;
+      return {...a,url:'/api/launch/artifact?'+new URLSearchParams({run:j.folder,path:a.path})};
     });
     const videos=artifacts.filter(a=>a.path?.endsWith('.mp4'));
     const metrics=j.native_metrics||[];
@@ -224,6 +229,90 @@
   // Native rollout JSONs are sealed at episode end. Read them once when an older
   // running dashboard has not yet loaded the richer server-side metric adapter.
   const nativeMetricCache=new Map();
+  function groupNativeResults(records,manifests=[]){
+    const byId=new Map(records.map(r=>[r._raw.id,r])),used=new Set(),groups=[];
+    const fingerprint=r=>JSON.stringify([r.version,r._raw.checkpoint_sha256,r.policy_identity?.checkpoint,
+      r._raw.protocol,r._raw.rtc,r._raw.language,r._raw.policy_identity?.control_mode,
+      r._raw.policy_identity?.source_digest,r._raw.source_revision,r._raw.evaluation_protocol,
+      r._raw.stage_plan?.registry_sha256,r._raw.stage_plan?.selection]);
+    for(const manifest of manifests){
+      if(manifest.schema&&manifest.schema!=='b1k2026-logical-stage-batch-v1')continue;
+      const id=manifest.logical_batch||manifest.id,parts=manifest.parts;
+      const ids=parts?parts.map(p=>p.job_id):manifest.job_ids;
+      if(!id||!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length)continue;
+      const members=ids.map(key=>byId.get(key));
+      if(members.some(r=>!r||used.has(r._raw.id)||r.evaluation_mode!=='diagnostic-stage'))continue;
+      if(new Set(members.map(fingerprint)).size!==1)continue;
+      if(manifest.checkpoint_sha256&&manifest.checkpoint_sha256!==members[0]._raw.checkpoint_sha256)continue;
+      if(parts&&parts.some((p,i)=>p.output!==members[i]._raw.folder||!Array.isArray(p.sources)||
+        members[i]._episodes.some(e=>{const n=p.sources.indexOf(e.source_episode_id);return n<0||p.seeds?.[n]!==e.seed||!Number.isInteger(p.budgets?.[n])||e.sim_steps>p.budgets[n];})))continue;
+      const all=members.flatMap(r=>r._episodes);
+      if(manifest.source_records&&(all.length!==manifest.source_records.length||manifest.source_records.some(t=>{
+        const r=members.find(r=>r._raw.id===t.job_id),e=r?._episodes.find(e=>e.unit_id===t.unit_id);
+        return !e||e.source_episode_id!==t.source_episode_id||e.seed!==t.seed||e.state_ref!==t.state_ref;
+      })))continue;
+      if(new Set(all.map(e=>e.source_episode_id)).size!==all.length)continue;
+      const first=members[0],episodes=[],urls={};
+      for(const r of members)for(const e of r._episodes){
+        const file=e.video_file?r._raw.id+'/'+e.video_file:undefined;
+        if(file)urls[file]=r._video_urls[e.video_file];
+        episodes.push({...e,episode_index:episodes.length+1,video_file:file,
+          _origin_run:r._folder,_origin_index:e.episode_index,_origin_annotation_key:e._annotation_key,
+          _diagnostic_run:r._folder,_diagnostic_episode_key:'native:'+e._annotation_key,
+          _annotation_key:r._raw.id+':'+e._annotation_key});
+      }
+      const valid=episodes.filter(e=>e.valid!==false),success=valid.filter(e=>e.success===true).length;
+      const summary={...first._stage_summary,planned_units:manifest.planned_valid,recorded_units:episodes.length,
+        remaining_units:Math.max(0,manifest.planned_valid-valid.length),invalid_attempts:members.reduce((n,r)=>n+(r._stage_summary?.invalid_attempts||0),0)};
+      for(const key of ['units','stages','transitions']){
+        const map=new Map();
+        for(const r of members)for(const row of r._stage_summary?.[key]||[]){
+          const k=JSON.stringify([row.execution,row.stage_id,row.from_stage,row.to_stage]);
+          const target=map.get(k)||{};
+          for(const [field,v] of Object.entries(row))if(typeof v==='number'&&!field.includes('rate'))target[field]=(target[field]||0)+v;else if(typeof v!=='number')target[field]=v;
+          map.set(k,target);
+        }
+        summary[key]=[...map.values()].map(row=>({...row,success_rate:row.valid?row.success/row.valid:null,
+          planned_success_rate:row.valid?row.success/row.valid:null,attempted_success_rate:row.attempted?row.success/row.attempted:null,
+          conditional_success_rate:row.attempted?row.success/row.attempted:null}));
+      }
+      groups.push({...first,_folder:'b1k2026/batch:'+id,_logical_batch:{id,job_ids:ids},
+        _episodes:episodes,_videos:Object.keys(urls),_video_urls:urls,_video_episodes:Object.fromEntries(episodes.filter(e=>e.video_file).map(e=>[e.video_file,e])),
+        _stage_summary:summary,requested_episodes:manifest.planned_valid,recorded_episodes:episodes.length,
+        completed_episodes:valid.length,invalid_episodes:episodes.length-valid.length,successful_episodes:success,
+        success_rate:valid.length?success/valid.length:null,status:members.every(r=>r.status==='complete')?'complete':'running',
+        _capabilities:{...first._capabilities,preview:false,manage:false,resume:false,pause:false},
+        _facts:[...first._facts,['逻辑评估批次',id],['原始作业',ids.join(', ')]],
+        total_action_steps:episodes.reduce((n,e)=>n+(e.sim_steps||0),0)});
+      ids.forEach(key=>used.add(key));
+    }
+    return [...groups,...records.filter(r=>!used.has(r._raw.id))];
+  }
+  async function loadNativeBatches(read=async url=>{
+    const r=await root.fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw Error('逻辑批次清单读取失败');return r.json();
+  }){
+    const manifests=[];
+    for(const version of ['v00','v01']){
+      const path='/nvme3/projects/memory_vla/Output/B1k2026/v0/'+version+'/workflow';
+      const url=p=>'/api/registry/storage?'+new URLSearchParams({action:'browse',host:'4090',path:p,query:'tenstate',limit:500});
+      const directory=await read(url(path));
+      for(const file of directory.entries||[]){
+        if(file.type!=='file'||!file.name.endsWith('.json'))continue;
+        const value=await read(url(file.path));
+        if(value.truncated||!value.preview)continue;
+        try{
+          const m=JSON.parse(value.preview);
+          if(m.schema==='b1k2026-logical-stage-batch-v1'&&m.logical_batch&&m.parts?.every(p=>p.job_id))manifests.push(m);
+          else if(m.schema==='b1k2026-logical-evaluation-summary-v1'&&m.records?.length){
+            manifests.push({schema:'b1k2026-logical-stage-batch-v1',id:m.run_id+'-step'+m.checkpoint_step+'-'+m.plan,
+              checkpoint_sha256:m.checkpoint_sha256,planned_valid:m.planned,job_ids:[...new Set(m.records.map(r=>r.job_id))],source_records:m.records});
+          }
+        }catch{}
+      }
+    }
+    return manifests;
+  }
   async function enrichNativeResult(job,read=async url=>{
     const response=await root.fetch(url,{cache:'no-store'});
     if(!response.ok)throw Error('原生回合指标读取失败');
@@ -364,7 +453,7 @@
         identity.checkpoint!==policy.checkpoint||identity.checkpoint_sha256!==policy.checkpoint_sha256||!identity.tasks?.includes(Number(values.task))))
       throw Error('训练权重、SHA256 与任务必须匹配所选推理服务');
     if(!selfTrained&&task!=='turning_on_radio')throw Error('官方权重只支持 Radio 任务');
-    const request={version:'V_0_0',benchmark:'b1k2026',protocol:'b1k2026_websocket',task,instance,seed,
+    const request={version:policy.version||'V_0_0',benchmark:'b1k2026',protocol:'b1k2026_websocket',task,instance,seed,
       rollouts,gpu_index:gpu,policy_host:policy.host,policy_port:port,use_existing_policy:true,video_steps_per_render:videoSteps,
       record_video:values.record_video,notes,attempt,model_role:selfTrained?'self_trained':'official',
       language_mode:identity?.language_mode||policy.language?.mode||'task_description'};
@@ -413,7 +502,7 @@
   const native={id:'b1k2026',label:'BEHAVIOR-1K 2026',training:{devices:['a100','local'],summaryDetails:j=>live.has(j.state),api:(a,d)=>endpoint('/api/training/',a,d,'b1k2026'),job:nativeJob,detail:nativeDetail,
     jobs:rows=>rows.filter(j=>j.benchmark==='b1k2026'&&j.category!=='engineering_test'&&j.version!=='V_1_2'),options:o=>({...o,model_versions:o.registered_model_versions||o.model_versions,
       datasets:(o.datasets||[]).flatMap(d=>(d.tasks||[d.task??d.task_id]).filter(Number.isInteger).map(task=>({...d,task,task_name:d.task_name||d.name||({0:'turning_on_radio',40:'make_microwave_popcorn'})[task]||'未记录任务',can_prepare:false}))),
-      checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:true,normalize:nativeResult,enrich:enrichNativeResult,observe:observeNativeStage,runtime:nativeRuntime,controlRequest:r=>({benchmark:'b1k2026',run:r._raw.folder||r._folder})},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,resumeRequest:nativeResumeRequest,
+      checkpoints:o.request_template?[{path:o.request_template.base_checkpoint,label:'官方通用 GR00T-N1.7-3B',native_stage1:true}]:[]})},results:{managed:true,normalize:nativeResult,group:groupNativeResults,batches:loadNativeBatches,enrich:enrichNativeResult,observe:observeNativeStage,runtime:nativeRuntime,controlRequest:r=>({benchmark:'b1k2026',run:r._raw.folder||r._folder})},launch:{selfManaged:false,api:'/api/launch/jobs?benchmark=b1k2026',request:nativeLaunchRequest,resumeRequest:nativeResumeRequest,
         matchingServices:matchingNativeServices,serviceCapacity:nativeServiceCapacity,environmentCount:nativeEnvironmentCount,
         form:{modes:['single1','single2','dual1','dual2'],presets:['official-eval'],devices:['local'],episodesPerEnvironment:5,
           hidden:['launch-template','launch-instances0','launch-instances1','launch-seed-mode','launch-wait','launch-diagnostics'],lockIdentity:true}}};

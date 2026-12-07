@@ -291,7 +291,8 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
   function renderNativeResults(){
     if(benchmark!=='b1k2026')return;
     const adapter=window.workbenchBenchmarks.get(benchmark).results;
-    window.workbenchResults?.set(nativeRecords,nativeSelected?benchmark+'/'+nativeSelected:undefined);
+    const target=nativeSelected&&nativeRecords.find(r=>r._raw.id===nativeSelected||r._logical_batch?.job_ids.includes(nativeSelected));
+    window.workbenchResults?.set(nativeRecords,target?target._folder:undefined);
     renderLaunchTemplates();
     nativeSelected=null;
   }
@@ -307,14 +308,16 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
         nativeJobs=await Promise.all(nativeJobs.map(job=>adapter.enrich(job)));
         if(benchmark!=='b1k2026'||page!=='results')return;
         const records=nativeJobs.map(adapter.normalize),revision=reviewRevision;
+        let batches=[];
+        try{batches=await adapter.batches();}catch(error){console.warn('逻辑批次清单读取失败，保留原始记录',error);}
         // Initial data may render immediately; later polls publish only the hydrated
         // snapshot, avoiding a raw/hydrated pair of full result redraws.
-        if(!nativeRecords.length){nativeRecords=records;renderNativeResults();}
+        if(!nativeRecords.length){nativeRecords=adapter.group(records,batches);renderNativeResults();}
         await hydrateAnnotations(records);
         if(benchmark!=='b1k2026'||page!=='results'||revision!==reviewRevision)return;
-        nativeRecords=records;renderNativeResults();
+        nativeRecords=adapter.group(records,batches);renderNativeResults();
         el('evaluation-action-message').textContent='';
-        el('caption').textContent='B1K-2026 · '+nativeJobs.filter(job=>job.native_metrics?.length).length+' 条有效回合';
+        el('caption').textContent='B1K-2026 · '+nativeRecords.reduce((n,r)=>n+(r.completed_episodes||0),0)+' 条有效回合';
       }catch(error){if(benchmark==='b1k2026'&&page==='results')el('evaluation-action-message').textContent='读取失败：'+error.message;}
     })();
     try{await nativeRefresh;}finally{nativeRefresh=null;}

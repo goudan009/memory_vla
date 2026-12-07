@@ -1,0 +1,95 @@
+{
+  "checked_at": "2026-12-04T11:49:00+08:00",
+  "plan": "v081",
+  "sync": {
+    "status": "complete_isolated_files",
+    "commit": "2e112f4ca0ee9162553ac895f90aecf0705bd12a",
+    "directory": "/tmp/memory-vla-geometry-v081-hV165c",
+    "files": [
+      {
+        "path": "benchmarks/b1k2026/kinematic_camera_geometry.py",
+        "blob": "2bb01dd7b4aa1433238362a9e8840b7875e52abc"
+      },
+      {
+        "path": "benchmarks/b1k2026/kinematic_spatial_residual.py",
+        "blob": "5247da51911839ed688518a6963a21bbd2909ba3"
+      },
+      {
+        "path": "benchmarks/b1k2026/kinematic_spatial_overlay.py",
+        "blob": "10ca35857024a83f36d7e89872276668a5250b80"
+      },
+      {
+        "path": "benchmarks/b1k2026/spatial_residual.py",
+        "blob": "5f15eb4bacc79cc788485eb0f18f7b14c0cbb48a"
+      },
+      {
+        "path": "tests/test_b1k2026_kinematic_camera_geometry.py",
+        "blob": "3f418df7e62daeaa5bcd90004a1bf84aa54f3ace"
+      },
+      {
+        "path": "tests/test_b1k2026_kinematic_spatial_residual.py",
+        "blob": "83f537702f269f7463a88f33eca2815f2b308329"
+      },
+      {
+        "path": "tests/test_b1k2026_spatial_residual.py",
+        "blob": "33630a94eb0b66b259edc797b70532ef3eea5ae0"
+      },
+      {
+        "path": "docs/v1_2/kinematic-spatial-residual.md",
+        "blob": "4b20aea76ad745d216863426f898a115a0dc5093"
+      }
+    ]
+  },
+  "cpu_tests": {
+    "status": "passed",
+    "passed": 16,
+    "skipped": 0,
+    "elapsed_seconds": 2.12,
+    "scope": "synthetic_geometry_candidate_cpu_fixed_overlay"
+  },
+  "real_acceptance": {
+    "status": "not_passed",
+    "gpu_model_test_started": false,
+    "observed_raw_state_shape": [
+      61
+    ],
+    "observed_camera_pose_shape": [
+      7
+    ],
+    "actual_image_grid_thw": null,
+    "actual_image_mask": null,
+    "actual_rays": null,
+    "missing": [
+      "verified intrinsic",
+      "verified base_from_optical and online provider",
+      "original_from_augmented train/inference",
+      "verified actual Qwen patch mapping",
+      "raw-q FK pose/dynamic/body_valid provider"
+    ],
+    "processor_error": "huggingface_hub.errors.OfflineModeIsEnabled: Cannot reach https://huggingface.co/api/models/nvidia/Cosmos-Reason2-2B: offline mode is enabled."
+  },
+  "intermediate14k": {
+    "status": "blocked_shared_source_sync_target",
+    "sync_executed": false,
+    "start_attempted_this_turn": false,
+    "jobs": [],
+    "eta": null
+  },
+  "training": {
+    "pid": 2070782,
+    "gpu": 3,
+    "step": 14547,
+    "state": "running",
+    "worker_alive": true,
+    "stop_after_step": 20000
+  },
+  "inference": {
+    "pid": 206403,
+    "gpu": 2,
+    "port": 5583,
+    "state": "ready",
+    "step": 12000
+  },
+  "report": "geometry-acceptance-v081.md",
+  "git": "read-only; not committed"
+}

@@ -1,0 +1,12 @@
+{
+  "states": 10,
+  "frames": 46,
+  "all_receipt_capture_trace_sha_verified": true,
+  "published": {
+    "job": "8da3174da770",
+    "tick": 0,
+    "frames": 1
+  },
+  "other_frames": "not individually joined to simulator observation/tick and rendered/published in V111; no claim of missing all binding evidence",
+  "source_summary_sha256": "d3bc595dfca7f60e01d31c3af0d50edecc331b9d468f96b9b11630f551165159"
+}

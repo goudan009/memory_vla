@@ -1,0 +1,119 @@
+diff --git a/workbench/api/server.py b/workbench/api/server.py
+index e1ec58d..112e13e 100644
+--- a/workbench/api/server.py
++++ b/workbench/api/server.py
+@@ -217,8 +217,10 @@ def restore_evaluation_jobs(manager, records):
+                     for p in (manager.evaluation / 'V_1_2' / group).glob('*/job.json')]
+     native_paths.extend(p for group in ('official','self_trained')
+                         for p in (manager.evaluation / 'b1k2026' / v12_contracts.B1K2026_VERSION / group).glob('*/job.json'))
+-    artifact_root = manager.root / 'Output/B1k2026/v0/v00'
+-    if artifact_root.is_dir():
++    artifact_roots = [manager.root / 'Output/B1k2026/v0' / version for version in ('v00', 'v01')]
++    for artifact_root in artifact_roots:
++        if not artifact_root.is_dir():
++            continue
+         native_paths.extend(artifact_root.glob('train*/step*/eval*/job.json'))
+         native_paths.extend(artifact_root.glob('train*/step*/eval/task*/eval*/job.json'))
+         native_paths.extend(artifact_root.glob('train*/preflight*/step*/eval*/job.json'))
+@@ -238,8 +240,9 @@ def restore_evaluation_jobs(manager, records):
+         plan = _normalize_migrated_evaluation(json.loads(path.read_text()))
+         runner = json.loads(runner_path.read_text())
+         state = runner.get('state')
+-        terminal = ('complete', 'paused', 'failed') if path.is_relative_to(artifact_root) else ('complete',)
+-        live = live_native.get(str(path.parent)) if path.is_relative_to(artifact_root) else None
++        canonical = any(path.is_relative_to(root) for root in artifact_roots)
++        terminal = ('complete', 'paused', 'failed') if canonical else ('complete',)
++        live = live_native.get(str(path.parent)) if canonical else None
+         if (state not in terminal and not live) or plan.get('job_id') in known:
+             continue
+         job_id = plan['job_id']
+@@ -696,11 +699,11 @@ class Handler(BaseHTTPRequestHandler):
+             raise ValueError('Agent 训练必须填写简短版本与目的备注')
+         run = request.get('run_id', '')
+         match = re.fullmatch(r'v[0-9_]+__test(\d{2})__exp(\d{2})__run\d+(?:__preflight\d+)?', run) if isinstance(run,str) else None
+-        b1k2026_match = re.fullmatch(r'b1k2026__v0__v00__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
++        b1k2026_match = re.fullmatch(r'b1k2026__v0__v(?:00|01)__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
+         if not (match or b1k2026_match) or not isinstance(binding, dict) or set(binding) != {'version','node'}:
+             raise ValueError('Agent 新训练必须绑定规范 run_id 和 agent_plan（version、node）')
+         if request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
+-            directory = self.agent_experiment_root / 'B1k2026/v0/v00'
++            directory = self.agent_experiment_root / 'B1k2026/v0' / ('v01' if '__v01__' in run else 'v00')
+         else:
+             directory = (self.agent_experiment_root / 'B1k2026/v0/v00' if b1k2026_match else
+                          self.agent_experiment_root / ('test_'+match[1]) / ('experiment_'+match[2]))
+@@ -1085,7 +1088,7 @@ class Handler(BaseHTTPRequestHandler):
+ 
+     def do_POST(self):
+         route = urlparse(self.path).path
+-        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel'):
++        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover'):
+             try:
+                 if self.auto_evaluation is None:
+                     raise ValueError('自动评估未初始化')
+@@ -1099,6 +1102,8 @@ class Handler(BaseHTTPRequestHandler):
+                 with RESOURCE_START_LOCK:
+                     if route.endswith('/cancel'):
+                         result=self.auto_evaluation.cancel(request['plan_id'],request['step'])
++                    elif route.endswith('/recover'):
++                        result=self.auto_evaluation.recover(request)
+                     else:
+                         result=self.auto_evaluation.register(request['run'], request['config'])
+                     self._json(result, 202)
+@@ -1550,11 +1555,11 @@ class Handler(BaseHTTPRequestHandler):
+             path = query.get('path', [''])[0]
+             outputs = []
+             from groot_web_launch import V12_TRAINED_RUN, B1K2026_V0_TRAINED_RUN, B1K2026_V0_OFFICIAL_RUN
+-            if run.startswith('Output/B1k2026/v0/v00/'):
++            if run.startswith(('Output/B1k2026/v0/v00/', 'Output/B1k2026/v0/v01/')):
+                 from groot_web_launch import v12_artifacts
+                 from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
+                 from benchmarks.b1k2026.evaluation.workbench import native_video_path
+-                artifact_root = (self.launch_manager.root / 'Output/B1k2026/v0/v00').resolve()
++                artifact_root = (self.launch_manager.root / 'Output/B1k2026/v0' / run.split('/')[3]).resolve()
+                 output = (self.launch_manager.root / run).resolve()
+                 relative = output.relative_to(artifact_root).as_posix() if output.is_relative_to(artifact_root) else ''
+                 valid_layout = is_evaluation_directory(relative, allow_legacy=True)
+
+diff --git a/workbench/ui/result_viewer.html b/workbench/ui/result_viewer.html
+index 3c89b9c..c5d9f5e 100644
+--- a/workbench/ui/result_viewer.html
++++ b/workbench/ui/result_viewer.html
+@@ -4355,8 +4355,9 @@
+   }
+   const episodeNoteDrafts=new Map(), episodeNoteMessages=new Map(), episodeNoteSaving=new Set();
+   function episodeTarget(r,episode){
+-    return {run:r._folder,episode_index:episode.episode_index,
+-      ...(episode._annotation_key?{episode_key:(r._benchmark==='b1k2026'?'native:':'')+episode._annotation_key}:{})};
++    const key=episode._origin_annotation_key??episode._annotation_key;
++    return {run:episode._origin_run||r._folder,episode_index:episode._origin_index??episode.episode_index,
++      ...(key?{episode_key:(r._benchmark==='b1k2026'?'native:':'')+key}:{})};
+   }
+   let episodeNoteTarget=null;
+   function renderEpisodeNote(r,choice) {
+@@ -4393,7 +4394,7 @@
+       const data=await response.json();
+       if(!response.ok||data.error) throw Error(data.error||'保存失败');
+       window.benchmarkWorkbench?.invalidateReview(target.run);
+-      const run=runs.find(r=>r._folder===target.run);
++      const run=runs.find(r=>r._folder===target.run||r._episodes?.some(e=>e._origin_run===target.run));
+       const matches=episode=>target.episode_key?episodeTarget(run,episode).episode_key===target.episode_key:episode.episode_index===target.episode_index;
+       for(const episode of run?._episodes||[]) if(matches(episode)) episode.notes=data.notes;
+       for(const episode of Object.values(run?._video_episodes||{})) if(matches(episode)) episode.notes=data.notes;
+@@ -4401,7 +4402,7 @@
+       if(unchanged) episodeNoteDrafts.delete(target.key);
+       episodeNoteMessages.set(target.key,unchanged?(clear?'已清空备注':'备注已保存'):'已保存上一版，当前修改未保存');
+       if(episodeNoteTarget?.key===target.key&&unchanged) $('episode-note-text').value=data.notes;
+-      if(selected?._folder===target.run) renderDetails(selected);
++      if(selected===run) renderDetails(selected);
+     } catch(error) {episodeNoteMessages.set(target.key,'保存失败：'+error.message);}
+     finally {
+       episodeNoteSaving.delete(target.key);
+@@ -5296,7 +5297,7 @@
+   setInterval(()=>pollVisibleWorkbench(),5000);
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench(true);});
+ </script>
+-<script src="/workbench_adapters.js?ui=20"></script>
++<script src="/workbench_adapters.js?ui=21"></script>
+ <script src="/benchmarks.js?ui=20"></script>
+ <script src="/training.js?ui=19"></script>
+ 

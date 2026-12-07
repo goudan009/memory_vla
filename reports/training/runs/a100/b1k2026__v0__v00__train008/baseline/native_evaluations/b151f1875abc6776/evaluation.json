@@ -1,0 +1,137 @@
+{
+  "schema": "b1k2026-evaluation-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train008",
+  "checkpoint_id": "b1k2026__v0__v00__train008__step012000",
+  "checkpoint_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step012000/checkpoint",
+  "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+  "task_id": 40,
+  "task": "make_microwave_popcorn",
+  "protocol": "b1k2026_websocket",
+  "training_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "evaluation_data": {
+    "protocol": "task040-official-playback-native-v1",
+    "source_episode_id": null,
+    "bundle_sha256": null,
+    "legacy_equivalence_verified": false,
+    "source_episode_ids": [
+      8191,
+      8192
+    ],
+    "environments": [
+      {
+        "output": "env01",
+        "source_episode_id": 8191,
+        "bundle_job": "20261204-041205-0ce212ff",
+        "bundle_sha256": "b692b97a3ce52cf25de68a1fab05746784ca9381ce3f676634b25f847ab8bd50"
+      },
+      {
+        "output": "env02",
+        "source_episode_id": 8192,
+        "bundle_job": "20261204-041206-3740305e",
+        "bundle_sha256": "0f2ea8791912fa21df7f31fcb228f1ce38f16088b146e4c2bc288e458c12ee82"
+      }
+    ]
+  },
+  "instance": 11,
+  "attempt": 1,
+  "seed": 42,
+  "workbench_job_id": "0b59d83ecee1",
+  "state": "complete",
+  "metrics": [],
+  "artifacts": [
+    "env01/videos/env01-ep8191-f1332-f1761-r001-a01.mp4",
+    "env02/videos/env02-ep8192-f1207-f1515-r001-a01.mp4",
+    "stage_diagnostics.json"
+  ],
+  "resume_history": [],
+  "stage_protocol": "diagnostic-stage-v1",
+  "engineering_smoke": false,
+  "engineering_id": null,
+  "research_denominator_eligible": true,
+  "native_episode_keys": [],
+  "returncode": 0,
+  "stage_summary": {
+    "protocol": "diagnostic-stage-v1",
+    "units": [
+      {
+        "execution": "independent",
+        "planned": 2,
+        "invalid": 0,
+        "valid": 2,
+        "success": 0,
+        "success_rate": 0.0
+      }
+    ],
+    "stages": [
+      {
+        "execution": "independent",
+        "stage_id": "task040_1967bff4ce71",
+        "valid": 2,
+        "invalid": 0,
+        "success": 0,
+        "failed": 2,
+        "not_reached": 0,
+        "attempted": 2,
+        "planned_success_rate": 0.0,
+        "attempted_success_rate": 0.0
+      }
+    ],
+    "transitions": [],
+    "planned_units": 2,
+    "recorded_units": 2,
+    "remaining_units": 0,
+    "invalid_attempts": 0
+  },
+  "stage_records": [
+    {
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source_episode_id": 8191,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 858,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 858,
+      "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 569.7718705250882,
+      "video_ref": "env01/videos/env01-ep8191-f1332-f1761-r001-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "source_episode_id": 8192,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 616,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 616,
+      "state_ref": "native-state:3159bf9177e2810738760868f7c2a105542efbf349cae56a834f1fabdd935e38",
+      "sequence_success": false,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 504.4975392301567,
+      "video_ref": "env02/videos/env02-ep8192-f1207-f1515-r001-a01.mp4"
+    }
+  ],
+  "completed_at": "2026-12-04 04:54:16"
+}

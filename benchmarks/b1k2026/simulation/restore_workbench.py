@@ -17,6 +17,7 @@ CERTIFY_MODE = 'native_stage_certification'
 SOURCES = [
     'benchmarks/b1k2026/simulation/restore_workbench.py',
     'benchmarks/b1k2026/simulation/restore_probe.py',
+    'benchmarks/b1k2026/simulation/heldout_exact.py',
     'benchmarks/b1k2026/simulation/official_failure_trace.py',
     'benchmarks/b1k2026/simulation/official_raw.py',
     'benchmarks/b1k2026/simulation/official_replay.py',
@@ -38,17 +39,43 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'behavior_earlier_policy':
+        from .behavior_earlier_policy import prepare as prepare_earlier_policy
+        return prepare_earlier_policy(manager, request)
+    if request.get('mode') == 'behavior_earlier_positive':
+        from .behavior_earlier import prepare as prepare_earlier
+        return prepare_earlier(manager, request)
+    if request.get('mode') == 'behavior_policy_takeover':
+        from .behavior_takeover import prepare as prepare_takeover
+        return prepare_takeover(manager, request)
+    if request.get('mode') == 'behavior_train_readback':
+        from .behavior_acceptance import prepare as prepare_behavior
+        return prepare_behavior(manager, request)
+    if request.get('mode') == 'native_spatial_capture':
+        from .spatial_capture import prepare as prepare_spatial
+        return prepare_spatial(manager,request,SOURCES)
+    from .geometry_capture import MODE as GEOMETRY_CAPTURE
+    if request.get('mode') == GEOMETRY_CAPTURE:
+        from .geometry_capture import prepare as prepare_geometry_capture
+        return prepare_geometry_capture(manager, request, SOURCES)
     from workbench.jobs.benchmarks import local_gpus
     if set(request) - {'kind', 'gpu', 'notes', 'episode', 'max_actions', 'mode', 'certification', 'capture_job'}:
         raise ValueError('unsupported stage restoration preflight fields')
-    if request.get('episode') != 8180:
-        raise ValueError('this engineering preflight is pinned to held-out episode 8180')
+    episode = request.get('episode')
+    if type(episode) is not int:
+        raise ValueError('explicit held-out episode ID required')
     mode = request.get('mode', 'both')
+    # The audited registry below verifies validation membership and exact raw
+    # identity; each new grasp source still needs fresh physical certification.
+    exact = episode != 8180 and mode in (CAPTURE, CERTIFY)
+    if episode != 8180 and mode != CERTIFY_MODE and not exact:
+        raise ValueError('additional held-out sources require native stage certification')
     if mode not in ('both', *MODES, CERTIFY_MODE, *OFFICIAL_MODES, *OFFICIAL_CERT_MODES, FAILURE_TRACE):
         raise ValueError('unknown native restore mode')
     limit = request.get('max_actions', 1)
-    if type(limit) is not int or not 1 <= limit <= 3322:
-        raise ValueError('explicit raw replay budget must be 1..3322 control actions')
+    maximum = 3322 if episode == 8180 else 10000
+    if type(limit) is not int or not 1 <= limit <= maximum:
+        raise ValueError(f'explicit raw replay budget must be 1..{maximum} control actions')
     gpu = request.get('gpu')
     if type(gpu) is not int or gpu < 0:
         raise ValueError('explicit local GPU index required')
@@ -56,8 +83,14 @@ def prepare(manager, request):
     if device is None:
         raise ValueError('selected local GPU not found')
     registry_path = manager.root / 'outputs/b1k2026_stage_registry/task040.json'
-    raw = requests(json.loads(registry_path.read_text()), [8180])
+    raw = requests(json.loads(registry_path.read_text()), [episode])
+    if exact:
+        raw = dict(raw, requests=[r for r in raw['requests'] if r['occurrence_id']=='skill_3'])
+        if len(raw['requests']) != 1:
+            raise ValueError('one audited grasp occurrence required')
     row = raw['requests'][0]
+    if exact and limit != row['end_action_index_exclusive']:
+        raise ValueError('exact boundary capture/certification budget must end at original grasp boundary')
     if mode in (CERTIFY_MODE,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
         from .stage_certify import validate_settings
         settings = validate_settings(request.get('certification'))
@@ -90,7 +123,11 @@ def prepare(manager, request):
     if mode in (CERTIFY_MODE,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
         spec['certification'] = settings
     if mode in (*OFFICIAL_MODES,*OFFICIAL_CERT_MODES,FAILURE_TRACE):
-        from .official_raw import source
+        if exact:
+            from .heldout_exact import local_source as source
+            spec['local_exact_boundaries'] = True
+        else:
+            from .official_raw import source
         spec['official_source'] = source(manager.root,row)
     if mode == SMOKE:
         from pathlib import Path
@@ -128,9 +165,9 @@ def prepare(manager, request):
     argv = ['python3', '-m', 'benchmarks.b1k2026.simulation.restore_probe',
             '--spec', '{run}/restore-spec.json', '--output', '{run}/restore.json']
     return dict(config=dict(kind=KIND, benchmark='b1k2026', gpu=gpu,
-                category='engineering_test', episode=8180, max_actions=limit, mode=mode, notes=notes),
+                category='engineering_test', episode=episode, max_actions=limit, mode=mode, notes=notes),
                 title='Task40 · held-out native restore preflight', gpu=device,
                 required_free_mb=16000, ready=device['free_mb'] >= 16000,
-                stages=[dict(name='8180 initial scene / legacy state / raw replay',
+                stages=[dict(name=f'{episode} initial scene / legacy state / raw replay',
                     argv=argv, report='restore.json', spec=spec, spec_file='restore-spec.json')],
                 commands=[shlex.join(argv)], source_files=SOURCES)

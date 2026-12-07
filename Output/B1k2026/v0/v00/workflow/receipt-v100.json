@@ -1,0 +1,110 @@
+{
+  "plan": "v100",
+  "category": "research",
+  "topic_id": "rg-v00-stage",
+  "scheme_id": "rg-v00-paired-v01",
+  "checked_at": "2026-12-06T14:31:21+08:00",
+  "run_id": "b1k2026__v0__v00__train021",
+  "checkpoint_step": 20000,
+  "checkpoint_sha256": "467be1717142b4b468fe85065c1146022a6c839565f74e5f222e34deeb93c6a2",
+  "state": "complete",
+  "valid": 10,
+  "success": 0,
+  "failed": 10,
+  "invalid": 0,
+  "jobs": [
+    "c6ca0e819d1c",
+    "84e506b285ef",
+    "49eb38a3dafb",
+    "0c72f5b1d3a9",
+    "960ac0f3bf30",
+    "0f40e7c54a44"
+  ],
+  "source_count": 10,
+  "video_count": 10,
+  "video_http_range": {
+    "status": 206,
+    "bytes": 1024,
+    "passed": 10
+  },
+  "video_full_decode": {
+    "exit": 0,
+    "passed": 10
+  },
+  "logical_group": {
+    "id": "v00-train021-20k-tenstate-v100",
+    "status": "complete",
+    "episodes": 10,
+    "videos": 10,
+    "real_API_and_frontend_adapter_verified": true,
+    "browser_test": false
+  },
+  "comparison": {
+    "v01_train001_20k": {
+      "valid": 10,
+      "success": 0,
+      "invalid": 0
+    },
+    "paired_units_and_stage_source_equal": true,
+    "interpretation": "成功计数同为0/10；行为与失败原因待人工视频核查，不据计数作模块因果归因"
+  },
+  "inference": {
+    "device": "a100",
+    "gpu": 2,
+    "port": 5585,
+    "pid": 3216525,
+    "start_ticks": 1487518517,
+    "state": "stopped",
+    "stop_request": "formal API submitted once, HTTP202; host PID/socket/GPU release verified",
+    "pid_exited": true,
+    "port_connect_ex": 111,
+    "gpu_used_mib": 32,
+    "gpu_free_mib": 81120
+  },
+  "training": {
+    "id": "b1k2026__v0__v00__train021",
+    "state": "complete",
+    "step": 20000,
+    "worker_pids": [
+      2110054,
+      2110055
+    ],
+    "both_exited": true,
+    "full_training_state": true,
+    "model_Adam_scheduler_RNG_cursor_verified": true,
+    "no_new_training_or_resume": true
+  },
+  "first_request_latency_s": [
+    0.7196574699773919,
+    0.12229614701936953,
+    0.12367104101576842,
+    0.432258165004896,
+    0.16408385400427505,
+    0.16328984798747115,
+    0.22025565500371158,
+    0.41720056399935856,
+    0.1673159940110054,
+    0.15730185699067079
+  ],
+  "all_model_actions_finite_23d": true,
+  "backend_error_count": 0,
+  "storage": {
+    "a100_nvme3_start_free_bytes": 23568367616,
+    "video_volume_start_free_bytes": 1638655270912,
+    "checkpoint_copies": 0,
+    "deletions": 0
+  },
+  "execution": {
+    "inference_started": "2026-12-06 13:42:49+08:00",
+    "first_eval_started": "2026-12-06 13:43:13+08:00",
+    "all_results_complete": "2026-12-06 14:28+08:00",
+    "first_two_waves": "both4090 dualenv",
+    "tail": "one env per4090, preserve original seed42"
+  },
+  "human_video_review": "pending",
+  "new_agents": 0,
+  "new_training": 0,
+  "code_changes": false,
+  "git": "read-only; not committed",
+  "report": "Output/B1k2026/v0/v00/workflow/paired-tenstate-v100-report.md"
+}

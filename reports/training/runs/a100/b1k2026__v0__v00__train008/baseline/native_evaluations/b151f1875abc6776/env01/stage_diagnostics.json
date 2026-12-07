@@ -1,0 +1,135 @@
+{
+  "protocol": "diagnostic-stage-v1",
+  "plan": {
+    "protocol": "diagnostic-stage-v1",
+    "scene_protocol": "task040-official-playback-native-v1",
+    "legacy_equivalence_verified": false,
+    "source_episode_id": 8191,
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+    "bundle_job": "20261204-041205-0ce212ff",
+    "bundle_sha256": "b692b97a3ce52cf25de68a1fab05746784ca9381ce3f676634b25f847ab8bd50",
+    "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+    "task_prompt": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag.",
+    "selection": {
+      "stage_ids": [
+        "task040_1967bff4ce71"
+      ],
+      "execution": "independent",
+      "language": "task"
+    },
+    "stage_labels": {
+      "task040_a0a78df61be3": "move to · microwave_hjjxmi_0 → open door",
+      "task040_8f4e844fcf43": "open door · microwave_hjjxmi_0",
+      "task040_ab4451098817": "move to · popcorn_bag_73",
+      "task040_1967bff4ce71": "pick up from · popcorn_bag_73, bar_byvbuc_0",
+      "task040_614082a26265": "move to · microwave_hjjxmi_0 → place in",
+      "task040_188a33b94c78": "place in · popcorn_bag_73, microwave_hjjxmi_0",
+      "task040_ffd654eaff30": "close door · microwave_hjjxmi_0",
+      "task040_b57d225aa65a": "turn on switch · microwave_hjjxmi_0"
+    },
+    "source_sha256": {
+      "benchmarks/b1k2026/evaluation/stage_bundle.py": "4cd85124d85a8d6a59da237ced44513caccd120af8b5be3ac96f8e4bcf026ddc",
+      "benchmarks/b1k2026/evaluation/stage_native.py": "f8494800c6e42d43e226db2d8f6c06cdaaaba91f8f6604386828a9dee88d82b5",
+      "benchmarks/b1k2026/evaluation/isaac_stage_backend.py": "0a6917b9dac9b17cdd134b0d9b7da26029b679e5a480c370c639fd50a2c01ddb",
+      "benchmarks/b1k2026/evaluation/stage_job.py": "5c93562a5b7e1fb996a7d879e02f1f10acb715efb10f26b4edaacccb779d56c5",
+      "benchmarks/b1k2026/evaluation/stage_runner.py": "f51c4dccec4db4e63f4f46990a78015a6a70a7021b64d5d746c9c2cba5d1c9dc",
+      "benchmarks/b1k2026/evaluation/stage_artifacts.py": "ab53c4e0579cdf31c33086a84472324f66985dcb11ad8c37090d45bc332db0da",
+      "benchmarks/b1k2026/stages/metrics.py": "b9b7f1f1de119f45ba6f4f33085903a7e057832a53547584a04188bb96268457",
+      "benchmarks/b1k2026/evaluation/runner.py": "a001ae27a3dd3f07949dadaea10f7cf1de5ed38fd96b366c8acdc364bf6d76c0",
+      "benchmarks/b1k2026/evaluation/evaluator.py": "fc1c81793b6ee201c7155da1ed08f23b50b808b45fd17328369cc06518f00e9d",
+      "benchmarks/b1k2026/evaluation/task40_predicates.py": "6cb1147022b66f46449860e257ff467a463a24a7feb10d21f5f5d7a22ae662f6",
+      "benchmarks/b1k2026/simulation/stage_scene.py": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99",
+      "benchmarks/b1k2026/simulation/stage_states.py": "5ef9151cdbadd2ca7a679d437d8e29ba3ad27d86822ae3067680d38424efe5ad",
+      "benchmarks/b1k2026/simulation/official_stage_store.py": "b943cf555efd2e3602e0d528949be7051ab5700ff24ee1a20e552361944cbc2c",
+      "benchmarks/b1k2026/simulation/official_stage_certify.py": "9fb1fbcb20d0cd6bd1c1fc70d19a9a60683ed84b070f0360d5c0b5d26b86a8d2",
+      "benchmarks/b1k2026/simulation/official_replay.py": "b5aaa9fb4c71adc3859c74f8a1b574902d7c5494b212d7bea4defaba00a492f1",
+      "benchmarks/b1k2026/simulation/official_raw.py": "622627a0983dbacdde32f214f28409e29e82182e43fa19a9c82eb7da96dcdd31"
+    },
+    "units": [
+      {
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "execution": "independent",
+        "source_episode_id": 8191,
+        "start_frame": 1332,
+        "end_frame_exclusive": 1761,
+        "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+        "missing": [],
+        "transition_gaps": [],
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "goal_ref": "goal:skill_3",
+            "prompt": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+          }
+        ],
+        "seed": 42,
+        "attempt": 1,
+        "hold_steps": 3,
+        "budgets": {
+          "skill_3": 858
+        },
+        "video_ref": "videos/env01-ep8191-f1332-f1761-r001-a01.mp4"
+      }
+    ],
+    "valid_unit_budget": true
+  },
+  "records": [
+    {
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source_episode_id": 8191,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 858,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 858,
+      "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 569.7718705250882,
+      "video_ref": "videos/env01-ep8191-f1332-f1761-r001-a01.mp4"
+    }
+  ],
+  "summary": {
+    "protocol": "diagnostic-stage-v1",
+    "units": [
+      {
+        "execution": "independent",
+        "planned": 1,
+        "invalid": 0,
+        "valid": 1,
+        "success": 0,
+        "success_rate": 0.0
+      }
+    ],
+    "stages": [
+      {
+        "execution": "independent",
+        "stage_id": "task040_1967bff4ce71",
+        "valid": 1,
+        "invalid": 0,
+        "success": 0,
+        "failed": 1,
+        "not_reached": 0,
+        "attempted": 1,
+        "planned_success_rate": 0.0,
+        "attempted_success_rate": 0.0
+      }
+    ],
+    "transitions": [],
+    "planned_units": 1,
+    "recorded_units": 1,
+    "remaining_units": 0,
+    "invalid_attempts": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "plan_version":"v087",
+  "checked_at":"2026-12-05T00:26:00+08:00",
+  "cloud_commit":"c3d2300a505c9acce128d1275fbfaf156e9e8e8b",
+  "topic_id":"rg-eng-eval",
+  "scheme_id":"rg-eng-stage",
+  "report":"geometry-acceptance-v087.md",
+  "stages":{
+    "offline-sync":{"state":"passed","cpu_tests_passed":13,"seconds":2.49,"cloud_blobs_verified":true},
+    "cache-overlay":{"state":"complete","source_digest":"42e29632de0a7101a1c5904dd3df07b1c5d63bb65d51b318f5d96e9b68c4c2c5","source_files":127,"overlay_files":10,"metadata_digest":"0db0b2b9beadd4e97e17773b4491858afd3c92e09ad8dcef6774df3d453c35a2","cache_revision":"9ce19a195e423419c349abfc86fd07178b230561","new_download":false},
+    "real-inputs":{"state":"failed","attempts":1,"exit_code":1,"offline_model_info_blocker_resolved":true,"receipt":"/nvme3/projects/memory_vla/outputs/geometry-v087-inputs-c3d2300/receipt.json","receipt_sha256":"ac7c6e2c462b093051b3a04b284dd420c1e4255c0893523186d0a14c7a420d04","error":"AttributeError: 'ReplayCompose' object has no attribute 'set_random_seed'","source":"validate_kinematic_geometry.py:135","installed_albumentations":"1.4.18","installed_transformers":"4.57.3","real_token_ray_counts":null},
+    "historical-calibration":{"state":"partial","runtime_profile_measured":true,"historical_dataset_calibration_verified":false,"official_replay":"rerender with robot_sensor_config head720/wrists480; head horizontal_aperture40; no 1080 image resize/crop found in inspected path","actual_video_dimensions":[[720,720],[480,480],[480,480]],"published_cam_intrinsics_missing":true,"aggregation_drops_metadata_hypothesis":"possible from cached code, not proven historical publication path"},
+    "real-model":{"state":"not-started","reason":"inputs failed","gpu":3,"bf16_actions":null,"gradients":null,"reload":null},
+    "formal-training":{"state":"not-started","authorized_steps":20000,"effective_batch":64,"requested_save_steps":[4000,6000,12000,20000],"legal_model_versions":{},"job_id":null,"pid":null,"first_step":null,"measured_throughput":null,"measured_eta":null}
+  },
+  "resources":{"four_gpu_eligible":false,"reason":"GPU0 other user PID2438073 active; GPU0/1 untouched","allowed_fallback_training_gpus":[2,3],"model_acceptance_gpu":3,"gpu2_free_mib":81120,"gpu3_free_mib":81117,"a100_free_disk":"153GiB","new_model_processes":0},
+  "artifact":{"reused":true,"recipe_id":"artifact-93a57250ac2dff277e971e07","transfer_job_id":"1129e6369e5ec5482ad1","status":"complete","verified_files":11,"verified_bytes":131574293},
+  "git_committed":false
+}

@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-12-04T11:27:14+08:00",
+  "plan": "v080",
+  "status": "blocked_no_new_gpu_jobs",
+  "dependency20k": {"existing_plan": false, "registered": false, "protocol": "原12k十个认证held-out状态/seed/阶段预算及语言/TE on/RTC off", "reason": "现有auto-evaluation不支持跨十来源；未登记错误重复态协议", "preregistration": "train008-20k-tenstate-prereg-v080.json"},
+  "intermediate14k": {"checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step014000/checkpoint", "checkpoint_sha256": "b1a9a701fad67fa8f34af29e7e5a9febea012df9b76e62f2e43894ee4aa9974e", "existing_evaluations": [], "preview_passed": true, "attempted_inference_gpu": 2, "attempted_port": 5584, "start_error": "请先通过工作台同步 N1.7 源码，再预览并启动推理", "inference_started": false, "evaluation_jobs": [], "submitted_sources": [], "remaining_sources": [8182,8188,8181,8186,8183,8190,8187,8185,8191,8192], "eta": null},
+  "preserved_training": {"run": "b1k2026__v0__v00__train008", "pid": 2070782, "state": "running", "worker_alive": true, "step": 14181, "gpu": 3, "stop_after_step": 20000},
+  "preserved_inference": {"port": 5583, "pid": 206403, "gpu": 2, "state": "ready", "checkpoint_step": 12000},
+  "resource_observation": {"host": "server-4090", "gpu0_free_MiB": 48847, "gpu1_free_MiB": 49078, "active_evaluations": 0},
+  "actions_not_taken": ["no deployment sync over active5583 source", "no source code changes", "no workaround submission", "no repeated start", "no new Agent", "no GPU3 interruption"],
+  "git": "未提交；.git只读；status亦被LFS clean写入只读.git拒绝，未改权限"
+}

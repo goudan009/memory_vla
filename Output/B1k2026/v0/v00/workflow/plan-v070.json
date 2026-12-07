@@ -1,0 +1,16 @@
+{
+  "schema":"memory-vla-agent-plan-v1","version":"v070","parent_plan":"v069",
+  "created_at":"2026-12-03T22:16:00+08:00","author":"Codex /root single executor",
+  "goal":"008不同真实起点及标签执行正对照；Radio训练文本证据核验。",
+  "reason":"用户授权继续其他来源及受控诊断，优先官方DataPlayback精确状态短段验证，不以单个重建失败全局停止。",
+  "approval":{"status":"approved","source":"用户本轮明确继续执行授权","constraints":"保留009训练/30k；仅4090仿真、A100GPU2/3推理；不触碰其他任务，无新增Agent/调度系统；40k评估人工决定。"},
+  "mainline":["exact-sources","short-certification","multi-start-eval","receipt"],
+  "nodes":[
+    {"id":"exact-sources","title":"核对精确状态来源","after":[],"category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage","acceptance":"核对8182/8186/8188已有HDF哈希、recorded schema、source/split；官方远端不可达时保留本地来源证据，不伪称远端同字节。"},
+    {"id":"short-certification","title":"精确恢复与短段原动作认证","after":["exact-sources"],"category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage","acceptance":"复用官方DataPlayback初始化及原生restore，优先抓袋start/end；保持roundtrip/stability/precondition/remainder门禁。失败逐源保留，不反复全长回放。"},
+    {"id":"multi-start-eval","title":"008多真实起点闭环","after":["short-certification"],"category":"research","topic_id":"rg-v00-stage","scheme_id":"rg-v00-stage-bag","run_id":"b1k2026__v0__v00__train008","acceptance":"至少3个不同有效物理起点先实际提交，目标10；12k原SHA/语言/TE on RTC off，GPU1双环境，A100GPU2:5583；受控袋位移诊断单列非泛化。"},
+    {"id":"label-control","title":"标签到实际执行一致性正对照","after":[],"parallel_branches":["exact-sources","short-certification"],"category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage","acceptance":"8180既有446步成功物理回放对照；真实样本native编码解码、在线相机/state/time/chunk对齐，优先复用已有产物，不重新五模型前向；物理闭环覆盖如实区分。"},
+    {"id":"radio-evidence","title":"Radio150k训练条件核对","after":[],"category":"engineering","acceptance":"实际checkpoint recipe/metadata/旧成功及OpenRAL；仅证实task_name匹配训练条件后排008之后1–2同实例配对回合，不重复已有设置。"},
+    {"id":"receipt","title":"真实作业与视频交付","after":["multi-start-eval"],"acceptance":"job/PID/port/worker、来源及不同state数、实际结果/视频清单待人工核查；不自动行为定性。"}
+  ]
+}

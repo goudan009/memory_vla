@@ -1,0 +1,15 @@
+{
+  "version": "v112",
+  "category": "engineering",
+  "theme": "工作台结果诊断发布",
+  "scheme": "逐一绑定既有lambda0十态真实首观测，CPU共享色标重绘并增量原子发布",
+  "authorization": "用户授权V112；不重载8765、不使用GPU、不新建Agent、不启动实验、不修改原始日志、权重或核心模型",
+  "nodes": [
+    {"id":"deduplicate","after":[],"parallel":[],"acceptance":"核对已有会话、作业、V112记录与发布目录；拒绝重复或覆盖既有帧"},
+    {"id":"audit","after":["deduplicate"],"parallel":["handoff"],"acceptance":"46帧逐一重算transfer/receipt/capture/raw/trace SHA及实际动作；首帧核对terminal/source/unit/attempt/seed和三路RGB；后续帧必须有独立模拟端观测链"},
+    {"id":"publish","after":["audit"],"parallel":["handoff"],"acceptance":"仅可信帧CPU重绘右臂/左臂/global真实Query，共享色标；保留V111 PNG和旧manifest SHA；新目录原子发布，已有目录仅原子更新同身份manifest"},
+    {"id":"live-browser","after":["publish"],"parallel":[],"acceptance":"逐回合真实API/image200、Firefox解码、source/native unit正确映射、原视频206；非lambda0不串图"},
+    {"id":"handoff","after":["deduplicate"],"parallel":["audit","publish"],"acceptance":"提供spatial_ablation/stage_native/IsaacStageBackend实际代码位置和逐决策绑定最小接线片段，不修改执行端"},
+    {"id":"receipt","after":["live-browser","handoff"],"parallel":[],"acceptance":"逐态发布数/拒绝原因、CPU/线上证据、原始文件不变及资源未干扰回执"}
+  ]
+}

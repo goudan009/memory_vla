@@ -1,0 +1,103 @@
+{
+  "timestamp": "2026-12-05T16:34:21.078465+08:00",
+  "plan": "v092",
+  "status": "RUNNING_PARTIAL",
+  "checkpoint_sha256": "94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb",
+  "inference": {
+    "device": "a100",
+    "gpu": 1,
+    "port": 5585,
+    "pid": 987491,
+    "state": "ready",
+    "geometry_source_matches_training": true,
+    "saved_geometry_tensor_count": 96,
+    "output_weight_nonzero_count": 128
+  },
+  "evaluations": [
+    {
+      "id": "2f4bb0761d8b",
+      "pid": 707490,
+      "state": "running",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002",
+      "folder": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002",
+      "version": "V_0_1",
+      "gpus": [
+        "1"
+      ],
+      "log": "/nvme3/tmp/memory_vla/web_launch/2f4bb0761d8b.log",
+      "result_ready": false,
+      "stage_records": [],
+      "videos": [],
+      "child_runners": [
+        {
+          "instance": 1,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002/env01",
+          "pid": 707491
+        },
+        {
+          "instance": 6,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002/env02",
+          "pid": 707492
+        }
+      ]
+    },
+    {
+      "id": "9041e60adb9f",
+      "pid": 707355,
+      "state": "running",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001",
+      "folder": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001",
+      "version": "V_0_1",
+      "gpus": [
+        "0"
+      ],
+      "log": "/nvme3/tmp/memory_vla/web_launch/9041e60adb9f.log",
+      "result_ready": false,
+      "stage_records": [],
+      "videos": [],
+      "child_runners": [
+        {
+          "instance": 2,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001/env01",
+          "pid": 707357
+        },
+        {
+          "instance": 8,
+          "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001/env02",
+          "pid": 707358
+        }
+      ]
+    }
+  ],
+  "training": {
+    "run": "b1k2026__v0__v01__train001",
+    "state": "running",
+    "step": 14173,
+    "max_steps": 20000,
+    "pid": 259039,
+    "gpus": [
+      2,
+      3
+    ],
+    "worker_alive": true
+  },
+  "tests": {
+    "isolated_cpu_passed": 116,
+    "frontend_passed": 32,
+    "production_targeted_passed": 36
+  },
+  "remaining_sources_not_submitted": [
+    8190,
+    8187,
+    8191,
+    8192,
+    8183,
+    8185
+  ],
+  "baseline": {
+    "state": "not_started",
+    "reason": "A100 GPU0 PID2438073 belongs to another user; GPU1 serving, GPU2/3 existing training"
+  },
+  "git": "readonly_uncommitted",
+  "graph": "exact training membership inherited; direct eval links rejected by existing schema without mutation"
+}

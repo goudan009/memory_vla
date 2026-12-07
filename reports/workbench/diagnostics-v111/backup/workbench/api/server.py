@@ -1,0 +1,2213 @@
+#!/usr/bin/env python3
+"""Local dashboard for launching GR00T evaluations and viewing results."""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import ExitStack
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import threading
+import time
+from urllib.parse import parse_qs, urlparse
+import webbrowser
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT))
+LEGACY_TOOLS = PROJECT_ROOT / 'evaluation/scripts'
+sys.path.insert(0, str(LEGACY_TOOLS))
+UI_ROOT = PROJECT_ROOT / 'workbench/ui'
+TRAIN_UI = UI_ROOT / 'training'
+from groot_live_preview import read_preview, subscribe
+from groot_web_launch import LaunchManager, TASK40_DEFAULT_EXPERIMENT, TASK40_NEXT_EXPERIMENT, task40_artifacts, v12_contracts
+from groot_inference_launch import InferenceManager
+import vlm_diagnosis
+import experiment_registry
+from workbench.resources.storage import StorageService, clean_path
+from workbench.resources.downloads import DownloadService
+from workbench.resources.transfers import TransferService
+from workbench.resources.cleanup import CleanupService
+from workbench.devices.status import ServiceMonitor
+import b1k_metrics
+import task_stage_diagnostics
+import vlm_stage_diagnosis
+import vlm_service
+import human_review
+import episode_notes
+from workbench.experiments.catalog import experiment_catalog, experiment_record, workflow_plans
+from workbench.artifacts.checkpoint_notes import CheckpointNotes
+from workbench.experiments.research_graph import ResearchGraph, GraphConflict, training_notes_view
+from workbench.experiments.engineering_catalog import engineering_catalog
+from workbench.artifacts.annotations import AnnotationStore
+from workbench.artifacts import episodes as episode_artifacts
+from workbench_annotations import episode_keys
+
+
+EVALUATION_ROOT = PROJECT_ROOT / 'evaluation'
+REGISTRY_ANNOTATIONS = EVALUATION_ROOT.parent / "outputs" / "registry_annotations.json"
+REGISTRY_ANNOTATIONS_LOCK = threading.Lock()
+AGENT_BINDINGS_LOCK = threading.Lock()
+RESOURCE_START_LOCK = threading.RLock()
+RESEARCH_GRAPH = ResearchGraph(EVALUATION_ROOT.parent / 'outputs' / 'research_graph.json', PROJECT_ROOT / 'Output/B1k2026/engineering/graph_defaults.json')
+CHECKPOINT_NOTES = CheckpointNotes(EVALUATION_ROOT.parent / 'outputs' / 'checkpoint_notes.json')
+WORKBENCH_ANNOTATIONS = AnnotationStore(EVALUATION_ROOT.parent / 'outputs' / 'workbench_annotations.json')
+TASK40_VIDEOS = Path("/nvme3/projects/memory_vla/outputs/overnight_memory_task40_20261114/verification/task40_vlm_blind_review/full_episodes")
+TASK40_ANNOTATIONS_FILE = EVALUATION_ROOT.parent / "outputs" / "task40_annotations.json"
+TASK40_ANNOTATIONS_LOCK = threading.Lock()
+PAGE = UI_ROOT / "result_viewer.html"
+WORKBENCH_APP_FILES = {
+    "/workbench.webmanifest": "application/manifest+json",
+    "/workbench_install.js": "application/javascript; charset=utf-8",
+    "/workbench_theme.css": "text/css; charset=utf-8",
+    "/workbench_shell.js": "application/javascript; charset=utf-8",
+    "/workbench_shell.css": "text/css; charset=utf-8",
+    "/workbench-icon-192.png": "image/png",
+    "/workbench-icon-512.png": "image/png",
+}
+sys.path.insert(0, str(PROJECT_ROOT / 'train'))
+from workbench.jobs.training import TrainingManager
+from workbench.jobs.benchmarks import BenchmarkManager
+from workbench.jobs.evaluation_pipeline import EvaluationPipeline, ACTIVE as PIPELINE_ACTIVE
+from workbench.jobs.checkpoint_cleanup import checkpoint_subtree
+
+
+class DetachedEvaluation:
+    """Observe an evaluation that remains alive during a dashboard reload."""
+    def __init__(self, job):
+        self.pid=job['pid']
+        self.start=job.get('process_start')
+        self.output=Path(job['output'])
+        self.returncode=job.get('returncode')
+        self.kind=job.get('kind')
+
+    def poll(self):
+        path=Path('/proc')/str(self.pid)/'stat'
+        if path.exists():
+            fields=path.read_text().split()
+            if fields[2]!='Z' and self.start==fields[21]:
+                return None
+        if self.returncode is not None:
+            return self.returncode
+        if self.kind == 'b1k2026_websocket':
+            try:
+                state=json.loads((self.output/'runner.json').read_text()).get('state')
+            except (OSError, ValueError):
+                state=None
+            return {'complete':0, 'paused':130}.get(state, 1)
+        result=self.output/'results.json'
+        status=json.loads(result.read_text()).get('status') if result.exists() else None
+        return 0 if status in ['completed','complete'] else 1
+
+
+_MIGRATED_APPEND_PATH = re.compile(
+    r"(?P<prefix>(?:^|(?<=[/'\"\s{]))Output/B1k2026/v0/v00/train\d{3,})/"
+    r"continuations/append\d+(?P<suffix>(?:/|(?=[\"'\s,}\]]|$)))"
+)
+
+
+def _canonical_migrated_path(value):
+    """Return the canonical Train path for a legacy append artifact path."""
+    if not isinstance(value, str):
+        return value
+    return _MIGRATED_APPEND_PATH.sub(
+        lambda match: match.group('prefix') + match.group('suffix'), value)
+
+
+def _rewrite_migrated_paths(value):
+    if isinstance(value, str):
+        return _canonical_migrated_path(value)
+    if isinstance(value, list):
+        return [_rewrite_migrated_paths(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _rewrite_migrated_paths(item) for key, item in value.items()}
+    return value
+
+
+def _normalize_migrated_evaluation(row):
+    """Expose migrated evaluation records at the canonical Train path.
+
+    The original execution identity remains available under ``legacy_*`` so
+    immutable historical reports and hashes are not rewritten.  Normalizing
+    only records whose canonical output exists also keeps pre-migration
+    compatibility fixtures addressable until their artifact is migrated.
+    """
+    if not isinstance(row, dict):
+        return row
+    candidates = []
+    for key in ('output', 'folder'):
+        value = row.get(key)
+        canonical = _canonical_migrated_path(value)
+        if canonical != value:
+            candidates.append((value, canonical))
+    policy = row.get('policy_identity')
+    checkpoint = policy.get('checkpoint') if isinstance(policy, dict) else None
+    checkpoint_path = checkpoint.get('path') if isinstance(checkpoint, dict) else checkpoint
+    canonical_checkpoint = _canonical_migrated_path(checkpoint_path)
+    if canonical_checkpoint != checkpoint_path:
+        candidates.append((checkpoint_path, canonical_checkpoint))
+    if not candidates:
+        return row
+    canonical_output = _canonical_migrated_path(row.get('output'))
+    if not canonical_output or not Path(canonical_output).exists():
+        return row
+    result = dict(row)
+    # Keep exact values for audit/reproducibility while canonicalizing the
+    # operational fields consumed by the launch and result-analysis UIs.
+    for key in ('output', 'folder', 'command', 'run', 'artifact_path'):
+        value = result.get(key)
+        canonical = _canonical_migrated_path(value)
+        if canonical != value:
+            result.setdefault('legacy_' + key, value)
+            result[key] = canonical
+    for key in ('command', 'argv', 'plan', 'policy_identity', 'policy_identities',
+                'parallel_environments', 'eval_spec', 'training_identity'):
+        if key in result:
+            original = result[key]
+            rewritten = _rewrite_migrated_paths(original)
+            if rewritten != original:
+                result.setdefault('legacy_' + key, original)
+                result[key] = rewritten
+    result['migration_reference'] = dict(
+        schema='b1k2026-continuation-migration-v1',
+        legacy_path=candidates[0][0], canonical_path=candidates[0][1],
+        preserved=True)
+    return result
+
+
+def restore_evaluation_jobs(manager, records):
+    for row in reversed(records):
+        row = _normalize_migrated_evaluation(row)
+        if row.get('kind') == 'b1k2026_websocket' and not Path(row['output']).is_dir():
+            continue
+        manager.jobs.append(dict(id=row['id'],process=DetachedEvaluation(row),gpus=set(row['gpus']),
+            log_path=Path(row['log']),command=row['command'],started_at=row['started_at'],
+            process_start=row.get('process_start'),
+            plan={k:row.get(k) for k in ['output','task_id','version','group','kind','seed','policy_identity','policy_identities','parallel_environments','policy_port','batch','notes','language','attempt']}))
+    # The isolated 2026 commissioning service has its own in-memory jobs.
+    # Recover terminal native runs from their original metadata when the
+    # primary dashboard loads, without rewriting native results or history.
+    known = {job['id'] for job in manager.jobs}
+    # SIGTERM can replace the HTTP process before its in-memory snapshot is
+    # saved. Canonical metadata plus the exact runner argv/start token still
+    # identifies detached native workers without restarting any rollout.
+    live_native = {}
+    runners = {str(manager.root / 'evaluation/scripts/run_v12_b1k2026.py'),
+               str(manager.root / 'benchmarks/b1k2026/evaluation/runner.py')}
+    for proc in Path('/proc').iterdir():
+        if not proc.name.isdigit():
+            continue
+        try:
+            argv = (proc/'cmdline').read_bytes().decode().strip('\0').split('\0')
+            if not runners.intersection(argv[1:3]) or '--output' not in argv:
+                continue
+            output = argv[argv.index('--output')+1]
+            token = manager._process_start(int(proc.name))
+            if token is not None:
+                live_native[output] = dict(pid=int(proc.name),process_start=token,
+                                           command=shlex.join(argv))
+        except (OSError,UnicodeError,IndexError):
+            continue
+    native_paths = [p for group in ('official','self_trained')
+                    for p in (manager.evaluation / 'V_1_2' / group).glob('*/job.json')]
+    native_paths.extend(p for group in ('official','self_trained')
+                        for p in (manager.evaluation / 'b1k2026' / v12_contracts.B1K2026_VERSION / group).glob('*/job.json'))
+    artifact_roots = [manager.root / 'Output/B1k2026/v0' / version for version in ('v00', 'v01')]
+    for artifact_root in artifact_roots:
+        if not artifact_root.is_dir():
+            continue
+        native_paths.extend(artifact_root.glob('train*/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/step*/eval/task*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/preflight*/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/preflight*/step*/eval/task*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/continuations/append*/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/continuations/correction*/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train_official/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('train_official/step*/eval/task*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('official/step*/eval*/job.json'))
+        native_paths.extend(artifact_root.glob('official/step*/eval/task*/eval*/job.json'))
+    for path in sorted(native_paths):
+        runner_path = path.with_name('runner.json')
+        if not runner_path.is_file():
+            continue
+        plan = _normalize_migrated_evaluation(json.loads(path.read_text()))
+        runner = json.loads(runner_path.read_text())
+        state = runner.get('state')
+        canonical = any(path.is_relative_to(root) for root in artifact_roots)
+        terminal = ('complete', 'paused', 'failed') if canonical else ('complete',)
+        live = live_native.get(str(path.parent)) if canonical else None
+        if (state not in terminal and not live) or plan.get('job_id') in known:
+            continue
+        job_id = plan['job_id']
+        evaluator_argv = runner.get('evaluator_argv') or []
+        canonical_argv = [_canonical_migrated_path(value) for value in evaluator_argv]
+        restored_plan = dict(plan)
+        if canonical_argv != evaluator_argv:
+            restored_plan['legacy_evaluator_argv'] = evaluator_argv
+            restored_plan['evaluator_argv'] = canonical_argv
+        manager.jobs.append(dict(
+            id=job_id, process=DetachedEvaluation(dict(pid=live['pid'] if live else 0,
+                process_start=live['process_start'] if live else None, output=str(path.parent),
+                kind='b1k2026_websocket', returncode=None if live else {'complete':0, 'paused':130, 'failed':1}[state])),
+            gpus=set(plan['gpus']), log_path=manager.log_root / f'{job_id}.log',
+            command=live['command'] if live else shlex.join(canonical_argv), started_at=plan['started_at'],
+            process_start=live['process_start'] if live else None, plan=restored_plan,
+        ))
+        known.add(job_id)
+
+
+def video_files(run_dir: Path) -> dict[str, Path]:
+    """Expose sealed episodes under the same URL before and after archiving.
+
+    The recorder flushes/closes the MP4 before reset renames it with _s0/_s1.
+    Plain UUID files in .runtime are still being recorded and stay hidden.
+    This is read-only: the running launcher retains ownership of all files.
+    """
+    videos = {}
+    for path in (run_dir / ".runtime").glob("gpu*/*/videos/*.mp4"):
+        attempt = path.parents[2].name
+        if (re.fullmatch(r"gpu[0-9]+(?:_resume[0-9]+)?", attempt)
+                and re.search(r"_s[01](?:_|$)", path.stem) and path.is_file()):
+            videos[f"videos/{attempt}/{path.name}"] = path
+    # Archived files take precedence as the launcher moves finished artifacts.
+    for path in (run_dir / "videos").rglob("*.mp4"):
+        if path.is_file():
+            videos[path.relative_to(run_dir).as_posix()] = path
+    return videos
+
+
+def load_runs(root: Path) -> list[dict]:
+    runs = []
+    # Bounded discovery supports evaluation/version/group/run and narrower
+    # --root choices; never scan runtime/diagnostic summaries as public runs.
+    candidates = list(root.glob("*/*/*/results.json"))
+    candidates += list(root.glob("*/*/results.json"))
+    candidates += list(root.glob("*/results.json"))
+    if (root / "results.json").is_file():
+        candidates.append(root / "results.json")
+    seen = set()
+    for result_path in sorted(candidates, key=lambda p: p.stat().st_mtime, reverse=True):
+        parts = result_path.parent.relative_to(root).parts
+        if any(part.startswith('.') or part in ('diagnostics', 'videos', 'scripts') for part in parts):
+            continue
+        identity = result_path.resolve()
+        if identity in seen:
+            continue
+        seen.add(identity)
+        try:
+            result = json.loads(result_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        result["_folder"] = result_path.parent.relative_to(root).as_posix()
+        container = result_path.parent.parent.name
+        config = result.get("configuration", {})
+        version = result.get("version") or config.get("version")
+        group = result.get("group") or config.get("group")
+        if version == 'baseline' or (version and re.fullmatch(r'experiment_[1-9][0-9]*', version)):
+            group, version = version.replace('experiment_', 'experment_', 1), 'V_1'
+        if len(parts) == 3:
+            version, group = parts[:2]
+        result["version"] = version or 'V_1'
+        result["group"] = group or container.replace('experiment_', 'experment_', 1)
+        result["_episodes"] = []
+        journal = result_path.parent / "episodes.jsonl"
+        if journal.exists():
+            for line in journal.read_text(encoding="utf-8").splitlines():
+                try:
+                    result["_episodes"].append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+        review_records = human_review.all_reviews(result_path.parent)
+        result['_human_reviews'] = review_records
+        task_id = result.get('task_id')
+        if task_id is None:
+            task_id = config.get('task_id')
+        try:
+            review_stages = human_review.stage_options(task_id) if task_id is not None else []
+        except (ValueError, TypeError):
+            review_stages = []
+        for episode in result['_episodes']:
+            note = episode_notes.read(result_path.parent, episode.get('episode_index'))
+            episode['notes'] = note.get('notes', '') if note else ''
+            review_record = review_records.get(f"episode:{episode.get('episode_index')}", {})
+            annotated = human_review.is_annotated(review_record)
+            episode['human_review_needs_update'] = (
+                annotated and human_review.needs_update(review_record, review_stages))
+            episode['human_reviewed'] = annotated and not episode['human_review_needs_update']
+        # Recover only recorded native terminal facts, without rewriting old runs.
+        for episode in result['_episodes']:
+            episode['b1k_metrics'] = b1k_metrics.episode_metrics(episode)
+        result['b1k_metrics'] = b1k_metrics.summarize(
+            result['_episodes'], result.get('evaluation_mode'), result.get('requested_episodes'))
+        # Include legacy/resumed runs without modifying their result files.
+        # Missing Q is unknown, rather than a zero or an inferred task progress.
+        valid = [episode for episode in result["_episodes"] if episode.get("valid")]
+        # Normalize display only; never rewrite legacy results or infer missing goal values.
+        if result["_episodes"]:
+            for key in ("task_progress", "cumulative_goal_progress", "final_goal_progress"):
+                values = [e[key] for e in valid if e.get(key) is not None]
+                result["mean_" + key] = sum(values) / len(values) if values else None
+                result[key + "_episodes"] = len(values)
+        q_scores = [episode["q_score"] for episode in valid if episode.get("q_score") is not None]
+        result["q_score_episodes"] = len(q_scores)
+        result["missing_q_score_episodes"] = len(valid) - len(q_scores)
+        result["mean_q_score"] = (
+            sum(q_scores) / len(q_scores)
+            if q_scores and result.get("evaluation_mode") == "official-eval" else None
+        )
+        result["_video_episodes"] = {
+            episode["video_file"]: episode for episode in result["_episodes"]
+            if episode.get("video_file")
+        }
+        result["_videos"] = sorted(video_files(result_path.parent))
+        result["_logs"] = {}
+        for log_path in result_path.parent.glob("gpu*.log"):
+            try:
+                result["_logs"][log_path.name] = "".join(log_path.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)[-100:])
+            except OSError:
+                pass
+        runs.append(result)
+    return runs
+
+
+def percent(value):
+    return "-" if value is None else f"{float(value) * 100:.1f}%"
+
+
+def number(value, digits=1):
+    return "-" if value is None else f"{float(value):.{digits}f}"
+
+
+def elapsed(run: dict) -> str:
+    seconds = run.get("elapsed_wall_s")
+    if seconds is None:
+        return "运行中"
+    seconds = int(seconds)
+    hours, remainder = divmod(seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours}h {minutes:02d}m" if hours else f"{minutes}m {seconds:02d}s"
+
+
+def load_workbench_devices(project_root: Path) -> dict:
+    path = Path(project_root) / "configs" / "workbench_devices.json"
+    try:
+        devices = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    if not isinstance(devices, dict):
+        raise ValueError(f"设备配置必须是 JSON 对象: {path}")
+    return devices
+
+
+def print_report(root: Path) -> int:
+    runs = load_runs(root)
+    if not runs:
+        print(f"未找到结果: {root} 下的 results.json（默认 V_1/baseline/运行目录）")
+        return 0
+    print("评估结果")
+    print("=" * 116)
+    print(f"{'目录':28} {'状态':10} {'回合':10} {'成功率':9} {'平均Q':9} {'Q记录/有效':10} {'进度':9} {'耗时':10}")
+    for run in runs:
+        completed = run.get("completed_episodes", run.get("recorded_episodes", 0))
+        requested = run.get("requested_episodes", "?")
+        print(f"{run['_folder']:28} {run.get('status', '-'):10} {str(completed) + '/' + str(requested):10} "
+              f"{percent(run.get('success_rate')):9} {number(run.get('mean_q_score'), 4):9} "
+              f"{str(run['q_score_episodes']) + '/' + str(completed):10} "
+              f"{number(run.get('mean_task_progress')):>7}% {elapsed(run):10}")
+    latest = runs[0]
+    config = latest.get("configuration", {}) or {}
+    print("\n最新运行:")
+    print(f"  模式: {latest.get('evaluation_mode', '-')}  Task: {latest.get('task_id', '-')} {latest.get('task_name', '')}")
+    print(f"  成功: {latest.get('successful_episodes', 0)}/{latest.get('completed_episodes', 0)} ({percent(latest.get('success_rate'))})  平均进度: {number(latest.get('mean_task_progress'))}%")
+    print(f"  平均Q (0–1): {number(latest.get('mean_q_score'), 4)}  Q记录: {latest['q_score_episodes']}/{latest.get('completed_episodes', 0)} 有效回合；缺失不按0计算，fast-debug不汇总正式Q")
+    print(f"  环境: {config.get('mode', '-')}  seed: {config.get('base_seed', '-')} ({config.get('seed_mode', '-')})  Policy: {config.get('policy_server', '-')}")
+    print("\n最近回合: GPU/env  instance  seed  success  valid  Q(0–1)  progress  actions")
+    for episode in latest.get("_episodes", [])[-8:]:
+        print(f"  {episode.get('gpu_index', '-')}/{episode.get('env_idx', '-'):>1}       {episode.get('instance_id', '-'):>3}     "
+              f"{episode.get('seed', '-'):>4}  {str(episode.get('success', '-')):<7}  {str(episode.get('valid', '-')):<5}  "
+              f"{number(episode.get('q_score'), 4):>7}  "
+              f"{number(episode.get('task_progress')):>7}%  {episode.get('sim_steps', '-')}")
+    return 0
+
+
+class Handler(BaseHTTPRequestHandler):
+    root = EVALUATION_ROOT
+    service_monitor = None
+    launch_manager = None
+    inference_manager = None
+    native_inference_manager = None
+    native_inference_devices = None
+    training_manager = None
+    training_devices = None
+    evaluation_devices = None
+    inference_devices = None
+    benchmark_manager = None
+    evaluation_record = None
+    evaluation_pipeline = None
+    auto_evaluation = None
+    agent_experiment_root = EVALUATION_ROOT.parent / 'Output'
+    storage_service = None
+    task40_launch_lock = threading.Lock()
+
+    def _inference_for(self, device='a100', benchmark=None):
+        if benchmark == 'b1k2026':
+            if self.native_inference_devices and device in self.native_inference_devices:
+                return self.native_inference_devices[device]
+            if device != 'local' or self.native_inference_manager is None:
+                raise ValueError('N1.7 独立推理当前使用已验证的本机 4090 环境')
+            return self.native_inference_manager
+        if benchmark not in (None, '', 'b1k'):
+            raise ValueError('未知推理 benchmark')
+        if not self.inference_devices:
+            return self.inference_manager
+        if device not in self.inference_devices:
+            raise ValueError('未知推理设备')
+        return self.inference_devices[device]
+
+    def _evaluation_for(self, device='local', run=None):
+        if run and str(run).startswith(('Output/B1k2026/', 'b1k2026/')):
+            self.launch_manager.native_run(run)
+            return self.launch_manager
+        if run and self.evaluation_devices:
+            path=self.launch_manager.control.run({'run':run})
+            marker=path/'.device.json'
+            device=json.loads(marker.read_text())['device'] if marker.exists() else 'local'
+        if device=='local': return self.launch_manager
+        if not self.evaluation_devices or device not in self.evaluation_devices:
+            raise ValueError('未知评估设备')
+        return self.evaluation_devices[device]
+
+    def _training_for(self, device='a100', benchmark=None):
+        if benchmark == 'b1k2026' and device == 'a100':
+            manager = getattr(self, 'b1k2026_training', None)
+            if manager is None:
+                raise ValueError('A100 B1K-2026 training configuration is missing')
+            return manager
+        if self.training_devices is None:
+            if device != 'a100':
+                raise ValueError('训练设备未配置')
+            return self.training_manager
+        if device not in self.training_devices:
+            raise ValueError('未知训练设备')
+        return self.training_devices[device]
+
+    def _json(self, value, status=200):
+        body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _checkpoint_note_devices(self):
+        devices = {'a100': {'label': 'A100', 'host': '172.28.62.17'},
+                   'local': {'label': '4090', 'host': '127.0.0.1'}}
+        devices.update(load_workbench_devices(EVALUATION_ROOT.parent))
+        for key, manager in (self.inference_devices or {}).items():
+            devices[key] = dict(devices.get(key, {}), host=manager.bind_host)
+        return {key: {'label': value.get('label', key),
+                      'host': value.get('host', '').split('@')[-1]} for key, value in devices.items()}
+
+    def _agent_live_jobs(self, directory):
+        jobs = []
+        unavailable = self.launch_manager is None
+        if self.launch_manager is not None:
+            try:
+                jobs.extend(self.launch_manager.snapshot(running_only=True))
+            except (OSError, ValueError) as error:
+                self.log_error('agent experiment jobs: %s', error)
+                unavailable = True
+        for manager in (self.evaluation_devices or {}).values():
+            if manager.error:
+                unavailable = True
+            else:
+                jobs.extend(manager.snapshot())
+        runs_dir = (directory / 'runs').resolve()
+        return {
+            'partial': unavailable,
+            'jobs': [{key: job.get(key) for key in ('id', 'state', 'device', 'gpus', 'kind', 'phase', 'progress')}
+                     for job in jobs if job.get('state') in ('running', 'queued', 'starting')
+                     and job.get('output') and Path(job['output']).parent == runs_dir],
+        }
+
+    def _save_registry_annotation(self):
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc != self.headers.get("Host"):
+            raise ValueError("请从本评估页面提交修改")
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= 4096:
+            raise ValueError("台账修改内容长度不正确")
+        request = json.loads(self.rfile.read(length))
+        if not isinstance(request, dict) or set(request) - {"key", "label", "notes", "hidden"}:
+            raise ValueError("台账修改字段不正确")
+        key = request.get("key")
+        if not isinstance(key, str) or len(key) > 2048:
+            raise ValueError("台账记录标识不正确")
+        current = self._registry_data()
+        if not any(item.get("kind") in {"eval", "dataset", "weights"} and item.get("id") == key
+                   for item in current.get("items", [])):
+            raise ValueError("找不到对应台账记录，请先重新扫描")
+        label, notes, hidden = request.get("label", ""), request.get("notes", ""), request.get("hidden", False)
+        if not isinstance(label, str) or len(label) > 48:
+            raise ValueError("标记最多 48 个字符")
+        if not isinstance(notes, str) or len(notes) > 500:
+            raise ValueError("备注最多 500 个字符")
+        if not isinstance(hidden, bool):
+            raise ValueError("归档状态不正确")
+        with REGISTRY_ANNOTATIONS_LOCK:
+            try:
+                annotations = json.loads(REGISTRY_ANNOTATIONS.read_text())
+                if not isinstance(annotations, dict):
+                    annotations = {}
+            except (OSError, ValueError):
+                annotations = {}
+            entry = {"label": label.strip(), "notes": notes.strip(), "hidden": hidden}
+            if not any(entry.values()):
+                annotations.pop(key, None)
+            else:
+                annotations[key] = entry
+            REGISTRY_ANNOTATIONS.parent.mkdir(parents=True, exist_ok=True)
+            temp = REGISTRY_ANNOTATIONS.with_suffix(".json.tmp")
+            temp.write_text(json.dumps(annotations, ensure_ascii=False, indent=2))
+            os.replace(temp, REGISTRY_ANNOTATIONS)
+        return annotations
+
+    def _storage(self):
+        if type(self).storage_service is None:
+            project = EVALUATION_ROOT.parent
+            type(self).storage_service = StorageService(project, load_workbench_devices(project), experiment_registry.cached)
+        return type(self).storage_service
+
+    def _downloads(self):
+        project = EVALUATION_ROOT.parent
+        return DownloadService(project, load_workbench_devices(project))
+
+    def _transfers(self):
+        project = EVALUATION_ROOT.parent
+        return TransferService(project, load_workbench_devices(project))
+
+    def _download_request(self):
+        origin = self.headers.get('Origin')
+        if origin and urlparse(origin).netloc != self.headers.get('Host'):
+            raise ValueError('请从本工作台提交下载')
+        length = int(self.headers.get('Content-Length', '0'))
+        if not 0 < length <= 4096:
+            raise ValueError('下载请求长度不正确')
+        payload = json.loads(self.rfile.read(length))
+        if not isinstance(payload, dict) or payload.get('action') not in ('preview','start'):
+            raise ValueError('请选择下载预检或启动')
+        service = self._transfers() if urlparse(self.path).path.endswith('/transfers') else self._downloads()
+        return service.request(payload['action'], payload.get('recipe_id'), payload.get('expected_job_id'))
+
+    def _registry_data(self, force=False):
+        data = dict(experiment_registry.cached(force=force))
+        registered = {(item['host'],clean_path(item['path'])):item for item in self._storage().registered()}
+        rows = []
+        for item in data.get('items', []):
+            key = (item.get('host'),clean_path(item.get('path')))
+            custom = registered.pop(key, {}) if item.get('kind') in ('dataset','weights') else {}
+            rows.append({**item, **custom})
+        data['items'] = rows + list(registered.values())
+        return data
+
+    def _storage_write(self):
+        origin = self.headers.get('Origin')
+        if origin and urlparse(origin).netloc != self.headers.get('Host'):
+            raise ValueError('请从本工作台提交修改')
+        length = int(self.headers.get('Content-Length', '0'))
+        if not 0 < length <= 16384:
+            raise ValueError('资源操作请求长度不正确')
+        payload = json.loads(self.rfile.read(length))
+        if not isinstance(payload, dict):
+            raise ValueError('资源操作请求应为 JSON 对象')
+        if payload.get('action') not in ('register', 'mkdir', 'trash', 'restore'):
+            raise ValueError('未知的资源操作')
+        host = payload.pop('host','4090')
+        if payload['action']=='trash':
+            with RESOURCE_START_LOCK:
+                self._check_resource_trash(host)
+                return self._storage().request(host,payload)
+        return self._storage().request(host,payload)
+
+    def _cleanup_request(self):
+        origin = self.headers.get('Origin')
+        if origin and urlparse(origin).netloc != self.headers.get('Host'):
+            raise ValueError('请从本工作台提交清理')
+        length = int(self.headers.get('Content-Length', '0'))
+        if not 0 < length <= 8192:
+            raise ValueError('清理请求长度不正确')
+        payload = json.loads(self.rfile.read(length))
+        action = payload.get('action') if isinstance(payload, dict) else None
+        if action not in ('preview', 'start'):
+            raise ValueError('请选择清理预览或提交')
+        if action == 'start':
+            with RESOURCE_START_LOCK:
+                return CleanupService(PROJECT_ROOT).start(
+                    payload.get('job_id'), payload.get('digest'), payload.get('confirm'))
+        return CleanupService(PROJECT_ROOT).preview()
+
+    def _check_resource_trash(self,host):
+        """Fail closed for generic resource deletion when exact live dependencies are unknown."""
+        device={'A100':'a100','A6000':'a6000','4090':'local'}.get(host)
+        if device is None:
+            raise ValueError('未核实的设备不能执行删除')
+        managers=[]
+        if device=='local':
+            managers.extend([self.launch_manager,self.benchmark_manager])
+            local_training = (self.training_devices or {}).get('local')
+            if local_training is not None:
+                managers.append(local_training)
+        else:
+            managers.append((self.training_devices or {}).get(device))
+            managers.append((self.inference_devices or {}).get(device))
+            if device=='a6000':
+                managers.append((self.evaluation_devices or {}).get(device))
+        if self.service_monitor is None:
+            raise ValueError('设备实时服务状态不可查；保留资源')
+        observed=self.service_monitor.snapshot().get('remote' if device=='a100' else device,{})
+        if observed.get('ok') is not True or not isinstance(observed.get('processes'),list):
+            raise ValueError('设备实时进程状态不可查；保留资源')
+        if any(row.get('kind') in ('training','inference','evaluation') for row in observed['processes']):
+            raise ValueError('发现实际运行进程，通用删除暂时禁止')
+        terminal={'stopped','failed','exited','complete','completed','cancelled','paused','interrupted','deleted'}
+        for manager in managers:
+            if manager is None or getattr(manager,'error',None):
+                raise ValueError('无法确认该设备的依赖状态；保留资源')
+            snapshot=manager.snapshot()
+            rows=snapshot.get('jobs') if isinstance(snapshot,dict) else snapshot
+            if not isinstance(rows,list):
+                raise ValueError('无法确认该设备的作业清单；保留资源')
+            if any((row.get('state') or row.get('status')) not in terminal for row in rows):
+                raise ValueError('设备存在活动/排队作业，通用删除暂时禁止；训练 checkpoint 请用受保护的专用入口')
+
+    def _agent_training_binding(self, request):
+        """Validate an Agent's explicit plan reference, without changing scientific settings."""
+        binding = request.pop('agent_plan', None)
+        if request.get('initiator') != 'agent':
+            if binding is not None:
+                raise ValueError('agent_plan 仅用于 Agent 作业')
+            return None
+        if not isinstance(request.get('notes'), str) or not request['notes'].strip():
+            raise ValueError('Agent 训练必须填写简短版本与目的备注')
+        run = request.get('run_id', '')
+        match = re.fullmatch(r'v[0-9_]+__test(\d{2})__exp(\d{2})__run\d+(?:__preflight\d+)?', run) if isinstance(run,str) else None
+        b1k2026_match = re.fullmatch(r'b1k2026__v0__v(?:00|01)__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
+        if not (match or b1k2026_match) or not isinstance(binding, dict) or set(binding) != {'version','node'}:
+            raise ValueError('Agent 新训练必须绑定规范 run_id 和 agent_plan（version、node）')
+        if request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
+            directory = self.agent_experiment_root / 'B1k2026/v0' / ('v01' if '__v01__' in run else 'v00')
+        else:
+            directory = (self.agent_experiment_root / 'B1k2026/v0/v00' if b1k2026_match else
+                         self.agent_experiment_root / ('test_'+match[1]) / ('experiment_'+match[2]))
+        if not directory.is_dir() or directory.resolve()!=directory.absolute():
+            raise ValueError('实验目录不存在或为软链接')
+        plans = workflow_plans(directory)
+        files = sorted((directory/'workflow').glob('plan-v[0-9][0-9][0-9].json'))
+        latest_file = files[-1].stem.removeprefix('plan-') if files else None
+        if (not plans['versions'] or not latest_file
+                or plans['versions'][-1]['version'] != latest_file):
+            raise ValueError('本实验缺少有效的最新工作流计划')
+        plan = plans['versions'][-1]
+        if binding['version'] != plan['version']:
+            raise ValueError('必须绑定本实验最新计划版本')
+        node = next((n for n in plan['nodes'] if n['id']==binding['node']),None)
+        if node is None:
+            raise ValueError('计划节点不存在')
+        if node.get('review_experiment'):
+            record = experiment_record(directory.parent,directory.name)
+            if record['gates'].get(node['review_experiment'])!='true':
+                raise ValueError('前置实验尚未验收')
+        return dict(run_id=run, version=plan['version'], node=node['id'], experiment=str(directory),
+                    notes=request['notes'], recorded_at=time.time())
+
+    def _record_agent_binding(self, binding, device, value=None, *, verified_absent=False):
+        folder = EVALUATION_ROOT.parent/'outputs/workbench_agent_bindings'
+        folder.mkdir(parents=True,exist_ok=True)
+        path = folder/(binding['run_id']+'.json')
+        # Preserve a previously recorded successful submission on retry.
+        previous = json.loads(path.read_text()) if path.is_file() else None
+        if value is None and previous is not None:
+            if not (verified_absent and previous.get('status') == 'submission_pending'
+                    and all(previous.get(k) == binding.get(k) for k in ('run_id','version','node','notes'))
+                    and previous.get('device') == device):
+                raise ValueError('该 Agent run 已有提交记录，请查询训练作业后核对，不要重复提交')
+        payload = {**binding,'device':device,'status':'submitted' if value is not None else 'submission_pending'}
+        if value is not None:
+            payload['receipt']=value
+        if previous:
+            history = previous.get('reconciled_submissions', [])
+            if value is None:
+                history = [*history, {k:v for k,v in previous.items() if k != 'reconciled_submissions'}]
+            if history:
+                payload['reconciled_submissions'] = history
+        tmp=path.with_suffix('.pending')
+        tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2))
+        tmp.replace(path)
+
+    def _launch_post(self, route):
+        manager = (self.benchmark_manager if route.startswith('/api/benchmarks/') else
+                   self.training_manager if route.startswith('/api/training/') else
+                   self.inference_manager if route.startswith('/api/inference/') else self.launch_manager)
+        if manager is None:
+            self._json({"error": "启动服务未初始化"}, 503)
+            return
+        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete','/validation-start','/migrate-continuation')) or route == '/api/inference/stop' else None
+        if start_lock is not None:
+            start_lock.acquire()
+        try:
+            if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+                raise ValueError("请使用 JSON 启动参数")
+            origin = self.headers.get("Origin")
+            if origin and urlparse(origin).netloc != self.headers.get("Host"):
+                raise ValueError("请从本评估页面提交启动请求")
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 8192:
+                raise ValueError("启动参数长度不正确")
+            request = json.loads(self.rfile.read(length))
+            if not isinstance(request,dict):
+                raise ValueError('启动参数必须是 JSON 对象')
+            auto_config = None
+            if 'auto_evaluation' in request:
+                if route not in ('/api/training/preview', '/api/training/start') or self.auto_evaluation is None:
+                    raise ValueError('自动评估当前仅支持 B1K-2026 正式训练')
+                from workbench.jobs.auto_evaluation import validate_config
+                auto_config = validate_config(request.pop('auto_evaluation'), request)
+            binding = self._agent_training_binding(request) if route in ('/api/training/preview','/api/training/start') else None
+            if route.startswith('/api/training/'):
+                device = request.pop('device', 'a100')
+                manager = self._training_for(device, request.get('benchmark'))
+            elif route.startswith('/api/launch/'):
+                device=request.pop('device','local')
+                manager=self._evaluation_for(device,request.get('run') or request.get('resume_from'))
+            elif route.startswith('/api/inference/'):
+                device=request.pop('device','a100')
+                inference_benchmark = request.pop('benchmark', None)
+                manager = self._inference_for(device, inference_benchmark)
+                if route == '/api/inference/stop' and self.evaluation_pipeline is not None:
+                    for job in self.evaluation_pipeline.snapshot(inference_benchmark or 'b1k'):
+                        evaluation = job['request']['evaluation']
+                        endpoints = evaluation.get('policy_endpoints') or [{'host': evaluation.get('policy_host'), 'port': evaluation.get('policy_port')}]
+                        if job['state'] in PIPELINE_ACTIVE and any(p.get('host') == manager.bind_host and p.get('port') == request.get('port') for p in endpoints):
+                            raise ValueError('该推理服务正用于统一启动任务，请等待评估提交或失败后操作')
+            action = route.rsplit('/', 1)[-1]
+            training_benchmark = request.get('benchmark')
+            if route.startswith('/api/training/') and action not in ('preview','start'):
+                request.pop('benchmark',None)
+            operation = {'preview': 'prepare', 'start': 'start', 'sync': 'sync', 'stop': 'stop', 'dataset': 'prepare_dataset',
+                         'pause':'pause','delete':'delete','finish':'finish','restore-stop':'stop_restore','cancel':'cancel','resume':'resume',
+                         'checkpoint-delete':'delete_checkpoint','validation-preview':'validation_preview',
+                         'validation-start':'validation_start','validation-stop':'validation_stop',
+                         'migration-preview':'migration_preview','migrate-continuation':'migrate_continuation'}[action]
+            if route == '/api/launch/start' and (request.get('task40_collect') is True
+                                                 or request.get('task40_forward') is True):
+                with self.task40_launch_lock:
+                    managers = [self.launch_manager, *(self.evaluation_devices or {}).values()]
+                    for other in managers:
+                        if other is manager:
+                            continue
+                        if any(row['state'] == 'running' and row.get('policy_port') == request.get('policy_port')
+                               for row in other.snapshot()):
+                            raise ValueError('该端口已绑定另一设备上的活动评估')
+                    value = manager.start(request)
+                    if manager is self.launch_manager and self.evaluation_record is not None:
+                        records = self.launch_manager.snapshot()
+                        self.evaluation_record.parent.mkdir(parents=True, exist_ok=True)
+                        pending = self.evaluation_record.with_suffix('.pending')
+                        pending.write_text(json.dumps(records, ensure_ascii=False))
+                        pending.replace(self.evaluation_record)
+            elif route == '/api/training/checkpoint-delete':
+                value = self._delete_training_checkpoint(manager, request)
+            elif route == '/api/training/delete' and request.get('delete_files') is True and training_benchmark == 'b1k2026':
+                value = self._delete_training_checkpoint(manager, request, delete_run=True)
+            elif binding and action == 'start':
+                with AGENT_BINDINGS_LOCK:
+                    # Recheck the actual backend before creating a submission receipt.
+                    manager.prepare(request)
+                    # A failed dispatch can leave a pending receipt. Reconcile
+                    # only after both uniqueness preflight and authoritative
+                    # backend inventory prove this exact run was not created.
+                    inventory = manager.snapshot()
+                    rows = inventory.get('jobs', []) if isinstance(inventory, dict) else inventory
+                    absent = isinstance(rows, list) and not any(
+                        row.get('run', row.get('id')) == binding['run_id'] for row in rows)
+                    self._record_agent_binding(binding,device,verified_absent=absent)
+                    value = manager.start(request)
+                    self._record_agent_binding(binding,device,value)
+            else:
+                value = getattr(manager, operation)(request)
+                if binding and isinstance(value,dict):
+                    value = {**value,'agent_plan':binding}
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            self._json({"error": str(error)}, 400)
+            return
+        finally:
+            if start_lock is not None:
+                start_lock.release()
+        if auto_config is not None and isinstance(value, dict):
+            if route.endswith('/preview'):
+                value = {**value, 'auto_evaluation': auto_config}
+            else:
+                try:
+                    with RESOURCE_START_LOCK:
+                        value = {**value, 'auto_evaluation': self.auto_evaluation.register(request['run_id'], auto_config)}
+                except Exception as error:
+                    value = {**value, 'auto_evaluation_error': str(error), 'auto_evaluation_config': auto_config}
+        self._json(value, 200 if route.endswith("/preview") else 202)
+
+    def _delete_training_checkpoint(self, manager, request, delete_run=False):
+        """Pin service starts while checking dependencies and removing weights."""
+        if type(request.get('include_evaluations', False)) is not bool:
+            raise ValueError('是否删除下级评估必须是开关')
+        host = manager.host.split('@')[-1]
+        inference = list((self.inference_devices or {}).values()) or [self.inference_manager]
+        if self.native_inference_manager is not None:
+            inference.append(self.native_inference_manager)
+        inference.extend((self.native_inference_devices or {}).values())
+        inference = list({id(m):m for m in inference if m is not None}.values())
+        matching = [m for m in inference if m is not None and m.bind_host == host]
+        checkpoint = request.get('checkpoint', '')
+        if self.auto_evaluation is not None and self.auto_evaluation.protected(request.get('run'), None if delete_run else checkpoint):
+            raise ValueError('该权重仍有待执行或待核对的自动评估；暂不可删除')
+        output = manager.detail(request)['job'].get('output') if delete_run else None
+        def uses(path):
+            if isinstance(path,dict):
+                path=path.get('path')
+            return bool(path and (Path(path).is_relative_to(output) if output else path == checkpoint))
+        with ExitStack() as stack:
+            for service in matching:
+                snapshot=service.snapshot()
+                if hasattr(service,'lock'):
+                    stack.enter_context(service.lock)
+                rows=getattr(service,'jobs',snapshot.get('jobs',[]) if isinstance(snapshot,dict) else snapshot)
+                for job in rows:
+                    spec=job.get('serve_spec') or {}
+                    if (job.get('state') not in {'stopped', 'failed', 'exited', 'complete', 'completed'}
+                            and any(uses(p) for p in (job.get('checkpoint'),job.get('checkpoint_resolved'),spec.get('checkpoint')))):
+                        raise ValueError('该 checkpoint 正被推理服务使用，请先停止对应服务（端口 '+str(job.get('port'))+'）')
+            evaluations = [self.launch_manager, *(self.evaluation_devices or {}).values()]
+            for evaluation in evaluations:
+                if evaluation is None:
+                    continue
+                for job in evaluation.snapshot():
+                    identities = job.get('policy_identities') or [job.get('policy_identity') or {}]
+                    if (job.get('state') not in {'stopped', 'failed', 'exited', 'complete', 'completed', 'cancelled', 'paused', 'interrupted'}
+                            and any(identity.get('host') == host and uses(identity.get('checkpoint')) for identity in identities)):
+                        raise ValueError('该 checkpoint 正被评估任务 '+str(job.get('id'))+' 使用，请等待结束')
+            if not delete_run and request.get('include_evaluations') is True:
+                if not str(request.get('run', '')).startswith('b1k2026__'):
+                    raise ValueError('此历史训练尚不支持合并删除，请单独管理评估')
+                return checkpoint_subtree(manager, [self.launch_manager], request, host)
+            return manager.delete(request) if delete_run else manager.delete_checkpoint(request)
+
+    def _preview_run(self, name):
+        if name.startswith(('b1k2026/','libero/')):
+            try:
+                manager=self.launch_manager if name.startswith('b1k2026/') else self.benchmark_manager
+                run,_=episode_artifacts.resolve(name,manager.root,self.launch_manager,self.benchmark_manager)
+                return run
+            except (ValueError,KeyError,OSError):
+                return None
+        root = self.root.resolve()
+        run = (root / name).resolve()
+        if not name or not run.is_relative_to(root) or not (run / "results.json").is_file():
+            return None
+        return run
+
+    def _vlm_diagnose(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 65536:
+                raise ValueError("诊断参数长度不正确")
+            request = json.loads(self.rfile.read(length))
+            run = self._preview_run(request.get("run", ""))
+            if run is None:
+                raise ValueError("找不到该运行目录")
+            video = video_files(run).get(request.get("path", ""))
+            if video is None or not video.is_file():
+                raise ValueError("找不到该回合录像")
+            value = vlm_diagnosis.diagnose(
+                run, video,
+                endpoint=request.get("endpoint") or vlm_diagnosis.DEFAULT_ENDPOINT,
+                task=request.get("task", ""),
+                episode=str(request.get("episode", "")),
+                instruction=request.get("instruction", ""),
+                frames=int(request.get("frames") or 0),
+                notes=request.get("notes", ""),
+                task_name=request.get("task_name", ""),
+                force=bool(request.get("force")),
+            )
+        except (ValueError, OSError, subprocess.SubprocessError, RuntimeError) as error:
+            self._json({"error": str(error)}, 400)
+            return
+        except Exception as error:  # noqa: BLE001 - 远端服务异常直接回报界面
+            self._json({"error": f"{type(error).__name__}: {error}"}, 502)
+            return
+        self._json(value, 200)
+
+    def _vlm_batch(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            request = json.loads(self.rfile.read(length)) if 0 < length <= 65536 else {}
+            run = self._preview_run(request.get("run", ""))
+            if run is None:
+                raise ValueError("找不到该运行目录")
+            value = vlm_diagnosis.start_batch(
+                run,
+                endpoint=request.get("endpoint") or vlm_diagnosis.DEFAULT_ENDPOINT,
+                frames=int(request.get("frames") or 0),
+                task_name=request.get("task_name", ""),
+                force=bool(request.get("force")),
+            )
+        except (ValueError, OSError) as error:
+            self._json({"error": str(error)}, 400)
+            return
+        self._json(value, 200)
+
+    def _stage_review(self):
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= 262144:
+                raise ValueError('复核参数长度不正确')
+            request = json.loads(self.rfile.read(length))
+            run = self._preview_run(request.get('run', ''))
+            if run is None:
+                raise ValueError('找不到该运行目录')
+            if urlparse(self.path).path.endswith('/batch'):
+                self._json(task_stage_diagnostics.archive_run(run))
+                return
+            report = task_stage_diagnostics.analyze_run(run)
+            matches = [r for r in report['episodes'] if r['identity']['episode_index'] == request.get('episode_index')]
+            if len(matches) != 1:
+                raise ValueError('找不到唯一回合')
+            episode = next(row for row in task_stage_diagnostics.read_jsonl(run/'episodes.jsonl')
+                           if row.get('episode_index') == request['episode_index'])
+            if urlparse(self.path).path.endswith('/diagnose'):
+                video = video_files(run).get(episode.get('video_file'))
+                if video is None:
+                    raise ValueError('找不到回合录像')
+                self._json(vlm_stage_diagnosis.diagnose(run,episode,video,force=bool(request.get('force'))))
+                return
+            self._json(task_stage_diagnostics.save_review(run, episode, request))
+        except (ValueError, OSError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
+            self._json({'error':str(error)}, 400)
+
+    def _human_episode_review(self, request):
+        run, identity = self._episode_target(request)
+        if identity.get('task_id') is None:
+            result = json.loads((run / 'results.json').read_text(encoding='utf-8'))
+            identity['task_id'] = result.get('task_id', result.get('configuration', {}).get('task_id'))
+        if request.get('action') == 'delete':
+            return {'deleted': human_review.delete(run, identity)}
+        options = human_review.stage_options(human_review.task_key(identity.get('task_id'),identity.get('task_scope')))
+        review = request.get('review', {})
+        if not isinstance(review, dict):
+            raise ValueError('标注内容格式不正确')
+        previous = human_review.read(run, identity) or {}
+        review = {name: previous.get(name) for name in human_review.FIELDS}
+        review.update(request.get('review', {}))
+        review['reviewed'] = True
+        selected_stage = review.get('reached_stage') if isinstance(review, dict) else None
+        if not selected_stage or not review.get('root_cause') or not review.get('specific_reason'):
+            raise ValueError('请依次选择失败阶段、主要根因和根因分类')
+        stage = next((item for item in options if item['id'] == selected_stage), None)
+        if selected_stage and stage is None:
+            raise ValueError('请刷新后重新选择当前 Task 的失败阶段')
+        if stage:
+            review['stage_label'] = stage['label']
+        causes = stage.get('causes', []) if stage else []
+        selected_cause = review.get('root_cause')
+        cause = next((item for item in causes if item['id'] == selected_cause), None)
+        if selected_cause and cause is None:
+            raise ValueError('所选主要根因不属于当前阶段，请重新选择')
+        if cause:
+            review['root_cause_label'] = cause['label']
+        specific_reason = next((item for item in cause.get('notes', [])
+                                if item['id'] == review.get('specific_reason')), None) if cause else None
+        if specific_reason is None:
+            raise ValueError('所选根因分类不属于当前根因，请重新选择')
+        review['specific_reason_label'] = specific_reason['label']
+        secondary_cause_id = review.get('secondary_root_cause')
+        secondary_specific_id = review.get('secondary_specific_reason')
+        secondary_cause = None
+        secondary_specific = None
+        if secondary_cause_id and not secondary_specific_id:
+            raise ValueError('旧版补充原因缺少分类')
+        if secondary_cause_id:
+            secondary_cause = next((item for item in causes if item['id'] == secondary_cause_id), None)
+            if secondary_cause is None:
+                raise ValueError('旧版补充原因根因不属于当前阶段')
+            secondary_specific = next((item for item in secondary_cause.get('notes', [])
+                                       if item['id'] == secondary_specific_id), None)
+            if secondary_specific is None:
+                raise ValueError('旧版补充原因不属于所选根因分类')
+            review['secondary_root_cause_label'] = secondary_cause['label']
+            review['secondary_specific_reason_label'] = secondary_specific['label']
+        else:
+            review['secondary_root_cause'] = None
+            review['secondary_root_cause_label'] = ''
+            if secondary_specific_id:
+                secondary_specific = next((item for item in stage.get('supplements', [])
+                                           if item['id'] == secondary_specific_id), None)
+                if secondary_specific is None:
+                    raise ValueError('补充原因不属于当前阶段，请刷新后重新选择')
+                review['secondary_specific_reason_label'] = secondary_specific['label']
+            else:
+                review['secondary_specific_reason_label'] = ''
+        return human_review.save(
+            run, identity, review, {item['id'] for item in options},
+            {item['id'] for item in causes}, {item['id'] for item in cause.get('notes', [])},
+            {item['id'] for item in causes},
+            ({item['id'] for item in stage.get('supplements', [])}
+             | {item['id'] for category in causes for item in category.get('notes', [])}))
+
+    def _workbench_annotations(self, request, write=False):
+        benchmark, run = request.get('benchmark'), request.get('run')
+        keys = episode_keys(benchmark, run, self.launch_manager, self.benchmark_manager)
+        if write:
+            return WORKBENCH_ANNOTATIONS.save(benchmark, run, keys, request.get('episode'), request.get('value'))
+        return {'annotations': WORKBENCH_ANNOTATIONS.read(benchmark, run, keys)}
+
+    def _episode_target(self, request):
+        scope=request.get('run','')
+        if scope.startswith(('b1k2026/','libero/')):
+            manager=self.launch_manager if scope.startswith('b1k2026/') else self.benchmark_manager
+            run, rows = episode_artifacts.resolve(scope,manager.root,self.launch_manager,self.benchmark_manager)
+            return run,episode_artifacts.target(rows,request.get('episode_index'),request.get('episode_key'))
+        run=self._preview_run(scope)
+        if run is None:
+            raise ValueError('找不到评估目录')
+        return run,human_review.target(run,episode_index=request.get('episode_index'))
+
+    def do_POST(self):
+        route = urlparse(self.path).path
+        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover'):
+            try:
+                if self.auto_evaluation is None:
+                    raise ValueError('自动评估未初始化')
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从工作台提交')
+                length = int(self.headers.get('Content-Length', '0'))
+                if self.headers.get('Content-Type', '').split(';')[0] != 'application/json' or not 0 < length <= 16384:
+                    raise ValueError('请提交有效 JSON')
+                request = json.loads(self.rfile.read(length))
+                with RESOURCE_START_LOCK:
+                    if route.endswith('/cancel'):
+                        result=self.auto_evaluation.cancel(request['plan_id'],request['step'])
+                    elif route.endswith('/recover'):
+                        result=self.auto_evaluation.recover(request)
+                    else:
+                        result=self.auto_evaluation.register(request['run'], request['config'])
+                    self._json(result, 202)
+            except (ValueError, OSError, KeyError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route in ('/api/launch/pipeline', '/api/launch/pipeline/delete'):
+            try:
+                if self.evaluation_pipeline is None:
+                    self._json({'error': '统一启动服务未初始化'}, 503)
+                    return
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从工作台提交启动请求')
+                if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+                    raise ValueError('请提交 JSON 参数')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 16384:
+                    raise ValueError('统一启动参数长度不正确')
+                request = json.loads(self.rfile.read(length))
+                if route.endswith('/delete'):
+                    self._json(self.evaluation_pipeline.delete(request))
+                else:
+                    self._json({'job': self.evaluation_pipeline.submit(request)}, 202)
+            except (ValueError, OSError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route in ('/api/vlm/service/start', '/api/vlm/service/stop'):
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从本工作台管理视觉诊断服务')
+                self._json(vlm_service.service('start' if route.endswith('/start') else 'stop'))
+            except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/workbench/annotations':
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从本工作台保存标注')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 32768:
+                    raise ValueError('标注请求长度不正确')
+                request = json.loads(self.rfile.read(length))
+                if not isinstance(request, dict):
+                    raise ValueError('标注请求格式不正确')
+                self._json(self._workbench_annotations(request, write=True))
+            except (ValueError, OSError, TypeError, KeyError, AttributeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/episode-notes':
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从本工作台保存备注')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 32768:
+                    raise ValueError('回合备注请求长度不正确')
+                request = json.loads(self.rfile.read(length))
+                if not isinstance(request, dict) or not {'run','episode_index','notes'} <= set(request) or set(request)-{'run','episode_index','notes','episode_key'}:
+                    raise ValueError('请提供评估目录、回合编号和备注')
+                run,identity = self._episode_target(request)
+                self._json(episode_notes.save(run, request['episode_index'], request['notes'],identity))
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error':str(error)}, 400)
+            return
+        if route == '/api/research-graph':
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从本工作台保存图谱')
+                if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+                    raise ValueError('请提交 JSON 参数')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 2 * 1024 * 1024:
+                    raise ValueError('图谱请求长度不正确')
+                self._json(RESEARCH_GRAPH.save(json.loads(self.rfile.read(length))))
+            except GraphConflict as error:
+                self._json({'error': str(error)}, 409)
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/checkpoint-notes':
+            try:
+                origin = self.headers.get('Origin')
+                if origin and urlparse(origin).netloc != self.headers.get('Host'):
+                    raise ValueError('请从本工作台保存备注')
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 32768:
+                    raise ValueError('checkpoint 备注请求长度不正确')
+                request = json.loads(self.rfile.read(length))
+                self._json(CHECKPOINT_NOTES.save(request, self._checkpoint_note_devices()))
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/human-review/options':
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 4096:
+                    raise ValueError('选项参数长度不正确')
+                request = json.loads(self.rfile.read(length))
+                options = human_review.update_annotation_options(
+                    human_review.task_key(request.get('task_id'),request.get('task_scope')), request.get('kind'), request.get('action'),
+                    request.get('stage_id'), request.get('cause_id'), request.get('label'),
+                    request.get('option_id'))
+                self._json({'stages': options})
+            except (ValueError, OSError, TypeError, json.JSONDecodeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/human-review/stages':
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 4096:
+                    raise ValueError('阶段参数长度不正确')
+                request = json.loads(self.rfile.read(length))
+                options = human_review.update_stage_options(
+                    human_review.task_key(request.get('task_id'),request.get('task_scope')), request.get('action'),
+                    request.get('label'), request.get('option_id'), request.get('before_id'))
+                self._json({'stages': options})
+            except (ValueError, OSError, TypeError, json.JSONDecodeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/human-review':
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 16384:
+                    raise ValueError('标注参数长度不正确')
+                request = json.loads(self.rfile.read(length))
+                self._json(self._human_episode_review(request))
+            except (ValueError, OSError, TypeError, json.JSONDecodeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route in ('/api/vlm/stages/review', '/api/vlm/stages/batch', '/api/vlm/stages/diagnose'):
+            self._stage_review()
+            return
+        if route in ('/api/resources/downloads', '/api/resources/transfers'):
+            try:
+                self._json(self._download_request())
+            except (ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
+                self._json({'error':str(error)},400)
+            return
+        if route == '/api/registry/storage':
+            try:
+                self._json(self._storage_write())
+            except (ValueError, OSError, TypeError, subprocess.SubprocessError) as error:
+                self._json({'error':str(error)}, 400)
+            return
+        if route == '/api/resources/cleanup':
+            try:
+                self._json(self._cleanup_request())
+            except (ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == "/api/registry/annotations":
+            try:
+                self._json(self._save_registry_annotation())
+            except (ValueError, OSError, json.JSONDecodeError) as error:
+                self._json({"error": str(error)}, 400)
+            return
+        if route == "/api/task40/annotations":
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if length < 1 or length > 8192:
+                    raise ValueError('invalid request size')
+                payload = json.loads(self.rfile.read(length))
+                case_id = payload.get('case_id', '')
+                if not re.fullmatch(r'C\d{2}', case_id):
+                    raise ValueError('invalid case_id')
+                with TASK40_ANNOTATIONS_LOCK:
+                    data = json.loads(TASK40_ANNOTATIONS_FILE.read_text()) if TASK40_ANNOTATIONS_FILE.is_file() else {}
+                    data[case_id] = {k: v for k, v in payload.items()}
+                    TASK40_ANNOTATIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    TASK40_ANNOTATIONS_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+                self._json(data)
+            except (ValueError, OSError, json.JSONDecodeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == "/api/vlm/diagnose":
+            self._vlm_diagnose()
+            return
+        if route == "/api/vlm/batch":
+            self._vlm_batch()
+            return
+        if route in ('/api/benchmarks/preview', '/api/benchmarks/start', '/api/benchmarks/stop', '/api/benchmarks/delete'):
+            self._launch_post(route)
+            return
+        if route in ("/api/launch/preview", "/api/launch/start", "/api/launch/pause", "/api/launch/delete", "/api/launch/finish", "/api/launch/restore-stop", "/api/inference/preview", "/api/inference/start", "/api/inference/stop",
+                     "/api/training/preview", "/api/training/start", "/api/training/sync", "/api/training/stop", "/api/training/cancel", "/api/training/delete", "/api/training/checkpoint-delete", "/api/training/resume", "/api/training/dataset",
+                     "/api/training/validation-preview", "/api/training/validation-start", "/api/training/validation-stop",
+                     "/api/training/migration-preview", "/api/training/migrate-continuation"):
+            self._launch_post(route)
+            return
+        if route != "/api/preview":
+            self.send_error(404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 1 or length > 4096:
+                raise ValueError("Invalid preview request size")
+            request = json.loads(self.rfile.read(length))
+            run = self._preview_run(request.get("run", ""))
+            if run is None:
+                self.send_error(404, "Run not found")
+                return
+            if not isinstance(request.get("enabled"), bool):
+                raise ValueError("enabled must be boolean")
+            if request["enabled"] and (run/'results.json').is_file() and json.loads((run / "results.json").read_text()).get("status") != "running":
+                raise ValueError("Preview requires a running evaluation")
+            subscribe(run, request.get("client"), request["enabled"])
+        except (ValueError, TypeError, AttributeError) as error:
+            self.send_error(400, str(error))
+            return
+        self.send_response(204)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _video_file(self):
+        query = parse_qs(urlparse(self.path).query)
+        run_name = query.get("run", [""])[0]
+        relative_name = query.get("path", [""])[0]
+        root = self.root.resolve()
+        run_dir = (root / run_name).resolve()
+        if not run_name or not relative_name or not run_dir.is_relative_to(root):
+            return None
+        candidate = video_files(run_dir).get(relative_name)
+        if candidate is None:
+            return None
+        video_path = candidate.resolve()
+        if not video_path.is_relative_to(run_dir) or not video_path.is_file():
+            return None
+        return video_path
+
+    def _serve_video(self, video_path=None):
+        video_path = video_path or self._video_file()
+        if video_path is None:
+            self.send_error(404, "Video not found")
+            return
+        stat = video_path.stat()
+        size = stat.st_size
+        etag = f'"{stat.st_dev:x}-{stat.st_ino:x}-{size:x}-{stat.st_mtime_ns:x}"'
+        start, end, status = 0, size - 1, 200
+        range_header = self.headers.get("Range", "")
+        # A completed file can be reused on revalidation. Growing/replaced
+        # recordings get a different validator and must not reuse old bytes.
+        if not range_header and self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, no-cache")
+            self.end_headers()
+            return
+        if self.headers.get("If-Range") not in (None, etag):
+            range_header = ""
+        if range_header.startswith("bytes="):
+            requested = range_header[6:].split(",", 1)[0].strip()
+            try:
+                first, last = requested.split("-", 1)
+                if first:
+                    start = int(first)
+                    end = int(last) if last else size - 1
+                else:
+                    length = int(last)
+                    start = max(0, size - length)
+                if start < 0 or start >= size or end < start:
+                    raise ValueError
+                end = min(end, size - 1)
+                status = 206
+            except ValueError:
+                self.send_error(416, "Invalid video range")
+                return
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Cache-Control", "private, no-cache")
+        self.send_header("ETag", etag)
+        self.end_headers()
+        try:
+            with video_path.open("rb") as handle:
+                handle.seek(start)
+                remaining = length
+                while remaining:
+                    chunk = handle.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            # Seeking or switching episodes routinely cancels the old stream.
+            return
+
+    def do_GET(self):
+        route = urlparse(self.path).path
+        if route in ('/api/episode-diagnostics', '/api/episode-diagnostics/image'):
+            try:
+                from workbench.artifacts import episode_diagnostics
+                query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+                scope=query.get('run','')
+                key=query.get('episode_key','')
+                if not scope.startswith('b1k2026/') or not key.startswith('native:'):
+                    raise ValueError('诊断读取需要真实 B1K2026 回合身份')
+                directory,rows=episode_artifacts.resolve(scope,self.launch_manager.root,
+                    self.launch_manager,self.benchmark_manager)
+                matches=[row for row in rows if row.get('key')==key]
+                if len(matches)!=1:
+                    raise ValueError('找不到唯一的已结束回合')
+                row=matches[0]
+                if route.endswith('/image'):
+                    body=episode_diagnostics.image(directory,row,query.get('frame',''))
+                    self.send_response(200)
+                    self.send_header('Content-Type','image/png')
+                    self.send_header('X-Content-Type-Options','nosniff')
+                    self.send_header('Cache-Control','private, no-cache')
+                    self.send_header('Content-Length',str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self._json(episode_diagnostics.read(directory,row))
+            except (ValueError,OSError,TypeError,KeyError,AttributeError) as error:
+                self._json({'error':str(error)},400)
+            return
+        if route == '/api/training/auto-evaluation':
+            self._json(self.auto_evaluation.snapshot() if self.auto_evaluation else {'available': False, 'plans': []})
+            return
+        if route in ('/api/b1k2026/stages/options', '/api/b1k2026/stages/preview'):
+            from benchmarks.b1k2026.stages.catalog import registry_options, sampling_preview
+            try:
+                query = parse_qs(urlparse(self.path).query)
+                task = int(query.get('task', [''])[0])
+                device = query.get('device', [''])[0]
+                if route.endswith('/options'):
+                    value = registry_options(PROJECT_ROOT, task, device)
+                else:
+                    value = sampling_preview(PROJECT_ROOT, task, device, query.get('stage', []),
+                        query.get('sha', [''])[0], int(query.get('stride', ['1'])[0]))
+                self._json(value)
+            except (ValueError, OSError, TypeError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/launch/pipeline':
+            benchmark = parse_qs(urlparse(self.path).query).get('benchmark', ['b1k'])[0]
+            if self.evaluation_pipeline is None:
+                self._json({'api_version': 1, 'available': False, 'error': '统一启动服务未初始化'}, 503)
+                return
+            self._json({'api_version': 1, 'available': True, 'management': {'delete': True},
+                        'jobs': self.evaluation_pipeline.snapshot(benchmark)})
+            return
+        if route in ('/api/vlm/service', '/api/vlm/service/logs'):
+            try:
+                self._json(vlm_service.service('logs' if route.endswith('/logs') else 'status'))
+            except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
+                self._json({'error': str(error)}, 503)
+            return
+        if urlparse(self.path).path == '/api/workbench/annotations':
+            try:
+                request = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                self._json(self._workbench_annotations(request))
+            except (ValueError, OSError, TypeError, KeyError, AttributeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if urlparse(self.path).path == '/api/episode-notes':
+            try:
+                query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+                query['episode_index']=int(query.get('episode_index',''))
+                run,identity = self._episode_target(query)
+                self._json(episode_notes.read(run,query['episode_index'],identity) or dict(episode_index=query['episode_index'],notes=''))
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error':str(error)},400)
+            return
+        route = urlparse(self.path).path
+        if route == '/api/engineering-catalog':
+            try:
+                report_id = parse_qs(urlparse(self.path).query).get('report', [None])[0]
+                self._json(engineering_catalog(PROJECT_ROOT, report_id))
+            except (ValueError, OSError, TypeError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/research-graph':
+            try:
+                self._json(RESEARCH_GRAPH.read())
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error': str(error)}, 500)
+            return
+        if route == '/api/checkpoint-notes':
+            try:
+                self._json({'notes': CHECKPOINT_NOTES.read(), 'devices': self._checkpoint_note_devices()})
+            except (ValueError, OSError) as error:
+                self._json({'error': str(error)}, 500)
+            return
+        if route == '/checkpoint_notes.js':
+            body = (UI_ROOT / 'checkpoint_notes.js').read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/javascript; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route == '/api/agent-experiments':
+            query = parse_qs(urlparse(self.path).query)
+            selected = query.get('experiment', [None])[0]
+            try:
+                catalog = experiment_catalog(self.agent_experiment_root)
+                names = list(catalog)
+                if selected is not None and selected not in catalog:
+                    self._json({'error': '找不到该实验目录'}, 404)
+                else:
+                    default = next((key for key in reversed(names) if '/' not in key),
+                                   names[-1] if names else None)
+                    key = selected or default
+                    detail = live = None
+                    if key:
+                        root, name = catalog[key]
+                        detail = experiment_record(root, name)
+                    if selected is None and detail:
+                        siblings = {n: k for k, (r, n) in catalog.items() if r == root}
+                        waiting_on = next((upstream for upstream, value in detail['gates'].items()
+                                           if value != 'true' and upstream in siblings), None)
+                        if waiting_on:
+                            name = waiting_on
+                            key = siblings[name]
+                            detail = experiment_record(root, name)
+                    if detail:
+                        detail['id'] = key
+                        live = self._agent_live_jobs(root / name)
+                    self._json({'experiments': names,
+                                'detail': detail,
+                                'live': live})
+            except (OSError, UnicodeError) as error:
+                self.log_error('agent experiment records: %s', error)
+                self._json({'error': '无法读取实验记录'}, 500)
+            return
+        if route in WORKBENCH_APP_FILES:
+            body = PAGE.with_name(route[1:]).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", WORKBENCH_APP_FILES[route])
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route == '/api/launch/artifact':
+            query = parse_qs(urlparse(self.path).query)
+            run = query.get('run', [''])[0]
+            path = query.get('path', [''])[0]
+            outputs = []
+            from groot_web_launch import V12_TRAINED_RUN, B1K2026_V0_TRAINED_RUN, B1K2026_V0_OFFICIAL_RUN
+            if run.startswith(('Output/B1k2026/v0/v00/', 'Output/B1k2026/v0/v01/')):
+                from groot_web_launch import v12_artifacts
+                from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
+                from benchmarks.b1k2026.evaluation.workbench import native_video_path
+                artifact_root = (self.launch_manager.root / 'Output/B1k2026/v0' / run.split('/')[3]).resolve()
+                output = (self.launch_manager.root / run).resolve()
+                relative = output.relative_to(artifact_root).as_posix() if output.is_relative_to(artifact_root) else ''
+                valid_layout = is_evaluation_directory(relative, allow_legacy=True)
+                try:
+                    marker = json.loads((output / 'job.json').read_text())
+                except (OSError, ValueError):
+                    marker = {}
+                if valid_layout and marker.get('kind') == 'b1k2026_websocket':
+                    if path.endswith('.mp4'):
+                        video = native_video_path(output, path)
+                        if video is None:
+                            self.send_error(404)
+                        else:
+                            self._serve_video(video)
+                        return
+                    if path in {item['path'] for item in v12_artifacts(output, artifact_reference=run)}:
+                        outputs.append(output)
+            elif re.fullmatch(B1K2026_V0_TRAINED_RUN, run) or re.fullmatch(B1K2026_V0_OFFICIAL_RUN, run):
+                from groot_web_launch import v12_artifacts
+                group = 'self_trained' if run.startswith('v0_0__') else 'official'
+                root = (self.launch_manager.evaluation / 'b1k2026' / v12_contracts.B1K2026_VERSION / group).resolve()
+                output = (root / run).resolve()
+                if output.parent == root and path in {item['path'] for item in v12_artifacts(output)}:
+                    outputs.append(output)
+            elif (re.fullmatch(r'public_test_instance_\d{2}(?:_attempt_\d{2})?', run)
+                    or re.fullmatch(V12_TRAINED_RUN, run)):
+                from groot_web_launch import v12_artifacts
+                group = 'self_trained' if run.startswith('v1_2__') else 'official'
+                root = (self.launch_manager.evaluation / 'V_1_2' / group).resolve()
+                output = (root / run).resolve()
+                if output.parent == root and path in {item['path'] for item in v12_artifacts(output)}:
+                    outputs.append(output)
+            elif re.fullmatch(r'[a-f0-9]{12}', run):
+                for group in (TASK40_DEFAULT_EXPERIMENT, TASK40_NEXT_EXPERIMENT):
+                    root = self.launch_manager.task40_root(group).resolve() / 'runs'
+                    output = (root / run).resolve()
+                    if output.parent == root and path in {item['path'] for item in task40_artifacts(output)}:
+                        outputs.append(output)
+            else:
+                self.send_error(404)
+                return
+            if len(outputs) != 1:
+                self.send_error(404)
+                return
+            artifact = outputs[0] / path
+            if artifact.suffix == '.mp4':
+                self._serve_video(artifact)
+            else:
+                data = artifact.read_bytes()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=utf-8' if artifact.suffix == '.json'
+                                 else 'text/plain; charset=utf-8')
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(data)
+            return
+        if route == '/api/human-review/stages':
+            query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                task_id = int(query.get('task_id', ''))
+                self._json({'task_id': task_id, 'stages': human_review.stage_options(human_review.task_key(task_id,query.get('task_scope')))})
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == '/api/human-review':
+            query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                if 'episode_index' not in query and query.get('run','').startswith(('b1k2026/','libero/')):
+                    manager=self.launch_manager if query['run'].startswith('b1k2026/') else self.benchmark_manager
+                    run,rows=episode_artifacts.resolve(query['run'],manager.root,self.launch_manager,self.benchmark_manager)
+                    summaries={}
+                    for row in rows:
+                        identity=episode_artifacts.target(rows,row['episode_index'],row['key'])
+                        review=human_review.read(run,identity)
+                        note=episode_notes.read(run,row['episode_index'],identity)
+                        summaries[row['key']]=dict(review=review,notes=note,
+                            reviewed=human_review.is_annotated(review),
+                            needs_update=human_review.needs_update(review,human_review.stage_options(human_review.task_key(row['task_id'],row.get('task_scope')))) if review else False)
+                    self._json({'episodes':summaries});return
+                try:
+                    episode_index = int(query.get('episode_index', ''))
+                except ValueError as error:
+                    raise ValueError('回合编号无效') from error
+                run,identity = self._episode_target(dict(query,episode_index=episode_index))
+                if identity.get('task_id') is None:
+                    result = json.loads((run / 'results.json').read_text(encoding='utf-8'))
+                    identity['task_id'] = result.get('task_id', result.get('configuration', {}).get('task_id'))
+                review = human_review.read(run, identity)
+                options = human_review.stage_options(human_review.task_key(identity.get('task_id'),identity.get('task_scope')))
+                if review:
+                    stage = next((item for item in options if item['id'] == review.get('reached_stage')), None)
+                    cause = next((item for item in (stage or {}).get('causes', [])
+                                  if item['id'] == review.get('root_cause')), None)
+                    review['root_cause_label'] = review.get('root_cause_label') or (cause or {}).get('label')
+                self._json({'review': review})
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route in ('/api/vlm/stages', '/api/vlm/stages/export', '/api/vlm/stages/compare'):
+            query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                run = self._preview_run(query.get('run', ''))
+                if run is None:
+                    raise ValueError('找不到该运行目录')
+                report = task_stage_diagnostics.analyze_run(run)
+                report['recommendations'] = task_stage_diagnostics.recommendations(report)
+                if route.endswith('/compare'):
+                    other = self._preview_run(query.get('other', ''))
+                    if other is None:
+                        raise ValueError('找不到对比运行目录')
+                    self._json(task_stage_diagnostics.compare(report, task_stage_diagnostics.analyze_run(other)))
+                elif route.endswith('/export'):
+                    format = query.get('format', 'json')
+                    body = task_stage_diagnostics.export(report, format).encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', {'json':'application/json','csv':'text/csv','md':'text/markdown'}[format]+'; charset=utf-8')
+                    self.send_header('Content-Disposition', f'attachment; filename="task40_stages.{format}"')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self._json(report)
+            except (ValueError, OSError, TypeError) as error:
+                self._json({'error':str(error)}, 400)
+            return
+        if route == '/task40_diagnostics.js':
+            body = (UI_ROOT / 'task40_diagnostics.js').read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/javascript; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        ai_assets = {
+            '/workbench_adapters.js': ('workbench_adapters.js', 'application/javascript'),
+            '/stage_selector.js': ('stage_selector.js', 'application/javascript'),
+            '/stage_selector.css': ('stage_selector.css', 'text/css'),
+            '/stage_scope.js': ('stage_scope.js', 'application/javascript'),
+            '/n17_training.js': ('n17_training.js', 'application/javascript'),
+            '/workbench': ('unified_workbench.html', 'text/html'),
+            '/workbench/': ('unified_workbench.html', 'text/html'),
+            '/unified_workbench.js': ('unified_workbench.js', 'application/javascript'),
+            '/research_graph.js': ('research_graph.js', 'application/javascript'),
+            '/research_graph.css': ('research_graph.css', 'text/css'),
+            '/unified_workbench.css': ('unified_workbench.css', 'text/css'),
+            '/workbench_embed.css': ('workbench_embed.css', 'text/css'),
+            '/agent_experiments.js': ('agent_experiments.js', 'application/javascript'),
+            '/ai/preview': ('ai_workbench.html', 'text/html'),
+            '/ai/preview/': ('ai_workbench.html', 'text/html'),
+            '/ai_workbench.html': ('ai_workbench.html', 'text/html'),
+            '/ai_workbench.css': ('ai_workbench.css', 'text/css'),
+            '/ai_workbench.js': ('ai_workbench.js', 'application/javascript'),
+            '/ai/architecture': ('ai_architecture.html', 'text/html'),
+            '/ai/architecture/': ('ai_architecture.html', 'text/html'),
+            '/ai_architecture.html': ('ai_architecture.html', 'text/html'),
+            '/ai_architecture.css': ('ai_architecture.css', 'text/css'),
+            '/ai_architecture.js': ('ai_architecture.js', 'application/javascript'),
+        }
+        if route in ai_assets:
+            name, content_type = ai_assets[route]
+            body = (UI_ROOT / name).read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', content_type + '; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route == '/resource_downloads.js':
+            body = (UI_ROOT / 'resource_downloads.js').read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type','application/javascript; charset=utf-8')
+            self.send_header('Content-Length',str(len(body)))
+            self.send_header('Cache-Control','no-store')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route in ('/api/resources/downloads', '/api/resources/transfers'):
+            query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                action = query.get('action','options')
+                if action not in ('options','status'):
+                    raise ValueError('GET 仅支持查询')
+                service = self._transfers() if route.endswith('/transfers') else self._downloads()
+                self._json(service.request(action,query.get('recipe_id')))
+            except (ValueError,OSError,subprocess.SubprocessError,KeyError) as error:
+                self._json({'error':str(error)},400)
+            return
+        if route == '/registry_storage.js':
+            body = (UI_ROOT / 'registry_storage.js').read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/javascript; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route == '/api/registry/storage':
+            query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                action = query.get('action','browse')
+                if action == 'hosts':
+                    self._json({'hosts':self._storage().hosts()})
+                elif action in ('browse','disks','size','stat'):
+                    self._json(self._storage().request(query.pop('host','4090'), query))
+                else:
+                    raise ValueError('未知的资源查询')
+            except (ValueError, OSError, subprocess.SubprocessError) as error:
+                self._json({'error':str(error)}, 400)
+            return
+        if route == '/api/resources/cleanup':
+            query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                action = query.get('action')
+                service = CleanupService(PROJECT_ROOT)
+                if action == 'preview':
+                    self._json(service.preview())
+                elif action == 'status' and re.fullmatch(r'[a-f0-9]{32}', query.get('job_id', '')):
+                    self._json(service.summary(service.status(query['job_id'])))
+                else:
+                    raise ValueError('仅支持 preview 或 status')
+            except (ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route == "/api/registry/annotations":
+            try:
+                self._json(json.loads(REGISTRY_ANNOTATIONS.read_text()))
+            except (OSError, ValueError):
+                self._json({})
+            return
+        if route in ("/registry", "/api/registry"):
+            if route == "/registry":
+                try:
+                    body = (UI_ROOT / "registry_view.html").read_bytes()
+                except OSError as error:
+                    self.send_error(500, f"Cannot read registry page: {error}")
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                self._json(self._registry_data(force=query.get("force") == "1"))
+            except Exception as error:
+                self._json({"error": str(error)}, 500)
+            return
+        if route in ("/api/vlm/health", "/api/vlm/cached", "/api/vlm/batch"):
+            query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                if route.endswith("health"):
+                    value = vlm_diagnosis.health(
+                        query.get("endpoint") or vlm_diagnosis.DEFAULT_ENDPOINT)
+                elif route.endswith("batch"):
+                    run = self._preview_run(query.get("run", ""))
+                    if run is None:
+                        raise ValueError("找不到该运行目录")
+                    value = vlm_diagnosis.batch_state(run)
+                else:
+                    run = self._preview_run(query.get("run", ""))
+                    if run is None:
+                        raise ValueError("找不到该运行目录")
+                    video = video_files(run).get(query.get("path", ""))
+                    if video is None or not video.is_file():
+                        raise ValueError("找不到该回合录像")
+                    value = {"diagnosis": vlm_diagnosis.cached(run, video)}
+                self._json(value)
+            except (ValueError, OSError) as error:
+                self._json({"error": str(error)}, 400)
+            return
+        if route == '/api/benchmarks/video':
+            try:
+                query={k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+                if self.benchmark_manager is None: raise ValueError('Benchmark 工作台未初始化')
+                self._serve_video(self.benchmark_manager.video_path(query))
+            except (ValueError,OSError) as error:
+                self._json({'error':str(error)},404)
+            return
+        if route == '/benchmarks.js':
+            code = (UI_ROOT / 'benchmark_workbench.js').read_bytes()
+            code += b'\n'+(UI_ROOT / 'libero_workflow.js').read_bytes()
+            template = (UI_ROOT / 'benchmark_workbench.html').read_text()
+            body = ('window.__benchmarkHTML = '+json.dumps(template)+';\n').encode()+code
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/javascript; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route == '/api/benchmarks/image':
+            try:
+                if self.benchmark_manager is None:
+                    raise ValueError('Benchmark 工作台未初始化')
+                query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                body = self.benchmark_manager.image_path(query).read_bytes()
+                self.send_response(200)
+                self.send_header('Content-Type', 'image/png')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except (ValueError, OSError) as error:
+                self._json({'error': str(error)}, 404)
+            return
+        if route in ('/api/benchmarks/options', '/api/benchmarks/jobs', '/api/benchmarks/detail'):
+            if self.benchmark_manager is None:
+                self._json({'error': 'Benchmark 工作台未初始化'}, 503)
+                return
+            try:
+                query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                value = (self.benchmark_manager.options() if route.endswith('/options') else
+                         self.benchmark_manager.snapshot() if route.endswith('/jobs') else
+                         self.benchmark_manager.detail(query))
+                self._json(value)
+            except (ValueError, OSError, subprocess.SubprocessError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route in ('/training.js', '/training.html'):
+            file = TRAIN_UI / ('dashboard.js' if route.endswith('.js') else 'dashboard.html')
+            body = file.read_bytes()
+            if route.endswith('.js'):
+                # Keep a tab's training markup and handlers from the same load.
+                # Fetching markup later can mix a new form with an older script.
+                template = (TRAIN_UI / 'dashboard.html').read_text()
+                body = ('window.__grootTrainingPageHTML = ' + json.dumps(template) + ';\n').encode() + body
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/javascript; charset=utf-8' if route.endswith('.js') else 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route.startswith('/api/training/'):
+            if self.training_manager is None:
+                self._json({'error': '训练工作台未初始化'}, 503)
+                return
+            try:
+                action = route.rsplit('/', 1)[-1]
+                query = {k: v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+                device, benchmark = query.pop('device','a100'), query.pop('benchmark',None)
+                manager=self._training_for(device, benchmark)
+                if action == 'options': value = manager.options()
+                elif action == 'jobs': value = manager.snapshot()
+                elif action == 'detail': value = manager.detail(query)
+                elif action == 'evidence':
+                    name,body=manager.evidence(query)
+                    self.send_response(200)
+                    self.send_header('Content-Type','application/zip')
+                    self.send_header('Content-Disposition',f'attachment; filename="{name}"')
+                    self.send_header('Content-Length',str(len(body)))
+                    self.send_header('Cache-Control','no-store')
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                elif action == 'sync': value = manager.sync_state()
+                else:
+                    self.send_error(404)
+                    return
+                if action in ('jobs', 'detail'):
+                    try:
+                        value = training_notes_view(value, RESEARCH_GRAPH.read(), device, benchmark)
+                    except (ValueError, OSError, TypeError):
+                        # Annotation failure must never hide live training jobs.
+                        pass
+                self._json(value)
+            except (ValueError, OSError, subprocess.SubprocessError) as error:
+                self._json({'error': str(error)}, 400)
+            return
+        if route in ("/api/launch/options", "/api/launch/jobs", "/api/inference/options", "/api/inference/jobs"):
+            inference = route.startswith('/api/inference/')
+            manager = self.inference_manager if inference else self.launch_manager
+            if manager is None:
+                self._json({"error": "启动服务未初始化"}, 503)
+            else:
+                try:
+                    if inference:
+                        query=parse_qs(urlparse(self.path).query)
+                        device=query.get('device',['a100'])[0]
+                        manager=self._inference_for(device, query.get('benchmark',[None])[0])
+                    if not inference and route.endswith('/options'):
+                        query=parse_qs(urlparse(self.path).query)
+                        manager=self._evaluation_for(query.get('device',['local'])[0])
+                    benchmark = parse_qs(urlparse(self.path).query).get('benchmark', [''])[0]
+                    if not inference and route.endswith('/jobs') and benchmark == 'b1k2026' and hasattr(manager, 'snapshot_native'):
+                        value = manager.snapshot_native()
+                    else:
+                        value = manager.options() if route.endswith('/options') else manager.snapshot()
+                    if inference and isinstance(value, list):
+                        value = {'jobs': value}
+                    if inference and benchmark == 'b1k2026' and isinstance(value, dict):
+                        rows = value.get('jobs')
+                        if isinstance(rows, list):
+                            value = dict(value, jobs=[
+                                _rewrite_migrated_paths(row)
+                                if isinstance(row, dict) and row.get('state') in
+                                ('stopped', 'complete', 'failed', 'exited') else row
+                                for row in rows])
+                    if not inference and route.endswith('/jobs'):
+                        value=[dict(job,device=job.get('device') or 'local') for job in value]
+                        if benchmark == 'b1k2026':
+                            self._json({'jobs': [job for job in value if job.get('kind') == 'b1k2026_websocket'],
+                                        'device_errors': {}})
+                            return
+                        errors={}
+                        for key,remote in (self.evaluation_devices or {}).items():
+                            try:
+                                value.extend(dict(job,device=job.get('device') or key) for job in remote.snapshot())
+                                if remote.error: errors[key]=remote.error
+                            except (ValueError,OSError,subprocess.SubprocessError) as error: errors[key]=str(error)
+                        if benchmark == 'b1k':
+                            value = [job for job in value if job.get('kind') != 'b1k2026_websocket']
+                        self._json({'jobs':value,'device_errors':errors})
+                        return
+                    if not inference and route.endswith('/options') and manager is self.launch_manager:
+                        from workbench.devices.status import collect_snapshot
+                        value['gpus']=collect_snapshot().get('gpus',[])
+                        value['ready']=True
+                    if not inference and route.endswith('/options'):
+                        benchmark = query.get('benchmark', [''])[0]
+                        if benchmark == 'b1k2026':
+                            native = {k: v for k, v in value.get('model_versions', {}).items()
+                                      if v.get('benchmark') == 'b1k2026'}
+                            model = native.get('V_0_0', native.get('V_1_2', {}))
+                            value = dict(value, benchmark=benchmark, versions={}, model_versions=native,
+                                         tasks=model.get('task_catalog', []))
+                        elif benchmark == 'b1k':
+                            value = dict(value, benchmark=benchmark, model_versions={
+                                k: v for k, v in value.get('model_versions', {}).items()
+                                if v.get('benchmark') != 'b1k2026'})
+                    self._json(value if inference or route.endswith('/options') else {"jobs": value})
+                except (ValueError, OSError, subprocess.SubprocessError) as error:
+                    self._json({"error": str(error)}, 400)
+            return
+        if route == "/api/results":
+            body = json.dumps({"updated_at": time.strftime("%H:%M:%S"), "runs": load_runs(self.root)}, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+        elif route == "/api/services":
+            value = self.service_monitor.snapshot() if self.service_monitor else {
+                "local": {"ok": None}, "remote": {"ok": None}}
+            body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+        elif route == "/api/preview":
+            query = parse_qs(urlparse(self.path).query)
+            run = self._preview_run(query.get("run", [""])[0])
+            if run is None:
+                self.send_error(404, "Run not found")
+                return
+            body = json.dumps(read_preview(run), ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+        elif route == "/video":
+            self._serve_video()
+            return
+        elif route in ("/", "/index.html", "/ai", "/ai/"):
+            try:
+                body = PAGE.read_bytes()
+            except OSError as error:
+                self.send_error(500, f"Cannot read viewer page: {error}")
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+        elif route == '/task40':
+            try:
+                body = (UI_ROOT / 'task40_annotate.html').read_bytes()
+            except OSError as error:
+                self.send_error(500, f"Cannot read annotation page: {error}")
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route == '/api/task40/annotations':
+            try:
+                data = json.loads(TASK40_ANNOTATIONS_FILE.read_text()) if TASK40_ANNOTATIONS_FILE.is_file() else {}
+            except (OSError, ValueError):
+                data = {}
+            self._json(data)
+            return
+        if route == '/api/task40/video':
+            query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            case = query.get('case', '')
+            if not re.fullmatch(r'C\d{2}', case):
+                self.send_error(400, 'invalid case')
+                return
+            vp = TASK40_VIDEOS / f'sequence_{case}.mp4'
+            if not vp.is_file():
+                self.send_error(404, 'video not found')
+                return
+            self._serve_video(vp)
+            return
+        elif route not in ('/api/results', '/api/services', '/api/preview', '/', '/index.html', '/ai', '/ai/'):
+            self.send_error(404)
+            return
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, _format, *_args):
+        pass
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="查看 evaluation 下的 GR00T 评估结果")
+    parser.add_argument("--root", type=Path, default=EVALUATION_ROOT, help="结果根目录")
+    parser.add_argument("--once", action="store_true", help="只输出终端汇总")
+    parser.add_argument("--host", default="127.0.0.1", help="本地监听地址")
+    parser.add_argument("--port", type=int, default=8765, help="本地网页端口")
+    parser.add_argument("--no-browser", action="store_true", help="只启动服务，不自动打开浏览器")
+    parser.add_argument("--policy-monitor-host", default="172.28.62.17", help="通过现有SSH检查推理服务的A100主机")
+    args = parser.parse_args()
+    root = args.root.expanduser().resolve()
+    if args.once:
+        return print_report(root)
+    if not PAGE.is_file():
+        parser.error(f"viewer page not found: {PAGE}")
+    Handler.root = root
+    Handler.benchmark_manager = BenchmarkManager(EVALUATION_ROOT.parent)
+    Handler.launch_manager = LaunchManager(EVALUATION_ROOT.parent)
+    evaluation_record=EVALUATION_ROOT.parent/'outputs/shared/web_launch/evaluation_jobs.json'
+    Handler.evaluation_record = evaluation_record
+    restore_evaluation_jobs(Handler.launch_manager,
+                            json.loads(evaluation_record.read_text()) if evaluation_record.exists() else [])
+    Handler.inference_manager = InferenceManager(EVALUATION_ROOT.parent, args.policy_monitor_host)
+    Handler.launch_manager.policy_resolver = Handler.inference_manager.resolve
+    inference_record=EVALUATION_ROOT.parent/'outputs/shared/web_launch/inference_jobs.json'
+    if inference_record.exists():
+        saved=json.loads(inference_record.read_text())
+        if saved.get('host')==args.policy_monitor_host:
+            Handler.inference_manager.jobs=saved.get('jobs',[])
+    Handler.training_manager = TrainingManager(EVALUATION_ROOT.parent, args.policy_monitor_host)
+    try:
+        devices = load_workbench_devices(EVALUATION_ROOT.parent)
+    except (OSError, ValueError) as error:
+        parser.error(f"设备配置无效: {error}")
+    Handler.training_devices={'a100':Handler.training_manager}
+    from benchmarks.b1k2026.training.workbench import V12TrainingManager
+    Handler.training_devices['local'] = V12TrainingManager(EVALUATION_ROOT.parent)
+    if devices.get('a100',{}).get('b1k2026'):
+        from benchmarks.b1k2026.training.remote_workbench import V12RemoteTrainingManager
+        Handler.b1k2026_training = V12RemoteTrainingManager(EVALUATION_ROOT.parent,devices['a100'])
+    for key,device in devices.items():
+        if key != 'a100':
+            Handler.training_devices[key]=TrainingManager(EVALUATION_ROOT.parent,device['host'],key,device)
+    from groot_device_eval import DeviceEvaluationManager
+    Handler.evaluation_devices={key:DeviceEvaluationManager(EVALUATION_ROOT.parent,key,device,Handler.training_devices[key])
+        for key,device in devices.items() if device.get('evaluation')}
+    Handler.inference_devices={'a100':Handler.inference_manager}
+    Handler.inference_devices.update({key:InferenceManager(EVALUATION_ROOT.parent,device['host'],device)
+        for key,device in devices.items() if device.get('evaluation')})
+    from native_inference_launch import NativeInferenceManager
+    Handler.native_inference_manager = NativeInferenceManager(Handler.launch_manager)
+    Handler.native_inference_devices = {'local': Handler.native_inference_manager}
+    if getattr(Handler, 'b1k2026_training', None):
+        from benchmarks.b1k2026.inference.remote_workbench import RemoteNativeInferenceManager
+        Handler.native_inference_devices['a100'] = RemoteNativeInferenceManager(
+            Handler.launch_manager, Handler.b1k2026_training)
+    def resolve_policy(host,port):
+        for manager in Handler.native_inference_devices.values():
+            if host == manager.bind_host:
+                try:
+                    value = manager.resolve(host, port)
+                    if value:
+                        return value
+                except ValueError:
+                    # A100 also hosts historical 2025 services; resolve by port.
+                    if host == '127.0.0.1':
+                        raise
+        if host == Handler.native_inference_manager.bind_host:
+            return Handler.native_inference_manager.resolve(host,port)
+        for manager in Handler.inference_devices.values():
+            if host==manager.bind_host: return manager.resolve(host,port)
+        return None
+    Handler.launch_manager.policy_resolver=resolve_policy
+    for manager in Handler.evaluation_devices.values():
+        manager.policy_resolver=resolve_policy
+    def sync_pipeline_native():
+        result = Handler.b1k2026_training.sync({'once': True, 'if_changed': True})
+        if result.get('state') != 'synced' or not result.get('digest') or result.get('error'):
+            raise ValueError(result.get('error') or 'N1.7 源码同步未完成')
+    Handler.evaluation_pipeline = EvaluationPipeline(
+        EVALUATION_ROOT.parent / 'outputs/shared/web_launch/pipeline',
+        RESOURCE_START_LOCK,
+        lambda device, benchmark: Handler._inference_for(Handler, device, benchmark),
+        lambda device: Handler._evaluation_for(Handler, device),
+        sync_pipeline_native)
+    try:
+        server = ThreadingHTTPServer((args.host, args.port), Handler)
+    except OSError as error:
+        parser.error(f"cannot start viewer at {args.host}:{args.port}: {error}")
+    Handler.service_monitor = ServiceMonitor(args.policy_monitor_host,
+        additional_hosts={key:device['host'] for key,device in devices.items() if key!='a100'})
+    Handler.service_monitor.start()
+    def all_evaluation_consumers():
+        # Native B1K2026 evaluations are restricted to this local simulator
+        # manager. Do not block their cleanup on unrelated/offline legacy hosts.
+        return Handler.launch_manager.snapshot()
+    Handler.evaluation_pipeline.start_reaper(all_evaluation_consumers)
+    if Handler.b1k2026_training is not None and 'a100' in Handler.native_inference_devices:
+        from workbench.jobs.auto_evaluation import AutoEvaluation
+        from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
+        Handler.auto_evaluation = AutoEvaluation(
+            EVALUATION_ROOT.parent / 'outputs/shared/web_launch/auto_evaluation',
+            Handler.evaluation_pipeline,
+            B1K2026AutoAdapter(PROJECT_ROOT, Handler.b1k2026_training, Handler.native_inference_devices['a100'], Handler.launch_manager),
+            RESOURCE_START_LOCK)
+        Handler.auto_evaluation.start()
+    url = f"http://{args.host}:{server.server_address[1]}/"
+    print(f"GR00T 评估结果面板: {url}", flush=True)
+    print(f"扫描目录: {root}", flush=True)
+    print("按 Ctrl+C 关闭面板服务（不会停止评估）", flush=True)
+    if not args.no_browser:
+        webbrowser.open(url, new=2)
+    try:
+        server.serve_forever(poll_interval=0.5)
+    except KeyboardInterrupt:
+        print("\n结果面板已关闭。", flush=True)
+    finally:
+        records=Handler.launch_manager.snapshot()
+        for row in records:
+            row['process_start']=Handler.launch_manager._process_start(row['pid'])
+        evaluation_record.parent.mkdir(parents=True,exist_ok=True)
+        evaluation_record.write_text(json.dumps(records,ensure_ascii=False))
+        inference_record.parent.mkdir(parents=True,exist_ok=True)
+        inference_record.write_text(json.dumps(dict(host=args.policy_monitor_host,jobs=Handler.inference_manager.jobs),ensure_ascii=False))
+        server.server_close()
+        Handler.evaluation_pipeline.close()
+        if Handler.auto_evaluation:
+            Handler.auto_evaluation.close()
+        Handler.service_monitor.close()
+        for manager in Handler.training_devices.values():
+            manager.close()
+        if Handler.b1k2026_training is not None:
+            Handler.b1k2026_training.close()
+        for manager in Handler.evaluation_devices.values():
+            manager.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

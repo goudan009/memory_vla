@@ -1,0 +1,11 @@
+{
+  "device": "a100",
+  "benchmark": "b1k2026",
+  "checkpoint": "/nvme3/projects/memory_vla/outputs/official-radio-checkpoint/turning_on_radio_GR00T-checkpoint-150000",
+  "gpu_index": 2,
+  "port": 5582,
+  "source_dir": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+  "python_path": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+  "task": "turning_on_radio",
+  "language_mode": "task_description"
+}

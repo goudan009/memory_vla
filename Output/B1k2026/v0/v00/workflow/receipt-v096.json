@@ -1,0 +1,1758 @@
+{
+  "schema": "memory-vla-storage-paired-baseline-receipt-v1",
+  "plan": "v096",
+  "checked_at": 1796496904.1095781,
+  "session": "d2471469-9fd5-4b0c-a533-52af65e92d33",
+  "classification": {
+    "engineering": [
+      "inventory",
+      "archive",
+      "paired-entry",
+      "paired-preflight",
+      "receipt"
+    ],
+    "research": [
+      "paired-training"
+    ],
+    "topic": "rg-v00-stage",
+    "scheme": "rg-v00-paired-v01"
+  },
+  "archive": {
+    "checked_at": 1796496562.1536894,
+    "checkpoints": [
+      {
+        "checkpoint": "Output/B1k2026/v0/v00/train004/step002000/checkpoint",
+        "archive": "/nvme2/memory_vla_checkpoint_archive/Output/B1k2026/v0/v00/train004/step002000/checkpoint",
+        "bytes": 25548095463,
+        "files": 28,
+        "state": "archived",
+        "restore_probe": "complete_copy_all_files_size_sha256_verified",
+        "receipt": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step002000/checkpoint_archive.json"
+      },
+      {
+        "checkpoint": "Output/B1k2026/v0/v00/train004/step004000/checkpoint",
+        "archive": "/nvme2/memory_vla_checkpoint_archive/Output/B1k2026/v0/v00/train004/step004000/checkpoint",
+        "bytes": 25548121452,
+        "files": 28,
+        "state": "archived",
+        "restore_probe": "complete_copy_all_files_size_sha256_verified",
+        "receipt": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step004000/checkpoint_archive.json"
+      },
+      {
+        "checkpoint": "Output/B1k2026/v0/v00/train004/step006000/checkpoint",
+        "archive": "/nvme2/memory_vla_checkpoint_archive/Output/B1k2026/v0/v00/train004/step006000/checkpoint",
+        "bytes": 25548148808,
+        "files": 28,
+        "state": "archived",
+        "restore_probe": "complete_copy_all_files_size_sha256_verified",
+        "receipt": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train004/step006000/checkpoint_archive.json"
+      },
+      {
+        "checkpoint": "Output/B1k2026/v0/v00/train005/step002000/checkpoint",
+        "archive": "/nvme2/memory_vla_checkpoint_archive/Output/B1k2026/v0/v00/train005/step002000/checkpoint",
+        "bytes": 25548019189,
+        "files": 22,
+        "state": "archived",
+        "restore_probe": "complete_copy_all_files_size_sha256_verified",
+        "receipt": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step002000/checkpoint_archive.json"
+      },
+      {
+        "checkpoint": "Output/B1k2026/v0/v00/train005/step004000/checkpoint",
+        "archive": "/nvme2/memory_vla_checkpoint_archive/Output/B1k2026/v0/v00/train005/step004000/checkpoint",
+        "bytes": 25548046725,
+        "files": 22,
+        "state": "archived",
+        "restore_probe": "complete_copy_all_files_size_sha256_verified",
+        "receipt": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step004000/checkpoint_archive.json"
+      },
+      {
+        "checkpoint": "Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+        "archive": "/nvme2/memory_vla_checkpoint_archive/Output/B1k2026/v0/v00/train005/step006000/checkpoint",
+        "bytes": 25548074818,
+        "files": 22,
+        "state": "archived",
+        "restore_probe": "complete_copy_all_files_size_sha256_verified",
+        "receipt": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train005/step006000/checkpoint_archive.json"
+      },
+      {
+        "checkpoint": "Output/B1k2026/v0/v00/train001/step004000/checkpoint",
+        "archive": "/nvme2/memory_vla_checkpoint_archive/Output/B1k2026/v0/v00/train001/step004000/checkpoint",
+        "bytes": 25548070403,
+        "files": 23,
+        "state": "archived",
+        "restore_probe": "complete_copy_all_files_size_sha256_verified",
+        "receipt": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train001/step004000/checkpoint_archive.json"
+      }
+    ],
+    "total_bytes": 178836576858,
+    "free_bytes": 138549682176,
+    "archive_free_bytes": 3407247298560
+  },
+  "protected": [
+    "raw data",
+    "evaluation records/videos",
+    "Train008 hot checkpoints",
+    "V0.1 12k/20k"
+  ],
+  "archive_restore_tool": "/nvme2/memory_vla_checkpoint_archive/checkpoint_archive_v096.py",
+  "archive_method": "rsync staging -> every file SHA256/size -> complete restore probe and SHA256/size -> atomic publication -> bounded index list/read -> source-consumer recheck -> clear exact verified source",
+  "paired_recipe": {
+    "agent_plan": {
+      "version": "v096",
+      "node": "paired-training"
+    },
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "benchmark": "b1k2026",
+    "checkpoint_steps": [
+      4000,
+      6000,
+      12000,
+      20000
+    ],
+    "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+    "decode_only_used_frames": true,
+    "device": "a100",
+    "effective_batch": 64,
+    "engineering_only": false,
+    "enqueue": true,
+    "finetune": {
+      "dataloader_num_workers": 0,
+      "episode_sampling_rate": 0.1,
+      "global_batch_size": 16,
+      "gradient_accumulation_steps": 4,
+      "learning_rate": 1e-05,
+      "max_steps": 20000,
+      "num_shards_per_epoch": 100000,
+      "save_steps": 2000,
+      "shard_size": 1024,
+      "state_dropout_prob": 0.2,
+      "tune_diffusion_model": true,
+      "tune_llm": false,
+      "tune_projector": true,
+      "tune_visual": false,
+      "warmup_ratio": 0,
+      "weight_decay": 1e-05
+    },
+    "formal_training_number": 21,
+    "gpus": [
+      0,
+      1
+    ],
+    "gradient_checkpointing": true,
+    "initiator": "agent",
+    "microbatch": 8,
+    "minimum_free_mib": 44000,
+    "notes": "V0.0 / 原通用N1.7：严格匹配V0.1抓袋20k，仅去除几何残差",
+    "observation_stride": 1,
+    "paired_baseline": "v01-train001-20k-v096",
+    "preflight_only": false,
+    "run_id": "b1k2026__v0__v00__train021",
+    "sampling_phase": 0,
+    "seed": 42,
+    "stage_selection": {
+      "execution": "continuous",
+      "language": "task",
+      "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+      "stage_ids": [
+        "task040_1967bff4ce71"
+      ]
+    },
+    "training": {
+      "bf16": true,
+      "eval_strategy": "no",
+      "fp16": false,
+      "logging_steps": 10,
+      "lr_scheduler_type": "constant",
+      "max_grad_norm": 1,
+      "optim": "adamw_torch_fused",
+      "save_only_model": false,
+      "save_total_limit": 0,
+      "tf32": true,
+      "use_ddp": true
+    },
+    "version": "V_0_0",
+    "video_backend": "torchcodec",
+    "accept_preflight": "b1k2026__v0__v00__train021__preflight001",
+    "depends_on": [
+      "b1k2026__v0__v00__train002"
+    ],
+    "cleanup_preflight": false
+  },
+  "reference": {
+    "recipe": "v01-train001-20k-v096",
+    "reference_job": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/job.json",
+    "reference_sha256": "d92984efeb1abb58992ac7e2dfa01e4490eb0393ceb4bad42a4c9ee0ba416783",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "stage_binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c",
+    "scientific_difference": "V0.1 geometry/adapter removed; native model and all other recipe fields retained"
+  },
+  "stage_acceptance": {
+    "schema_version": 1,
+    "preflight_run": "b1k2026__v0__v00__train021__preflight001",
+    "preflight_output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/preflight001",
+    "fingerprint": "727abde2e4c6874d8d76ad24551cca23141fe90660a24abb3b7faadb4cdf89b9",
+    "stage_binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c",
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/preflight001/step000004/checkpoint",
+    "checkpoint_sha256": "a7ae57c5d7cbe7953cb1385befb355ed42e4e5dcb2d395561f0ae55d48e2e138",
+    "validation_file": "20261206-024522-4abcbc71.json",
+    "validation_sha256": "ade453bd6b4674beba44f5a20d5a2ea71b6282a0909d6026c924f7bf7a80ea5f",
+    "preflight_job_sha256": "1d5f32d92f2010efee0717ff4787a7c68f62490f185d7e9377d85f6ab2f68de1",
+    "resume_events_sha256": "851b56866a4e575a8752699bfb6ff48f062512ae90e2c61c4a124238efa9e763",
+    "checkpoint_identity_sha256": "e308c45ba30fc96c18f15134905afc4b831506a29eb3870e1ec9a4703da3ec96"
+  },
+  "preflight": {
+    "run": "b1k2026__v0__v00__train021__preflight001",
+    "state": "complete",
+    "step": 4,
+    "validation": [
+      {
+        "passed": true,
+        "benchmark": "b1k2026",
+        "protocol": "n17-stage-heldout-five-anchors-v1",
+        "training_run": "b1k2026__v0__v00__train021__preflight001",
+        "step": 4,
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/preflight001/step000004/checkpoint",
+        "checkpoint_sha256": "a7ae57c5d7cbe7953cb1385befb355ed42e4e5dcb2d395561f0ae55d48e2e138",
+        "workbench_job_id": "20261206-024522-4abcbc71",
+        "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+        "statistics_sha256": "88ee2441124b0a291e721a376e21aada31dd6eb1bbe479cf931a92355cfa2bab",
+        "sample_plan_sha256": "7dcd174e1dc46d0e5003bda5f3252dd7e559590a599e4f137c75a753f24a42a8",
+        "noise_time_sha256": "09e9d4e52491c74d755ad232dde9d4b19827a1a9b179eea8d840d88f761e927b",
+        "seed": 42,
+        "episodes": 20,
+        "samples": 95,
+        "sample_plan": [
+          {
+            "episode": 8180,
+            "frame": 1377,
+            "seed": 2147570149
+          },
+          {
+            "episode": 8180,
+            "frame": 1488,
+            "seed": 4135971726
+          },
+          {
+            "episode": 8180,
+            "frame": 1600,
+            "seed": 2011780618
+          },
+          {
+            "episode": 8180,
+            "frame": 1712,
+            "seed": 387130049
+          },
+          {
+            "episode": 8180,
+            "frame": 1824,
+            "seed": 1180803711
+          },
+          {
+            "episode": 8181,
+            "frame": 1506,
+            "seed": 972710408
+          },
+          {
+            "episode": 8181,
+            "frame": 1587,
+            "seed": 2382838816
+          },
+          {
+            "episode": 8181,
+            "frame": 1669,
+            "seed": 2458398246
+          },
+          {
+            "episode": 8181,
+            "frame": 1751,
+            "seed": 474126817
+          },
+          {
+            "episode": 8181,
+            "frame": 1833,
+            "seed": 3926164633
+          },
+          {
+            "episode": 8182,
+            "frame": 1712,
+            "seed": 1966153100
+          },
+          {
+            "episode": 8182,
+            "frame": 1827,
+            "seed": 25427573
+          },
+          {
+            "episode": 8182,
+            "frame": 1942,
+            "seed": 3827376207
+          },
+          {
+            "episode": 8182,
+            "frame": 2057,
+            "seed": 4283306505
+          },
+          {
+            "episode": 8182,
+            "frame": 2173,
+            "seed": 2219900423
+          },
+          {
+            "episode": 8183,
+            "frame": 1182,
+            "seed": 2323717033
+          },
+          {
+            "episode": 8183,
+            "frame": 1253,
+            "seed": 1909805927
+          },
+          {
+            "episode": 8183,
+            "frame": 1324,
+            "seed": 4014680724
+          },
+          {
+            "episode": 8183,
+            "frame": 1395,
+            "seed": 1324219722
+          },
+          {
+            "episode": 8183,
+            "frame": 1467,
+            "seed": 47829734
+          },
+          {
+            "episode": 8184,
+            "frame": 1296,
+            "seed": 3586432813
+          },
+          {
+            "episode": 8184,
+            "frame": 1467,
+            "seed": 2478840308
+          },
+          {
+            "episode": 8184,
+            "frame": 1638,
+            "seed": 2365853652
+          },
+          {
+            "episode": 8184,
+            "frame": 1809,
+            "seed": 3157441426
+          },
+          {
+            "episode": 8184,
+            "frame": 1981,
+            "seed": 1222696864
+          },
+          {
+            "episode": 8185,
+            "frame": 1622,
+            "seed": 3743819518
+          },
+          {
+            "episode": 8185,
+            "frame": 1755,
+            "seed": 2410365451
+          },
+          {
+            "episode": 8185,
+            "frame": 1889,
+            "seed": 2253786732
+          },
+          {
+            "episode": 8185,
+            "frame": 2023,
+            "seed": 4133366215
+          },
+          {
+            "episode": 8185,
+            "frame": 2157,
+            "seed": 4269444189
+          },
+          {
+            "episode": 8186,
+            "frame": 1608,
+            "seed": 688497065
+          },
+          {
+            "episode": 8186,
+            "frame": 1725,
+            "seed": 3559763928
+          },
+          {
+            "episode": 8186,
+            "frame": 1842,
+            "seed": 600813637
+          },
+          {
+            "episode": 8186,
+            "frame": 1959,
+            "seed": 3331593532
+          },
+          {
+            "episode": 8186,
+            "frame": 2077,
+            "seed": 2695536406
+          },
+          {
+            "episode": 8187,
+            "frame": 1808,
+            "seed": 1880993799
+          },
+          {
+            "episode": 8187,
+            "frame": 1909,
+            "seed": 3720810033
+          },
+          {
+            "episode": 8187,
+            "frame": 2010,
+            "seed": 2731046489
+          },
+          {
+            "episode": 8187,
+            "frame": 2111,
+            "seed": 241383266
+          },
+          {
+            "episode": 8187,
+            "frame": 2213,
+            "seed": 2960821161
+          },
+          {
+            "episode": 8188,
+            "frame": 891,
+            "seed": 2938289155
+          },
+          {
+            "episode": 8188,
+            "frame": 947,
+            "seed": 4043508821
+          },
+          {
+            "episode": 8188,
+            "frame": 1004,
+            "seed": 2243968861
+          },
+          {
+            "episode": 8188,
+            "frame": 1060,
+            "seed": 1371131388
+          },
+          {
+            "episode": 8188,
+            "frame": 1117,
+            "seed": 3845382949
+          },
+          {
+            "episode": 8189,
+            "frame": 990,
+            "seed": 171296225
+          },
+          {
+            "episode": 8189,
+            "frame": 1142,
+            "seed": 2996188925
+          },
+          {
+            "episode": 8189,
+            "frame": 1295,
+            "seed": 764577728
+          },
+          {
+            "episode": 8189,
+            "frame": 1447,
+            "seed": 2668667644
+          },
+          {
+            "episode": 8189,
+            "frame": 1600,
+            "seed": 2121306647
+          },
+          {
+            "episode": 8190,
+            "frame": 1267,
+            "seed": 3559438635
+          },
+          {
+            "episode": 8190,
+            "frame": 1356,
+            "seed": 66142428
+          },
+          {
+            "episode": 8190,
+            "frame": 1446,
+            "seed": 1231305410
+          },
+          {
+            "episode": 8190,
+            "frame": 1536,
+            "seed": 2767695149
+          },
+          {
+            "episode": 8190,
+            "frame": 1626,
+            "seed": 2565312574
+          },
+          {
+            "episode": 8191,
+            "frame": 1332,
+            "seed": 832449358
+          },
+          {
+            "episode": 8191,
+            "frame": 1435,
+            "seed": 3176375440
+          },
+          {
+            "episode": 8191,
+            "frame": 1538,
+            "seed": 165299598
+          },
+          {
+            "episode": 8191,
+            "frame": 1641,
+            "seed": 996182624
+          },
+          {
+            "episode": 8191,
+            "frame": 1745,
+            "seed": 2655823574
+          },
+          {
+            "episode": 8192,
+            "frame": 1207,
+            "seed": 3113143312
+          },
+          {
+            "episode": 8192,
+            "frame": 1280,
+            "seed": 524076439
+          },
+          {
+            "episode": 8192,
+            "frame": 1353,
+            "seed": 1442523145
+          },
+          {
+            "episode": 8192,
+            "frame": 1426,
+            "seed": 1402834558
+          },
+          {
+            "episode": 8192,
+            "frame": 1499,
+            "seed": 4135043544
+          },
+          {
+            "episode": 8193,
+            "frame": 1016,
+            "seed": 3765751139
+          },
+          {
+            "episode": 8193,
+            "frame": 1090,
+            "seed": 2371525749
+          },
+          {
+            "episode": 8193,
+            "frame": 1164,
+            "seed": 1411398278
+          },
+          {
+            "episode": 8193,
+            "frame": 1238,
+            "seed": 2100761422
+          },
+          {
+            "episode": 8193,
+            "frame": 1313,
+            "seed": 1987654007
+          },
+          {
+            "episode": 8195,
+            "frame": 1171,
+            "seed": 42111085
+          },
+          {
+            "episode": 8195,
+            "frame": 1247,
+            "seed": 3377529981
+          },
+          {
+            "episode": 8195,
+            "frame": 1324,
+            "seed": 3605644353
+          },
+          {
+            "episode": 8195,
+            "frame": 1400,
+            "seed": 1522167814
+          },
+          {
+            "episode": 8195,
+            "frame": 1477,
+            "seed": 3016024562
+          },
+          {
+            "episode": 8196,
+            "frame": 1158,
+            "seed": 1894944011
+          },
+          {
+            "episode": 8196,
+            "frame": 1232,
+            "seed": 1791609993
+          },
+          {
+            "episode": 8196,
+            "frame": 1306,
+            "seed": 3755200077
+          },
+          {
+            "episode": 8196,
+            "frame": 1380,
+            "seed": 2405929289
+          },
+          {
+            "episode": 8196,
+            "frame": 1454,
+            "seed": 3431623180
+          },
+          {
+            "episode": 8197,
+            "frame": 1552,
+            "seed": 72046927
+          },
+          {
+            "episode": 8197,
+            "frame": 1568,
+            "seed": 2074738419
+          },
+          {
+            "episode": 8197,
+            "frame": 1584,
+            "seed": 2644279049
+          },
+          {
+            "episode": 8197,
+            "frame": 1600,
+            "seed": 257756945
+          },
+          {
+            "episode": 8197,
+            "frame": 1617,
+            "seed": 82210771
+          },
+          {
+            "episode": 8198,
+            "frame": 1592,
+            "seed": 347996025
+          },
+          {
+            "episode": 8198,
+            "frame": 1712,
+            "seed": 742027020
+          },
+          {
+            "episode": 8198,
+            "frame": 1833,
+            "seed": 946586270
+          },
+          {
+            "episode": 8198,
+            "frame": 1953,
+            "seed": 3963756233
+          },
+          {
+            "episode": 8198,
+            "frame": 2074,
+            "seed": 3611396723
+          },
+          {
+            "episode": 8199,
+            "frame": 1383,
+            "seed": 4224622386
+          },
+          {
+            "episode": 8199,
+            "frame": 1490,
+            "seed": 2752640052
+          },
+          {
+            "episode": 8199,
+            "frame": 1598,
+            "seed": 2844437547
+          },
+          {
+            "episode": 8199,
+            "frame": 1706,
+            "seed": 1779161611
+          },
+          {
+            "episode": 8199,
+            "frame": 1814,
+            "seed": 1745635597
+          }
+        ],
+        "validation_loss": 1.0467935217327058,
+        "flow_loss": {
+          "total": 1.0467935217327058,
+          "base": 1.0425915575864022,
+          "torso": 1.0352239539748744,
+          "left_arm": 1.0075038020772145,
+          "left_gripper": 1.0339472867940602,
+          "right_arm": 0.9736540027130816,
+          "right_gripper": 1.9055289782975848
+        },
+        "normalized_action_error": {
+          "base": {
+            "mae": 0.8333098213615207,
+            "mse": 1.0972909377351934,
+            "count": 4560
+          },
+          "torso": {
+            "mae": 0.8079341339244964,
+            "mse": 1.0287577638627152,
+            "count": 6080
+          },
+          "left_arm": {
+            "mae": 0.7973539173327556,
+            "mse": 0.996405747972009,
+            "count": 10640
+          },
+          "left_gripper": {
+            "mae": 0.815670826314875,
+            "mse": 1.0553565350167495,
+            "count": 1520
+          },
+          "right_arm": {
+            "mae": 0.8036432217528231,
+            "mse": 1.0159044712332148,
+            "count": 10640
+          },
+          "right_gripper": {
+            "mae": 1.1147440277432141,
+            "mse": 1.8772937524169466,
+            "count": 1520
+          },
+          "total": {
+            "mae": 0.8203939490191169,
+            "mse": 1.0619880735011606,
+            "count": 34960
+          }
+        },
+        "physical_action_error": {
+          "base": {
+            "mae": 0.20108875510137617,
+            "mse": 0.05581806349664035,
+            "count": 4560
+          },
+          "torso": {
+            "mae": 0.025069400374081934,
+            "mse": 0.001333832816895791,
+            "count": 6080
+          },
+          "left_arm": {
+            "mae": 0.4375000339065957,
+            "mse": 0.30906929564980945,
+            "count": 10640
+          },
+          "left_gripper": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "count": 1520
+          },
+          "right_arm": {
+            "mae": 0.5747294303745145,
+            "mse": 0.4919144693629982,
+            "count": 10640
+          },
+          "right_gripper": {
+            "mae": 0.9452182792911404,
+            "mse": 1.4115684184488322,
+            "count": 1520
+          }
+        },
+        "action_mae": 0.8203939490191169,
+        "elapsed_seconds": 23.0561361964792,
+        "cuda_peak_bytes": 6427708416,
+        "definition": "Up to five evenly spaced eligible anchors per held-out episode in the frozen selected stages, stride and action window. Missing stages contribute no samples. Five evenly spaced valid anchors per held-out episode. Mask-weighted flow velocity MSE; integrated normalized action MAE/MSE and native inverse prediction versus raw physical ground truth per joint group. Mixed physical units are never averaged across groups.",
+        "stage_binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c",
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "continuous",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        },
+        "selected_episodes": 19,
+        "job_id": "20261206-024522-4abcbc71"
+      }
+    ],
+    "validation_jobs": [
+      {
+        "id": "20261206-024522-4abcbc71",
+        "title": "N1.7 · 固定验证 · step4",
+        "kind": "n17_validation",
+        "config": {
+          "kind": "n17_validation",
+          "benchmark": "b1k2026",
+          "gpu": 0,
+          "notes": "严格配对基线真实2→4恢复后的阶段预留验证，仅作工程验收",
+          "training_run": "b1k2026__v0__v00__train021__preflight001",
+          "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/preflight001/step000004/checkpoint",
+          "checkpoint_sha256": "a7ae57c5d7cbe7953cb1385befb355ed42e4e5dcb2d395561f0ae55d48e2e138",
+          "step": 4,
+          "protocol": "n17-stage-heldout-five-anchors-v1",
+          "seed": 42,
+          "episodes": 20,
+          "anchors_per_episode": 5,
+          "stage_binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c"
+        },
+        "created_at": "2026-12-06 02:45:22",
+        "legacy": false,
+        "status": "complete",
+        "completed": 1,
+        "total": 1,
+        "stage": "全部检查完成",
+        "elapsed_seconds": 74.0770006403327,
+        "step": null,
+        "steps": null,
+        "loss": 1.0467935217327058,
+        "cognitive_q_gradient": null,
+        "progress": {
+          "state": "complete",
+          "completed": 95,
+          "total": 95,
+          "elapsed_seconds": 23.0561361964792
+        }
+      }
+    ]
+  },
+  "formal": {
+    "checked_at": 1796496937.4485142,
+    "run": "b1k2026__v0__v00__train021",
+    "status": {
+      "state": "running",
+      "step": 53,
+      "pid": 2110054
+    },
+    "worker": {
+      "pid": 2109898,
+      "process_start": "1483617843"
+    },
+    "queue_status": {
+      "status": "training",
+      "created_at": "2026-12-06T02:52:19.427318",
+      "previous_state": {},
+      "jobs": [
+        {
+          "run": "b1k2026__v0__v00__train021",
+          "arm": "baseline"
+        }
+      ],
+      "checked_at": 1796496933.3833864
+    },
+    "supervisor": {
+      "pid": 2109095,
+      "process_start": "1483615486",
+      "argv": [
+        "/usr/bin/python3",
+        "-u",
+        "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/22893e222c246b1ed4383dbf5320133f8b0f9ac3d00c38a541e0ed90a23b6341/workbench/jobs/training_queue.py",
+        "--config",
+        "/nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/queues/b1k2026__v0__v00__train021/config.json"
+      ]
+    },
+    "processes": [
+      {
+        "pid": 2109095,
+        "command": "/usr/bin/python3 -u /nvme3/projects/memory_vla/deployments/b1k2026_snapshots/22893e222c246b1ed4383dbf5320133f8b0f9ac3d00c38a541e0ed90a23b6341/workbench/jobs/training_queue.py --config /nvme3/data_wyh/outputs/memory_vla/v1_groot_memoryvla/training/queues/b1k2026__v0__v00__train021/config.json ",
+        "start_token": "1483615486"
+      },
+      {
+        "pid": 2109898,
+        "command": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python -m torch.distributed.run --standalone --nproc_per_node=2 /nvme3/projects/memory_vla/deployments/b1k2026_snapshots/22893e222c246b1ed4383dbf5320133f8b0f9ac3d00c38a541e0ed90a23b6341/benchmarks/b1k2026/training/stage_worker.py --job /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021 ",
+        "start_token": "1483617843"
+      },
+      {
+        "pid": 2110054,
+        "command": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python -u /nvme3/projects/memory_vla/deployments/b1k2026_snapshots/22893e222c246b1ed4383dbf5320133f8b0f9ac3d00c38a541e0ed90a23b6341/benchmarks/b1k2026/training/stage_worker.py --job /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021 ",
+        "start_token": "1483618008"
+      },
+      {
+        "pid": 2110055,
+        "command": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python -u /nvme3/projects/memory_vla/deployments/b1k2026_snapshots/22893e222c246b1ed4383dbf5320133f8b0f9ac3d00c38a541e0ed90a23b6341/benchmarks/b1k2026/training/stage_worker.py --job /nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021 ",
+        "start_token": "1483618008"
+      }
+    ],
+    "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/22893e222c246b1ed4383dbf5320133f8b0f9ac3d00c38a541e0ed90a23b6341",
+    "adapter_source_sha256": {
+      "benchmarks/b1k2026/training/worker.py": "239c66261daaf8752cec965fac454e870be63b90f51cfa405e6527267048bbe2",
+      "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+      "benchmarks/b1k2026/training/sampling.py": "22b2aab27822d353f08602d94d0e4f799f8a02c340ccc8f3ef1e01d9eb4f3837",
+      "benchmarks/b1k2026/training/global_sampling.py": "0a51febd93636f9eaf7319880ada1710f6dca55514a403f5e96c285721439ed1",
+      "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+      "benchmarks/b1k2026/training/continuation.py": "66b5fc232a347460aa477ef4b82bccd9271a091a7cb21e0271f1eb76df7ae40d",
+      "benchmarks/b1k2026/training/resume.py": "a589b884ef33d60f46afdbf56311e060412f418f6c94be5c6f73d7ddbb2d2708",
+      "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+      "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+      "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+      "benchmarks/b1k2026/capabilities.py": "89fbe2836de9d1dc17f1dd991f69e8d3c23f93de74e50ae2ebb1ab63dd7f79a5",
+      "benchmarks/b1k2026/contracts.py": "c872a19f39f527d40ecd057b1be0d57db708b4565f14c80cf9ac84b90e5cdfdc",
+      "benchmarks/b1k2026/training/config.py": "ffef9bb6462e33e8d792b3ad1e6b16f41aa9387ae84668b23c157e3d0d661fc0",
+      "benchmarks/b1k2026/training/workbench.py": "627046dee59b8f29a49a7aa048ea267f93ff8d278a8f90df7030811acaaf2559",
+      "benchmarks/b1k2026/training/remote_workbench.py": "d3431feb735367181c2515bbbfcea83671650bd14d4db967ccf4c152be479fe1",
+      "train/run_identity.py": "e6012501d7dbd3e1a01d4daaa9baa27c20395a536bf958e7a453de1467fa6150",
+      "benchmarks/b1k2026/identity.py": "309dee4c89d75fc14f42bcff8171354fd4ff5718eddc73a38ce3ea7301a911c4",
+      "benchmarks/b1k2026/artifact_paths.py": "46e480183689d29167bf03b039adcb2f6170bcc22f2b02f272d43c2fcf064df0",
+      "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452",
+      "benchmarks/b1k2026/training/acceptance.py": "5cc2aa84acdf96758912114e72819a27b91f0216696f93e545a580079fa148bd",
+      "benchmarks/b1k2026/training/stage_acceptance.py": "79ac8bf57c42e3f3accda6003523cf2bf6d9e6e51b9300cd84a540a8c1053bf2",
+      "benchmarks/b1k2026/training/stage_worker.py": "2b1d92c803aa37b3237f493a50ebf180b2f04d6d625f2d07165b6f128d8c33ff",
+      "benchmarks/b1k2026/training/stage_binding.py": "ca9cdec3d566d33c89b47b789b0f5a5bd8393edc82efc25b994cb67aab7cbc3c",
+      "benchmarks/b1k2026/training/stage_sampling.py": "ad7bec3cc95df04dd582811fed76b70371164cf97f1197969574db1c08832429",
+      "benchmarks/b1k2026/training/stage_resume.py": "78fec38da17cdb3fd8868549d8b2c2467e4e0cd8f30d9d647ac5fa42f41fdd3d",
+      "benchmarks/b1k2026/training/stage_submission.py": "e3e9982a45ff84a00169fe7c7d061231e5371da9a5b7e7f42a85915665a8291b",
+      "benchmarks/b1k2026/training/stage_validation.py": "7ada7063ddac3c9a490848aab9f67d1d50463fdb6d913b6c28f0c0272bccf351",
+      "benchmarks/b1k2026/training/validation.py": "cbafe59712981083ece792ee8563d146ad1a6de5104112f444aec63c3241e71b",
+      "benchmarks/b1k2026/training/validation_workbench.py": "4fcd3935f22c125c80630b5731eb860009aaf2bc7aea6c1742681f16e5983572",
+      "benchmarks/b1k2026/stages/registry.py": "e441810585ebc641bd61b07c7415838161ed1446598c8d1d98fa37e8bd79f898",
+      "benchmarks/b1k2026/stages/request.py": "7056c087a3e13fb1664e3217f90d5d7c173470f23f1fe08eb4fe951ebb456ca4",
+      "benchmarks/b1k2026/stages/planning.py": "a6224a819f8061d826d1fb09871beeacffbf32db95f979c2f325afc9ee2a6eaa",
+      "benchmarks/b1k2026/training/paired_baseline.py": "2e8c91583c17e32acc079a187fee693eaff2baeec9a89a7853fae4e2fe7df15d"
+    },
+    "actual_request": {
+      "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+      "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+      "benchmark": "b1k2026",
+      "checkpoint_steps": [
+        4000,
+        6000,
+        12000,
+        20000
+      ],
+      "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+      "decode_only_used_frames": true,
+      "effective_batch": 64,
+      "engineering_only": false,
+      "enqueue": true,
+      "finetune": {
+        "dataloader_num_workers": 0,
+        "episode_sampling_rate": 0.1,
+        "global_batch_size": 16,
+        "gradient_accumulation_steps": 4,
+        "learning_rate": 1e-05,
+        "max_steps": 20000,
+        "num_shards_per_epoch": 100000,
+        "save_steps": 2000,
+        "shard_size": 1024,
+        "state_dropout_prob": 0.2,
+        "tune_diffusion_model": true,
+        "tune_llm": false,
+        "tune_projector": true,
+        "tune_visual": false,
+        "warmup_ratio": 0,
+        "weight_decay": 1e-05
+      },
+      "formal_training_number": 21,
+      "gpus": [
+        0,
+        1
+      ],
+      "gradient_checkpointing": true,
+      "initiator": "agent",
+      "microbatch": 8,
+      "minimum_free_mib": 44000,
+      "notes": "V0.0 / 原通用N1.7：严格匹配V0.1抓袋20k，仅去除几何残差",
+      "observation_stride": 1,
+      "paired_baseline": "v01-train001-20k-v096",
+      "preflight_only": false,
+      "run_id": "b1k2026__v0__v00__train021",
+      "sampling_phase": 0,
+      "seed": 42,
+      "stage_selection": {
+        "execution": "continuous",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+        "stage_ids": [
+          "task040_1967bff4ce71"
+        ]
+      },
+      "training": {
+        "bf16": true,
+        "eval_strategy": "no",
+        "fp16": false,
+        "logging_steps": 10,
+        "lr_scheduler_type": "constant",
+        "max_grad_norm": 1,
+        "optim": "adamw_torch_fused",
+        "save_only_model": false,
+        "save_total_limit": 0,
+        "tf32": true,
+        "use_ddp": true
+      },
+      "version": "V_0_0",
+      "video_backend": "torchcodec",
+      "accept_preflight": "b1k2026__v0__v00__train021__preflight001",
+      "depends_on": [
+        "b1k2026__v0__v00__train002"
+      ],
+      "cleanup_preflight": false
+    },
+    "job_sha256": "6272842573fd973d5627adaf2187ac6080ac0bf0d1b8d509757ef24085f8a238",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "stage_binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c",
+    "free_bytes": 138536693760,
+    "first_metric": {
+      "step": 1,
+      "rank": 0,
+      "elapsed_seconds": 78.38436388969421,
+      "lr_used": 1e-05,
+      "lr": 1e-05,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009933177381753922,
+        "action_head.state_encoder.layer1.W": 0.0002892558404710144,
+        "action_head.action_encoder.W1.W": 0.002020773710682988,
+        "action_head.action_decoder.layer1.W": 0.20871159434318542,
+        "action_head.vlln.weight": 0.00037048038211651146,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00021335274504963309,
+        "action_head.position_embedding.weight": 0.0007179203093983233
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 9.998679161071777e-06,
+        "action_head.state_encoder.layer1.W": 9.993091225624084e-06,
+        "action_head.action_encoder.W1.W": 9.996816515922546e-06,
+        "action_head.action_decoder.layer1.W": 9.998679161071777e-06,
+        "action_head.vlln.weight": 1.0013580322265625e-05,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 1.0013580322265625e-05,
+        "action_head.position_embedding.weight": 9.998679161071777e-06
+      },
+      "samples": 64,
+      "step_seconds": 78.38436388969421,
+      "data_wait_seconds": 62.90852687321603,
+      "batches": 8,
+      "samples_per_second": 0.816465547497601,
+      "cuda_peak_bytes": 38527934976,
+      "cuda_allocated_bytes": 32043839488,
+      "cuda_reserved_bytes": 39449526272,
+      "cuda_peak_reserved_bytes": 39449526272,
+      "observation_stride": 1,
+      "effective_anchors": 68665,
+      "flow_statistics": [
+        [
+          12703.4482421875,
+          11776.0
+        ],
+        [
+          1540.361572265625,
+          1536.0
+        ],
+        [
+          2205.1103515625,
+          2048.0
+        ],
+        [
+          3564.50341796875,
+          3584.0
+        ],
+        [
+          485.6633605957031,
+          512.0
+        ],
+        [
+          3812.61474609375,
+          3584.0
+        ],
+        [
+          1095.194091796875,
+          512.0
+        ]
+      ],
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.009933177381753922,
+          "scalar_abs_delta": 9.998679161071777e-06
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.0002892558404710144,
+          "scalar_abs_delta": 9.993091225624084e-06
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.002020773710682988,
+          "scalar_abs_delta": 9.996816515922546e-06
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.20871159434318542,
+          "scalar_abs_delta": 9.998679161071777e-06
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.00037048038211651146,
+          "scalar_abs_delta": 1.0013580322265625e-05
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.00021335274504963309,
+          "scalar_abs_delta": 1.0013580322265625e-05
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0007179203093983233,
+          "scalar_abs_delta": 9.998679161071777e-06
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 0,
+        "offset": 32,
+        "samples": 32
+      },
+      "global_gradient_norm": 0.3546532392501831,
+      "compute_seconds": 17.985629476606846,
+      "rank_metrics": [
+        {
+          "step": 1,
+          "rank": 0,
+          "elapsed_seconds": 78.38436388969421,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009933177381753922,
+            "action_head.state_encoder.layer1.W": 0.0002892558404710144,
+            "action_head.action_encoder.W1.W": 0.002020773710682988,
+            "action_head.action_decoder.layer1.W": 0.20871159434318542,
+            "action_head.vlln.weight": 0.00037048038211651146,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00021335274504963309,
+            "action_head.position_embedding.weight": 0.0007179203093983233
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 9.998679161071777e-06,
+            "action_head.state_encoder.layer1.W": 9.993091225624084e-06,
+            "action_head.action_encoder.W1.W": 9.996816515922546e-06,
+            "action_head.action_decoder.layer1.W": 9.998679161071777e-06,
+            "action_head.vlln.weight": 1.0013580322265625e-05,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 1.0013580322265625e-05,
+            "action_head.position_embedding.weight": 9.998679161071777e-06
+          },
+          "samples": 32,
+          "step_seconds": 78.38436388969421,
+          "data_wait_seconds": 60.39873441308737,
+          "batches": 4,
+          "samples_per_second": 0.40824468570073175,
+          "cuda_peak_bytes": 38527934976,
+          "cuda_allocated_bytes": 32043839488,
+          "cuda_reserved_bytes": 39449526272,
+          "cuda_peak_reserved_bytes": 39449526272,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12703.4482421875,
+              11776.0
+            ],
+            [
+              1540.361572265625,
+              1536.0
+            ],
+            [
+              2205.1103515625,
+              2048.0
+            ],
+            [
+              3564.50341796875,
+              3584.0
+            ],
+            [
+              485.6633605957031,
+              512.0
+            ],
+            [
+              3812.61474609375,
+              3584.0
+            ],
+            [
+              1095.194091796875,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.009933177381753922,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.0002892558404710144,
+              "scalar_abs_delta": 9.993091225624084e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.002020773710682988,
+              "scalar_abs_delta": 9.996816515922546e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.20871159434318542,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.00037048038211651146,
+              "scalar_abs_delta": 1.0013580322265625e-05
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.00021335274504963309,
+              "scalar_abs_delta": 1.0013580322265625e-05
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0007179203093983233,
+              "scalar_abs_delta": 9.998679161071777e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 32,
+            "samples": 32
+          },
+          "global_gradient_norm": 0.3546532392501831,
+          "compute_seconds": 17.985629476606846
+        },
+        {
+          "step": 1,
+          "rank": 1,
+          "elapsed_seconds": 78.38893842697144,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.009933177381753922,
+            "action_head.state_encoder.layer1.W": 0.0002892558404710144,
+            "action_head.action_encoder.W1.W": 0.002020773710682988,
+            "action_head.action_decoder.layer1.W": 0.20871159434318542,
+            "action_head.vlln.weight": 0.00037048038211651146,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.00021335274504963309,
+            "action_head.position_embedding.weight": 0.0007179203093983233
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 9.998679161071777e-06,
+            "action_head.state_encoder.layer1.W": 9.993091225624084e-06,
+            "action_head.action_encoder.W1.W": 9.996816515922546e-06,
+            "action_head.action_decoder.layer1.W": 9.998679161071777e-06,
+            "action_head.vlln.weight": 1.0013580322265625e-05,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 1.0013580322265625e-05,
+            "action_head.position_embedding.weight": 9.998679161071777e-06
+          },
+          "samples": 32,
+          "step_seconds": 78.38893842697144,
+          "data_wait_seconds": 62.90852687321603,
+          "batches": 4,
+          "samples_per_second": 0.4082208617968692,
+          "cuda_peak_bytes": 38527934976,
+          "cuda_allocated_bytes": 32043839488,
+          "cuda_reserved_bytes": 39449526272,
+          "cuda_peak_reserved_bytes": 39449526272,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12746.5537109375,
+              11776.0
+            ],
+            [
+              1571.1248779296875,
+              1536.0
+            ],
+            [
+              2175.205810546875,
+              2048.0
+            ],
+            [
+              3562.85009765625,
+              3584.0
+            ],
+            [
+              485.81842041015625,
+              512.0
+            ],
+            [
+              3866.86328125,
+              3584.0
+            ],
+            [
+              1084.6915283203125,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.009933177381753922,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.0002892558404710144,
+              "scalar_abs_delta": 9.993091225624084e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.002020773710682988,
+              "scalar_abs_delta": 9.996816515922546e-06
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.20871159434318542,
+              "scalar_abs_delta": 9.998679161071777e-06
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.00037048038211651146,
+              "scalar_abs_delta": 1.0013580322265625e-05
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.00021335274504963309,
+              "scalar_abs_delta": 1.0013580322265625e-05
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0007179203093983233,
+              "scalar_abs_delta": 9.998679161071777e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 0,
+            "offset": 32,
+            "samples": 32
+          },
+          "global_gradient_norm": 0.3546532392501831,
+          "compute_seconds": 15.480411553755403
+        }
+      ],
+      "sampling_equivalent_epoch": 0.0009320614578023739,
+      "gradient_clipped": false,
+      "gradient_clipping_ratio": 0.0,
+      "flow_loss": {
+        "total": 1.0805877187977666,
+        "base": 1.0128536621729534,
+        "torso": 1.0694131255149841,
+        "left_arm": 0.9943294525146484,
+        "left_gripper": 0.9487126767635345,
+        "right_arm": 1.0713557515825545,
+        "right_gripper": 2.128794550895691
+      }
+    },
+    "latest_metric": {
+      "step": 53,
+      "rank": 0,
+      "elapsed_seconds": 159.80111527442932,
+      "lr_used": 1e-05,
+      "lr": 1e-05,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.006588896736502647,
+        "action_head.state_encoder.layer1.W": 0.00048659744788892567,
+        "action_head.action_encoder.W1.W": 0.0040569547563791275,
+        "action_head.action_decoder.layer1.W": 0.09737078100442886,
+        "action_head.vlln.weight": 0.001810160232707858,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0008508041501045227,
+        "action_head.position_embedding.weight": 0.0012478458229452372
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 7.7858567237854e-07,
+        "action_head.state_encoder.layer1.W": 1.0505318641662598e-06,
+        "action_head.action_encoder.W1.W": 1.4703255146741867e-05,
+        "action_head.action_decoder.layer1.W": 7.906928658485413e-07,
+        "action_head.vlln.weight": 4.6193599700927734e-06,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 3.5762786865234375e-06,
+        "action_head.position_embedding.weight": 5.11854887008667e-06
+      },
+      "samples": 3392,
+      "step_seconds": 1.3589575290679932,
+      "data_wait_seconds": 0.13756511360406876,
+      "batches": 8,
+      "samples_per_second": 46.97438675665846,
+      "cuda_peak_bytes": 43413430272,
+      "cuda_allocated_bytes": 32043606528,
+      "cuda_reserved_bytes": 44254101504,
+      "cuda_peak_reserved_bytes": 44254101504,
+      "observation_stride": 1,
+      "effective_anchors": 68665,
+      "flow_statistics": [
+        [
+          12175.59765625,
+          11776.0
+        ],
+        [
+          1594.4693603515625,
+          1536.0
+        ],
+        [
+          2165.99560546875,
+          2048.0
+        ],
+        [
+          3565.83837890625,
+          3584.0
+        ],
+        [
+          492.1587829589844,
+          512.0
+        ],
+        [
+          3758.9697265625,
+          3584.0
+        ],
+        [
+          598.165283203125,
+          512.0
+        ]
+      ],
+      "module_update_samples": {
+        "action_head.model": {
+          "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+          "gradient_norm": 0.006588896736502647,
+          "scalar_abs_delta": 7.7858567237854e-07
+        },
+        "action_head.state_encoder": {
+          "parameter": "action_head.state_encoder.layer1.W",
+          "gradient_norm": 0.00048659744788892567,
+          "scalar_abs_delta": 1.0505318641662598e-06
+        },
+        "action_head.action_encoder": {
+          "parameter": "action_head.action_encoder.W1.W",
+          "gradient_norm": 0.0040569547563791275,
+          "scalar_abs_delta": 1.4703255146741867e-05
+        },
+        "action_head.action_decoder": {
+          "parameter": "action_head.action_decoder.layer1.W",
+          "gradient_norm": 0.09737078100442886,
+          "scalar_abs_delta": 7.906928658485413e-07
+        },
+        "action_head.vlln": {
+          "parameter": "action_head.vlln.weight",
+          "gradient_norm": 0.001810160232707858,
+          "scalar_abs_delta": 4.6193599700927734e-06
+        },
+        "action_head.vl_self_attention": {
+          "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+          "gradient_norm": 0.0008508041501045227,
+          "scalar_abs_delta": 3.5762786865234375e-06
+        },
+        "action_head.position_embedding": {
+          "parameter": "action_head.position_embedding.weight",
+          "gradient_norm": 0.0012478458229452372,
+          "scalar_abs_delta": 5.11854887008667e-06
+        }
+      },
+      "dataset_cursor": {
+        "epoch": 0,
+        "shard": 1,
+        "offset": 693,
+        "samples": 1696
+      },
+      "global_gradient_norm": 0.1986660659313202,
+      "compute_seconds": 1.2547736633569002,
+      "rank_metrics": [
+        {
+          "step": 53,
+          "rank": 0,
+          "elapsed_seconds": 159.80111527442932,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.006588896736502647,
+            "action_head.state_encoder.layer1.W": 0.00048659744788892567,
+            "action_head.action_encoder.W1.W": 0.0040569547563791275,
+            "action_head.action_decoder.layer1.W": 0.09737078100442886,
+            "action_head.vlln.weight": 0.001810160232707858,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0008508041501045227,
+            "action_head.position_embedding.weight": 0.0012478458229452372
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 7.7858567237854e-07,
+            "action_head.state_encoder.layer1.W": 1.0505318641662598e-06,
+            "action_head.action_encoder.W1.W": 1.4703255146741867e-05,
+            "action_head.action_decoder.layer1.W": 7.906928658485413e-07,
+            "action_head.vlln.weight": 4.6193599700927734e-06,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 3.5762786865234375e-06,
+            "action_head.position_embedding.weight": 5.11854887008667e-06
+          },
+          "samples": 1696,
+          "step_seconds": 1.3589575290679932,
+          "data_wait_seconds": 0.10418386571109295,
+          "batches": 4,
+          "samples_per_second": 23.547461429457915,
+          "cuda_peak_bytes": 43413430272,
+          "cuda_allocated_bytes": 32043606528,
+          "cuda_reserved_bytes": 44254101504,
+          "cuda_peak_reserved_bytes": 44254101504,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              12175.59765625,
+              11776.0
+            ],
+            [
+              1594.4693603515625,
+              1536.0
+            ],
+            [
+              2165.99560546875,
+              2048.0
+            ],
+            [
+              3565.83837890625,
+              3584.0
+            ],
+            [
+              492.1587829589844,
+              512.0
+            ],
+            [
+              3758.9697265625,
+              3584.0
+            ],
+            [
+              598.165283203125,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.006588896736502647,
+              "scalar_abs_delta": 7.7858567237854e-07
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.00048659744788892567,
+              "scalar_abs_delta": 1.0505318641662598e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0040569547563791275,
+              "scalar_abs_delta": 1.4703255146741867e-05
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.09737078100442886,
+              "scalar_abs_delta": 7.906928658485413e-07
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.001810160232707858,
+              "scalar_abs_delta": 4.6193599700927734e-06
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.0008508041501045227,
+              "scalar_abs_delta": 3.5762786865234375e-06
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0012478458229452372,
+              "scalar_abs_delta": 5.11854887008667e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 1,
+            "offset": 693,
+            "samples": 1696
+          },
+          "global_gradient_norm": 0.1986660659313202,
+          "compute_seconds": 1.2547736633569002
+        },
+        {
+          "step": 53,
+          "rank": 1,
+          "elapsed_seconds": 159.82189679145813,
+          "lr_used": 1e-05,
+          "lr": 1e-05,
+          "gradient_norms": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.006588896736502647,
+            "action_head.state_encoder.layer1.W": 0.00048659744788892567,
+            "action_head.action_encoder.W1.W": 0.0040569547563791275,
+            "action_head.action_decoder.layer1.W": 0.09737078100442886,
+            "action_head.vlln.weight": 0.001810160232707858,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0008508041501045227,
+            "action_head.position_embedding.weight": 0.0012478458229452372
+          },
+          "parameter_delta": {
+            "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 7.7858567237854e-07,
+            "action_head.state_encoder.layer1.W": 1.0505318641662598e-06,
+            "action_head.action_encoder.W1.W": 1.4703255146741867e-05,
+            "action_head.action_decoder.layer1.W": 7.906928658485413e-07,
+            "action_head.vlln.weight": 4.6193599700927734e-06,
+            "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 3.5762786865234375e-06,
+            "action_head.position_embedding.weight": 5.11854887008667e-06
+          },
+          "samples": 1696,
+          "step_seconds": 1.3659496307373047,
+          "data_wait_seconds": 0.13756511360406876,
+          "batches": 4,
+          "samples_per_second": 23.42692532720055,
+          "cuda_peak_bytes": 43413430272,
+          "cuda_allocated_bytes": 32043606528,
+          "cuda_reserved_bytes": 44256198656,
+          "cuda_peak_reserved_bytes": 44256198656,
+          "observation_stride": 1,
+          "effective_anchors": 68665,
+          "flow_statistics": [
+            [
+              11986.6328125,
+              11776.0
+            ],
+            [
+              1555.1468505859375,
+              1536.0
+            ],
+            [
+              2083.56103515625,
+              2048.0
+            ],
+            [
+              3565.27685546875,
+              3584.0
+            ],
+            [
+              491.048583984375,
+              512.0
+            ],
+            [
+              3727.80615234375,
+              3584.0
+            ],
+            [
+              563.7925415039062,
+              512.0
+            ]
+          ],
+          "module_update_samples": {
+            "action_head.model": {
+              "parameter": "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight",
+              "gradient_norm": 0.006588896736502647,
+              "scalar_abs_delta": 7.7858567237854e-07
+            },
+            "action_head.state_encoder": {
+              "parameter": "action_head.state_encoder.layer1.W",
+              "gradient_norm": 0.00048659744788892567,
+              "scalar_abs_delta": 1.0505318641662598e-06
+            },
+            "action_head.action_encoder": {
+              "parameter": "action_head.action_encoder.W1.W",
+              "gradient_norm": 0.0040569547563791275,
+              "scalar_abs_delta": 1.4703255146741867e-05
+            },
+            "action_head.action_decoder": {
+              "parameter": "action_head.action_decoder.layer1.W",
+              "gradient_norm": 0.09737078100442886,
+              "scalar_abs_delta": 7.906928658485413e-07
+            },
+            "action_head.vlln": {
+              "parameter": "action_head.vlln.weight",
+              "gradient_norm": 0.001810160232707858,
+              "scalar_abs_delta": 4.6193599700927734e-06
+            },
+            "action_head.vl_self_attention": {
+              "parameter": "action_head.vl_self_attention.transformer_blocks.0.norm1.weight",
+              "gradient_norm": 0.0008508041501045227,
+              "scalar_abs_delta": 3.5762786865234375e-06
+            },
+            "action_head.position_embedding": {
+              "parameter": "action_head.position_embedding.weight",
+              "gradient_norm": 0.0012478458229452372,
+              "scalar_abs_delta": 5.11854887008667e-06
+            }
+          },
+          "dataset_cursor": {
+            "epoch": 0,
+            "shard": 1,
+            "offset": 670,
+            "samples": 1696
+          },
+          "global_gradient_norm": 0.1986660659313202,
+          "compute_seconds": 1.228384517133236
+        }
+      ],
+      "sampling_equivalent_epoch": 0.049399257263525814,
+      "gradient_clipped": false,
+      "gradient_clipping_ratio": 0.0,
+      "flow_loss": {
+        "total": 1.0259099213973335,
+        "base": 1.0252656936645508,
+        "torso": 1.037489414215088,
+        "left_arm": 0.994854245867048,
+        "left_gripper": 0.9601634442806244,
+        "right_arm": 1.0444720813206263,
+        "right_gripper": 1.1347244381904602
+      }
+    },
+    "interval": {
+      "from_step": 4,
+      "to_step": 53,
+      "seconds": 77.47425174713135,
+      "seconds_per_update": 1.5811071785128847,
+      "samples_per_second": 40.47796434660135,
+      "remaining_hours": 8.760651358276808,
+      "basis": "actual rank0 elapsed interval; excludes first decode and future saves, provisional"
+    },
+    "gpu_processes": "gpu_uuid, pid, process_name, used_gpu_memory [MiB]\nGPU-182f3808-2eaa-8d68-36cf-47cc6a008d70, 2110054, /nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python, 43332 MiB\nGPU-a9b38e95-c9d0-2d81-d4cc-793682058936, 2110055, /nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python, 43334 MiB\n"
+  },
+  "existing_supervision": "Workbench training_queue.py persistent detached supervisor; lifecycle checks every5s, no private scheduler; failures retained for diagnosis, no promise of automatic recovery for arbitrary failures",
+  "v095_readonly": {
+    "source": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/workflow/train001-20k-tenstate-v095.json",
+    "state": "complete",
+    "planned_valid": 10,
+    "recorded_valid": 10,
+    "recorded_success": 0,
+    "recorded_invalid": 0,
+    "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da"
+  },
+  "validation": {
+    "targeted_cpu": "8 passed",
+    "existing_cpu": "12 passed, 1 skipped",
+    "archive_after_inventory_extension": "5 passed",
+    "actual_gpu": "two ranks pause2/resume4, full optimizer/scheduler/RNG/cursor, followed by real95-anchor heldout passed"
+  },
+  "sources": {
+    "benchmarks/b1k2026/training/config.py": "ffef9bb6462e33e8d792b3ad1e6b16f41aa9387ae84668b23c157e3d0d661fc0",
+    "benchmarks/b1k2026/training/workbench.py": "627046dee59b8f29a49a7aa048ea267f93ff8d278a8f90df7030811acaaf2559",
+    "benchmarks/b1k2026/training/worker.py": "239c66261daaf8752cec965fac454e870be63b90f51cfa405e6527267048bbe2",
+    "benchmarks/b1k2026/training/validation_workbench.py": "4fcd3935f22c125c80630b5731eb860009aaf2bc7aea6c1742681f16e5983572",
+    "benchmarks/b1k2026/training/paired_baseline.py": "2e8c91583c17e32acc079a187fee693eaff2baeec9a89a7853fae4e2fe7df15d",
+    "workbench/resources/checkpoint_archive.py": "3384f5ddd28e62ba700f1ac63109db50dab46c321554884c9594a24145aa1fca",
+    "tests/test_b1k2026_paired_baseline.py": "d29870103e428c5b92574934d1c2a0550f1a0c4f0fccbb09b7f69a33c0fdd321",
+    "tests/test_checkpoint_cold_archive.py": "8de6cee2c59324a4f4f62bbc35b7b485e9618bb982710a11936165b2171ca670"
+  },
+  "diff": {
+    "path": "/nvme3/projects/memory_vla/outputs/storage-baseline-v096/review.diff",
+    "scope": "Current workspace diff includes inherited v090/v092/v094 changes; do not attribute all diff hunks to v096. v096 adds explicit paired marker/validator/reference verification/save dispatch and bounded reversible archive."
+  },
+  "limitations": [
+    "Formal20k training still running; throughput/ETA provisional and future checkpoint-save overhead excluded",
+    "v095 ten-state videos await human review",
+    "shared .git read-only; no commit, branch, worktree or permission change"
+  ],
+  "next_check": {
+    "mechanism": "existing Workbench supervisor",
+    "interval_seconds": 5,
+    "manual_review": "Check real progress/checkpoint publication at4k; supervisor records any terminal failure."
+  }
+}

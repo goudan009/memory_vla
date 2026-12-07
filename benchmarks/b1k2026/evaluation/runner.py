@@ -59,13 +59,31 @@ def policy_command(serve):
     argv = list(serve['argv'])
     language = serve.get('language', {})
     isolated = serve.get('session_isolation') == 'connection-v1'
+    runtime = serve.get('kinematic_runtime')
+    behavior = []
+    if 'behavior_seed' in serve:
+        from benchmarks.b1k2026.inference.server import validate_behavior_seed_spec
+        validate_behavior_seed_spec(serve)
+        behavior = ['--behavior-seed', str(serve['behavior_seed']), '--behavior-seed-output',
+                    serve['behavior_seed_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
+    if (serve.get('version') == 'V_0_1') != bool(runtime):
+        raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')
+    if runtime and not isolated:
+        raise ValueError('geometry requires connection-local temporal state')
     if isolated or language.get('mode') in ('task_description', 'native_tasks'):
         script = str(Path(serve['cwd']) / 'scripts/b1k/serve_b1k.py')
         if argv[1:3] != ['-u', script]:
             raise ValueError('unexpected native policy server script')
         entry = (Path(__file__).parents[1] / 'inference/server.py') if isolated else Path(__file__).with_name('server.py')
         prompt = ['--text-prompt', language['text_prompt']] if language.get('mode') in ('task_description', 'native_tasks') else []
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *argv[3:]]
+        geometry = ['--kinematic-runtime', json.dumps(runtime, sort_keys=True)] if runtime else []
+        diagnostic = ['--spatial-diagnostics', serve['spatial_diagnostics'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']] if serve.get('spatial_diagnostics') else []
+        if serve.get('residual_diagnostic'):
+            if not runtime or diagnostic:
+                raise ValueError('isolated residual diagnosis requires only the trained V0.1 geometry runtime')
+            diagnostic = ['--residual-diagnostic', serve['residual_diagnostic'], '--residual-diagnostic-output',
+                          serve['residual_diagnostic_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *argv[3:]]
     return argv
 
 

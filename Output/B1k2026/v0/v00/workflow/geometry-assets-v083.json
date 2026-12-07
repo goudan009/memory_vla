@@ -1,0 +1,262 @@
+{
+  "mode": "assets",
+  "identity": {
+    "reference": {
+      "path": "/tmp/memory-vla-v083-34a48873-mpRPcD/geometry-manifest.json",
+      "sha256": "dc21007ec67a3905d284aa46cbccd92a46139da0072baf70138416b3a92b0507"
+    },
+    "train_job_sha256": null,
+    "observation_sha256": null
+  },
+  "passed": true,
+  "usd_mounts": {
+    "head": {
+      "usd_link_prim": "/World/scene_0/controllable__r1pro__robot_r1/zed_link",
+      "usd_camera_prim": "/World/scene_0/controllable__r1pro__robot_r1/zed_link/Camera",
+      "stage_meters_per_unit": 1.0,
+      "link_from_optical": [
+        [
+          0.9999999999999994,
+          -2.2592732727297488e-08,
+          1.4493974467931558e-08,
+          0.05999999865889549
+        ],
+        [
+          2.2592733296706728e-08,
+          0.999999999999999,
+          -3.942717102643905e-08,
+          1.1920928955078125e-07
+        ],
+        [
+          -1.4493973625815502e-08,
+          3.9427171267869734e-08,
+          0.9999999999999994,
+          0.0100000500679025
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "focal_length": 17.0,
+      "horizontal_aperture": 20.9950008392334,
+      "vertical_aperture": 15.290800094604492,
+      "horizontal_aperture_offset": 0.0,
+      "vertical_aperture_offset": 0.0,
+      "translation_error_m": 0.0,
+      "rotation_error_deg": 0.0
+    },
+    "left_wrist": {
+      "usd_link_prim": "/World/scene_0/controllable__r1pro__robot_r1/left_realsense_link",
+      "usd_camera_prim": "/World/scene_0/controllable__r1pro__robot_r1/left_realsense_link/Camera",
+      "stage_meters_per_unit": 1.0,
+      "link_from_optical": [
+        [
+          1.6858739685343364e-07,
+          0.9999999999999859,
+          1.3599110726783624e-08,
+          2.980232371996294e-08
+        ],
+        [
+          -0.999999999999985,
+          1.6858739670036028e-07,
+          4.380452726202406e-08,
+          8.881784197001252e-16
+        ],
+        [
+          4.3804524939365145e-08,
+          -1.3599118083569524e-08,
+          0.9999999999999996,
+          -4.440892098500626e-16
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "focal_length": 17.0,
+      "horizontal_aperture": 20.9950008392334,
+      "vertical_aperture": 15.290800094604492,
+      "horizontal_aperture_offset": 0.0,
+      "vertical_aperture_offset": 0.0,
+      "translation_error_m": 0.0,
+      "rotation_error_deg": 0.0
+    },
+    "right_wrist": {
+      "usd_link_prim": "/World/scene_0/controllable__r1pro__robot_r1/right_realsense_link",
+      "usd_camera_prim": "/World/scene_0/controllable__r1pro__robot_r1/right_realsense_link/Camera",
+      "stage_meters_per_unit": 1.0,
+      "link_from_optical": [
+        [
+          1.6858739685343364e-07,
+          0.9999999999999859,
+          1.3599110726783624e-08,
+          -4.440892098500626e-16
+        ],
+        [
+          -0.999999999999985,
+          1.6858739670036028e-07,
+          4.380452726202406e-08,
+          -2.9802321499516893e-08
+        ],
+        [
+          4.3804524939365145e-08,
+          -1.3599118083569524e-08,
+          0.9999999999999996,
+          -8.881784197001252e-16
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "focal_length": 17.0,
+      "horizontal_aperture": 20.9950008392334,
+      "vertical_aperture": 15.290800094604492,
+      "horizontal_aperture_offset": 0.0,
+      "vertical_aperture_offset": 0.0,
+      "translation_error_m": 0.0,
+      "rotation_error_deg": 0.0
+    }
+  },
+  "intrinsics": {
+    "head": {
+      "224x224": {
+        "intrinsic": [
+          [
+            181.37650781710803,
+            0.0,
+            112.0
+          ],
+          [
+            0.0,
+            181.37650781710803,
+            112.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "source": "VisionSensor.intrinsic_matrix and actual camera_parameters",
+        "resolution_evidence": "runtime renderProductResolution=224x224"
+      },
+      "720x720": {
+        "intrinsic": [
+          [
+            306.0000085830689,
+            0.0,
+            360.0
+          ],
+          [
+            0.0,
+            306.0000085830689,
+            360.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "source": "VisionSensor.intrinsic_matrix and actual camera_parameters",
+        "resolution_evidence": "runtime renderProductResolution=720x720"
+      }
+    },
+    "left_wrist": {
+      "224x224": {
+        "intrinsic": [
+          [
+            181.37650781710803,
+            0.0,
+            112.0
+          ],
+          [
+            0.0,
+            181.37650781710803,
+            112.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "source": "VisionSensor.intrinsic_matrix and actual camera_parameters",
+        "resolution_evidence": "runtime renderProductResolution=224x224"
+      },
+      "480x480": {
+        "intrinsic": [
+          [
+            388.6639453223744,
+            0.0,
+            240.0
+          ],
+          [
+            0.0,
+            388.6639453223744,
+            240.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "source": "VisionSensor.intrinsic_matrix and actual camera_parameters",
+        "resolution_evidence": "runtime renderProductResolution=480x480"
+      }
+    },
+    "right_wrist": {
+      "224x224": {
+        "intrinsic": [
+          [
+            181.37650781710803,
+            0.0,
+            112.0
+          ],
+          [
+            0.0,
+            181.37650781710803,
+            112.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "source": "VisionSensor.intrinsic_matrix and actual camera_parameters",
+        "resolution_evidence": "runtime renderProductResolution=224x224"
+      },
+      "480x480": {
+        "intrinsic": [
+          [
+            388.6639453223744,
+            0.0,
+            240.0
+          ],
+          [
+            0.0,
+            388.6639453223744,
+            240.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "source": "VisionSensor.intrinsic_matrix and actual camera_parameters",
+        "resolution_evidence": "runtime renderProductResolution=480x480"
+      }
+    }
+  }
+}

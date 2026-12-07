@@ -217,8 +217,10 @@ def restore_evaluation_jobs(manager, records):
                     for p in (manager.evaluation / 'V_1_2' / group).glob('*/job.json')]
     native_paths.extend(p for group in ('official','self_trained')
                         for p in (manager.evaluation / 'b1k2026' / v12_contracts.B1K2026_VERSION / group).glob('*/job.json'))
-    artifact_root = manager.root / 'Output/B1k2026/v0/v00'
-    if artifact_root.is_dir():
+    artifact_roots = [manager.root / 'Output/B1k2026/v0' / version for version in ('v00', 'v01')]
+    for artifact_root in artifact_roots:
+        if not artifact_root.is_dir():
+            continue
         native_paths.extend(artifact_root.glob('train*/step*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('train*/step*/eval/task*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('train*/preflight*/step*/eval*/job.json'))
@@ -238,8 +240,9 @@ def restore_evaluation_jobs(manager, records):
         plan = _normalize_migrated_evaluation(json.loads(path.read_text()))
         runner = json.loads(runner_path.read_text())
         state = runner.get('state')
-        terminal = ('complete', 'paused', 'failed') if path.is_relative_to(artifact_root) else ('complete',)
-        live = live_native.get(str(path.parent)) if path.is_relative_to(artifact_root) else None
+        canonical = any(path.is_relative_to(root) for root in artifact_roots)
+        terminal = ('complete', 'paused', 'failed') if canonical else ('complete',)
+        live = live_native.get(str(path.parent)) if canonical else None
         if (state not in terminal and not live) or plan.get('job_id') in known:
             continue
         job_id = plan['job_id']
@@ -696,11 +699,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Agent 训练必须填写简短版本与目的备注')
         run = request.get('run_id', '')
         match = re.fullmatch(r'v[0-9_]+__test(\d{2})__exp(\d{2})__run\d+(?:__preflight\d+)?', run) if isinstance(run,str) else None
-        b1k2026_match = re.fullmatch(r'b1k2026__v0__v00__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
+        b1k2026_match = re.fullmatch(r'b1k2026__v0__v(?:00|01)__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
         if not (match or b1k2026_match) or not isinstance(binding, dict) or set(binding) != {'version','node'}:
             raise ValueError('Agent 新训练必须绑定规范 run_id 和 agent_plan（version、node）')
         if request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
-            directory = self.agent_experiment_root / 'B1k2026/v0/v00'
+            directory = self.agent_experiment_root / 'B1k2026/v0' / ('v01' if '__v01__' in run else 'v00')
         else:
             directory = (self.agent_experiment_root / 'B1k2026/v0/v00' if b1k2026_match else
                          self.agent_experiment_root / ('test_'+match[1]) / ('experiment_'+match[2]))
@@ -1085,7 +1088,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
-        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel'):
+        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover'):
             try:
                 if self.auto_evaluation is None:
                     raise ValueError('自动评估未初始化')
@@ -1099,6 +1102,8 @@ class Handler(BaseHTTPRequestHandler):
                 with RESOURCE_START_LOCK:
                     if route.endswith('/cancel'):
                         result=self.auto_evaluation.cancel(request['plan_id'],request['step'])
+                    elif route.endswith('/recover'):
+                        result=self.auto_evaluation.recover(request)
                     else:
                         result=self.auto_evaluation.register(request['run'], request['config'])
                     self._json(result, 202)
@@ -1396,6 +1401,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path).path
+        if route in ('/api/episode-diagnostics', '/api/episode-diagnostics/image'):
+            try:
+                from workbench.artifacts import episode_diagnostics
+                query = {k:v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
+                scope=query.get('run','')
+                key=query.get('episode_key','')
+                if not scope.startswith('b1k2026/') or not key.startswith('native:'):
+                    raise ValueError('诊断读取需要真实 B1K2026 回合身份')
+                directory,rows=episode_artifacts.resolve(scope,self.launch_manager.root,
+                    self.launch_manager,self.benchmark_manager)
+                matches=[row for row in rows if row.get('key')==key]
+                if len(matches)!=1:
+                    raise ValueError('找不到唯一的已结束回合')
+                row=matches[0]
+                if route.endswith('/image'):
+                    body=episode_diagnostics.image(directory,row,query.get('frame',''))
+                    self.send_response(200)
+                    self.send_header('Content-Type','image/png')
+                    self.send_header('X-Content-Type-Options','nosniff')
+                    self.send_header('Cache-Control','private, no-cache')
+                    self.send_header('Content-Length',str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self._json(episode_diagnostics.read(directory,row))
+            except (ValueError,OSError,TypeError,KeyError,AttributeError) as error:
+                self._json({'error':str(error)},400)
+            return
         if route == '/api/training/auto-evaluation':
             self._json(self.auto_evaluation.snapshot() if self.auto_evaluation else {'available': False, 'plans': []})
             return
@@ -1522,11 +1555,11 @@ class Handler(BaseHTTPRequestHandler):
             path = query.get('path', [''])[0]
             outputs = []
             from groot_web_launch import V12_TRAINED_RUN, B1K2026_V0_TRAINED_RUN, B1K2026_V0_OFFICIAL_RUN
-            if run.startswith('Output/B1k2026/v0/v00/'):
+            if run.startswith(('Output/B1k2026/v0/v00/', 'Output/B1k2026/v0/v01/')):
                 from groot_web_launch import v12_artifacts
                 from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
                 from benchmarks.b1k2026.evaluation.workbench import native_video_path
-                artifact_root = (self.launch_manager.root / 'Output/B1k2026/v0/v00').resolve()
+                artifact_root = (self.launch_manager.root / 'Output/B1k2026/v0' / run.split('/')[3]).resolve()
                 output = (self.launch_manager.root / run).resolve()
                 relative = output.relative_to(artifact_root).as_posix() if output.is_relative_to(artifact_root) else ''
                 valid_layout = is_evaluation_directory(relative, allow_legacy=True)
@@ -2130,6 +2163,11 @@ def main() -> int:
     Handler.service_monitor = ServiceMonitor(args.policy_monitor_host,
         additional_hosts={key:device['host'] for key,device in devices.items() if key!='a100'})
     Handler.service_monitor.start()
+    def all_evaluation_consumers():
+        # Native B1K2026 evaluations are restricted to this local simulator
+        # manager. Do not block their cleanup on unrelated/offline legacy hosts.
+        return Handler.launch_manager.snapshot()
+    Handler.evaluation_pipeline.start_reaper(all_evaluation_consumers)
     if Handler.b1k2026_training is not None and 'a100' in Handler.native_inference_devices:
         from workbench.jobs.auto_evaluation import AutoEvaluation
         from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
@@ -2158,6 +2196,7 @@ def main() -> int:
         inference_record.parent.mkdir(parents=True,exist_ok=True)
         inference_record.write_text(json.dumps(dict(host=args.policy_monitor_host,jobs=Handler.inference_manager.jobs),ensure_ascii=False))
         server.server_close()
+        Handler.evaluation_pipeline.close()
         if Handler.auto_evaluation:
             Handler.auto_evaluation.close()
         Handler.service_monitor.close()

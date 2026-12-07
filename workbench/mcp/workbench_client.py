@@ -149,6 +149,7 @@ def _normalise_inference_job(
 def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
     policy = job.get("policy_identity") if isinstance(job.get("policy_identity"), dict) else {}
     checkpoint = policy.get("checkpoint") if isinstance(policy.get("checkpoint"), dict) else {}
+    stage = job.get("stage_summary") or {}
     return {
         "id": _job_id(job),
         "kind": "evaluation",
@@ -160,9 +161,11 @@ def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
         "started_at": job.get("started_at"),
         "updated_at": job.get("updated_at") or job.get("finished_at"),
         "progress": {
-            "recorded_episodes": job.get("recorded_episodes"),
-            "completed_episodes": job.get("completed_episodes"),
-            "requested_episodes": job.get("requested_episodes"),
+            "recorded_episodes": stage.get("recorded_units", job.get("recorded_episodes")),
+            "completed_episodes": (stage["planned_units"] - stage["remaining_units"]
+                if all(type(stage.get(k)) is int for k in ("planned_units", "remaining_units"))
+                else job.get("completed_episodes")),
+            "requested_episodes": stage.get("planned_units", job.get("requested_episodes")),
         },
         "task_id": job.get("task_id"),
         "output": job.get("output"),
@@ -215,11 +218,43 @@ def _native_episode_summary(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _stage_episode_summary(job: dict[str, Any]) -> dict[str, Any] | None:
+    """Use native stage units, never the deliberately empty full-task metrics."""
+    summary = job.get("stage_summary")
+    records = job.get("stage_records")
+    if not (job.get("stage_protocol") == "diagnostic-stage-v1"
+            or isinstance(summary, dict) or isinstance(records, list)):
+        return None
+    if isinstance(records, list):
+        metrics = _native_episode_summary([
+            dict(valid=row.get("valid"), success=row.get("sequence_success"),
+                 termination_reason=next((s.get("reason") or s.get("status")
+                    for s in row.get("stages", []) if s.get("status") == "failed"),
+                    "stage_success" if row.get("sequence_success") else "invalid"))
+            for row in records if isinstance(row, dict)
+        ])
+    else:
+        units = summary.get("units") if isinstance(summary, dict) else None
+        known = isinstance(units, list) and (bool(units) or summary.get("recorded_units") == 0)
+        valid = sum(u["valid"] for u in units) if known else None
+        success = sum(u["success"] for u in units) if known else None
+        metrics = dict(episodes_total=summary.get("recorded_units") if isinstance(summary, dict) else None,
+            episodes_valid=valid, episodes_successful=success,
+            episodes_invalid=sum(u["invalid"] for u in units) if known else None,
+            success_rate=success / valid if valid else None,
+            mean_q_score=None, mean_task_progress=None, termination_reasons=None)
+    metrics["protocol"] = "diagnostic-stage-v1"
+    metrics["invalid_attempts"] = summary.get("invalid_attempts") if isinstance(summary, dict) else None
+    return metrics
+
+
 def _normalise_result(job: dict[str, Any]) -> dict[str, Any]:
     policy = job.get("policy_identity") if isinstance(job.get("policy_identity"), dict) else {}
     checkpoint = policy.get("checkpoint") if isinstance(policy.get("checkpoint"), dict) else {}
     native_metrics = job.get("native_metrics")
-    metrics = _native_episode_summary(native_metrics) if isinstance(native_metrics, list) else {}
+    metrics = _stage_episode_summary(job)
+    if metrics is None:
+        metrics = _native_episode_summary(native_metrics) if isinstance(native_metrics, list) else {}
     if not metrics:
         metrics = {
             "episodes_total": job.get("recorded_episodes"),
@@ -589,7 +624,21 @@ class WorkbenchClient:
                         or str(run.get("output") or "").startswith("Output/B1k2026/")
                     )
                 ]
-                results.extend(_normalise_legacy_result(run) for run in matching)
+                # The jobs endpoint is the live lifecycle owner. A historical
+                # results snapshot of that same output must not resurrect its
+                # old running state or add a second, empty-metric evaluation.
+                def output_key(value: Any) -> str | None:
+                    value = str(value or "")
+                    marker = "Output/B1k2026/"
+                    return marker + value.split(marker, 1)[1] if marker in value else value or None
+
+                live_outputs = {output_key(r.get("output")) for r in results} - {None}
+                live_ids = {r["id"] for r in results} - {"unknown"}
+                for run in matching:
+                    legacy = _normalise_legacy_result(run)
+                    if legacy["id"] in live_ids or output_key(legacy.get("output")) in live_outputs:
+                        continue
+                    results.append(legacy)
                 source_status.append(
                     {
                         "source": source,

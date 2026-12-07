@@ -1,0 +1,406 @@
+{
+  "schema": "r1pro-geometry-v1",
+  "urdf": {
+    "path": "/nvme3/datasets/b1k2026-assets/data/omnigibson-robot-assets/models/r1pro/urdf/r1pro.urdf",
+    "sha256": "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+  },
+  "usd": {
+    "path": "/nvme3/projects/memory_vla/outputs/benchmarks/web/20261204-160551-562a6539/robot-only.usda",
+    "sha256": "3d1ca8654c2f9df477c2fd1e98ac00f81346a5aec52eab4c4cb2a47049674f29"
+  },
+  "base_link": "base_link",
+  "links": [
+    "left_arm_link1",
+    "left_arm_link2",
+    "left_arm_link3",
+    "left_arm_link4",
+    "left_arm_link5",
+    "left_arm_link6",
+    "left_arm_link7",
+    "left_gripper_finger_link1",
+    "left_gripper_finger_link2",
+    "left_gripper_link",
+    "left_realsense_link",
+    "right_arm_link1",
+    "right_arm_link2",
+    "right_arm_link3",
+    "right_arm_link4",
+    "right_arm_link5",
+    "right_arm_link6",
+    "right_arm_link7",
+    "right_gripper_finger_link1",
+    "right_gripper_finger_link2",
+    "right_gripper_link",
+    "right_realsense_link",
+    "torso_link1",
+    "torso_link2",
+    "torso_link3",
+    "torso_link4",
+    "zed_link"
+  ],
+  "joint_state_indices": {
+    "left_arm_joint1": 3,
+    "left_arm_joint2": 4,
+    "left_arm_joint3": 5,
+    "left_arm_joint4": 6,
+    "left_arm_joint5": 7,
+    "left_arm_joint6": 8,
+    "left_arm_joint7": 9,
+    "left_gripper_finger_joint1": 24,
+    "left_gripper_finger_joint2": 25,
+    "right_arm_joint1": 28,
+    "right_arm_joint2": 29,
+    "right_arm_joint3": 30,
+    "right_arm_joint4": 31,
+    "right_arm_joint5": 32,
+    "right_arm_joint6": 33,
+    "right_arm_joint7": 34,
+    "right_gripper_finger_joint1": 49,
+    "right_gripper_finger_joint2": 50,
+    "torso_joint1": 53,
+    "torso_joint2": 54,
+    "torso_joint3": 55,
+    "torso_joint4": 56
+  },
+  "action_to_node": [
+    null,
+    null,
+    null,
+    "joint:torso_joint1",
+    "joint:torso_joint2",
+    "joint:torso_joint3",
+    "joint:torso_joint4",
+    "joint:left_arm_joint1",
+    "joint:left_arm_joint2",
+    "joint:left_arm_joint3",
+    "joint:left_arm_joint4",
+    "joint:left_arm_joint5",
+    "joint:left_arm_joint6",
+    "joint:left_arm_joint7",
+    "link:left_gripper_link",
+    "joint:right_arm_joint1",
+    "joint:right_arm_joint2",
+    "joint:right_arm_joint3",
+    "joint:right_arm_joint4",
+    "joint:right_arm_joint5",
+    "joint:right_arm_joint6",
+    "joint:right_arm_joint7",
+    "link:right_gripper_link"
+  ],
+  "pose_tolerance_m": 0.02,
+  "pose_tolerance_deg": 3,
+  "cameras": {
+    "head": {
+      "link": "zed_link",
+      "usd_link_prim": "/World/scene_0/controllable__r1pro__robot_r1/zed_link",
+      "usd_camera_prim": "/World/scene_0/controllable__r1pro__robot_r1/zed_link/Camera",
+      "link_from_optical": [
+        [
+          0.9999999999999994,
+          -2.2592732727297488e-8,
+          1.4493974467931558e-8,
+          0.05999999865889549
+        ],
+        [
+          2.2592733296706728e-8,
+          0.999999999999999,
+          -3.942717102643905e-8,
+          1.1920928955078125e-7
+        ],
+        [
+          -1.4493973625815502e-8,
+          3.9427171267869734e-8,
+          0.9999999999999994,
+          0.0100000500679025
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "recorded_direction": "base_from_camera",
+      "quaternion_order": "xyzw",
+      "recorded_camera_from_optical": [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          -1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "intrinsics_by_hw": {
+        "224x224": [
+          [
+            181.37650781710803,
+            0,
+            112
+          ],
+          [
+            0,
+            181.37650781710803,
+            112
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "720x720": [
+          [
+            306.0000085830689,
+            0,
+            360
+          ],
+          [
+            0,
+            306.0000085830689,
+            360
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    "left_wrist": {
+      "link": "left_realsense_link",
+      "usd_link_prim": "/World/scene_0/controllable__r1pro__robot_r1/left_realsense_link",
+      "usd_camera_prim": "/World/scene_0/controllable__r1pro__robot_r1/left_realsense_link/Camera",
+      "link_from_optical": [
+        [
+          1.6858739685343364e-7,
+          0.9999999999999859,
+          1.3599110726783624e-8,
+          2.980232371996294e-8
+        ],
+        [
+          -0.999999999999985,
+          1.6858739670036028e-7,
+          4.380452726202406e-8,
+          8.881784197001252e-16
+        ],
+        [
+          4.3804524939365145e-8,
+          -1.3599118083569524e-8,
+          0.9999999999999996,
+          -4.440892098500626e-16
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "recorded_direction": "base_from_camera",
+      "quaternion_order": "xyzw",
+      "recorded_camera_from_optical": [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          -1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "intrinsics_by_hw": {
+        "224x224": [
+          [
+            181.37650781710803,
+            0,
+            112
+          ],
+          [
+            0,
+            181.37650781710803,
+            112
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "480x480": [
+          [
+            388.6639453223744,
+            0,
+            240
+          ],
+          [
+            0,
+            388.6639453223744,
+            240
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    "right_wrist": {
+      "link": "right_realsense_link",
+      "usd_link_prim": "/World/scene_0/controllable__r1pro__robot_r1/right_realsense_link",
+      "usd_camera_prim": "/World/scene_0/controllable__r1pro__robot_r1/right_realsense_link/Camera",
+      "link_from_optical": [
+        [
+          1.6858739685343364e-7,
+          0.9999999999999859,
+          1.3599110726783624e-8,
+          -4.440892098500626e-16
+        ],
+        [
+          -0.999999999999985,
+          1.6858739670036028e-7,
+          4.380452726202406e-8,
+          -2.9802321499516893e-8
+        ],
+        [
+          4.3804524939365145e-8,
+          -1.3599118083569524e-8,
+          0.9999999999999996,
+          -8.881784197001252e-16
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "recorded_direction": "base_from_camera",
+      "quaternion_order": "xyzw",
+      "recorded_camera_from_optical": [
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          -1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ],
+      "intrinsics_by_hw": {
+        "224x224": [
+          [
+            181.37650781710803,
+            0,
+            112
+          ],
+          [
+            0,
+            181.37650781710803,
+            112
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "480x480": [
+          [
+            388.6639453223744,
+            0,
+            240
+          ],
+          [
+            0,
+            388.6639453223744,
+            240
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    }
+  },
+  "evidence": {
+    "state_mapping": "/nvme3/projects/memory_vla/outputs/benchmarks/web/20261204-160551-562a6539/native_robot_evidence.json verified numeric proprio/control indices",
+    "camera_intrinsics": {
+      "path": "/nvme3/projects/memory_vla/outputs/benchmarks/web/20261204-160551-562a6539/geometry_camera_calibration.json",
+      "sha256": "db1b968a0e2a1cda082bcb149d876b284a317acacb0c76a338d8085084a3fc5e"
+    },
+    "camera_mounts": "/nvme3/projects/memory_vla/outputs/benchmarks/web/20261204-160551-562a6539/native_robot_evidence.json measured USD relative transforms; meters_per_unit=1",
+    "pose_convention": "BEHAVIOR a8247a8 lerobot_data_wrapper.py:204-216 base^-1 @ sensor world, xform_prim.py:256-273 xyzw; optical basis diag(1,-1,-1); multi-state FK acceptance still required",
+    "token_order": "actual installed Qwen2VLImageProcessorFast source:205-273 resize-only then merged row-major permute; real-pixel test still required"
+  },
+  "qwen": {
+    "transformers_version": "4.57.3",
+    "image_processor_class": "Qwen2VLImageProcessorFast",
+    "image_processor_module": "transformers.models.qwen2_vl.image_processing_qwen2_vl_fast",
+    "image_processor_sha256": "09bfa9b17df7c3f0c6159bc34008ee50f21d2472cd5bae7e5c21ba1ca13a423c",
+    "patch_size": 16,
+    "merge_size": 2,
+    "image_token_id": 151655,
+    "layout": "single-frame-resize-only-merged-row-major"
+  },
+  "capture_provenance": {
+    "job_id": "20261204-160551-562a6539",
+    "control_actions": 0,
+    "source_job": "20261201-020825-0ea0060c",
+    "historical_dataset_calibration_verified": false,
+    "gripper_action_mapping": "one command jointly controls two fingers; associated to physical gripper parent link, not a one-finger joint"
+  }
+}

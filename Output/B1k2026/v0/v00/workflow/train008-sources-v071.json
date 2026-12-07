@@ -1,0 +1,268 @@
+{
+  "plan": "v072",
+  "status": "running",
+  "split": "validation",
+  "target_distinct_starts": 10,
+  "already_evaluated_distinct_starts": 8,
+  "certified_distinct_starts": 9,
+  "running_model_job": "6c6ce242ee38",
+  "running_model_sources": [
+    8185
+  ],
+  "latest_completed_model_job": "dc1ec465e57c",
+  "latest_completed_model_sources": [
+    8190,
+    8187
+  ],
+  "latest_completed_result": {
+    "valid": 2,
+    "success": 1,
+    "invalid": 0
+  },
+  "additional_capture": {},
+  "capturing": {},
+  "unsubmitted_sources": [],
+  "research_model_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+  "sources": [
+    {
+      "source_episode_id": 8180,
+      "raw_episode_id": 402800,
+      "task_instance_id": 280,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402800.hdf5",
+      "raw_sha256": "a9ad4856b0756c1c81b09923657ef49d73617bc8aa9c01ec3413242aca9e5812",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 1377,
+      "end_action_index_exclusive": 1840,
+      "source_action_length": 3322,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.native.json",
+      "certification": {
+        "job_id": "20261201-020825-0ea0060c",
+        "bundle_sha256": "bfe42804d5228e18d7eb3c6097d133cac3bab2c95b290d7da3f444f1eac10db8"
+      },
+      "already_evaluated_distinct_start": true,
+      "remote_official_identity_verified": false
+    },
+    {
+      "source_episode_id": 8181,
+      "raw_episode_id": 402810,
+      "task_instance_id": 281,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402810.hdf5",
+      "raw_sha256": "f2c645971ea5c5b7856fe4f8ec48cfb9c88788be82886c1bdc830fb4857c158c",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 1506,
+      "end_action_index_exclusive": 1849,
+      "source_action_length": 3417,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.episode8181.native.json",
+      "certification": {
+        "job_id": "20261204-015053-be4f1208",
+        "bundle_sha256": "29bb6b1e38dfa962b65a16b6df18cec10bd73571255e72a32c5c8881cfa4a15c"
+      },
+      "already_evaluated_distinct_start": true,
+      "model_evaluation_job": "9f72e33fe849",
+      "remote_official_identity_verified": false
+    },
+    {
+      "source_episode_id": 8182,
+      "raw_episode_id": 402820,
+      "task_instance_id": 282,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402820.hdf5",
+      "raw_sha256": "35df9b119c9058f73ba094b74c9b0e199964a339e9f33ce5c6c2db0b1a66db72",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 1712,
+      "end_action_index_exclusive": 2189,
+      "source_action_length": 3694,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.episode8182.native.json",
+      "certification": {
+        "job_id": "20261203-225624-749955a8",
+        "bundle_sha256": "f8ac08f659576e6b4669b482fe71605f87ff2f827c94471acb67887e784ca9f7"
+      },
+      "already_evaluated_distinct_start": true,
+      "remote_official_identity_verified": false
+    },
+    {
+      "source_episode_id": 8183,
+      "raw_episode_id": 402830,
+      "task_instance_id": 283,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402830.hdf5",
+      "raw_sha256": "7c8f540e3d00fdaa018cba394413e6621d54d6dcc796b729be35aa0353aaf51e",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 1182,
+      "end_action_index_exclusive": 1483,
+      "source_action_length": 3178,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.episode8183.native.json",
+      "certification": {
+        "job_id": "20261204-015959-4c650dd5",
+        "bundle_sha256": "504e46c62422fab79325881c7623896be915912b549aad9ac95f3686d6cf0633"
+      },
+      "already_evaluated_distinct_start": true,
+      "remote_official_identity_verified": false,
+      "model_evaluation_job": "c739d2d9eec0"
+    },
+    {
+      "source_episode_id": 8185,
+      "raw_episode_id": 402850,
+      "task_instance_id": 285,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402850.hdf5",
+      "raw_sha256": "7ce948b809b287d7e6ad3944f4b11fefeeae107954ba3d7362d717f4b9a665cf",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 1622,
+      "end_action_index_exclusive": 2173,
+      "source_action_length": 3639,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.episode8185.native.json",
+      "already_evaluated_distinct_start": false,
+      "remote_official_identity_verified": false,
+      "certification": {
+        "job_id": "20261204-030124-8111b6f9",
+        "bundle_sha256": "88df5f322d1f8cd2b5a1a6156149ca7df4e6843646737accaaf8031d2f32a004",
+        "original_action_success_steps": 510
+      },
+      "model_evaluation_job": "6c6ce242ee38",
+      "model_status": "running",
+      "model_gpu": 0
+    },
+    {
+      "source_episode_id": 8186,
+      "raw_episode_id": 402860,
+      "task_instance_id": 286,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402860.hdf5",
+      "raw_sha256": "54fb6a124096c02bc71bc167d5ea9bce73fcd7e511f41d25cf104f4d64bf9a3e",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 1608,
+      "end_action_index_exclusive": 2093,
+      "source_action_length": 3385,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.episode8186.native.json",
+      "certification": {
+        "job_id": "20261204-013150-f4ac4895",
+        "bundle_sha256": "7fb313baf70d3a0f32dd7fa366b4c60f9bdad167e35d385a541c1e6f372f6b7a"
+      },
+      "already_evaluated_distinct_start": true,
+      "model_evaluation_job": "9f72e33fe849",
+      "remote_official_identity_verified": false
+    },
+    {
+      "source_episode_id": 8187,
+      "raw_episode_id": 402870,
+      "task_instance_id": 287,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402870.hdf5",
+      "raw_sha256": "cfe178793b1dd0736b12c1604bd35fe2d492573d60546a9a74069c9829e7ddd4",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 1808,
+      "end_action_index_exclusive": 2229,
+      "source_action_length": 3533,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.episode8187.native.json",
+      "already_evaluated_distinct_start": true,
+      "remote_official_identity_verified": false,
+      "certification": {
+        "job_id": "20261204-023859-73068e34",
+        "bundle_sha256": "9f164acdc848fcbf117f0606a1f90ebbaaead663420251efe739b26e8f681a3e"
+      },
+      "model_evaluation_job": "dc1ec465e57c"
+    },
+    {
+      "source_episode_id": 8188,
+      "raw_episode_id": 402880,
+      "task_instance_id": 288,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402880.hdf5",
+      "raw_sha256": "3033f0973450064f481e8c21486ad1c291a266b9771b1905351b0068c577d2de",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 891,
+      "end_action_index_exclusive": 1133,
+      "source_action_length": 2385,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.episode8188.native.json",
+      "certification": {
+        "job_id": "20261203-225624-a7a4046c",
+        "bundle_sha256": "07a979fb498ef7991ab4873df309fb853ba66c57cdb8bd0ffd5129aabefa5887"
+      },
+      "already_evaluated_distinct_start": true,
+      "remote_official_identity_verified": false
+    },
+    {
+      "source_episode_id": 8189,
+      "raw_episode_id": 402900,
+      "task_instance_id": 290,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402900.hdf5",
+      "raw_sha256": "31985bde3486d42d42d492ec51f8526400049e28b30eed51c4c8d00f377bc9b4",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 990,
+      "end_action_index_exclusive": 1616,
+      "source_action_length": 3379,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": null,
+      "already_evaluated_distinct_start": false,
+      "remote_official_identity_verified": false,
+      "certification_job": "20261204-030811-1e7e3203"
+    },
+    {
+      "source_episode_id": 8190,
+      "raw_episode_id": 402910,
+      "task_instance_id": 291,
+      "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402910.hdf5",
+      "raw_sha256": "f4ea173e73fb5c24ba13ff600bcc15263caa0e3f65065633fee8a59ab5834f28",
+      "raw_group": "demo_0",
+      "stage_id": "task040_1967bff4ce71",
+      "occurrence_id": "skill_3",
+      "start_action_index": 1267,
+      "end_action_index_exclusive": 1642,
+      "source_action_length": 3246,
+      "state_frame_convention": "unverified_requires_native_replay",
+      "restore_verified": false,
+      "certification_pointer": "outputs/b1k2026_stage_registry/task040.episode8190.native.json",
+      "already_evaluated_distinct_start": true,
+      "remote_official_identity_verified": false,
+      "certification": {
+        "job_id": "20261204-023326-1f6f3dc2",
+        "bundle_sha256": "6f562d6d3a8f7c0c4c9aac39c114c9e7f908da79f667142a3f659c0b45484495"
+      },
+      "model_evaluation_job": "dc1ec465e57c"
+    }
+  ],
+  "certifying": [
+    {
+      "source": 8189,
+      "job": "20261204-030811-1e7e3203",
+      "gpu": 1,
+      "pid": 672664
+    }
+  ],
+  "cumulative_distinct_success": 1,
+  "pending_model_sources": [
+    8185,
+    8189
+  ],
+  "running_model_output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval007"
+}

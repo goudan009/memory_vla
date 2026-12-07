@@ -1,0 +1,723 @@
+diff --git a/scripts/publish_bound_episode_frames_v112.py b/scripts/publish_bound_episode_frames_v112.py
+new file mode 100644
+index 0000000..e7ae6cb
+--- /dev/null
++++ b/scripts/publish_bound_episode_frames_v112.py
+@@ -0,0 +1,309 @@
++"""V112: verify archived lambda0 decisions, CPU render, publish without jobs.
++
++Reuses V111 identity/transfer/RGB/post-TE gates. Never edits original traces
++or replaces existing PNGs. An existing manifest is backed up byte-for-byte
++before an atomic same-identity append. The 36 later ticks require independent
++simulator observation evidence, not merely a connection counter/action match.
++"""
++import fcntl
++import hashlib
++import json
++import os
++from pathlib import Path
++import shutil
++import tempfile
++from urllib.parse import urlencode
++from urllib.request import urlopen
++
++import h5py
++import numpy as np
++
++from benchmarks.b1k2026.evaluation.spatial_runtime import observation_sha, raw_rgb
++from benchmarks.b1k2026.evaluation.spatial_diagnostics import camera_attention
++from workbench.artifacts.episode_diagnostics import read, image, SCHEMA
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT = ROOT / 'reports/workbench/diagnostics-v112'
++BASE = ROOT / 'Output/B1k2026/engineering/workbench-reliability'
++HTTP = 'http://127.0.0.1:8765'
++GROUPS = [('right_arm', 'link:right_arm_link7', '右臂'),
++          ('left_arm', 'link:left_arm_link7', '左臂'), ('global', 'global', '全局')]
++RGB_KEYS = ['robot_r1::robot_r1:zed_link:Camera:0::rgb',
++            'robot_r1::robot_r1:left_realsense_link:Camera:0::rgb',
++            'robot_r1::robot_r1:right_realsense_link:Camera:0::rgb']
++
++
++def sha(path):
++    h = hashlib.sha256()
++    with Path(path).open('rb') as f:
++        for data in iter(lambda: f.read(4 * 1024 * 1024), b''):
++            h.update(data)
++    return h.hexdigest()
++
++
++def dump(path, data):
++    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + '\n')
++
++
++def get(route, params=None):
++    url = HTTP + route + ('?' + urlencode(params) if params else '')
++    with urlopen(url, timeout=40) as response:
++        assert response.status == 200
++        return json.load(response)
++
++
++def verify_decision(source, frame, binding, rows, transfers, checkpoint):
++    tick = frame['tick']
++    receipt_path = ROOT / frame['receipt']
++    receipt = json.loads(receipt_path.read_text())
++    capture = receipt_path.with_suffix('.npz')
++    raw = receipt_path.parent / f'tick{tick:04d}-raw.npz'
++    assert sha(receipt_path) == frame['receipt_sha256']
++    assert sha(capture) == frame['capture_sha256'] == receipt['capture_sha256']
++    for path in (receipt_path, capture, raw):
++        record = transfers[str(path.relative_to(ROOT))]
++        assert sha(path) == record['sha256'] and path.stat().st_size == record['bytes']
++    ident = receipt['identity']
++    assert ident['checkpoint_sha256'] == checkpoint == rows[0]['checkpoint_sha256']
++    assert ident['connection_id'] == binding['connection_id']
++    assert ident['control_tick'] == tick and ident['lambda_value'] == 0
++    assert ident['observation_sha256'] == frame['observation_sha256']
++    assert receipt['trace_action_error'] == receipt['summary']['context_max_abs_error'] == 0
++    actions = [r for r in rows if r['event'] == 'model_action' and r['control_tick'] == tick]
++    steps = [r for r in rows if r['event'] == 'step' and r['control_tick'] == tick + 1]
++    assert len(actions) == len(steps) == 1
++    wire_action = np.asarray(receipt['physical_action'], dtype=np.float32).reshape(23)
++    assert np.array_equal(wire_action, actions[0]['action'])
++    assert np.array_equal(actions[0]['action'], steps[0]['action'])
++    with np.load(raw, allow_pickle=False) as data:
++        assert observation_sha(data) == ident['observation_sha256']
++        rgb_sha = {k: hashlib.sha256(np.ascontiguousarray(data[k][0]).tobytes()).hexdigest()
++                   for k in RGB_KEYS}
++    with np.load(capture, allow_pickle=False) as data:
++        meta = json.loads(str(data['metadata_json']))
++        assert meta['identity'] == ident and not np.any(data['flow_effective_delta'])
++        assert meta['context_max_abs_error'] == 0
++        assert all(name in meta['node_names'] for _, name, _ in GROUPS)
++    refresh = [r for r in rows if r['event'] == 'observation_refresh' and r['control_tick'] == tick]
++    # All real archived traces currently only have this independent camera
++    # identity event at restoration. Do not extrapolate it to later ticks.
++    observation_bound = len(refresh) == 1 and refresh[0]['after_rgb_sha256'] == rgb_sha
++    if tick == 0:
++        assert observation_bound
++        assert ident['observation_sha256'] == binding['observation_sha256']
++    return dict(tick=tick, receipt=frame['receipt'], receipt_sha256=sha(receipt_path),
++                capture=str(capture.relative_to(ROOT)), capture_sha256=sha(capture),
++                raw=str(raw.relative_to(ROOT)), raw_sha256=sha(raw),
++                full_observation_sha256=ident['observation_sha256'], rgb_sha256=rgb_sha,
++                actual_float32_post_te_action_equal=True, effective_residual_zero=True,
++                independent_simulator_rgb_bound=observation_bound,
++                publishable=tick == 0 and observation_bound,
++                reason=None if tick == 0 else
++                'No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient')
++
++
++def audit():
++    summary = json.loads((BASE / 'spatial-lambda-sparse-tenstate-summary.json').read_text())
++    bindings = json.loads((BASE / 'spatial-lambda-rollout-bindings.json').read_text())
++    transfers = {}
++    immutable = {}
++    for tag in ('core-rollout-20261206', 'extra-rollout-20261207'):
++        path = ROOT / f'outputs/resource_transfer_recipes/artifact-eng028-lambda-{tag}.manifest.json'
++        immutable[str(path.relative_to(ROOT))] = sha(path)
++        manifest = json.loads(path.read_text())
++        for resource in manifest['resources']:
++            for record in resource['files']:
++                transfers['outputs/eng028-lambda-' + tag + '/' + record['path']] = record
++    for name in ('spatial-lambda-sparse-tenstate-summary.json', 'spatial-lambda-rollout-bindings.json'):
++        immutable[str((BASE / name).relative_to(ROOT))] = sha(BASE / name)
++    jobs = {j['id']: j for j in get('/api/launch/jobs', {'benchmark': 'b1k2026'})['jobs']}
++    results = []
++    for source in summary['rows']:
++        binding = next(b for b in bindings['rows'] if b['job_id'] == source['job_id'] and b['unit_id'] == source['unit_id'])
++        job = jobs[source['job_id']]
++        row = next(r for r in job['stage_records'] if r['unit_id'] == binding['unit_id'])
++        assert job['state'] == 'complete' and row['valid'] is True
++        assert row['source_episode_id'] == source['source'] == binding['source_episode_id']
++        assert row['seed'] == binding['seed'] and row['attempt_index'] == binding['attempt']
++        directory = Path(job['output'])
++        trace = ROOT / source['trace']
++        assert sha(trace) == source['trace_sha256']
++        rows = [json.loads(s) for s in trace.read_text().splitlines()]
++        assert rows[0]['unit_id'] == row['unit_id'] and rows[0]['seed'] == row['seed']
++        assert rows[0]['attempt'] == row['attempt']
++        target = dict(run='b1k2026/' + job['id'], episode_key='native:' + row['unit_id'])
++        identity = get('/api/episode-diagnostics', target)['identity']
++        assert identity == read(directory, row)['identity']
++        assert identity['trace_sha256'] == sha(trace)
++        native_root = trace.parent.parent
++        spec_path = native_root / 'stage-native-spec.json'
++        spec = json.loads(spec_path.read_text())
++        scene = ROOT / 'benchmarks/b1k2026/simulation/stage_scene.py'
++        assert spec['stage_plan']['source_episode_id'] == source['source']
++        assert sha(scene) == spec['stage_plan']['source_sha256'][str(scene.relative_to(ROOT))]
++        bundle_path = ROOT / 'outputs/benchmarks/web' / spec['stage_plan']['bundle_job'] / 'stage_bundle.json'
++        raw_request = json.loads(bundle_path.read_text())['raw_request']
++        assert raw_request['source_episode_id'] == source['source']
++        assert sha(raw_request['raw_path']) == raw_request['raw_sha256']
++        with h5py.File(raw_request['raw_path'], 'r') as f:
++            config = json.loads(f['data'].attrs['config'])
++        assert config['env']['action_frequency'] == config['env']['rendering_frequency'] == 30
++        evidence = dict(raw_path=raw_request['raw_path'], raw_sha256=raw_request['raw_sha256'],
++                        hdf5_attribute='data.attrs.config.env.action_frequency', value=30,
++                        stage_spec=str(spec_path.relative_to(ROOT)), stage_spec_sha256=sha(spec_path),
++                        execution_source=str(scene.relative_to(ROOT)), execution_source_sha256=sha(scene))
++        for p in (directory / 'job.json', directory / 'stage_diagnostics.json', trace, spec_path, bundle_path):
++            immutable[str(p.relative_to(ROOT))] = sha(p)
++        decisions = [verify_decision(source, f, binding, rows, transfers, bindings['checkpoint_sha256'])
++                     for f in source['frames']]
++        result = dict(job_id=job['id'], source_episode_id=source['source'], unit_id=row['unit_id'],
++                      attempt_index=row['attempt_index'], seed=row['seed'], steps=row['steps'],
++                      directory=str(directory), native_root=str(native_root), row=row, target=target,
++                      identity=identity, control_hz_evidence=evidence, decisions=decisions)
++        results.append(result)
++        print('verified', source['source'], 'first RGB/full obs/action +', len(decisions), 'archived decisions', flush=True)
++    return results, immutable
++
++
++def render(results):
++    import matplotlib
++    matplotlib.use('Agg')
++    import matplotlib.pyplot as plt
++    from matplotlib.colors import Normalize
++    from matplotlib.cm import ScalarMappable
++    items = []
++    for result in results:
++        for decision in result['decisions']:
++            if not decision['publishable']:
++                continue
++            with np.load(ROOT / decision['capture'], allow_pickle=False) as data:
++                meta = json.loads(str(data['metadata_json']))
++                semantic = data['semantic_weight'].mean(axis=1)[0]
++                fused = data['fused_weight'].mean(axis=1)[0]
++            with np.load(ROOT / decision['raw'], allow_pickle=False) as data:
++                rgb = [raw_rgb(data[k]).copy() for k in RGB_KEYS]
++            items.append((result, decision, meta, semantic, fused, rgb))
++    indices = lambda meta: [meta['node_names'].index(name) for _, name, _ in GROUPS]
++    vmax = max(float(max(s[indices(m)].max(), f[indices(m)].max())) for _, _, m, s, f, _ in items)
++    dmax = max(float(np.abs(f[indices(m)] - s[indices(m)]).max()) for _, _, m, s, f, _ in items)
++    assert vmax > 0 and dmax > 0
++    norm, dnorm = Normalize(0, vmax), Normalize(-dmax, dmax)
++    plot_dir = OUT / 'plots'
++    plot_dir.mkdir(exist_ok=False)
++    for result, decision, meta, s, f, rgb in items:
++        decision['plots'] = []
++        for group, node, chinese in GROUPS:
++            ni = meta['node_names'].index(node)
++            fig, axes = plt.subplots(4, 3, figsize=(11, 12))
++            for i, view in enumerate(meta['layouts'][0]):
++                assert view['name'] == ('head', 'left_wrist', 'right_wrist')[i]
++                hs, visible, ss = camera_attention(s[ni], view)
++                hf, vf, sf = camera_attention(f[ni], view)
++                assert np.array_equal(visible, vf) and tuple(rgb[i].shape[:2]) == hs.shape
++                axes[0, i].imshow(rgb[i]); axes[0, i].set_title(view['name'] + ' / actual RGB')
++                for k, (heat, title, cmap, scale, mass) in enumerate([
++                    (hs, 'semantic', 'inferno', norm, ss['camera_mass']),
++                    (hf, 'semantic + geometry', 'inferno', norm, sf['camera_mass']),
++                    (hf - hs, 'geometry-induced difference', 'coolwarm', dnorm, sf['camera_mass'] - ss['camera_mass'])], 1):
++                    axes[k, i].imshow(rgb[i])
++                    axes[k, i].imshow(np.ma.masked_where(~visible, heat), cmap=cmap, norm=scale,
++                                      alpha=.5, interpolation='nearest')
++                    axes[k, i].set_title(f'{title} / mass={mass:.5f}', fontsize=9)
++            for ax in axes.flat: ax.axis('off')
++            fig.suptitle(f"Actual lambda0 / source {result['source_episode_id']} / tick {decision['tick']} / Query {node}\n"
++                         'Effective residual OFF; shared scales across 10 states / 3 Queries / cameras; not TCP or causal attribution', fontsize=9)
++            fig.subplots_adjust(top=.93, right=.86, hspace=.15, wspace=.03)
++            fig.colorbar(ScalarMappable(norm=norm, cmap='inferno'), cax=fig.add_axes([.89, .40, .018, .40]), label='attention/cell')
++            fig.colorbar(ScalarMappable(norm=dnorm, cmap='coolwarm'), cax=fig.add_axes([.89, .10, .018, .20]), label='signed mass/cell')
++            name = f"{result['source_episode_id']}-tick{decision['tick']:04d}-{group}-v112.png"
++            path = plot_dir / name
++            fig.savefig(path, dpi=110); plt.close(fig)
++            assert path.stat().st_size < 8 * 1024 * 1024
++            decision['plots'].append(dict(path=str(path), sha256=sha(path), query_node=node,
++                frame=dict(id=f"lambda0-{group}-tick{decision['tick']}-v112", kind='attention',
++                           control_tick=decision['tick'], label=f'λ0真实{chinese}Query（有效残差关闭；非TCP）',
++                           file=name, sha256=sha(path))))
++        print('rendered', result['source_episode_id'], '3 shared-scale PNGs', flush=True)
++    return dict(attention_max=vmax, signed_difference_max=dmax, queries=GROUPS,
++                shared_across_states=10, per_image_normalization=False)
++
++
++def publish(result):
++    row = result['row']
++    stem = row['unit_id'] + (f"-retry{row['attempt_index']:03d}" if row['attempt_index'] > 1 else '')
++    destination = Path(result['native_root']) / 'diagnostics' / stem
++    destination.parent.mkdir(exist_ok=True)
++    old = None
++    old_path = destination / 'manifest.json'
++    if destination.exists():
++        old = json.loads(old_path.read_text())
++        assert old['schema'] == SCHEMA and old['identity'] == result['identity']
++        for frame in old['frames']:
++            assert sha(destination / frame['file']) == frame['sha256']
++        backup = OUT / 'backup' / result['job_id'] / stem
++        shutil.copytree(destination, backup)
++        assert sha(backup / 'manifest.json') == sha(old_path)
++        result['preserved_manifest'] = dict(path=str(backup / 'manifest.json'), sha256=sha(old_path),
++                                           frames=old['frames'])
++    pending = Path(tempfile.mkdtemp(prefix='.v112-pending-', dir=destination.parent))
++    frames = list(old['frames']) if old else []
++    for decision in result['decisions']:
++        for plot in decision.get('plots', []):
++            frame = plot['frame']
++            assert not any(f['id'] == frame['id'] or f['file'] == frame['file'] for f in frames)
++            shutil.copy2(plot['path'], pending / frame['file'])
++            assert sha(pending / frame['file']) == frame['sha256']
++            frames.append(frame)
++    manifest = dict(old) if old else dict(schema=SCHEMA, identity=result['identity'], control_hz=30,
++                                         control_hz_evidence=result['control_hz_evidence'])
++    manifest['frames'] = frames
++    dump(pending / 'manifest.json', manifest)
++    assert json.loads((pending / 'manifest.json').read_text())['identity'] == result['identity']
++    if old:
++        assert sha(old_path) == result['preserved_manifest']['sha256']
++        for f in frames[len(old['frames']):]:
++            # No clobber: each new immutable PNG becomes visible first; only
++            # the final manifest replacement exposes the additional frames.
++            os.link(pending / f['file'], destination / f['file'])
++        os.replace(pending / 'manifest.json', old_path)
++    else:
++        os.rename(pending, destination)
++    after = read(Path(result['directory']), row)
++    assert after['identity'] == result['identity'] and len(after['frames']) == len(frames)
++    for frame in frames:
++        assert hashlib.sha256(image(Path(result['directory']), row, frame['id'])).hexdigest() == frame['sha256']
++    online = get('/api/episode-diagnostics', result['target'])
++    assert online['identity'] == result['identity'] and online['frames'] == after['frames']
++    for frame in frames:
++        with urlopen(HTTP + '/api/episode-diagnostics/image?' + urlencode(dict(result['target'], frame=frame['id'])), timeout=30) as response:
++            assert response.status == 200 and hashlib.sha256(response.read()).hexdigest() == frame['sha256']
++    result['published'] = dict(manifest=str(old_path), manifest_sha256=sha(old_path), total_pngs=len(frames),
++                               added_pngs=len(frames) - len(old['frames'] if old else []), api_http=200, all_images_http=200)
++    print('PUBLISHED', result['source_episode_id'], result['published'], flush=True)
++
++
++def main():
++    OUT.mkdir(parents=True, exist_ok=True)
++    with (OUT / 'publisher.lock').open('a') as lock:
++        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        if (OUT / 'publication.json').exists():
++            raise FileExistsError('V112 already published: inspect receipt; do not repeat')
++        results, immutable = audit()
++        dump(OUT / 'audit.json', dict(rows=results, immutable=immutable))
++        scales = render(results)
++        for result in results:
++            publish(result)
++        assert all(sha(ROOT / path) == value for path, value in immutable.items())
++        for result in results:
++            if result.get('preserved_manifest'):
++                for frame in result['preserved_manifest']['frames']:
++                    assert sha(Path(result['published']['manifest']).parent / frame['file']) == frame['sha256']
++        dump(OUT / 'publication.json', dict(rows=results, scales=scales, original_files_unchanged=immutable,
++            added_pngs=sum(r['published']['added_pngs'] for r in results),
++            total_pngs=sum(r['published']['total_pngs'] for r in results),
++            published_decisions=sum(d['publishable'] for r in results for d in r['decisions']),
++            unbound_decisions=sum(not d['publishable'] for r in results for d in r['decisions'])))
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/tests/workbench_episode_heatmaps_live_v112.py b/tests/workbench_episode_heatmaps_live_v112.py
+new file mode 100644
+index 0000000..a5607e2
+--- /dev/null
++++ b/tests/workbench_episode_heatmaps_live_v112.py
+@@ -0,0 +1,107 @@
++"""Read-only real Firefox acceptance of every V112 published heatmap."""
++import base64
++import hashlib
++import json
++from pathlib import Path
++import subprocess
++import tempfile
++import time
++from urllib.parse import urlencode
++from urllib.request import Request, urlopen
++
++from inference_evaluation_browser import Browser
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT = ROOT / 'reports/workbench/diagnostics-v112'
++
++
++def main():
++    publication = json.loads((OUT / 'publication.json').read_text())
++    checks = []
++    with tempfile.TemporaryDirectory(prefix='v112-real-firefox-') as profile:
++        process = subprocess.Popen(['/usr/bin/firefox', '--headless', '--no-remote', '--marionette',
++                                    '--profile', profile, '--width', '1440', '--height', '1100'],
++                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++        try:
++            for _ in range(100):
++                try:
++                    b = Browser(); break
++                except OSError:
++                    time.sleep(.1)
++            else:
++                raise RuntimeError('Firefox unavailable')
++            b.command('WebDriver:NewSession', {'capabilities': {}})
++            b.command('WebDriver:Navigate', {'url': 'http://127.0.0.1:8765/?benchmark=b1k2026&page=results'})
++            b.wait('return !!window.workbenchResults?.current()')
++            assert b.js("return performance.getEntriesByType('resource').filter(e=>e.name.includes('/api/episode-diagnostics')).length") == 0
++            for row in publication['rows']:
++                job, unit = row['job_id'], row['unit_id']
++                b.js("window.v112Select=false;window.benchmarkWorkbench.selectRun({run:" + json.dumps(job) + "}).then(()=>window.v112Select=true)")
++                b.wait('return window.v112Select===true')
++                # Choose exact stable unit and real source job, not the first
++                # member or the logical batch's display ordinal.
++                predicate = "e=>e._diagnostic_run===" + json.dumps('b1k2026/' + job) + "&&(e._diagnostic_episode_key||e._annotation_key).replace(/^native:/,'')===" + json.dumps(unit)
++                b.wait('return window.workbenchResults.current()?._episodes?.some(' + predicate + ')')
++                index = b.js('return window.workbenchResults.current()._episodes.find(' + predicate + ').episode_index')
++                b.js(f'chooseEpisode({index},false)')
++                b.wait("return !$('episode-diagnostic-panel').hidden&&!$('episode-diagnostic-panel').open")
++                selection = b.js("const r=window.workbenchResults.current(),e=mediaEpisodes(r).find(e=>e.episode_index===" + str(index) + ");return {group:r._logical_batch||null,folder:r._folder,target:diagnosticTarget(r,e)}")
++                assert selection['target'] == row['target']
++                b.js("$('episode-diagnostic-panel').open=true")
++                b.wait("return $('episode-diagnostic-status').textContent==='已采集'")
++                with urlopen('http://127.0.0.1:8765/api/episode-diagnostics?' + urlencode(row['target']), timeout=30) as response:
++                    data = json.load(response); assert response.status == 200
++                assert data['identity'] == row['identity']
++                assert len(data['frames']) == row['published']['total_pngs']
++                assert b.js("return !!$('episode-diagnostic-body').querySelector('svg polyline')")
++                decoded = []
++                manifest = json.loads(Path(row['published']['manifest']).read_text())
++                for frame in data['frames']:
++                    b.js("const p=$('episode-diagnostic-body').querySelector('select');p.value=" + json.dumps(frame['id']) + ";p.dispatchEvent(new Event('change'));$('episode-diagnostic-body').querySelector('img').scrollIntoView({block:'center'})")
++                    expected = urlencode(dict(row['target'], frame=frame['id']))
++                    b.wait("const i=$('episode-diagnostic-body').querySelector('img');return i?.complete&&i.naturalWidth>0&&new URL(i.currentSrc).searchParams.get('frame')===" + json.dumps(frame['id']))
++                    state = b.js("const i=$('episode-diagnostic-body').querySelector('img');return {url:i.currentSrc,width:i.naturalWidth,height:i.naturalHeight,label:$('episode-diagnostic-body').querySelector('select').selectedOptions[0].textContent}")
++                    with urlopen(state['url'], timeout=20) as response:
++                        body = response.read(); assert response.status == 200 and body.startswith(b'\x89PNG\r\n\x1a\n')
++                    expected_sha = next(f['sha256'] for f in manifest['frames'] if f['id'] == frame['id'])
++                    assert hashlib.sha256(body).hexdigest() == expected_sha
++                    decoded.append(dict(frame=frame['id'], http=200, sha256=expected_sha, browser=state))
++                    if 'right_arm' in frame['id'] and frame['id'].endswith('v112'):
++                        shot = b.command('WebDriver:TakeScreenshot', {'id': None, 'full': False, 'scroll': False})['value']
++                        (OUT / f"{row['source_episode_id']}-heatmap-live.png").write_bytes(base64.b64decode(shot))
++                b.wait("return $('video-player').readyState>=2&&!$('video-player').error")
++                media = b.js("const v=$('video-player');return {url:v.currentSrc,width:v.videoWidth,height:v.videoHeight,error:v.error?.code||null}")
++                with urlopen(Request(media['url'], headers={'Range': 'bytes=0-1023'}), timeout=20) as response:
++                    assert response.status == 206 and len(response.read()) == 1024
++                    media['http'] = 206; media['content_range'] = response.headers['Content-Range']
++                assert media['width'] == 672 and media['height'] == 448 and media['error'] is None
++                checks.append(dict(source_episode_id=row['source_episode_id'], job_id=job, unit_id=unit,
++                                   selection=selection, api_http=200, decoded=decoded, media=media))
++                print('REAL Firefox', row['source_episode_id'], len(decoded), 'PNG decoded, original video206', flush=True)
++            # Non-lambda0 historical model must not inherit the group's images.
++            b.js("window.v112Select=false;window.benchmarkWorkbench.selectRun({run:'0f40e7c54a44'}).then(()=>window.v112Select=true)")
++            b.wait('return window.v112Select===true')
++            index = b.js("return window.workbenchResults.current()._episodes.find(e=>e._diagnostic_run==='b1k2026/0f40e7c54a44').episode_index")
++            b.js(f'chooseEpisode({index},false)')
++            b.js("$('episode-diagnostic-panel').open=true")
++            b.wait("return $('episode-diagnostic-status').textContent==='已采集'")
++            assert b.js("return !$('episode-diagnostic-body').querySelector('img')&&$('episode-diagnostic-body').textContent.includes('本回合未发布视觉')")
++            for benchmark in ('b1k', 'libero', 'b1k2026'):
++                b.command('WebDriver:Navigate', {'url': 'http://127.0.0.1:8765/?benchmark=' + benchmark + '&page=results'})
++                b.wait('return window.benchmarkWorkbench?.current()===' + json.dumps(benchmark))
++                b.wait("return document.readyState==='complete'")
++                assert b.js("return performance.getEntriesByType('resource').filter(e=>e.name.includes('/api/episode-diagnostics')).length") == 0
++            b.command('WebDriver:Refresh')
++            b.wait("return document.readyState==='complete'&&!!window.workbenchResults?.current()")
++            assert b.js("return performance.getEntriesByType('resource').filter(e=>e.name.includes('/api/episode-diagnostics')).length") == 0
++            (OUT / 'live-browser.json').write_text(json.dumps(dict(rows=checks, historical_v00_no_images=True,
++                benchmark_switch_diagnostic_requests=0, refresh_diagnostic_requests=0,
++                response_interception=False), ensure_ascii=False, indent=2) + '\n')
++            b.command('Marionette:Quit', {'flags': ['eForceQuit']})
++        finally:
++            if process.poll() is None: process.terminate()
++            process.wait(timeout=10)
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/tests/test_episode_heatmap_publication_v112.py b/tests/test_episode_heatmap_publication_v112.py
+new file mode 100644
+index 0000000..8416d6d
+--- /dev/null
++++ b/tests/test_episode_heatmap_publication_v112.py
+@@ -0,0 +1,90 @@
++"""CPU identity-gate regression using the actual archived V112 decision.
++
++Mutations below are in-memory negative tests, never published research data.
++"""
++import copy
++import json
++from pathlib import Path
++
++import pytest
++
++from scripts.publish_bound_episode_frames_v112 import ROOT, BASE, sha, verify_decision
++
++
++@pytest.fixture(scope='module')
++def actual():
++    summary = json.loads((BASE / 'spatial-lambda-sparse-tenstate-summary.json').read_text())
++    bindings = json.loads((BASE / 'spatial-lambda-rollout-bindings.json').read_text())
++    source = summary['rows'][0]
++    binding = next(r for r in bindings['rows'] if r['unit_id'] == source['unit_id'])
++    rows = [json.loads(s) for s in (ROOT / source['trace']).read_text().splitlines()]
++    transfers = {}
++    tag = 'core-rollout-20261206'
++    manifest = json.loads((ROOT / f'outputs/resource_transfer_recipes/artifact-eng028-lambda-{tag}.manifest.json').read_text())
++    for resource in manifest['resources']:
++        for record in resource['files']:
++            transfers['outputs/eng028-lambda-' + tag + '/' + record['path']] = record
++    return source, binding, rows, transfers, bindings['checkpoint_sha256']
++
++
++def verify(actual, *, frame_index=0, rows=None, binding=None, transfers=None, checkpoint=None):
++    source, b, r, t, c = actual
++    return verify_decision(source, source['frames'][frame_index], b if binding is None else binding,
++                           r if rows is None else rows, t if transfers is None else transfers,
++                           c if checkpoint is None else checkpoint)
++
++
++def test_actual_retry002_first_observation_passes(actual):
++    result = verify(actual)
++    assert actual[2][0]['attempt'] == 2
++    assert result['publishable'] and result['independent_simulator_rgb_bound']
++    assert result['actual_float32_post_te_action_equal']
++
++
++def test_actual_later_tick_action_match_is_not_enough(actual):
++    result = verify(actual, frame_index=1)
++    assert result['tick'] == 60 and result['actual_float32_post_te_action_equal']
++    assert not result['publishable'] and not result['independent_simulator_rgb_bound']
++
++
++def test_wrong_actual_rgb_rejected(actual):
++    rows = copy.deepcopy(actual[2])
++    refresh = next(r for r in rows if r['event'] == 'observation_refresh')
++    key = next(iter(refresh['after_rgb_sha256']))
++    refresh['after_rgb_sha256'][key] = '0' * 64
++    with pytest.raises(AssertionError): verify(actual, rows=rows)
++
++
++def test_wrong_checkpoint_rejected(actual):
++    with pytest.raises(AssertionError): verify(actual, checkpoint='0' * 64)
++
++
++def test_wrong_connection_rejected(actual):
++    binding = dict(actual[1], connection_id='other-connection')
++    with pytest.raises(AssertionError): verify(actual, binding=binding)
++
++
++def test_wrong_executed_action_rejected(actual):
++    rows = copy.deepcopy(actual[2])
++    step = next(r for r in rows if r['event'] == 'step')
++    step['action'][0] += .01
++    with pytest.raises(AssertionError): verify(actual, rows=rows)
++
++
++def test_wrong_transfer_digest_rejected(actual):
++    transfers = copy.deepcopy(actual[3])
++    transfers[actual[0]['frames'][0]['receipt']]['sha256'] = '0' * 64
++    with pytest.raises(AssertionError): verify(actual, transfers=transfers)
++
++
++def test_published_v111_and_all_source_files_preserved():
++    receipt = json.loads((ROOT / 'reports/workbench/diagnostics-v112/publication.json').read_text())
++    assert receipt['added_pngs'] == 30 and receipt['total_pngs'] == 31
++    assert receipt['published_decisions'] == 10 and receipt['unbound_decisions'] == 36
++    for relative, digest in receipt['original_files_unchanged'].items():
++        assert sha(ROOT / relative) == digest
++    old = next(r for r in receipt['rows'] if r['source_episode_id'] == 8187)
++    backup = old['preserved_manifest']
++    assert sha(backup['path']) == backup['sha256']
++    for frame in backup['frames']:
++        assert sha(Path(old['published']['manifest']).parent / frame['file']) == frame['sha256']
+diff --git a/reports/workbench/workflow/plan-v112.json b/reports/workbench/workflow/plan-v112.json
+new file mode 100644
+index 0000000..5577bdb
+--- /dev/null
++++ b/reports/workbench/workflow/plan-v112.json
+@@ -0,0 +1,15 @@
++{
++  "version": "v112",
++  "category": "engineering",
++  "theme": "工作台结果诊断发布",
++  "scheme": "逐一绑定既有lambda0十态真实首观测，CPU共享色标重绘并增量原子发布",
++  "authorization": "用户授权V112；不重载8765、不使用GPU、不新建Agent、不启动实验、不修改原始日志、权重或核心模型",
++  "nodes": [
++    {"id":"deduplicate","after":[],"parallel":[],"acceptance":"核对已有会话、作业、V112记录与发布目录；拒绝重复或覆盖既有帧"},
++    {"id":"audit","after":["deduplicate"],"parallel":["handoff"],"acceptance":"46帧逐一重算transfer/receipt/capture/raw/trace SHA及实际动作；首帧核对terminal/source/unit/attempt/seed和三路RGB；后续帧必须有独立模拟端观测链"},
++    {"id":"publish","after":["audit"],"parallel":["handoff"],"acceptance":"仅可信帧CPU重绘右臂/左臂/global真实Query，共享色标；保留V111 PNG和旧manifest SHA；新目录原子发布，已有目录仅原子更新同身份manifest"},
++    {"id":"live-browser","after":["publish"],"parallel":[],"acceptance":"逐回合真实API/image200、Firefox解码、source/native unit正确映射、原视频206；非lambda0不串图"},
++    {"id":"handoff","after":["deduplicate"],"parallel":["audit","publish"],"acceptance":"提供spatial_ablation/stage_native/IsaacStageBackend实际代码位置和逐决策绑定最小接线片段，不修改执行端"},
++    {"id":"receipt","after":["live-browser","handoff"],"parallel":[],"acceptance":"逐态发布数/拒绝原因、CPU/线上证据、原始文件不变及资源未干扰回执"}
++  ]
++}
+diff --git a/reports/workbench/episode-heatmaps-v112-handoff.md b/reports/workbench/episode-heatmaps-v112-handoff.md
+new file mode 100644
+index 0000000..fee89c3
+--- /dev/null
++++ b/reports/workbench/episode-heatmaps-v112-handoff.md
+@@ -0,0 +1,111 @@
++# V112：后续正式诊断逐决策绑定接线（供云端实现，未部署）
++
++本轮只发布已有归档；以下是基于实际本地源码的最小接入建议，不是已经存在的新API，不授权启动评估。不要修改冻结source，也不要把这些片段直接加进正在运行的服务。正式λ1采集必须保留原模型/TE/随机协议，只使用另行批准的诊断计划。
++
++## 必须避开的现有陷阱
++
++`benchmarks/b1k2026/evaluation/spatial_ablation.py:146-150` 会将**任何非空 `__spatial_diagnostic__`** 路由到已有paired单观测逻辑。该逻辑固定8182/8187/8188、seed42/43/44、首请求、重置/暖机/三条件。**不能把普通闭环逐决策身份直接塞进这个key**；否则并非原闭环。已有lambda分支在:210使用连接计数，:226-236保存的receipt没有真实job/unit/attempt。
++
++最小方案：新增独立受控的传输元数据key（建议 `__episode_diagnostic_context__`），在spatial observer入口先pop并验证；不传入wrapper/model/processor，不改变`__spatial_diagnostic__`原规则。仅批准且metadata声明支持的诊断服务启用，常规服务不发送。客户端/服务端不得因不支持静默剥离或降级后继续声称有证据。
++
++## 现有代码位置和真实字段
++
++| 精确位置 | 最小职责与数据来源 |
++|---|---|
++| `evaluation/stage_native.py:50-69` `run` | `owner/job.json`是真实父作业；`job['job_id']`、`job['checkpoint_sha256']`，双环境在`parallel_environments`校验输出/serve_spec；不能用logical batch |
++| `evaluation/stage_job.py:40-49` `execute_stage_plan` | 在初始化前生成实际`attempt_index`及`unit['attempt']`、`attempt_artifact_id`。把真实index传入initialize，不在unit_id的a01中猜retry |
++| `evaluation/stage_native.py:148-168` `initialize` | 已有`unit_id/source_episode_id/seed/attempt/state_ref`；打开真实trace并记录unit_start。这里设置backend当前不可混用的unit identity |
++| `evaluation/stage_native.py:127-143` `record_event` | 实际控制tick：model_action为t，step后为t+1；添加decision_request/decision_response事件，保留原日志语义 |
++| `evaluation/isaac_stage_backend.py:79-96` `observe/infer_chunk` | `_batch_obs()`给即将forward的实际观测；在:87 forward前算SHA、发明确request_id；:93记录**post-TE实际动作**，不是predicted chunk |
++| `evaluation/isaac_stage_backend.py:99-110` `step` | :104真正执行动作，:109 step确认；用pending decision绑定实际tick t→t+1，不添物理步/渲染 |
++| `inference/server.py:44-101` `session_server_class` | 每WebSocket创建独立wrapper并安装observer，:97委托上游handler；新元数据在observer中剥离即可复用现有action响应，不必重造WebSocket协议 |
++| `evaluation/spatial_ablation.py:141-146,210-240` `install/act` | 新key与paired分流；核对原始obs SHA和显式tick，receipt拷贝真实身份/request_id；不以connection counter作为物理tick |
++| `evaluation/spatial_runtime.py:14` `observation_sha` | 现成canonical：按key排序，依次hash key、dtype、shape、连续原始bytes。客户端必须先把实际tensor转成与wire相同的CPU numpy，不能hash字典repr |
++| `evaluation/spatial_diagnostics.py:253` `save_capture` | 现有NPZ metadata identity可扩充job/unit/attempt/request_id；实际node_names/layouts保留；捕获为空时记缺失，不制造均匀图 |
++| `evaluation/stage_native.py:183-196` `finalize` / `stage_job.py:71-74` | trace写unit_stop并关闭后才计算最终SHA；terminal写完后publisher读取正式valid记录再发布。不能在trace内写自己的最终SHA |
++| `workbench/artifacts/episode_diagnostics.py:145,174` `read/image` | 复用严格terminal/trace/identity/图片SHA；manifest位置由实际trace所属env + unit[-retryNNN]决定 |
++
++以上evaluation/simulation省略前缀均为 `benchmarks/b1k2026/`。本地上游实际网络源码为 `/nvme3/projects/GR00T/BEHAVIOR-1K-2026-a8247a8/OmniGibson/omnigibson/eval/utils/network_utils.py`：`WebsocketClientPolicy.act:118-153`打包实际obs，返回动作转torch.float32；`pack_data:298-315` tensor按原dtype转numpy，`WebsocketPolicyServer._handler:231-242`只返回action/timing。因此目前没有服务器receipt echo；可先用双方落盘的request_id join，不必新增response envelope或改上游文件。
++
++## 最小片段：明确是建议，不是已实现能力
++
++在stage_job当前实际attempt计算后保留index给initialize；由stage_native把登记身份提供给backend。seed指模拟器seed，推理噪声seed/schedule应独立实测记录，不用同一个字段冒充。
++
++```python
++# stage_job.execute_stage_plan, unit['attempt']计算之后（拟议）
++unit['attempt_index'] = attempt_index
++
++# stage_native.initialize，trace开启后（拟议）
++backend.diagnostic_identity = {
++    'job_id': job['job_id'],
++    'environment': output.name,
++    'unit_id': unit['unit_id'],
++    'attempt': unit['attempt'],
++    'attempt_index': unit['attempt_index'],
++    'source_episode_id': unit['source_episode_id'],
++    'seed': unit['seed'],
++    'checkpoint_sha256': job['checkpoint_sha256'],
++    'state_ref': unit['state_ref'],
++}
++```
++
++在backend forward前，仅在明确启用的诊断服务发送新key；**其余observations不变**。请求身份沿同一实际wire内容计算；每个新决策用唯一request_id（可`uuid.uuid4().hex`），传输重试沿用同一ID，不重新抽样。下面省略验证及持久pending细节，云端应补在现有预检/协议内，而非建立第二套launcher。
++
++```python
++# IsaacStageBackend.infer_chunk:87之前（拟议）
++wire_obs = {
++    k: (v.detach().cpu().numpy() if isinstance(v, torch.Tensor) else v)
++    for k, v in observation.items()
++}
++context = dict(self.diagnostic_identity,
++    control_tick=self.diagnostic_tick,
++    request_id=uuid.uuid4().hex,
++    observation_sha256=observation_sha(wire_obs))
++self.record_event('decision_request', **context,
++    rgb_sha256={k: hashlib.sha256(np.ascontiguousarray(v).tobytes()).hexdigest()
++                for k, v in wire_obs.items() if k.endswith('::rgb')})
++outgoing = dict(observation)
++outgoing['__episode_diagnostic_context__'] = context
++actions = self.evaluator.policy.forward(obs=outgoing)
++# 不额外forward/reset/改变TE，不输入physical_state/contact/held。
++self.record_event('decision_response', request_id=context['request_id'],
++    observation_sha256=context['observation_sha256'],
++    action_float32=actions.detach().cpu().to(torch.float32).tolist())
++# model_action和step也带同一request_id；step完成后diagnostic_tick += 1。
++```
++
++服务端在`act`开头新增key的pop/批准身份验证，**仍保留原KEY paired行为**：
++
++```python
++# spatial_ablation.install.act（拟议，须与正式scope校验一起实现）
++obs = dict(incoming)
++context = obs.pop('__episode_diagnostic_context__', None)
++paired_identity = obs.pop(KEY, None)
++if context is not None:
++    # validate_registered_episode_context应来自已批准scope，而非信任任意客户端。
++    validate_registered_episode_context(context, checkpoint_sha, mode)
++    assert observation_sha(obs) == context['observation_sha256']
++    assert context['control_tick'] == expected_tick_for_current_unit
++# paired分支仅由mode=='paired'或paired_identity触发，不由context触发。
++# 稀疏选取依明确context.control_tick；receipt/save_capture身份增加：
++ident = dict(context, connection_id=connection, lambda_value=value,
++             decision_id=context['request_id'], checkpoint_sha256=checkpoint_sha)
++# receipt保留原physical_action及noise_sha256，新增actual action_dtype/shape/SHA，
++# 客户端用实际float32转换验证model_action和step；不能只匹配相似动作。
++```
++
++正常模型λ1无需运行paired三条件；只在批准稀疏tick保存真实捕获。不得自动复制lambda0容错/重放路径到正式模型。现有observer在chosen分支为测量等价运行plain/measured两遍，正式评估接线必须由科研代码所有者确认开销及RNG/TE状态等价；不能在本轮数据发布中顺带改变。
++
++## 封口及自动发布
++
++1. terminal valid已写入、unit_stop关闭trace、最终trace SHA真实算出后，再从`read(directory,row)['identity']`取manifest identity。
++2. 新的只读publication binding sidecar记`job_json_sha256/terminal_sha256/trace_sha256`，逐决策记录`request_id/obs SHA/receipt SHA/capture SHA/raw SHA`以及实际动作float32→model_action→step的核验。trace SHA只存在于封口后sidecar/manifest identity，避免自引用。
++3. 必须匹配source job/unit/attempt/seed/checkpoint、t及t+1、实际观测/动作；失败时仅该帧不发布并记原因，不能将单观测/其他lambda条件绑定为真实回合。
++4. 复用V112 publisher的pending逐文件SHA、同身份manifest原子发布、旧manifest精确备份与PNG不覆盖；原trace/score不回写。新λ1以其自己的receipt/capture为准。
++5. 前端继续使用`_diagnostic_run`及`_diagnostic_episode_key`，无需新增一级页面或通用启动开关。现有manifest/image API就能读取；真实视频同步未认证仍null。
++
++## 已有真实请求/receipt（非新启动授权）
++
++现有服务归档：`Output/B1k2026/engineering/workbench-reliability/spatial-lambda-serving-request.json`；包含device=a100、gpu_index=2、port=5585、精确Train00120k、`residual_diagnostic="lambda0"`。本轮没有提交它。
++
++真实8187 tick0 receipt：`outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-call0.json`：checkpoint SHA `925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da`，obs SHA `7087c5acb06bbbcbc49cce94de89aa110ffad7d02827db6644468305afc4fbd2`。真实job=`8da3174da770`/unit=`ep8187-f1808-f2229-r001-a01`/attempt=1/seed43由terminal与外部binding核实，不在原receipt中伪补。新正式接线的目标正是消除这段事后join缺口。
+diff --git a/reports/workbench/episode-heatmaps-v112-publication.md b/reports/workbench/episode-heatmaps-v112-publication.md
+new file mode 100644
+index 0000000..2f63cb8
+--- /dev/null
++++ b/reports/workbench/episode-heatmaps-v112-publication.md
+@@ -0,0 +1,55 @@
++# V112：λ0十态首帧热图实际发布
++
++状态：完成所有符合独立观测证据的首帧发布；后续36个tick因缺证据不发布。类别：工程；主题沿用工作台结果诊断发布。没有新Agent/GPU/训练/推理/闭环，没有重载8765，没有Git写操作。
++
++## 用户现在可见
++
++刷新结果页，选择 **λ0十态批次** `v01-train001-20k-lambda0-three-v102` 的实际回合，展开诊断区，向下看距离/抬升曲线下的 **“视觉 / 残差关键帧”**。下拉可选真实右臂/左臂/全局Query。不是给V0.0或原λ1回合配图；这些条件没有绑定归档时继续明确显示未发布。
++
++新增 **30张PNG**，覆盖 **10个真实回合的tick0**；V111旧图保持原SHA，线上合计 **31张PNG**。每张是三相机RGB、semantic attention、semantic+geometry、两者差分的组合图，不是30个独立观测或30个独立实验。所有V112图共享概率色标0–0.08171144127845764，差分共享±0.0005798265337944031；不按每图归一化。Query来自真实NPZ node_names：`link:right_arm_link7`、`link:left_arm_link7`、`global`，不称为TCP、物理接触或因果像素归因。图内及界面标签明确 **λ0有效残差关闭**。
++
++## 逐回合结果
++
++|source|实际source job|真实unit|attempt/seed|新增/线上PNG|未发布tick及原因|
++|---|---|---|---|---|---|
++|8182|2dddb45f6bd5|env01-ep8182-f1712-f2189-r001-a01|2 / 42|3 / 3|60/180/360/720：缺独立模拟端观测绑定|
++|8188|2dddb45f6bd5|env02-ep8188-f891-f1133-r001-a01|2 / 43|3 / 3|60/180/360：同上|
++|8187|8da3174da770|ep8187-f1808-f2229-r001-a01|1 / 43|3 / 4，含V111原图|60/180/360/720：同上|
++|8181|114749c1dc03|env01-ep8181-f1506-f1849-r001-a01|1 / 42|3 / 3|60/180/360：同上|
++|8186|114749c1dc03|env02-ep8186-f1608-f2093-r001-a01|1 / 43|3 / 3|60/180/360/720：同上|
++|8190|ea9d153f9261|ep8190-f1267-f1642-r001-a01|1 / 42|3 / 3|60/180/360/720：同上|
++|8191|7900866c3b9f|env01-ep8191-f1332-f1761-r001-a01|1 / 42|3 / 3|60/180/360/720：同上|
++|8192|7900866c3b9f|env02-ep8192-f1207-f1515-r001-a01|1 / 43|3 / 3|60/180/360：同上|
++|8183|6b545287738e|ep8183-f1182-f1483-r001-a01|1 / 42|3 / 3|60/180/360：同上|
++|8185|e4042735121f|ep8185-f1622-f2173-r001-a01|1 / 42|3 / 3|60/180/360/720：同上|
++
++8182/8188严格发布在各自env/diagnostics/<unit>-retry002/；其他按实际env或单环境根。manifest身份逐字段取真实API/read返回，未把a01当attempt1。checkpoint统一SHA `925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da`；每条实际trace SHA等完整身份见 `diagnostics-v112/publication.json`。
++
++## 独立校验与原子发布
++
++复用V111规则，逐条重算两份core/extra transfer manifest指定的receipt/NPZ/raw大小及SHA、10条trace SHA；46个decision均验证完整raw observation SHA=receipt/meta、checkpoint/connection/tick/lambda、实际float32转换后的post-TE action=model_action(t)=step(t+1)、有效残差全零。10个首帧再分别核对实际`observation_refresh.after_rgb_sha256`三路RGBA与raw第一batch逐字节一致、terminal valid/source/unit/attempt/seed。不是仅信summary布尔字段。
++
++36个后续tick虽有服务端完整观测SHA、真实raw/capture及动作一致，但所有这些trace仅tick0有独立模拟端RGB记录，没有逐tick obs/request_id；不能用连接计数或匹配动作推导执行观测。逐帧拒绝原因保存在 `audit.json` 和 `publication.json`，不伪补SHA。
++
++每态重算真实原HDF5 SHA，读取其`data.attrs.config.env.action_frequency=30`与rendering_frequency=30；核对该env实际stage-native-spec中的stage_scene源码SHA及强制30Hz逻辑，manifest写相应control_hz_evidence，未用视频fps猜测。CPU使用已有venv及真实camera_attention/layout逆映射绘图，没有安装依赖/模拟/模型调用。
++
++新目录pending校验后原子rename；8187已有目录先完整备份和SHA核验，既有PNG不覆盖，新PNG以no-clobber链接发布，最后同identity manifest原子replace。旧manifest与原PNG完整留在 `diagnostics-v112/backup/8da3174da770/ep8187-f1808-f2229-r001-a01/`。旧图SHA仍为 `9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740`，V111旧图不参与V112统一色标声明。
++
++48份原始job/terminal/trace/spec/bundle/transfer/summary/binding文件SHA前后完全相同。暂停2978a76a4f85记录与V111备份对比另见postflight。原日志、正式成绩、冻结源与模型都未改。
++
++## 真实线上验收
++
++- 10回合诊断真实API **200**，所有31张图片真实HTTP **200**且SHA匹配；不是拦截/fixture。
++- 正式8765系统Firefox逐回合选择逻辑组内精确source job + stable native unit；全部 **31张PNG实际解码**，每张均用真实下拉控件选择。10份实际界面截图在 `diagnostics-v112/*-heatmap-live.png`；已人工查看8182截图，热图在曲线下方清晰呈现。
++- 十段原视频均672×448真实解码、无媒体错误，Range1024字节全部 **206**。
++- V0.0历史成员未串图，明确“未发布视觉”。B1K2025→LIBERO→B1K2026及普通刷新均 **0诊断请求**；点开才读取。
++- CPU **12 passed / 0.93s**（8个本轮归档正负门禁回归 + 4个既有诊断测试）；含错误RGB/checkpoint/connection/执行动作/transfer SHA拒绝、后续tick动作匹配仍不发布、旧文件不变验证。compileall通过。
++- 服务PID仍 **2155542**，active/running，NRestarts=0。本轮不需要且没有重载；没有控制外部GPU或提交任何实验。协作列表仅/root；本地既有作业/计划未发现另一V112发布任务，发布脚本也加独占锁与重复回执拒绝。
++
++证据：`diagnostics-v112/publication.json`、`audit.json`、`live-browser.json`、`cpu-tests.xml`、`preflight.json`、`postflight.json`。新增脚本为 `scripts/publish_bound_episode_frames_v112.py`、`tests/workbench_episode_heatmaps_live_v112.py`、`tests/test_episode_heatmap_publication_v112.py`；生产server/HTML/模型/采集端源码零修改。
++
++## 云端交接与剩余缺口
++
++详细可行字段、精确函数行、最小代码片段见 [逐决策接线交接](episode-heatmaps-v112-handoff.md)。重点：现有 `__spatial_diagnostic__` 非空会误进paired首观测分支，正式闭环应使用独立元数据key在observer入口剥离，携带登记job/unit/attempt/seed/checkpoint/tick/request_id/full obs SHA，动作与step沿同request_id记录；封口后才算trace SHA写只读发布sidecar，避免自引用。没有自行接新启动选项或改采集框架。
++
++未验收/未补造：36个后续tick、原λ1图、目标mask、精确录像帧同步。这里发布的是λ0残差关闭条件的真实观测attention，不证明抓取成功或方法增益。补λ1需后续获批采集与正式接线，不能将这些图挪过去。

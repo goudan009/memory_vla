@@ -15,10 +15,10 @@ from evaluation.scripts.groot_web_launch import LaunchManager
 
 @pytest.fixture
 def native_record(tmp_path):
-    def create(relative):
-        output = tmp_path / 'Output/B1k2026/v0/v00' / relative
+    def create(relative, version='v00'):
+        output = tmp_path / 'Output/B1k2026/v0' / version / relative
         output.mkdir(parents=True)
-        plan = dict(kind='b1k2026_websocket', version='V_0_0', output=str(output), job_id='fixture')
+        plan = dict(kind='b1k2026_websocket', version='V_0_1' if version=='v01' else 'V_0_0', output=str(output), job_id='fixture')
         (output / 'job.json').write_text(json.dumps(plan))
         video = output / 'env01/videos/popcorn_301_0.mp4'
         video.parent.mkdir(parents=True)
@@ -29,6 +29,19 @@ def native_record(tmp_path):
         (output / 'env01/evaluator.log').write_text('episode complete')
         return output, plan
     return tmp_path, create
+
+
+def test_v01_jobs_advertise_canonical_video_reference(native_record):
+    root,create=native_record
+    output,plan=create('train001/step012000/eval/task040/eval001',version='v01')
+    launch=LaunchManager(root,log_root=root/'logs')
+    log=root/'fixture.log'
+    log.touch()
+    status=launch._status(dict(id='fixture',plan=plan,process=SimpleNamespace(pid=0,poll=lambda:0),
+                              gpus={0},log_path=log,command='fixture',started_at='fixture'))
+    from urllib.parse import parse_qs,urlparse
+    video=next(a for a in status['artifacts'] if a['path'].endswith('.mp4'))
+    assert parse_qs(urlparse(video['url']).query)['run']==[output.relative_to(root).as_posix()]
 
 
 @pytest.mark.parametrize('relative', [

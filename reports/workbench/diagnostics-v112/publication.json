@@ -1,0 +1,2153 @@
+{
+  "rows": [
+    {
+      "job_id": "2dddb45f6bd5",
+      "source_episode_id": 8182,
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "attempt_index": 2,
+      "seed": 42,
+      "steps": 954,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env01",
+      "row": {
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "source_episode_id": 8182,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 954,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 954,
+        "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+        "sequence_success": false,
+        "seed": 42,
+        "attempt": 2,
+        "attempt_index": 2,
+        "invalid_attempt_history": [
+          {
+            "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+            "source_episode_id": 8182,
+            "execution": "independent",
+            "valid": false,
+            "stages": [
+              {
+                "stage_id": "task040_1967bff4ce71",
+                "occurrence_id": "skill_3",
+                "status": "not_reached",
+                "steps": 0
+              }
+            ],
+            "steps": 0,
+            "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+            "invalid_reason": "native stage backend: Websocket connection error: received 1011 (internal error) Internal server error. Traceback included in previous frame.; then sent 1011 (internal error) Internal server error. Traceback included in previous frame.",
+            "sequence_success": false,
+            "seed": 42,
+            "attempt": 1,
+            "attempt_index": 1,
+            "duration_s": 312.05603947199415,
+            "invalid_attempt_history": []
+          }
+        ],
+        "duration_s": 668.7732459289837,
+        "video_ref": "env01/videos/env01-ep8182-f1712-f2189-r001-a01-retry002.mp4"
+      },
+      "target": {
+        "run": "b1k2026/2dddb45f6bd5",
+        "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+      },
+      "identity": {
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "seed": 42,
+        "attempt": 2,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 2,
+        "source_episode_id": 8182,
+        "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+        "trace_sha256": "89f6f38bd81051f83d77c3988b551ee5a8001ba1e218c513579b4f89a636efed"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402820.hdf5",
+        "raw_sha256": "35df9b119c9058f73ba094b74c9b0e199964a339e9f33ce5c6c2db0b1a66db72",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env01/stage-native-spec.json",
+        "stage_spec_sha256": "1784d85aeedcd08c2c394b0960c4e24df391b90efba4c0c01d9476329ed6be08",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0000-call0.json",
+          "receipt_sha256": "f8babd8f1cede0c71960d481439111f8bb638cc5026ad2b182dfa7c2949ad0e2",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0000-call0.npz",
+          "capture_sha256": "3029a58e9b13a2ee6a9836a9f3d1185cf3b3cfbfd207017d5cc5f0bab5dd41a5",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0000-raw.npz",
+          "raw_sha256": "7cccb30986ef588cd17afe3a452832c5c5960089ab3976f1627557d12b7e2a21",
+          "full_observation_sha256": "4556521b1017dcd181489c6425b590d8afb64535a2c11a79902dcaa41b82aff4",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "b26694ce979cd2fb022630a7aae75e26bc8063b1f0c4afc645250eacfe652421",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "0d69089ce0b276d3ccc9941ade21cebc20f930320b1a53002b31318d11c8384c",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "71fd8d01396d3fe43fa5f5a6fa054083e3697944a076b66532521591a076ceca"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8182-tick0000-right_arm-v112.png",
+              "sha256": "6af86c9679f3f1d39482e0645d26f6dc552ed3e3b55210a6a18ff7d95c161afa",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8182-tick0000-right_arm-v112.png",
+                "sha256": "6af86c9679f3f1d39482e0645d26f6dc552ed3e3b55210a6a18ff7d95c161afa"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8182-tick0000-left_arm-v112.png",
+              "sha256": "d1ed37fb8b989080e9d5445d8d14267e46173df686e2a2b1f44a760744a26f4f",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8182-tick0000-left_arm-v112.png",
+                "sha256": "d1ed37fb8b989080e9d5445d8d14267e46173df686e2a2b1f44a760744a26f4f"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8182-tick0000-global-v112.png",
+              "sha256": "c052dc83b83837d300d884a88f8d8e0cdebf4a962d630779f65d38f9f4afd391",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8182-tick0000-global-v112.png",
+                "sha256": "c052dc83b83837d300d884a88f8d8e0cdebf4a962d630779f65d38f9f4afd391"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0060-call0.json",
+          "receipt_sha256": "bd002f49ce3ef67bb9bcb5a843970e5278eb197198690b8e71fb0f16b7afa9d2",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0060-call0.npz",
+          "capture_sha256": "a1a7eca253634928fe663c9abea72299376cf578e1e2f10e1d4bf1f23b27ae19",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0060-raw.npz",
+          "raw_sha256": "c9d668996be962b6b330e83f5a264a35977fd6e992afb9031cb3f1da4c14d9e6",
+          "full_observation_sha256": "9f78ac5c0ee523759feade980fc00fed5d4d4ed3add9c14f346d1335903e498a",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "1c6d2c4543b18e48c8a85f17ef56b1f582b7bf7ddec5665b8d8e5325071aa0d7",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "a24b140b0c6560b76928b938f7a2c198f825f183c9bafb54fbfde02500f7c418",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "46a70999e6fbfa8c718dac979f521a8f41d7a53023b3b627c7c6b01d1f2acd86"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0180-call0.json",
+          "receipt_sha256": "e16aada219230cadd1ae159949b550603b7dd01d31673b57b4e6a7fccb89e7e7",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0180-call0.npz",
+          "capture_sha256": "c36e9b863b664bcf5f4bcd1b66a0ceb099b486e07376cb771eeb7b96af4e4bdd",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0180-raw.npz",
+          "raw_sha256": "b5f0dc685a35eb321203406b635063fafcb85ff4dcbe02bd50ac4e62c28ce67b",
+          "full_observation_sha256": "587ce3a5e123c3fd9363cb3f912883137efa7cfea417c4f9e9d01d3b1838734d",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "c553172bf1ac020fa46ebf0c88e0302b386f2268f7a0b4881820602142e562f1",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "0592abedf1778aad2cbbedb36d0bbc74a11582ee1d5f6ffff42b727cb1ed35ac",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "dff345aedca279f38a0c1b4adb13ba377a2b7fe5e5edf43d5d0713501d2c4094"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0360-call0.json",
+          "receipt_sha256": "92893aa5165d3c4ad5be8f9741ff03d5cb82462be6bc91702c94f16391d8a7a8",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0360-call0.npz",
+          "capture_sha256": "3fb400f211435401e657471400e1ac10790fc1d329bd3bbc68e1f767592e38c9",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0360-raw.npz",
+          "raw_sha256": "9f6415bcd4daeb90578e918e0e664e056f8695b94ea375669f17de9c10edea52",
+          "full_observation_sha256": "f252376826d623e60564767a117ea3c38d269b2987197ca0490c28fa963e8abc",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "98f1be4efc241d0271a87832de6afc29c949a78c1ecbfb8532d8bc20f1e159f1",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "105d8a8f3824727eb84340b6ce26c44738129746da957492633018576d0a1042",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "93b0a1751b51302ec53039661046a908e527dfb3e35444e444946e4edad5da33"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 720,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0720-call0.json",
+          "receipt_sha256": "393813470549091673d74f043680b2e39371ad22d45515ee89f108f2838c49dd",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0720-call0.npz",
+          "capture_sha256": "93706cdbd1815d3d6ba1186ad937cc705badd74356fd3280ba68192ec7368fbb",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0720-raw.npz",
+          "raw_sha256": "e9b70e039224050061abc60a5e229759f8288872627e6a37ce4b2e091f201ea0",
+          "full_observation_sha256": "535673c1c715defa73ad0cfb3e1267a59fb22a6e835fcbce4d3cd9986faaf45a",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "8521ecaec2955b08bf665b8908f57f60e04745761a5cf11c8994b769a785f979",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "aebdda2ce48c3e43bfb9a351c3c7cf5c6b5d0b4d5a56e3ef6c07eb8e764ca130",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "ac942d8745763c0b1d85deaeaa1e383c0d9f6d21da62b5f116ec8f07b4643739"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env01/diagnostics/env01-ep8182-f1712-f2189-r001-a01-retry002/manifest.json",
+        "manifest_sha256": "5d238b8d0890bf485bc1e3b8ca6521de3a61b9cbc553cb33064f9865626a8ae2",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "source_episode_id": 8188,
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "attempt_index": 2,
+      "seed": 43,
+      "steps": 484,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env02",
+      "row": {
+        "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+        "source_episode_id": 8188,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 484,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 484,
+        "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+        "sequence_success": false,
+        "seed": 43,
+        "attempt": 2,
+        "attempt_index": 2,
+        "invalid_attempt_history": [
+          {
+            "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+            "source_episode_id": 8188,
+            "execution": "independent",
+            "valid": false,
+            "stages": [
+              {
+                "stage_id": "task040_1967bff4ce71",
+                "occurrence_id": "skill_3",
+                "status": "not_reached",
+                "steps": 0
+              }
+            ],
+            "steps": 0,
+            "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+            "invalid_reason": "native stage backend: Websocket connection error: received 1011 (internal error) Internal server error. Traceback included in previous frame.; then sent 1011 (internal error) Internal server error. Traceback included in previous frame.",
+            "sequence_success": false,
+            "seed": 43,
+            "attempt": 1,
+            "attempt_index": 1,
+            "duration_s": 313.47725127698504,
+            "invalid_attempt_history": []
+          }
+        ],
+        "duration_s": 505.33516908000456,
+        "video_ref": "env02/videos/env02-ep8188-f891-f1133-r001-a01-retry002.mp4"
+      },
+      "target": {
+        "run": "b1k2026/2dddb45f6bd5",
+        "episode_key": "native:env02-ep8188-f891-f1133-r001-a01"
+      },
+      "identity": {
+        "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+        "seed": 43,
+        "attempt": 2,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 2,
+        "source_episode_id": 8188,
+        "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+        "trace_sha256": "45e6429d2c3a7159a543741bfcad3cccb482ef183a7b23b9de969c7ebe873449"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402880.hdf5",
+        "raw_sha256": "3033f0973450064f481e8c21486ad1c291a266b9771b1905351b0068c577d2de",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env02/stage-native-spec.json",
+        "stage_spec_sha256": "66eab2999a1a0948ab96550e59ca6d1f22d2850a492bfba6a8b2a30029adecc9",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0000-call0.json",
+          "receipt_sha256": "127099695d4c3a6b844e313e3cc57ee88dc34ee921b9d59e01d878096c91bdb4",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0000-call0.npz",
+          "capture_sha256": "a0c3ad612ec4515ea6aee361740b01437ef237e0848721cbba0c9cbbf68f774f",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0000-raw.npz",
+          "raw_sha256": "88ec3a803c4a9336b2fca1513eff953ad0db556c1e4aafad180548f428c5b6d8",
+          "full_observation_sha256": "b4bdf44a7c31c8739168af400d2b75377408214060b83fbd594e1d981c0cf24d",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "c65169ab56e73da76d7db742bbf70774e93208020fde7c20fa3fc1bc8fb2d1a9",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "b268de9629d8fa7c456f6126d65122e1048b62d3e51299b774ab90e869c5ea2f",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "b16862d8a0445101f8e09501726eec7874109e04d262c7152c43ad216132d3e0"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8188-tick0000-right_arm-v112.png",
+              "sha256": "4ab64bdf509dedac4b520fef17b5c7592954a0848a0388c972394afcf0949785",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8188-tick0000-right_arm-v112.png",
+                "sha256": "4ab64bdf509dedac4b520fef17b5c7592954a0848a0388c972394afcf0949785"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8188-tick0000-left_arm-v112.png",
+              "sha256": "1e97a94f0f283415bfe3a284876c871bbfd92474c0edbd905b492f27ce31b096",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8188-tick0000-left_arm-v112.png",
+                "sha256": "1e97a94f0f283415bfe3a284876c871bbfd92474c0edbd905b492f27ce31b096"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8188-tick0000-global-v112.png",
+              "sha256": "fa82f4ad05ba099f705f9af8033e8a0ba6c18ecbd14ea2d7e03fd9eae63d7191",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8188-tick0000-global-v112.png",
+                "sha256": "fa82f4ad05ba099f705f9af8033e8a0ba6c18ecbd14ea2d7e03fd9eae63d7191"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0060-call0.json",
+          "receipt_sha256": "cc296e921a212508cb284b070dddeeefef4ee7621f95ea891bc8b04da3e78df8",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0060-call0.npz",
+          "capture_sha256": "0d494328976b3ee578064e390241c7bce92d52c5030a4a311594bacb578882c6",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0060-raw.npz",
+          "raw_sha256": "d05d8331c697e2960e0f6abe2295fac2a396595be6889a9173cc8b0136119373",
+          "full_observation_sha256": "8282cfaedb5702dd7899907387a3b15c88e7b41e9436ff0d73e2dea2a6d872c7",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "5570b154514ae20f8ce2986184f77d30d317916e37b76ab6cfe0ca4c42f1efc1",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "723f1d20f4a57c91e6d409154d25a925f42cd112ef9133944f9089001bea8f99",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "ed375d0cb28b02fbac35e7cfcccba47697a275400215cf46bcbd8bc80a86c8a5"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0180-call0.json",
+          "receipt_sha256": "b507f5cecd116978f27ea3e2b8b35c39c7e122714651ac51080a94989723f941",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0180-call0.npz",
+          "capture_sha256": "83c31960ecc3b4dfdfa99aca3d24e36305e90a88ebb4d95ea9f29736e222c43a",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0180-raw.npz",
+          "raw_sha256": "d3345c7ff7b879301dcc2b71fb52018626e021360328687da7f2d7ab7d55aa02",
+          "full_observation_sha256": "8126a2cb2d26dee58bb1eaed96f4f499932e52c9f391f4a4f455c165863f4ffa",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "5589bc433db1441a1c96f1f09702ba475fcba875ae547bf52d8fbff149371217",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "48729f1a50df16bc043feb00b3831f2a6d5d26378a44ee91bbcee0f202ce9afc",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "82c0f8ab9e53a3743b393408ef54bafbd19915fda86d7ccb0f360027c66d5f01"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0360-call0.json",
+          "receipt_sha256": "363a009d4ade4baa9a966493e09e68447ba2f8837d1682677f100457125e702c",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0360-call0.npz",
+          "capture_sha256": "092756ab82ded33467c97f2857653a8c5411cef9199ddbb5b60c54598652cbac",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0360-raw.npz",
+          "raw_sha256": "75427bad394b74da382ccc09941a4b1a8a6ce1ca29f188bb82b7160f651d4aaf",
+          "full_observation_sha256": "036b252d48731adcd6b42f2797be359b61c4fcb325f14c8ab6402a3f7e89490f",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "cc5ee834506f92a46aceb29a6b835421f2dcbf682bdc870c26c0d150b3539061",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "c405ad6eb5cc262fb061705799993d9dc923b0e63dca3079edc65a0f99027363",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "ead5d25d26dcdf01c68944f1889215a8fac69972915895316607268cc205b416"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env02/diagnostics/env02-ep8188-f891-f1133-r001-a01-retry002/manifest.json",
+        "manifest_sha256": "c46e5d94c77dc14da7b88af1dea35cd3ce2ef51d5215da6f21ccd1de316c0dbc",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "8da3174da770",
+      "source_episode_id": 8187,
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "attempt_index": 1,
+      "seed": 43,
+      "steps": 842,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008",
+      "row": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "source_episode_id": 8187,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 842,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 842,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "sequence_success": false,
+        "seed": 43,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 596.9354673270136,
+        "video_ref": "videos/ep8187-f1808-f2229-r001-a01.mp4"
+      },
+      "target": {
+        "run": "b1k2026/8da3174da770",
+        "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      },
+      "identity": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8187,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402870.hdf5",
+        "raw_sha256": "cfe178793b1dd0736b12c1604bd35fe2d492573d60546a9a74069c9829e7ddd4",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008/stage-native-spec.json",
+        "stage_spec_sha256": "19ade4b81dd94eaa102c31a1f7b591d02a7222bf423c0bbe4fd56b1b1fb87eeb",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-call0.json",
+          "receipt_sha256": "c92313a5be20b4e078f91fd3cf6869e5ce47710a3626cfade9f4b69c740a8f20",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-call0.npz",
+          "capture_sha256": "c8cfdc0e3bb76715344180bc8ab22b536a6a583804360d6faaa673bfa11d3558",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-raw.npz",
+          "raw_sha256": "a696b0176d8736af939754c08fe776cc0c9ddcd47f04a29283f92021bc757d27",
+          "full_observation_sha256": "7087c5acb06bbbcbc49cce94de89aa110ffad7d02827db6644468305afc4fbd2",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "80fbe534660565fad9f48c964ca5c6e5d0c134f5d81f03900355b0e35dd0ddd1",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "b9d65c2a97b451a8c12f763c44f24e8e4b8a262382eabfcc5639c7ccac4179da",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "34555c78e2b494924053654d65e97127e60a2b706c1766641a7bdde22b918011"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8187-tick0000-right_arm-v112.png",
+              "sha256": "b25120b01ae87b22dcaa2e55865ad75ae4b1f2d4c3cc8c3ab692d52dfb729093",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8187-tick0000-right_arm-v112.png",
+                "sha256": "b25120b01ae87b22dcaa2e55865ad75ae4b1f2d4c3cc8c3ab692d52dfb729093"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8187-tick0000-left_arm-v112.png",
+              "sha256": "1c7e2653680cfe8e3f9b908eb721c382b7b5d6225a3f8957ad93b3cc9056fcdf",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8187-tick0000-left_arm-v112.png",
+                "sha256": "1c7e2653680cfe8e3f9b908eb721c382b7b5d6225a3f8957ad93b3cc9056fcdf"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8187-tick0000-global-v112.png",
+              "sha256": "ccfd2faf98ad08ea16ccaa29235775d46769e24bca4ffc1b78ba902ff9395359",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8187-tick0000-global-v112.png",
+                "sha256": "ccfd2faf98ad08ea16ccaa29235775d46769e24bca4ffc1b78ba902ff9395359"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0060-call0.json",
+          "receipt_sha256": "91d72f8df2044ce2d1ccfe3bed85017a1e1c9176862b43a0b898d1b70f31933a",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0060-call0.npz",
+          "capture_sha256": "d7ef0ab62f99a4ac1786fddb1785c2383ea7ea701e938dd14815683c2a80a878",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0060-raw.npz",
+          "raw_sha256": "36bf4d4a7aad7e80afe4b816fdcd57f1c000b35158154206d71d28c0bbf57109",
+          "full_observation_sha256": "bf7f9b7d13eb8676ec99054b45193d069fb5b5a3b0204815563a9a788518459b",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "903e826498c22741365f419faa69490c253a26268965938d16c495f7592f0104",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "d7fd3bc843d780a7e359d503d66a183af6a38c3249383092c441596b01729e4a",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "c9971b31c6325832e2c497edcc351cb3732cee2104ef41fd63d15061b4454665"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0180-call0.json",
+          "receipt_sha256": "3c98473a995d7425b8d1dc74b27c9a1cf759c6bb16c8fb25790c7d3a1bfab925",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0180-call0.npz",
+          "capture_sha256": "2fa5a6d1fcbcf9f393e9022216a681b0b92ecc4cc599c74021b124de922592d5",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0180-raw.npz",
+          "raw_sha256": "d55d36b848ba04808ab6829723447ffb91496eabbda7dbf31a0d0e2a7fa05cf1",
+          "full_observation_sha256": "b289941eed9df632c67b0a3721a35f25c9bb363c8f9a32d9fe68d35ca35d56cc",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "7f4c68d6e180ef98c0a2dff3538dc64d2ea0aa164f352ed2b6bfdf349f717837",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "f3118e062b652990ce43db249cad21eecbe275b566e64e68c43e9d6f051df7df",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "243ff3dea9d38c9ce9c4ef147da4f55e6511275f5eef20c8c76872c37f62ce9f"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0360-call0.json",
+          "receipt_sha256": "94f0c5a100851457281af761e708142a2756e0e2672e6d447729ac85f172cba1",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0360-call0.npz",
+          "capture_sha256": "e718fd4e19c53176ee0adaba17ee72fb904e643fc507d00bdfcce00bde1b5ac8",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0360-raw.npz",
+          "raw_sha256": "9aa28c6f58a9488e5ad0ccd4e75f5b9c774d82fbca6e15ffd7fc97fff404289e",
+          "full_observation_sha256": "b8f9d3121b77722d7157cb2c17485d37b886ee7063edadae43691d355aeacf86",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "4b984fc5400d25a9d60c197f603708c4de4f3a25bb8586cde882890c11b6480c",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "bfd2ac23b24e8606fc1564ccdfca55238e21c970012dbb65b2154290f793a61d",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "6f0a0ae89e7f3759ed4edcab34a60397255def357fc834611d96496a70ce5ae4"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 720,
+          "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0720-call0.json",
+          "receipt_sha256": "41377aee92bfeeacd3c3d606d27a740e71946a637cc1e744d5579a58fdc83ba7",
+          "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0720-call0.npz",
+          "capture_sha256": "e7c83d008739c5b82d7ada71fe8e4d6ccaccfc0ad0d94686f6ba67bd19e0091c",
+          "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0720-raw.npz",
+          "raw_sha256": "9b8f80bbf3f60ccf6a3ce4a0ecfa1a885b6184eac46117acf3c9222f69b98a42",
+          "full_observation_sha256": "4afb5c6fbb51224aaddd3f82aec27fc51491a11f4bc7d8021980107cfcc629d8",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "61ac723d130946a2151fc6c8654de05774930176aba12d15b9e9f8f52bdf25a5",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "dffc4864de6a9374ab725b87a547fb8f38edfb73948b2e961c81eea96b75487f",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "5a036093307cb9457a6d5f314d2f0764b8ae8470dd6265ea56c0be1dda4e6b88"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "preserved_manifest": {
+        "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/backup/8da3174da770/ep8187-f1808-f2229-r001-a01/manifest.json",
+        "sha256": "a7b1165af4d2b979081d9295deea13ffb390554c050f4cd0d097585d722b9432",
+        "frames": [
+          {
+            "id": "lambda0-right-arm-tick0",
+            "kind": "attention",
+            "control_tick": 0,
+            "label": "λ0实际首观测·右臂attention（非TCP；未施加残差）",
+            "file": "tick0000-lambda0-right-arm.png",
+            "sha256": "9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740"
+          }
+        ]
+      },
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008/diagnostics/ep8187-f1808-f2229-r001-a01/manifest.json",
+        "manifest_sha256": "f91572880daf94888f135e3b8a3286dac9e3e8c7542afd3d9f6a55743b414bcf",
+        "total_pngs": 4,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "114749c1dc03",
+      "source_episode_id": 8181,
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "attempt_index": 1,
+      "seed": 42,
+      "steps": 686,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env01",
+      "row": {
+        "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+        "source_episode_id": 8181,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 686,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 686,
+        "state_ref": "native-state:fda58e9fd1bd70202002c0609a4b426f953e6fc69ed00d8088a1b2a30cb91095",
+        "sequence_success": false,
+        "seed": 42,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 589.84271532399,
+        "video_ref": "env01/videos/env01-ep8181-f1506-f1849-r001-a01.mp4"
+      },
+      "target": {
+        "run": "b1k2026/114749c1dc03",
+        "episode_key": "native:env01-ep8181-f1506-f1849-r001-a01"
+      },
+      "identity": {
+        "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8181,
+        "state_ref": "native-state:fda58e9fd1bd70202002c0609a4b426f953e6fc69ed00d8088a1b2a30cb91095",
+        "trace_sha256": "d5622634444bf2276afefb6a7ed038526124d5a4cb1d92b27fbeeb1fea714808"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402810.hdf5",
+        "raw_sha256": "f2c645971ea5c5b7856fe4f8ec48cfb9c88788be82886c1bdc830fb4857c158c",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env01/stage-native-spec.json",
+        "stage_spec_sha256": "d8014a0dd3302cbade4eb77516b9dbbac9b2a1d2f929602786fb73f94571e878",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0000-call0.json",
+          "receipt_sha256": "5ecb9bc8a522863ffa099ad887edf32ef6c3ffe0b9be07e588c67e4b849ead68",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0000-call0.npz",
+          "capture_sha256": "52662c04cdb9996c0df319e26052e2963cdd529e949925818572f7ae2fb090b5",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0000-raw.npz",
+          "raw_sha256": "3b6b64ed4c1a5414968e4df2dcef44cd8a66402492ed7e7cb96116e244089045",
+          "full_observation_sha256": "b5dda52bc4652315475a30929b6aa95b5a0862e22ff0636caa7886020b2e475d",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "439ca56e8d1765cc5e48295f69699ebff31a16247c261def8d349b89b1fc8f45",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "10374f3aba974842fd1e0874233c56a9c4c23dc9e97d7fccc8ab1129d0acb78a",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "818e53911feabbbe4ebdc6b4801b460f2ff359a884324902881121f7d2d4894b"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8181-tick0000-right_arm-v112.png",
+              "sha256": "d08b7b101e67c17eda3884be573e3fa338ea8c8b31b11673eb5fa9e77de8bab1",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8181-tick0000-right_arm-v112.png",
+                "sha256": "d08b7b101e67c17eda3884be573e3fa338ea8c8b31b11673eb5fa9e77de8bab1"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8181-tick0000-left_arm-v112.png",
+              "sha256": "dc0a15829139801a01daddb269bd2a34bb175ece77fc273637ffdef76141050f",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8181-tick0000-left_arm-v112.png",
+                "sha256": "dc0a15829139801a01daddb269bd2a34bb175ece77fc273637ffdef76141050f"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8181-tick0000-global-v112.png",
+              "sha256": "5368ce4a24355ed044a70c4820261953302f0858707da465a916d44f53162816",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8181-tick0000-global-v112.png",
+                "sha256": "5368ce4a24355ed044a70c4820261953302f0858707da465a916d44f53162816"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0060-call0.json",
+          "receipt_sha256": "1e1347aa5b2262a3e52987d7ce91abe0ded293aa1a89dd478b482f65e20d31f8",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0060-call0.npz",
+          "capture_sha256": "edaf32b93bec6f9308922e052b2ccf20ffe87318ea09acd3f703a8c791a04f86",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0060-raw.npz",
+          "raw_sha256": "ca0f49370aa31f872440c0c96ac1b3cfd55e2231278c8c19b2f237b3249447eb",
+          "full_observation_sha256": "8de0e411cb95f5bf346ee807fffb265e089f36d475f5e31a331f291c9218bba8",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "5cd870c160f8fb598f211c0a9d6ffdd0a91bd1cf0603165a1694b643f5a59ee6",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "2ec934354d6e454d941801295e2c65b73eaa7292fb72394734bdc85ce0c3dbfb",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "30561be5cbcd5887c46055f6424cba24932e29d9f9c4fd60dce4f7e8cbddd093"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0180-call0.json",
+          "receipt_sha256": "b101636ca9d6294faefa64b7038792ea35e253d22c7a2013eb2f7bf4f5ba1c17",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0180-call0.npz",
+          "capture_sha256": "db3c226c736997b0e2490a5e695522c1ab076731f3884a377e7a86f44e69cd8b",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0180-raw.npz",
+          "raw_sha256": "781aae221e4b8abdb64285a129b80fdeb517d28dbc62a38c6377b42706fef7f1",
+          "full_observation_sha256": "2255b326747645cf62c55387c987cda2ebd096dfbb0c4f1a78bde4981a7c7398",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "540093203a9118474cc261d706719ef64ae87fa5b4a14342a0c03ef6dc26a5a2",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "42ee584af1a1ddd7a71b7ebbe6b9c2b4f5bc6dc8005db5fb3bff4e68ed2e4dc2",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "b1be40a066c6d02f6ed83c583938e27fdfa3c1768f8b164af7803c0e6e689d92"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0360-call0.json",
+          "receipt_sha256": "1120c540c8b0e00f1480888951c98f305155124ebf0a74403db9d80f036172bf",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0360-call0.npz",
+          "capture_sha256": "3434b48e10964a262f9b6a7de451a1ab960b677774f9f3e47572df50566f6e24",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0360-raw.npz",
+          "raw_sha256": "5feeb46de1fd03e8dde56257913c5a9f87a3968a86e90ce29113a73effe436e3",
+          "full_observation_sha256": "6e3f0856f86533e0079c010f24160199856f4e684c96eda1a7db290bbc24fe10",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "c1092ee34250a50080c4b49b15a2a8dda6c8e6ab7f86d0e2bf93cd323420fded",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "b5b6376f43230d5824ecfeb2591f970cae679e9d1fbee40ab1ab6905db6a4377",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "6695bf338fb71b15211c0dfc23e8026e26a82c9bdb4c16901f8767d85d3b6032"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env01/diagnostics/env01-ep8181-f1506-f1849-r001-a01/manifest.json",
+        "manifest_sha256": "12b1e200ac59d7f32602cb630c45b70480482e59243753d9496aca65da221651",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "114749c1dc03",
+      "source_episode_id": 8186,
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "attempt_index": 1,
+      "seed": 43,
+      "steps": 970,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env02",
+      "row": {
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "source_episode_id": 8186,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 970,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 970,
+        "state_ref": "native-state:9d3eacc03ffbfd7d08af8b954e1384974a786041b3022c324b8a3ad4b7bc6bf9",
+        "sequence_success": false,
+        "seed": 43,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 687.8504485320009,
+        "video_ref": "env02/videos/env02-ep8186-f1608-f2093-r001-a01.mp4"
+      },
+      "target": {
+        "run": "b1k2026/114749c1dc03",
+        "episode_key": "native:env02-ep8186-f1608-f2093-r001-a01"
+      },
+      "identity": {
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8186,
+        "state_ref": "native-state:9d3eacc03ffbfd7d08af8b954e1384974a786041b3022c324b8a3ad4b7bc6bf9",
+        "trace_sha256": "47a5b51888f51f05968041630d9b0fd70d32c9b6a31aaf8a31e87928ab0c3a17"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402860.hdf5",
+        "raw_sha256": "54fb6a124096c02bc71bc167d5ea9bce73fcd7e511f41d25cf104f4d64bf9a3e",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env02/stage-native-spec.json",
+        "stage_spec_sha256": "03b153a6b61569e0ea549b0b3780c18a70e0ab8b9bbc61c44735856cfc296400",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0000-call0.json",
+          "receipt_sha256": "0b259b84705a3e22abcf84e9967c2b33628746784aa3b8966a897d53bd22d906",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0000-call0.npz",
+          "capture_sha256": "e36972ad2dae454bf96d6cdca6f09a0bf6205eebf98b696952bbcbd5636382d1",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0000-raw.npz",
+          "raw_sha256": "ecb149158f50fcd25f38cb7650d8c3afdabfcab86e0ac5c0a3c7b6fca3129130",
+          "full_observation_sha256": "eff529b135f9f44bdd1e2b8e7f4ffe26088428608cdf4b7728a99ae3c65577bd",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "b08379db1de603ae07090211bfdc61d7365d8483d862d241e760964b61868b42",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "1977d7ffe2f38f73d149c1b1086caf61de1a5467c9e318809b7eec3cf01e71fd",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "6e190d1f064d11499823bbb503007c7b1363fb5f6609eab5cd55ffc7b1528a9d"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8186-tick0000-right_arm-v112.png",
+              "sha256": "1cb00c3303bff68afa4617a72f9b795859b177a669d592a92655d3fd674d9277",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8186-tick0000-right_arm-v112.png",
+                "sha256": "1cb00c3303bff68afa4617a72f9b795859b177a669d592a92655d3fd674d9277"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8186-tick0000-left_arm-v112.png",
+              "sha256": "d7421fa581c7c6a3fba4c4e8f1c8b2363f7d0fb4519743fc50775be8c6a4b6e4",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8186-tick0000-left_arm-v112.png",
+                "sha256": "d7421fa581c7c6a3fba4c4e8f1c8b2363f7d0fb4519743fc50775be8c6a4b6e4"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8186-tick0000-global-v112.png",
+              "sha256": "3a2bc1d6d36a934d07f235dd57318fd5d9c72cb0307db203de98c4baadbc1a50",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8186-tick0000-global-v112.png",
+                "sha256": "3a2bc1d6d36a934d07f235dd57318fd5d9c72cb0307db203de98c4baadbc1a50"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0060-call0.json",
+          "receipt_sha256": "309b3c47c19723c7231bd56277c502ab3b88278ab55b6990ebdfce82d2764c20",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0060-call0.npz",
+          "capture_sha256": "1e8cb283f89449ba36bd7866e7bc1783979d411226d0ba8f5d618672c25834c1",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0060-raw.npz",
+          "raw_sha256": "0067e6922aad056c989837196ed2615238a4afa9306db17c92e7a727c35a8828",
+          "full_observation_sha256": "a421fda04fde122a5668f4d5b9968c8a5545f16c86f2961dec72bea4d395881f",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "25d6907648961edae98ec809bf6639d2d89025427b4a2c352f46caf2320869e2",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "b7c74f7d63ed72c3b06ca6620750278b4e3e80a76e41b6d32313c0613f7764ed",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "568a76c9a126a54526ccf7decbc36235e843ed8cc662d3f9c26d1d0726a34d88"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0180-call0.json",
+          "receipt_sha256": "4c683e25e26977f6ba05374fe56e16509b8659a34143abac955947168054e7e2",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0180-call0.npz",
+          "capture_sha256": "a267b12d5788395858eea290a51606477fcb489b487dd1f7e3c09004f0eabf24",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0180-raw.npz",
+          "raw_sha256": "0a4a9f31f5a65e132562e4c5089646c63b131d664ca49f8a9b8bff8918447b96",
+          "full_observation_sha256": "d71aff7962a4ce23bf92da15f5cb3e53a06913c83bb3e42c20c74be0c33c1244",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "443a5d896d27c2af9952f8ee40c392e96153dea73938d550fcf424a4ac4e2909",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "aaee7c6303fb222dc6fd3c09b77c11f5b67014d22ea1776bf01abbde24c2312e",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "4c99480dd339521d8cbdc0d57ba705b2baa68442073f731ce4b565b168ed0bc0"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0360-call0.json",
+          "receipt_sha256": "cad8cb13c31bac7b8aa49114ff0c377b0036986c8dfa13cf5e39f011351a785b",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0360-call0.npz",
+          "capture_sha256": "20f01e0911eba928a46b708a936f06f8b7189585e1c006ebafa93de4f39d0609",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0360-raw.npz",
+          "raw_sha256": "ac40ccc3b38506c4ad2341f4304758962cbecb1a8806d2a8dfb69caa559d0857",
+          "full_observation_sha256": "2144cdfa14551a8c03dfeb66d715239bcc1512cdc764e5ebf698f1536a567b25",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "120a1249d4459dfa61fcc6b24359b44832ca50c894e5b0f1a83bf2d94c280d81",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "8d19e3248541d029132b0696f0d16f96aef9c0131308a43ac0f39c15c461716b",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "af528a99a8bce219c57be3fab9bf2831645684209cb0d33cf0b389f50fccd9e2"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 720,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0720-call0.json",
+          "receipt_sha256": "4a730fd8f7f1408bac25c48aaab5f40f167c2c5f8988042764e88185d2aa60a5",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0720-call0.npz",
+          "capture_sha256": "5684639fba451b08ae33b08b6c8e67d2a24fe25e8d3adc95aaddeebeeabe5893",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0720-raw.npz",
+          "raw_sha256": "09d2c12aba9db78f0abdf512bdfa3c8832e389e4b79b4ded862541b6d9227e84",
+          "full_observation_sha256": "4992c2e00162fb3670dea1b2a5ebb95f3a15eed08fffe7efa0d4d5a8d899fadd",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "56ddbca4f08813b83814f5d07535fdf85d33e2452b1791183a07b0dada080fac",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "7c0bf8f366001e56f9065ea6da85de9adcc5dbced36d66b92edb953c965b2d57",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "85d2b00b24b7f4734bba7da373dd0aa9b7ddfb68d861a2e08602bbe7f6498b64"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env02/diagnostics/env02-ep8186-f1608-f2093-r001-a01/manifest.json",
+        "manifest_sha256": "cd74bd9e39892eec6ff846d5837d706a72d66fbee70b8a69f41cc7edc1185f06",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "ea9d153f9261",
+      "source_episode_id": 8190,
+      "unit_id": "ep8190-f1267-f1642-r001-a01",
+      "attempt_index": 1,
+      "seed": 42,
+      "steps": 750,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010",
+      "row": {
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "source_episode_id": 8190,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 750,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 750,
+        "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+        "sequence_success": false,
+        "seed": 42,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 581.4578750510118,
+        "video_ref": "videos/ep8190-f1267-f1642-r001-a01.mp4"
+      },
+      "target": {
+        "run": "b1k2026/ea9d153f9261",
+        "episode_key": "native:ep8190-f1267-f1642-r001-a01"
+      },
+      "identity": {
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8190,
+        "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+        "trace_sha256": "bca1766fa4db38da06c564139e6e814f2c837caf302fdb838a9bbd07ff017ca5"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402910.hdf5",
+        "raw_sha256": "f4ea173e73fb5c24ba13ff600bcc15263caa0e3f65065633fee8a59ab5834f28",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010/stage-native-spec.json",
+        "stage_spec_sha256": "e4563af895d2118e4565c39ed4c37c2eb1e8ed864d6f9a041beb486845384bec",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0000-call0.json",
+          "receipt_sha256": "7ba377df9fd74bb6387e6232ec36a448f4c8c1b8e3c1ca7b1400c772a38e4e75",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0000-call0.npz",
+          "capture_sha256": "5e0d6a47175101dd2c3fdd752d970ca20668e0f392e8b88e48be3481124b56f6",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0000-raw.npz",
+          "raw_sha256": "ca03be906e89cc5074262f7b2bf66d751e5af1762146c06550feb576cd6a4401",
+          "full_observation_sha256": "f27b1692194cd8702ad9902a7a2805754adc923001b83464cd9e1674c3e14b04",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "3ba6409a5835b088343e41925693b990a88434e2352a027cdf6657a97f89f434",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "081906cee01c6a3ce32f9de7b283789ff681ce5ba344ebfbaa258a2dc0023b52",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "dc4f70b8b22da6ff96a305dd175c2f7f2e46c68d909f19885e2751df52e2849e"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8190-tick0000-right_arm-v112.png",
+              "sha256": "a956aab3bd806b4f20989d787565de9bacfbeb9e3c64f2c5d0bb15d1b5fd3186",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8190-tick0000-right_arm-v112.png",
+                "sha256": "a956aab3bd806b4f20989d787565de9bacfbeb9e3c64f2c5d0bb15d1b5fd3186"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8190-tick0000-left_arm-v112.png",
+              "sha256": "8c57e91c3619db010ea65f4ed08f4e825496fa77853e1c169d9dde63ad32713f",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8190-tick0000-left_arm-v112.png",
+                "sha256": "8c57e91c3619db010ea65f4ed08f4e825496fa77853e1c169d9dde63ad32713f"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8190-tick0000-global-v112.png",
+              "sha256": "b5ae6a39b8c727a8dc5e6eab4a32a4f3e0f7baa567de07d685383c1b93ae48f6",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8190-tick0000-global-v112.png",
+                "sha256": "b5ae6a39b8c727a8dc5e6eab4a32a4f3e0f7baa567de07d685383c1b93ae48f6"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0060-call0.json",
+          "receipt_sha256": "8c7fd24e1a79205c51a5a39cb4bfe44403f231fa818e5d06332f78172d79445c",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0060-call0.npz",
+          "capture_sha256": "cb48bd99fcf60cfcda868e9056add235146f7eeb35572ed46e204a01f3e96849",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0060-raw.npz",
+          "raw_sha256": "964a7c077dee1faf52157ace092e409c9130474dcb3e9c2a5f55e6fb4d385bde",
+          "full_observation_sha256": "c346b3a617425652f46de83aa4041950201708a1b053cf343edb732597a3fb57",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "de2b8288795a1b60e53dec84a4c447b1b0f24e1e20401cc0274eae1c24011953",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "dad57b7187b7a2a36c716d2dc8cfcc41b7277211d848c4973dadab5790c9a6b7",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "b05a3fcc8a21d1168e8ebd89ca1163b2a445f23e581da3e2a2f5c35fd7287eb6"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0180-call0.json",
+          "receipt_sha256": "6bd8502cf4bc067b48f97128e493f7da11803d2eaee28b058aa69de553f7d0dd",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0180-call0.npz",
+          "capture_sha256": "3c174b5fada0f96a4bc1eacd10ced55980e5b6ab2985541ae32d08e94c8d024e",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0180-raw.npz",
+          "raw_sha256": "9583b3e7bdb6443dd0c90326b3639f0a914340633979c12ee6349db973194c41",
+          "full_observation_sha256": "29f84f60a2215da7345a428c82a643331c4889b3766ce245389d409bcb5cb952",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "c2e2f078d6f1d375bdc39111ca96296714caebe2da04d280998de51d6a36dd0c",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "2913f9084d8d08bd304b5fec524d8f2750759755fdf8686f9e0b198009580be7",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "b1c476c66a926fc06dc3dd3670436b006c8964df0c71b2a5b50bef20f356923c"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0360-call0.json",
+          "receipt_sha256": "c0ebd7207c19871548ce49ae2e5da71d66d8f97a62989487924d550f41c98fd9",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0360-call0.npz",
+          "capture_sha256": "f1ee159329ec427b6b6b852e5cb805cffb3b97a75dcfe4145a3349861724e12f",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0360-raw.npz",
+          "raw_sha256": "fb0894de21e915b8bb81877c268b925a5253788dbb89421804958fc84ee44acb",
+          "full_observation_sha256": "10e9f313d84b7852463140d03b86784918ec6616e741095965226109a90639f9",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "01fe7c30acbe900d6cb379b284ec5be04c60895678e47ccc2cc8b1e21795b2bd",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "f3f7db083c87141e0e35a66543a2ede44bcda92197e3cc5cba0fb58d40eef705",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "24346ffa66f6cbd9a15fef43318dc365ae321902b06d88eedbc4475d36b64437"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 720,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0720-call0.json",
+          "receipt_sha256": "8ff8b02a89a572ec1cb4186e791230652e96163732e3073620cbcbe1e1e4717d",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0720-call0.npz",
+          "capture_sha256": "ff389f3a103423752a09f8822c3535905a9248c8c6144ddd709061e78359b4dd",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0720-raw.npz",
+          "raw_sha256": "238b2ee032d1329bce715fd3abbd1ef5098f68d1d267dce358111bd441f7200c",
+          "full_observation_sha256": "c3943e27b6890aec7a2bb98905a4fdcaff7784aa47b19ef4358850d325ff0c00",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "e8f24b2cdf7377c4d8a374fd7498ee234543d711d1275dc08e26681c73cea548",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "c11ce56760da26c2f2ef02d943254e7577705d6839e796305e0b748856896034",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "0e3cfbc7117571121c0747f7e88fc885a4777f8f8b62c86246874ad911781a54"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010/diagnostics/ep8190-f1267-f1642-r001-a01/manifest.json",
+        "manifest_sha256": "3891e842dfb8a04c1c6155e8eeac0fd184f020eaf69667f90deffe699cbeba18",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "source_episode_id": 8191,
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "attempt_index": 1,
+      "seed": 42,
+      "steps": 858,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env01",
+      "row": {
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "source_episode_id": 8191,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 858,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 858,
+        "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+        "sequence_success": false,
+        "seed": 42,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 715.1802080359776,
+        "video_ref": "env01/videos/env01-ep8191-f1332-f1761-r001-a01.mp4"
+      },
+      "target": {
+        "run": "b1k2026/7900866c3b9f",
+        "episode_key": "native:env01-ep8191-f1332-f1761-r001-a01"
+      },
+      "identity": {
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8191,
+        "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+        "trace_sha256": "282a80349e38997543c5065ffbde8ac5cc0b2d7d580360dc0dcf10e966fe5d22"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402920.hdf5",
+        "raw_sha256": "3b2971d61bcc20a4c4bd67c178dd344ec1d86cd1bc2cc331927a919c77889a18",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env01/stage-native-spec.json",
+        "stage_spec_sha256": "bbe9b7d9f64d96582df16168fa60484ffcc6fd8f64b72b058d3d82b1ba75e60f",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0000-call0.json",
+          "receipt_sha256": "8cdd0c0aacdf7f43e46e7be1c792e6b2eef65519801142f8a92a49ec3618474d",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0000-call0.npz",
+          "capture_sha256": "445d9d8c88dc42de86af2b9b9c482428b2a45988304c7f00f49150e349f89077",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0000-raw.npz",
+          "raw_sha256": "ead5d5e14ae0281897c84d3ffb1e20cf6695f8f1e245a990665d984bbda3463e",
+          "full_observation_sha256": "efa4397ac9760f33ad304e8df74bfa2b48c5c3e2434b6347983a4f4e9da53f2a",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "08abc7a56ffd61c09ece94dda5479fe7f928a1d27f29bb4c2bc8ce4dfe45a918",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "5bca1ba330cdbb3fb9620675ca1e3dda1204b66b28b16e4003a25b946addc655",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "f0cc560400a0960b7a6f68c27ff6bcd1e7c52c5294c4f5cc1f8bab50c31d8d16"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8191-tick0000-right_arm-v112.png",
+              "sha256": "f0d573f1ec87dbf68618178fbdc11fcad8a1b591117f23bbc9761b2af100080d",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8191-tick0000-right_arm-v112.png",
+                "sha256": "f0d573f1ec87dbf68618178fbdc11fcad8a1b591117f23bbc9761b2af100080d"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8191-tick0000-left_arm-v112.png",
+              "sha256": "2b8e7fed1242eb1d4865225c0623c9178a0917fbb77d5d6ade50195e7437cd26",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8191-tick0000-left_arm-v112.png",
+                "sha256": "2b8e7fed1242eb1d4865225c0623c9178a0917fbb77d5d6ade50195e7437cd26"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8191-tick0000-global-v112.png",
+              "sha256": "18ae9e611b9a816d2132d85093aa322a9a0e91dc936841ce1e1244a0229d321c",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8191-tick0000-global-v112.png",
+                "sha256": "18ae9e611b9a816d2132d85093aa322a9a0e91dc936841ce1e1244a0229d321c"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0060-call0.json",
+          "receipt_sha256": "b68ee9e1562c5cbc511cd28a50496690bce58595cddb80fcb29fa8bfa17a6231",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0060-call0.npz",
+          "capture_sha256": "f89e42dabcf539c0d685f12c3525e834e4715d9f297d8ea4d881703556968da0",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0060-raw.npz",
+          "raw_sha256": "76128c0485217c57bc8525376ee5c5fbdf593aae28a4c3a7c904fb6ab501d914",
+          "full_observation_sha256": "75630fcc426fad2ee91eb7b8b4794d88e23cce065738050e78dd503feb33b492",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "d9b7447b9c7db4fa781c5fe2dececa048d93855070adebd90cffcb20436d15b8",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "1ee66c2241e2a51bb0d7a5e63c4d5e19fac115df5dcdc10cb941dcac3511d9c7",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "909761068e993899bb2e2475bcbc62e54c28d78cdcc14fa4f7c7b45ade04f0b8"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0180-call0.json",
+          "receipt_sha256": "f8d03eb336789bfa1b868fd9f63f7aa9a92204dab44752e84c9c6946158a8a46",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0180-call0.npz",
+          "capture_sha256": "27def340b27192e01d41f837db3ac3c8a1aad1b49f46b861920f8e5581e3ffb0",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0180-raw.npz",
+          "raw_sha256": "9f8f2c00b7b68e096ee3a9896ccf2627c84ac8a97d3cc454766ca5f206044678",
+          "full_observation_sha256": "9faca0fc05683a84cc7c27a7506b0b8979877a407ca154ce8a78004d0cae451c",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "f0263251046953403ff33dd1ecfaa5491afa3cd04735048e36f3b38cf36cdce0",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "68e049dd9e5f390e05cef1f5559d4472d1df8298c21121547f97132e2d995ffe",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "c78b6e60129a8f834292cde09033bf353fb989d24256b9b5730f76bcfb2142ad"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0360-call0.json",
+          "receipt_sha256": "2abb2d97f3f61169432d8067e807fa032c5b219e4dc9e44a3ba7968fdb932e3f",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0360-call0.npz",
+          "capture_sha256": "ce310e11f22ae25aa66f6e8a5368cac9d7af3bc7d2130a36ea878a2c78cff082",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0360-raw.npz",
+          "raw_sha256": "594fc5b1ff7e63c8e9541dbc62d18aba4fc9844b84e0436d0e3e1656cd622e6b",
+          "full_observation_sha256": "cc9fea1ac7c0c30091f1fbc2c18cf9aed871008fb8c4dce9ad406836ee944963",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "ed94c1e30ae74684076ff6ea22c16f23520ab0adc6eb90c6bd6738aedeead55b",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "a696fd9630b4f42ac22cba456d4530f50448f5ef98e325eb085c34badaa17a1e",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "4a207c86f6a52ac785dfb35b2aeb1b468341e8886484e8f59958ff199284bac6"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 720,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0720-call0.json",
+          "receipt_sha256": "80f2612a257fb217803b0fefd319d79f64843725664192522f921c02074f02a5",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0720-call0.npz",
+          "capture_sha256": "597f372e2e9b0ec5a6766d570899bedf8912232bc4a9fd87ca4932104c8a5aa6",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0720-raw.npz",
+          "raw_sha256": "c7799387761ecc27d93420cfafe2996d1bc0cde3449e8c5e9680117fd5560aa5",
+          "full_observation_sha256": "c012e2c2428e3f79a584694b064e5214589b3057061349ea077a49af06de1a6e",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "834d92004db8eafc042affdb3f79da52b5a4f2a1b57a220c922bc83867b15b40",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "006ab167891768d6dc5164ae23d718861b27e10a2b1f9d632abeb8fc92fbce02",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "f3824e621df84f02501f262b6f6aa0eee0346300a4720fff17e553ea897b9ce2"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env01/diagnostics/env01-ep8191-f1332-f1761-r001-a01/manifest.json",
+        "manifest_sha256": "a1ed493e13823f4beb67e9a9f553834cf24aaa55333275ea58fd6e273d323494",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "source_episode_id": 8192,
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "attempt_index": 1,
+      "seed": 43,
+      "steps": 616,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env02",
+      "row": {
+        "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+        "source_episode_id": 8192,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 616,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 616,
+        "state_ref": "native-state:3159bf9177e2810738760868f7c2a105542efbf349cae56a834f1fabdd935e38",
+        "sequence_success": false,
+        "seed": 43,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 630.8116377099941,
+        "video_ref": "env02/videos/env02-ep8192-f1207-f1515-r001-a01.mp4"
+      },
+      "target": {
+        "run": "b1k2026/7900866c3b9f",
+        "episode_key": "native:env02-ep8192-f1207-f1515-r001-a01"
+      },
+      "identity": {
+        "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8192,
+        "state_ref": "native-state:3159bf9177e2810738760868f7c2a105542efbf349cae56a834f1fabdd935e38",
+        "trace_sha256": "cb45dc2f7ea5106874f9b834a7dedde338ccc4502dd323d676cea6cc1b6a3afb"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402930.hdf5",
+        "raw_sha256": "ca14c426311a4b9e901756607ab992976869c05d32f3bd0b6e2361701e8db8f6",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env02/stage-native-spec.json",
+        "stage_spec_sha256": "2ea28ac4c8baad0372f779cd4489f67954ac943595fa60e858702f8f7f9badc3",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0000-call0.json",
+          "receipt_sha256": "86672b7e74bf261c1ae72b380e1e6e29e093c93ae221b25b0b1bbf028016628a",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0000-call0.npz",
+          "capture_sha256": "c0bd94266f9cd63c4b3d5440d4548097716743778f30f80c6ba3fa0e5594cd5e",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0000-raw.npz",
+          "raw_sha256": "94270cf1059e960e51b7eb68d9c4d96a96a71dda2f42999b68757277e8746ee1",
+          "full_observation_sha256": "89294a97a360a808089ad982c436d39eb9665abda877de7c0340cfb96a3469a6",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "402b9cdff68a36fc2e0152b8a5dee735dc10cd86db9f5a7fe40448229c4a36be",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "d7086a0670c10a5c536c25b17039df49a3ac03981eff533b50f4ff3fce6a24ad",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "6744d8aa510e29c1982a7614a1dbed67413b8cd4773dc717f37b836fbc67c0d4"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8192-tick0000-right_arm-v112.png",
+              "sha256": "7d237f7dc0ce9d3ef1543bcbf4f9d28091283d80afb44d01e407e9eb8355fbb2",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8192-tick0000-right_arm-v112.png",
+                "sha256": "7d237f7dc0ce9d3ef1543bcbf4f9d28091283d80afb44d01e407e9eb8355fbb2"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8192-tick0000-left_arm-v112.png",
+              "sha256": "814029e61ca6e4c400cace330ca9704b28c70212e7ef3b9c82b1439dd05e965b",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8192-tick0000-left_arm-v112.png",
+                "sha256": "814029e61ca6e4c400cace330ca9704b28c70212e7ef3b9c82b1439dd05e965b"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8192-tick0000-global-v112.png",
+              "sha256": "bfdb224d7b6040516006790d0a9296cef15a1b0a4dc6b2abab0d8f1536018450",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8192-tick0000-global-v112.png",
+                "sha256": "bfdb224d7b6040516006790d0a9296cef15a1b0a4dc6b2abab0d8f1536018450"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0060-call0.json",
+          "receipt_sha256": "850d6aa8cc04812ae2b61e1cff717d81df8a96d26b9e47ba34d45d7611f82007",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0060-call0.npz",
+          "capture_sha256": "57456fd9bf1dd44da65bcbda633f25445af5cd37709e37d0e66e3853d7c51ed4",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0060-raw.npz",
+          "raw_sha256": "17aa97a51ca6b3fb91cbb806d1c47d0661c6d68abdb385abdda0d14e23b260da",
+          "full_observation_sha256": "2ca27441f23904a59fc770d9d0381351b13d792df859b37162ee135928084351",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "53cc9407d8c468b45f74ae4346656de88fb500e3a9eba1acaff894a0f80cf963",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "a1a20a687795a0f75442e97830e954a46820317e2a16e8878f39b262e03f600a",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "d795ee833e3d7846ee338f02e7f5c64d87733cdfb67f3970a3b9a0d93d9dd7c9"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0180-call0.json",
+          "receipt_sha256": "84450499d41e89b94805e447e86b85489c4e21a133deeb6458406588744e47b0",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0180-call0.npz",
+          "capture_sha256": "8927e6baba08e2801d1e130b49bfebe4f2d9b5f500ca124f88ef9a326a87a682",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0180-raw.npz",
+          "raw_sha256": "7c3e58774dc3b45286b43c0692d4bb51655c0fc61c4f01f5fa5273f33cfe9c92",
+          "full_observation_sha256": "e605c1440297d168b47ae33e288dbf86b867bba6a100a1fcd5c26f884c9dcaba",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "cd274a0287523067e1cf0088399f24c5cb3d7e665c624a150091744699dbc1a0",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "7b18d27dfbbda3d55945555472d92fffde19f552f528e208a4015733e445eb5a",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "c688a875ea74617a246b28cd902d77fd8523f08c784b4839827998dc20b1b5d8"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0360-call0.json",
+          "receipt_sha256": "f27a7fbbea899f5f8e1d4a295923c337994454086ea539e2f47e64d13865f123",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0360-call0.npz",
+          "capture_sha256": "148a203f8500db37c9875dbb696027d7d715a9b65ff9bcf82bdad4e81f6bd87a",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0360-raw.npz",
+          "raw_sha256": "fabbe92bbc2e56e1dd1f231ccd2bd304c3575d1f2241c24a98be8277fef01460",
+          "full_observation_sha256": "937dabe32a20a8ac3f637aa15e4bec46cfb302cd984855967b036ab63a5f2122",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "17fd914d73ee0b1a78a454b592ebc1b220da3d6bff834c5145041dc460209f59",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "36b470600924b94c58c57ea1f129f4a774245e22629edf1e0dbc3ce1c651d46e",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "44226f4b979eee9990acad8014d18acda6c7e3fb6a9db6ab791c1dbb259b0c12"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env02/diagnostics/env02-ep8192-f1207-f1515-r001-a01/manifest.json",
+        "manifest_sha256": "4634fe18c3a9d5a1c734bec3eca2ce83b6df2f69522859cbfbaeb3a6e59a5b49",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "6b545287738e",
+      "source_episode_id": 8183,
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "attempt_index": 1,
+      "seed": 42,
+      "steps": 602,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013",
+      "row": {
+        "unit_id": "ep8183-f1182-f1483-r001-a01",
+        "source_episode_id": 8183,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 602,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 602,
+        "state_ref": "native-state:4a639e21bfb615441c4a46e99c3a8b7c942376b1a3c089383a7f1b928638461d",
+        "sequence_success": false,
+        "seed": 42,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 524.989613437996,
+        "video_ref": "videos/ep8183-f1182-f1483-r001-a01.mp4"
+      },
+      "target": {
+        "run": "b1k2026/6b545287738e",
+        "episode_key": "native:ep8183-f1182-f1483-r001-a01"
+      },
+      "identity": {
+        "unit_id": "ep8183-f1182-f1483-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8183,
+        "state_ref": "native-state:4a639e21bfb615441c4a46e99c3a8b7c942376b1a3c089383a7f1b928638461d",
+        "trace_sha256": "373f978d507ff8deccfa70e660ae874b96b3d87ac30047b3eed8dd7d3a3e5058"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402830.hdf5",
+        "raw_sha256": "7c8f540e3d00fdaa018cba394413e6621d54d6dcc796b729be35aa0353aaf51e",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013/stage-native-spec.json",
+        "stage_spec_sha256": "c786721ace403ef352b9e1881aa60194b6fc86102c05494142d620b2dedc901a",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0000-call0.json",
+          "receipt_sha256": "49b91dcbb05127d48ea0c6f42b9ac4bb84ee617df553103decd3acbac4468f56",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0000-call0.npz",
+          "capture_sha256": "104a28b7499122ec2754edd404ea15b7ea9c7898d9dc80cd730b8bef152206a3",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0000-raw.npz",
+          "raw_sha256": "e8ff529bee8a1c21b7b99a78e4490daee1798dadb3d2f5605d724eb6d72b2225",
+          "full_observation_sha256": "5eff1911aa2810fbefbdf502223ecdc04fa193cc3944a0e57722bed4bf672287",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "339dc2a3b7f781d6247845cfeff0d4439c4121d5639a49155cc687b2d2949ff0",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "34d7483fb9d481ab9df9e7b1759f3db3c8c3cbfe09ef699bc8535b7905fc10be",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "64063d4b1025977c0b3c720e9c28ba6888a52ea3d848ecb8cb2d5d604fc581e4"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8183-tick0000-right_arm-v112.png",
+              "sha256": "c2b127216d054eeac3cbc8212b658cd54a804478f906f06bf67960edf39c3ec3",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8183-tick0000-right_arm-v112.png",
+                "sha256": "c2b127216d054eeac3cbc8212b658cd54a804478f906f06bf67960edf39c3ec3"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8183-tick0000-left_arm-v112.png",
+              "sha256": "be9f039f811f0a2af350e977aed09c69548ff9978bcf59ac27a0d4bedd13fde0",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8183-tick0000-left_arm-v112.png",
+                "sha256": "be9f039f811f0a2af350e977aed09c69548ff9978bcf59ac27a0d4bedd13fde0"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8183-tick0000-global-v112.png",
+              "sha256": "c0be3b33d309bf655f194e83b5e758caeaef2d603ae4fe6b69b34fa03bb472dd",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8183-tick0000-global-v112.png",
+                "sha256": "c0be3b33d309bf655f194e83b5e758caeaef2d603ae4fe6b69b34fa03bb472dd"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0060-call0.json",
+          "receipt_sha256": "4a6476a431ec229cbbccc890707c33af70468712da6acafe95a6f6dd7660d592",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0060-call0.npz",
+          "capture_sha256": "45a29068711d8009d4a887d247db84edfee485cebc19e87f6e5df19dba026369",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0060-raw.npz",
+          "raw_sha256": "e5d524a354d15ab50d710cc4a377b8f779c004891c67dca02f6a668884ab9e82",
+          "full_observation_sha256": "fc59044ddbd2cc850736d5ec49bac9617e4e638170f6e451f5170919c8e34fbd",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "4d222f59c04eed02050051e3a436b6e0e1f3ed003e8533a7c3e2e39f2919c315",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "5954b7f9de1bc142d8c8717abac168f29d6a2827056f16e25e0d27895e5e833b",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "422feb579e6c21b38027631bd27cc3fd9d263238f41d764d3a74d400f72c418a"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0180-call0.json",
+          "receipt_sha256": "3b492db01d50a8e3682381101095a085974da5926c165550fd9e6181e09ef5b5",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0180-call0.npz",
+          "capture_sha256": "dd956054ef810f009f9b090ae8264a1548743cabd1b37866bc3d21dbb3edf913",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0180-raw.npz",
+          "raw_sha256": "bd28c64c13182ac7f5986dd261984b91712f78a7d20696760f4855a583f20129",
+          "full_observation_sha256": "fe812995dbe3b0418f83e05ab8bad6e79d34c30de913eacfae8b0b767b2dd76c",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "8c7d2f5446aa2f29478d4a2224f95e89ae35f40581d7c0c6093ba3db974757c6",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "e3542d23c0f06c7982ae0d67c27ae40d7852441f4e5bf67a2b3a24b007a6f68d",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "27af2d82500f4a324a1bcd2ea659a060d31c1ed891e86816c4118a65375e45bb"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0360-call0.json",
+          "receipt_sha256": "ee37d7ca638711b4ff6d398fe3004db3ae48aaa933dba100678c01fc97ac9d8c",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0360-call0.npz",
+          "capture_sha256": "d7c64257cd61f5de34972289d3d67df08ddf6b8c3b0eb200dbcba3abfc86e268",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0360-raw.npz",
+          "raw_sha256": "cd0cd3e4ac88b127bfed6d38d45a5385c3dd72ac932051e34439abaf7b091636",
+          "full_observation_sha256": "c745357abd3a240abdf4a3b001cd5d6a1da2a781d29dff735c6ee42447ea958a",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "bcda3edc033f0fda27365d5bbe7ccc43fbca349c6831233b0d50123eb9ea3c1c",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "dd959bb6c483d8d60e70891d4f98059e511df57afff994fc54d60ce99936889e",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "3284739bcddc7c095a7ad483caeefd55693ee76cef77ed089eb569a6f00c5cb3"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013/diagnostics/ep8183-f1182-f1483-r001-a01/manifest.json",
+        "manifest_sha256": "7519cb8bdd9588c8b5d2159dbe396c802e509a130224162050d3f4ddc8db0352",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    },
+    {
+      "job_id": "e4042735121f",
+      "source_episode_id": 8185,
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "attempt_index": 1,
+      "seed": 42,
+      "steps": 1102,
+      "directory": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014",
+      "native_root": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014",
+      "row": {
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "source_episode_id": 8185,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 1102,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 1102,
+        "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+        "sequence_success": false,
+        "seed": 42,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 701.8276260269922,
+        "video_ref": "videos/ep8185-f1622-f2173-r001-a01.mp4"
+      },
+      "target": {
+        "run": "b1k2026/e4042735121f",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "identity": {
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8185,
+        "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+        "trace_sha256": "6b32b7b16c50965658a555fc79c6f88dc752c6b6ac01b678267b4406c199540a"
+      },
+      "control_hz_evidence": {
+        "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402850.hdf5",
+        "raw_sha256": "7ce948b809b287d7e6ad3944f4b11fefeeae107954ba3d7362d717f4b9a665cf",
+        "hdf5_attribute": "data.attrs.config.env.action_frequency",
+        "value": 30,
+        "stage_spec": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014/stage-native-spec.json",
+        "stage_spec_sha256": "cecc984a771df9dfb3daa6189f22b569472d9ea3101f9d0f415cd000c1e0d3be",
+        "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+        "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99"
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0000-call0.json",
+          "receipt_sha256": "541c850278986f0dc319140d67aa0e5d02b263fbb6cf24e1bccf4ca624f53203",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0000-call0.npz",
+          "capture_sha256": "d66e5cf3e94e25a3986fa79426f7d0d47c9fc3ebe648a9d8892b58560bc26e85",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0000-raw.npz",
+          "raw_sha256": "cd57871c6f4f0f9d160264ffe944f6cdcb43a59e4658cd8407b8529447bd06a7",
+          "full_observation_sha256": "2ff9dae17c7d14bddb10fe153525f9aafa0091381e1b37584e5cdd5233db08af",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "e3f1de6ae6cf68fbc889bedea13422783834cde42075fdfb2964783360d1c3fb",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "d017d841198c669adeb3b5a3cf0e1f53cd3b4446b0a97eb5e3671c80740d6bcc",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "c647328a3f07795dcddefade45cdaba74bf38b5723e2dcba91f16f51d75cb04e"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": true,
+          "publishable": true,
+          "reason": null,
+          "plots": [
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8185-tick0000-right_arm-v112.png",
+              "sha256": "d0ca5e6ec1a3c2f894b51494c8a95bc699cc00d51ca707d4db8a8807266612b8",
+              "query_node": "link:right_arm_link7",
+              "frame": {
+                "id": "lambda0-right_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+                "file": "8185-tick0000-right_arm-v112.png",
+                "sha256": "d0ca5e6ec1a3c2f894b51494c8a95bc699cc00d51ca707d4db8a8807266612b8"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8185-tick0000-left_arm-v112.png",
+              "sha256": "8d112d52c8fef9ec8f2d027a4f4c10b7b4a3f4ebf12fa4416436df6476156f79",
+              "query_node": "link:left_arm_link7",
+              "frame": {
+                "id": "lambda0-left_arm-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+                "file": "8185-tick0000-left_arm-v112.png",
+                "sha256": "8d112d52c8fef9ec8f2d027a4f4c10b7b4a3f4ebf12fa4416436df6476156f79"
+              }
+            },
+            {
+              "path": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v112/plots/8185-tick0000-global-v112.png",
+              "sha256": "3c3fc6aebff6d2f42e362f9bd1d1ad6cfc6e03727e24ba3ef9d757f08c6db5c0",
+              "query_node": "global",
+              "frame": {
+                "id": "lambda0-global-tick0-v112",
+                "kind": "attention",
+                "control_tick": 0,
+                "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+                "file": "8185-tick0000-global-v112.png",
+                "sha256": "3c3fc6aebff6d2f42e362f9bd1d1ad6cfc6e03727e24ba3ef9d757f08c6db5c0"
+              }
+            }
+          ]
+        },
+        {
+          "tick": 60,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0060-call0.json",
+          "receipt_sha256": "15eaa3739c264b59876d07a35473186a2920492706d8d8f7047ac7fdb37f7278",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0060-call0.npz",
+          "capture_sha256": "aeb514ae3c55f6791cdadb12cc29982d0e150fa73213de461aa5357c41044d81",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0060-raw.npz",
+          "raw_sha256": "6ecf6e986d07f17a8167caa42cc165e749089388790c7a76675d024c4fe415a8",
+          "full_observation_sha256": "6ecea33c60cfd8236a0bbeffcebe085d64fc4cc26dc9b275a15ab98ffa12f43e",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "d3161bcad68284431f5e21a213f8c17be30753cd5c9e54ed11efafce69afd16f",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "7d708bc8a58520ab9fc6ad6ecc03ea5b923626dd9d13f2b44e7626b919956275",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "eac42efdbefaaebf7f2a0abdbbfb4ff483deaed7c42752991629fe08739c1857"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 180,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0180-call0.json",
+          "receipt_sha256": "0980050d78249fd1dc8e52612c17a1fbee10f54b2c8368875815793a750aa502",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0180-call0.npz",
+          "capture_sha256": "2a47119c4ad9c76e646bb756740f84d584f14e64ee05cb57fe3ff1b304dfecb7",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0180-raw.npz",
+          "raw_sha256": "3823e241b73ad2921142c99cf59b35913b81953e0a3367d2771ffd9c47e4d599",
+          "full_observation_sha256": "90af9d4e686b30cee47a7fe48e86817f98a0529820d650fc309ae10c0eb426c1",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "9635972daf5e97174a89687b765d2961c9d0002d4ca3bb7f94ce804af9ed1447",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "2c3d1e17682baaeaf22bc1f370c8bb86c4de7220e4333d212c759d6e48e39fc0",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "00cb241f11fa5d48f5f123ad92aef25a8531e89136235d12cbfd87f491f6b218"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 360,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0360-call0.json",
+          "receipt_sha256": "48a3c59e2d7fcff696f520b91dc299e57e250c6e4f141f7973ea2d7c94de302d",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0360-call0.npz",
+          "capture_sha256": "7dbb334c3c1ab2d2b72aafaded99f3cca318f8b3d6ede8337f8a7e3d004a3199",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0360-raw.npz",
+          "raw_sha256": "ce8bb5374c5aad40ed99d7f5bd482de7104a8718aec69af2e14679b384b4c33f",
+          "full_observation_sha256": "cd4d97ed5241a14e70545b01db3e7e547a060ee8a3658d9157dafa02d14e4089",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "020da2769c7fc6fd5486ceaa61440c1dda57056228e8b6c3324c8002d0519e51",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "6164037bcfe68289fbcc82814b7cb2c6ce072377eadd36ae97d56362f8290e6e",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "d25f6dfae030c6f556536cbabb4d4c3752a9fe5e47f17c9a435e6f1e62eac21e"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        },
+        {
+          "tick": 720,
+          "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0720-call0.json",
+          "receipt_sha256": "a7426b40ec0e5d5dbe2ae3d840dd800b5a7ebc878c8b487452c005087ed5e53d",
+          "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0720-call0.npz",
+          "capture_sha256": "599bd91920bf50e8e18601c0452e13e43b1c0c1eb402357d8d76d3c7a60739b5",
+          "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0720-raw.npz",
+          "raw_sha256": "cfc2349c06ade2433f343d417a651d19d2e8001f943719dc693e497c887d37d7",
+          "full_observation_sha256": "124a7d61bb1b86c1e001cd65ce6cb5333271c1ebc65e6ee7b82d71bc2bd05c1a",
+          "rgb_sha256": {
+            "robot_r1::robot_r1:zed_link:Camera:0::rgb": "234b2a4ec1c9bf204c3335f317d056214ffd4c11b5a036583ee52a25b2922879",
+            "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "209c7182d904fba5f78a0725beebe063812fffd4de2fc7a2c93446d7e866e59c",
+            "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "6cff83a95f4d2f5be9adbb2b14218122307e0955e011a02befe98be94cb829c8"
+          },
+          "actual_float32_post_te_action_equal": true,
+          "effective_residual_zero": true,
+          "independent_simulator_rgb_bound": false,
+          "publishable": false,
+          "reason": "No independent simulator observation/request_id at this tick; server obs SHA and matching action/connection alone are insufficient"
+        }
+      ],
+      "published": {
+        "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014/diagnostics/ep8185-f1622-f2173-r001-a01/manifest.json",
+        "manifest_sha256": "355e1afa925abee6b738fa1ae51cc4d44c61b0c69f6c1e3b29805f20833ea82a",
+        "total_pngs": 3,
+        "added_pngs": 3,
+        "api_http": 200,
+        "all_images_http": 200
+      }
+    }
+  ],
+  "scales": {
+    "attention_max": 0.08171144127845764,
+    "signed_difference_max": 0.0005798265337944031,
+    "queries": [
+      [
+        "right_arm",
+        "link:right_arm_link7",
+        "右臂"
+      ],
+      [
+        "left_arm",
+        "link:left_arm_link7",
+        "左臂"
+      ],
+      [
+        "global",
+        "global",
+        "全局"
+      ]
+    ],
+    "shared_across_states": 10,
+    "per_image_normalization": false
+  },
+  "original_files_unchanged": {
+    "outputs/resource_transfer_recipes/artifact-eng028-lambda-core-rollout-20261206.manifest.json": "eb4ad95402b8d09479f03a8a1137c9631365e1ecc291a9d3e7d035f091f422a0",
+    "outputs/resource_transfer_recipes/artifact-eng028-lambda-extra-rollout-20261207.manifest.json": "44464b3225312538917e076a0ab217a73864e850dd8d7a8a8c8b0d93f1cc5ff7",
+    "Output/B1k2026/engineering/workbench-reliability/spatial-lambda-sparse-tenstate-summary.json": "d3bc595dfca7f60e01d31c3af0d50edecc331b9d468f96b9b11630f551165159",
+    "Output/B1k2026/engineering/workbench-reliability/spatial-lambda-rollout-bindings.json": "86d1a3205cbb64ff32295443107aaaec0293a3022e6096b642eddd3776920761",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/job.json": "dceb4799ee4849cf8a741599e62a4228fad142196d344ad7c4e130df141ac2b7",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/stage_diagnostics.json": "4c25a39b07bb02f7b2f2116ae9f151ae6fff79ba935f4f63c0136ce32de5fb09",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env01/progress/env01-ep8182-f1712-f2189-r001-a01-retry002.jsonl": "89f6f38bd81051f83d77c3988b551ee5a8001ba1e218c513579b4f89a636efed",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env01/stage-native-spec.json": "1784d85aeedcd08c2c394b0960c4e24df391b90efba4c0c01d9476329ed6be08",
+    "outputs/benchmarks/web/20261203-225624-749955a8/stage_bundle.json": "f8ac08f659576e6b4669b482fe71605f87ff2f827c94471acb67887e784ca9f7",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env02/progress/env02-ep8188-f891-f1133-r001-a01-retry002.jsonl": "45e6429d2c3a7159a543741bfcad3cccb482ef183a7b23b9de969c7ebe873449",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007/env02/stage-native-spec.json": "66eab2999a1a0948ab96550e59ca6d1f22d2850a492bfba6a8b2a30029adecc9",
+    "outputs/benchmarks/web/20261203-225624-a7a4046c/stage_bundle.json": "07a979fb498ef7991ab4873df309fb853ba66c57cdb8bd0ffd5129aabefa5887",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008/job.json": "fec2f2276c376cf4e6171e97b825248a79960662a900a09ce61852fb5d27f4fa",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008/stage_diagnostics.json": "c44b89ead36a93f05efb91f87fd06cb997123758ee80e3b9c12edfcf901f3323",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008/progress/ep8187-f1808-f2229-r001-a01.jsonl": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008/stage-native-spec.json": "19ade4b81dd94eaa102c31a1f7b591d02a7222bf423c0bbe4fd56b1b1fb87eeb",
+    "outputs/benchmarks/web/20261204-023859-73068e34/stage_bundle.json": "9f164acdc848fcbf117f0606a1f90ebbaaead663420251efe739b26e8f681a3e",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/job.json": "347d314529bb236c0800307cc839d636b84f207c07aa6f19f404011917d9d1be",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/stage_diagnostics.json": "d6c15b067f3a01dd76d4e7caa09772eaf8a4834f1952dea4719adf082850f9d7",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env01/progress/env01-ep8181-f1506-f1849-r001-a01.jsonl": "d5622634444bf2276afefb6a7ed038526124d5a4cb1d92b27fbeeb1fea714808",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env01/stage-native-spec.json": "d8014a0dd3302cbade4eb77516b9dbbac9b2a1d2f929602786fb73f94571e878",
+    "outputs/benchmarks/web/20261204-015053-be4f1208/stage_bundle.json": "29bb6b1e38dfa962b65a16b6df18cec10bd73571255e72a32c5c8881cfa4a15c",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env02/progress/env02-ep8186-f1608-f2093-r001-a01.jsonl": "47a5b51888f51f05968041630d9b0fd70d32c9b6a31aaf8a31e87928ab0c3a17",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009/env02/stage-native-spec.json": "03b153a6b61569e0ea549b0b3780c18a70e0ab8b9bbc61c44735856cfc296400",
+    "outputs/benchmarks/web/20261204-013150-f4ac4895/stage_bundle.json": "7fb313baf70d3a0f32dd7fa366b4c60f9bdad167e35d385a541c1e6f372f6b7a",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010/job.json": "3de4597e7b2287a56c292688f3fd8621b20224a47be14ba38768853786cbb3bc",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010/stage_diagnostics.json": "aaae8c781d209fbbe37e84253727fcb4b483a45f250eeb747febfdf792aac969",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010/progress/ep8190-f1267-f1642-r001-a01.jsonl": "bca1766fa4db38da06c564139e6e814f2c837caf302fdb838a9bbd07ff017ca5",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010/stage-native-spec.json": "e4563af895d2118e4565c39ed4c37c2eb1e8ed864d6f9a041beb486845384bec",
+    "outputs/benchmarks/web/20261204-023326-1f6f3dc2/stage_bundle.json": "6f562d6d3a8f7c0c4c9aac39c114c9e7f908da79f667142a3f659c0b45484495",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/job.json": "c00f3a4d593e801f760516e98b4a2c2e7ef0aa386ffb5b71d5b2e71fa83b643c",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/stage_diagnostics.json": "419978ce1c6707ee2a55e6aff59ae018fcb6559a3d4a63cfcb8ef797c6b0e14a",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env01/progress/env01-ep8191-f1332-f1761-r001-a01.jsonl": "282a80349e38997543c5065ffbde8ac5cc0b2d7d580360dc0dcf10e966fe5d22",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env01/stage-native-spec.json": "bbe9b7d9f64d96582df16168fa60484ffcc6fd8f64b72b058d3d82b1ba75e60f",
+    "outputs/benchmarks/web/20261204-041205-0ce212ff/stage_bundle.json": "b692b97a3ce52cf25de68a1fab05746784ca9381ce3f676634b25f847ab8bd50",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env02/progress/env02-ep8192-f1207-f1515-r001-a01.jsonl": "cb45dc2f7ea5106874f9b834a7dedde338ccc4502dd323d676cea6cc1b6a3afb",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011/env02/stage-native-spec.json": "2ea28ac4c8baad0372f779cd4489f67954ac943595fa60e858702f8f7f9badc3",
+    "outputs/benchmarks/web/20261204-041206-3740305e/stage_bundle.json": "0f2ea8791912fa21df7f31fcb228f1ce38f16088b146e4c2bc288e458c12ee82",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013/job.json": "cb05d74549899df89dba8c4fe577929e24fb91438cd17b44a5e08106749d5d05",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013/stage_diagnostics.json": "8ed6b841771817abdf75b87720a80717300bff3a995e03236d0a8adfb32cb183",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013/progress/ep8183-f1182-f1483-r001-a01.jsonl": "373f978d507ff8deccfa70e660ae874b96b3d87ac30047b3eed8dd7d3a3e5058",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013/stage-native-spec.json": "c786721ace403ef352b9e1881aa60194b6fc86102c05494142d620b2dedc901a",
+    "outputs/benchmarks/web/20261204-015959-4c650dd5/stage_bundle.json": "504e46c62422fab79325881c7623896be915912b549aad9ac95f3686d6cf0633",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014/job.json": "8f4ee4be1d816f03158794715fdb199ba79644d0192d095b466b4a5d36247f13",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014/stage_diagnostics.json": "80da9cebfda1193eaab7ad9db977c014fcb8008a539f6481bfafb2ccef423670",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014/progress/ep8185-f1622-f2173-r001-a01.jsonl": "6b32b7b16c50965658a555fc79c6f88dc752c6b6ac01b678267b4406c199540a",
+    "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014/stage-native-spec.json": "cecc984a771df9dfb3daa6189f22b569472d9ea3101f9d0f415cd000c1e0d3be",
+    "outputs/benchmarks/web/20261204-030124-8111b6f9/stage_bundle.json": "88df5f322d1f8cd2b5a1a6156149ca7df4e6843646737accaaf8031d2f32a004"
+  },
+  "added_pngs": 30,
+  "total_pngs": 31,
+  "published_decisions": 10,
+  "unbound_decisions": 36
+}

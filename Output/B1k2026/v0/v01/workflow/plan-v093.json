@@ -1,0 +1,23 @@
+{
+  "version":"v093",
+  "continues":"v092",
+  "execution_receipt":"receipt-v093.json",
+  "completed_nodes":["reconcile-completed-four","remaining-wave-one","remaining-wave-two","tenstate-summary","release-dedicated-inference"],
+  "baseline_preparation_status":"configuration_and_exact_gaps_handed_off_not_launched",
+  "goal":"完成同一12k权重十态剩余六态、视频验收并准备无几何严格配对基线",
+  "reason":"用户要求本轮持续接续到六态完成；基线资源改为原V0.1完成后释放的A100 GPU2/3",
+  "classification":{"category":"research","topic":"rg-v01-localization","scheme":"rg-v01-geometry-grasp"},
+  "mainline":["reconcile-completed-four","remaining-wave-one","remaining-wave-two","tenstate-summary","release-dedicated-inference"],
+  "nodes":[
+    {"id":"reconcile-completed-four","after":[],"acceptance":"从eval001/002原生产物核对8182/8188/8181/8186有效终局、同12k SHA，不重跑"},
+    {"id":"remaining-wave-one","after":["reconcile-completed-four"],"acceptance":"现有5585，双4090每卡双环境，原seed/预算/语言/认证状态，真实job/PID/动作与终局"},
+    {"id":"remaining-wave-two","after":["remaining-wave-one"],"acceptance":"原配对最后8183/8185均seed42；现有入口保留种子，余量只跑未完成独特状态，不新增重复回合凑并发"},
+    {"id":"tenstate-summary","after":["remaining-wave-two"],"acceptance":"十独特来源、成功/有效/无效计数、每回合实际步数、可播放视频链接；待用户人工核查"},
+    {"id":"release-dedicated-inference","after":["tenstate-summary"],"acceptance":"无其他真实消费者后正式stop5585并核实PID退出/GPU释放"},
+    {"id":"matched-v00-baseline-prepare","after":["reconcile-completed-four"],"acceptance":"从实际冻结V0.1 recipe建立唯一去除geometry的V0.0正式配置；工作台合法身份/preview，GPU2/3待原训练完成，不提前占用；交Dot去重接续"}
+  ],
+  "parallel":[["remaining-wave-one","matched-v00-baseline-prepare"]],
+  "checkpoint_sha256":"94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb",
+  "preserve_run":"b1k2026__v0__v01__train001",
+  "limits":{"new_agents":0,"modify_active_training":false,"touch_a100_gpu0":false,"new_scheduler":false,"scientific_protocol_changes":false}
+}

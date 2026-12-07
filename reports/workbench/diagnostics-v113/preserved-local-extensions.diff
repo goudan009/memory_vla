@@ -1,0 +1,251 @@
+diff --git a/benchmarks/b1k2026/evaluation/stage_native.py b/benchmarks/b1k2026/evaluation/stage_native.py
+index f3b9f7c..bca25a6 100644
+--- a/benchmarks/b1k2026/evaluation/stage_native.py
++++ b/benchmarks/b1k2026/evaluation/stage_native.py
+@@ -8,6 +8,42 @@ import time
+ ROOT=Path(__file__).resolve().parents[3]
+ 
+ 
++def grasp_kinematics(robot, physical):
++    """Read-only errors to the bag origin; never supplied to the policy."""
++    import math
++    bag = physical['object_poses']['bag']['position']
++    x, y, z, w = physical['robot_pose']['quaternion']
++    rotation = ((1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)),
++                (2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)),
++                (2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)))
++    joints = physical['joint_positions']
++    arms = {}
++    for arm in robot.arm_names:
++        position = robot.get_eef_position(arm).detach().cpu().tolist()
++        error = [p-b for p, b in zip(position, bag)]
++        indices = robot.gripper_control_idx[arm].detach().cpu().tolist()
++        arms[str(arm)] = dict(eef_world_m=position, eef_minus_bag_world_m=error,
++            eef_minus_bag_robot_m=[sum(rotation[j][i]*error[j] for j in range(3)) for i in range(3)],
++            distance_to_bag_origin_m=math.sqrt(sum(v*v for v in error)),
++            gripper_joint_positions=[joints[i] for i in indices])
++    return dict(reference='bag object origin, not a demonstrated grasp contact target',
++                robot_axes='base frame: +x forward, +y left, +z up', arms=arms)
++
++
++def update_grasp_events(events, previous, measurement, tick):
++    """Operational event definitions, separate from certified task success."""
++    for arm, row in measurement['arms'].items():
++        found = events.setdefault(arm, {})
++        if row['distance_to_bag_origin_m'] <= 0.10:
++            found.setdefault('first_within_10cm', dict(control_tick=tick, **row))
++        q = row['gripper_joint_positions']
++        old = previous.get(arm)
++        # Pinned R1Pro opens at q=0.05; decreasing finger q means closing.
++        if old is not None and len(q) == len(old) and q and sum(old)/len(old)-sum(q)/len(q) >= 1e-4:
++            found.setdefault('first_observed_closing', dict(control_tick=tick, **row))
++        previous[arm] = q
++
++
+ def run(spec,output):
+     from benchmarks.b1k2026.data.manifest import digest
+     from benchmarks.b1k2026.stages.registry import StageRegistry
+@@ -90,6 +126,9 @@ def run(spec,output):
+         from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
+         trace=None
+         control_tick=0
++        grasp_events={}
++        previous_gripper={}
++        measure_grasp = plan['selection']['stage_ids'] == ['task040_1967bff4ce71']
+         def record_event(event,**data):
+             nonlocal control_tick
+             if event=='step':
+@@ -97,6 +136,9 @@ def run(spec,output):
+             row=dict(event=event,control_tick=control_tick,monotonic_s=time.monotonic(),**data)
+             if event in ('restored','step'):
+                 row['physical_state']=physical_observation(env,control_tick)
++                if measure_grasp:
++                    row['grasp_kinematics']=grasp_kinematics(robot,row['physical_state'])
++                    update_grasp_events(grasp_events,previous_gripper,row['grasp_kinematics'],control_tick)
+             trace.write(json.dumps(row,allow_nan=False)+'\n')
+             trace.flush()
+         backend=IsaacStageBackend(evaluator,store,snapshots,predicates,
+@@ -107,6 +149,8 @@ def run(spec,output):
+             nonlocal trace,control_tick
+             seed_everything(unit['seed'])
+             control_tick=0
++            grasp_events.clear()
++            previous_gripper.clear()
+             progress=output/'progress'
+             progress.mkdir(exist_ok=True)
+             # Preserve an interrupted attempt separately; it is not a terminal
+@@ -142,6 +186,11 @@ def run(spec,output):
+                 evaluator._set_video_writer(state,None)
+             finally:
+                 if trace is not None:
++                    if measure_grasp:
++                        record_event('grasp_event_summary',events=grasp_events,
++                            approach_definition='first eef within 0.10m of bag origin',
++                            closing_definition='first mean finger q decrease >=0.0001 from preceding control tick',
++                            missing_events='not observed; never substitute a zero error')
+                     record_event('unit_stop',paused=stopped)
+                     trace.close()
+                     trace=None
+diff --git a/benchmarks/b1k2026/inference/server.py b/benchmarks/b1k2026/inference/server.py
+index 8e821ef..1f975e1 100644
+--- a/benchmarks/b1k2026/inference/server.py
++++ b/benchmarks/b1k2026/inference/server.py
+@@ -12,13 +12,46 @@ import sys
+ 
+ SESSION_ISOLATION = 'connection-v1'
+ MAX_ENVIRONMENTS = 4
++BEHAVIOR_SEED_SCHEDULE = 'base_seed_plus_control_tick_reset_zero-v1'
+ 
+ 
+-def session_server_class(upstream_server, wrapper_class):
++def validate_behavior_seed_spec(spec):
++    """Only the approved original-model behavior pair may opt in."""
++    from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
++    if (type(spec.get('behavior_seed')) is not int or spec['behavior_seed'] != 42
++            or spec.get('checkpoint_sha256') not in {v[1] for v in MODELS.values()}
++            or type(spec.get('gpu_index')) is not int or spec['gpu_index'] != 3
++            or type(spec.get('port')) is not int or spec['port'] != 5586
++            or spec.get('env', {}).get('CUDA_VISIBLE_DEVICES') != '3'
++            or spec.get('task_name') != 'make_microwave_popcorn'
++            or spec.get('method') != 'self_trained'
++            or spec.get('control_mode') != 'temporal_ensemble'
++            or spec.get('rtc') is not False
++            or spec.get('language', {}).get('mode') != 'task_description'
++            or spec.get('session_isolation') != SESSION_ISOLATION
++            or spec.get('spatial_diagnostics') or spec.get('residual_diagnostic') is not None):
++        raise ValueError('behavior seed requires the fixed original Task40 pair, GPU3/5586, seed42 TE/RTC off, without other diagnostics')
++
++
++def _behavior_metadata(behavior):
++    from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
++    if (type(behavior.get('seed')) is not int or behavior['seed'] != 42
++            or behavior.get('checkpoint_sha256') not in {v[1] for v in MODELS.values()}):
++        raise ValueError('behavior seed requires the fixed original model pair and seed42')
++    return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
++
++
++def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None):
++    behavior_metadata = {}
++    if behavior is not None:
++        if diagnostic or residual:
++            raise ValueError('behavior seed cannot combine other diagnostics')
++        behavior_metadata = _behavior_metadata(behavior)
+     class SessionPolicyServer(upstream_server):
+         def __init__(self, policy, host='0.0.0.0', port=8000, metadata=None):
+             super().__init__(policy, host, port, dict(metadata or {},
+-                session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS))
++                session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS,
++                **behavior_metadata))
+             self._connections = 0
+ 
+         async def _handler(self, websocket):
+@@ -34,6 +67,30 @@ def session_server_class(upstream_server, wrapper_class):
+                     modality_config=template.modality_config, text_prompt=template.text_prompt,
+                     control_mode=template.control_mode, obs_size=template.obs_size,
+                     action_horizon=template.action_horizon)
++                if diagnostic:
++                    from benchmarks.b1k2026.evaluation.spatial_runtime import install_observer
++                    install_observer(wrapper, *diagnostic)
++                if residual:
++                    from benchmarks.b1k2026.evaluation.spatial_ablation import install
++                    install(wrapper, *residual)
++                if behavior is not None:
++                    import json
++                    from pathlib import Path
++                    import uuid
++                    from benchmarks.b1k2026.inference.behavior_seed import install
++                    connection_id = 'connection-' + uuid.uuid4().hex
++                    output = Path(behavior['output'])
++                    output.mkdir(parents=True, exist_ok=True)
++                    # Each live connection owns a fresh append-only noise receipt.
++                    # No RGB, simulator state, or privileged metrics enter it.
++                    path = output / (connection_id + '.jsonl')
++                    with path.open('x', encoding='utf-8'):
++                        pass
++                    def record(row):
++                        with path.open('a', encoding='utf-8') as stream:
++                            stream.write(json.dumps(dict(row, connection_id=connection_id,
++                                behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE), allow_nan=False) + '\n')
++                    install(wrapper, behavior['checkpoint_sha256'], record, seed=behavior['seed'])
+                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
+                 await connection._handler(websocket)
+             finally:
+@@ -45,9 +102,9 @@ def session_server_class(upstream_server, wrapper_class):
+ 
+ 
+ @contextmanager
+-def isolated_sessions(server_module, wrapper_module):
++def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None):
+     original = server_module.WebsocketPolicyServer
+-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper)
++    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior)
+     try:
+         yield
+     finally:
+@@ -58,12 +115,65 @@ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument('--official-script', required=True)
+     parser.add_argument('--text-prompt')
++    parser.add_argument('--kinematic-runtime')
++    parser.add_argument('--spatial-diagnostics')
++    parser.add_argument('--diagnostic-checkpoint-sha')
++    parser.add_argument('--residual-diagnostic', choices=('paired', 'lambda0', 'lambda1'))
++    parser.add_argument('--residual-diagnostic-output')
++    parser.add_argument('--behavior-seed', type=int)
++    parser.add_argument('--behavior-seed-output')
+     args, upstream_args = parser.parse_known_args()
++    behavior = None
++    if args.behavior_seed is not None:
++        import os
++        from pathlib import Path
++        # V0.0 has no geometry bootstrap to add the frozen adapter tree.
++        # Resolve the behavior hook from this service's own source snapshot.
++        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
++        gate = argparse.ArgumentParser(add_help=False)
++        gate.add_argument('--port', type=int)
++        gate.add_argument('--control-mode')
++        native, _ = gate.parse_known_args(upstream_args)
++        if (args.spatial_diagnostics or args.residual_diagnostic
++                or os.environ.get('CUDA_VISIBLE_DEVICES') != '3'
++                or native.port != 5586 or native.control_mode != 'temporal_ensemble'
++                or not args.text_prompt or not args.behavior_seed_output):
++            raise ValueError('behavior seed requires isolated GPU3/5586 original TE and no other diagnostics')
++        output = Path(args.behavior_seed_output)
++        if not output.is_absolute() or '..' in output.parts:
++            raise ValueError('behavior seed requires an absolute registered evidence output')
++        behavior = dict(seed=args.behavior_seed, checkpoint_sha256=args.diagnostic_checkpoint_sha,
++                        output=str(output))
++        _behavior_metadata(behavior)
++    if args.spatial_diagnostics or args.residual_diagnostic:
++        # Trained tree uses CUDA index_add reductions. Serialize their
++        # diagnostic execution deterministically, for both ordinary and
++        # hooked calls; never affect a production inference process.
++        import os
++        os.environ['CUBLAS_WORKSPACE_CONFIG'] = ':4096:8'
++        import torch
++        torch.use_deterministic_algorithms(True)
++    if args.kinematic_runtime:
++        import json
++        from pathlib import Path
++        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
++        from benchmarks.b1k2026.contracts import file_sha256
++        from benchmarks.b1k2026.training.worker import prepare_geometry_source
++        runtime = json.loads(args.kinematic_runtime)
++        root = Path(__file__).resolve().parents[3]
++        for name, sha in runtime['source_sha256'].items():
++            if file_sha256(root/name) != sha:
++                raise ValueError('trained geometry source changed: '+name)
++        if file_sha256(Path(runtime['overlay'])/'kinematic_geometry_overlay.json') != runtime['overlay_sha256']:
++            raise ValueError('trained geometry overlay changed')
++        prepare_geometry_source(runtime['upstream'], runtime['overlay'], runtime['reference'], training=False)
+     from gr00t.eval import eval_b1k_wrapper
+     from gr00t.policy import websocket_b1k_server
+ 
+     sys.argv = [args.official_script, *upstream_args]
+-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper):
++    diagnostic = (args.spatial_diagnostics, args.diagnostic_checkpoint_sha) if args.spatial_diagnostics else None
++    residual = (args.residual_diagnostic_output, args.diagnostic_checkpoint_sha, args.residual_diagnostic) if args.residual_diagnostic else None
++    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior):
+         if args.text_prompt is None:
+             runpy.run_path(args.official_script, run_name='__main__')
+         else:

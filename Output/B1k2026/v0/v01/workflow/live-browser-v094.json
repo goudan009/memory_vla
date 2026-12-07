@@ -1,0 +1,178 @@
+{
+  "evidence": {
+    "batch": {
+      "id": "v01-train001-12k-tenstate-v092",
+      "job_ids": [
+        "9041e60adb9f",
+        "2f4bb0761d8b",
+        "2bc9dbd9b2e6",
+        "8906ac893461",
+        "db6c5e31e069",
+        "fa320136ad70"
+      ]
+    },
+    "episodes": 10,
+    "videos": 10,
+    "success": 0,
+    "valid": 10,
+    "capabilities": {
+      "preview": false,
+      "review": true,
+      "manage": false,
+      "resume": false,
+      "pause": false
+    }
+  },
+  "playback": [
+    {
+      "source": 8182,
+      "seed": 42,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval001&path=env01%2Fvideos%2Fenv01-ep8182-f1712-f2189-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/9041e60adb9f",
+        "episode_index": 1,
+        "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8188,
+      "seed": 43,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval001&path=env02%2Fvideos%2Fenv02-ep8188-f891-f1133-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/9041e60adb9f",
+        "episode_index": 2,
+        "episode_key": "native:env02-ep8188-f891-f1133-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8181,
+      "seed": 42,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval002&path=env01%2Fvideos%2Fenv01-ep8181-f1506-f1849-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/2f4bb0761d8b",
+        "episode_index": 1,
+        "episode_key": "native:env01-ep8181-f1506-f1849-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8186,
+      "seed": 43,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval002&path=env02%2Fvideos%2Fenv02-ep8186-f1608-f2093-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/2f4bb0761d8b",
+        "episode_index": 2,
+        "episode_key": "native:env02-ep8186-f1608-f2093-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8190,
+      "seed": 42,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval003&path=env01%2Fvideos%2Fenv01-ep8190-f1267-f1642-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/2bc9dbd9b2e6",
+        "episode_index": 1,
+        "episode_key": "native:env01-ep8190-f1267-f1642-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8187,
+      "seed": 43,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval003&path=env02%2Fvideos%2Fenv02-ep8187-f1808-f2229-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/2bc9dbd9b2e6",
+        "episode_index": 2,
+        "episode_key": "native:env02-ep8187-f1808-f2229-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8191,
+      "seed": 42,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval004&path=env01%2Fvideos%2Fenv01-ep8191-f1332-f1761-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/8906ac893461",
+        "episode_index": 1,
+        "episode_key": "native:env01-ep8191-f1332-f1761-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8192,
+      "seed": 43,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval004&path=env02%2Fvideos%2Fenv02-ep8192-f1207-f1515-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/8906ac893461",
+        "episode_index": 2,
+        "episode_key": "native:env02-ep8192-f1207-f1515-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8183,
+      "seed": 42,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8183-f1182-f1483-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/db6c5e31e069",
+        "episode_index": 1,
+        "episode_key": "native:ep8183-f1182-f1483-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    },
+    {
+      "source": 8185,
+      "seed": 42,
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep012000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8185-f1622-f2173-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "target": {
+        "run": "b1k2026/fa320136ad70",
+        "episode_index": 1,
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "error": null,
+      "http_range": 206,
+      "range_bytes": 1024
+    }
+  ]
+}

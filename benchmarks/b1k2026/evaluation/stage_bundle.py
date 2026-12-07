@@ -144,15 +144,24 @@ def load_bundle(project,registry,job_id,*,expected_sha=None,verify_files=True):
     return dict(root=root,job_id=job_id,sha256=sha,bundle=bundle,certified=certified)
 
 
-def selected_bundle(project,registry,*,verify_files=True):
+def selected_bundle(project,registry,*,verify_files=True,source_episode_id=None):
     pointer=catalog_root(project)/f'task{registry.task_id:03d}.native.json'
+    if source_episode_id is not None:
+        if type(source_episode_id) is not int:
+            raise ValueError('explicit held-out source episode ID required')
+        source_pointer=catalog_root(project)/f'task{registry.task_id:03d}.episode{source_episode_id}.native.json'
+        if source_pointer.is_file():
+            pointer=source_pointer
     if not pointer.is_file():
         raise ValueError('stage execution not verified for this task/device')
     value=read(pointer)
     if set(value)!={'job_id','bundle_sha256'}:
         raise ValueError('invalid physical certification catalog pointer')
-    return load_bundle(project,registry,value['job_id'],expected_sha=value['bundle_sha256'],
-                       verify_files=verify_files)
+    resolved=load_bundle(project,registry,value['job_id'],expected_sha=value['bundle_sha256'],
+                         verify_files=verify_files)
+    if source_episode_id is not None and resolved['bundle']['source_episode_id']!=source_episode_id:
+        raise ValueError('selected held-out source episode has no certified native snapshots')
+    return resolved
 
 
 def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed,attempt,
@@ -161,7 +170,7 @@ def diagnostic_plan(project,registry,selection,source_episode_id,*,rollouts,seed
         raise ValueError('stage diagnostics require the exact original task prompt')
     if type(rollouts) is not int or not 1<=rollouts<=20:
         raise ValueError('diagnostic rollout count must be 1..20')
-    resolved=selected_bundle(project,registry)
+    resolved=selected_bundle(project,registry,source_episode_id=source_episode_id)
     bundle=resolved['bundle']
     if source_episode_id!=bundle['source_episode_id']:
         raise ValueError('selected held-out source episode has no certified native snapshots')
@@ -214,7 +223,9 @@ def main():
     registry=StageRegistry.load(root/'task040.json')
     resolved=load_bundle(a.project,registry,a.job)
     value=dict(job_id=a.job,bundle_sha256=resolved['sha256'])
-    path=root/'task040.native.json'
+    source_episode_id=resolved['bundle']['source_episode_id']
+    path=root/('task040.native.json' if source_episode_id==8180 else
+               f'task040.episode{source_episode_id}.native.json')
     if path.is_symlink() or (path.exists() and read(path)!=value):
         raise ValueError('catalog already points to different certification; explicit administrator replacement required')
     if a.write and not path.exists():

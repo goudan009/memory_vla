@@ -1,0 +1,8 @@
+{
+  "fast_importer_enabled": null,
+  "numba": "0.66.0",
+  "numba_path": "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages/numba/__init__.py",
+  "runtime_path": "/nvme3/envs/b1k2025-policy/lib/python3.11/site-packages/numba/core/runtime/context.py",
+  "llvmlite": "0.48.0",
+  "jit": "passed"
+}

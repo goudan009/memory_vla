@@ -1,0 +1,20 @@
+{
+ "schema":"memory-vla-agent-plan-v1","version":"v089","parent_plan":"v088","created_at":"2026-12-05",
+ "goal":"最小集成V0.1正式身份/训练链路，复用v088真验收，除历史K科研决策外准备可启动",
+ "approval":{"status":"approved","source":"用户本轮明确授权本地最小工程集成、安全部署和必要真实短预检；历史K替代未授权"},
+ "category":"engineering-then-research","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage",
+ "mainline":["identity-sync","training-integration","isolated-tests","safe-deploy","formal-preview","receipt"],
+ "nodes":[
+ {"id":"identity-sync","after":[],"acceptance":"核对d10986a及39d72b9版本/路径，隔离合入保留本地扩展"},
+ {"id":"training-integration","after":["identity-sync"],"acceptance":"V0.1 prepare/start/worker overlay/receipt/stage/保存和恢复/查询链路必要集成，不影响v00"},
+ {"id":"isolated-tests","after":["training-integration"],"acceptance":"针对性CPU及实际v088指纹验证；仅必要真实短预检，不重复inputs/model"},
+ {"id":"safe-deploy","after":["isolated-tests"],"acceptance":"确认worker独立及无活跃依赖后安全管理reload，真实options与snapshot回执"},
+ {"id":"historical-k","after":[],"acceptance":"历史K确证才直接正式训练，否则只此项交用户选择，不假造"},
+ {"id":"formal-preview","after":["safe-deploy"],"acceptance":"真实2/3两A100、micro8acc4batch64、同008seed42/20k/save4,6,12,20k preview；K缺证保留显式启动门禁"},
+ {"id":"formal-training","after":["formal-preview","historical-k"],"acceptance":"有K证据或用户科学授权后正式start核对PID首步ETA，不冒称运行"},
+ {"id":"receipt","after":[],"acceptance":"精确源码diff和真实接口/测试/部署/预览证据归档，Git只读不提交"}],
+ "parallel_branches":[{"nodes":["training-integration","historical-k"],"note":"普通工程问题继续最小修复，不因K未知闲置工程准备"}],
+ "scientific_config":{"base":"original generic N1.7","data":"original Train008 grasp180/20 split","gpus":[2,3],"microbatch":8,"accumulation":4,"effective_batch":64,"seed":42,"steps":20000,"save_steps":[4000,6000,12000,20000]},
+ "reuse":"geometry-acceptance-v088.json real inputs/model passed; no repeated acceptance",
+ "constraints":["single Agent","no network/action/recipe changes","no fake historical K","preserve local extensions","no GPU0/1 or other users","git read-only no commit"]
+}

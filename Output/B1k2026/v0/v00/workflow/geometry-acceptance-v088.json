@@ -1,0 +1,21 @@
+{
+  "plan_version":"v088",
+  "checked_at":"2026-12-05T02:18:18+08:00",
+  "cloud_commit":"d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+  "cloud_validate_blob":"8bd8f72edc1fd42bd64b43af6f9563e5b08d0af6",
+  "category":"engineering",
+  "topic_id":"rg-eng-eval",
+  "scheme_id":"rg-eng-stage",
+  "isolated_root":"/tmp/memory-vla-v087-c3d2300-pQ6sIJ",
+  "source_digest":"b2d309eb243ba147f41a71eaa3f6e27bea569024d1acc4921e664b336f74ae84",
+  "cpu":{"passed":3,"skipped":0,"seconds":0.33},
+  "inputs":{"passed":true,"attempt":2,"exit_code":0,"receipt":"/nvme3/projects/memory_vla/outputs/geometry-v088-inputs-a02/receipt.json","sha256":"bffa9d44d2fb7e13f1ebf7e597483d3870a584ba8d1acc1ba69f547721f83749","train_episode":8000,"train_frame":1935,"native_encoding_exact":true,"views":["head","left_wrist","right_wrist"],"grid_per_view":[1,16,16],"tokens_per_view":64,"valid_rays_per_view":64,"actual_pixel_order_max_error":0,"fk_train_poses":8},
+  "model":{"passed":true,"attempt":4,"exit_code":0,"pid":3655157,"gpu":3,"process_exited":true,"receipt":"/nvme3/projects/memory_vla/outputs/geometry-v088-model-a04/receipt.json","sha256":"f1c1095904b319b5a1d3e56336830e1718fadc66e559eff993f7ece8cae47e38","base_checkpoint":"/nvme3/models/GR00T-N1.7-3B-b1k2026","base_sha256":"6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d","bf16_zero_residual_final_action_max_abs":0,"decoded_actions_exact":true,"real_updates":2,"losses":[1.1017084121704102,1.2076318264007568],"native_gradients_nonzero":true,"second_update_geometry_gradients_nonzero":true,"saved_parameter_mismatches":[],"reload_dtype_changes":{},"reload_final_action_max_abs":0,"reload_decoded_actions_exact":true,"strict_comparison_relaxed":false,"engineering_only_determinism":true},
+  "fixes":["cloud Albumentations1.4.18 native RNG reset","isolated cached image callback rebind for actual pixel tracing","standalone model acceptance matches original BF16 Trainer autocast while retaining FP32 training weights","same-model-repeat isolated deterministic kernels; no tolerance relaxation"],
+  "historical_dataset_calibration_verified":false,
+  "historical_evidence":"actual runtime K and official rerender720/480 profile consistent, exact historical publication per-shard intrinsics/revision absent",
+  "formal_training":{"started":false,"model_versions":{},"formal_training_available":false,"registered_only":"V_0_0 launch_ready=false","job_id":null,"pid":null,"first_step":null,"eta":null,"authorized_steps":20000,"effective_batch":64,"save_steps":[4000,6000,12000,20000]},
+  "resources":{"gpu2_free_mib":81120,"gpu3_free_mib":81117,"only_compute_process_pid":2438073,"only_compute_process_gpu":0,"other_user_untouched":true,"four_gpu_eligible":false,"a100_disk_free_gib":129},
+  "git_committed":false,
+  "report":"geometry-acceptance-v088.md"
+}

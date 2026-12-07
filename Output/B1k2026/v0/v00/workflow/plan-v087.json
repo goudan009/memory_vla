@@ -1,0 +1,27 @@
+{
+  "schema":"memory-vla-agent-plan-v1",
+  "version":"v087",
+  "parent_plan":"v086",
+  "created_at":"2026-12-05",
+  "category":"engineering-then-research",
+  "goal":"固定c3d2300离线cache加载修复，继续真实inputs/model验收，通过合法入口后启动既定V0.1 20k",
+  "approval":{"status":"approved","source":"用户本轮明确授权继续修复/验收/通过后20k；四卡仅在全部归属授权且无他人作业时使用，否则GPU2/3"},
+  "code_commit":"c3d2300a505c9acce128d1275fbfaf156e9e8e8b",
+  "topic_id":"rg-eng-eval",
+  "scheme_id":"rg-eng-stage",
+  "reason":"v086真实processor被Transformers在线model_info阻塞；云端提供仅本地缓存解析修复",
+  "mainline":["offline-sync","cache-overlay","real-inputs","real-model","formal-training","receipt"],
+  "nodes":[
+    {"id":"offline-sync","after":[],"acceptance":"隔离同步两文件核对Git blob，仅必要CPU测试，不改架构/配方"},
+    {"id":"cache-overlay","after":["offline-sync"],"acceptance":"正式source发布，重建独立overlay；实际HF cache revision/关键文件完整性核验，无下载"},
+    {"id":"real-inputs","after":["cache-overlay"],"acceptance":"复用已发布v083包及原Train008真实数据和12k processor，实际inputs入口通过或保留精确原始失败"},
+    {"id":"historical-calibration","after":[],"acceptance":"只读已缓存官方发布源码/元数据，核对1080到720/480 resize/crop与K；不能证明则明确未知"},
+    {"id":"real-model","after":["real-inputs"],"acceptance":"空闲授权GPU3原通用基座BF16零残差最终物理动作、梯度更新、保存重载实际验收；历史K未证实不冒称科学门禁通过"},
+    {"id":"formal-training","after":["real-model","historical-calibration"],"acceptance":"真实验收与合法V0.1入口就绪后正式preview/start，原基座/同008split配方/effective batch64/20k/4,6,12,20k保存；核对资源归属/PID/首步/吞吐"},
+    {"id":"receipt","after":["formal-training"],"acceptance":"分别记录实际完成/失败/待执行，job/PID/真实数值及精确云端缺口，无虚报"}
+  ],
+  "parallel_branches":[{"nodes":["cache-overlay","historical-calibration","formal-identity-readonly"],"note":"历史校准与身份只读不阻断可执行输入验收；模型工程测试与最终科学门禁分别标记"}],
+  "resources":{"model_acceptance_gpu":3,"fallback_training_gpus":[2,3],"four_gpu_condition":"四卡均获归属授权且无其他人作业；当前GPU0他人PID2438073，不使用GPU0/1"},
+  "constraints":["single Agent","no architecture/recipe changes","no fake geometry","no repeat008/Radio/pi0.5","no downloads","no other jobs touched"],
+  "git":".git只读，不提交/改权限/创建分支"
+}

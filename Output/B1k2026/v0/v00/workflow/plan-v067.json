@@ -1,0 +1,14 @@
+{
+  "schema":"memory-vla-agent-plan-v1","version":"v067","parent_plan":"v066",
+  "created_at":"2026-12-03T16:45:00+08:00","author":"Codex /root; single executor",
+  "goal":"核实12月3日原生结果、保护00925k双环境评估，回收Radio闲置服务并使后续推理优先无训练卡。",
+  "approval":{"status":"approved","source":"本轮用户明确科研结果与资源优化授权","constraints":"不新增训练/Agent/调度器；仅A100GPU2/3推理、4090双环境；保护其他作业，正常25k原位。"},
+  "mainline":["results","running25k","allocation","handoff"],
+  "nodes":[
+    {"id":"results","after":[],"category":"research","topic_id":"rg-v00-stage","acceptance":"逐批原生产物统计今日启动8complete/1running及前日跨夜，不把阶段null当0，给路径/行为/录像索引。"},
+    {"id":"running25k","after":["results"],"category":"research","topic_id":"rg-v00-lr","scheme_id":"rg-v00-lr-009-low","job_id":"9fa746a2d250","acceptance":"两个sim worker、连接/回合、训练LR/步数/共卡耗时核验；正常不迁移，持续吞吐下降>15%时正式暂停保留已有回合再安全调整推理。"},
+    {"id":"allocation","after":["running25k"],"category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-lifecycle","acceptance":"核对5582无依赖后正式停止；匹配服务优先，授权2/3池无训练卡优先，只有无可用非训练卡才训练共卡，8GiB及实测模型峰值余量；最小现有逻辑和CPU测试，30k继承；若局部部署仅保留worker方式。"},
+    {"id":"optional9k","after":["results","allocation"],"parallel_branches":[],"category":"research","topic_id":"rg-v00-stage","acceptance":"6k及12k均0/10且无行为改善证据时不为占卡补低价值9k；若有趋势价值且无更优先任务才检查完整权重/无等价/4090>=32GiB，按原协议10有效双环境。"},
+    {"id":"handoff","after":["allocation"],"acceptance":"结果、真实进程、选卡原因、代码测试部署、待30k/40k人工条件写progress；不等待长评估。"}
+  ]
+}

@@ -8,6 +8,42 @@ import time
 ROOT=Path(__file__).resolve().parents[3]
 
 
+def grasp_kinematics(robot, physical):
+    """Read-only errors to the bag origin; never supplied to the policy."""
+    import math
+    bag = physical['object_poses']['bag']['position']
+    x, y, z, w = physical['robot_pose']['quaternion']
+    rotation = ((1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)),
+                (2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)),
+                (2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)))
+    joints = physical['joint_positions']
+    arms = {}
+    for arm in robot.arm_names:
+        position = robot.get_eef_position(arm).detach().cpu().tolist()
+        error = [p-b for p, b in zip(position, bag)]
+        indices = robot.gripper_control_idx[arm].detach().cpu().tolist()
+        arms[str(arm)] = dict(eef_world_m=position, eef_minus_bag_world_m=error,
+            eef_minus_bag_robot_m=[sum(rotation[j][i]*error[j] for j in range(3)) for i in range(3)],
+            distance_to_bag_origin_m=math.sqrt(sum(v*v for v in error)),
+            gripper_joint_positions=[joints[i] for i in indices])
+    return dict(reference='bag object origin, not a demonstrated grasp contact target',
+                robot_axes='base frame: +x forward, +y left, +z up', arms=arms)
+
+
+def update_grasp_events(events, previous, measurement, tick):
+    """Operational event definitions, separate from certified task success."""
+    for arm, row in measurement['arms'].items():
+        found = events.setdefault(arm, {})
+        if row['distance_to_bag_origin_m'] <= 0.10:
+            found.setdefault('first_within_10cm', dict(control_tick=tick, **row))
+        q = row['gripper_joint_positions']
+        old = previous.get(arm)
+        # Pinned R1Pro opens at q=0.05; decreasing finger q means closing.
+        if old is not None and len(q) == len(old) and q and sum(old)/len(old)-sum(q)/len(q) >= 1e-4:
+            found.setdefault('first_observed_closing', dict(control_tick=tick, **row))
+        previous[arm] = q
+
+
 def run(spec,output):
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.stages.registry import StageRegistry
@@ -90,6 +126,9 @@ def run(spec,output):
         from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
         trace=None
         control_tick=0
+        grasp_events={}
+        previous_gripper={}
+        measure_grasp = plan['selection']['stage_ids'] == ['task040_1967bff4ce71']
         def record_event(event,**data):
             nonlocal control_tick
             if event=='step':
@@ -97,6 +136,9 @@ def run(spec,output):
             row=dict(event=event,control_tick=control_tick,monotonic_s=time.monotonic(),**data)
             if event in ('restored','step'):
                 row['physical_state']=physical_observation(env,control_tick)
+                if measure_grasp:
+                    row['grasp_kinematics']=grasp_kinematics(robot,row['physical_state'])
+                    update_grasp_events(grasp_events,previous_gripper,row['grasp_kinematics'],control_tick)
             trace.write(json.dumps(row,allow_nan=False)+'\n')
             trace.flush()
         backend=IsaacStageBackend(evaluator,store,snapshots,predicates,
@@ -107,6 +149,8 @@ def run(spec,output):
             nonlocal trace,control_tick
             seed_everything(unit['seed'])
             control_tick=0
+            grasp_events.clear()
+            previous_gripper.clear()
             progress=output/'progress'
             progress.mkdir(exist_ok=True)
             # Preserve an interrupted attempt separately; it is not a terminal
@@ -142,6 +186,11 @@ def run(spec,output):
                 evaluator._set_video_writer(state,None)
             finally:
                 if trace is not None:
+                    if measure_grasp:
+                        record_event('grasp_event_summary',events=grasp_events,
+                            approach_definition='first eef within 0.10m of bag origin',
+                            closing_definition='first mean finger q decrease >=0.0001 from preceding control tick',
+                            missing_events='not observed; never substitute a zero error')
                     record_event('unit_stop',paused=stopped)
                     trace.close()
                     trace=None

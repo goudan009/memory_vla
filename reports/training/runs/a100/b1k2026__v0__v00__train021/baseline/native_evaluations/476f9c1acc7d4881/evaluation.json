@@ -1,0 +1,94 @@
+{
+  "schema": "b1k2026-evaluation-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v00__train021",
+  "checkpoint_id": "b1k2026__v0__v00__train021__step004000",
+  "checkpoint_path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/step004000/checkpoint",
+  "checkpoint_sha256": "9b348789f990a51637ac9cdf8e982c7352ac2953290b7e5e8a8aad9c10fba996",
+  "task_id": 40,
+  "task": "make_microwave_popcorn",
+  "protocol": "b1k2026_websocket",
+  "training_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "evaluation_data": {
+    "protocol": "task040-official-playback-native-v1",
+    "source_episode_id": 8185,
+    "bundle_sha256": "88df5f322d1f8cd2b5a1a6156149ca7df4e6843646737accaaf8031d2f32a004",
+    "legacy_equivalence_verified": false
+  },
+  "instance": 5,
+  "attempt": 1,
+  "seed": 42,
+  "workbench_job_id": "04e20fa24b72",
+  "state": "complete",
+  "metrics": [],
+  "artifacts": [
+    "stage_diagnostics.json",
+    "videos/ep8185-f1622-f2173-r001-a01.mp4"
+  ],
+  "resume_history": [],
+  "stage_protocol": "diagnostic-stage-v1",
+  "engineering_smoke": false,
+  "engineering_id": null,
+  "research_denominator_eligible": true,
+  "native_episode_keys": [],
+  "returncode": 0,
+  "stage_summary": {
+    "protocol": "diagnostic-stage-v1",
+    "units": [
+      {
+        "execution": "independent",
+        "planned": 1,
+        "invalid": 0,
+        "valid": 1,
+        "success": 0,
+        "success_rate": 0.0
+      }
+    ],
+    "stages": [
+      {
+        "execution": "independent",
+        "stage_id": "task040_1967bff4ce71",
+        "valid": 1,
+        "invalid": 0,
+        "success": 0,
+        "failed": 1,
+        "not_reached": 0,
+        "attempted": 1,
+        "planned_success_rate": 0.0,
+        "attempted_success_rate": 0.0
+      }
+    ],
+    "transitions": [],
+    "planned_units": 1,
+    "recorded_units": 1,
+    "remaining_units": 0,
+    "invalid_attempts": 0
+  },
+  "stage_records": [
+    {
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "source_episode_id": 8185,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 1102,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 1102,
+      "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 618.4184300540073,
+      "video_ref": "videos/ep8185-f1622-f2173-r001-a01.mp4"
+    }
+  ],
+  "completed_at": "2026-12-06 06:05:47"
+}

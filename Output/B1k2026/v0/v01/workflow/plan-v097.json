@@ -1,0 +1,71 @@
+{
+  "version": "v097",
+  "continues": "v095",
+  "category": "research",
+  "topic": "rg-v01-localization",
+  "scheme": "rg-v01-geometry-grasp",
+  "goal": "6k同十态早期配对闭环，比较12/20k是否退化；不以成功数替代人工动作核查",
+  "approval": "用户2026-12-06 03:10明确批准本批及train0214k完整发布后优先接续",
+  "run_id": "b1k2026__v0__v01__train001",
+  "checkpoint_sha256": "62aa685b44ddca268d0439b7424fe5a4dca2c62b3ec23acba45b6fd908ea90aa",
+  "mainline": [
+    "reconcile",
+    "service",
+    "paired-tenstate",
+    "summary-release"
+  ],
+  "nodes": [
+    {
+      "id": "reconcile",
+      "after": [],
+      "acceptance": "无其他客户端6k作业；原实体完整/SHA/已训练adapter；存储容量与GPU2/双4090安全"
+    },
+    {
+      "id": "service",
+      "after": [
+        "reconcile"
+      ],
+      "acceptance": "8765 preview/start，原geometry manifest/overlay/source绑定，GPU2:5585，真实首请求23D"
+    },
+    {
+      "id": "paired-tenstate",
+      "after": [
+        "service"
+      ],
+      "acceptance": "同十态source/state_ref/seed/budget/语言/TE/RTC/FOV；分波两卡各双env，原seed42尾部单环境；10有效终局"
+    },
+    {
+      "id": "summary-release",
+      "after": [
+        "paired-tenstate"
+      ],
+      "acceptance": "六job逻辑组、十视频Range206/可解码、比较6/12/20k客观结果，正式停止自有服务并核验退出"
+    },
+    {
+      "id": "baseline4k-reconcile",
+      "after": [
+        "summary-release"
+      ],
+      "acceptance": "只读核对train021完整4k及去重；若就绪优先同十态，不暂停训练；未就绪不冒称启动"
+    }
+  ],
+  "parallel": [
+    [
+      "paired-tenstate:gpu0",
+      "paired-tenstate:gpu1"
+    ]
+  ],
+  "reuse": [
+    "v092/v095 serving",
+    "v094 logical/video",
+    "ENG028",
+    "v096 archive定位机制仅必要时使用"
+  ],
+  "limits": {
+    "new_agents": 0,
+    "new_training": 0,
+    "modify_training": false,
+    "architecture_changes": false
+  },
+  "git": "read-only; not committed"
+}

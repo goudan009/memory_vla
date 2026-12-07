@@ -31,6 +31,25 @@ def test_train_number_is_allocated_independently_of_legacy_run_ids(tmp_path):
         parse_run_id("v0_0__test04__exp01__run002")
 
 
+def test_cleaned_training_and_preflight_receipts_keep_numbers_reserved(tmp_path):
+    import json
+    from benchmarks.b1k2026.identity import validate_training_slot
+    root = tmp_path / 'project/Output/B1k2026/v0/v00'
+    (root / 'train001').mkdir(parents=True)
+    history = tmp_path / 'project/outputs/workbench_agent_bindings'
+    history.mkdir(parents=True)
+    for run in (run_id(2), run_id(3) + '__preflight001'):
+        (history / (run + '.json')).write_text(json.dumps(dict(run_id=run, status='submitted')))
+    assert allocate_train_number(root) == 4
+    with pytest.raises(ValueError, match='allocated'):
+        validate_training_slot(root, run_id(2) + '__preflight002', engineering=True)
+    metadata = tmp_path / 'immutable_metadata/outputs/workbench_agent_bindings'
+    metadata.mkdir(parents=True)
+    run = run_id(4) + '__preflight001'
+    (metadata / (run + '.json')).write_text(json.dumps(dict(run_id=run, status='submitted')))
+    assert allocate_train_number(root, identity_root=metadata.parent.parent) == 5
+
+
 def test_engineering_preflight_is_nested_under_canonical_train_identity():
     from benchmarks.b1k2026.identity import preflight_id
     from benchmarks.b1k2026.artifact_paths import run_directory

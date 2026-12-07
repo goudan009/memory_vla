@@ -116,11 +116,13 @@ class B1K2026EvaluationMixin:
     def checkpoint_evaluations(self, checkpoint, host, run):
         """Find canonical descendants, including completed outputs after a reload."""
         result = []
-        root = self.root / 'Output/B1k2026/v0/v00'
-        markers = list(root.glob('train*/step*/eval/task*/eval*/job.json'))
-        markers.extend(root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
-        markers.extend(root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))
-        markers.extend(root.glob('official/step*/eval/task*/eval*/job.json'))
+        roots = [self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01')]
+        markers = []
+        for root in roots:
+            markers.extend(root.glob('train*/step*/eval/task*/eval*/job.json'))
+            markers.extend(root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))
+            markers.extend(root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))
+            markers.extend(root.glob('official/step*/eval/task*/eval*/job.json'))
         for marker in sorted(markers):
             folder = marker.parent.relative_to(self.root).as_posix()
             output, plan = self.native_run(folder)
@@ -145,7 +147,10 @@ class B1K2026EvaluationMixin:
             job = next((j for j in self.jobs if 'b1k2026/' + j['id'] == reference), None)
             reference = job['plan']['output'] if job else ''
         path = self.root / reference
-        root = self.root / 'Output/B1k2026/v0/v00'
+        root = next((self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01')
+                     if path.is_relative_to(self.root / 'Output/B1k2026/v0' / v)), None)
+        if root is None:
+            raise ValueError('只能操作 B1K-2026 的单次评估目录')
         try:
             relative = path.relative_to(root).as_posix()
         except ValueError:
@@ -156,7 +161,7 @@ class B1K2026EvaluationMixin:
             raise ValueError('评估目录不存在或含有软链接')
         plan = json.loads((path / 'job.json').read_text())
         if (plan.get('kind') != 'b1k2026_websocket' or Path(plan.get('output', '')).resolve() != path
-                or plan.get('version') != 'V_0_0'):
+                or plan.get('version') != {'v00':'V_0_0','v01':'V_0_1'}[root.name]):
             raise ValueError('原生评估身份不匹配')
         return path, plan
 
@@ -246,7 +251,7 @@ class B1K2026EvaluationMixin:
         saved = old.get('request')
         if not saved:
             identity = old['policy_identity']
-            saved = dict(version='V_0_0', benchmark='b1k2026', protocol='b1k2026_websocket',
+            saved = dict(version=old['version'], benchmark='b1k2026', protocol='b1k2026_websocket',
                 task=old['task_id'], instance=old.get('instance', 0), seed=old.get('seed', 0),
                 gpu_index=old.get('gpu_index', int(old.get('gpus', [0])[0])), notes=old['notes'],
                 model_role=old.get('model_role', 'official' if old.get('official') else 'self_trained'),
@@ -263,6 +268,11 @@ class B1K2026EvaluationMixin:
                 saved[key] = request[key]
         continuation = dict(old=old, output=output, completed=completed, count=count,
                             expected_digest=hashlib.sha256((output / 'job.json').read_bytes()).hexdigest())
+        # The first interrupted attempt has consumed no valid seed allocation.
+        # Completing its original budget must retry the same paired seeds;
+        # explicit additions keep the existing advancing-cursor behavior.
+        if completed == 0 and not old.get('resume_history') and 'additional_episodes' not in request:
+            continuation['seed_cursor'] = 0
         prepared = self._v12_prepare(saved, continuation=continuation)
         plan = prepared['plan']
         if any(plan.get(k) != old.get(k) for k in ('checkpoint_sha256', 'protocol', 'task_id', 'language', 'source_revision')):
@@ -288,7 +298,9 @@ class B1K2026EvaluationMixin:
         registry=StageRegistry.load(catalog_root(self.root)/'task040.json')
         if registry.sha256!=plan['registry_sha256']:
             raise ValueError('diagnostic registry changed')
-        load_bundle(self.root,registry,plan['bundle_job'],expected_sha=plan['bundle_sha256'])
+        for child in plan.get('environments') or [dict(plan=plan)]:
+            proof=child['plan']
+            load_bundle(self.root,registry,proof['bundle_job'],expected_sha=proof['bundle_sha256'])
         if any(digest(self.root/name)!=sha for name,sha in plan['source_sha256'].items()):
             raise ValueError('diagnostic execution source changed')
         serve=old['policy_identity']
@@ -405,8 +417,10 @@ class B1K2026EvaluationMixin:
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
-        if canonical_version(request.get('version')) != v12_contracts.B1K2026_VERSION:
-            raise ValueError('B1K-2026 当前具体版本为 V0_0（V_0_0），V0 是 baseline 系列')
+        version = canonical_version(request.get('version'))
+        if version not in v12_contracts.B1K2026_VERSIONS:
+            raise ValueError('B1K-2026 requires exact V0.0 or V0.1')
+        version_root = self.root / 'Output/B1k2026/v0' / {'V_0_0':'v00','V_0_1':'v01'}[version]
         if request.get('benchmark', 'b1k2026') != 'b1k2026':
             raise ValueError('V0_0 belongs exclusively to benchmark b1k2026')
         if request.get('protocol') != v12_contracts.B1K2026:
@@ -425,6 +439,8 @@ class B1K2026EvaluationMixin:
         if task not in B1K2026_TASK_IDS:
             raise ValueError('unsupported B1K-2026 task')
         task_id = B1K2026_TASK_IDS[task]
+        if role == 'official' and version != 'V_0_0':
+            raise ValueError('official reference belongs to V0.0')
         if role == 'official' and task != 'turning_on_radio':
             raise ValueError('官方 radio 权重只允许 turning_on_radio')
         if role == 'official' and any(k in request for k in ('checkpoint', 'checkpoint_sha256')):
@@ -437,7 +453,7 @@ class B1K2026EvaluationMixin:
             if task not in TASKS.values() or not request.get('checkpoint') or not request.get('checkpoint_sha256'):
                 raise ValueError('explicit supported task and exact self-trained checkpoint/hash required')
             checkpoint = Path(request['checkpoint']).resolve(strict=not remote)
-            if not checkpoint.is_relative_to(self.root / 'Output/B1k2026/v0/v00'):
+            if not checkpoint.is_relative_to(version_root):
                 raise ValueError('new B1K-2026 evaluations require a canonical Output/B1k2026 checkpoint; legacy output is read-only')
             if remote:
                 training = observed.get('training_identity')
@@ -448,6 +464,8 @@ class B1K2026EvaluationMixin:
                 training = v12_contracts.inspect_inference_checkpoint(checkpoint)
                 if training['checkpoint_sha256'] != request['checkpoint_sha256']:
                     raise ValueError('published checkpoint identity mismatch')
+            if training.get('version') != version:
+                raise ValueError('requested version and checkpoint version differ')
             task_index = next(i for i, name in TASKS.items() if name == task)
             if task_index not in training['tasks']:
                 raise ValueError('requested task was not in this training manifest')
@@ -503,20 +521,19 @@ class B1K2026EvaluationMixin:
                 raise ValueError('Task0 任务语言元数据不匹配')
             language.update(text_prompt=radio[0]['task'], task_index=0,
                             metadata=str(metadata), metadata_sha256=hashlib.sha256(raw).hexdigest())
-        version_root = self.root / 'Output/B1k2026/v0/v00'
         if continuation:
             output = continuation['output']
         elif training:
             output = next_task_eval_directory(checkpoint, task_id)
         else:
             output = next_task_eval_directory(version_root, task_id, official=True)
-        endpoint = dict(host=host, port=port, state='ready', version=v12_contracts.B1K2026_VERSION,
+        endpoint = dict(host=host, port=port, state='ready', version=version,
                         benchmark='b1k2026',
                         method='official', task_name='turning_on_radio', protocol=v12_contracts.B1K2026,
                         checkpoint_sha256=config['checkpoint_sha256'])
         if remote:
             spec = dict(observed['serve_spec'])
-            if (spec.get('task_name') != task or spec.get('method') != role
+            if (spec.get('version') != version or spec.get('task_name') != task or spec.get('method') != role
                     or spec.get('checkpoint_sha256') != request.get('checkpoint_sha256', config['checkpoint_sha256'])):
                 raise ValueError('所选远端服务与请求的任务、权重或来源不一致')
             endpoint.update(method=spec['method'], task_name=spec['task_name'],
@@ -554,6 +571,8 @@ class B1K2026EvaluationMixin:
             eval_output.mkdir(exist_ok=True)
             rollouts = continuation['count']
         seed_cursor = continuation['old'].get('seed_cursor', continuation['old'].get('rollouts', 1)) if continuation else 0
+        if continuation and 'seed_cursor' in continuation:
+            seed_cursor = continuation['seed_cursor']
         effective_seed = (seed + seed_cursor) % 2**32
         evaluation_data = b1k2026_evaluation_data_identity(config, task, task_id, instance)
         eval_spec = (v12_contracts.trained_eval_spec if training else v12_contracts.official_eval_spec)(
@@ -567,8 +586,8 @@ class B1K2026EvaluationMixin:
         note = request.get('notes') or (None if training else 'B1K-2026 / V0_0 / N1.7：official radio, RTC off')
         if not isinstance(note, str) or not 1 <= len(note) <= 200:
             raise ValueError('B1K-2026 notes 必须是 1–200 字符')
-        plan = dict(kind='b1k2026_websocket', version=v12_contracts.B1K2026_VERSION,
-                    benchmark='b1k2026', display_version=v12_contracts.B1K2026_DISPLAY_VERSION,
+        plan = dict(kind='b1k2026_websocket', version=version,
+                    benchmark='b1k2026', display_version=spec['display_version'],
                     method_family=v12_contracts.B1K2026_FAMILY,
                     protocol=v12_contracts.B1K2026, task_id=task, group=role,
                     instance=instance, rollouts=rollouts, output=str(output),
@@ -609,8 +628,8 @@ class B1K2026EvaluationMixin:
                     or any(type(g) is not int or g < 0 for g in environment_gpus)):
                 raise ValueError('每个评估环境必须指定有效仿真 GPU')
             if stage_dual and (count != 2 or environment_gpus != [gpu,gpu]
-                    or instances != [instance,instance] or endpoints != [{'host':host,'port':port}]*2):
-                raise ValueError('stage diagnostics require two environments on one GPU, the same certified scene and shared model service')
+                    or instances[0] != instance or endpoints != [{'host':host,'port':port}]*2):
+                raise ValueError('stage diagnostics require two environments on one GPU and a shared model service')
             parallel = []
             if endpoints[0] != {'host': host, 'port': port}:
                 raise ValueError('第一路服务必须与当前选择的模型服务一致')
@@ -697,7 +716,10 @@ class B1K2026EvaluationMixin:
                 units=[]
                 for slot,child in enumerate(plan['parallel_environments']):
                     name=Path(child['output']).name
-                    diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[instance],
+                    source_index=child['instance']
+                    if source_index>=len(heldout):
+                        raise ValueError('held-out demonstration index out of range')
+                    diagnostic_child=diagnostic_plan(self.root,stage_registry,stage_selection,heldout[source_index],
                         rollouts=rollouts,seed=(seed+slot)%2**32,seed_stride=2,environment_id=name,
                         attempt=attempt,record_video=record_video,checkpoint_sha256=spec['checkpoint_sha256'],
                         task_prompt=language['text_prompt'])
@@ -707,8 +729,15 @@ class B1K2026EvaluationMixin:
                         if unit.get('video_ref'):
                             unit['video_ref']=name+'/'+unit['video_ref']
                         units.append(unit)
-                    child['eval_spec'].update(stage_plan=diagnostic_child,owner_output=str(output))
+                    child['eval_spec'].update(stage_plan=diagnostic_child,owner_output=str(output),
+                        evaluation_data=dict(protocol=diagnostic_child['scene_protocol'],
+                            source_episode_id=diagnostic_child['source_episode_id'],
+                            bundle_sha256=diagnostic_child['bundle_sha256'],legacy_equivalence_verified=False))
                 diagnostic=dict(children[0]['plan'],units=units,environments=children)
+                sources=list(dict.fromkeys(c['plan']['source_episode_id'] for c in children))
+                if len(sources)>1:
+                    diagnostic.update(source_episode_id=None,bundle_job=None,bundle_sha256=None,
+                        source_episode_ids=sources)
             smoke=request.get('engineering_smoke',False)
             if type(smoke) is not bool or (smoke and not re.fullmatch(r'eng[0-9]{3,}',request.get('engineering_id',''))):
                 raise ValueError('engineering smoke requires an independent engineering_id')
@@ -724,6 +753,12 @@ class B1K2026EvaluationMixin:
                     source_episode_id=diagnostic['source_episode_id'],bundle_sha256=diagnostic['bundle_sha256'],
                     legacy_equivalence_verified=False),
                 evaluation_protocol=dict(protocol=diagnostic['protocol'],budget_basis='2x annotated duration plus transition gap'))
+            if diagnostic.get('source_episode_ids'):
+                plan['evaluation_data'].update(source_episode_ids=diagnostic['source_episode_ids'],
+                    environments=[dict(output=c['output'],
+                        source_episode_id=c['plan']['source_episode_id'],
+                        bundle_job=c['plan']['bundle_job'],bundle_sha256=c['plan']['bundle_sha256'])
+                        for c in diagnostic['environments']])
             plan['request']['stage_selection']=stage_request
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
             if endpoints:

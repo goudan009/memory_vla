@@ -1,0 +1,33 @@
+{
+  "schema": "workbench-episode-diagnostics-v1",
+  "identity": {
+    "unit_id": "ep8187-f1808-f2229-r001-a01",
+    "seed": 43,
+    "attempt": 1,
+    "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+    "attempt_index": 1,
+    "source_episode_id": 8187,
+    "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+    "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+  },
+  "control_hz": 30,
+  "control_hz_evidence": {
+    "raw_path": "/nvme3/datasets/b1k2025_raw_task40_v2_audit/task-0040/episode_00402870.hdf5",
+    "raw_sha256": "cfe178793b1dd0736b12c1604bd35fe2d492573d60546a9a74069c9829e7ddd4",
+    "hdf5_attribute": "data.attrs.config.env.action_frequency",
+    "value": 30,
+    "execution_source": "benchmarks/b1k2026/simulation/stage_scene.py",
+    "execution_source_sha256": "845ed3765c75261a3c558957f521da61323a63e7607a68d6dfb2dd1013704f99",
+    "execution_check": "load_raw_scene:40-41 verifies raw action/render frequency; no wall-clock inference"
+  },
+  "frames": [
+    {
+      "id": "lambda0-right-arm-tick0",
+      "kind": "attention",
+      "control_tick": 0,
+      "label": "λ0实际首观测·右臂attention（非TCP；未施加残差）",
+      "file": "tick0000-lambda0-right-arm.png",
+      "sha256": "9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740"
+    }
+  ]
+}

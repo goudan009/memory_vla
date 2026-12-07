@@ -12,7 +12,8 @@ def receipt_path(training, run, *, project_root=None):
     if not isinstance(run, str) or '/' in run or '..' in run or '__preflight' not in run:
         raise ValueError('exact engineering preflight identity required')
     root = Path(project_root) if project_root is not None else Path(training).parent
-    return root / 'Output/B1k2026/v0/v00/preflight_evidence' / (run + '.json')
+    from benchmarks.b1k2026.artifact_paths import version_artifact_root
+    return version_artifact_root(root,run) / 'preflight_evidence' / (run + '.json')
 
 
 def validate_receipt(evidence):

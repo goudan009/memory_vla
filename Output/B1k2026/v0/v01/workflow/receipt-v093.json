@@ -1,0 +1,18 @@
+{
+  "plan":"v093",
+  "completed_at":"2026-12-05T17:44:00+08:00",
+  "classification":{"category":"research","topic":"rg-v01-localization","scheme":"rg-v01-geometry-grasp"},
+  "logical_batch":"v01-train001-12k-tenstate-v092",
+  "state":"complete",
+  "valid":10,"success":0,"failed":10,"invalid":0,"distinct_physical_sources":10,
+  "new_jobs":["2bc9dbd9b2e6","8906ac893461","db6c5e31e069","fa320136ad70"],
+  "all_six_jobs_complete":true,
+  "same_checkpoint_sha256":"94fef9f5e2489bee88b88fe6505139c2c03d7759cd9232a399458ce967793bbb",
+  "all_state_refs_seeds_budgets_match_original_pairing":true,
+  "videos":{"count":10,"http_range_status":206,"ffprobe_passed":10,"full_decode_exit_zero":10,"human_review":"pending"},
+  "inference_cleanup":{"device":"a100","gpu":1,"port":5585,"pid":987491,"active_consumers_before_stop":[],"formal_stop_http":202,"remote_pid_exists_after":false,"listening_after":false,"gpu_used_mib_after":32,"gpu_free_mib_after":81120},
+  "preserved_training":{"id":"b1k2026__v0__v01__train001","gpus":[2,3],"pid":259039,"pid_alive":true,"actual_step":16695,"target_step":20000,"actual_lr_used":0.00001,"last_50_mean_step_seconds":1.8576925992965698,"estimated_remaining_training_hours":1.7054,"eta_includes_final_save":false,"unchanged":true},
+  "baseline":{"state":"prepared_not_submitted","offered_identity_not_reserved":"b1k2026__v0__v00__train003","resource_dependency":"V0.1 complete and GPU2/3 released","configuration":"workflow/matched-v00-baseline-v093.json","handoff":"workflow/dot-handoff-v093.md","blockers":["existing V0.0 recipe/checkpoint policy/real capability-reuse gate requires minimal integration","nvme3 available 61613006848 bytes before V0.1 final save; new four-full-checkpoint budget estimated short by at least 61.68GiB"]},
+  "forbidden_gpu0_other_pid":2438073,
+  "production_code_modified":false,"training_modified":false,"new_agents":0,"new_scheduler":false,"git_commit":"not attempted: read-only"
+}

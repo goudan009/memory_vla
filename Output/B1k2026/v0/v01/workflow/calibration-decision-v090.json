@@ -1,0 +1,10 @@
+{
+ "decision":"approve_reconstructed_official_replay_calibration",
+ "manifest_sha256":"d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e",
+ "historical_dataset_calibration_verified":false,
+ "run_id":"b1k2026__v0__v01__train001",
+ "user_authorization_quote":"用户已正式确认方案B：使用官方回放配置重建的真实标定，历史发布K未确证作为实验限制记录，不再阻塞训练，不得伪造历史K。立即按 resume-v089.md 接续，复用已完成v088真实inputs/model和v089四步工程预检，不重复验收。通过现有合法V0.1入口提交正式20k：原始预训练N1.7、同008抓袋180/20 split及配方、seed42、effective batch64、LR 1e-5、保存4/6/12/20k，GPU2/3，0/1未经资源归属授权不得使用。",
+ "authorized_at":"2026-12-05T09:25:02+08:00",
+ "timestamp_basis":"本会话接收明确授权后实际登记时间；非虚构的消息平台时间戳",
+ "limitation":"Measured official replay reconstruction is adopted for this comparison; exact historical publication calibration remains unverified. Existing manifest/acceptance bytes remain unchanged."
+}

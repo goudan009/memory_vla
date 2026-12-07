@@ -1,0 +1,19 @@
+{
+  "version":"v092",
+  "goal":"接入V0.1正式12k十态评估，并在资源归属允许时启动严格配对V0.0独立基线",
+  "reason":"用户明确授权云端serving六提交的隔离语义合并、测试、安全发布及正式闭环；不改变现有V0.1训练",
+  "classification":{"category":"mixed","engineering":"V0.1推理与阶段评估接入","research":"12k同十态配对与去除geometry独立基线"},
+  "mainline":["reconcile","isolated-serving-tests","safe-source-publication","v01-service","paired-ten-state"],
+  "nodes":[
+    {"id":"reconcile","after":[],"acceptance":"无重复新job；锁定12k SHA/manifest/overlay；GPU0/1真实PID归属"},
+    {"id":"isolated-serving-tests","after":["reconcile"],"acceptance":"云端六提交精确diff语义合并，保留v090及heldout扩展；新9项与V0.0/阶段回归"},
+    {"id":"safe-source-publication","after":["isolated-serving-tests"],"acceptance":"既有source sync发布新隔离快照，原GPU2/3冻结源及worker不变"},
+    {"id":"v01-service","after":["safe-source-publication"],"acceptance":"正式preview/start；真实12k已训adapter、几何来源SHA、原overlay；真实raw61+RGB请求与23D物理解码"},
+    {"id":"paired-ten-state","after":["v01-service"],"acceptance":"同008原10认证起点/seed/预算/语言/TE on RTC off，双4090各双环境，同一12k逻辑批次，首有效回合入分母，视频可播放"},
+    {"id":"matched-v00-baseline","after":["reconcile"],"acceptance":"仅GPU0/1资源归属可确认且安全时，正式分配下一个V0.0身份；原始基座/同数据及配方，唯一去除geometry，20k、4/6/12/20k、2x8x4=64"}
+  ],
+  "parallel":[["isolated-serving-tests","matched-v00-baseline"]],
+  "preserve_run":"b1k2026__v0__v01__train001",
+  "limits":{"new_agents":0,"modify_active_training":false,"stop_other_processes":false,"architecture_changes":false},
+  "reuse":["v088真实inputs/model","v090训练冻结几何","v085同十态配对清单","ENG028日志分析"]
+}

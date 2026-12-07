@@ -1,0 +1,699 @@
+{
+  "rows": [
+    {
+      "source_episode_id": 8182,
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/2dddb45f6bd5",
+          "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "6af86c9679f3f1d39482e0645d26f6dc552ed3e3b55210a6a18ff7d95c161afa",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv01-ep8182-f1712-f2189-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "d1ed37fb8b989080e9d5445d8d14267e46173df686e2a2b1f44a760744a26f4f",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv01-ep8182-f1712-f2189-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "c052dc83b83837d300d884a88f8d8e0cdebf4a962d630779f65d38f9f4afd391",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv01-ep8182-f1712-f2189-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval007&path=env01%2Fvideos%2Fenv01-ep8182-f1712-f2189-r001-a01-retry002.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/3906627"
+      }
+    },
+    {
+      "source_episode_id": 8188,
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/2dddb45f6bd5",
+          "episode_key": "native:env02-ep8188-f891-f1133-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "4ab64bdf509dedac4b520fef17b5c7592954a0848a0388c972394afcf0949785",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv02-ep8188-f891-f1133-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "1e97a94f0f283415bfe3a284876c871bbfd92474c0edbd905b492f27ce31b096",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv02-ep8188-f891-f1133-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "fa82f4ad05ba099f705f9af8033e8a0ba6c18ecbd14ea2d7e03fd9eae63d7191",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv02-ep8188-f891-f1133-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval007&path=env02%2Fvideos%2Fenv02-ep8188-f891-f1133-r001-a01-retry002.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/2124721"
+      }
+    },
+    {
+      "source_episode_id": 8187,
+      "job_id": "8da3174da770",
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/8da3174da770",
+          "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right-arm-tick0",
+          "http": 200,
+          "sha256": "9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=lambda0-right-arm-tick0",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0实际首观测·右臂attention（非TCP；未施加残差）"
+          }
+        },
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "b25120b01ae87b22dcaa2e55865ad75ae4b1f2d4c3cc8c3ab692d52dfb729093",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "1c7e2653680cfe8e3f9b908eb721c382b7b5d6225a3f8957ad93b3cc9056fcdf",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "ccfd2faf98ad08ea16ccaa29235775d46769e24bca4ffc1b78ba902ff9395359",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval008&path=videos%2Fep8187-f1808-f2229-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/3594544"
+      }
+    },
+    {
+      "source_episode_id": 8181,
+      "job_id": "114749c1dc03",
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/114749c1dc03",
+          "episode_key": "native:env01-ep8181-f1506-f1849-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "d08b7b101e67c17eda3884be573e3fa338ea8c8b31b11673eb5fa9e77de8bab1",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F114749c1dc03&episode_key=native%3Aenv01-ep8181-f1506-f1849-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "dc0a15829139801a01daddb269bd2a34bb175ece77fc273637ffdef76141050f",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F114749c1dc03&episode_key=native%3Aenv01-ep8181-f1506-f1849-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "5368ce4a24355ed044a70c4820261953302f0858707da465a916d44f53162816",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F114749c1dc03&episode_key=native%3Aenv01-ep8181-f1506-f1849-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval009&path=env01%2Fvideos%2Fenv01-ep8181-f1506-f1849-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/3139732"
+      }
+    },
+    {
+      "source_episode_id": 8186,
+      "job_id": "114749c1dc03",
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/114749c1dc03",
+          "episode_key": "native:env02-ep8186-f1608-f2093-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "1cb00c3303bff68afa4617a72f9b795859b177a669d592a92655d3fd674d9277",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F114749c1dc03&episode_key=native%3Aenv02-ep8186-f1608-f2093-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "d7421fa581c7c6a3fba4c4e8f1c8b2363f7d0fb4519743fc50775be8c6a4b6e4",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F114749c1dc03&episode_key=native%3Aenv02-ep8186-f1608-f2093-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "3a2bc1d6d36a934d07f235dd57318fd5d9c72cb0307db203de98c4baadbc1a50",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F114749c1dc03&episode_key=native%3Aenv02-ep8186-f1608-f2093-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval009&path=env02%2Fvideos%2Fenv02-ep8186-f1608-f2093-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/4479750"
+      }
+    },
+    {
+      "source_episode_id": 8190,
+      "job_id": "ea9d153f9261",
+      "unit_id": "ep8190-f1267-f1642-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/ea9d153f9261",
+          "episode_key": "native:ep8190-f1267-f1642-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "a956aab3bd806b4f20989d787565de9bacfbeb9e3c64f2c5d0bb15d1b5fd3186",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2Fea9d153f9261&episode_key=native%3Aep8190-f1267-f1642-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "8c57e91c3619db010ea65f4ed08f4e825496fa77853e1c169d9dde63ad32713f",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2Fea9d153f9261&episode_key=native%3Aep8190-f1267-f1642-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "b5ae6a39b8c727a8dc5e6eab4a32a4f3e0f7baa567de07d685383c1b93ae48f6",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2Fea9d153f9261&episode_key=native%3Aep8190-f1267-f1642-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval010&path=videos%2Fep8190-f1267-f1642-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/3578879"
+      }
+    },
+    {
+      "source_episode_id": 8191,
+      "job_id": "7900866c3b9f",
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/7900866c3b9f",
+          "episode_key": "native:env01-ep8191-f1332-f1761-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "f0d573f1ec87dbf68618178fbdc11fcad8a1b591117f23bbc9761b2af100080d",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F7900866c3b9f&episode_key=native%3Aenv01-ep8191-f1332-f1761-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "2b8e7fed1242eb1d4865225c0623c9178a0917fbb77d5d6ade50195e7437cd26",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F7900866c3b9f&episode_key=native%3Aenv01-ep8191-f1332-f1761-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "18ae9e611b9a816d2132d85093aa322a9a0e91dc936841ce1e1244a0229d321c",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F7900866c3b9f&episode_key=native%3Aenv01-ep8191-f1332-f1761-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval011&path=env01%2Fvideos%2Fenv01-ep8191-f1332-f1761-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/3839078"
+      }
+    },
+    {
+      "source_episode_id": 8192,
+      "job_id": "7900866c3b9f",
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/7900866c3b9f",
+          "episode_key": "native:env02-ep8192-f1207-f1515-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "7d237f7dc0ce9d3ef1543bcbf4f9d28091283d80afb44d01e407e9eb8355fbb2",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F7900866c3b9f&episode_key=native%3Aenv02-ep8192-f1207-f1515-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "814029e61ca6e4c400cace330ca9704b28c70212e7ef3b9c82b1439dd05e965b",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F7900866c3b9f&episode_key=native%3Aenv02-ep8192-f1207-f1515-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "bfdb224d7b6040516006790d0a9296cef15a1b0a4dc6b2abab0d8f1536018450",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F7900866c3b9f&episode_key=native%3Aenv02-ep8192-f1207-f1515-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval011&path=env02%2Fvideos%2Fenv02-ep8192-f1207-f1515-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/2637941"
+      }
+    },
+    {
+      "source_episode_id": 8183,
+      "job_id": "6b545287738e",
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/6b545287738e",
+          "episode_key": "native:ep8183-f1182-f1483-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "c2b127216d054eeac3cbc8212b658cd54a804478f906f06bf67960edf39c3ec3",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F6b545287738e&episode_key=native%3Aep8183-f1182-f1483-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "be9f039f811f0a2af350e977aed09c69548ff9978bcf59ac27a0d4bedd13fde0",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F6b545287738e&episode_key=native%3Aep8183-f1182-f1483-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "c0be3b33d309bf655f194e83b5e758caeaef2d603ae4fe6b69b34fa03bb472dd",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F6b545287738e&episode_key=native%3Aep8183-f1182-f1483-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval013&path=videos%2Fep8183-f1182-f1483-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/2515973"
+      }
+    },
+    {
+      "source_episode_id": 8185,
+      "job_id": "e4042735121f",
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "selection": {
+        "group": {
+          "id": "v01-train001-20k-lambda0-three-v102",
+          "job_ids": [
+            "2dddb45f6bd5",
+            "8da3174da770",
+            "114749c1dc03",
+            "ea9d153f9261",
+            "7900866c3b9f",
+            "6b545287738e",
+            "e4042735121f"
+          ]
+        },
+        "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+        "target": {
+          "run": "b1k2026/e4042735121f",
+          "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+        }
+      },
+      "api_http": 200,
+      "decoded": [
+        {
+          "frame": "lambda0-right_arm-tick0-v112",
+          "http": 200,
+          "sha256": "d0ca5e6ec1a3c2f894b51494c8a95bc699cc00d51ca707d4db8a8807266612b8",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2Fe4042735121f&episode_key=native%3Aep8185-f1622-f2173-r001-a01&frame=lambda0-right_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实右臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-left_arm-tick0-v112",
+          "http": 200,
+          "sha256": "8d112d52c8fef9ec8f2d027a4f4c10b7b4a3f4ebf12fa4416436df6476156f79",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2Fe4042735121f&episode_key=native%3Aep8185-f1622-f2173-r001-a01&frame=lambda0-left_arm-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实左臂Query（有效残差关闭；非TCP）"
+          }
+        },
+        {
+          "frame": "lambda0-global-tick0-v112",
+          "http": 200,
+          "sha256": "3c3fc6aebff6d2f42e362f9bd1d1ad6cfc6e03727e24ba3ef9d757f08c6db5c0",
+          "browser": {
+            "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2Fe4042735121f&episode_key=native%3Aep8185-f1622-f2173-r001-a01&frame=lambda0-global-tick0-v112",
+            "width": 1210,
+            "height": 1320,
+            "label": "0 步 · λ0真实全局Query（有效残差关闭；非TCP）"
+          }
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval014&path=videos%2Fep8185-f1622-f2173-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null,
+        "http": 206,
+        "content_range": "bytes 0-1023/4841289"
+      }
+    }
+  ],
+  "historical_v00_no_images": true,
+  "benchmark_switch_diagnostic_requests": 0,
+  "refresh_diagnostic_requests": 0,
+  "response_interception": false
+}

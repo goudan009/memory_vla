@@ -1,0 +1,13 @@
+{
+  "schema":"memory-vla-agent-plan-v1","version":"v071","parent_plan":"v070",
+  "created_at":"2026-12-04T01:31:00+08:00","author":"Codex /root single executor",
+  "goal":"00812k不同真实起点累计10态及袋子横向受控对照，准确报告实际闭爪距离。",
+  "approval":{"status":"approved","source":"用户本轮明确实际执行授权","constraints":"4090两卡仅仿真、每卡模型双环境；仅A100GPU2:5583推理；009 GPU3原训练不变；不触碰其他用户/GPU，不新增Agent/自动巡检/训练/架构功能。工程仅阶段恢复及作业状态统计。"},
+  "mainline":["certify-new","evaluate-new","grasp-report"],
+  "nodes":[
+    {"id":"certify-new","title":"新增不同held-out抓袋起点认证","category":"engineering","topic_id":"rg-eng-eval","scheme_id":"rg-eng-stage","after":[],"acceptance":"先复用8186现成采集短认证；新增已审计validation来源逐一哈希/拓扑核对与精确采集、原动作短认证，门禁不变；8180/8182/8188既有模型结果不重复。"},
+    {"id":"evaluate-new","title":"008新增不同真实起点评估","category":"research","topic_id":"rg-v00-stage","scheme_id":"rg-v00-stage-bag","after":["certify-new"],"run_id":"b1k2026__v0__v00__train008","acceptance":"累计目标10不同有效物理状态，每新增来源1回合；原12k SHA/原语言/TE on RTC off，两4090各双环境，提交前空余>=32GiB，A100GPU2:5583连接隔离会话；不足双来源时不重复已评态凑数。"},
+    {"id":"lateral-control","title":"同快照袋子横向对照","category":"research","after":[],"parallel_branches":["certify-new","evaluate-new"],"acceptance":"仅现有合法干预入口；同认证初态袋子base y平移0/±5/±10cm，机器人/相机/语言/动作不变，稳定桌面支撑无穿模及可达正对照，独立受控诊断非泛化；无入口则记录缺口，不扩建平台或直接改快照绕门禁。"},
+    {"id":"grasp-report","title":"实际闭爪事件与视频交付","category":"engineering","after":["evaluate-new"],"acceptance":"复用逐步动作/关节/EEF及视频；明确夹爪命令、实测运动和幅度/持续阈值，分首次有效闭爪/最后实际抓取闭爪/最近点/终止点；缺失TCP/接触中心如实标现有EEF参照，不把噪声或最近点当落爪；报告signed xyz及距离cm、初态和事件时袋pose，视频待用户复核。"}
+  ]
+}

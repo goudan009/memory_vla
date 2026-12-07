@@ -1,0 +1,4327 @@
+{
+  "rows": [
+    {
+      "job_id": "8da3174da770",
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "source_episode_id": 8187,
+      "identity": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8187,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+      },
+      "target": {
+        "run": "b1k2026/8da3174da770",
+        "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-call0.json",
+        "receipt_sha256": "c92313a5be20b4e078f91fd3cf6869e5ce47710a3626cfade9f4b69c740a8f20",
+        "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-call0.npz",
+        "capture_sha256": "c8cfdc0e3bb76715344180bc8ab22b536a6a583804360d6faaa673bfa11d3558",
+        "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-39c858503dc84388ba0334c7d8555a1b/tick0000-raw.npz",
+        "raw_sha256": "a696b0176d8736af939754c08fe776cc0c9ddcd47f04a29283f92021bc757d27",
+        "full_observation_sha256": "7087c5acb06bbbcbc49cce94de89aa110ffad7d02827db6644468305afc4fbd2",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "80fbe534660565fad9f48c964ca5c6e5d0c134f5d81f03900355b0e35dd0ddd1",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "b9d65c2a97b451a8c12f763c44f24e8e4b8a262382eabfcc5639c7ccac4179da",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "34555c78e2b494924053654d65e97127e60a2b706c1766641a7bdde22b918011"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "1cdd8394bc9f7a4e5d2929a7104d856d50a1aca1602e963b4f7c33027eecc95a"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "8cafcf0f16e647e2ee857f3c5d454b8a2491d9cab4455ce964ceb6a05475a884"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "3398d953165b1985d193adc9f2b15c1e10b272916e8c4b02ed81e5122df4416a"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "03094c9d06269516ee8cd5dc43a09413387bfd78f39e69ac245b46e3bbe24234"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "5775949d06e26998eb9629560c40135aaeb532346dcb808c9d1bec0629c7e3a1"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "f64acce311cc52808eadd0510106730ae66b98e4a38705c106a402b71f9527ce"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "bdcb7b9509c89ef9b50a9f1d25d9782c501ad577300b0bdc4b89f0adf3072b70"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "e459d977ef03db1622fe635d5afec47cb3471fd21beee59cbbf316eb8dbcf284"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "b89345ae77c92571ceaffb14fcee4e806ec8c0698e622ba6e2ceb1aea929c1a6"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "a241ddd57f65750c0e622fe57dadd89dc08541afc1073d5458d729eca44e701a"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "96b7ee4da6d5db2b9e2989c0057a4b8e9cf45f6850d03e259096d2ba7f017349"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "c5609b1c5cfd0c2a9e6ea781dd959b25769e41dbb32e0d412f39aa2a3635441e"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "5ffd3006a8eeba4e3f35f652c01b649dff8ec35e0b8d08be4328ab10a2582b34"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "0dc512003c5c1a4ae907bd9245430c347bee83c5ce7dcc8608278a4f5ebbf291"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "ba2230b9bd261b9c3667c6a9bd96c365d1e1bfb7f5a18e4a1aac0581b92cef50"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "6766d0ef9fd2c7739143a627e0f646882280231dbddfcae5be5639c258e6b7ae"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "ca4a6892ccd04c533f9f333a28d8a5fd6954356c2e001c09be04fdd347535fd2"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "c6d8e2c74043623d8844a2e64941fe0ea58fe60dde1edf6aed83846ac8662b7e"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "6766d0ef9fd2c7739143a627e0f646882280231dbddfcae5be5639c258e6b7ae"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "ca4a6892ccd04c533f9f333a28d8a5fd6954356c2e001c09be04fdd347535fd2"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "c6d8e2c74043623d8844a2e64941fe0ea58fe60dde1edf6aed83846ac8662b7e"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.44229220412671566,
+                "left_wrist": 0.2710251584649086,
+                "right_wrist": 0.28676269203424454
+              },
+              "scale_max": 0.06599584221839905
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.44154972210526466,
+                "left_wrist": 0.27122583985328674,
+                "right_wrist": 0.2872845493257046
+              },
+              "scale_max": 0.06599584221839905
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4067325107753277,
+                "left_wrist": 0.2910398505628109,
+                "right_wrist": 0.3023138493299484
+              },
+              "scale_max": 0.06599584221839905
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.40619225427508354,
+                "left_wrist": 0.2925767730921507,
+                "right_wrist": 0.30141017958521843
+              },
+              "scale_max": 0.06599584221839905
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.0321369571258856,
+                "left_wrist": 0.6453905388116254,
+                "right_wrist": 0.32266157943422513
+              },
+              "scale_max": 0.06599584221839905
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.0321369571258856,
+                "left_wrist": 0.6453905388116254,
+                "right_wrist": 0.32266157943422513
+              },
+              "scale_max": 0.06599584221839905
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.9215020857398006,
+              1.0993763118227877,
+              1.3612106557449362,
+              1.4894605413146038
+            ],
+            "torso": [
+              0.8726048715836033,
+              1.0423661065746392,
+              1.3145616701650482,
+              1.497838570524391
+            ],
+            "left_arm": [
+              0.974414385469292,
+              1.1646173746719692,
+              1.439725639399779,
+              1.5605875582612898
+            ],
+            "left_gripper": [
+              0.8870777816975389,
+              1.0690743694606635,
+              1.3526176308627782,
+              1.5501793133983155
+            ],
+            "right_arm": [
+              1.031055548150193,
+              1.232406744364528,
+              1.5210481962965094,
+              1.6502598171037688
+            ],
+            "right_gripper": [
+              0.7750235173768026,
+              0.9096757383726294,
+              1.1867495870948075,
+              1.512234087890744
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.1069708195635728,
+              0.19683870080680055,
+              0.4385240168903119,
+              0.8361092026339035
+            ],
+            "torso": [
+              0.12540522342629962,
+              0.2686324349666165,
+              0.5513002830537076,
+              0.9001062285462248
+            ],
+            "left_arm": [
+              0.1582875877115251,
+              0.2284313174882789,
+              0.4937185521475661,
+              0.9770725956417801
+            ],
+            "left_gripper": [
+              0.08837240153027373,
+              0.2264951542124505,
+              0.485248729012597,
+              0.9000719842998465
+            ],
+            "right_arm": [
+              0.16751478787556898,
+              0.23197699887557663,
+              0.49643314122574167,
+              1.0101549084285146
+            ],
+            "right_gripper": [
+              0.8453248197606174,
+              0.9764751914096316,
+              1.284789393046527,
+              1.6328957176277374
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8187",
+      "production_published": false,
+      "isolated_helper": {
+        "identity": {
+          "unit_id": "ep8187-f1808-f2229-r001-a01",
+          "seed": 43,
+          "attempt": 1,
+          "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+          "attempt_index": 1,
+          "source_episode_id": 8187,
+          "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+          "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+        },
+        "control_tick": 0,
+        "images": 21,
+        "manifest_sha256": "b59aea9917695054a7fe0437ed1c6778c2ac3b33c89a271f53d035fd6719613c"
+      },
+      "isolated_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/isolated-unit",
+      "row": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "source_episode_id": 8187,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 842,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 842,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "sequence_success": false,
+        "seed": 43,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 596.9354673270136,
+        "video_ref": "videos/ep8187-f1808-f2229-r001-a01.mp4"
+      },
+      "before": {
+        "manifest_sha256": "f91572880daf94888f135e3b8a3286dac9e3e8c7542afd3d9f6a55743b414bcf",
+        "frames": [
+          {
+            "id": "lambda0-right-arm-tick0",
+            "kind": "attention",
+            "control_tick": 0,
+            "label": "λ0实际首观测·右臂attention（非TCP；未施加残差）",
+            "file": "tick0000-lambda0-right-arm.png",
+            "sha256": "9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740"
+          },
+          {
+            "id": "lambda0-right_arm-tick0-v112",
+            "kind": "attention",
+            "control_tick": 0,
+            "label": "λ0真实右臂Query（有效残差关闭；非TCP）",
+            "file": "8187-tick0000-right_arm-v112.png",
+            "sha256": "b25120b01ae87b22dcaa2e55865ad75ae4b1f2d4c3cc8c3ab692d52dfb729093"
+          },
+          {
+            "id": "lambda0-left_arm-tick0-v112",
+            "kind": "attention",
+            "control_tick": 0,
+            "label": "λ0真实左臂Query（有效残差关闭；非TCP）",
+            "file": "8187-tick0000-left_arm-v112.png",
+            "sha256": "1c7e2653680cfe8e3f9b908eb721c382b7b5d6225a3f8957ad93b3cc9056fcdf"
+          },
+          {
+            "id": "lambda0-global-tick0-v112",
+            "kind": "attention",
+            "control_tick": 0,
+            "label": "λ0真实全局Query（有效残差关闭；非TCP）",
+            "file": "8187-tick0000-global-v112.png",
+            "sha256": "ccfd2faf98ad08ea16ccaa29235775d46769e24bca4ffc1b78ba902ff9395359"
+          }
+        ]
+      }
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "source_episode_id": 8182,
+      "identity": {
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "seed": 42,
+        "attempt": 2,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 2,
+        "source_episode_id": 8182,
+        "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+        "trace_sha256": "89f6f38bd81051f83d77c3988b551ee5a8001ba1e218c513579b4f89a636efed"
+      },
+      "target": {
+        "run": "b1k2026/2dddb45f6bd5",
+        "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0000-call0.json",
+        "receipt_sha256": "f8babd8f1cede0c71960d481439111f8bb638cc5026ad2b182dfa7c2949ad0e2",
+        "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0000-call0.npz",
+        "capture_sha256": "3029a58e9b13a2ee6a9836a9f3d1185cf3b3cfbfd207017d5cc5f0bab5dd41a5",
+        "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-f27d8471f8e54a2095055b183633a5a5/tick0000-raw.npz",
+        "raw_sha256": "7cccb30986ef588cd17afe3a452832c5c5960089ab3976f1627557d12b7e2a21",
+        "full_observation_sha256": "4556521b1017dcd181489c6425b590d8afb64535a2c11a79902dcaa41b82aff4",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "b26694ce979cd2fb022630a7aae75e26bc8063b1f0c4afc645250eacfe652421",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "0d69089ce0b276d3ccc9941ade21cebc20f930320b1a53002b31318d11c8384c",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "71fd8d01396d3fe43fa5f5a6fa054083e3697944a076b66532521591a076ceca"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "c7a840974881737e88ea2b304dc443dace5290ee179409bfb31f256d0d34ccca"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "75fb4e341c71839e789e5ecdd95159074d8bf2d5fe15f874226993cb70fa19d7"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "372926e63136aec189b5dbc5dcf635983919a982232b351c5141aa4a07476385"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "927386822f1ba7fe9818f713f4e4b11621746efcd9577e3f87f384ffed728362"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "cf2b20de40bdad1b5375d8a27639eb6b121450900d25ea8bae92ab8870085550"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "e59bbf07852da4e6960c4fa5e986b4a377b6747866961dca90d387e8b32c6f78"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "55d8fd016ae000af236befd781a0c74f241c81be3c5c4c3bf945a83e97ced3e7"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "7e3bf2cdfcc5b61a40089a389e398ca4d2f4c16764b3873d3205fea4265a809f"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "0b811bca17878aa712c9452ac1b2010cf3562e407c2d45d42f41a0f085a3ca41"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "01bb2e0c0e2d354c320bdf4e714bf885b4f7723ff10af4781c2d76ad2d80ab13"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "adfb432999066f129a35e4426313698bae6516e8184078ce7af4e2ecd3510934"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "ba09a62225446ab2019f10897f804145cd5307ea31571c5e82fdde1061eb0035"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "d6d38f80091e96d388ddbb5819493a9dec378ed530297827649e96cc2aaa2806"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "8075959e741aab2c5083b6c4a26fc0c674aa5041355e82ca48b146d50c5be001"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "8069627a269010b785de325cf9c6279279a02ed1e129d380837a6a254e03ca6b"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "b1029b15feae628acb4884f6d1e50c97667ad08390480306753e68b18fb446fd"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "0a0539ca2f22ad75be8d6f1fc5b954b8f1e0710d9f341bec324ff4906b3e47c2"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "71a337b2e9851f7f39a345433508f5660d04327c6323fa4a364f3eaad9ab6891"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "b1029b15feae628acb4884f6d1e50c97667ad08390480306753e68b18fb446fd"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "0a0539ca2f22ad75be8d6f1fc5b954b8f1e0710d9f341bec324ff4906b3e47c2"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "71a337b2e9851f7f39a345433508f5660d04327c6323fa4a364f3eaad9ab6891"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.46296288818120956,
+                "left_wrist": 0.2717747166752815,
+                "right_wrist": 0.26516470685601234
+              },
+              "scale_max": 0.0609130859375
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4627809952944517,
+                "left_wrist": 0.2719912678003311,
+                "right_wrist": 0.2649791054427624
+              },
+              "scale_max": 0.0609130859375
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4160730540752411,
+                "left_wrist": 0.2975493557751179,
+                "right_wrist": 0.2864987328648567
+              },
+              "scale_max": 0.0609130859375
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.41531619615852833,
+                "left_wrist": 0.29889845103025436,
+                "right_wrist": 0.2857406474649906
+              },
+              "scale_max": 0.0609130859375
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.049303509520598254,
+                "left_wrist": 0.6236644012969919,
+                "right_wrist": 0.3270460994590394
+              },
+              "scale_max": 0.0609130859375
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.049303509520598254,
+                "left_wrist": 0.6236644012969919,
+                "right_wrist": 0.3270460994590394
+              },
+              "scale_max": 0.0609130859375
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.9418580184116339,
+              1.127551402239707,
+              1.4079906512786557,
+              1.6459077123517427
+            ],
+            "torso": [
+              0.9525519138806691,
+              1.1356579914455187,
+              1.4174411204655546,
+              1.6738879573125698
+            ],
+            "left_arm": [
+              0.9326782679118027,
+              1.109353376055479,
+              1.3718224757813462,
+              1.5751610706333945
+            ],
+            "left_gripper": [
+              0.7951633890780299,
+              0.9595721524105463,
+              1.2101532125219416,
+              1.4204434597796567
+            ],
+            "right_arm": [
+              0.9459830888854137,
+              1.126438385351947,
+              1.3921993096874166,
+              1.5799948921030245
+            ],
+            "right_gripper": [
+              0.9074515017658117,
+              1.1159242023091278,
+              1.489296868484418,
+              2.0425003174818905
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.12457980331351927,
+              0.17213900499945906,
+              0.3966886699131588,
+              1.010635209618818
+            ],
+            "torso": [
+              0.10728697086484686,
+              0.2663794617768787,
+              0.5632563250057676,
+              1.0682497122114534
+            ],
+            "left_arm": [
+              0.15327352569075853,
+              0.22087362796740093,
+              0.4613966950543073,
+              1.0639378674360462
+            ],
+            "left_gripper": [
+              0.07508265025417213,
+              0.20393857381438257,
+              0.44109439341872314,
+              1.0386920428102406
+            ],
+            "right_arm": [
+              0.1550788795284349,
+              0.21057662240425817,
+              0.44567794192264,
+              1.0580586848068807
+            ],
+            "right_gripper": [
+              0.8210408782632549,
+              0.9336505441668456,
+              1.213774339803111,
+              1.6446260402299526
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8182",
+      "production_published": false
+    },
+    {
+      "job_id": "2dddb45f6bd5",
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "source_episode_id": 8188,
+      "identity": {
+        "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+        "seed": 43,
+        "attempt": 2,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 2,
+        "source_episode_id": 8188,
+        "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+        "trace_sha256": "45e6429d2c3a7159a543741bfcad3cccb482ef183a7b23b9de969c7ebe873449"
+      },
+      "target": {
+        "run": "b1k2026/2dddb45f6bd5",
+        "episode_key": "native:env02-ep8188-f891-f1133-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0000-call0.json",
+        "receipt_sha256": "127099695d4c3a6b844e313e3cc57ee88dc34ee921b9d59e01d878096c91bdb4",
+        "capture": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0000-call0.npz",
+        "capture_sha256": "a0c3ad612ec4515ea6aee361740b01437ef237e0848721cbba0c9cbbf68f774f",
+        "raw": "outputs/eng028-lambda-core-rollout-20261206/connection-9c3413c45b9e4742afe704eeb9a3a018/tick0000-raw.npz",
+        "raw_sha256": "88ec3a803c4a9336b2fca1513eff953ad0db556c1e4aafad180548f428c5b6d8",
+        "full_observation_sha256": "b4bdf44a7c31c8739168af400d2b75377408214060b83fbd594e1d981c0cf24d",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "c65169ab56e73da76d7db742bbf70774e93208020fde7c20fa3fc1bc8fb2d1a9",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "b268de9629d8fa7c456f6126d65122e1048b62d3e51299b774ab90e869c5ea2f",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "b16862d8a0445101f8e09501726eec7874109e04d262c7152c43ad216132d3e0"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "534a7fef46750ddf7209a333e445b3c00b112ee59a0603c6da69f79f65e0e6d2"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "4a0709b72f208c9577e3f5370d633c4250dbde2a8d196bf22191542c6ea60d7c"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "5c3d88afa0d735228889fcacfd20300baeaec3dec8f0fd3c08a8ee6a35e62eba"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "443e873376bc1cc88f78f78a2624f113b5ad6b494f8da4f2bf4e5444703fd307"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "b837465b83ea1074fbcd12267db67d1790c4953763674b7b613d172c1b2151e9"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "2a1fe7441edb801f799d25d89aaea28b7cd655a660c2bed293c7b57a4fe20ff3"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "8b6ee60b74ed5d440f4b536b9a2940cc50ed0e5e3979c64369084ede61f3377d"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "caa77fb5b5c7dc9b0fa44fdbb69937ba6303401d72e44aa5d9299aca7515f855"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "2ec963f9cdcef308ce7a081918e9b2ecda23d5be572ddc0b0dfd884fe9c899f5"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "5ed7d5347a1a1334534684bf8f3175e9aa4e3ac95475ef2ccb2350a3c86572c7"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "1fd696a69ed282b59005a210fa44e541488d67f6f40ed7b7e139cff82665f618"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "f3a56b8e4e5e7690388fec5f6fecec04c081911fba2ef3b3d1dc4651a50b692c"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "74833ad77f8ca73f122efa3435356155828cdaeb0fb75b702a31540e141dc4c9"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "9d65c145a94f6da8cb1b120975d8eb190aaf8799241d2cbef2b426b63f8f08c4"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "1d69b64e8349c3df85605d7b4364a277510ee8735faea051e5603ef05a4a7f84"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "717fd2cddd51121e7ad9f8e4272be3cd3394629bb15fc5b41a2bf93d46f3f011"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "4c820f24847b8b96b41d3bba6c3d2d9a02b6da5a7d3aaa9af6da5828d0de5e4c"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "211f7fdcbd1a28dea22ddefc909d8917eed3195fa16fbb11fa302298c4c16146"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "717fd2cddd51121e7ad9f8e4272be3cd3394629bb15fc5b41a2bf93d46f3f011"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "4c820f24847b8b96b41d3bba6c3d2d9a02b6da5a7d3aaa9af6da5828d0de5e4c"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "211f7fdcbd1a28dea22ddefc909d8917eed3195fa16fbb11fa302298c4c16146"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.42231869511306286,
+                "left_wrist": 0.22899024188518524,
+                "right_wrist": 0.3487657979130745
+              },
+              "scale_max": 0.07373046875
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4218685030937195,
+                "left_wrist": 0.23028971999883652,
+                "right_wrist": 0.3477550745010376
+              },
+              "scale_max": 0.07373046875
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.3851887322962284,
+                "left_wrist": 0.24900737404823303,
+                "right_wrist": 0.36571983247995377
+              },
+              "scale_max": 0.07373046875
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.3849120121449232,
+                "left_wrist": 0.2505040392279625,
+                "right_wrist": 0.3644820898771286
+              },
+              "scale_max": 0.07373046875
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.040597781909013975,
+                "left_wrist": 0.4700997677828127,
+                "right_wrist": 0.48940815523928904
+              },
+              "scale_max": 0.07373046875
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.040597781909013975,
+                "left_wrist": 0.4700997677828127,
+                "right_wrist": 0.48940815523928904
+              },
+              "scale_max": 0.07373046875
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.9682142998208293,
+              1.162933148358475,
+              1.4478445174309424,
+              1.708785408644847
+            ],
+            "torso": [
+              1.0115760983071662,
+              1.215402600928737,
+              1.519169440655828,
+              1.8146831221935809
+            ],
+            "left_arm": [
+              0.9745263657329204,
+              1.1616899267994714,
+              1.4348437994831762,
+              1.6861645047237388
+            ],
+            "left_gripper": [
+              1.103962755343168,
+              1.327825633698022,
+              1.6651302516275406,
+              1.9623644557236832
+            ],
+            "right_arm": [
+              0.9463350787301981,
+              1.134877521451295,
+              1.4168496744161743,
+              1.7156507914053774
+            ],
+            "right_gripper": [
+              1.0226481895624537,
+              1.2076366301453223,
+              1.5047542679264372,
+              1.987597365138703
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.13151521701518323,
+              0.2281341947105982,
+              0.4608394367625525,
+              1.200204886607013
+            ],
+            "torso": [
+              0.12685176976901213,
+              0.2193805372608655,
+              0.5008669968479931,
+              1.4090875367140272
+            ],
+            "left_arm": [
+              0.16450993565656646,
+              0.24141516923359962,
+              0.5143108287278966,
+              1.348274469496355
+            ],
+            "left_gripper": [
+              0.10171953369551416,
+              0.2590689329768211,
+              0.5797818621849793,
+              1.527681661626438
+            ],
+            "right_arm": [
+              0.3088853294668825,
+              0.3337025865097927,
+              0.535882691326288,
+              1.2801829460915677
+            ],
+            "right_gripper": [
+              0.8073630287049494,
+              0.9505575150331443,
+              1.2726246661862186,
+              2.0080607439422424
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8188",
+      "production_published": false
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "source_episode_id": 8181,
+      "identity": {
+        "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8181,
+        "state_ref": "native-state:fda58e9fd1bd70202002c0609a4b426f953e6fc69ed00d8088a1b2a30cb91095",
+        "trace_sha256": "d5622634444bf2276afefb6a7ed038526124d5a4cb1d92b27fbeeb1fea714808"
+      },
+      "target": {
+        "run": "b1k2026/114749c1dc03",
+        "episode_key": "native:env01-ep8181-f1506-f1849-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0000-call0.json",
+        "receipt_sha256": "5ecb9bc8a522863ffa099ad887edf32ef6c3ffe0b9be07e588c67e4b849ead68",
+        "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0000-call0.npz",
+        "capture_sha256": "52662c04cdb9996c0df319e26052e2963cdd529e949925818572f7ae2fb090b5",
+        "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-32be9c7903bb4876b7a88c11091a827d/tick0000-raw.npz",
+        "raw_sha256": "3b6b64ed4c1a5414968e4df2dcef44cd8a66402492ed7e7cb96116e244089045",
+        "full_observation_sha256": "b5dda52bc4652315475a30929b6aa95b5a0862e22ff0636caa7886020b2e475d",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "439ca56e8d1765cc5e48295f69699ebff31a16247c261def8d349b89b1fc8f45",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "10374f3aba974842fd1e0874233c56a9c4c23dc9e97d7fccc8ab1129d0acb78a",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "818e53911feabbbe4ebdc6b4801b460f2ff359a884324902881121f7d2d4894b"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "503ff83bf9a196f8346082a7ee57303be202821462bfff3641ae4483d5d20f6b"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "a77ddc4463fa79bb67a26ff4e33b1d525bcac530f69836af3f0f4cd359e88c42"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "824fca7b2de4db202d259178d3ac4344513f5166d549939fb5eddf0c3561400f"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "cc94c4beabf1820304d676585a73f96087efd1a7c4062b7ed969b9feb035b34d"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "98c3abaa532c367737863c5d2b860710a2e16c29ee69ae8d72de79d2bdffe444"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "08a555bd1637637ca9cc9d262c1ebafd540e29ddaf67c52450a05d225c8cbd01"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "a59fe2b6b285504093d29c49c12c627bce0c75ba9018e9809473eb4c82b8b32b"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "882536776c3acc85868a9e57fad015e1abcadedd52a0c3dbf2bee9aae99fc781"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "2552150a2c1e312a9c9f50fe099ce48b88fef7a7595f2e629df78ebcc28c35ad"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "7473a4bf9d4fc28627988abcc2e62b25eefdd78bfa5411151c6329b176155684"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "cab677bf79066150db918b031f3658eb8d5f90f445fbc7fc791556514ad16560"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "36932c7004189ce73be6381ae36776196ce29b5832d6f574e59369cb0c22e78b"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "08f70e1e50e00afbe1e548e2ac781b7bc9377dd733e9f4242d9085a75ac0e07d"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "c1a3b064028d98c850b93c2ce1ca4facfb1e122828c500c4b4c4fad70894ff74"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "263ac7639a5772479f05961d92bb27cdd3d2d64bf57499584a481389688787ea"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "f559d1c70b55d825c1f05af0c02fb3dc356f60e524385879e64e5e92aadeffe1"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "6dea373d95d96b08961b155acd9ba22164519d3002cefbd56c1f461a14ba7dcf"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "e0aec39f16a6c59f93a4f7948f1438cf1ab83e04fa261c767cac6d2990342970"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "f559d1c70b55d825c1f05af0c02fb3dc356f60e524385879e64e5e92aadeffe1"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "6dea373d95d96b08961b155acd9ba22164519d3002cefbd56c1f461a14ba7dcf"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "e0aec39f16a6c59f93a4f7948f1438cf1ab83e04fa261c767cac6d2990342970"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4590241573750973,
+                "left_wrist": 0.3004154674708843,
+                "right_wrist": 0.2405342310667038
+              },
+              "scale_max": 0.07011501491069794
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4585728235542774,
+                "left_wrist": 0.3012715093791485,
+                "right_wrist": 0.24045594036579132
+              },
+              "scale_max": 0.07011501491069794
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.419274321757257,
+                "left_wrist": 0.32180238142609596,
+                "right_wrist": 0.2589898742735386
+              },
+              "scale_max": 0.07011501491069794
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.41910508647561073,
+                "left_wrist": 0.32279006391763687,
+                "right_wrist": 0.2581382393836975
+              },
+              "scale_max": 0.07011501491069794
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.06695019746780417,
+                "left_wrist": 0.7038176784699317,
+                "right_wrist": 0.22899581146521086
+              },
+              "scale_max": 0.07011501491069794
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.06695019746780417,
+                "left_wrist": 0.7038176784699317,
+                "right_wrist": 0.22899581146521086
+              },
+              "scale_max": 0.07011501491069794
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.9945484210987374,
+              1.199054625514579,
+              1.5104558360156526,
+              1.816625157689708
+            ],
+            "torso": [
+              0.9466751265396273,
+              1.128734308528339,
+              1.406473252935193,
+              1.6858066678062906
+            ],
+            "left_arm": [
+              0.9183793487988635,
+              1.1078341743177733,
+              1.3910152552971171,
+              1.6899311254350666
+            ],
+            "left_gripper": [
+              0.833205380550717,
+              1.002781896650239,
+              1.2773304515694663,
+              1.602311657863657
+            ],
+            "right_arm": [
+              0.9427800804173438,
+              1.1352884045602196,
+              1.4305922910579196,
+              1.7358521872946338
+            ],
+            "right_gripper": [
+              1.0281538863964919,
+              1.1955381917435621,
+              1.4658002402184864,
+              1.9121184834934517
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.1121892962441981,
+              0.20458036058304618,
+              0.4393727233967614,
+              1.1177570377919606
+            ],
+            "torso": [
+              0.09407996998374617,
+              0.19711022591801924,
+              0.4448059694912285,
+              1.095864713123489
+            ],
+            "left_arm": [
+              0.15713421368927794,
+              0.2157718193419374,
+              0.43758337386859864,
+              1.080771900121117
+            ],
+            "left_gripper": [
+              0.08370852300924025,
+              0.22176416547752303,
+              0.48245601593573834,
+              1.1353162995287198
+            ],
+            "right_arm": [
+              0.1527393939358926,
+              0.2044832150678126,
+              0.42640370537961353,
+              1.0866800364872589
+            ],
+            "right_gripper": [
+              0.8355776003145734,
+              0.9887723042013586,
+              1.343394006103597,
+              1.9580154286150842
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8181",
+      "production_published": false
+    },
+    {
+      "job_id": "114749c1dc03",
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "source_episode_id": 8186,
+      "identity": {
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8186,
+        "state_ref": "native-state:9d3eacc03ffbfd7d08af8b954e1384974a786041b3022c324b8a3ad4b7bc6bf9",
+        "trace_sha256": "47a5b51888f51f05968041630d9b0fd70d32c9b6a31aaf8a31e87928ab0c3a17"
+      },
+      "target": {
+        "run": "b1k2026/114749c1dc03",
+        "episode_key": "native:env02-ep8186-f1608-f2093-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0000-call0.json",
+        "receipt_sha256": "0b259b84705a3e22abcf84e9967c2b33628746784aa3b8966a897d53bd22d906",
+        "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0000-call0.npz",
+        "capture_sha256": "e36972ad2dae454bf96d6cdca6f09a0bf6205eebf98b696952bbcbd5636382d1",
+        "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-3a29803991014352984a2cbc911b3328/tick0000-raw.npz",
+        "raw_sha256": "ecb149158f50fcd25f38cb7650d8c3afdabfcab86e0ac5c0a3c7b6fca3129130",
+        "full_observation_sha256": "eff529b135f9f44bdd1e2b8e7f4ffe26088428608cdf4b7728a99ae3c65577bd",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "b08379db1de603ae07090211bfdc61d7365d8483d862d241e760964b61868b42",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "1977d7ffe2f38f73d149c1b1086caf61de1a5467c9e318809b7eec3cf01e71fd",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "6e190d1f064d11499823bbb503007c7b1363fb5f6609eab5cd55ffc7b1528a9d"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "ec319fa82bcc0676ff64465659395f5bfdd083793c33aac94cd0125e29f7d347"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "1d850bff161e4396c8e25e2dffc9679c0697736b87e58b4e4c91fbb5cc380ad4"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "0f9277c96d3ec4b3c575f8b378c36b1e530ee2e6047f2ca33d6c3c1bde26e336"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "0006eef7e84438fdf891f48b95108ecb0358acb1bc0155cd5429aba6c8bef277"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "152bcd35e155610dd98dd64b174878751ce1361956bc1328655b48287ef57de6"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "e8383617f9299447fcfb16ab8b5df9fade67f99f995889227f590095ef1932bf"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "bd7df12a149a299f3b8bd1ae2b533d35c3dc3f1fd292901582bab67bc416a6ca"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "d317be449127b1ab20d29f767171430afe084f52f91a7316769d39be9bd8e1ad"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "6df3847a7d45405256faf9730ff8af05d2d693d7219e99ba8696055a0e6a9cb4"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "2ce7161e79ba62782fead08e3badf2aef5b1be3bff07641c6fd8e0b92224fe6c"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "6614f13e2f53a624fa88652681fc89a0c2afbe64a4cea011f345800eb89bfb1d"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "155174d8737b2df33f00eb2e0467ef098f792b8511acedf60af1dcfc6510c9f0"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "9197b29d985620da89b541a516762131b6238671a1d6be0099dea3795b0529fb"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "395d40202a14ff7b2f83f0cbfa3e050ac06e591671e85e3cd3cec57bdc4b3896"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "002af330eb0036f7fb341d0aec3354dfd3bbbd3472e06d9174d4a100fd173640"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "24613979d2ecf8530817e3791b51b9923916b3c74b42cb08edce4b2fd94e9dca"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "58d5b24f145c66d8dbf4fc5d8a22577c14e5747b8649cb85a17af6c0aa45f793"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "71ed26358738d349b040fb8282b733a183b1cf67042ad543369fc457f7534b89"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "24613979d2ecf8530817e3791b51b9923916b3c74b42cb08edce4b2fd94e9dca"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "58d5b24f145c66d8dbf4fc5d8a22577c14e5747b8649cb85a17af6c0aa45f793"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "71ed26358738d349b040fb8282b733a183b1cf67042ad543369fc457f7534b89"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4394187331199646,
+                "left_wrist": 0.3138124421238899,
+                "right_wrist": 0.2467280626296997
+              },
+              "scale_max": 0.079742431640625
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4390414133667946,
+                "left_wrist": 0.314821757376194,
+                "right_wrist": 0.246347077190876
+              },
+              "scale_max": 0.079742431640625
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4009701944887638,
+                "left_wrist": 0.337968148291111,
+                "right_wrist": 0.2612191140651703
+              },
+              "scale_max": 0.079742431640625
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.399727538228035,
+                "left_wrist": 0.33908476680517197,
+                "right_wrist": 0.26116371154785156
+              },
+              "scale_max": 0.079742431640625
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.03635679635823408,
+                "left_wrist": 0.7542683010642577,
+                "right_wrist": 0.20917617798932042
+              },
+              "scale_max": 0.079742431640625
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.03635679635823408,
+                "left_wrist": 0.7542683010642577,
+                "right_wrist": 0.20917617798932042
+              },
+              "scale_max": 0.079742431640625
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.9198047941393616,
+              1.0894130297893296,
+              1.3256508322174936,
+              1.4354747447124878
+            ],
+            "torso": [
+              0.8706905337472994,
+              1.052526915103395,
+              1.334498319356765,
+              1.5510277897720188
+            ],
+            "left_arm": [
+              0.9946742630973955,
+              1.1913279496768414,
+              1.4625029425917926,
+              1.5936679181616797
+            ],
+            "left_gripper": [
+              0.9916857368683524,
+              1.2026091503547165,
+              1.5026593238898296,
+              1.69360266041112
+            ],
+            "right_arm": [
+              0.999743304006097,
+              1.198925149353661,
+              1.4815759847711913,
+              1.612097144712673
+            ],
+            "right_gripper": [
+              0.9765091576312858,
+              1.1454937892375179,
+              1.4165914377639366,
+              1.7177038736283803
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.11060562596725189,
+              0.1753429694191511,
+              0.39476670792545804,
+              0.8431982105212877
+            ],
+            "torso": [
+              0.4665114918582283,
+              0.4574316737421289,
+              0.6086947701803543,
+              0.9296820434041534
+            ],
+            "left_arm": [
+              0.15613946086004907,
+              0.23472140299268812,
+              0.48429646151412126,
+              1.057830733668399
+            ],
+            "left_gripper": [
+              0.09058996915481657,
+              0.2339204817594673,
+              0.4858184850253428,
+              1.0459277329674126
+            ],
+            "right_arm": [
+              0.15642083378606986,
+              0.21814022691198495,
+              0.4702595019405494,
+              0.9651364683747903
+            ],
+            "right_gripper": [
+              0.8558606230022849,
+              0.9965367427929228,
+              1.245768681042578,
+              1.7384711917830773
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8186",
+      "production_published": false
+    },
+    {
+      "job_id": "ea9d153f9261",
+      "unit_id": "ep8190-f1267-f1642-r001-a01",
+      "source_episode_id": 8190,
+      "identity": {
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8190,
+        "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+        "trace_sha256": "bca1766fa4db38da06c564139e6e814f2c837caf302fdb838a9bbd07ff017ca5"
+      },
+      "target": {
+        "run": "b1k2026/ea9d153f9261",
+        "episode_key": "native:ep8190-f1267-f1642-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0000-call0.json",
+        "receipt_sha256": "7ba377df9fd74bb6387e6232ec36a448f4c8c1b8e3c1ca7b1400c772a38e4e75",
+        "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0000-call0.npz",
+        "capture_sha256": "5e0d6a47175101dd2c3fdd752d970ca20668e0f392e8b88e48be3481124b56f6",
+        "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e74bd6bab0e4470d9f099770703d04d3/tick0000-raw.npz",
+        "raw_sha256": "ca03be906e89cc5074262f7b2bf66d751e5af1762146c06550feb576cd6a4401",
+        "full_observation_sha256": "f27b1692194cd8702ad9902a7a2805754adc923001b83464cd9e1674c3e14b04",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "3ba6409a5835b088343e41925693b990a88434e2352a027cdf6657a97f89f434",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "081906cee01c6a3ce32f9de7b283789ff681ce5ba344ebfbaa258a2dc0023b52",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "dc4f70b8b22da6ff96a305dd175c2f7f2e46c68d909f19885e2751df52e2849e"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "2f474213383a650449dc8cf28589c735fdc434517c49afd01bceb5cded1292ec"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "d2e38ace705e08fa0eff2f08624135ce16b0f26f7d0f05f9ea8e0264607fe696"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "9c73a74e913f62af16c5b92978e8698f230e4482197fce463292300f9f04425c"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "d7b649a55bd72aaf213129e6189e17efdb4b461cb1b7e7c23a18d815088eba91"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "92b8e59435e03838d48376918509548e8669e8d209d1a215d81e8ba09239f50a"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "983e7307a117e6483c194dc1c3f61c2b5e1bf95672dff35db419f6c9bf7f0dff"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "0fed73e7796536b2e2dac6faefa5ed6acc3158f60a32de36f4b13a919a936e28"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "1bf58af6df40ad65794bdfe012fd721f0803191ab7025fb9e86585479932b858"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "eeed5c5d57ca32edae6cac5808e21fba6aa5f69073f2a11b0c9de5b3e0de94ac"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "99d661925ab40c27fdd4157a9298c4483e16628c39201455264a0eacecd0e0ec"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "a494adbb588af087eb6cc388628027f9c7ec8c1852003e2faae57dc4a492daf7"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "10e8cbd26c1bd0653b6bec57e03c905aa1a9afcf0ac23f35ac6178e4eacf52f5"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "661cd52023bee8c35989ec8ef3384aea08657c9c97bf30290ec7d168aabd649a"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "1cf4081a3de3c932cede902b7c61771136d774d1ef61b3da6571a01c72d9e9df"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "30193080088338729e236a6f4e39e8b956ec9850611c5ffd37827b0b1ec73aee"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "39e403115cd04c06e7af1a9fc1f41422c8a3cb9a5e5b0773e666eff43a21e236"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "f2cc99b2a53e2de1194ca6c309a11083bafd3c151ac0e8d3b7ad8d8318f3570f"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "d22a5cca9ddf5795f9e24ea826bacc145567b2d59abe56d372273febbaffd6c0"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "39e403115cd04c06e7af1a9fc1f41422c8a3cb9a5e5b0773e666eff43a21e236"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "f2cc99b2a53e2de1194ca6c309a11083bafd3c151ac0e8d3b7ad8d8318f3570f"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "d22a5cca9ddf5795f9e24ea826bacc145567b2d59abe56d372273febbaffd6c0"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.45590287633240223,
+                "left_wrist": 0.2744250185787678,
+                "right_wrist": 0.269510168582201
+              },
+              "scale_max": 0.08171144127845764
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4556220518425107,
+                "left_wrist": 0.27507270872592926,
+                "right_wrist": 0.26933135464787483
+              },
+              "scale_max": 0.08171144127845764
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.41611026134341955,
+                "left_wrist": 0.2926028911024332,
+                "right_wrist": 0.2913523502647877
+              },
+              "scale_max": 0.08171144127845764
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.41583161801099777,
+                "left_wrist": 0.29360406659543514,
+                "right_wrist": 0.2908168639987707
+              },
+              "scale_max": 0.08171144127845764
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.051850157014200704,
+                "left_wrist": 0.5515554977710053,
+                "right_wrist": 0.39657236220409686
+              },
+              "scale_max": 0.08171144127845764
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.051850157014200704,
+                "left_wrist": 0.5515554977710053,
+                "right_wrist": 0.39657236220409686
+              },
+              "scale_max": 0.08171144127845764
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.997348967911733,
+              1.1988728574519896,
+              1.4929693929923746,
+              1.694747295161597
+            ],
+            "torso": [
+              0.9145747929571131,
+              1.0926742787196968,
+              1.374589357808953,
+              1.5751860252116636
+            ],
+            "left_arm": [
+              0.9573075846568098,
+              1.1517843372041945,
+              1.4427619920784738,
+              1.6457337019368101
+            ],
+            "left_gripper": [
+              0.9813743628292836,
+              1.1985703857498338,
+              1.540888621774082,
+              1.819079011476174
+            ],
+            "right_arm": [
+              0.9970635036582267,
+              1.201242044799517,
+              1.503413092980934,
+              1.7052923805833722
+            ],
+            "right_gripper": [
+              0.8569554617936249,
+              0.9579553790038963,
+              1.1576479596044393,
+              1.5137934452582384
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.15719762439189774,
+              0.1990278156401522,
+              0.4203071835681238,
+              0.9869711125470051
+            ],
+            "torso": [
+              0.1985714836711146,
+              0.29870442459954016,
+              0.48500215737475805,
+              0.9787482029521674
+            ],
+            "left_arm": [
+              0.16391365588006454,
+              0.22641935469404723,
+              0.46039697718673755,
+              1.0213455924134391
+            ],
+            "left_gripper": [
+              0.0859679717817716,
+              0.2249613371366272,
+              0.48770242677448633,
+              1.080461412682103
+            ],
+            "right_arm": [
+              0.15300328815204148,
+              0.2096569700106124,
+              0.4373845539760229,
+              1.045221920664134
+            ],
+            "right_gripper": [
+              0.8748999402191704,
+              1.0359184251873206,
+              1.3862935362601811,
+              1.8422476644616368
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8190",
+      "production_published": false
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source_episode_id": 8191,
+      "identity": {
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8191,
+        "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+        "trace_sha256": "282a80349e38997543c5065ffbde8ac5cc0b2d7d580360dc0dcf10e966fe5d22"
+      },
+      "target": {
+        "run": "b1k2026/7900866c3b9f",
+        "episode_key": "native:env01-ep8191-f1332-f1761-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0000-call0.json",
+        "receipt_sha256": "8cdd0c0aacdf7f43e46e7be1c792e6b2eef65519801142f8a92a49ec3618474d",
+        "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0000-call0.npz",
+        "capture_sha256": "445d9d8c88dc42de86af2b9b9c482428b2a45988304c7f00f49150e349f89077",
+        "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-1d4f98ea291342e8a96cb092d0b29ba8/tick0000-raw.npz",
+        "raw_sha256": "ead5d5e14ae0281897c84d3ffb1e20cf6695f8f1e245a990665d984bbda3463e",
+        "full_observation_sha256": "efa4397ac9760f33ad304e8df74bfa2b48c5c3e2434b6347983a4f4e9da53f2a",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "08abc7a56ffd61c09ece94dda5479fe7f928a1d27f29bb4c2bc8ce4dfe45a918",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "5bca1ba330cdbb3fb9620675ca1e3dda1204b66b28b16e4003a25b946addc655",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "f0cc560400a0960b7a6f68c27ff6bcd1e7c52c5294c4f5cc1f8bab50c31d8d16"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "b6b9f343be66f2106e73feda237d54979c74a2f0a7c1ed1e327d08dae598db1c"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "9f3e4ffd98c942486cc0bf3bf2c018871bc3fa1682cd2550e621c0573ae788af"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "b92f945c5b6b9c218f9046a4e1e4c24a52b3bfc9e51596f0bf3ff3f2564f5270"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "a1e35a8dabbbfbd1830259418a90cf5129a406ab9278c330fa482cf0b686061f"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "af743e9c63d6ef247c23dcdf27b30e6d030dd197084ae4941ae833acec186517"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "103c868eb1ae8bbc9cb396a387b814d4f3e5bef825d47c7c467309453531cca6"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "142e7df5f8f0681d9c65e75e93a647ff988cb20fbd8866482bdfe8869761f551"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "ee8ea5a6f22409286146290883a851c899ff10636f923600fb6014cc5a27932f"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "0c2019be83b3d389cdcda588f7b0bb65cc2c12647213a0b51af37680d0f5d6b9"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "04c36e00e80e716f86c3f56b971b4edbf5ee85f95d9592bd0dab29626a8b1b2a"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "1ee5cce0ec1be64c9b93ff93caf3f51de87ecaef48c8e51a151aeb5153ca36f7"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "8cd480f6bf30959dfebd1ac44306bf4f02b19873ad9130ab5e172188ce2a1cd1"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "1c63dd3807d765c819c9aafd265a96fbbd8793a37994903f1719cbc6f0373a7c"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "ce05026fe00010312ca18fc59f330c44876d80971661c1951adf4538acb2c210"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "c7b9698ce7c7f7b3f1392a5a845144dfb47c7dca8cb44cde3ea50b427f4d15b0"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "fe6e31c00e6f48a0053f0b321c3a95a921be2bfd54681dcbdc4ac70f95422973"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "9ac8bb045dec470533a7a317936d5a9407fd51810acc141efa6f0dd5bc496b75"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "2464cc6c34d24ca8025043b6a2a5b7d3467c19f4ee3bf44488ba2ada179dff55"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "fe6e31c00e6f48a0053f0b321c3a95a921be2bfd54681dcbdc4ac70f95422973"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "9ac8bb045dec470533a7a317936d5a9407fd51810acc141efa6f0dd5bc496b75"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "2464cc6c34d24ca8025043b6a2a5b7d3467c19f4ee3bf44488ba2ada179dff55"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.45251837372779846,
+                "left_wrist": 0.28344931453466415,
+                "right_wrist": 0.2639033794403076
+              },
+              "scale_max": 0.0811767578125
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4519245810806751,
+                "left_wrist": 0.28459199890494347,
+                "right_wrist": 0.2634529247879982
+              },
+              "scale_max": 0.0811767578125
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4215212482959032,
+                "left_wrist": 0.30223558843135834,
+                "right_wrist": 0.27607452496886253
+              },
+              "scale_max": 0.0811767578125
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.42064978927373886,
+                "left_wrist": 0.30391740426421165,
+                "right_wrist": 0.27562538906931877
+              },
+              "scale_max": 0.0811767578125
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.03808998847114253,
+                "left_wrist": 0.6451158767786183,
+                "right_wrist": 0.3165619728315505
+              },
+              "scale_max": 0.0811767578125
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.03808998847114253,
+                "left_wrist": 0.6451158767786183,
+                "right_wrist": 0.3165619728315505
+              },
+              "scale_max": 0.0811767578125
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.8896614911322208,
+              1.0538000350796433,
+              1.3166123990024772,
+              1.5527405795312272
+            ],
+            "torso": [
+              1.0125842421171611,
+              1.2071220087601624,
+              1.539447991546325,
+              1.8987635583963727
+            ],
+            "left_arm": [
+              0.8898692677899835,
+              1.0664414401106692,
+              1.3579619520199597,
+              1.5808167225540508
+            ],
+            "left_gripper": [
+              0.6781838248707601,
+              0.7908928792991528,
+              0.9731086274652146,
+              1.1814569947318971
+            ],
+            "right_arm": [
+              0.9344455138687494,
+              1.1150641434509336,
+              1.4025993396895162,
+              1.6293318856952261
+            ],
+            "right_gripper": [
+              0.8076817294142457,
+              0.987891236019893,
+              1.3289985321102205,
+              1.9351934254617216
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.11538387103179139,
+              0.15897530766675944,
+              0.39178463398818913,
+              0.9523599087228605
+            ],
+            "torso": [
+              0.5399971595258096,
+              0.5843684635262549,
+              0.8741608797501877,
+              1.4251853867311042
+            ],
+            "left_arm": [
+              0.14869623260247877,
+              0.2038132324387893,
+              0.4720428160748189,
+              1.1116583249184249
+            ],
+            "left_gripper": [
+              0.09241861855194491,
+              0.23602182463503055,
+              0.47919964694121975,
+              1.0061148059917764
+            ],
+            "right_arm": [
+              0.166508159657848,
+              0.22821264224742718,
+              0.5078060307263016,
+              1.1806073506875456
+            ],
+            "right_gripper": [
+              0.8076085672529674,
+              0.9273733364100073,
+              1.2016798902097938,
+              1.7453864544743236
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8191",
+      "production_published": false
+    },
+    {
+      "job_id": "7900866c3b9f",
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "source_episode_id": 8192,
+      "identity": {
+        "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8192,
+        "state_ref": "native-state:3159bf9177e2810738760868f7c2a105542efbf349cae56a834f1fabdd935e38",
+        "trace_sha256": "cb45dc2f7ea5106874f9b834a7dedde338ccc4502dd323d676cea6cc1b6a3afb"
+      },
+      "target": {
+        "run": "b1k2026/7900866c3b9f",
+        "episode_key": "native:env02-ep8192-f1207-f1515-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0000-call0.json",
+        "receipt_sha256": "86672b7e74bf261c1ae72b380e1e6e29e093c93ae221b25b0b1bbf028016628a",
+        "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0000-call0.npz",
+        "capture_sha256": "c0bd94266f9cd63c4b3d5440d4548097716743778f30f80c6ba3fa0e5594cd5e",
+        "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-51cd2a1115324113822451d916332bb2/tick0000-raw.npz",
+        "raw_sha256": "94270cf1059e960e51b7eb68d9c4d96a96a71dda2f42999b68757277e8746ee1",
+        "full_observation_sha256": "89294a97a360a808089ad982c436d39eb9665abda877de7c0340cfb96a3469a6",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "402b9cdff68a36fc2e0152b8a5dee735dc10cd86db9f5a7fe40448229c4a36be",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "d7086a0670c10a5c536c25b17039df49a3ac03981eff533b50f4ff3fce6a24ad",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "6744d8aa510e29c1982a7614a1dbed67413b8cd4773dc717f37b836fbc67c0d4"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "17bdf2d05047b8a763b7cffedc7060f064f433743db14c6e884c9dbfd0a8f21e"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "98ee6617637b85b0332ebc0e61c9c51995c990e5662b16bae189ee02a9ac9999"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "a56bcc044b8e90c1c2d144d1c91ce9677e86ef9f7a0a57029c9b6f9b2527140c"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "3871260bff306954396f98b13df434068965c5c50a9dc427201ef7671a76291a"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "e4e9399736cae7b13586b529dc5f5d5dc53b3fe15e29c537ace505b9233be330"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "857f7b579085c311ebcb8dadd6b1fe770034cc2ec61ec312cc8d258652b5feb7"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "c1c204c8e05714599090d44ec2f25ded33814d51cd973ca1f5e2ed61ff7d1659"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "cbd579b1b88282db76b78254acd0c46c3e4074abea9bdd1f5df8cf27ed55168d"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "2cb149023db30a9c999dfc4388867b558875dc06bde2c327f81af687f6f988c4"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "d58ef140a697263f5b51419c6c6df958fa553ffc4de2476e77f4f685dc29e52e"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "df96091687488a329124e15f4c3dc38b635dec9dd2213148daf88c3749892404"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "8f5c96ff175c0295a6fbd687b1d79816ec7c35923a23931c90a91f5a6239c49c"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "814fe806dfeedd06b14577f4a579b94a8ab3c56d6cc5221f3b29fbe5bc9d9210"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "7066f47937d74ad42688223009014bd80340194c02a60c63ae0ea4abafda623f"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "ef69952df17bb8247d77ac3c858ef31ad57f2ab9f1b20ac7b2a65c6e2190f820"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "3dcb9c39f210df5ed2f00747254039f248a57ab4fcd072f02852ecd2b59de046"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "2072d0ae12e144e8f6faed5d4a19bb79411af6ec8f962f51511256f0b6cf8b7d"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "b044a1d03753c4af3f6b6b48dada079a20e61cd7ca2bee7752006672c769dc05"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "3dcb9c39f210df5ed2f00747254039f248a57ab4fcd072f02852ecd2b59de046"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "2072d0ae12e144e8f6faed5d4a19bb79411af6ec8f962f51511256f0b6cf8b7d"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "b044a1d03753c4af3f6b6b48dada079a20e61cd7ca2bee7752006672c769dc05"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4452299829572439,
+                "left_wrist": 0.3069071061909199,
+                "right_wrist": 0.2477126494050026
+              },
+              "scale_max": 0.0731201171875
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.44569628685712814,
+                "left_wrist": 0.3068985119462013,
+                "right_wrist": 0.24741780012845993
+              },
+              "scale_max": 0.0731201171875
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.40352286398410797,
+                "left_wrist": 0.32699649408459663,
+                "right_wrist": 0.26979202777147293
+              },
+              "scale_max": 0.0731201171875
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.40281618013978004,
+                "left_wrist": 0.32751744240522385,
+                "right_wrist": 0.2698046304285526
+              },
+              "scale_max": 0.0731201171875
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.08173232781496154,
+                "left_wrist": 0.702368365617076,
+                "right_wrist": 0.21602016278302472
+              },
+              "scale_max": 0.0731201171875
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.08173232781496154,
+                "left_wrist": 0.702368365617076,
+                "right_wrist": 0.21602016278302472
+              },
+              "scale_max": 0.0731201171875
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.9332137244337024,
+              1.1224033757188667,
+              1.4084261210293647,
+              1.565000454348558
+            ],
+            "torso": [
+              0.941832972453416,
+              1.1341644768429506,
+              1.4234642901252326,
+              1.5650347138200063
+            ],
+            "left_arm": [
+              0.9949063812542146,
+              1.1970217480671281,
+              1.4930811567723747,
+              1.6264657181018716
+            ],
+            "left_gripper": [
+              1.133808195293651,
+              1.3602236663990979,
+              1.6841664134691052,
+              1.7933423220339468
+            ],
+            "right_arm": [
+              0.9070636253131936,
+              1.0948049685959658,
+              1.3772989766280346,
+              1.5252687085445498
+            ],
+            "right_gripper": [
+              0.9315064179623742,
+              1.027209545115957,
+              1.1807555157728267,
+              1.29540456187582
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.10709494101696909,
+              0.16929686661255539,
+              0.3980647640947132,
+              0.8717878925434076
+            ],
+            "torso": [
+              0.11739551566527001,
+              0.20772724017801353,
+              0.4572946480795801,
+              1.0127676788514448
+            ],
+            "left_arm": [
+              0.1621904735167376,
+              0.23062044403217938,
+              0.48964050445728124,
+              0.9991239932675315
+            ],
+            "left_gripper": [
+              0.10274126274304975,
+              0.26573974457343646,
+              0.6073166718189357,
+              1.243601345878301
+            ],
+            "right_arm": [
+              0.14281661506349108,
+              0.18831970409050924,
+              0.40707320430372046,
+              0.9011958119487732
+            ],
+            "right_gripper": [
+              0.8801521117785062,
+              1.0564117127271495,
+              1.4506834129659514,
+              1.9342393602628578
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8192",
+      "production_published": false
+    },
+    {
+      "job_id": "6b545287738e",
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "source_episode_id": 8183,
+      "identity": {
+        "unit_id": "ep8183-f1182-f1483-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8183,
+        "state_ref": "native-state:4a639e21bfb615441c4a46e99c3a8b7c942376b1a3c089383a7f1b928638461d",
+        "trace_sha256": "373f978d507ff8deccfa70e660ae874b96b3d87ac30047b3eed8dd7d3a3e5058"
+      },
+      "target": {
+        "run": "b1k2026/6b545287738e",
+        "episode_key": "native:ep8183-f1182-f1483-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0000-call0.json",
+        "receipt_sha256": "49b91dcbb05127d48ea0c6f42b9ac4bb84ee617df553103decd3acbac4468f56",
+        "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0000-call0.npz",
+        "capture_sha256": "104a28b7499122ec2754edd404ea15b7ea9c7898d9dc80cd730b8bef152206a3",
+        "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-d013800151f740399fd8ce28640e5a21/tick0000-raw.npz",
+        "raw_sha256": "e8ff529bee8a1c21b7b99a78e4490daee1798dadb3d2f5605d724eb6d72b2225",
+        "full_observation_sha256": "5eff1911aa2810fbefbdf502223ecdc04fa193cc3944a0e57722bed4bf672287",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "339dc2a3b7f781d6247845cfeff0d4439c4121d5639a49155cc687b2d2949ff0",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "34d7483fb9d481ab9df9e7b1759f3db3c8c3cbfe09ef699bc8535b7905fc10be",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "64063d4b1025977c0b3c720e9c28ba6888a52ea3d848ecb8cb2d5d604fc581e4"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "6e2d50f366ef235963c27d57e67298f180f3157e663158abab5f020963da92f5"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "0cf3b11c13579b39724be5ed33744fb3506b244642dfddd086dd7df575aa0b5e"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "bf7cf0ee05376ffff630ae3e86311a9f19c1da704a0bffa3db316c5888ee8256"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "65d3027e2b57027dae67f75b798197e31ecd7b062749db6d81695f0a4f1ed061"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "3a246a15cc74af50302683c6bf2cdb9487cf92cf50aa7d5284ed1e8cb82ff594"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "1d87e4c4442351dc491ec71e5d2a7af266ff05bded14f51ce6ff171c2574e4ce"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "56f74618abaab582dca6b2215b7b9cba88b247bdf9087a7b1bce3e72c739d807"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "ceb11d53ae29436a3abfcaa9490788340a5c7d61d9854d93ee692dc9a08432d7"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "b139e83e8cd91e6728ecbd2c6e4adbec1f47d425643944550cb7557df57c1d52"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "006a3fb014e06abdb8e504b37b186720812b09e2b77e95aeb1025a2a8ea62783"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "8794f947354747158445536a705450fd6fa3264851ebc25455205f5bfe79f975"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "b7face8d60f5a21a1099f9f7553d519c1f3e522dd1bed2214c09569ca8218411"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "fd35d36f052fdcde7075b4daa62f5f65a72da8f4f5eeac3bcb72de7b223eff34"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "98334eccdd33668e92c59f18d97ae8965c4e7e126a6cd4b07b83753060c80e4f"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "7bb554a1b16af533fd61bc7e3dd707db2a2935e5c944580e8e8fa20b17e4a496"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "abdccf6f9e993bec28471391fdec81af58d8ea60832f8f9b853b0fe3ae758762"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "ff827f1843289d5f3d19a9b519d9402af9eb3ab1d450a1a6627ab1facf7218d9"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "8b446922d786a09fce7fda79ba62e9a3c6e32e7b33d2402534e45a878def4666"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "abdccf6f9e993bec28471391fdec81af58d8ea60832f8f9b853b0fe3ae758762"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "ff827f1843289d5f3d19a9b519d9402af9eb3ab1d450a1a6627ab1facf7218d9"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "8b446922d786a09fce7fda79ba62e9a3c6e32e7b33d2402534e45a878def4666"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.44337326288223267,
+                "left_wrist": 0.26833365485072136,
+                "right_wrist": 0.2886318452656269
+              },
+              "scale_max": 0.078203484416008
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.44297559559345245,
+                "left_wrist": 0.26896023377776146,
+                "right_wrist": 0.2882382906973362
+              },
+              "scale_max": 0.078203484416008
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4019344449043274,
+                "left_wrist": 0.295386727899313,
+                "right_wrist": 0.302749328315258
+              },
+              "scale_max": 0.078203484416008
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4011138714849949,
+                "left_wrist": 0.29712362214922905,
+                "right_wrist": 0.30175620317459106
+              },
+              "scale_max": 0.078203484416008
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.03641707002543626,
+                "left_wrist": 0.6369018545519793,
+                "right_wrist": 0.32660012078804357
+              },
+              "scale_max": 0.078203484416008
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.03641707002543626,
+                "left_wrist": 0.6369018545519793,
+                "right_wrist": 0.32660012078804357
+              },
+              "scale_max": 0.078203484416008
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.9700433236414038,
+              1.1615767902534055,
+              1.4560573377122477,
+              1.6120483727762105
+            ],
+            "torso": [
+              0.9040131050034158,
+              1.085983217346603,
+              1.392017842103466,
+              1.639604325472176
+            ],
+            "left_arm": [
+              0.9303054283528175,
+              1.1063187935491199,
+              1.3682564573990041,
+              1.5030501638319644
+            ],
+            "left_gripper": [
+              0.8016878915329879,
+              0.9456469117718923,
+              1.1813783533406774,
+              1.3088573292841905
+            ],
+            "right_arm": [
+              0.9807104980218163,
+              1.171267753988281,
+              1.4548596468105153,
+              1.5938726223602304
+            ],
+            "right_gripper": [
+              0.9467299277839908,
+              1.1306781816762388,
+              1.46845214593309,
+              1.8460140307362434
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.11742034747809461,
+              0.18138586481613442,
+              0.4427640580361896,
+              1.094212105563817
+            ],
+            "torso": [
+              0.40215796293207506,
+              0.3814771389660701,
+              0.5443415755184215,
+              1.0268311293257375
+            ],
+            "left_arm": [
+              0.14548638487261806,
+              0.21420779936368375,
+              0.4765889469358445,
+              1.088571191183969
+            ],
+            "left_gripper": [
+              0.08845543272406715,
+              0.2517696563255696,
+              0.5224281461175869,
+              1.0661051517241962
+            ],
+            "right_arm": [
+              0.1499110284727673,
+              0.21313217308979712,
+              0.4721485013924496,
+              1.1050653695712305
+            ],
+            "right_gripper": [
+              0.8336236320938554,
+              0.9557853716851367,
+              1.2767335840114389,
+              1.7883506362306245
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8183",
+      "production_published": false
+    },
+    {
+      "job_id": "e4042735121f",
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "source_episode_id": 8185,
+      "identity": {
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8185,
+        "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+        "trace_sha256": "6b32b7b16c50965658a555fc79c6f88dc752c6b6ac01b678267b4406c199540a"
+      },
+      "target": {
+        "run": "b1k2026/e4042735121f",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "verification": {
+        "tick": 0,
+        "receipt": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0000-call0.json",
+        "receipt_sha256": "541c850278986f0dc319140d67aa0e5d02b263fbb6cf24e1bccf4ca624f53203",
+        "capture": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0000-call0.npz",
+        "capture_sha256": "d66e5cf3e94e25a3986fa79426f7d0d47c9fc3ebe648a9d8892b58560bc26e85",
+        "raw": "outputs/eng028-lambda-extra-rollout-20261207/connection-e1bc96cc46484646830f0b03b6750852/tick0000-raw.npz",
+        "raw_sha256": "cd57871c6f4f0f9d160264ffe944f6cdcb43a59e4658cd8407b8529447bd06a7",
+        "full_observation_sha256": "2ff9dae17c7d14bddb10fe153525f9aafa0091381e1b37584e5cdd5233db08af",
+        "rgb_sha256": {
+          "robot_r1::robot_r1:zed_link:Camera:0::rgb": "e3f1de6ae6cf68fbc889bedea13422783834cde42075fdfb2964783360d1c3fb",
+          "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb": "d017d841198c669adeb3b5a3cf0e1f53cd3b4446b0a97eb5e3671c80740d6bcc",
+          "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb": "c647328a3f07795dcddefade45cdaba74bf38b5723e2dcba91f16f51d75cb04e"
+        },
+        "actual_float32_post_te_action_equal": true,
+        "effective_residual_zero": true,
+        "independent_simulator_rgb_bound": true,
+        "publishable": true,
+        "reason": null
+      },
+      "frames": [
+        {
+          "id": "tick000000-head-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "head 原始图像",
+          "file": "tick000000-head-original.png",
+          "sha256": "a3cb0218f8ecaf22be9984463c0e5cfeae7b2aa5c63460a13307adf8bc26408f"
+        },
+        {
+          "id": "tick000000-left_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_wrist 原始图像",
+          "file": "tick000000-left_wrist-original.png",
+          "sha256": "43a900a7f3ab997b1e32cde0ee0aa6441fbb21267752949bb2bb4b4aec04a9a3"
+        },
+        {
+          "id": "tick000000-right_wrist-original",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_wrist 原始图像",
+          "file": "tick000000-right_wrist-original.png",
+          "sha256": "5780493fc3d81dc8a3ac7c1dc70f6e562291e453bcf1bc86d10b6122863b1b77"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic head",
+          "file": "tick000000-right_arm-semantic-head.png",
+          "sha256": "b09fd425524ccabd281a68f0ec7ab6003f3372f329a7a92844a31b1a77af2ce1"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic left_wrist",
+          "file": "tick000000-right_arm-semantic-left_wrist.png",
+          "sha256": "336eadde552046618769ce075d385c1395157e234b551529623e3aed6ff29c10"
+        },
+        {
+          "id": "tick000000-right_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm semantic right_wrist",
+          "file": "tick000000-right_arm-semantic-right_wrist.png",
+          "sha256": "03f50ee7a0415a268be01c5e59252afb3f58fb1f887a2315690bc35286cd1e71"
+        },
+        {
+          "id": "tick000000-right_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused head",
+          "file": "tick000000-right_arm-fused-head.png",
+          "sha256": "bd6caf66b90566387eff9cc015660e3239511362d2d98673189d205583d84230"
+        },
+        {
+          "id": "tick000000-right_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused left_wrist",
+          "file": "tick000000-right_arm-fused-left_wrist.png",
+          "sha256": "a2f57b7939f8c1da3b552c439a2593e7edf759ae7939735ca95eb99b8bb59b94"
+        },
+        {
+          "id": "tick000000-right_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "right_arm fused right_wrist",
+          "file": "tick000000-right_arm-fused-right_wrist.png",
+          "sha256": "1deb975b1fe6c1fe062779b3ce86a45db883fe8676666bf6ff72c689718d6e20"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic head",
+          "file": "tick000000-left_arm-semantic-head.png",
+          "sha256": "672a035b5725acca27e5e7885ef3df9df32cae315dca1e5845ee5805965ad8a1"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic left_wrist",
+          "file": "tick000000-left_arm-semantic-left_wrist.png",
+          "sha256": "515b7c4a76de1854915d77ede6e12b3c889dcb70aa417440fdc37965007f8667"
+        },
+        {
+          "id": "tick000000-left_arm-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm semantic right_wrist",
+          "file": "tick000000-left_arm-semantic-right_wrist.png",
+          "sha256": "8a7dc0ba7c0c36a3879bd1c0acd295bab39f39af465631f3c3e8318f40a4fef6"
+        },
+        {
+          "id": "tick000000-left_arm-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused head",
+          "file": "tick000000-left_arm-fused-head.png",
+          "sha256": "2296eda24063102d71ed5cd0386efed60cd0c3fab629be26e2d032440ae97272"
+        },
+        {
+          "id": "tick000000-left_arm-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused left_wrist",
+          "file": "tick000000-left_arm-fused-left_wrist.png",
+          "sha256": "f247aa1a5b111a84d540563c369c8b6abe7a3d49fb5ffae9419b712b5360d401"
+        },
+        {
+          "id": "tick000000-left_arm-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "left_arm fused right_wrist",
+          "file": "tick000000-left_arm-fused-right_wrist.png",
+          "sha256": "10c47b143fd195541b0c93d97996871e05ebe723a5716a25d607c771b6ae40e7"
+        },
+        {
+          "id": "tick000000-global-semantic-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic head",
+          "file": "tick000000-global-semantic-head.png",
+          "sha256": "645087eb414b3941df639a6e0e8f1170d296f94e2a5fb98cf357df00dd294e43"
+        },
+        {
+          "id": "tick000000-global-semantic-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic left_wrist",
+          "file": "tick000000-global-semantic-left_wrist.png",
+          "sha256": "acb06bdf5812c40aeec0fbcb39c9ae1d3eafa0c17971e76962283a4b152f3046"
+        },
+        {
+          "id": "tick000000-global-semantic-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global semantic right_wrist",
+          "file": "tick000000-global-semantic-right_wrist.png",
+          "sha256": "d403936e601571e7e4acba58f3b24d3efac428eef26e0fed32ff3e4e2f9cc2bc"
+        },
+        {
+          "id": "tick000000-global-fused-head",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused head",
+          "file": "tick000000-global-fused-head.png",
+          "sha256": "645087eb414b3941df639a6e0e8f1170d296f94e2a5fb98cf357df00dd294e43"
+        },
+        {
+          "id": "tick000000-global-fused-left_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused left_wrist",
+          "file": "tick000000-global-fused-left_wrist.png",
+          "sha256": "acb06bdf5812c40aeec0fbcb39c9ae1d3eafa0c17971e76962283a4b152f3046"
+        },
+        {
+          "id": "tick000000-global-fused-right_wrist",
+          "kind": "attention",
+          "control_tick": 0,
+          "label": "global fused right_wrist",
+          "file": "tick000000-global-fused-right_wrist.png",
+          "sha256": "d403936e601571e7e4acba58f3b24d3efac428eef26e0fed32ff3e4e2f9cc2bc"
+        }
+      ],
+      "presentation": {
+        "control_tick": 0,
+        "original": {
+          "head": "tick000000-head-original",
+          "left_wrist": "tick000000-left_wrist-original",
+          "right_wrist": "tick000000-right_wrist-original"
+        },
+        "queries": {
+          "right_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-right_arm-semantic-head",
+                "left_wrist": "tick000000-right_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-right_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4342736601829529,
+                "left_wrist": 0.2484038919210434,
+                "right_wrist": 0.31720302999019623
+              },
+              "scale_max": 0.076080322265625
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-right_arm-fused-head",
+                "left_wrist": "tick000000-right_arm-fused-left_wrist",
+                "right_wrist": "tick000000-right_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4339442141354084,
+                "left_wrist": 0.24916408210992813,
+                "right_wrist": 0.31692802906036377
+              },
+              "scale_max": 0.076080322265625
+            }
+          },
+          "left_arm": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-left_arm-semantic-head",
+                "left_wrist": "tick000000-left_arm-semantic-left_wrist",
+                "right_wrist": "tick000000-left_arm-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.4015104155987501,
+                "left_wrist": 0.26305725425481796,
+                "right_wrist": 0.33517883718013763
+              },
+              "scale_max": 0.076080322265625
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-left_arm-fused-head",
+                "left_wrist": "tick000000-left_arm-fused-left_wrist",
+                "right_wrist": "tick000000-left_arm-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.40115735679864883,
+                "left_wrist": 0.2645230293273926,
+                "right_wrist": 0.33446911349892616
+              },
+              "scale_max": 0.076080322265625
+            }
+          },
+          "global": {
+            "semantic": {
+              "images": {
+                "head": "tick000000-global-semantic-head",
+                "left_wrist": "tick000000-global-semantic-left_wrist",
+                "right_wrist": "tick000000-global-semantic-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.03377768751306576,
+                "left_wrist": 0.5361965206093373,
+                "right_wrist": 0.4299588873977882
+              },
+              "scale_max": 0.076080322265625
+            },
+            "fused": {
+              "images": {
+                "head": "tick000000-global-fused-head",
+                "left_wrist": "tick000000-global-fused-left_wrist",
+                "right_wrist": "tick000000-global-fused-right_wrist"
+              },
+              "camera_mass": {
+                "head": 0.03377768751306576,
+                "left_wrist": 0.5361965206093373,
+                "right_wrist": 0.4299588873977882
+              },
+              "scale_max": 0.076080322265625
+            }
+          }
+        },
+        "network": {
+          "raw_delta": {
+            "base": [
+              0.8698155459445351,
+              1.0386037956098428,
+              1.2847851706568887,
+              1.5151216064205386
+            ],
+            "torso": [
+              0.9725025403241375,
+              1.1646516050222582,
+              1.4518328804513843,
+              1.7027629582409907
+            ],
+            "left_arm": [
+              0.9451613016768091,
+              1.1208583062147877,
+              1.3733523037274045,
+              1.5806963033293546
+            ],
+            "left_gripper": [
+              1.0717758816192327,
+              1.25598370142825,
+              1.5030999566210594,
+              1.75624829696084
+            ],
+            "right_arm": [
+              0.9677499990549282,
+              1.1532756059739693,
+              1.4205893050204976,
+              1.6416720902539144
+            ],
+            "right_gripper": [
+              0.9506824307270508,
+              1.139961509720132,
+              1.466589529770714,
+              1.9302167944462472
+            ]
+          },
+          "effective_delta": {
+            "base": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "torso": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "left_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_arm": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_gripper": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "native_velocity": {
+            "base": [
+              0.11785032336753039,
+              0.1697524931706082,
+              0.35041638550612303,
+              0.8275055596279747
+            ],
+            "torso": [
+              0.3041461890849096,
+              0.34242544082626125,
+              0.4871890477917641,
+              1.0976274409761722
+            ],
+            "left_arm": [
+              0.1492643624526792,
+              0.22122709657653242,
+              0.4844509450425866,
+              0.9573937354062343
+            ],
+            "left_gripper": [
+              0.10050988101788205,
+              0.2708490247996933,
+              0.5476306180764847,
+              1.3108224615970723
+            ],
+            "right_arm": [
+              0.1604154139616523,
+              0.21760328984495406,
+              0.4638860449306212,
+              1.0283917074451192
+            ],
+            "right_gripper": [
+              0.8240628207990524,
+              0.9417636430368335,
+              1.1913818983809947,
+              1.8607516465798015
+            ]
+          }
+        }
+      },
+      "render_directory": "/nvme3/projects/memory_vla/reports/workbench/diagnostics-v114/rendered/8185",
+      "production_published": false
+    }
+  ],
+  "rendered_images": 210,
+  "isolated_published_images": 21,
+  "production_published_images": 0,
+  "camera_map": {
+    "head": {
+      "layout": "head",
+      "raw": "robot_r1::robot_r1:zed_link:Camera:0::rgb"
+    },
+    "left_wrist": {
+      "layout": "left_wrist",
+      "raw": "robot_r1::robot_r1:left_realsense_link:Camera:0::rgb"
+    },
+    "right_wrist": {
+      "layout": "right_wrist",
+      "raw": "robot_r1::robot_r1:right_realsense_link:Camera:0::rgb"
+    }
+  },
+  "query_nodes": {
+    "right_arm": [
+      "link:right_arm_link7"
+    ],
+    "left_arm": [
+      "link:left_arm_link7"
+    ],
+    "global": [
+      "global"
+    ]
+  },
+  "camera_mapping_evidence": {
+    "path": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/examples/b1k/r1pro.py",
+    "sha256": "a69a2f13f9f488e067f7dc101240259b8677f6062ff04a9a61a2ed92bef8549b"
+  },
+  "v112_artifacts_unchanged": 41,
+  "simulation": false,
+  "model": false,
+  "gpu": false
+}

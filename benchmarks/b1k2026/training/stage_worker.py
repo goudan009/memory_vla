@@ -54,6 +54,10 @@ def train(job, resume_checkpoint=None, *, native_train=None):
         if (identity.get('training_protocol') != plan['training_protocol']
                 or identity.get('stage_binding_sha256') != binding['binding_sha256']):
             raise ValueError('resume checkpoint stage binding changed')
+    # The stage factory imports native dataset classes. Candidate source
+    # must be selected before that import; V0.0 takes the original path.
+    if plan['request'].get('kinematic_geometry') is not None:
+        worker.prepare_geometry_worker(plan)
     with stage_training_factories(plan, manifest):
         return (native_train or worker.train)(job, resume_checkpoint)
 

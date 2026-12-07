@@ -57,6 +57,11 @@ def validate_single_gpu(request, *, stage_preflight=False):
 
 def validate_two_gpu(request, *, world_size=2, stage_preflight=False):
     """Batch64 baseline/control; optionally place it on four A100 ranks."""
+    if 'paired_baseline' in request:
+        from .paired_baseline import validate_recipe
+        if world_size != 2:
+            raise ValueError('explicit paired baseline requires exactly two A100 ranks')
+        return validate_recipe(request)
     ft, training = request['finetune'], request.get('training', {})
     stride = request.get('observation_stride', 1)
     phase = request.get('sampling_phase', 0)
@@ -127,6 +132,8 @@ def fingerprint(plan):
                  'formal_training_number','pause_after_steps','stop_after_steps','supersedes_run',
                  'enqueue','depends_on','auto_resume_preflight','cleanup_preflight'):
         request.pop(name, None)
+    if plan.get('version')=='V_0_1':
+        request.pop('calibration_decision',None)
     value = dict(request=request, data_manifest_sha256=plan['data_manifest_sha256'],
                  source_revision=plan['source_revision'], adapter_source_sha256=plan['adapter_source_sha256'])
     if plan.get('stage_binding') is not None:

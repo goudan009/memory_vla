@@ -1,0 +1,9 @@
+{
+  "test":"tests/evaluation_video_refresh_browser.py",
+  "mode":"isolated fixture server with actual Firefox and CPU-generated MP4; candidate HTML only; sibling assets resolved to original UI directory",
+  "passed":true,
+  "checks":["recording and sealed publication","retry","real MP4 decoding","polling preserves playback","disabled recording","three benchmark scopes","1440/1024/768/390/320 widths"],
+  "production_requests":false,
+  "gpu_or_model":false,
+  "initial_test_harness_error":"Pointing PAGE at isolated candidate also redirected sibling asset paths; corrected only the in-memory test PAGE adapter, with_name resolves original assets. No production source fix."
+}

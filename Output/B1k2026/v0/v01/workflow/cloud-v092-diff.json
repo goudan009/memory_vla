@@ -1,0 +1,743 @@
+{
+  "url": "https://api.github.com/repos/goudan009/memory_vla/compare/d10986a...0554217",
+  "html_url": "https://github.com/goudan009/memory_vla/compare/d10986a...0554217",
+  "permalink_url": "https://github.com/goudan009/memory_vla/compare/goudan009:d10986a...goudan009:0554217",
+  "diff_url": "https://github.com/goudan009/memory_vla/compare/d10986a...0554217.diff",
+  "patch_url": "https://github.com/goudan009/memory_vla/compare/d10986a...0554217.patch",
+  "base_commit": {
+    "sha": "d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+    "node_id": "C_kwDOV4jr5doAKGQxMDk4NmEwNDNlYWM3ZjIxZDZkNWNkYzVkY2I3MTUzMjg5ZDQ4M2U",
+    "commit": {
+      "author": {
+        "name": "GouDanm",
+        "email": "13785916052@163.com",
+        "date": "2026-12-04T18:07:35Z"
+      },
+      "committer": {
+        "name": "GouDanm",
+        "email": "13785916052@163.com",
+        "date": "2026-12-04T18:07:35Z"
+      },
+      "message": "Fix actual native Albumentations 1.4.18 RNG compatibility without relaxing paired input equality",
+      "tree": {
+        "sha": "b90d8f1e4a56c7370d7491b5ec364d76fc256be1",
+        "url": "https://api.github.com/repos/goudan009/memory_vla/git/trees/b90d8f1e4a56c7370d7491b5ec364d76fc256be1"
+      },
+      "url": "https://api.github.com/repos/goudan009/memory_vla/git/commits/d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/goudan009/memory_vla/commits/d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+    "html_url": "https://github.com/goudan009/memory_vla/commit/d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+    "comments_url": "https://api.github.com/repos/goudan009/memory_vla/commits/d10986a043eac7f21d6d5cdc5dcb7153289d483e/comments",
+    "author": {
+      "login": "goudan009",
+      "id": 173975907,
+      "node_id": "U_kgDOCl6pYw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/goudan009",
+      "html_url": "https://github.com/goudan009",
+      "followers_url": "https://api.github.com/users/goudan009/followers",
+      "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+      "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+      "organizations_url": "https://api.github.com/users/goudan009/orgs",
+      "repos_url": "https://api.github.com/users/goudan009/repos",
+      "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/goudan009/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "goudan009",
+      "id": 173975907,
+      "node_id": "U_kgDOCl6pYw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/goudan009",
+      "html_url": "https://github.com/goudan009",
+      "followers_url": "https://api.github.com/users/goudan009/followers",
+      "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+      "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+      "organizations_url": "https://api.github.com/users/goudan009/orgs",
+      "repos_url": "https://api.github.com/users/goudan009/repos",
+      "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/goudan009/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "39d72b9c9e08f0923a2b68741fbfe4f287d5fb38",
+        "url": "https://api.github.com/repos/goudan009/memory_vla/commits/39d72b9c9e08f0923a2b68741fbfe4f287d5fb38",
+        "html_url": "https://github.com/goudan009/memory_vla/commit/39d72b9c9e08f0923a2b68741fbfe4f287d5fb38"
+      }
+    ]
+  },
+  "merge_base_commit": {
+    "sha": "d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+    "node_id": "C_kwDOV4jr5doAKGQxMDk4NmEwNDNlYWM3ZjIxZDZkNWNkYzVkY2I3MTUzMjg5ZDQ4M2U",
+    "commit": {
+      "author": {
+        "name": "GouDanm",
+        "email": "13785916052@163.com",
+        "date": "2026-12-04T18:07:35Z"
+      },
+      "committer": {
+        "name": "GouDanm",
+        "email": "13785916052@163.com",
+        "date": "2026-12-04T18:07:35Z"
+      },
+      "message": "Fix actual native Albumentations 1.4.18 RNG compatibility without relaxing paired input equality",
+      "tree": {
+        "sha": "b90d8f1e4a56c7370d7491b5ec364d76fc256be1",
+        "url": "https://api.github.com/repos/goudan009/memory_vla/git/trees/b90d8f1e4a56c7370d7491b5ec364d76fc256be1"
+      },
+      "url": "https://api.github.com/repos/goudan009/memory_vla/git/commits/d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/goudan009/memory_vla/commits/d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+    "html_url": "https://github.com/goudan009/memory_vla/commit/d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+    "comments_url": "https://api.github.com/repos/goudan009/memory_vla/commits/d10986a043eac7f21d6d5cdc5dcb7153289d483e/comments",
+    "author": {
+      "login": "goudan009",
+      "id": 173975907,
+      "node_id": "U_kgDOCl6pYw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/goudan009",
+      "html_url": "https://github.com/goudan009",
+      "followers_url": "https://api.github.com/users/goudan009/followers",
+      "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+      "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+      "organizations_url": "https://api.github.com/users/goudan009/orgs",
+      "repos_url": "https://api.github.com/users/goudan009/repos",
+      "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/goudan009/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "goudan009",
+      "id": 173975907,
+      "node_id": "U_kgDOCl6pYw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/goudan009",
+      "html_url": "https://github.com/goudan009",
+      "followers_url": "https://api.github.com/users/goudan009/followers",
+      "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+      "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+      "organizations_url": "https://api.github.com/users/goudan009/orgs",
+      "repos_url": "https://api.github.com/users/goudan009/repos",
+      "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/goudan009/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "39d72b9c9e08f0923a2b68741fbfe4f287d5fb38",
+        "url": "https://api.github.com/repos/goudan009/memory_vla/commits/39d72b9c9e08f0923a2b68741fbfe4f287d5fb38",
+        "html_url": "https://github.com/goudan009/memory_vla/commit/39d72b9c9e08f0923a2b68741fbfe4f287d5fb38"
+      }
+    ]
+  },
+  "status": "ahead",
+  "ahead_by": 6,
+  "behind_by": 0,
+  "total_commits": 6,
+  "commits": [
+    {
+      "sha": "2748029072ff245da9dcaef0914c28e6c7dc2b34",
+      "node_id": "C_kwDOV4jr5doAKDI3NDgwMjkwNzJmZjI0NWRhOWRjYWVmMDkxNGMyOGU2YzdkYzJiMzQ",
+      "commit": {
+        "author": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:33Z"
+        },
+        "committer": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:33Z"
+        },
+        "message": "Bind V0.1 checkpoint identity and exact geometry runtime",
+        "tree": {
+          "sha": "7a2da5bd70e2cf770846bd3add0a3babc5764dd2",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/git/trees/7a2da5bd70e2cf770846bd3add0a3babc5764dd2"
+        },
+        "url": "https://api.github.com/repos/goudan009/memory_vla/git/commits/2748029072ff245da9dcaef0914c28e6c7dc2b34",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/goudan009/memory_vla/commits/2748029072ff245da9dcaef0914c28e6c7dc2b34",
+      "html_url": "https://github.com/goudan009/memory_vla/commit/2748029072ff245da9dcaef0914c28e6c7dc2b34",
+      "comments_url": "https://api.github.com/repos/goudan009/memory_vla/commits/2748029072ff245da9dcaef0914c28e6c7dc2b34/comments",
+      "author": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/commits/d10986a043eac7f21d6d5cdc5dcb7153289d483e",
+          "html_url": "https://github.com/goudan009/memory_vla/commit/d10986a043eac7f21d6d5cdc5dcb7153289d483e"
+        }
+      ]
+    },
+    {
+      "sha": "762ccd03207415b12ff28a1e367170cac0a676c6",
+      "node_id": "C_kwDOV4jr5doAKDc2MmNjZDAzMjA3NDE1YjEyZmYyOGExZTM2NzE3MGNhYzBhNjc2YzY",
+      "commit": {
+        "author": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:36Z"
+        },
+        "committer": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:36Z"
+        },
+        "message": "Initialize verified trained V0.1 overlay before native policy imports",
+        "tree": {
+          "sha": "183fb399a470c3fcbfadea792311753d532487e9",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/git/trees/183fb399a470c3fcbfadea792311753d532487e9"
+        },
+        "url": "https://api.github.com/repos/goudan009/memory_vla/git/commits/762ccd03207415b12ff28a1e367170cac0a676c6",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/goudan009/memory_vla/commits/762ccd03207415b12ff28a1e367170cac0a676c6",
+      "html_url": "https://github.com/goudan009/memory_vla/commit/762ccd03207415b12ff28a1e367170cac0a676c6",
+      "comments_url": "https://api.github.com/repos/goudan009/memory_vla/commits/762ccd03207415b12ff28a1e367170cac0a676c6/comments",
+      "author": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "2748029072ff245da9dcaef0914c28e6c7dc2b34",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/commits/2748029072ff245da9dcaef0914c28e6c7dc2b34",
+          "html_url": "https://github.com/goudan009/memory_vla/commit/2748029072ff245da9dcaef0914c28e6c7dc2b34"
+        }
+      ]
+    },
+    {
+      "sha": "f390a3ba7441df6ed528a694f78f10d28627592e",
+      "node_id": "C_kwDOV4jr5doAKGYzOTBhM2JhNzQ0MWRmNmVkNTI4YTY5NGY3OGYxMGQyODYyNzU5MmU",
+      "commit": {
+        "author": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:39Z"
+        },
+        "committer": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:39Z"
+        },
+        "message": "Pass geometry runtime into connection-isolated policy server",
+        "tree": {
+          "sha": "b5ca15f27671915112d09b3cd005f5da19c22b93",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/git/trees/b5ca15f27671915112d09b3cd005f5da19c22b93"
+        },
+        "url": "https://api.github.com/repos/goudan009/memory_vla/git/commits/f390a3ba7441df6ed528a694f78f10d28627592e",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/goudan009/memory_vla/commits/f390a3ba7441df6ed528a694f78f10d28627592e",
+      "html_url": "https://github.com/goudan009/memory_vla/commit/f390a3ba7441df6ed528a694f78f10d28627592e",
+      "comments_url": "https://api.github.com/repos/goudan009/memory_vla/commits/f390a3ba7441df6ed528a694f78f10d28627592e/comments",
+      "author": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "762ccd03207415b12ff28a1e367170cac0a676c6",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/commits/762ccd03207415b12ff28a1e367170cac0a676c6",
+          "html_url": "https://github.com/goudan009/memory_vla/commit/762ccd03207415b12ff28a1e367170cac0a676c6"
+        }
+      ]
+    },
+    {
+      "sha": "827d78722dec6eeb9a7c31924099376bf2170159",
+      "node_id": "C_kwDOV4jr5doAKDgyN2Q3ODcyMmRlYzZlZWI5YTdjMzE5MjQwOTkzNzZiZjIxNzAxNTk",
+      "commit": {
+        "author": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:42Z"
+        },
+        "committer": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:42Z"
+        },
+        "message": "Discover V0.1 checkpoint versions and preserve service identity",
+        "tree": {
+          "sha": "b2de1d6ced1adf9dc34fec13be160631c9a9fdb4",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/git/trees/b2de1d6ced1adf9dc34fec13be160631c9a9fdb4"
+        },
+        "url": "https://api.github.com/repos/goudan009/memory_vla/git/commits/827d78722dec6eeb9a7c31924099376bf2170159",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/goudan009/memory_vla/commits/827d78722dec6eeb9a7c31924099376bf2170159",
+      "html_url": "https://github.com/goudan009/memory_vla/commit/827d78722dec6eeb9a7c31924099376bf2170159",
+      "comments_url": "https://api.github.com/repos/goudan009/memory_vla/commits/827d78722dec6eeb9a7c31924099376bf2170159/comments",
+      "author": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "f390a3ba7441df6ed528a694f78f10d28627592e",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/commits/f390a3ba7441df6ed528a694f78f10d28627592e",
+          "html_url": "https://github.com/goudan009/memory_vla/commit/f390a3ba7441df6ed528a694f78f10d28627592e"
+        }
+      ]
+    },
+    {
+      "sha": "6ca698b2e9cee7398ebae1a435d2f9c949bc06e9",
+      "node_id": "C_kwDOV4jr5doAKDZjYTY5OGIyZTljZWU3Mzk4ZWJhZTFhNDM1ZDJmOWM5NDliYzA2ZTk",
+      "commit": {
+        "author": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:46Z"
+        },
+        "committer": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:14:46Z"
+        },
+        "message": "Route native evaluations by exact V0.0/V0.1 identity",
+        "tree": {
+          "sha": "95d408d53f38e7f71fb3a6f634c4d71352a4a2bf",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/git/trees/95d408d53f38e7f71fb3a6f634c4d71352a4a2bf"
+        },
+        "url": "https://api.github.com/repos/goudan009/memory_vla/git/commits/6ca698b2e9cee7398ebae1a435d2f9c949bc06e9",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/goudan009/memory_vla/commits/6ca698b2e9cee7398ebae1a435d2f9c949bc06e9",
+      "html_url": "https://github.com/goudan009/memory_vla/commit/6ca698b2e9cee7398ebae1a435d2f9c949bc06e9",
+      "comments_url": "https://api.github.com/repos/goudan009/memory_vla/commits/6ca698b2e9cee7398ebae1a435d2f9c949bc06e9/comments",
+      "author": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "827d78722dec6eeb9a7c31924099376bf2170159",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/commits/827d78722dec6eeb9a7c31924099376bf2170159",
+          "html_url": "https://github.com/goudan009/memory_vla/commit/827d78722dec6eeb9a7c31924099376bf2170159"
+        }
+      ]
+    },
+    {
+      "sha": "055421712d8b0c777b2ddc10c5f77769655070aa",
+      "node_id": "C_kwDOV4jr5doAKDA1NTQyMTcxMmQ4YjBjNzc3YjJkZGMxMGM1Zjc3NzY5NjU1MDcwYWE",
+      "commit": {
+        "author": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:15:55Z"
+        },
+        "committer": {
+          "name": "GouDanm",
+          "email": "13785916052@163.com",
+          "date": "2026-12-05T08:15:55Z"
+        },
+        "message": "Add V0.1 serving contract regression tests",
+        "tree": {
+          "sha": "680ca78bae2d94afd271f235d07e01cf33bad70d",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/git/trees/680ca78bae2d94afd271f235d07e01cf33bad70d"
+        },
+        "url": "https://api.github.com/repos/goudan009/memory_vla/git/commits/055421712d8b0c777b2ddc10c5f77769655070aa",
+        "comment_count": 0,
+        "verification": {
+          "verified": false,
+          "reason": "unsigned",
+          "signature": null,
+          "payload": null,
+          "verified_at": null
+        }
+      },
+      "url": "https://api.github.com/repos/goudan009/memory_vla/commits/055421712d8b0c777b2ddc10c5f77769655070aa",
+      "html_url": "https://github.com/goudan009/memory_vla/commit/055421712d8b0c777b2ddc10c5f77769655070aa",
+      "comments_url": "https://api.github.com/repos/goudan009/memory_vla/commits/055421712d8b0c777b2ddc10c5f77769655070aa/comments",
+      "author": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "committer": {
+        "login": "goudan009",
+        "id": 173975907,
+        "node_id": "U_kgDOCl6pYw",
+        "avatar_url": "https://avatars.githubusercontent.com/u/173975907?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/goudan009",
+        "html_url": "https://github.com/goudan009",
+        "followers_url": "https://api.github.com/users/goudan009/followers",
+        "following_url": "https://api.github.com/users/goudan009/following{/other_user}",
+        "gists_url": "https://api.github.com/users/goudan009/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/goudan009/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/goudan009/subscriptions",
+        "organizations_url": "https://api.github.com/users/goudan009/orgs",
+        "repos_url": "https://api.github.com/users/goudan009/repos",
+        "events_url": "https://api.github.com/users/goudan009/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/goudan009/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "parents": [
+        {
+          "sha": "6ca698b2e9cee7398ebae1a435d2f9c949bc06e9",
+          "url": "https://api.github.com/repos/goudan009/memory_vla/commits/6ca698b2e9cee7398ebae1a435d2f9c949bc06e9",
+          "html_url": "https://github.com/goudan009/memory_vla/commit/6ca698b2e9cee7398ebae1a435d2f9c949bc06e9"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "sha": "f04ec31a7d51783dc1c2afabf83a30df78e65271",
+      "filename": "benchmarks/b1k2026/contracts.py",
+      "status": "modified",
+      "additions": 54,
+      "deletions": 6,
+      "changes": 60,
+      "blob_url": "https://github.com/goudan009/memory_vla/blob/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Fcontracts.py",
+      "raw_url": "https://github.com/goudan009/memory_vla/raw/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Fcontracts.py",
+      "contents_url": "https://api.github.com/repos/goudan009/memory_vla/contents/benchmarks%2Fb1k2026%2Fcontracts.py?ref=055421712d8b0c777b2ddc10c5f77769655070aa",
+      "patch": "@@ -15,6 +15,7 @@\n # VERSION remains the historical identity imported by the retired 2025 candidates.\n # New native 2026 jobs use the user's concrete version within the V0 family.\n B1K2026_VERSION = \"V_0_0\"\n+B1K2026_VERSIONS = (\"V_0_0\", \"V_0_1\")\n B1K2026_DISPLAY_VERSION = \"V0_0\"\n B1K2026_FAMILY = \"V0\"\n FORK_URL = \"https://github.com/wensi-ai/Isaac-GR00T\"\n@@ -230,7 +231,7 @@ def _native_eval_spec(*, python, behavior_root, output, endpoint, instance, roll\n         raise ValueError(\"must bind a verified ready official 2026 radio service\")\n     if endpoint.get('benchmark', 'b1k2026') != 'b1k2026':\n         raise ValueError('native endpoint belongs exclusively to benchmark b1k2026')\n-    if endpoint.get(\"version\") not in (B1K2026_VERSION, VERSION) or not re.fullmatch(r\"[0-9a-f]{64}\",str(endpoint.get(\"checkpoint_sha256\",\"\"))):\n+    if endpoint.get(\"version\") not in (*B1K2026_VERSIONS, VERSION) or not re.fullmatch(r\"[0-9a-f]{64}\",str(endpoint.get(\"checkpoint_sha256\",\"\"))):\n         raise ValueError(\"bind actual V1.2 official checkpoint hash before evaluation\")\n     if not isinstance(endpoint.get(\"host\"),str) or not endpoint[\"host\"].strip() or type(endpoint.get(\"port\")) is not int or not 1<=endpoint[\"port\"]<=65535:\n         raise ValueError(\"invalid observed policy endpoint\")\n@@ -272,10 +273,12 @@ def inspect_inference_checkpoint(checkpoint):\n     checkpoint = absolute(checkpoint)\n     identity = read(checkpoint / 'b1k2026_training.json')\n     run_id = identity.get('run_id', '')\n-    valid_run_id = (re.fullmatch(r'b1k2026__v0__v00__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)\n-                    or re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id))\n+    version = identity.get('version')\n+    prefix = {'V_0_0': 'v00', 'V_0_1': 'v01'}.get(version)\n+    valid_run_id = (re.fullmatch(r'b1k2026__v0__' + str(prefix) + r'__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)\n+                    or (version == B1K2026_VERSION and re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)))\n     invalid_identity = [name for name, valid in (\n-        ('version', identity.get('version') == B1K2026_VERSION),\n+        ('version', version in B1K2026_VERSIONS),\n         ('benchmark', identity.get('benchmark') == 'b1k2026'),\n         ('complete', identity.get('complete') is True),\n         ('parameter_update_verified', identity.get('parameter_update_verified') is True),\n@@ -289,7 +292,16 @@ def inspect_inference_checkpoint(checkpoint):\n         raise ValueError('self-trained task whitelist missing or unsupported')\n     if not isinstance(identity.get('checkpoint_sha256'), str) or not re.fullmatch(r'[0-9a-f]{64}', identity['checkpoint_sha256']):\n         raise ValueError('missing published checkpoint digest')\n-    inspect_checkpoint(checkpoint, role='trained_2026')\n+    native = inspect_checkpoint(checkpoint, role='trained_2026')\n+    config = read(checkpoint/'config.json')\n+    processor = read(Path(native['processor'])/'processor_config.json')['processor_kwargs']\n+    ref = config.get('kinematic_geometry_spec')\n+    spatial = config.get('kinematic_spatial_config')\n+    if version == 'V_0_1':\n+        if not isinstance(ref, dict) or set(ref) != {'path','sha256'} or not spatial or processor.get('kinematic_geometry_spec') != ref:\n+            raise ValueError('V0.1 checkpoint missing matching model/processor geometry')\n+    elif ref is not None or spatial is not None or processor.get('kinematic_geometry_spec') is not None:\n+        raise ValueError('geometry checkpoint may not masquerade as V0.0')\n     return identity\n \n \n@@ -314,6 +326,37 @@ def inspect_training_checkpoint(checkpoint):\n     return identity\n \n \n+def geometry_runtime(checkpoint, identity, upstream):\n+    \"\"\"Bind the trained geometry, not a new calibration or a fresh adapter.\"\"\"\n+    checkpoint = absolute(checkpoint)\n+    plan = read(checkpoint.parent.parent/'job.json')\n+    for field in ('run_id','version','data_manifest_sha256','recipe_sha256','source_revision','adapter_source_sha256'):\n+        if plan.get(field) != identity.get(field):\n+            raise ValueError('V0.1 training plan identity mismatch: '+field)\n+    geometry = plan['request']['kinematic_geometry']\n+    if set(geometry) != {'reference','overlay'}:\n+        raise ValueError('V0.1 runtime requires exact published geometry reference and overlay')\n+    reference = geometry['reference']\n+    if reference != read(checkpoint/'config.json').get('kinematic_geometry_spec'):\n+        raise ValueError('V0.1 checkpoint/plan reference mismatch')\n+    path = absolute(reference['path'])\n+    if file_sha256(path) != reference['sha256']:\n+        raise ValueError('V0.1 geometry manifest changed')\n+    overlay = absolute(geometry['overlay'])\n+    from benchmarks.b1k2026.kinematic_geometry_overlay import verify_materialized\n+    verify_materialized(upstream, overlay)\n+    # Compare all geometry implementation hashes recorded in the training identity.\n+    adapter = Path(__file__).resolve().parents[2]\n+    sources = {}\n+    for name, sha in identity['adapter_source_sha256'].items():\n+        if name.startswith('benchmarks/b1k2026/kinematic_') or name.endswith('/offline_processor.py'):\n+            if file_sha256(adapter/name) != sha:\n+                raise ValueError('trained geometry implementation differs: '+name)\n+            sources[name] = sha\n+    return dict(reference=reference, overlay=str(overlay), upstream=str(absolute(upstream)),\n+                overlay_sha256=file_sha256(overlay/'kinematic_geometry_overlay.json'), source_sha256=sources)\n+\n+\n def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,\n                        task_index, verified_sha256):\n     from benchmarks.b1k2026.data.audit import TASKS\n@@ -326,6 +369,10 @@ def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,\n         host=host,port=port,gpu_index=gpu_index,verified_sha256=verified_sha256,\n         role='trained_2026',method='self_trained',task=TASKS[task_index])\n     spec['training_identity'] = identity\n+    spec['version'] = identity['version']\n+    spec['display_version'] = 'V0.1' if identity['version'] == 'V_0_1' else B1K2026_DISPLAY_VERSION\n+    if identity['version'] == 'V_0_1':\n+        spec['kinematic_runtime'] = geometry_runtime(checkpoint, identity, upstream)\n     return spec\n \n \n@@ -334,7 +381,8 @@ def trained_eval_spec(*, python, behavior_root, output, endpoint, instance, roll\n     identity = endpoint.get('training_identity', {})\n     if (endpoint.get('method') != 'self_trained' or not identity.get('complete')\n             or endpoint.get('task_name') not in [TASKS[i] for i in identity.get('tasks', []) if i in TASKS]\n-            or endpoint.get('checkpoint_sha256') != identity.get('checkpoint_sha256')):\n+            or endpoint.get('checkpoint_sha256') != identity.get('checkpoint_sha256')\n+            or endpoint.get('version') != identity.get('version')):\n         raise ValueError('must bind the exact self-trained task/checkpoint identity')\n     return _native_eval_spec(python=python,behavior_root=behavior_root,output=output,\n                              endpoint=endpoint,instance=instance,rollouts=rollouts,seed=seed)"
+    },
+    {
+      "sha": "69d19e74b7610c7430689b87e16a1c3737c5ccdf",
+      "filename": "benchmarks/b1k2026/evaluation/runner.py",
+      "status": "modified",
+      "additions": 7,
+      "deletions": 1,
+      "changes": 8,
+      "blob_url": "https://github.com/goudan009/memory_vla/blob/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Fevaluation%2Frunner.py",
+      "raw_url": "https://github.com/goudan009/memory_vla/raw/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Fevaluation%2Frunner.py",
+      "contents_url": "https://api.github.com/repos/goudan009/memory_vla/contents/benchmarks%2Fb1k2026%2Fevaluation%2Frunner.py?ref=055421712d8b0c777b2ddc10c5f77769655070aa",
+      "patch": "@@ -59,13 +59,19 @@ def policy_command(serve):\n     argv = list(serve['argv'])\n     language = serve.get('language', {})\n     isolated = serve.get('session_isolation') == 'connection-v1'\n+    runtime = serve.get('kinematic_runtime')\n+    if (serve.get('version') == 'V_0_1') != bool(runtime):\n+        raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')\n+    if runtime and not isolated:\n+        raise ValueError('geometry requires connection-local temporal state')\n     if isolated or language.get('mode') in ('task_description', 'native_tasks'):\n         script = str(Path(serve['cwd']) / 'scripts/b1k/serve_b1k.py')\n         if argv[1:3] != ['-u', script]:\n             raise ValueError('unexpected native policy server script')\n         entry = (Path(__file__).parents[1] / 'inference/server.py') if isolated else Path(__file__).with_name('server.py')\n         prompt = ['--text-prompt', language['text_prompt']] if language.get('mode') in ('task_description', 'native_tasks') else []\n-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *argv[3:]]\n+        geometry = ['--kinematic-runtime', json.dumps(runtime, sort_keys=True)] if runtime else []\n+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *argv[3:]]\n     return argv\n \n "
+    },
+    {
+      "sha": "a79fda1bd59121480bc13abbde0b2b29d71f94bd",
+      "filename": "benchmarks/b1k2026/evaluation/workbench.py",
+      "status": "modified",
+      "additions": 26,
+      "deletions": 16,
+      "changes": 42,
+      "blob_url": "https://github.com/goudan009/memory_vla/blob/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Fevaluation%2Fworkbench.py",
+      "raw_url": "https://github.com/goudan009/memory_vla/raw/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Fevaluation%2Fworkbench.py",
+      "contents_url": "https://api.github.com/repos/goudan009/memory_vla/contents/benchmarks%2Fb1k2026%2Fevaluation%2Fworkbench.py?ref=055421712d8b0c777b2ddc10c5f77769655070aa",
+      "patch": "@@ -116,11 +116,13 @@ class B1K2026EvaluationMixin:\n     def checkpoint_evaluations(self, checkpoint, host, run):\n         \"\"\"Find canonical descendants, including completed outputs after a reload.\"\"\"\n         result = []\n-        root = self.root / 'Output/B1k2026/v0/v00'\n-        markers = list(root.glob('train*/step*/eval/task*/eval*/job.json'))\n-        markers.extend(root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))\n-        markers.extend(root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))\n-        markers.extend(root.glob('official/step*/eval/task*/eval*/job.json'))\n+        roots = [self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01')]\n+        markers = []\n+        for root in roots:\n+            markers.extend(root.glob('train*/step*/eval/task*/eval*/job.json'))\n+            markers.extend(root.glob('train*/continuations/append*/step*/eval/task*/eval*/job.json'))\n+            markers.extend(root.glob('train*/continuations/correction*/step*/eval/task*/eval*/job.json'))\n+            markers.extend(root.glob('official/step*/eval/task*/eval*/job.json'))\n         for marker in sorted(markers):\n             folder = marker.parent.relative_to(self.root).as_posix()\n             output, plan = self.native_run(folder)\n@@ -145,7 +147,10 @@ def native_run(self, reference):\n             job = next((j for j in self.jobs if 'b1k2026/' + j['id'] == reference), None)\n             reference = job['plan']['output'] if job else ''\n         path = self.root / reference\n-        root = self.root / 'Output/B1k2026/v0/v00'\n+        root = next((self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01')\n+                     if path.is_relative_to(self.root / 'Output/B1k2026/v0' / v)), None)\n+        if root is None:\n+            raise ValueError('只能操作 B1K-2026 的单次评估目录')\n         try:\n             relative = path.relative_to(root).as_posix()\n         except ValueError:\n@@ -156,7 +161,7 @@ def native_run(self, reference):\n             raise ValueError('评估目录不存在或含有软链接')\n         plan = json.loads((path / 'job.json').read_text())\n         if (plan.get('kind') != 'b1k2026_websocket' or Path(plan.get('output', '')).resolve() != path\n-                or plan.get('version') != 'V_0_0'):\n+                or plan.get('version') != {'v00':'V_0_0','v01':'V_0_1'}[root.name]):\n             raise ValueError('原生评估身份不匹配')\n         return path, plan\n \n@@ -246,7 +251,7 @@ def _native_resume(self, request):\n         saved = old.get('request')\n         if not saved:\n             identity = old['policy_identity']\n-            saved = dict(version='V_0_0', benchmark='b1k2026', protocol='b1k2026_websocket',\n+            saved = dict(version=old['version'], benchmark='b1k2026', protocol='b1k2026_websocket',\n                 task=old['task_id'], instance=old.get('instance', 0), seed=old.get('seed', 0),\n                 gpu_index=old.get('gpu_index', int(old.get('gpus', [0])[0])), notes=old['notes'],\n                 model_role=old.get('model_role', 'official' if old.get('official') else 'self_trained'),\n@@ -405,8 +410,10 @@ def _v12_prepare(self, request, *, policy_only=False, continuation=None):\n         unknown = set(request) - allowed\n         if unknown:\n             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))\n-        if canonical_version(request.get('version')) != v12_contracts.B1K2026_VERSION:\n-            raise ValueError('B1K-2026 当前具体版本为 V0_0（V_0_0），V0 是 baseline 系列')\n+        version = canonical_version(request.get('version'))\n+        if version not in v12_contracts.B1K2026_VERSIONS:\n+            raise ValueError('B1K-2026 requires exact V0.0 or V0.1')\n+        version_root = self.root / 'Output/B1k2026/v0' / {'V_0_0':'v00','V_0_1':'v01'}[version]\n         if request.get('benchmark', 'b1k2026') != 'b1k2026':\n             raise ValueError('V0_0 belongs exclusively to benchmark b1k2026')\n         if request.get('protocol') != v12_contracts.B1K2026:\n@@ -425,6 +432,8 @@ def _v12_prepare(self, request, *, policy_only=False, continuation=None):\n         if task not in B1K2026_TASK_IDS:\n             raise ValueError('unsupported B1K-2026 task')\n         task_id = B1K2026_TASK_IDS[task]\n+        if role == 'official' and version != 'V_0_0':\n+            raise ValueError('official reference belongs to V0.0')\n         if role == 'official' and task != 'turning_on_radio':\n             raise ValueError('官方 radio 权重只允许 turning_on_radio')\n         if role == 'official' and any(k in request for k in ('checkpoint', 'checkpoint_sha256')):\n@@ -437,7 +446,7 @@ def _v12_prepare(self, request, *, policy_only=False, continuation=None):\n             if task not in TASKS.values() or not request.get('checkpoint') or not request.get('checkpoint_sha256'):\n                 raise ValueError('explicit supported task and exact self-trained checkpoint/hash required')\n             checkpoint = Path(request['checkpoint']).resolve(strict=not remote)\n-            if not checkpoint.is_relative_to(self.root / 'Output/B1k2026/v0/v00'):\n+            if not checkpoint.is_relative_to(version_root):\n                 raise ValueError('new B1K-2026 evaluations require a canonical Output/B1k2026 checkpoint; legacy output is read-only')\n             if remote:\n                 training = observed.get('training_identity')\n@@ -448,6 +457,8 @@ def _v12_prepare(self, request, *, policy_only=False, continuation=None):\n                 training = v12_contracts.inspect_inference_checkpoint(checkpoint)\n                 if training['checkpoint_sha256'] != request['checkpoint_sha256']:\n                     raise ValueError('published checkpoint identity mismatch')\n+            if training.get('version') != version:\n+                raise ValueError('requested version and checkpoint version differ')\n             task_index = next(i for i, name in TASKS.items() if name == task)\n             if task_index not in training['tasks']:\n                 raise ValueError('requested task was not in this training manifest')\n@@ -503,20 +514,19 @@ def _v12_prepare(self, request, *, policy_only=False, continuation=None):\n                 raise ValueError('Task0 任务语言元数据不匹配')\n             language.update(text_prompt=radio[0]['task'], task_index=0,\n                             metadata=str(metadata), metadata_sha256=hashlib.sha256(raw).hexdigest())\n-        version_root = self.root / 'Output/B1k2026/v0/v00'\n         if continuation:\n             output = continuation['output']\n         elif training:\n             output = next_task_eval_directory(checkpoint, task_id)\n         else:\n             output = next_task_eval_directory(version_root, task_id, official=True)\n-        endpoint = dict(host=host, port=port, state='ready', version=v12_contracts.B1K2026_VERSION,\n+        endpoint = dict(host=host, port=port, state='ready', version=version,\n                         benchmark='b1k2026',\n                         method='official', task_name='turning_on_radio', protocol=v12_contracts.B1K2026,\n                         checkpoint_sha256=config['checkpoint_sha256'])\n         if remote:\n             spec = dict(observed['serve_spec'])\n-            if (spec.get('task_name') != task or spec.get('method') != role\n+            if (spec.get('version') != version or spec.get('task_name') != task or spec.get('method') != role\n                     or spec.get('checkpoint_sha256') != request.get('checkpoint_sha256', config['checkpoint_sha256'])):\n                 raise ValueError('所选远端服务与请求的任务、权重或来源不一致')\n             endpoint.update(method=spec['method'], task_name=spec['task_name'],\n@@ -567,8 +577,8 @@ def _v12_prepare(self, request, *, policy_only=False, continuation=None):\n         note = request.get('notes') or (None if training else 'B1K-2026 / V0_0 / N1.7：official radio, RTC off')\n         if not isinstance(note, str) or not 1 <= len(note) <= 200:\n             raise ValueError('B1K-2026 notes 必须是 1–200 字符')\n-        plan = dict(kind='b1k2026_websocket', version=v12_contracts.B1K2026_VERSION,\n-                    benchmark='b1k2026', display_version=v12_contracts.B1K2026_DISPLAY_VERSION,\n+        plan = dict(kind='b1k2026_websocket', version=version,\n+                    benchmark='b1k2026', display_version=spec['display_version'],\n                     method_family=v12_contracts.B1K2026_FAMILY,\n                     protocol=v12_contracts.B1K2026, task_id=task, group=role,\n                     instance=instance, rollouts=rollouts, output=str(output),"
+    },
+    {
+      "sha": "8c0ea7968fa50b717affaaafc7be0d16f1a14138",
+      "filename": "benchmarks/b1k2026/inference/server.py",
+      "status": "modified",
+      "additions": 15,
+      "deletions": 0,
+      "changes": 15,
+      "blob_url": "https://github.com/goudan009/memory_vla/blob/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Finference%2Fserver.py",
+      "raw_url": "https://github.com/goudan009/memory_vla/raw/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Finference%2Fserver.py",
+      "contents_url": "https://api.github.com/repos/goudan009/memory_vla/contents/benchmarks%2Fb1k2026%2Finference%2Fserver.py?ref=055421712d8b0c777b2ddc10c5f77769655070aa",
+      "patch": "@@ -58,7 +58,22 @@ def main():\n     parser = argparse.ArgumentParser(description=__doc__)\n     parser.add_argument('--official-script', required=True)\n     parser.add_argument('--text-prompt')\n+    parser.add_argument('--kinematic-runtime')\n     args, upstream_args = parser.parse_known_args()\n+    if args.kinematic_runtime:\n+        import json\n+        from pathlib import Path\n+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))\n+        from benchmarks.b1k2026.contracts import file_sha256\n+        from benchmarks.b1k2026.training.worker import prepare_geometry_source\n+        runtime = json.loads(args.kinematic_runtime)\n+        root = Path(__file__).resolve().parents[3]\n+        for name, sha in runtime['source_sha256'].items():\n+            if file_sha256(root/name) != sha:\n+                raise ValueError('trained geometry source changed: '+name)\n+        if file_sha256(Path(runtime['overlay'])/'kinematic_geometry_overlay.json') != runtime['overlay_sha256']:\n+            raise ValueError('trained geometry overlay changed')\n+        prepare_geometry_source(runtime['upstream'], runtime['overlay'], runtime['reference'], training=False)\n     from gr00t.eval import eval_b1k_wrapper\n     from gr00t.policy import websocket_b1k_server\n "
+    },
+    {
+      "sha": "265cd6b52b9b85c8c417043ef09785d85f3dfca2",
+      "filename": "benchmarks/b1k2026/inference/workbench.py",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 4,
+      "changes": 10,
+      "blob_url": "https://github.com/goudan009/memory_vla/blob/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Finference%2Fworkbench.py",
+      "raw_url": "https://github.com/goudan009/memory_vla/raw/055421712d8b0c777b2ddc10c5f77769655070aa/benchmarks%2Fb1k2026%2Finference%2Fworkbench.py",
+      "contents_url": "https://api.github.com/repos/goudan009/memory_vla/contents/benchmarks%2Fb1k2026%2Finference%2Fworkbench.py?ref=055421712d8b0c777b2ddc10c5f77769655070aa",
+      "patch": "@@ -45,8 +45,9 @@ def options(self):\n             entries.append(dict(path=str(config['checkpoint']), label='官方 Radio 权重',\n                         model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256']))\n         checkpoint_indexes = list((self.root / 'training/b1k2026').glob('*/checkpoint_index.json'))\n-        artifact_root = self.root / 'Output/B1k2026/v0/v00'\n-        if artifact_root.is_dir():\n+        for artifact_root in (self.root / 'Output/B1k2026/v0/v00', self.root / 'Output/B1k2026/v0/v01'):\n+            if not artifact_root.is_dir():\n+                continue\n             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))\n             checkpoint_indexes.extend(artifact_root.glob('train*/step*/checkpoint/b1k2026_training.json'))\n             # Additive phases publish checkpoints below the parent run's\n@@ -67,12 +68,12 @@ def options(self):\n                 entries.append(dict(path=item['checkpoint'], model_role='self_trained',\n                     checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],\n                     language_mode=item['language_mode'],\n-                    run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],\n+                    version=item.get('version', 'V_0_0'), run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],\n                     label=f\"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item['optimizer_step']}\"))\n         return dict(benchmark='b1k2026', host=self.bind_host, gpus=self._gpus(),\n             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],\n             session_isolation='connection-v1', max_envs_per_service=4,\n-            checkpoints=[dict(c, version='V_0_0', method=c['model_role']) for c in {e['path']:e for e in entries}.values()])\n+            checkpoints=[dict(c, version=c.get('version','V_0_0'), method=c['model_role']) for c in {e['path']:e for e in entries}.values()])\n \n     @staticmethod\n     def _gpus():\n@@ -103,6 +104,7 @@ def prepare(self, request, *, check_port=True):\n             identity = inspect_inference_checkpoint(checkpoint)\n             payload.update(checkpoint=str(checkpoint), checkpoint_sha256=identity['checkpoint_sha256'], engineering_only=True)\n             payload['language_mode'] = identity['language_mode']\n+            payload['version'] = identity['version']\n         spec = self.launch._v12_prepare(payload, policy_only=True)\n         gpus = self._gpus()\n         if not any(g['index'] == spec['gpu_index'] for g in gpus):"
+    },
+    {
+      "sha": "23b8a9f7f0e8e77340623889a69d091cfff6bb6f",
+      "filename": "tests/test_b1k2026_v01_serving.py",
+      "status": "added",
+      "additions": 62,
+      "deletions": 0,
+      "changes": 62,
+      "blob_url": "https://github.com/goudan009/memory_vla/blob/055421712d8b0c777b2ddc10c5f77769655070aa/tests%2Ftest_b1k2026_v01_serving.py",
+      "raw_url": "https://github.com/goudan009/memory_vla/raw/055421712d8b0c777b2ddc10c5f77769655070aa/tests%2Ftest_b1k2026_v01_serving.py",
+      "contents_url": "https://api.github.com/repos/goudan009/memory_vla/contents/tests%2Ftest_b1k2026_v01_serving.py?ref=055421712d8b0c777b2ddc10c5f77769655070aa",
+      "patch": "@@ -0,0 +1,62 @@\n+\"\"\"Fast contract regression; real checkpoint and websocket acceptance run on host.\"\"\"\n+import json\n+from pathlib import Path\n+from unittest.mock import patch\n+\n+import pytest\n+\n+from benchmarks.b1k2026 import contracts\n+from benchmarks.b1k2026.evaluation.runner import policy_command\n+\n+\n+def serve(version):\n+    return dict(version=version, cwd='/native', argv=['/python','-u',\n+        '/native/scripts/b1k/serve_b1k.py','--model-path','/checkpoint'],\n+        session_isolation='connection-v1',\n+        language=dict(mode='native_tasks', text_prompt='task'))\n+\n+\n+def test_policy_argv_binds_geometry_once():\n+    spec = serve('V_0_1')\n+    spec['kinematic_runtime'] = dict(reference={'path':'/real/manifest.json','sha256':'a'*64},\n+        upstream='/native', overlay='/real/overlay', overlay_sha256='b'*64, source_sha256={})\n+    argv = policy_command(spec)\n+    assert argv.count('--kinematic-runtime') == 1\n+    assert json.loads(argv[argv.index('--kinematic-runtime')+1]) == spec['kinematic_runtime']\n+    assert argv[argv.index('--text-prompt')+1] == 'task'\n+    assert argv[-2:] == ['--model-path','/checkpoint']\n+\n+\n+@pytest.mark.parametrize('version,geometry', [('V_0_1',None), ('V_0_0',{'reference':{}})])\n+def test_geometry_cannot_be_silently_bypassed_or_added(version, geometry):\n+    spec = serve(version)\n+    spec['kinematic_runtime'] = geometry\n+    with pytest.raises(ValueError, match='geometry runtime'):\n+        policy_command(spec)\n+\n+\n+def test_v00_policy_has_no_geometry_argument():\n+    assert '--kinematic-runtime' not in policy_command(serve('V_0_0'))\n+\n+\n+@pytest.mark.parametrize('version,run_id,has_geometry,valid', [\n+    ('V_0_1','b1k2026__v0__v01__train001',True,True),\n+    ('V_0_1','b1k2026__v0__v00__train001',True,False),\n+    ('V_0_1','b1k2026__v0__v01__train001',False,False),\n+    ('V_0_0','b1k2026__v0__v00__train001',True,False),\n+    ('V_0_0','b1k2026__v0__v00__train001',False,True)])\n+def test_checkpoint_version_and_geometry_cannot_disagree(tmp_path,version,run_id,has_geometry,valid):\n+    ref = {'path':'/real/manifest.json','sha256':'a'*64} if has_geometry else None\n+    identity = dict(version=version, run_id=run_id, benchmark='b1k2026',\n+        complete=True, parameter_update_verified=True, optimizer_step=12000,\n+        source_revision=contracts.FORK_REVISION, tasks=[40], checkpoint_sha256='b'*64)\n+    (tmp_path/'b1k2026_training.json').write_text(json.dumps(identity))\n+    (tmp_path/'config.json').write_text(json.dumps(dict(kinematic_geometry_spec=ref,\n+        kinematic_spatial_config={'nodes':2} if has_geometry else None)))\n+    (tmp_path/'processor_config.json').write_text(json.dumps(dict(processor_kwargs=dict(kinematic_geometry_spec=ref))))\n+    with patch.object(contracts,'inspect_checkpoint',return_value={'processor':str(tmp_path)}):\n+        if valid:\n+            assert contracts.inspect_inference_checkpoint(tmp_path) == identity\n+        else:\n+            with pytest.raises(ValueError):\n+                contracts.inspect_inference_checkpoint(tmp_path)"
+    }
+  ]
+}

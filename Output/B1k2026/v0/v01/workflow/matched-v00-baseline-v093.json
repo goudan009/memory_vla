@@ -1,0 +1,101 @@
+{
+  "schema": "matched-baseline-preparation-v1",
+  "status": "prepared_not_previewed_not_submitted",
+  "offered_identity_not_reserved": true,
+  "prepared_at": "2026-12-05T17:19:00+08:00",
+  "reference_job": "b1k2026__v0__v01__train001",
+  "reference_job_json_sha256": "d92984efeb1abb58992ac7e2dfa01e4490eb0393ceb4bad42a4c9ee0ba416783",
+  "reference_recipe_sha256": "11db459e354d04fecfefa709e42c1923ed3328daec5d89da2c1e6b5a3842536b",
+  "reference_data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "reference_stage_binding_sha256": "9fc5d858c1c807883dbffa2dc0ea7e4769dff7648ff50ff66aba50013959598c",
+  "resource_dependency": {
+    "wait_for_completion": "b1k2026__v0__v01__train001",
+    "gpus": [
+      2,
+      3
+    ],
+    "forbidden": [
+      0,
+      1
+    ]
+  },
+  "required_before_start": [
+    "requery_and_allocate_protected_identity",
+    "legal_v00_constant20k_recipe_and_checkpoint_steps_gate",
+    "capability_scoped_real_acceptance_reuse_without_copying_v01_preflight",
+    "v00_plan_and_research_scheme_binding",
+    "preview_and_disk_gpu_checks"
+  ],
+  "candidate_request": {
+    "device": "a100",
+    "benchmark": "b1k2026",
+    "version": "V_0_0",
+    "run_id": "b1k2026__v0__v00__train003",
+    "initiator": "agent",
+    "notes": "V0.0 / 原通用N1.7：严格匹配V0.1抓袋20k，仅去除几何残差",
+    "engineering_only": false,
+    "preflight_only": false,
+    "formal_training_number": 3,
+    "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+    "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+    "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+    "gpus": [
+      2,
+      3
+    ],
+    "microbatch": 8,
+    "effective_batch": 64,
+    "seed": 42,
+    "gradient_checkpointing": true,
+    "minimum_free_mib": 44000,
+    "video_backend": "torchcodec",
+    "decode_only_used_frames": true,
+    "observation_stride": 1,
+    "sampling_phase": 0,
+    "checkpoint_steps": [
+      4000,
+      6000,
+      12000,
+      20000
+    ],
+    "finetune": {
+      "tune_llm": false,
+      "tune_visual": false,
+      "tune_projector": true,
+      "tune_diffusion_model": true,
+      "state_dropout_prob": 0.2,
+      "global_batch_size": 16,
+      "gradient_accumulation_steps": 4,
+      "dataloader_num_workers": 0,
+      "learning_rate": 1e-05,
+      "weight_decay": 1e-05,
+      "warmup_ratio": 0,
+      "max_steps": 20000,
+      "save_steps": 2000,
+      "shard_size": 1024,
+      "episode_sampling_rate": 0.1,
+      "num_shards_per_epoch": 100000
+    },
+    "training": {
+      "optim": "adamw_torch_fused",
+      "lr_scheduler_type": "constant",
+      "max_grad_norm": 1,
+      "bf16": true,
+      "tf32": true,
+      "fp16": false,
+      "logging_steps": 10,
+      "save_total_limit": 0,
+      "save_only_model": false,
+      "eval_strategy": "no",
+      "use_ddp": true
+    },
+    "stage_selection": {
+      "stage_ids": [
+        "task040_1967bff4ce71"
+      ],
+      "execution": "continuous",
+      "language": "task",
+      "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+    }
+  }
+}

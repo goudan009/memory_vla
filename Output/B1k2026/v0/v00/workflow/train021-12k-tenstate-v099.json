@@ -1,0 +1,370 @@
+{
+  "schema": "b1k2026-logical-stage-batch-v1",
+  "plan": "v099",
+  "logical_batch": "v00-train021-12k-tenstate-v099",
+  "checkpoint_sha256": "02dec2b7a4641406ed5ad67f7a5db42f14527ec8c339f7a3b123318b310e25b4",
+  "planned_valid": 10,
+  "submitted_valid_budget": 10,
+  "recorded_valid": 10,
+  "state": "complete",
+  "reference_logical_batches": [
+    "v01-train001-12k-tenstate-v092",
+    "v01-train001-20k-tenstate-v095"
+  ],
+  "parts": [
+    {
+      "part": 1,
+      "sources": [
+        8182,
+        8188
+      ],
+      "seeds": [
+        42,
+        43
+      ],
+      "budgets": [
+        954,
+        484
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 2,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 0,
+        "environment_gpus": [
+          0,
+          0
+        ],
+        "instances": [
+          2,
+          8
+        ],
+        "policy_host": "172.28.62.17",
+        "policy_port": 5585,
+        "policy_endpoints": [
+          {
+            "host": "172.28.62.17",
+            "port": 5585
+          },
+          {
+            "host": "172.28.62.17",
+            "port": 5585
+          }
+        ],
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train021 12k抓袋十态严格配对第1批，待人工视频核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/step012000/checkpoint",
+        "checkpoint_sha256": "02dec2b7a4641406ed5ad67f7a5db42f14527ec8c339f7a3b123318b310e25b4",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "state": "complete",
+      "job_id": "e5310f5ae0d7",
+      "pid": 1166499,
+      "output": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval001"
+    },
+    {
+      "part": 2,
+      "sources": [
+        8181,
+        8186
+      ],
+      "seeds": [
+        42,
+        43
+      ],
+      "budgets": [
+        686,
+        970
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 1,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 1,
+        "environment_gpus": [
+          1,
+          1
+        ],
+        "instances": [
+          1,
+          6
+        ],
+        "policy_host": "172.28.62.17",
+        "policy_port": 5585,
+        "policy_endpoints": [
+          {
+            "host": "172.28.62.17",
+            "port": 5585
+          },
+          {
+            "host": "172.28.62.17",
+            "port": 5585
+          }
+        ],
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train021 12k抓袋十态严格配对第2批，待人工视频核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/step012000/checkpoint",
+        "checkpoint_sha256": "02dec2b7a4641406ed5ad67f7a5db42f14527ec8c339f7a3b123318b310e25b4",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "state": "complete",
+      "job_id": "0e58931c9f62",
+      "pid": 1166630,
+      "output": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval002"
+    },
+    {
+      "part": 3,
+      "sources": [
+        8190,
+        8187
+      ],
+      "seeds": [
+        42,
+        43
+      ],
+      "budgets": [
+        750,
+        842
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 10,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 0,
+        "environment_gpus": [
+          0,
+          0
+        ],
+        "instances": [
+          10,
+          7
+        ],
+        "policy_host": "172.28.62.17",
+        "policy_port": 5585,
+        "policy_endpoints": [
+          {
+            "host": "172.28.62.17",
+            "port": 5585
+          },
+          {
+            "host": "172.28.62.17",
+            "port": 5585
+          }
+        ],
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train021 12k抓袋十态严格配对第3批，待人工视频核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/step012000/checkpoint",
+        "checkpoint_sha256": "02dec2b7a4641406ed5ad67f7a5db42f14527ec8c339f7a3b123318b310e25b4",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "state": "complete",
+      "job_id": "a9399de20689",
+      "pid": 1176835,
+      "output": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval003"
+    },
+    {
+      "part": 4,
+      "sources": [
+        8191,
+        8192
+      ],
+      "seeds": [
+        42,
+        43
+      ],
+      "budgets": [
+        858,
+        616
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 11,
+        "instances": [
+          11,
+          12
+        ],
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 1,
+        "environment_gpus": [
+          1,
+          1
+        ],
+        "policy_host": "172.28.62.17",
+        "policy_port": 5585,
+        "policy_endpoints": [
+          {
+            "host": "172.28.62.17",
+            "port": 5585
+          },
+          {
+            "host": "172.28.62.17",
+            "port": 5585
+          }
+        ],
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train021 12k抓袋十态严格配对第4批，待人工视频核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/step012000/checkpoint",
+        "checkpoint_sha256": "02dec2b7a4641406ed5ad67f7a5db42f14527ec8c339f7a3b123318b310e25b4",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "state": "complete",
+      "job_id": "f20545c6ae9b",
+      "pid": 1177003,
+      "output": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval004"
+    },
+    {
+      "part": 5,
+      "sources": [
+        8183
+      ],
+      "seeds": [
+        42
+      ],
+      "budgets": [
+        602
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 3,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 0,
+        "policy_host": "172.28.62.17",
+        "policy_port": 5585,
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train021 12k抓袋十态严格配对第5批，待人工视频核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/step012000/checkpoint",
+        "checkpoint_sha256": "02dec2b7a4641406ed5ad67f7a5db42f14527ec8c339f7a3b123318b310e25b4",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "state": "complete",
+      "job_id": "c57928a401d2",
+      "pid": 1187160,
+      "output": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval005"
+    },
+    {
+      "part": 6,
+      "sources": [
+        8185
+      ],
+      "seeds": [
+        42
+      ],
+      "budgets": [
+        1102
+      ],
+      "request": {
+        "benchmark": "b1k2026",
+        "version": "V_0_0",
+        "protocol": "b1k2026_websocket",
+        "task": "make_microwave_popcorn",
+        "instance": 5,
+        "seed": 42,
+        "rollouts": 1,
+        "gpu_index": 1,
+        "policy_host": "172.28.62.17",
+        "policy_port": 5585,
+        "use_existing_policy": true,
+        "record_video": true,
+        "notes": "V0.0 Train021 12k抓袋十态严格配对第6批，待人工视频核查",
+        "attempt": 1,
+        "model_role": "self_trained",
+        "language_mode": "task_description",
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train021/step012000/checkpoint",
+        "checkpoint_sha256": "02dec2b7a4641406ed5ad67f7a5db42f14527ec8c339f7a3b123318b310e25b4",
+        "engineering_only": true,
+        "stage_selection": {
+          "stage_ids": [
+            "task040_1967bff4ce71"
+          ],
+          "execution": "independent",
+          "language": "task",
+          "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+        }
+      },
+      "state": "complete",
+      "job_id": "b08db58f5e2a",
+      "pid": 1187247,
+      "output": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval006"
+    }
+  ]
+}

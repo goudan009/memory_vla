@@ -1,0 +1,142 @@
+{
+  "schema": "b1k2026-stage-execution-receipt-v1",
+  "plan": "v084",
+  "observed_at": "2026-12-04T16:48:00+08:00/2026-12-04T16:55:03+08:00",
+  "run_id": "b1k2026__v0__v00__train008",
+  "checkpoint_id": "b1k2026__v0__v00__train008__step020000",
+  "training": {
+    "state": "paused",
+    "step": 20000,
+    "worker_pid": 2070782,
+    "worker_proc_absent": true,
+    "stop_after_step": 20000,
+    "original_budget": 24000,
+    "lr_used": 0.00001,
+    "effective_batch": 64,
+    "gpu": 3,
+    "gpu_used_mib": 36,
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/step020000/checkpoint",
+    "checkpoint_sha256": "606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e",
+    "full_training_state": true,
+    "model_shards_present": 3,
+    "model_shard_hashes_recomputed_this_receipt": false,
+    "training_state_sha256_recomputed_and_matched": [
+      "optimizer.pt",
+      "scheduler.pt",
+      "rng_state.pth",
+      "trainer_state.json",
+      "dataset_state.json"
+    ],
+    "cursor": {
+      "epoch": 0,
+      "shard": 1267,
+      "offset": 626,
+      "samples": 1280000
+    },
+    "normal_save_and_exit_log": true
+  },
+  "evaluation": {
+    "state": "not_submitted_blocked_shared_source_sync",
+    "job_ids": [],
+    "new_inference_pid": null,
+    "completed_rollouts": 0,
+    "eta": null,
+    "logical_batch": "train008-20k-tenstate-v084",
+    "baseline": "train008-12k-tenstate-v075.json",
+    "roster": "train008-24k-tenstate-prereg-v075.json#roster",
+    "target_override": 20000,
+    "sources": [
+      8182,
+      8188,
+      8181,
+      8186,
+      8183,
+      8190,
+      8187,
+      8185,
+      8191,
+      8192
+    ],
+    "seeds": [
+      42,
+      43,
+      42,
+      43,
+      42,
+      42,
+      43,
+      42,
+      42,
+      43
+    ],
+    "budgets": [
+      954,
+      484,
+      686,
+      970,
+      602,
+      750,
+      842,
+      1102,
+      858,
+      616
+    ],
+    "unique_states": 10,
+    "baseline_seed_state_bundle_match_all": true,
+    "budgets_verified_against_original_job_stage_plan": true,
+    "source8187_budget_evidence": "train008/step012000/eval/task040/eval006/job.json:stage_plan.units[source_episode_id=8187].budgets.skill_3=842",
+    "control_mode": "temporal_ensemble",
+    "rtc": false,
+    "language": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag.",
+    "language_verified_same_in_all_baseline_jobs": true
+  },
+  "safe_entry": {
+    "preserved_service": {
+      "port": 5583,
+      "pid": 206403,
+      "start_ticks": 1462894770,
+      "gpu": 2,
+      "state": "ready",
+      "checkpoint_step": 12000,
+      "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+      "gpu_used_mib": 6777
+    },
+    "active_eval_consumers": [],
+    "pipeline_consumers_including_historical": [],
+    "established_tcp_connections": [],
+    "auto008_dependencies": [],
+    "sync_enabled": false,
+    "local_digest_before_this_plan": "bc94222a68d7904fc675ca4397f46ec47ff4c69a164842cf579f2f5b113d0ad5",
+    "live_digest": "20d57ceb17f0c4a26e16098dae7e3a88fda04748a22a5506be331b57de9a9d6a",
+    "live": "/nvme3/projects/memory_vla/deployments/b1k2026_live",
+    "standard_isolation_supported": false,
+    "evidence": [
+      "benchmarks/b1k2026/inference/remote_workbench.py:64 _call SOURCE=self.training.live",
+      "benchmarks/b1k2026/inference/remote_workbench.py:125 digest gate",
+      "benchmarks/b1k2026/inference/workbench.py:87 allowed fields exclude deployment target",
+      "workbench/jobs/training.py:179 sync only accepts enabled/once/if_changed",
+      "benchmarks/b1k2026/training/remote_workbench.py:31 fixed live target; training snapshots not inference entry"
+    ],
+    "no_start_or_sync_or_stop_post_this_task": true
+  },
+  "minimal_reversible_switch_pending_user_confirmation": [
+    "重新读取5583身份及launch/pipeline消费者；保存其12k checkpoint、argv、配置及现有live manifest身份；此步本轮已只读留证",
+    "经正式/api/inference/stop按pid/start_ticks/port/checkpoint关闭5583，等待标准状态确认；不直接kill",
+    "通过既有/api/training/sync一次同步并检查远端digest；该步骤写共享live，必须用户确认，不声称已有一键旧源码回滚",
+    "按同原语言/TE/RTC正式preview/start：优先GPU2独立5584加载20k；如仍需12k5583，可用原权重/配置经正式入口重建5583（新PID，不保证源码字节等同旧进程）",
+    "20k健康及身份确认后按两卡各双环境、逐源原seed/预算分批preview/start，统一逻辑汇总；运行前重新核实真实资源"
+  ],
+  "geometry": {
+    "state": "blocked_no_matching_registered_transfer",
+    "registered_recipe_count": 9,
+    "local_original_train008_processor_present": false,
+    "other_train001_processor_not_accepted_as_substitute": true,
+    "missing": [
+      "originalTrain008 job/data_manifest and 12k processor/statistics on4090 OR approved capture/isolatedacceptance transfer toA100",
+      "historical encoded training K evidence"
+    ],
+    "executed_inputs": false,
+    "new_transfers": false
+  },
+  "git": "read-only .git; not committed"
+}

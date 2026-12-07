@@ -54,7 +54,9 @@ def test_video_identity_remains_available_for_episodes_older_than_recent_table(t
     bundle = viewer.load_runs(tmp_path)[0]
     assert len(bundle["_episodes"]) == 25  # Every episode remains selectable.
     assert bundle["_episodes"][0]["episode_index"] == 1
-    assert bundle["_video_episodes"][logical] == records[0]
+    video_episode = bundle["_video_episodes"][logical]
+    assert video_episode is bundle["_episodes"][0]
+    assert all(video_episode[key] == value for key, value in records[0].items())
     assert bundle["_videos"] == [logical]
 
 

@@ -280,6 +280,44 @@ class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(frame["options"]["permissionMode"], "acceptEdits")
         self.assertEqual(frame["options"]["model"], "test-model")
 
+    async def test_create_and_resume_use_real_options_without_escalation(self) -> None:
+        # Exercise the real options reader, rather than the fake's override.
+        # Permission settings in the model config must not become chat options.
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "model.toml"
+            config.write_text(
+                'model = "test-model"\n'
+                'model_reasoning_effort = "high"\n'
+                'sandbox_mode = "danger-full-access"\n'
+                'approval_policy = "never"\n'
+                '[sandbox_workspace_write]\n'
+                'network_access = true\n',
+                encoding="utf-8",
+            )
+            client = FakeCloudCLIClient()
+            client.codex_config = config
+            client._chat_options = CloudCLIClient._chat_options.__get__(client)
+
+            created = await client.create_agent("Mocked create; do not execute")
+            resumed = await client.send_message(
+                created["session_id"], "Mocked continuation; do not execute"
+            )
+
+        self.assertTrue(created["submitted"])
+        self.assertTrue(resumed["submitted"])
+        self.assertEqual(len(client.submitted_frames), 2)
+        for frame, session_id in client.submitted_frames:
+            self.assertEqual(session_id, created["session_id"])
+            self.assertEqual(frame["type"], "chat.send")
+            self.assertEqual(
+                frame["options"],
+                {
+                    "model": "test-model",
+                    "effort": "high",
+                    "permissionMode": "acceptEdits",
+                },
+            )
+
 
 class RequestLedgerTests(unittest.TestCase):
     def test_duplicate_and_conflicting_request_ids(self) -> None:

@@ -1,0 +1,55 @@
+{
+  "timestamp": "2026-12-05T16:35:20.551725+08:00",
+  "observations": [
+    {
+      "output": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001/env01",
+      "trace": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001/env01/progress/env01-ep8182-f1712-f2189-r001-a01.jsonl",
+      "model_actions": 84,
+      "executed_control_steps": 83,
+      "backend_errors": [],
+      "first_request_seconds": 0.365532,
+      "action_dim": 23,
+      "all_actions_finite": true,
+      "last_event": "model_action",
+      "measured_execution_steps_per_second": 2.0319669082070844
+    },
+    {
+      "output": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001/env02",
+      "trace": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001/env02/progress/env02-ep8188-f891-f1133-r001-a01.jsonl",
+      "model_actions": 96,
+      "executed_control_steps": 96,
+      "backend_errors": [],
+      "first_request_seconds": 0.933931,
+      "action_dim": 23,
+      "all_actions_finite": true,
+      "last_event": "step",
+      "measured_execution_steps_per_second": 2.1111536946287637
+    },
+    {
+      "output": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002/env01",
+      "trace": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002/env01/progress/env01-ep8181-f1506-f1849-r001-a01.jsonl",
+      "model_actions": 85,
+      "executed_control_steps": 85,
+      "backend_errors": [],
+      "first_request_seconds": 0.241111,
+      "action_dim": 23,
+      "all_actions_finite": true,
+      "last_event": "step",
+      "measured_execution_steps_per_second": 2.032390645126888
+    },
+    {
+      "output": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002/env02",
+      "trace": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002/env02/progress/env02-ep8186-f1608-f2093-r001-a01.jsonl",
+      "model_actions": 91,
+      "executed_control_steps": 91,
+      "backend_errors": [],
+      "first_request_seconds": 0.194693,
+      "action_dim": 23,
+      "all_actions_finite": true,
+      "last_event": "step",
+      "measured_execution_steps_per_second": 2.0886484048259213
+    }
+  ],
+  "wire_evidence": "successful actual geometry-enabled policy call enforces raw[B,1,61], three actual RGB views, exact geometry mask, finite[1,23] TE output; no synthetic request",
+  "terminal_valid_count": null
+}

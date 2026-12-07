@@ -1,0 +1,83 @@
+{
+  "plan": "v095",
+  "status": "complete",
+  "valid": 10,
+  "success": 0,
+  "failed": 10,
+  "invalid": 0,
+  "distinct_physical_sources": 10,
+  "summary": "workflow/train001-20k-summary-v095.json",
+  "report": "workflow/paired-tenstate-v095-report.md",
+  "videos": {"count":10,"range_206":10,"full_decode_exit_zero":10,"human_review":"pending"},
+  "frontend_actual_api": {"groups":1,"episodes":10,"videos":10,"status":"complete","browser":false},
+  "cleanup": {"stop_http":202,"pid_exists":false,"port_connect_ex":111,"a100_gpu2_used_mib":32,"a100_gpu2_free_mib":81120,"active_eval":0,"local_gpu_used_mib":[598,42],"initial_stop":"HTTP timeout; reconciled ready/PID unchanged then full-identity protected stop accepted"},
+  "logical_batch": "v01-train001-20k-tenstate-v095",
+  "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+  "inference": {
+    "device": "a100",
+    "gpu": 2,
+    "port": 5585,
+    "pid": 2003975,
+    "state": "stopped_verified",
+    "snapshot": "e451f82652224d2035ba054e224bbf14b9c2f72294696a63037d2de2f8befa72",
+    "geometry_source_hash_matches_training": 7,
+    "saved_adapter_tensors": 96,
+    "output_weight_shape": [
+      1,
+      128
+    ],
+    "output_weight_nonzero_bytes": 509,
+    "manifest_sha256": "d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e",
+    "overlay_sha256": "df4dad607f924e695f1f3a35a8ebe63f27a3ed3727e54d9328c675155089a84d"
+  },
+  "jobs": [
+    {
+      "id": "2cdc6059abce",
+      "pid": 952409,
+      "worker_pids": [
+        952411,
+        952412
+      ],
+      "gpu": 0,
+      "sources": [
+        8182,
+        8188
+      ]
+    },
+    {
+      "id": "91a083f57a2f",
+      "pid": 952559,
+      "worker_pids": [
+        952560,
+        952561
+      ],
+      "gpu": 1,
+      "sources": [
+        8181,
+        8186
+      ]
+    }
+  ],
+  "first_requests": {
+    "seconds": [
+      0.135,
+      0.8731,
+      0.4543,
+      0.1241
+    ],
+    "action_dim": 23,
+    "all_finite": true,
+    "backend_errors": 0
+  },
+  "disk": {
+    "local_eval_free_bytes": 1639294599168,
+    "historical_12k_eval_bytes": 50371678
+  },
+  "pending_sources": [],
+  "all_six_jobs_complete": ["2cdc6059abce","91a083f57a2f","3084639af005","1552251ecb20","5e5c0689764d","0013e37dc3b9"],
+  "gpu_devices_warning": "Current sandbox lost /dev/nvidia visibility; host 8765 query stays healthy with real GPU load; not a host failure",
+  "baseline": {"submitted_by_this_agent":false,"initial_state":"blocked/not submitted","observed_at_completion":{"run":"b1k2026__v0__v00__train021","state":"running","step":47,"max_steps":20000,"rank_pids":[2110054,2110055],"gpus":[0,1]},"note":"Concurrent client submission; no operation/duplicate by this Agent; recipe/authority not audited"},
+  "new_agents": 0,
+  "network_changed": false,
+  "git": "read-only, not committed"
+}

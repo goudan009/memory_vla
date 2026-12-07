@@ -1,0 +1,90 @@
+{
+  "audit": "v091",
+  "definition": "3D ray angle between opposite edges through each real 32x32 merged-token centre; 64 cells/view; not solid angle",
+  "rows": [
+    {
+      "mode": "training",
+      "camera": "head",
+      "horizontal_deg": {
+        "min": 7.511527996299497,
+        "max": 15.589407401376398,
+        "mean": 10.923479711229023
+      },
+      "vertical_deg": {
+        "min": 7.614585798742438,
+        "max": 15.541272296135503,
+        "mean": 10.924794840768728
+      }
+    },
+    {
+      "mode": "training",
+      "camera": "left_wrist",
+      "horizontal_deg": {
+        "min": 6.09929445817941,
+        "max": 8.335802441971913,
+        "mean": 7.278026050465273
+      },
+      "vertical_deg": {
+        "min": 6.135407822944823,
+        "max": 8.328420444109145,
+        "mean": 7.27867473823782
+      }
+    },
+    {
+      "mode": "training",
+      "camera": "right_wrist",
+      "horizontal_deg": {
+        "min": 6.09929445817941,
+        "max": 8.335802441971913,
+        "mean": 7.278026050465273
+      },
+      "vertical_deg": {
+        "min": 6.135407822944823,
+        "max": 8.328420444109145,
+        "mean": 7.27867473823782
+      }
+    },
+    {
+      "mode": "inference",
+      "camera": "head",
+      "horizontal_deg": {
+        "min": 6.150858509406195,
+        "max": 8.323518676947913,
+        "mean": 7.279273443327278
+      },
+      "vertical_deg": {
+        "min": 6.150858509406195,
+        "max": 8.323518676947913,
+        "mean": 7.279273443327278
+      }
+    },
+    {
+      "mode": "inference",
+      "camera": "left_wrist",
+      "horizontal_deg": {
+        "min": 6.150858509406195,
+        "max": 8.323518676947913,
+        "mean": 7.279273443327278
+      },
+      "vertical_deg": {
+        "min": 6.150858509406195,
+        "max": 8.323518676947913,
+        "mean": 7.279273443327278
+      }
+    },
+    {
+      "mode": "inference",
+      "camera": "right_wrist",
+      "horizontal_deg": {
+        "min": 6.150858509406195,
+        "max": 8.323518676947913,
+        "mean": 7.279273443327278
+      },
+      "vertical_deg": {
+        "min": 6.150858509406195,
+        "max": 8.323518676947913,
+        "mean": 7.279273443327278
+      }
+    }
+  ]
+}

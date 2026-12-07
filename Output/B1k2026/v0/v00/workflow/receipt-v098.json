@@ -1,0 +1,36 @@
+{
+  "plan": "v098",
+  "status": "complete",
+  "run_id": "b1k2026__v0__v00__train021",
+  "batches": [
+    {
+      "logical_batch": "v00-train021-4k-tenstate-v098",
+      "step": 4000,
+      "checkpoint_sha256": "9b348789f990a51637ac9cdf8e982c7352ac2953290b7e5e8a8aad9c10fba996",
+      "job_ids": ["8d0658d9f084", "ac5d67d94cf6", "a3dd4b29c602", "c6e56825cd9b", "8a005491bf76", "04e20fa24b72"],
+      "valid": 10, "success": 0, "failed": 10, "invalid": 0,
+      "inference": {"gpu": 2, "port": 5585, "pid": 2359513, "start_ticks": 1484480184, "first_request_seconds": [0.8532, 0.1788, 0.2345, 0.4520], "stop_http": 202, "pid_absent": true, "port_connect_ex": 111, "gpu_used_mib_after": 32},
+      "results": "train021-4k-summary-v098.json"
+    },
+    {
+      "logical_batch": "v00-train021-6k-tenstate-v098",
+      "step": 6000,
+      "checkpoint_sha256": "458e933854199d9335542362103bbeeddc5784fb4ab6e47b9bdbddcb8b165454",
+      "job_ids": ["0c9dfc38c288", "5efb9088ddcf", "f0eb1c3ae46f", "f7dba694c555", "141ed0b14dee", "e4bf43139c2b"],
+      "valid": 10, "success": 0, "failed": 10, "invalid": 0,
+      "inference": {"gpu": 2, "port": 5585, "pid": 2454060, "start_ticks": 1484808244, "first_request_seconds": [0.7572, 0.1674, 0.3191, 0.2243], "stop_http": 202, "pid_absent": true, "port_connect_ex": 111, "gpu_used_mib_after": 32},
+      "results": "train021-6k-summary-v098.json"
+    }
+  ],
+  "identity": {"version": "V_0_0", "geometry_tensor_keys": 0, "geometry_runtime": false, "paired_units_seed_state_budget_language_source": "verified against V0.1 6k v097", "TE": true, "RTC": false, "online_FOV": "official unchanged"},
+  "videos": {"count": 20, "http_range_status": 206, "range_bytes": 1024, "full_decode_exit": 0, "human_review": "pending", "browser_acceptance": false},
+  "frontend_actual_API": {"separate_logical_groups": 2, "episodes_each": 10, "videos_each": 10, "status": "complete"},
+  "training_final_readonly": {"checked_at": "2026-12-06T06:59:52+08:00", "step": 8974, "target": 20000, "state": "running", "worker_alive": true, "pid": 2110054, "gpus": [0, 1], "modified": false},
+  "comparison": "V0.0 6k and V0.1 6k both 0/10; 4k,12k,20k differ in step. No behavioral or causal conclusion before human video review.",
+  "report": "paired-tenstate-v098-report.md",
+  "git": "read-only; not committed",
+  "new_agents": 0,
+  "new_training": 0,
+  "code_changes": false,
+  "weights_copied_or_deleted": false
+}

@@ -1,0 +1,16 @@
+{
+  "version":"v114",
+  "category":"engineering",
+  "theme":"工作台回合诊断展示与认证历史帧发布",
+  "scheme":"移植指定云端增量；CPU与真实数组验收后按单态至十态发布并验证真实Firefox",
+  "authorization":"只同步测试部署；不开发正式功能，不Git写，不新建Agent，不GPU/模型/评估/训练，不改变V113采集接线或冻结源码",
+  "nodes":[
+    {"id":"sync","after":[],"parallel":[],"acceptance":"备份并核对本地扩展，只移植指定commit的诊断CSS/HTML/JS及Python增量"},
+    {"id":"cpu","after":["sync"],"parallel":[],"acceptance":"新旧诊断/V113/视频/结果/标注CPU回归和JS语法；失败留证交云端"},
+    {"id":"one","after":["cpu"],"parallel":[],"acceptance":"重核V112认证tick0全身份和SHA，真实camera/node映射，云端helper单态兼容验收，旧图保留"},
+    {"id":"ten","after":["one"],"parallel":[],"acceptance":"单态验收通过后发布其余九态，逐文件SHA及原31PNG保留"},
+    {"id":"deploy","after":["ten"],"parallel":[],"acceptance":"确认无活动依赖，保留暂停记录，正常重载仅8765，失败回退"},
+    {"id":"browser","after":["deploy"],"parallel":[],"acceptance":"真实Firefox1440/1920三页签/图像解码/逻辑组/跨benchmark/视频206/备注标注/无溢出和请求隔离"},
+    {"id":"receipt","after":["browser"],"parallel":[],"acceptance":"实际回合链接/数量/截图/通过与缺口/最小diff和资源保护；阻塞时只交证据不本地改设计"}
+  ]
+}

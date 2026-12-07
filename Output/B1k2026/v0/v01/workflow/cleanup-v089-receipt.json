@@ -1,0 +1,53 @@
+{
+  "state": "deleted",
+  "run": "b1k2026__v0__v01__train001__preflight001",
+  "engineering_only": true,
+  "targets": [
+    "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/preflight001"
+  ],
+  "expected_output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/preflight001",
+  "expected_cleanup_digest": "05b1da214d2db67f3a0e6b6b641d4d435b4679facb180499cc7287d48dc868b6",
+  "recoverable": false,
+  "formal_training": false,
+  "benchmark": "b1k2026",
+  "reset_scope": null,
+  "formal_training_count": 0,
+  "moves": [
+    {
+      "original": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/preflight001",
+      "permanent": true
+    }
+  ],
+  "evidence_archive": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/3964519a0e685fc77f2fd2fd978253644a37d9f606ec7f915de5ec1947b937a2/outputs/b1k2026_test_archive/b1k2026__v0__v01__train001__preflight001-05b1da214d2d/b1k2026__v0__v01__train001__preflight001-evidence.zip",
+  "legacy_identity": {
+    "run_id": "b1k2026__v0__v01__train001__preflight001",
+    "test_id": null,
+    "experiment_id": null,
+    "version": "V_0_1"
+  },
+  "identity_status": null,
+  "acceptance": {
+    "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/preflight_evidence/b1k2026__v0__v01__train001__preflight001.json",
+    "sha256": "4d975ef29344cb64e6280e36373a13c9c1c5c298d0d057ac4ba6b9d2c68d644a"
+  },
+  "recorded_at": "2026-12-05T09:15:27.085990",
+  "files_sha256": {
+    "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/preflight001": {
+      "checkpoint_index.json": "bb3cc00710f9fa29bf256a9917262c63873ae33033439c3d0ab966e3bf1b1401",
+      "worker.json": "74c52c46e37c151e48e85c8de4711ec516aa0d29a8024a34e19d91ff1f8f8007",
+      "resume_events.jsonl": "2a30715c0941003cadbaa16ecc15bc90878e68aa5a3ec8194ca5fde3717467ae",
+      "metrics.jsonl": "66f3c6f06f00433937c82935134176710d0c8cc4f2f8836be576c7062459d868",
+      "run.json": "4ea8ecf66b5ca47c33550b39604dfb13d7eaf9c3ad0da01c48da49556ebce762",
+      "loss_windows_1000.json": "2f4118e0685f67e37f51c033cc28769a9b17657b6b0d1d05a7eeca0f7d00c58a",
+      "job.json": "b06f10a3aea50ead24bdfe55194fa2da87c633cbd213c5637cd7280c00f41c4d",
+      "trainable_parameters.json": "2256f2a47f715c0d336b979dcc0f5c72f3703cd7f92f714912a5fc65cab3996a",
+      "resume_attempts.jsonl": "ae9d0746e5651862e399d603ce0b2a35662f307c24bf75927a33d3d8702df153",
+      "sampling_summary.json": "cc80f4ab651fd888ee7f5a55cea4390702dc709069abd7f6d470eadce1169ba1",
+      "training_report.md": "11959423ea23fdaa4b80ed1f5bfd8c66e56cab7cf7d104151968781a3513ef5a",
+      "data_manifest.json": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "parameter_modules.json": "af6e0331a8d256bdf68aa737df22ba63ab9420cbdba89c7adb06479d37768297",
+      "status.json": "da6454d07378b80eec2925f79fbf719e5752783830d7454d6ad29d85145d7a16",
+      "runtime_environment.json": "2a5838b83d2ec82904a022057ea6436d89e0d8fe741246b6bc3d01d946af07b2"
+    }
+  }
+}

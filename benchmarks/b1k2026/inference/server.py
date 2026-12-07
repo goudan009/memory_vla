@@ -12,13 +12,46 @@ import sys
 
 SESSION_ISOLATION = 'connection-v1'
 MAX_ENVIRONMENTS = 4
+BEHAVIOR_SEED_SCHEDULE = 'base_seed_plus_control_tick_reset_zero-v1'
 
 
-def session_server_class(upstream_server, wrapper_class):
+def validate_behavior_seed_spec(spec):
+    """Only the approved original-model behavior pair may opt in."""
+    from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
+    if (type(spec.get('behavior_seed')) is not int or spec['behavior_seed'] != 42
+            or spec.get('checkpoint_sha256') not in {v[1] for v in MODELS.values()}
+            or type(spec.get('gpu_index')) is not int or spec['gpu_index'] != 3
+            or type(spec.get('port')) is not int or spec['port'] != 5586
+            or spec.get('env', {}).get('CUDA_VISIBLE_DEVICES') != '3'
+            or spec.get('task_name') != 'make_microwave_popcorn'
+            or spec.get('method') != 'self_trained'
+            or spec.get('control_mode') != 'temporal_ensemble'
+            or spec.get('rtc') is not False
+            or spec.get('language', {}).get('mode') != 'task_description'
+            or spec.get('session_isolation') != SESSION_ISOLATION
+            or spec.get('spatial_diagnostics') or spec.get('residual_diagnostic') is not None):
+        raise ValueError('behavior seed requires the fixed original Task40 pair, GPU3/5586, seed42 TE/RTC off, without other diagnostics')
+
+
+def _behavior_metadata(behavior):
+    from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
+    if (type(behavior.get('seed')) is not int or behavior['seed'] != 42
+            or behavior.get('checkpoint_sha256') not in {v[1] for v in MODELS.values()}):
+        raise ValueError('behavior seed requires the fixed original model pair and seed42')
+    return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
+
+
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None):
+    behavior_metadata = {}
+    if behavior is not None:
+        if diagnostic or residual:
+            raise ValueError('behavior seed cannot combine other diagnostics')
+        behavior_metadata = _behavior_metadata(behavior)
     class SessionPolicyServer(upstream_server):
         def __init__(self, policy, host='0.0.0.0', port=8000, metadata=None):
             super().__init__(policy, host, port, dict(metadata or {},
-                session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS))
+                session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS,
+                **behavior_metadata))
             self._connections = 0
 
         async def _handler(self, websocket):
@@ -34,6 +67,30 @@ def session_server_class(upstream_server, wrapper_class):
                     modality_config=template.modality_config, text_prompt=template.text_prompt,
                     control_mode=template.control_mode, obs_size=template.obs_size,
                     action_horizon=template.action_horizon)
+                if diagnostic:
+                    from benchmarks.b1k2026.evaluation.spatial_runtime import install_observer
+                    install_observer(wrapper, *diagnostic)
+                if residual:
+                    from benchmarks.b1k2026.evaluation.spatial_ablation import install
+                    install(wrapper, *residual)
+                if behavior is not None:
+                    import json
+                    from pathlib import Path
+                    import uuid
+                    from benchmarks.b1k2026.inference.behavior_seed import install
+                    connection_id = 'connection-' + uuid.uuid4().hex
+                    output = Path(behavior['output'])
+                    output.mkdir(parents=True, exist_ok=True)
+                    # Each live connection owns a fresh append-only noise receipt.
+                    # No RGB, simulator state, or privileged metrics enter it.
+                    path = output / (connection_id + '.jsonl')
+                    with path.open('x', encoding='utf-8'):
+                        pass
+                    def record(row):
+                        with path.open('a', encoding='utf-8') as stream:
+                            stream.write(json.dumps(dict(row, connection_id=connection_id,
+                                behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE), allow_nan=False) + '\n')
+                    install(wrapper, behavior['checkpoint_sha256'], record, seed=behavior['seed'])
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
                 await connection._handler(websocket)
             finally:
@@ -45,9 +102,9 @@ def session_server_class(upstream_server, wrapper_class):
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior)
     try:
         yield
     finally:
@@ -58,12 +115,65 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--official-script', required=True)
     parser.add_argument('--text-prompt')
+    parser.add_argument('--kinematic-runtime')
+    parser.add_argument('--spatial-diagnostics')
+    parser.add_argument('--diagnostic-checkpoint-sha')
+    parser.add_argument('--residual-diagnostic', choices=('paired', 'lambda0', 'lambda1'))
+    parser.add_argument('--residual-diagnostic-output')
+    parser.add_argument('--behavior-seed', type=int)
+    parser.add_argument('--behavior-seed-output')
     args, upstream_args = parser.parse_known_args()
+    behavior = None
+    if args.behavior_seed is not None:
+        import os
+        from pathlib import Path
+        # V0.0 has no geometry bootstrap to add the frozen adapter tree.
+        # Resolve the behavior hook from this service's own source snapshot.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        gate = argparse.ArgumentParser(add_help=False)
+        gate.add_argument('--port', type=int)
+        gate.add_argument('--control-mode')
+        native, _ = gate.parse_known_args(upstream_args)
+        if (args.spatial_diagnostics or args.residual_diagnostic
+                or os.environ.get('CUDA_VISIBLE_DEVICES') != '3'
+                or native.port != 5586 or native.control_mode != 'temporal_ensemble'
+                or not args.text_prompt or not args.behavior_seed_output):
+            raise ValueError('behavior seed requires isolated GPU3/5586 original TE and no other diagnostics')
+        output = Path(args.behavior_seed_output)
+        if not output.is_absolute() or '..' in output.parts:
+            raise ValueError('behavior seed requires an absolute registered evidence output')
+        behavior = dict(seed=args.behavior_seed, checkpoint_sha256=args.diagnostic_checkpoint_sha,
+                        output=str(output))
+        _behavior_metadata(behavior)
+    if args.spatial_diagnostics or args.residual_diagnostic:
+        # Trained tree uses CUDA index_add reductions. Serialize their
+        # diagnostic execution deterministically, for both ordinary and
+        # hooked calls; never affect a production inference process.
+        import os
+        os.environ['CUBLAS_WORKSPACE_CONFIG'] = ':4096:8'
+        import torch
+        torch.use_deterministic_algorithms(True)
+    if args.kinematic_runtime:
+        import json
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.contracts import file_sha256
+        from benchmarks.b1k2026.training.worker import prepare_geometry_source
+        runtime = json.loads(args.kinematic_runtime)
+        root = Path(__file__).resolve().parents[3]
+        for name, sha in runtime['source_sha256'].items():
+            if file_sha256(root/name) != sha:
+                raise ValueError('trained geometry source changed: '+name)
+        if file_sha256(Path(runtime['overlay'])/'kinematic_geometry_overlay.json') != runtime['overlay_sha256']:
+            raise ValueError('trained geometry overlay changed')
+        prepare_geometry_source(runtime['upstream'], runtime['overlay'], runtime['reference'], training=False)
     from gr00t.eval import eval_b1k_wrapper
     from gr00t.policy import websocket_b1k_server
 
     sys.argv = [args.official_script, *upstream_args]
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper):
+    diagnostic = (args.spatial_diagnostics, args.diagnostic_checkpoint_sha) if args.spatial_diagnostics else None
+    residual = (args.residual_diagnostic_output, args.diagnostic_checkpoint_sha, args.residual_diagnostic) if args.residual_diagnostic else None
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:

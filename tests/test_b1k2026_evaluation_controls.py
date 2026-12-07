@@ -63,6 +63,19 @@ def test_native_rounds_recording_and_append_preserve_originals(native):
     assert (output / 'json/radio_3_0.json').read_bytes() == original
 
 
+def test_resume_initial_interruption_without_valid_episode_keeps_original_seed(native):
+    manager, request = native
+    plan = manager.prepare(request)['plan']
+    output = archive(manager, plan)
+    (output / 'json/radio_3_0.json').unlink()
+    resumed = manager.prepare(dict(benchmark='b1k2026', resume_from=str(output.relative_to(manager.root))))['plan']
+    assert resumed['recorded_episodes'] == 0
+    assert resumed['evaluator']['seed'] == request['seed']
+    assert resumed['resume_history'][-1]['seed_cursor'] == 0
+    assert resumed['rollouts'] == plan['rollouts']
+    assert resumed['output'] == str(output)
+
+
 def test_bound_stage_sidecar_is_ready_without_official_results(native):
     from benchmarks.b1k2026.evaluation.stage_artifacts import write_stage_artifact
     manager, request = native
@@ -284,6 +297,64 @@ def test_dual_append_one_then_more_keeps_both_environments(native):
     assert [e['instance'] for e in environments] == [3, 4]
     assert first['seed_cursor'] == original['seed_cursor'] + 1
     assert environments[0]['eval_spec']['seed'] == request['seed'] + first['seed_cursor']
+
+
+def test_stage_dual_uses_each_certified_source_and_keeps_provenance(native, monkeypatch):
+    from test_v12_workbench_route import _training_checkpoint
+    from benchmarks.b1k2026.stages.registry import StageRegistry
+    import benchmarks.b1k2026.evaluation.stage_bundle as bundles
+    manager, request = native
+    checkpoint = manager.root/'Output/B1k2026/v0/v00/train001/step000004/checkpoint'
+    checkpoint.mkdir(parents=True)
+    identity = _training_checkpoint(checkpoint)
+    (checkpoint.parent.parent/'job.json').write_text(json.dumps(dict(
+        run_id=identity['run_id'], data_manifest_sha256=identity['data_manifest_sha256'], request={})))
+    payload = dict(schema_version=1, task_id=40, dataset_revision='fixture',
+        annotation_revision='fixture', task_prompt=identity['task_prompts']['40'],
+        stages=[dict(stage_id=s, label=s) for s in ('grasp', 'other')],
+        episodes=[dict(source_episode_id=eid, split='validation', length=20,
+            occurrences=[dict(stage_id=s, occurrence_id=s, start=i*10, end=(i+1)*10)
+                         for i,s in enumerate(('grasp','other'))]) for eid in (8180,8186,8188)])
+    registry = StageRegistry(payload)
+    catalog = manager.root/'catalog'; catalog.mkdir()
+    (catalog/'task040.json').write_text(json.dumps(payload))
+    monkeypatch.setenv('B1K2026_STAGE_REGISTRY_ROOT', str(catalog))
+    monkeypatch.setattr(bundles, 'selected_bundle', lambda *a, **kw: {})
+    monkeypatch.setattr(manager, '_stage_gpu_preflight', lambda *a: dict(free_mb=35000))
+    request.update(task='make_microwave_popcorn', model_role='self_trained', engineering_only=True,
+        checkpoint=str(checkpoint), checkpoint_sha256=identity['checkpoint_sha256'],
+        instance=0, rollouts=1, gpu_index=1, policy_port=8040)
+    spec = manager._v12_prepare(request, policy_only=True)
+    service = dict(spec, pid=0, start_ticks='fixture', state='ready', serve_spec=spec)
+    manager.policy_resolver = lambda *a: service
+    request.update(use_existing_policy=True,
+        policy_endpoints=[dict(host='127.0.0.1', port=8040)]*2,
+        instances=[0,2], environment_gpus=[1,1],
+        stage_selection=dict(stage_ids=['grasp'], execution='independent', language='task',
+                             registry_sha256=registry.sha256))
+    seen = []
+    def certified(project, registry, selection, eid, **kw):
+        seen.append(eid)
+        if eid == 8186:
+            raise ValueError('source has no physical certificate')
+        return dict(protocol='diagnostic-stage-v1', scene_protocol='native-scene',
+            source_episode_id=eid, bundle_sha256=str(eid), bundle_job='cert-'+str(eid),
+            units=[dict(unit_id=kw['environment_id'], source_episode_id=eid,
+                        state_ref='state-'+str(eid), video_ref='videos/rollout.mp4')])
+    monkeypatch.setattr(bundles, 'diagnostic_plan', certified)
+    plan = manager.prepare(request)['plan']
+    assert seen == [8180,8188]
+    assert [p['eval_spec']['stage_plan']['source_episode_id']
+            for p in plan['parallel_environments']] == [8180,8188]
+    assert [p['eval_spec']['evaluation_data']['source_episode_id']
+            for p in plan['parallel_environments']] == [8180,8188]
+    assert plan['stage_plan']['source_episode_id'] is None
+    assert plan['stage_plan']['source_episode_ids'] == [8180,8188]
+    assert plan['evaluation_data']['source_episode_ids'] == [8180,8188]
+    assert [u['source_episode_id'] for u in plan['stage_plan']['units']] == [8180,8188]
+    request['instances'] = [0,1]
+    with pytest.raises(ValueError, match='no physical certificate'):
+        manager.prepare(request)
 
 
 @pytest.mark.parametrize('state,code', [('complete', 0), ('paused', 130), ('failed', 1)])

@@ -1,0 +1,16 @@
+{
+  "plan_id": "b12f4dfc81796727de622570",
+  "request_id": "train009-reviewed-recovery-20261203-v066",
+  "reason": "用户已明确审核：首次初始化失败发生在首步前，原20k低LR correction001已修复并持续正常运行；恢复同一25k依赖，增加30k，40k等待25/30k结果人工决策，不变更训练、不重复评估。",
+  "retry_steps": [25000],
+  "add_steps": [30000, 40000],
+  "hold_steps": [40000],
+  "allocation": {"inference_gpus": [2, 3], "require_dual_environment": true},
+  "training_identity": {
+    "parent_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+    "parent_checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+    "parent_step": 20000,
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "recipe_sha256": "b1c42fe230058557f363676469655f2ec69a02fc6db636adb7f6eefdac170110"
+  }
+}

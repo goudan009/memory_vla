@@ -1,0 +1,903 @@
+[
+  {
+    "job": "0f40e7c54a44",
+    "selection": {
+      "group": {
+        "id": "v00-train021-20k-tenstate-v100",
+        "job_ids": [
+          "c6ca0e819d1c",
+          "84e506b285ef",
+          "49eb38a3dafb",
+          "0c72f5b1d3a9",
+          "960ac0f3bf30",
+          "0f40e7c54a44"
+        ]
+      },
+      "folder": "b1k2026/batch:v00-train021-20k-tenstate-v100",
+      "target": {
+        "run": "b1k2026/0f40e7c54a44",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "episode": {
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "source_episode_id": 8185,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 1102,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 1102,
+        "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+        "sequence_success": false,
+        "seed": 42,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 570.6833130119776,
+        "video_ref": "videos/ep8185-f1622-f2173-r001-a01.mp4",
+        "episode_index": 10,
+        "sim_steps": 1102,
+        "termination_reason": "stage_timeout",
+        "success": false,
+        "termination_label": "阶段超时",
+        "video_file": "0f40e7c54a44/videos/ep8185-f1622-f2173-r001-a01.mp4",
+        "_annotation_key": "0f40e7c54a44:ep8185-f1622-f2173-r001-a01",
+        "notes": "",
+        "human_reviewed": false,
+        "human_review_needs_update": false,
+        "_origin_run": "b1k2026/0f40e7c54a44",
+        "_origin_index": 1,
+        "_origin_annotation_key": "ep8185-f1622-f2173-r001-a01",
+        "_diagnostic_run": "b1k2026/0f40e7c54a44",
+        "_diagnostic_episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      }
+    },
+    "browser": {
+      "text": "控制步数1102最大抬升（cm）0.00夹爪参考距离（cm）未采集是否建立抓持否抓持时间（s）未采集物理接触率（%）未采集物体抬升高度（cm）0.0-0.0-0.001102 步本回合未发布视觉或残差关键帧未采集不代表数值为零；诊断指标不替代正式成功判据。",
+      "svg": true,
+      "requests": [
+        {
+          "url": "http://127.0.0.1:8765/api/episode-diagnostics?run=b1k2026%2F0f40e7c54a44&episode_key=native%3Aep8185-f1622-f2173-r001-a01",
+          "status": 200
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain021%2Fstep020000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8185-f1622-f2173-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null
+      }
+    },
+    "media": {
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain021%2Fstep020000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8185-f1622-f2173-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "error": null,
+      "http": 206,
+      "content_range": "bytes 0-1023/2359483"
+    },
+    "identity": {
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "seed": 42,
+      "attempt": 1,
+      "checkpoint_sha256": "467be1717142b4b468fe85065c1146022a6c839565f74e5f222e34deeb93c6a2",
+      "attempt_index": 1,
+      "source_episode_id": 8185,
+      "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+      "trace_sha256": "ad6417dcbf0ed5a553571bef4156c1660ed89735c085459bd533ad677bff02d3"
+    },
+    "summary": {
+      "control_steps": 1102,
+      "control_hz": null,
+      "physical_joint_count": 28,
+      "joint_velocity_rms_per_channel": [
+        0.03953548892784474,
+        0.034005585213508965,
+        0.0014454362446794055,
+        0.0071404374781333,
+        0.004899185514911292,
+        0.010598302325646217,
+        0.00988630944001528,
+        0.01120722437328341,
+        0.013813190646053663,
+        0.0043836437704610435,
+        0.06111946964988173,
+        0.19612040632465594,
+        0.018178008704081323,
+        0.019245190293854204,
+        0.09925305899891339,
+        0.032225484410082286,
+        0.07654320813686588,
+        0.1782052150994882,
+        0.11333900392487455,
+        0.048910113165249874,
+        0.17860849234253806,
+        0.04552612288563119,
+        0.05682024017369519,
+        0.02876153322657431,
+        0.007894533032460745,
+        0.007055743756655913,
+        0.001188514495971401,
+        0.001189766915859663
+      ],
+      "joint_acceleration_rms_per_channel": null,
+      "joint_jerk_rms_per_channel": null,
+      "physical_action_groups": {
+        "base": {
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "action_rms_per_channel": [
+            0.06917791836650097,
+            0.0061963738645569475,
+            0.010138380348899913
+          ],
+          "action_difference_rms_per_channel": [
+            0.013612423243909618,
+            0.005492783817170023,
+            0.007139943060596374
+          ]
+        },
+        "torso": {
+          "indices": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "action_rms_per_channel": [
+            1.0879308625101431,
+            1.5989933370957445,
+            0.3668080860871041,
+            0.0019187233201643256
+          ],
+          "action_difference_rms_per_channel": [
+            0.00069841629554372,
+            0.0010106594288258521,
+            0.00035314872830377033,
+            4.544694964257745e-05
+          ]
+        },
+        "left_arm": {
+          "indices": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "action_rms_per_channel": [
+            0.5449925556489665,
+            0.15930496928760576,
+            0.5351147200455817,
+            0.36793684686097367,
+            1.0618771631910324,
+            0.24512321858253283,
+            1.3822758817727712
+          ],
+          "action_difference_rms_per_channel": [
+            0.008617473570765801,
+            0.0027206393750555365,
+            0.0050707318829319396,
+            0.01973288089042551,
+            0.008262540713744578,
+            0.008753218016436014,
+            0.011043613287260374
+          ]
+        },
+        "left_gripper": {
+          "indices": [
+            14
+          ],
+          "action_rms_per_channel": [
+            1.0
+          ],
+          "action_difference_rms_per_channel": [
+            0.0
+          ]
+        },
+        "right_arm": {
+          "indices": [
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "action_rms_per_channel": [
+            1.770802617984701,
+            1.0053046830419703,
+            1.8068337852782017,
+            2.0448479100166486,
+            0.5920254004695112,
+            0.9205091755051603,
+            1.4932056761309898
+          ],
+          "action_difference_rms_per_channel": [
+            0.012941250351313913,
+            0.0048807244622762974,
+            0.009405672975618286,
+            0.024715108406250175,
+            0.011332693329339087,
+            0.0149706807338954,
+            0.013598072875231541
+          ]
+        },
+        "right_gripper": {
+          "indices": [
+            22
+          ],
+          "action_rms_per_channel": [
+            0.9982984574230066
+          ],
+          "action_difference_rms_per_channel": [
+            0.012934688926395401
+          ]
+        }
+      },
+      "websocket_action_aligned": true,
+      "websocket_to_step_action_max_abs": 0.0,
+      "grasp_known_samples": 1103,
+      "grasp_unknown_samples": 0,
+      "ever_held": false,
+      "poststep_held_fraction": 0.0,
+      "held_longest_confirmed_ticks": 0,
+      "held_longest_confirmed_s": null,
+      "bag_max_lift_m": 2.980232238769531e-07,
+      "bag_final_lift_m": 0.0,
+      "measured_grasp_frames": 0,
+      "min_grasp_distance_m": null,
+      "final_grasp_distance_m": null,
+      "first_reference_region_tick": null,
+      "ever_in_reference_region": null,
+      "physical_contact_rate": null,
+      "joint_limit_rate": null,
+      "chunk_boundary_jump": null,
+      "missing_fields": [
+        "contact pairs",
+        "joint limit/name mapping",
+        "pre-TE decoded chunk and decision IDs",
+        "measured grasp frame + successful-train reference"
+      ]
+    },
+    "frame_count": 0
+  },
+  {
+    "job": "e4042735121f",
+    "selection": {
+      "group": {
+        "id": "v01-train001-20k-lambda0-three-v102",
+        "job_ids": [
+          "2dddb45f6bd5",
+          "8da3174da770",
+          "114749c1dc03",
+          "ea9d153f9261",
+          "7900866c3b9f",
+          "6b545287738e",
+          "e4042735121f"
+        ]
+      },
+      "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+      "target": {
+        "run": "b1k2026/e4042735121f",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "episode": {
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "source_episode_id": 8185,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 1102,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 1102,
+        "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+        "sequence_success": false,
+        "seed": 42,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 701.8276260269922,
+        "video_ref": "videos/ep8185-f1622-f2173-r001-a01.mp4",
+        "episode_index": 10,
+        "sim_steps": 1102,
+        "termination_reason": "stage_timeout",
+        "success": false,
+        "termination_label": "阶段超时",
+        "video_file": "e4042735121f/videos/ep8185-f1622-f2173-r001-a01.mp4",
+        "_annotation_key": "e4042735121f:ep8185-f1622-f2173-r001-a01",
+        "notes": "",
+        "human_reviewed": false,
+        "human_review_needs_update": false,
+        "_origin_run": "b1k2026/e4042735121f",
+        "_origin_index": 1,
+        "_origin_annotation_key": "ep8185-f1622-f2173-r001-a01",
+        "_diagnostic_run": "b1k2026/e4042735121f",
+        "_diagnostic_episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      }
+    },
+    "browser": {
+      "text": "控制步数1102最大抬升（cm）0.00夹爪参考距离（cm）未采集是否建立抓持否抓持时间（s）未采集物理接触率（%）未采集物体抬升高度（cm）0.0-0.0-0.001102 步本回合未发布视觉或残差关键帧未采集不代表数值为零；诊断指标不替代正式成功判据。",
+      "svg": true,
+      "requests": [
+        {
+          "url": "http://127.0.0.1:8765/api/episode-diagnostics?run=b1k2026%2F0f40e7c54a44&episode_key=native%3Aep8185-f1622-f2173-r001-a01",
+          "status": 200
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval014&path=videos%2Fep8185-f1622-f2173-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null
+      }
+    },
+    "media": {
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval014&path=videos%2Fep8185-f1622-f2173-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "error": null,
+      "http": 206,
+      "content_range": "bytes 0-1023/4841289"
+    },
+    "identity": {
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "seed": 42,
+      "attempt": 1,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 1,
+      "source_episode_id": 8185,
+      "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+      "trace_sha256": "6b32b7b16c50965658a555fc79c6f88dc752c6b6ac01b678267b4406c199540a"
+    },
+    "summary": {
+      "control_steps": 1102,
+      "control_hz": null,
+      "physical_joint_count": 28,
+      "joint_velocity_rms_per_channel": [
+        0.06265444857348489,
+        0.05859441989810591,
+        0.03947466002145517,
+        0.13492965555232833,
+        0.16496297545222818,
+        0.07976843875914384,
+        0.27024006831027464,
+        0.3129267432224491,
+        0.06782581259152333,
+        0.3436494258755718,
+        1.88509722928213,
+        2.6050458373186856,
+        0.9937518403583068,
+        1.290508101900136,
+        1.0804381032466208,
+        2.2762098857253785,
+        2.8377133767415716,
+        3.6645609201097535,
+        2.06928555645825,
+        2.5536164075448604,
+        1.7151070461159643,
+        2.979977143702359,
+        2.5196822205515463,
+        2.523819408032974,
+        0.035572871011708515,
+        0.03352270998029201,
+        0.10977281711006091,
+        0.10507583273881022
+      ],
+      "joint_acceleration_rms_per_channel": null,
+      "joint_jerk_rms_per_channel": null,
+      "physical_action_groups": {
+        "base": {
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "action_rms_per_channel": [
+            0.10096037729031002,
+            0.07210183269460847,
+            0.07946451914251008
+          ],
+          "action_difference_rms_per_channel": [
+            0.1200476417675498,
+            0.09583108226986634,
+            0.10534908327939592
+          ]
+        },
+        "torso": {
+          "indices": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "action_rms_per_channel": [
+            0.8995126692519959,
+            1.9927967088066898,
+            0.41386077616005484,
+            0.014482733079921022
+          ],
+          "action_difference_rms_per_channel": [
+            0.01143693888991117,
+            0.016631807633148525,
+            0.005613967932995936,
+            0.0026646936558135208
+          ]
+        },
+        "left_arm": {
+          "indices": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "action_rms_per_channel": [
+            2.2687109861458605,
+            0.3864218722122681,
+            2.170055195595267,
+            0.40497638041735057,
+            0.81897147324617,
+            0.8602150634204201,
+            0.892692386410519
+          ],
+          "action_difference_rms_per_channel": [
+            0.1779708096047697,
+            0.052125621107801945,
+            0.10409919346972892,
+            0.37145604571078195,
+            0.1500468862631919,
+            0.17717400847491402,
+            0.19299723079559714
+          ]
+        },
+        "left_gripper": {
+          "indices": [
+            14
+          ],
+          "action_rms_per_channel": [
+            1.0
+          ],
+          "action_difference_rms_per_channel": [
+            0.0
+          ]
+        },
+        "right_arm": {
+          "indices": [
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "action_rms_per_channel": [
+            2.4040164937707504,
+            2.0722504236465493,
+            2.0401577739112526,
+            1.278788555538583,
+            1.7342189236505714,
+            0.7529702599344879,
+            1.3395426772662187
+          ],
+          "action_difference_rms_per_channel": [
+            0.23537712163671937,
+            0.07971199020958106,
+            0.16607248484421977,
+            0.41898922754058116,
+            0.20189157943162045,
+            0.25167075306135855,
+            0.2287095722271649
+          ]
+        },
+        "right_gripper": {
+          "indices": [
+            22
+          ],
+          "action_rms_per_channel": [
+            0.9172150333702394
+          ],
+          "action_difference_rms_per_channel": [
+            0.4005330569458564
+          ]
+        }
+      },
+      "websocket_action_aligned": true,
+      "websocket_to_step_action_max_abs": 0.0,
+      "grasp_known_samples": 1103,
+      "grasp_unknown_samples": 0,
+      "ever_held": false,
+      "poststep_held_fraction": 0.0,
+      "held_longest_confirmed_ticks": 0,
+      "held_longest_confirmed_s": null,
+      "bag_max_lift_m": 2.980232238769531e-07,
+      "bag_final_lift_m": 0.0,
+      "measured_grasp_frames": 0,
+      "min_grasp_distance_m": null,
+      "final_grasp_distance_m": null,
+      "first_reference_region_tick": null,
+      "ever_in_reference_region": null,
+      "physical_contact_rate": null,
+      "joint_limit_rate": null,
+      "chunk_boundary_jump": null,
+      "missing_fields": [
+        "contact pairs",
+        "joint limit/name mapping",
+        "pre-TE decoded chunk and decision IDs",
+        "measured grasp frame + successful-train reference"
+      ]
+    },
+    "frame_count": 0
+  },
+  {
+    "job": "8da3174da770",
+    "selection": {
+      "group": {
+        "id": "v01-train001-20k-lambda0-three-v102",
+        "job_ids": [
+          "2dddb45f6bd5",
+          "8da3174da770",
+          "114749c1dc03",
+          "ea9d153f9261",
+          "7900866c3b9f",
+          "6b545287738e",
+          "e4042735121f"
+        ]
+      },
+      "folder": "b1k2026/batch:v01-train001-20k-lambda0-three-v102",
+      "target": {
+        "run": "b1k2026/8da3174da770",
+        "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      },
+      "episode": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "source_episode_id": 8187,
+        "execution": "independent",
+        "valid": true,
+        "stages": [
+          {
+            "stage_id": "task040_1967bff4ce71",
+            "occurrence_id": "skill_3",
+            "status": "failed",
+            "steps": 842,
+            "reason": "stage_timeout"
+          }
+        ],
+        "steps": 842,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "sequence_success": false,
+        "seed": 43,
+        "attempt": 1,
+        "attempt_index": 1,
+        "invalid_attempt_history": [],
+        "duration_s": 596.9354673270136,
+        "video_ref": "videos/ep8187-f1808-f2229-r001-a01.mp4",
+        "episode_index": 3,
+        "sim_steps": 842,
+        "termination_reason": "stage_timeout",
+        "success": false,
+        "termination_label": "阶段超时",
+        "video_file": "8da3174da770/videos/ep8187-f1808-f2229-r001-a01.mp4",
+        "_annotation_key": "8da3174da770:ep8187-f1808-f2229-r001-a01",
+        "notes": "",
+        "human_reviewed": false,
+        "human_review_needs_update": false,
+        "_origin_run": "b1k2026/8da3174da770",
+        "_origin_index": 1,
+        "_origin_annotation_key": "ep8187-f1808-f2229-r001-a01",
+        "_diagnostic_run": "b1k2026/8da3174da770",
+        "_diagnostic_episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      }
+    },
+    "browser": {
+      "text": "控制步数842最大抬升（cm）0.00夹爪参考距离（cm）未采集是否建立抓持否抓持时间（s）0.00物理接触率（%）未采集物体抬升高度（cm）0.0-0.0-0.00842 步视觉 / 残差关键帧0 步 · λ0实际首观测·右臂attention（非TCP；未施加残差）控制步 0 · 尚未认证录像帧同步未采集不代表数值为零；诊断指标不替代正式成功判据。",
+      "svg": true,
+      "requests": [
+        {
+          "url": "http://127.0.0.1:8765/api/episode-diagnostics?run=b1k2026%2F0f40e7c54a44&episode_key=native%3Aep8185-f1622-f2173-r001-a01",
+          "status": 200
+        }
+      ],
+      "media": {
+        "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval008&path=videos%2Fep8187-f1808-f2229-r001-a01.mp4",
+        "width": 672,
+        "height": 448,
+        "error": null
+      },
+      "decoded_frame": true
+    },
+    "media": {
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval008&path=videos%2Fep8187-f1808-f2229-r001-a01.mp4",
+      "width": 672,
+      "height": 448,
+      "error": null,
+      "http": 206,
+      "content_range": "bytes 0-1023/3594544"
+    },
+    "identity": {
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "seed": 43,
+      "attempt": 1,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 1,
+      "source_episode_id": 8187,
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+    },
+    "summary": {
+      "control_steps": 842,
+      "control_hz": 30.0,
+      "physical_joint_count": 28,
+      "joint_velocity_rms_per_channel": [
+        0.07355535241551782,
+        0.05555380603318571,
+        0.03837578994072236,
+        0.13549192256010317,
+        0.1452589055293687,
+        0.07970533415856065,
+        0.2346043337490929,
+        0.2872727400258539,
+        0.08061691651333784,
+        0.20136444835706793,
+        1.9075760601211664,
+        2.603693000499209,
+        0.9356140325070554,
+        1.3236705174853018,
+        0.9219464996400493,
+        1.966024962555236,
+        2.5689576345720684,
+        4.076249809102613,
+        1.624940970525247,
+        2.450491338611879,
+        1.5438053518827888,
+        2.7338963056015775,
+        2.4781388539643,
+        3.0218384728891867,
+        0.03109495217773069,
+        0.0314190486241682,
+        0.09661946755477199,
+        0.0967058235531221
+      ],
+      "joint_acceleration_rms_per_channel": [
+        2.588516470687836,
+        2.1421326780979655,
+        1.6391945815250988,
+        4.7934268714353525,
+        6.045777793177061,
+        3.267951610313766,
+        10.47876016535003,
+        13.710388366628642,
+        3.4691463200446204,
+        8.61694821364197,
+        74.98490311518042,
+        111.88754716960575,
+        42.77850541893458,
+        61.97054829091575,
+        40.69629351004165,
+        87.05007220014512,
+        110.0707090606761,
+        171.48724356507728,
+        78.39522692610983,
+        119.11843944390331,
+        73.25609826310352,
+        131.89104464939805,
+        119.06457369465483,
+        144.28201578251952,
+        1.0835856781500801,
+        1.1524394174207975,
+        4.5007122021468104,
+        4.565555308285381
+      ],
+      "joint_jerk_rms_per_channel": [
+        133.06701859538555,
+        111.17449081070745,
+        83.23942970358301,
+        228.0209558930525,
+        308.5665831494874,
+        168.06146192369263,
+        546.8028083178119,
+        728.956832574831,
+        179.41317833421851,
+        441.4988800102663,
+        3652.2935276365374,
+        5714.502108854899,
+        2205.0736475789427,
+        3257.2059121657016,
+        2150.6783625669013,
+        4519.961526245265,
+        5636.847944998833,
+        8564.60561193149,
+        4208.48232247073,
+        6423.209007777914,
+        3889.3060607013986,
+        7115.096793557598,
+        6403.827252752778,
+        7691.6323539939485,
+        55.65756555828672,
+        59.78415355276808,
+        239.06854166232242,
+        243.79541936591912
+      ],
+      "physical_action_groups": {
+        "base": {
+          "indices": [
+            0,
+            1,
+            2
+          ],
+          "action_rms_per_channel": [
+            0.10120491330411406,
+            0.06997857170341888,
+            0.0779241113639481
+          ],
+          "action_difference_rms_per_channel": [
+            0.11848996456554375,
+            0.0912372517120876,
+            0.10584801761680375
+          ]
+        },
+        "torso": {
+          "indices": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "action_rms_per_channel": [
+            0.6553990484792979,
+            1.3897359049875397,
+            0.31454434890945165,
+            0.021856306458768786
+          ],
+          "action_difference_rms_per_channel": [
+            0.011628722291072889,
+            0.016396197327659467,
+            0.005675547686903945,
+            0.0014721411518828125
+          ]
+        },
+        "left_arm": {
+          "indices": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "action_rms_per_channel": [
+            2.3417046186357626,
+            0.11567340157461604,
+            2.0961393365113126,
+            0.43367893938033425,
+            1.2687977324383748,
+            0.6944576471536282,
+            0.8379096025420306
+          ],
+          "action_difference_rms_per_channel": [
+            0.1756589479778955,
+            0.04907096599688578,
+            0.1007213272326332,
+            0.37627661563467246,
+            0.13995844554486808,
+            0.16682869108323847,
+            0.18842435874283764
+          ]
+        },
+        "left_gripper": {
+          "indices": [
+            14
+          ],
+          "action_rms_per_channel": [
+            1.0
+          ],
+          "action_difference_rms_per_channel": [
+            0.0
+          ]
+        },
+        "right_arm": {
+          "indices": [
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "action_rms_per_channel": [
+            1.5622766429183006,
+            1.0968426979806905,
+            2.078331468555788,
+            1.4415428892196829,
+            1.7862627102144115,
+            0.7637818092630501,
+            0.9176515380348361
+          ],
+          "action_difference_rms_per_channel": [
+            0.2386437594000426,
+            0.07967740783914505,
+            0.1644833837743491,
+            0.413764269214026,
+            0.19372946507105274,
+            0.2511978945648998,
+            0.22993037446203657
+          ]
+        },
+        "right_gripper": {
+          "indices": [
+            22
+          ],
+          "action_rms_per_channel": [
+            0.9148190324031259
+          ],
+          "action_difference_rms_per_channel": [
+            0.4097363830601426
+          ]
+        }
+      },
+      "websocket_action_aligned": true,
+      "websocket_to_step_action_max_abs": 0.0,
+      "grasp_known_samples": 843,
+      "grasp_unknown_samples": 0,
+      "ever_held": false,
+      "poststep_held_fraction": 0.0,
+      "held_longest_confirmed_ticks": 0,
+      "held_longest_confirmed_s": 0.0,
+      "bag_max_lift_m": 1.7881393432617188e-07,
+      "bag_final_lift_m": -2.384185791015625e-07,
+      "measured_grasp_frames": 0,
+      "min_grasp_distance_m": null,
+      "final_grasp_distance_m": null,
+      "first_reference_region_tick": null,
+      "ever_in_reference_region": null,
+      "physical_contact_rate": null,
+      "joint_limit_rate": null,
+      "chunk_boundary_jump": null,
+      "missing_fields": [
+        "contact pairs",
+        "joint limit/name mapping",
+        "pre-TE decoded chunk and decision IDs",
+        "measured grasp frame + successful-train reference"
+      ]
+    },
+    "frame_count": 1
+  },
+  {
+    "benchmark": "b1k",
+    "diagnostic_requests": 0
+  },
+  {
+    "benchmark": "libero",
+    "diagnostic_requests": 0
+  },
+  {
+    "benchmark": "b1k2026",
+    "diagnostic_requests": 0
+  },
+  {
+    "refresh_diagnostic_requests": 0
+  }
+]

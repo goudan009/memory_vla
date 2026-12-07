@@ -1,0 +1,63 @@
+import json
+import numpy as np
+import pytest
+from benchmarks.b1k2026.evaluation.behavior_diagnostics import analyze, write_report, relative_pose
+
+Q=[0,0,0,1]
+
+def trace(tmp_path, *, measured=False, incomplete=False):
+    p=tmp_path/"episode.jsonl"
+    def state(i):
+        s=dict(frame=i,joint_positions=[i*.01,0.],joint_velocities=[i*.1,0.],
+            object_poses={"bag":dict(position=[0,0,i*.01],quaternion=Q)},
+            truth={"held":i==2,"grasp_unknown":i==1})
+        if measured:
+            s["grasp_frames"]={"right":dict(frame_id="verified_tcp_v1",
+                position=[.1-i*.04,0,i*.01],quaternion=Q)}
+        return s
+    rows=[dict(event="unit_start",control_tick=0,unit_id="u"),
+          dict(event="restored",control_tick=0,physical_state=state(0))]
+    for i in (1,2,3):
+        action=[i*.01]*23
+        rows.extend([dict(event="model_action",control_tick=i-1,action=action),
+            dict(event="step",control_tick=i,action=action,physical_state=state(i))])
+    if not incomplete: rows.append(dict(event="unit_stop",control_tick=3,paused=False))
+    p.write_text("\n".join(map(json.dumps,rows)))
+    return p
+
+def test_native_state_and_action(tmp_path):
+    result=analyze(trace(tmp_path),control_hz=30)
+    s=result["summary"]
+    assert s["control_steps"]==3 and s["websocket_action_aligned"]
+    assert s["websocket_to_step_action_max_abs"]==0
+    assert s["bag_max_lift_m"]==pytest.approx(.03)
+    assert s["grasp_unknown_samples"]==1
+    assert s["ever_held"] is True
+    assert s["poststep_held_fraction"]==.5
+    assert s["held_longest_confirmed_s"]==pytest.approx(1/30)
+    assert s["min_grasp_distance_m"] is None
+    assert s["physical_contact_rate"] is None
+    assert s["chunk_boundary_jump"] is None
+    assert s["joint_acceleration_rms_per_channel"][0]==pytest.approx(3.)
+    assert s["joint_jerk_rms_per_channel"][0]==pytest.approx(0.,abs=1e-8)
+
+def test_reference_object_frame(tmp_path):
+    ref=dict(schema="task40-grasp-reference-v1",source="successful_train_demos",
+        arm="right",frame_id="verified_tcp_v1",position_scale_m=.025,
+        angle_scale_rad=.1,object_from_grasp=[dict(position=[0,0,0],quaternion=Q)])
+    s=analyze(trace(tmp_path,measured=True),reference=ref)["summary"]
+    assert s["first_reference_region_tick"]==2
+    assert s["min_grasp_distance_m"]==pytest.approx(.02)
+    assert s["ever_in_reference_region"] is True
+    assert s["joint_jerk_rms_per_channel"] is None
+    ref["frame_id"]="wrong"
+    with pytest.raises(ValueError,match="frame identity"): analyze(tmp_path/"episode.jsonl",reference=ref)
+
+def test_incomplete_rejected(tmp_path):
+    with pytest.raises(ValueError,match="not finalized"): analyze(trace(tmp_path,incomplete=True))
+
+def test_report_no_overwrite(tmp_path):
+    p=tmp_path/"report.json"
+    write_report(p,{"value":None})
+    with pytest.raises(FileExistsError): write_report(p,{"value":123})
+    assert json.loads(p.read_text())=={"value":None}

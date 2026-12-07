@@ -1,0 +1,73 @@
+{
+  "version": "v095",
+  "continues": "v094",
+  "created_at": "2026-12-06",
+  "category": "research",
+  "topic": "rg-v01-localization",
+  "scheme": "rg-v01-geometry-grasp",
+  "goal": "V0.1 Train001正式20k同十个认证held-out状态配对闭环",
+  "authorization": "本会话用户明确批准20k十态；GPU2推理、双4090仿真；不提交V0.0基线",
+  "run_id": "b1k2026__v0__v01__train001",
+  "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+  "mainline": [
+    "reconcile",
+    "service",
+    "paired-tenstate",
+    "verify-video",
+    "release-service"
+  ],
+  "nodes": [
+    {
+      "id": "reconcile",
+      "after": [],
+      "acceptance": "无重复Dot作业；真实GPU/磁盘足量；十态与12k source/seed/预算逐项一致"
+    },
+    {
+      "id": "service",
+      "after": [
+        "reconcile"
+      ],
+      "acceptance": "正式preview/start，A100 GPU2、20k实际SHA与原manifest/overlay、已训练adapter，真实请求23D"
+    },
+    {
+      "id": "paired-tenstate",
+      "after": [
+        "service"
+      ],
+      "acceptance": "六parts不重复、分波四环境；最后原seed42两个单环境保留原协议，不擅改seed"
+    },
+    {
+      "id": "verify-video",
+      "after": [
+        "paired-tenstate"
+      ],
+      "acceptance": "十有效客观结果/原生视频；显式逻辑批次；真实HTTP Range206与可解码，待人工复核"
+    },
+    {
+      "id": "release-service",
+      "after": [
+        "verify-video"
+      ],
+      "acceptance": "无其他消费者后正式停止自有推理，PID/端口/GPU释放"
+    }
+  ],
+  "parallel": [
+    [
+      "paired-tenstate:gpu0",
+      "paired-tenstate:gpu1"
+    ]
+  ],
+  "reuse": [
+    "v092 serving及冻结几何hash",
+    "v094视频/逻辑批次聚合",
+    "v093十态原seed预算",
+    "ENG028日志"
+  ],
+  "limits": {
+    "new_agents": 0,
+    "training": 0,
+    "network_changes": false,
+    "delete_weights": false
+  },
+  "git": "read-only; not committed"
+}

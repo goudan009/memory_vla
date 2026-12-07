@@ -74,6 +74,9 @@ def prepare(manager, request):
             for key in ('continuation','run_id','version','batch','optimizer_steps','recipe_sha256'):
                 spec['stage_training_plan'][key] = stage_plan[key]
         source_files = sorted(set(SOURCES) | set(STAGE_SOURCE_FILES))
+        if plan['request'].get('paired_baseline') is not None:
+            from .paired_baseline import SOURCE
+            source_files = sorted(set(source_files) | {SOURCE})
     config=dict(kind='n17_validation',benchmark='b1k2026',gpu=gpu,notes=notes,
         training_run=plan.get('workbench_job_id',plan['run_id']),checkpoint=checkpoint['path'],checkpoint_sha256=checkpoint['sha'],
         step=checkpoint['step'],protocol=PROTOCOL,seed=SEED,episodes=20,anchors_per_episode=5)

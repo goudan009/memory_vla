@@ -1,5 +1,5 @@
 {
-  "coordinator": "patrol_returned",
+  "coordinator": "expired_no_new_dispatch",
   "nodes": [
     {
       "depends_on": [],
@@ -204,7 +204,7 @@
       "id": "eval006-12k",
       "job_ids": [],
       "priority": 4,
-      "state": "waiting_dependency",
+      "state": "expired",
       "summary": "",
       "title": "006新12k · 开门"
     },
@@ -220,12 +220,13 @@
       "id": "eval008-12k",
       "job_ids": [],
       "priority": 4,
-      "state": "waiting_dependency",
+      "retry_at": "2026-12-03T07:03:17+08:00",
+      "state": "expired",
       "summary": "抓袋续训仍在运行，完整12k断点未发布，等待依赖完成。",
       "title": "008新12k · 抓袋"
     }
   ],
-  "observed_at": "2026-12-02T22:59:34.600671+00:00",
+  "observed_at": "2026-12-07T11:06:04.553162+00:00",
   "plan_id": "night-20261203",
   "plan_sha256": "6ba01e01e54069087132e5d0a53a3922f3b669d5a89a0d5b381b178b55197578",
   "schema": 1,

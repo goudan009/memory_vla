@@ -1,0 +1,282 @@
+--- /dev/null
++++ b/scripts/workbench_diagnostics_release_v111.py
+@@ -0,0 +1,67 @@
++"""Bounded read-only release evidence and exact backups; no job controls."""
++import hashlib
++import json
++from pathlib import Path
++import shutil
++import subprocess
++from urllib.request import urlopen
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT = ROOT / 'reports/workbench/diagnostics-v111'
++
++
++def main():
++    OUT.mkdir(parents=True, exist_ok=True)
++    evidence = {}
++    for name, route in {
++        'services': '/api/services',
++        'evaluation': '/api/launch/jobs?device=local&benchmark=b1k2026',
++        'benchmarks': '/api/benchmarks/jobs',
++        'training-a100': '/api/training/jobs?device=a100&benchmark=b1k2026',
++        'inference-a100': '/api/inference/jobs?device=a100&benchmark=b1k2026',
++        'inference-local': '/api/inference/jobs?device=local&benchmark=b1k2026',
++        'auto': '/api/training/auto-evaluation',
++    }.items():
++        with urlopen('http://127.0.0.1:8765' + route, timeout=60) as response:
++            raw = response.read()
++        (OUT / (name + '-before.json')).write_bytes(raw)
++        data = json.loads(raw)
++        rows = data.get('jobs', [])
++        active = [r for r in rows if r.get('state', r.get('status')) in
++                  ('running','starting','queued','loading','ready','stopping','submitting','waiting')]
++        paused = [r for r in rows if r.get('id') == '2978a76a4f85']
++        evidence[name] = dict(count=len(rows), active=[{k:r.get(k) for k in
++            ('id','state','status','pid','process_start','output','folder')} for r in active], paused=paused)
++        if name == 'services': evidence[name] = data
++    service = subprocess.check_output(['systemctl','--user','show','memory-vla-web-8765.service',
++        '--property=MainPID,ExecStart,KillMode,ActiveState,SubState,FragmentPath,ControlGroup'], text=True)
++    evidence['service'] = service
++    paths = ['workbench/api/server.py','workbench/ui/result_viewer.html',
++             'workbench/artifacts/episode_diagnostics.py','workbench/ui/workbench_adapters.js',
++             'workbench/ui/benchmark_workbench.js',
++             'outputs/shared/web_launch/evaluation_jobs.json',
++             'outputs/shared/web_launch/inference_jobs.json']
++    paused_root = ROOT / 'Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval012'
++    paths += [str(p.relative_to(ROOT)) for p in paused_root.rglob('*') if p.is_file() and
++              (p.suffix in ('.json','.jsonl') or p.name.endswith('.pid'))]
++    manifest = []
++    for relative in paths:
++        src = ROOT / relative
++        if not src.is_file(): continue
++        dst = OUT / 'backup' / relative
++        if dst.exists(): raise FileExistsError(dst)
++        dst.parent.mkdir(parents=True, exist_ok=True)
++        shutil.copy2(src, dst)
++        sha = hashlib.sha256(src.read_bytes()).hexdigest()
++        assert sha == hashlib.sha256(dst.read_bytes()).hexdigest()
++        manifest.append(dict(file=relative, size=src.stat().st_size, sha256=sha))
++    evidence['backup_manifest'] = manifest
++    (OUT / 'preflight.json').write_text(json.dumps(evidence, ensure_ascii=False, indent=2)+'\n')
++    for name, item in evidence.items():
++        if name not in ('backup_manifest', 'services'): print(name, json.dumps(item, ensure_ascii=False)[:5000])
++    print('services', json.dumps(evidence['services'], ensure_ascii=False))
++    print('verified backup files', len(manifest))
++
++
++if __name__ == '__main__':
++    main()
+--- /dev/null
++++ b/scripts/publish_bound_episode_frame_v111.py
+@@ -0,0 +1,118 @@
++"""Publish one independently verified archived lambda0 control-tick0 frame."""
++import hashlib
++import json
++import os
++from pathlib import Path
++import shutil
++import tempfile
++from urllib.parse import urlencode
++from urllib.request import urlopen
++
++import h5py
++import numpy as np
++from benchmarks.b1k2026.evaluation.spatial_runtime import observation_sha
++from workbench.artifacts.episode_diagnostics import read, image, SCHEMA
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT = ROOT / 'reports/workbench/diagnostics-v111'
++BASE = ROOT / 'Output/B1k2026/engineering/workbench-reliability'
++
++
++def sha(path):
++    h=hashlib.sha256()
++    with Path(path).open('rb') as f:
++        for data in iter(lambda:f.read(4*1024*1024), b''): h.update(data)
++    return h.hexdigest()
++
++
++def main():
++    summary=json.loads((BASE/'spatial-lambda-sparse-tenstate-summary.json').read_text())
++    bindings=json.loads((BASE/'spatial-lambda-rollout-bindings.json').read_text())
++    transfer=json.loads((ROOT/'outputs/resource_transfer_recipes/artifact-eng028-lambda-core-rollout-20261206.manifest.json').read_text())
++    transfer_files={r['path']:r for r in transfer['resources'][0]['files']}
++    # All sparse receipts/traces remain read-only. Check the selected first
++    # observation independently, rather than trusting a summary's booleans.
++    source=next(r for r in summary['rows'] if r['job_id']=='8da3174da770')
++    frame=next(r for r in source['frames'] if r['tick']==0)
++    binding=next(r for r in bindings['rows'] if r['job_id']==source['job_id'])
++    trace=ROOT/source['trace']; assert sha(trace)==source['trace_sha256']
++    receipt_path=ROOT/frame['receipt']; receipt=json.loads(receipt_path.read_text())
++    assert sha(receipt_path)==frame['receipt_sha256']
++    capture=receipt_path.with_suffix('.npz');raw=receipt_path.parent/'tick0000-raw.npz'
++    for p in (receipt_path,capture,raw):
++        record=transfer_files[p.parent.name+'/'+p.name]
++        assert sha(p)==record['sha256'] and p.stat().st_size==record['bytes']
++    assert sha(capture)==receipt['capture_sha256']==frame['capture_sha256']
++    rows=[json.loads(x) for x in trace.read_text().splitlines()]
++    header=rows[0]; refresh=next(r for r in rows if r['event']=='observation_refresh' and r['control_tick']==0)
++    action=next(r for r in rows if r['event']=='model_action' and r['control_tick']==0)
++    step=next(r for r in rows if r['event']=='step' and r['control_tick']==1)
++    assert np.array_equal(np.asarray(receipt['physical_action'],dtype=np.float32).reshape(23),action['action'])
++    assert np.array_equal(action['action'],step['action'])
++    assert receipt['identity']['lambda_value']==0 and receipt['identity']['control_tick']==0
++    assert header['checkpoint_sha256']==receipt['identity']['checkpoint_sha256']==bindings['checkpoint_sha256']
++    assert header['unit_id']==binding['unit_id'] and header['seed']==binding['seed']
++    assert receipt['identity']['connection_id']==binding['connection_id']
++    with np.load(raw,allow_pickle=False) as data:
++        assert observation_sha(data)==receipt['identity']['observation_sha256']==binding['observation_sha256']
++        for key,value in refresh['after_rgb_sha256'].items():
++            assert hashlib.sha256(np.ascontiguousarray(data[key][0]).tobytes()).hexdigest()==value
++    with np.load(capture,allow_pickle=False) as data:
++        meta=json.loads(str(data['metadata_json']))
++        assert meta['identity']==receipt['identity']
++        assert not np.any(data['flow_effective_delta'])
++    with urlopen('http://127.0.0.1:8765/api/launch/jobs?benchmark=b1k2026',timeout=30) as r:
++        job=next(j for j in json.load(r)['jobs'] if j['id']==source['job_id'])
++    directory=Path(job['output']); row=next(r for r in job['stage_records'] if r['unit_id']==binding['unit_id'])
++    assert job['state']=='complete' and row['valid'] is True and row['attempt_index']==binding['attempt']
++    target=dict(run='b1k2026/'+job['id'],episode_key='native:'+row['unit_id'])
++    with urlopen('http://127.0.0.1:8765/api/episode-diagnostics?'+urlencode(target)) as r:
++        identity=json.load(r)['identity']
++    assert identity==read(directory,row)['identity']
++    assert identity['trace_sha256']==sha(trace)
++    raw_source=json.loads((ROOT/'outputs/benchmarks/web/20261204-023859-73068e34/stage_bundle.json').read_text())['raw_request']
++    with h5py.File(raw_source['raw_path'],'r') as f: config=json.loads(f['data'].attrs['config'])
++    assert config['env']['action_frequency']==30
++    raw_sha=sha(raw_source['raw_path']);assert raw_sha==raw_source['raw_sha256']
++    spec=json.loads((directory/'stage-native-spec.json').read_text())
++    scene=ROOT/'benchmarks/b1k2026/simulation/stage_scene.py'
++    assert sha(scene)==spec['stage_plan']['source_sha256'][str(scene.relative_to(ROOT))]
++    # Re-rendered by the existing plotting script from the verified archive,
++    # not an unproven old PNG. No model or simulator was invoked.
++    png=Path('/tmp/v111-bound-plots.n0emGw/plots/8187-tick0000-right_arm.png')
++    assert png.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
++    destination=directory/'diagnostics'/row['unit_id']
++    if destination.exists(): raise FileExistsError(destination)
++    destination.parent.mkdir(parents=True,exist_ok=True)
++    pending=Path(tempfile.mkdtemp(prefix='.v111-pending-',dir=destination.parent))
++    name='tick0000-lambda0-right-arm.png'; shutil.copy2(png,pending/name)
++    assert sha(png)==sha(pending/name)
++    evidence=dict(raw_path=raw_source['raw_path'],raw_sha256=raw_sha,
++        hdf5_attribute='data.attrs.config.env.action_frequency',value=30,
++        execution_source=str(scene.relative_to(ROOT)),execution_source_sha256=sha(scene),
++        execution_check='load_raw_scene:40-41 verifies raw action/render frequency; no wall-clock inference')
++    manifest=dict(schema=SCHEMA,identity=identity,control_hz=30,control_hz_evidence=evidence,
++        frames=[dict(id='lambda0-right-arm-tick0',kind='attention',control_tick=0,
++        label='λ0实际首观测·右臂attention（非TCP；未施加残差）',file=name,sha256=sha(png))])
++    (pending/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
++    assert json.loads((pending/'manifest.json').read_text())['identity']==identity
++    provenance=dict(job_id=job['id'],identity=identity,job_json_sha256=sha(directory/'job.json'),
++        terminal_sha256=sha(directory/'stage_diagnostics.json'),trace_sha256=sha(trace),
++        receipt=str(receipt_path.relative_to(ROOT)),receipt_sha256=sha(receipt_path),
++        capture=str(capture.relative_to(ROOT)),capture_sha256=sha(capture),
++        raw_observation_sha256=receipt['identity']['observation_sha256'],raw_archive_sha256=sha(raw),
++        checks=['transfer SHA/size','all three actual tick0 RGBA SHA','full observation SHA',
++        'checkpoint','registered terminal valid unit/attempt/seed','post-TE action == model_action == step1',
++        'lambda0 effective residual zero','actual raw30Hz + frozen source SHA'],
++        plot_script_sha256=sha(BASE/'spatial-lambda-rollout-plots.py'),
++        png_sha256=sha(png),manifest_sha256=sha(pending/'manifest.json'),
++        limits=['only one actual lambda0 first observation published',
++        'not lambda1 or causal pixel attribution; no target mask; no video frame sync'])
++    os.rename(pending,destination)
++    assert read(directory,row)['frames'][0]['id']=='lambda0-right-arm-tick0'
++    assert hashlib.sha256(image(directory,row,'lambda0-right-arm-tick0')).hexdigest()==sha(png)
++    (OUT/'frame-publication.json').write_text(json.dumps(provenance,ensure_ascii=False,indent=2)+'\n')
++    print(json.dumps(dict(destination=str(destination),frames=1,png_sha256=sha(png)),ensure_ascii=False))
++
++
++if __name__=='__main__': main()
+--- /dev/null
++++ b/tests/workbench_episode_diagnostics_live_v111.py
+@@ -0,0 +1,88 @@
++"""Explicit real-8765 Firefox acceptance; no fixtures or write requests."""
++import base64
++import json
++from pathlib import Path
++import subprocess
++import tempfile
++import time
++from urllib.parse import urlencode
++from urllib.request import Request, urlopen
++from inference_evaluation_browser import Browser
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT = ROOT / 'reports/workbench/diagnostics-v111'
++
++
++def main():
++    checks = []
++    with tempfile.TemporaryDirectory(prefix='v111-real-firefox-') as profile:
++        process = subprocess.Popen(['/usr/bin/firefox','--headless','--no-remote','--marionette',
++            '--profile',profile,'--width','1440','--height','1100'],
++            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++        try:
++            for _ in range(100):
++                try: b = Browser(); break
++                except OSError: time.sleep(.1)
++            else: raise RuntimeError('Firefox unavailable')
++            b.command('WebDriver:NewSession', {'capabilities': {}})
++            b.command('WebDriver:Navigate', {'url':'http://127.0.0.1:8765/?benchmark=b1k2026&page=results'})
++            b.wait('return !!window.workbenchResults?.current()')
++            assert b.js("return performance.getEntriesByType('resource').filter(e=>e.name.includes('/api/episode-diagnostics')).length") == 0
++            for job in ('0f40e7c54a44', 'e4042735121f', '8da3174da770'):
++                b.js("window.v111Select=false;window.benchmarkWorkbench.selectRun({run:"+json.dumps(job)+"}).then(()=>window.v111Select=true)")
++                b.wait('return window.v111Select===true')
++                b.wait("return window.workbenchResults.current()?._episodes?.some(e=>(e._diagnostic_run||window.workbenchResults.current()._folder)==="+json.dumps('b1k2026/'+job)+")")
++                index=b.js("const r=window.workbenchResults.current();return r._episodes.find(e=>(e._diagnostic_run||r._folder)==="+json.dumps('b1k2026/'+job)+").episode_index")
++                b.js(f'chooseEpisode({index},false)')
++                assert b.js("return !$('episode-diagnostic-panel').hidden&&!$('episode-diagnostic-panel').open")
++                selection=b.js("const r=window.workbenchResults.current(),e=mediaEpisodes(r).find(e=>e.episode_index==="+str(index)+");return {group:r._logical_batch||null,folder:r._folder,target:diagnosticTarget(r,e),episode:e}")
++                assert selection['target']['run']=='b1k2026/'+job
++                b.js("$('episode-diagnostic-panel').open=true")
++                b.wait("return $('episode-diagnostic-status').textContent==='已采集'")
++                state=b.js("return {text:$('episode-diagnostic-body').textContent,svg:!!$('episode-diagnostic-body').querySelector('svg polyline'),requests:performance.getEntriesByType('resource').filter(e=>e.name.includes('/api/episode-diagnostics')).map(e=>({url:e.name,status:e.responseStatus})),media:{url:$('video-player').currentSrc,width:$('video-player').videoWidth,height:$('video-player').videoHeight,error:$('video-player').error?.code||null}}")
++                url='http://127.0.0.1:8765/api/episode-diagnostics?'+urlencode(selection['target'])
++                with urlopen(url, timeout=20) as response:
++                    data=json.load(response); assert response.status==200
++                assert str(data['summary']['control_steps']) in state['text']
++                assert state['svg'] and '未采集' in state['text']
++                assert data['identity']['unit_id'] in selection['target']['episode_key']
++                assert data['summary']['bag_max_lift_m'] is not None
++                if job=='8da3174da770':
++                    assert len(data['frames'])==1 and data['summary']['control_hz']==30
++                    b.wait("return !!$('episode-diagnostic-body').querySelector('img')?.complete&&$('episode-diagnostic-body').querySelector('img').naturalWidth>0")
++                    image_url=b.js("return $('episode-diagnostic-body').querySelector('img').src")
++                    with urlopen(image_url,timeout=10) as response:
++                        png=response.read();assert response.status==200 and png.startswith(b'\x89PNG\r\n\x1a\n')
++                    import hashlib
++                    assert hashlib.sha256(png).hexdigest()=='9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740'
++                    state['decoded_frame']=True
++                b.wait("return $('video-player').readyState>=2&&!$('video-player').error")
++                media=b.js("const v=$('video-player');return {url:v.currentSrc,width:v.videoWidth,height:v.videoHeight,error:v.error?.code||null}")
++                with urlopen(Request(media['url'],headers={'Range':'bytes=0-1023'}),timeout=10) as response:
++                    assert response.status==206 and len(response.read())==1024
++                    media['http']=response.status;media['content_range']=response.headers['Content-Range']
++                assert media['width']==672 and media['height']==448 and media['error'] is None
++                screenshot=b.command('WebDriver:TakeScreenshot',{'id':None,'full':False,'scroll':False})['value']
++                (OUT/(job+'-live.png')).write_bytes(base64.b64decode(screenshot))
++                checks.append(dict(job=job,selection=selection,browser=state,media=media,
++                    identity=data['identity'],summary=data['summary'],frame_count=len(data['frames'])))
++                print('real browser passed',job,data['summary']['control_steps'], flush=True)
++            # Real benchmark switching, without replacing any network responses.
++            for benchmark in ('b1k','libero','b1k2026'):
++                b.command('WebDriver:Navigate',{'url':'http://127.0.0.1:8765/?benchmark='+benchmark+'&page=results'})
++                b.wait('return window.benchmarkWorkbench?.current()==='+json.dumps(benchmark))
++                b.wait('return document.readyState===\'complete\'')
++                assert b.js("return performance.getEntriesByType('resource').filter(e=>e.name.includes('/api/episode-diagnostics')).length")==0
++                checks.append(dict(benchmark=benchmark,diagnostic_requests=0))
++            b.command('WebDriver:Refresh')
++            b.wait('return document.readyState===\'complete\'&&!!window.workbenchResults?.current()')
++            assert b.js("return performance.getEntriesByType('resource').filter(e=>e.name.includes('/api/episode-diagnostics')).length")==0
++            checks.append(dict(refresh_diagnostic_requests=0))
++            (OUT/'live-browser.json').write_text(json.dumps(checks,ensure_ascii=False,indent=2)+'\n')
++            b.command('Marionette:Quit',{'flags':['eForceQuit']})
++        finally:
++            if process.poll() is None: process.terminate()
++            process.wait(timeout=10)
++
++
++if __name__=='__main__': main()

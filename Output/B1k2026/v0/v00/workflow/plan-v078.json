@@ -1,0 +1,19 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v078",
+  "parent_plan": "v077",
+  "created_at": "2026-12-04T10:37:00+08:00",
+  "author": "Codex /root single executor",
+  "goal": "用户覆盖旧预算：Train008同run完整恢复至累计20k；云端新版kinematic候选仅必要CPU/overlay验收及真实几何接口交接；4090恢复后合法train-seen诊断。",
+  "approval": {"status":"approved", "source":"用户最新20k两组授权；云端写所有网络/接入代码，本地只运行必要验收和调度", "constraints":"A100 GPU3 baseline、GPU2候选/保留5583；4090只仿真；不碰A1000/1、Ada及他人作业；不新建Agent，不直接改持久状态或活动快照"},
+  "mainline": ["candidate-cpu", "candidate-native-gate"],
+  "nodes": [
+    {"id":"baseline-20k-interface", "category":"engineering", "after":[], "acceptance":"核对14k完整断点/worker退出；正式接口支持预算缩减才preview并同run恢复20k，保留Adam/RNG/cursor/LR1e-5/Batch64；否则回报云端精确接口缺口，不按24k启动"},
+    {"id":"geometry-handoff", "category":"engineering", "after":[], "parallel_branches":["baseline-20k-interface","candidate-cpu"], "acceptance":"只读2026真实资产、关节/link/axis/origin、61D/25D/23D映射、训练stats反归一化、相机标定与token对应，给真实路径/数值/缺失项，不引入目标GT"},
+    {"id":"candidate-cpu", "category":"engineering", "after":[], "acceptance":"无覆盖本地文件地同步a099679四文件，协议d93a52f；固定ace36d9上游CPU pytest及overlay真实结果"},
+    {"id":"train-seen", "category":"engineering_then_scientific_diagnostic", "after":[], "parallel_branches":["geometry-handoff","candidate-cpu"], "acceptance":"只用合法独立train-seen入口认证8000–8002原动作；有已认证真实状态才提交00812k诊断，不混validation，不重跑十态；双4090按真实>=32GiB每卡双环境"},
+    {"id":"candidate-native-gate", "category":"engineering", "after":["geometry-handoff","candidate-cpu"], "acceptance":"云端提供真实geometry/数据接入/验收入口后才真实模型验证；合法版本/工作台入口与验证通过后才新20k，不启动旧候选"}
+  ],
+  "research_scope": {"topic_id":"rg-v00-stage", "scheme_id":"rg-v00-stage-bag", "baseline_run":"b1k2026__v0__v00__train008", "candidate_identity":"not_registered_not_submitted"},
+  "change_reason":"最新用户授权两组累计20k覆盖旧暂停不续/24k及候选6k计划；只在现有标准接口内执行，无接口则交云端，不自行改训练代码。"
+}

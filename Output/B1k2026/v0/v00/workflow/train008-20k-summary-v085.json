@@ -1,0 +1,586 @@
+{
+  "schema": "b1k2026-logical-evaluation-summary-v1",
+  "plan": "v085",
+  "logical_batch": "train008-20k-tenstate-v085",
+  "research_scheme_id": "rg-v00-stage-bag",
+  "run_id": "b1k2026__v0__v00__train008",
+  "checkpoint_step": 20000,
+  "checkpoint_sha256": "606857b61e776b3b40c44f0aec76219f764528f4eeb2ed90a2cc80c6c3f98e6e",
+  "protocol": "diagnostic-stage-v1",
+  "stage_id": "task040_1967bff4ce71",
+  "split": "validation",
+  "aggregation": "Ten paired distinct certified held-out physical states; six original jobs retained; no relocation/deletion/rerun",
+  "state": "complete",
+  "planned": 10,
+  "valid": 10,
+  "success": 1,
+  "failed": 9,
+  "invalid": 0,
+  "success_rate": 0.1,
+  "manual_video_review": "pending user review; no behavioral causal conclusion",
+  "baseline_12k_summary": {
+    "valid": 10,
+    "success": 1,
+    "failed": 9,
+    "invalid": 0
+  },
+  "jobs": [
+    {
+      "job_id": "18c95e25cc3e",
+      "eval": "eval001",
+      "gpu": 0,
+      "pid": 219994,
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval001",
+      "state": "complete"
+    },
+    {
+      "job_id": "7a570e163462",
+      "eval": "eval002",
+      "gpu": 1,
+      "pid": 222305,
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval002",
+      "state": "complete"
+    },
+    {
+      "job_id": "75dd8e6f6771",
+      "eval": "eval003",
+      "gpu": 0,
+      "pid": 285236,
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval003",
+      "state": "complete"
+    },
+    {
+      "job_id": "4ce307fa2515",
+      "eval": "eval004",
+      "gpu": 1,
+      "pid": 285386,
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval004",
+      "state": "complete"
+    },
+    {
+      "job_id": "0237c8ce6d67",
+      "eval": "eval005",
+      "gpu": 0,
+      "pid": 294943,
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval005",
+      "state": "complete"
+    },
+    {
+      "job_id": "4de9b644b63b",
+      "eval": "eval006",
+      "gpu": 1,
+      "pid": 296379,
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval006",
+      "state": "complete"
+    }
+  ],
+  "records": [
+    {
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "source_episode_id": 8182,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 954,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 954,
+      "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 630.4462991879991,
+      "video_ref": "env01/videos/env01-ep8182-f1712-f2189-r001-a01.mp4",
+      "job_id": "18c95e25cc3e",
+      "eval": "eval001",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval001",
+      "task_instance_id": 282,
+      "raw_episode_id": 402820,
+      "budget": {
+        "skill_3": 954
+      },
+      "baseline_12k": {
+        "job_id": "814293ae6092",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003",
+        "valid": true,
+        "success": false,
+        "steps": 954
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval001&path=env01%2Fvideos%2Fenv01-ep8182-f1712-f2189-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1809745
+    },
+    {
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "source_episode_id": 8188,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 484,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 484,
+      "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+      "sequence_success": false,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 487.44729300900144,
+      "video_ref": "env02/videos/env02-ep8188-f891-f1133-r001-a01.mp4",
+      "job_id": "18c95e25cc3e",
+      "eval": "eval001",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval001",
+      "task_instance_id": 288,
+      "raw_episode_id": 402880,
+      "budget": {
+        "skill_3": 484
+      },
+      "baseline_12k": {
+        "job_id": "814293ae6092",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003",
+        "valid": true,
+        "success": false,
+        "steps": 484
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval001&path=env02%2Fvideos%2Fenv02-ep8188-f891-f1133-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 801945
+    },
+    {
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "source_episode_id": 8181,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 686,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 686,
+      "state_ref": "native-state:fda58e9fd1bd70202002c0609a4b426f953e6fc69ed00d8088a1b2a30cb91095",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 550.3026066989987,
+      "video_ref": "env01/videos/env01-ep8181-f1506-f1849-r001-a01.mp4",
+      "job_id": "7a570e163462",
+      "eval": "eval002",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval002",
+      "task_instance_id": 281,
+      "raw_episode_id": 402810,
+      "budget": {
+        "skill_3": 686
+      },
+      "baseline_12k": {
+        "job_id": "9f72e33fe849",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004",
+        "valid": true,
+        "success": false,
+        "steps": 686
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval002&path=env01%2Fvideos%2Fenv01-ep8181-f1506-f1849-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1409400
+    },
+    {
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "source_episode_id": 8186,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 970,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 970,
+      "state_ref": "native-state:9d3eacc03ffbfd7d08af8b954e1384974a786041b3022c324b8a3ad4b7bc6bf9",
+      "sequence_success": false,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 623.5883591700003,
+      "video_ref": "env02/videos/env02-ep8186-f1608-f2093-r001-a01.mp4",
+      "job_id": "7a570e163462",
+      "eval": "eval002",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval002",
+      "task_instance_id": 286,
+      "raw_episode_id": 402860,
+      "budget": {
+        "skill_3": 970
+      },
+      "baseline_12k": {
+        "job_id": "9f72e33fe849",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004",
+        "valid": true,
+        "success": false,
+        "steps": 970
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval002&path=env02%2Fvideos%2Fenv02-ep8186-f1608-f2093-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1438651
+    },
+    {
+      "unit_id": "env01-ep8190-f1267-f1642-r001-a01",
+      "source_episode_id": 8190,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 750,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 750,
+      "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 612.9485931259987,
+      "video_ref": "env01/videos/env01-ep8190-f1267-f1642-r001-a01.mp4",
+      "job_id": "75dd8e6f6771",
+      "eval": "eval003",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval003",
+      "task_instance_id": 291,
+      "raw_episode_id": 402910,
+      "budget": {
+        "skill_3": 750
+      },
+      "baseline_12k": {
+        "job_id": "dc1ec465e57c",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006",
+        "valid": true,
+        "success": false,
+        "steps": 750
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval003&path=env01%2Fvideos%2Fenv01-ep8190-f1267-f1642-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1168862
+    },
+    {
+      "unit_id": "env02-ep8187-f1808-f2229-r001-a01",
+      "source_episode_id": 8187,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "success",
+          "steps": 511
+        }
+      ],
+      "steps": 511,
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "sequence_success": true,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 549.1620553909961,
+      "video_ref": "env02/videos/env02-ep8187-f1808-f2229-r001-a01.mp4",
+      "job_id": "75dd8e6f6771",
+      "eval": "eval003",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval003",
+      "task_instance_id": 287,
+      "raw_episode_id": 402870,
+      "budget": {
+        "skill_3": 842
+      },
+      "baseline_12k": {
+        "job_id": "dc1ec465e57c",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006",
+        "valid": true,
+        "success": true,
+        "steps": 207
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval003&path=env02%2Fvideos%2Fenv02-ep8187-f1808-f2229-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1043859
+    },
+    {
+      "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+      "source_episode_id": 8191,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 858,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 858,
+      "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 641.5319170989969,
+      "video_ref": "env01/videos/env01-ep8191-f1332-f1761-r001-a01.mp4",
+      "job_id": "4ce307fa2515",
+      "eval": "eval004",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval004",
+      "task_instance_id": 292,
+      "raw_episode_id": 402920,
+      "budget": {
+        "skill_3": 858
+      },
+      "baseline_12k": {
+        "job_id": "0b59d83ecee1",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval008",
+        "valid": true,
+        "success": false,
+        "steps": 858
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval004&path=env01%2Fvideos%2Fenv01-ep8191-f1332-f1761-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1740752
+    },
+    {
+      "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+      "source_episode_id": 8192,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 616,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 616,
+      "state_ref": "native-state:3159bf9177e2810738760868f7c2a105542efbf349cae56a834f1fabdd935e38",
+      "sequence_success": false,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 583.9082832009954,
+      "video_ref": "env02/videos/env02-ep8192-f1207-f1515-r001-a01.mp4",
+      "job_id": "4ce307fa2515",
+      "eval": "eval004",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval004",
+      "task_instance_id": 293,
+      "raw_episode_id": 402930,
+      "budget": {
+        "skill_3": 616
+      },
+      "baseline_12k": {
+        "job_id": "0b59d83ecee1",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval008",
+        "valid": true,
+        "success": false,
+        "steps": 616
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval004&path=env02%2Fvideos%2Fenv02-ep8192-f1207-f1515-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1345726
+    },
+    {
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "source_episode_id": 8183,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 602,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 602,
+      "state_ref": "native-state:4a639e21bfb615441c4a46e99c3a8b7c942376b1a3c089383a7f1b928638461d",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 448.75729062999744,
+      "video_ref": "videos/ep8183-f1182-f1483-r001-a01.mp4",
+      "job_id": "0237c8ce6d67",
+      "eval": "eval005",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval005",
+      "task_instance_id": 283,
+      "raw_episode_id": 402830,
+      "budget": {
+        "skill_3": 602
+      },
+      "baseline_12k": {
+        "job_id": "c739d2d9eec0",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval005",
+        "valid": true,
+        "success": false,
+        "steps": 602
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval005&path=videos%2Fep8183-f1182-f1483-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1185162
+    },
+    {
+      "unit_id": "ep8185-f1622-f2173-r001-a01",
+      "source_episode_id": 8185,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 1102,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 1102,
+      "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 586.0647719199987,
+      "video_ref": "videos/ep8185-f1622-f2173-r001-a01.mp4",
+      "job_id": "4de9b644b63b",
+      "eval": "eval006",
+      "output": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval006",
+      "task_instance_id": 285,
+      "raw_episode_id": 402850,
+      "budget": {
+        "skill_3": 1102
+      },
+      "baseline_12k": {
+        "job_id": "6c6ce242ee38",
+        "output": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval007",
+        "valid": true,
+        "success": false,
+        "steps": 1102
+      },
+      "pairing_verified": {
+        "state": true,
+        "seed": true,
+        "budget": true,
+        "task_prompt": true,
+        "TE_on_RTC_off": true
+      },
+      "video_url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain008%2Fstep020000%2Feval%2Ftask040%2Feval006&path=videos%2Fep8185-f1622-f2173-r001-a01.mp4",
+      "video_http": 206,
+      "video_bytes": 1598009
+    }
+  ],
+  "cleanup": {
+    "state": "stopped",
+    "port": 5584,
+    "pid": 2794148,
+    "start_ticks": 1471944156,
+    "stop_http": 202,
+    "stop_response_time": "2026-12-04T21:50:00+08:00",
+    "no_active_evaluations": true,
+    "no_pipeline_consumers": true,
+    "no_established_connections_before_stop": true,
+    "pid_exists_after_stop": false,
+    "listeners_after_stop": [],
+    "gpu2_memory_before_mib": 6777,
+    "gpu2_memory_after_mib": 32,
+    "gpu2_memory_free_mib": 81120,
+    "gpu3_memory_after_mib": 36
+  },
+  "verified_at": "2026-12-04T21:51:42.979822+08:00"
+}

@@ -1,0 +1,2933 @@
+{
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval002/env01/progress/env01-ep8180-f1377-f1840-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3638532.707078415,
+      "eef_world_m": [
+        6.899053573608398,
+        -0.22427676618099213,
+        0.463005393743515
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.55357551574707,
+          -0.48161205649375916,
+          0.9761059284210205
+        ],
+        "quaternion": [
+          -0.004865995608270168,
+          0.010614220052957535,
+          0.43715590238571167,
+          0.8993099927902222
+        ]
+      },
+      "bag_base_cm": [
+        90.76768778827466,
+        9.311908085774787,
+        97.08746592184848
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.917990684509277,
+          0.17316074669361115,
+          0.005307093262672424
+        ],
+        "quaternion": [
+          6.693694740533829e-05,
+          1.985459675779566e-05,
+          -0.4360370934009552,
+          0.899928867816925
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -60.75452581730305,
+        -35.42430327490385,
+        -51.31211709153452
+      ],
+      "distance_to_bag_origin_cm": 87.05702631423135,
+      "mean_finger_q_m": 0.049999915063381195,
+      "right_gripper_command": null
+    },
+    "actual_steps": 926,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 926,
+      "monotonic_s": 3638835.100793096,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 265,
+      "monotonic_s": 3638623.131101169,
+      "eef_world_m": [
+        7.346768379211426,
+        -0.5647493600845337,
+        1.0009949207305908
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.553574562072754,
+          -0.4816131293773651,
+          0.9761059880256653
+        ],
+        "quaternion": [
+          -0.004862149711698294,
+          0.010605979710817337,
+          0.4371556043624878,
+          0.8993102312088013
+        ]
+      },
+      "bag_base_cm": [
+        77.53723083006506,
+        6.2680981701680345,
+        97.09453441974436
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.968786239624023,
+          0.03160778433084488,
+          0.005285292863845825
+        ],
+        "quaternion": [
+          2.4495646357536316e-05,
+          7.627728336956352e-05,
+          -0.3898683190345764,
+          0.9208707213401794
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -8.424732743661918,
+        -20.63580393419252,
+        2.487252494332563
+      ],
+      "distance_to_bag_origin_cm": 22.427636767403506,
+      "mean_finger_q_m": 0.049999261274933815,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 926,
+      "monotonic_s": 3638835.004984534,
+      "eef_world_m": [
+        6.454694747924805,
+        -0.6451648473739624,
+        1.095847249031067
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.553577423095703,
+          -0.48160967230796814,
+          0.9761059880256653
+        ],
+        "quaternion": [
+          -0.004872944671660662,
+          0.010626538656651974,
+          0.43715623021125793,
+          0.8993096351623535
+        ]
+      },
+      "bag_base_cm": [
+        73.68493172665755,
+        0.4926408754641466,
+        97.065059625556
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.004716873168945,
+          0.009885407984256744,
+          0.005375131964683533
+        ],
+        "quaternion": [
+          -0.0002559083513915539,
+          3.862052471959032e-05,
+          -0.3605271279811859,
+          0.9327487945556641
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -70.32030023229929,
+        -86.01651553994205,
+        11.93857782531308
+      ],
+      "distance_to_bag_origin_cm": 111.74217640035396,
+      "mean_finger_q_m": 0.04999997653067112,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      1.0,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.04999428242444992,
+      0.05000000074505806
+    ],
+    "log_sha256": "3b4710ca2c47bea770a587991d5c7e23f7bf3a346b0d66d997b08a616a7d5319"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval002/env01/progress/env01-ep8180-f1377-f1840-r002-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3639228.164542931,
+      "eef_world_m": [
+        6.899053573608398,
+        -0.22427676618099213,
+        0.463005393743515
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.55357551574707,
+          -0.48161205649375916,
+          0.9761059284210205
+        ],
+        "quaternion": [
+          -0.004865995608270168,
+          0.010614220052957535,
+          0.43715590238571167,
+          0.8993099927902222
+        ]
+      },
+      "bag_base_cm": [
+        90.76768778827466,
+        9.311908085774787,
+        97.08746592184848
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.917990684509277,
+          0.17316074669361115,
+          0.005307093262672424
+        ],
+        "quaternion": [
+          6.693694740533829e-05,
+          1.985459675779566e-05,
+          -0.4360370934009552,
+          0.899928867816925
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -60.75452581730305,
+        -35.42430327490385,
+        -51.31211709153452
+      ],
+      "distance_to_bag_origin_cm": 87.05702631423135,
+      "mean_finger_q_m": 0.049999915063381195,
+      "right_gripper_command": null
+    },
+    "actual_steps": 926,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 926,
+      "monotonic_s": 3639524.476010588,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 187,
+      "monotonic_s": 3639290.718909232,
+      "eef_world_m": [
+        7.356009006500244,
+        -0.6092520356178284,
+        1.0731650590896606
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.553574562072754,
+          -0.48161330819129944,
+          0.9761058688163757
+        ],
+        "quaternion": [
+          -0.004861822351813316,
+          0.01060507819056511,
+          0.43715599179267883,
+          0.8993099927902222
+        ]
+      },
+      "bag_base_cm": [
+        81.46755598908358,
+        11.496060839709656,
+        97.09544864069471
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.954834938049316,
+          0.08290664851665497,
+          0.005285143852233887
+        ],
+        "quaternion": [
+          2.899300307035446e-05,
+          7.607273437315598e-05,
+          -0.43323826789855957,
+          0.9012794494628906
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -2.373914267988992,
+        -23.40120002173562,
+        9.705214482917508
+      ],
+      "distance_to_bag_origin_cm": 25.444897308545762,
+      "mean_finger_q_m": 0.04999939724802971,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 926,
+      "monotonic_s": 3639524.386655036,
+      "eef_world_m": [
+        6.443912029266357,
+        -0.6092978715896606,
+        1.0821568965911865
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.553571701049805,
+          -0.4816175103187561,
+          0.9761061072349548
+        ],
+        "quaternion": [
+          -0.004848187789320946,
+          0.010579103603959084,
+          0.437156617641449,
+          0.8993101119995117
+        ]
+      },
+      "bag_base_cm": [
+        73.8109426305583,
+        -1.8484660557335422,
+        96.49026695235318
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.017491340637207,
+          0.01822138950228691,
+          0.007104948163032532
+        ],
+        "quaternion": [
+          -0.0055642868392169476,
+          -0.0007363930926658213,
+          -0.3607703745365143,
+          0.9326378703117371
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -73.43112329590377,
+        -84.22195448711118,
+        10.172015477728044
+      ],
+      "distance_to_bag_origin_cm": 112.20042922199079,
+      "mean_finger_q_m": 0.049999700859189034,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      0.921875,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.048078760504722595,
+      0.05000000074505806
+    ],
+    "log_sha256": "89d7cbdeae6b11b408676799227805737d61c72a14ea42d45cd0f775ebb13113"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval002/env02/progress/env02-ep8180-f1377-f1840-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3638539.747393524,
+      "eef_world_m": [
+        6.899053573608398,
+        -0.22427676618099213,
+        0.463005393743515
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.55357551574707,
+          -0.48161205649375916,
+          0.9761059284210205
+        ],
+        "quaternion": [
+          -0.004865995608270168,
+          0.010614220052957535,
+          0.43715590238571167,
+          0.8993099927902222
+        ]
+      },
+      "bag_base_cm": [
+        90.76768778827466,
+        9.311908085774787,
+        97.08746592184848
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.917990684509277,
+          0.17316074669361115,
+          0.005307093262672424
+        ],
+        "quaternion": [
+          6.693694740533829e-05,
+          1.985459675779566e-05,
+          -0.4360370934009552,
+          0.899928867816925
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -60.75452581730305,
+        -35.42430327490385,
+        -51.31211709153452
+      ],
+      "distance_to_bag_origin_cm": 87.05702631423135,
+      "mean_finger_q_m": 0.049999915063381195,
+      "right_gripper_command": null
+    },
+    "actual_steps": 926,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 926,
+      "monotonic_s": 3638840.22304555,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 244,
+      "monotonic_s": 3638621.501441611,
+      "eef_world_m": [
+        7.314235210418701,
+        -0.624913215637207,
+        1.0500465631484985
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.5535759925842285,
+          -0.48161062598228455,
+          0.9761059284210205
+        ],
+        "quaternion": [
+          -0.004869977943599224,
+          0.010621112771332264,
+          0.43715542554855347,
+          0.8993101119995117
+        ]
+      },
+      "bag_base_cm": [
+        80.83493509434354,
+        10.975000397133597,
+        97.0952805421388
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.959173202514648,
+          0.07733087241649628,
+          0.005285277962684631
+        ],
+        "quaternion": [
+          2.863723784685135e-05,
+          7.587394065922126e-05,
+          -0.43027591705322266,
+          0.9026975035667419
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -3.94108573917094,
+        -27.616649370813523,
+        7.393051222935341
+      ],
+      "distance_to_bag_origin_cm": 28.859462862866287,
+      "mean_finger_q_m": 0.04999950900673866,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 926,
+      "monotonic_s": 3638840.124951619,
+      "eef_world_m": [
+        6.443746089935303,
+        -0.5344225764274597,
+        1.3648080825805664
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.553577423095703,
+          -0.48160967230796814,
+          0.9761059880256653
+        ],
+        "quaternion": [
+          -0.004872944671660662,
+          0.010626538656651974,
+          0.43715623021125793,
+          0.8993096351623535
+        ]
+      },
+      "bag_base_cm": [
+        73.18613650564055,
+        3.5959321271114,
+        97.02220377569894
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.0117716789245605,
+          0.010992445051670074,
+          0.00552135705947876
+        ],
+        "quaternion": [
+          -0.0007047876715660095,
+          -1.0148451110580936e-05,
+          -0.38421276211738586,
+          0.9232444763183594
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -74.44803326324066,
+        -82.5087132315388,
+        38.80523048593643
+      ],
+      "distance_to_bag_origin_cm": 117.71168630248627,
+      "mean_finger_q_m": 0.04999998398125172,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      1.0,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.049992458894848824,
+      0.05000000074505806
+    ],
+    "log_sha256": "14262833befd9ba40b41a4a06ed86eedb6f3a88d6b92151fd90f2d602ca0b9b9"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval002/env02/progress/env02-ep8180-f1377-f1840-r002-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3639237.000183488,
+      "eef_world_m": [
+        6.899053573608398,
+        -0.22427676618099213,
+        0.463005393743515
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.55357551574707,
+          -0.48161205649375916,
+          0.9761059284210205
+        ],
+        "quaternion": [
+          -0.004865995608270168,
+          0.010614220052957535,
+          0.43715590238571167,
+          0.8993099927902222
+        ]
+      },
+      "bag_base_cm": [
+        90.76768778827466,
+        9.311908085774787,
+        97.08746592184848
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.917990684509277,
+          0.17316074669361115,
+          0.005307093262672424
+        ],
+        "quaternion": [
+          6.693694740533829e-05,
+          1.985459675779566e-05,
+          -0.4360370934009552,
+          0.899928867816925
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -60.75452581730305,
+        -35.42430327490385,
+        -51.31211709153452
+      ],
+      "distance_to_bag_origin_cm": 87.05702631423135,
+      "mean_finger_q_m": 0.049999915063381195,
+      "right_gripper_command": null
+    },
+    "actual_steps": 926,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 926,
+      "monotonic_s": 3639532.77085439,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 190,
+      "monotonic_s": 3639299.70239969,
+      "eef_world_m": [
+        7.338969707489014,
+        -0.6174309849739075,
+        1.0224504470825195
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.5535759925842285,
+          -0.4816116690635681,
+          0.9761059880256653
+        ],
+        "quaternion": [
+          -0.004867284558713436,
+          0.010615966282784939,
+          0.4371556043624878,
+          0.8993101119995117
+        ]
+      },
+      "bag_base_cm": [
+        79.86581548975826,
+        11.122668821682256,
+        97.09501006536703
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.962888240814209,
+          0.0675380676984787,
+          0.0052852630615234375
+        ],
+        "quaternion": [
+          2.7676112949848175e-05,
+          7.538067438872531e-05,
+          -0.4292570948600769,
+          0.903182327747345
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -3.0212679684634973,
+        -25.217202245287716,
+        4.63359153489471
+      ],
+      "distance_to_bag_origin_cm": 25.816768400013512,
+      "mean_finger_q_m": 0.04999983124434948,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 926,
+      "monotonic_s": 3639532.673120177,
+      "eef_world_m": [
+        6.673909664154053,
+        -0.6661124229431152,
+        1.283487319946289
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.553577423095703,
+          -0.48160967230796814,
+          0.9761059880256653
+        ],
+        "quaternion": [
+          -0.004872944671660662,
+          0.010626538656651974,
+          0.43715623021125793,
+          0.8993096351623535
+        ]
+      },
+      "bag_base_cm": [
+        72.73575741430449,
+        7.476735862259962,
+        97.09046610801752
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.006969928741455,
+          0.004237893968820572,
+          0.0052983760833740234
+        ],
+        "quaternion": [
+          -1.9351020455360413e-05,
+          7.596950308652595e-05,
+          -0.4028056263923645,
+          0.915285587310791
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -45.82035868276608,
+        -77.3296092315964,
+        30.725003757928697
+      ],
+      "distance_to_bag_origin_cm": 94.99157406457994,
+      "mean_finger_q_m": 0.04999980330467224,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      0.97265625,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.04934094101190567,
+      0.05000000074505806
+    ],
+    "log_sha256": "e9f578fde711d040bfa97b238f06479fdda5a56e56710a17fde8086be8dce7b4"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003/env01/progress/env01-ep8182-f1712-f2189-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3659419.436765059,
+      "eef_world_m": [
+        7.0102763175964355,
+        0.11877895891666412,
+        0.5111654996871948
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.492738246917725,
+          -0.6222609281539917,
+          0.976105809211731
+        ],
+        "quaternion": [
+          -0.011661073192954063,
+          -0.0005924591096118093,
+          0.9972490072250366,
+          -0.07319995015859604
+        ]
+      },
+      "bag_base_cm": [
+        102.95035755697694,
+        10.308405270058934,
+        97.06969725947062
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.301427841186523,
+          0.39449092745780945,
+          0.005347117781639099
+        ],
+        "quaternion": [
+          0.00010843109339475632,
+          -0.00011841080413432792,
+          -0.6758790612220764,
+          0.7370125651359558
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -77.99560672947031,
+        -41.68002585187852,
+        -46.47851883289635
+      ],
+      "distance_to_bag_origin_cm": 99.90390977809038,
+      "mean_finger_q_m": 0.04999985545873642,
+      "right_gripper_command": null
+    },
+    "actual_steps": 954,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 954,
+      "monotonic_s": 3659661.966754151,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 300,
+      "monotonic_s": 3659497.929571828,
+      "eef_world_m": [
+        7.369468688964844,
+        -0.547837495803833,
+        1.0522563457489014
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.496506214141846,
+          -0.6216055154800415,
+          0.9760622978210449
+        ],
+        "quaternion": [
+          0.00968637503683567,
+          0.001529854373075068,
+          0.9972756505012512,
+          -0.07311046868562698
+        ]
+      },
+      "bag_base_cm": [
+        93.27182306563378,
+        -2.32130491420118,
+        97.09262848578892
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.312726974487305,
+          0.2932809293270111,
+          0.005285337567329407
+        ],
+        "quaternion": [
+          4.4508837163448334e-05,
+          6.711392052238807e-05,
+          -0.6239969730377197,
+          0.7814267873764038
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -10.005972655257828,
+        -10.756851306313528,
+        7.617646858745249
+      ],
+      "distance_to_bag_origin_cm": 16.54865144647121,
+      "mean_finger_q_m": 0.04999971762299538,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 954,
+      "monotonic_s": 3659661.850676563,
+      "eef_world_m": [
+        6.816492557525635,
+        -0.4269256591796875,
+        1.3403509855270386
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.497527599334717,
+          -0.6214653849601746,
+          0.9760218858718872
+        ],
+        "quaternion": [
+          0.015526046976447105,
+          0.002107898937538266,
+          0.9972119927406311,
+          -0.07295800000429153
+        ]
+      },
+      "bag_base_cm": [
+        76.01751828192829,
+        -5.1326722955002575,
+        97.08576242768586
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.3546061515808105,
+          0.1270722597837448,
+          0.005285099148750305
+        ],
+        "quaternion": [
+          4.3021515011787415e-05,
+          6.781508272979409e-05,
+          -0.6110402345657349,
+          0.791599690914154
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -36.07344122263738,
+        -60.95686107384503,
+        36.42624087030411
+      ],
+      "distance_to_bag_origin_cm": 79.64861115764533,
+      "mean_finger_q_m": 0.049999937415122986,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      1.0,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.04999643564224243,
+      0.05000000074505806
+    ],
+    "log_sha256": "ef4df087531eccb6157392ae3442ca9fbb63633d9a85e418bc442b24b41c7458"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003/env02/progress/env02-ep8188-f891-f1133-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3659418.263791233,
+      "eef_world_m": [
+        6.781209468841553,
+        -0.07843735814094543,
+        0.48411092162132263
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.480058670043945,
+          -0.49765095114707947,
+          0.9761061072349548
+        ],
+        "quaternion": [
+          -0.009684224613010883,
+          -0.006492170970886946,
+          0.8177760243415833,
+          -0.5754184722900391
+        ]
+      },
+      "bag_base_cm": [
+        114.53006219735255,
+        11.553172817057257,
+        97.0827194670374
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.6898627281188965,
+          0.3394462764263153,
+          0.005320370197296143
+        ],
+        "quaternion": [
+          9.005703032016754e-05,
+          -1.4355102393892594e-05,
+          -0.4415251314640045,
+          0.8972489833831787
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -75.84988317758284,
+        -29.802824753141383,
+        -49.19840328816085
+      ],
+      "distance_to_bag_origin_cm": 95.19398643030594,
+      "mean_finger_q_m": 0.04999992437660694,
+      "right_gripper_command": null
+    },
+    "actual_steps": 484,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 484,
+      "monotonic_s": 3659544.152035188,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 267,
+      "monotonic_s": 3659488.658190383,
+      "eef_world_m": [
+        7.358896732330322,
+        -0.5955908298492432,
+        1.03944730758667
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.480057239532471,
+          -0.4976543188095093,
+          0.9761058688163757
+        ],
+        "quaternion": [
+          -0.009700560010969639,
+          -0.006503939628601074,
+          0.817776083946228,
+          -0.5754181146621704
+        ]
+      },
+      "bag_base_cm": [
+        74.20507168642759,
+        2.4524305555990975,
+        97.02623686252595
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.936623573303223,
+          0.0075523629784584045,
+          0.005489706993103027
+        ],
+        "quaternion": [
+          0.00017586909234523773,
+          -0.00032025124528445303,
+          -0.3807772696018219,
+          0.9246668815612793
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -1.7031645249226641,
+        -15.481987427523492,
+        6.343737416157672
+      ],
+      "distance_to_bag_origin_cm": 16.81771880060096,
+      "mean_finger_q_m": 0.04999973066151142,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 484,
+      "monotonic_s": 3659544.021013175,
+      "eef_world_m": [
+        7.212381839752197,
+        -0.6007136702537537,
+        1.152942180633545
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.480056285858154,
+          -0.49765658378601074,
+          0.9761058688163757
+        ],
+        "quaternion": [
+          -0.009710007347166538,
+          -0.006510963197797537,
+          0.8177762031555176,
+          -0.5754176378250122
+        ]
+      },
+      "bag_base_cm": [
+        74.00458413946893,
+        1.2888577723697474,
+        97.08323401104379
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.939478397369385,
+          0.008003510534763336,
+          0.005316108465194702
+        ],
+        "quaternion": [
+          -8.582323789596558e-05,
+          6.384103471646085e-05,
+          -0.37542951107025146,
+          0.9268510341644287
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -12.050700609040536,
+        -26.032632338001683,
+        17.67759260020959
+      ],
+      "distance_to_bag_origin_cm": 33.69591271155151,
+      "mean_finger_q_m": 0.04999980516731739,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      1.0,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.04999670572578907,
+      0.05000000074505806
+    ],
+    "log_sha256": "5598fd1a87d8775e10a4665e68b8a7f1ef2cbbb4c3c36d62a86fb0521eddb00f"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004/env01/progress/env01-ep8181-f1506-f1849-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3669977.562528458,
+      "eef_world_m": [
+        6.782998561859131,
+        -0.005211155861616135,
+        0.5424765348434448
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.582379341125488,
+          -0.5422870516777039,
+          0.9761057496070862
+        ],
+        "quaternion": [
+          -0.00603712210431695,
+          0.009993205778300762,
+          0.5362610816955566,
+          0.8439714312553406
+        ]
+      },
+      "bag_base_cm": [
+        113.53719512165983,
+        5.450777727716856,
+        97.07787152617213
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.868715763092041,
+          0.3424365520477295,
+          0.005332723259925842
+        ],
+        "quaternion": [
+          0.00011175870895385742,
+          -4.743635872728191e-05,
+          -0.45278701186180115,
+          0.8916187286376953
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -90.52512021183657,
+        -32.868897556458435,
+        -43.35646440262482
+      ],
+      "distance_to_bag_origin_cm": 105.6169704178109,
+      "mean_finger_q_m": 0.04999988526105881,
+      "right_gripper_command": null
+    },
+    "actual_steps": 686,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 686,
+      "monotonic_s": 3670158.514823465,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 372,
+      "monotonic_s": 3670078.068083928,
+      "eef_world_m": [
+        7.488569736480713,
+        -0.635016679763794,
+        1.06507408618927
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.581637382507324,
+          -0.5469384789466858,
+          0.9771747589111328
+        ],
+        "quaternion": [
+          0.015014741569757462,
+          -0.018175505101680756,
+          0.5374595522880554,
+          0.8429599404335022
+        ]
+      },
+      "bag_base_cm": [
+        78.46771315021859,
+        6.493790188624421,
+        97.08045668789211
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.01644229888916,
+          0.0015400201082229614,
+          0.006544843316078186
+        ],
+        "quaternion": [
+          -0.0021816431544721127,
+          0.0008991292561404407,
+          -0.41631028056144714,
+          0.9092196226119995
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        0.588697604594674,
+        -12.841656098775259,
+        8.7293641842548
+      ],
+      "distance_to_bag_origin_cm": 15.53886994992317,
+      "mean_finger_q_m": 0.049999725073575974,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 686,
+      "monotonic_s": 3670158.386750627,
+      "eef_world_m": [
+        7.315758228302002,
+        -0.7182521224021912,
+        1.1424576044082642
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.585092544555664,
+          -0.5377691984176636,
+          0.9760230183601379
+        ],
+        "quaternion": [
+          0.008655872195959091,
+          -0.013075276277959347,
+          0.49928247928619385,
+          0.8662974238395691
+        ]
+      },
+      "bag_base_cm": [
+        77.8829021277923,
+        6.639554006438404,
+        97.07117228183661
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.0199127197265625,
+          0.002232775092124939,
+          0.0053357332944869995
+        ],
+        "quaternion": [
+          -0.0001337435096502304,
+          6.370155460899696e-05,
+          -0.4114237129688263,
+          0.9114443063735962
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -4.279665513133998,
+        -32.142695835037536,
+        16.63391217014433
+      ],
+      "distance_to_bag_origin_cm": 36.443865216911824,
+      "mean_finger_q_m": 0.04999994859099388,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      1.0,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.04999694600701332,
+      0.05000000074505806
+    ],
+    "native_record": {
+      "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+      "source_episode_id": 8181,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 686,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 686,
+      "state_ref": "native-state:fda58e9fd1bd70202002c0609a4b426f953e6fc69ed00d8088a1b2a30cb91095",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 522.5607426520437,
+      "video_ref": "videos/env01-ep8181-f1506-f1849-r001-a01.mp4"
+    },
+    "job_id": "9f72e33fe849",
+    "log_sha256": "845dbd3a94761193e328e57b14f3d9dbe1c78cd72b6b8e4b94a1a9135cefbef9"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004/env02/progress/env02-ep8186-f1608-f2093-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3669977.114995719,
+      "eef_world_m": [
+        7.082746505737305,
+        0.007284495979547501,
+        0.45570868253707886
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.605652809143066,
+          -0.5896905660629272,
+          0.9761059880256653
+        ],
+        "quaternion": [
+          0.008260722272098064,
+          0.008227952755987644,
+          -0.6923079490661621,
+          0.7215079665184021
+        ]
+      },
+      "bag_base_cm": [
+        95.02449103937396,
+        11.562020933180934,
+        97.08600803144599
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.317770004272461,
+          0.32331690192222595,
+          0.005310744047164917
+        ],
+        "quaternion": [
+          7.407832890748978e-05,
+          -7.426147021760698e-06,
+          -0.6389617323875427,
+          0.7692385911941528
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -68.27301094974277,
+        -40.45772716247043,
+        -52.04041944858017
+      ],
+      "distance_to_bag_origin_cm": 94.90118979242969,
+      "mean_finger_q_m": 0.05000000074505806,
+      "right_gripper_command": null
+    },
+    "actual_steps": 970,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 970,
+      "monotonic_s": 3670237.002647743,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 226,
+      "monotonic_s": 3670039.219301702,
+      "eef_world_m": [
+        7.408710956573486,
+        -0.6295756101608276,
+        0.9951022267341614
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.605652809143066,
+          -0.5896936655044556,
+          0.9761057496070862
+        ],
+        "quaternion": [
+          0.008274029940366745,
+          0.00824267603456974,
+          -0.6923080086708069,
+          0.7215076088905334
+        ]
+      },
+      "bag_base_cm": [
+        82.34987246506468,
+        9.768611330801209,
+        97.0953209903082
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.2120680809021,
+          0.14040341973304749,
+          0.005285397171974182
+        ],
+        "quaternion": [
+          3.9176084101200104e-05,
+          6.99088050168939e-05,
+          -0.5623446106910706,
+          0.8269029855728149
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -3.529590206307481,
+        -19.781602793157774,
+        1.8988104453821049
+      ],
+      "distance_to_bag_origin_cm": 20.183540062722304,
+      "mean_finger_q_m": 0.049999555572867393,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 970,
+      "monotonic_s": 3670236.90140015,
+      "eef_world_m": [
+        6.8101887702941895,
+        -0.5703497529029846,
+        1.4357582330703735
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.605652809143066,
+          -0.5896957516670227,
+          0.9761058688163757
+        ],
+        "quaternion": [
+          0.008280196227133274,
+          0.008249479345977306,
+          -0.6923078894615173,
+          0.7215076684951782
+        ]
+      },
+      "bag_base_cm": [
+        76.36030494483637,
+        14.184708227297172,
+        84.0322692326812
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.273196697235107,
+          -0.01573508232831955,
+          0.043692633509635925
+        ],
+        "quaternion": [
+          0.053167637437582016,
+          -0.09402026981115341,
+          -0.4818885028362274,
+          0.8695498704910278
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -37.676245360716244,
+        -56.428345463804796,
+        61.97192102220723
+      ],
+      "distance_to_bag_origin_cm": 91.89219775009387,
+      "mean_finger_q_m": 0.04999995604157448,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      0.99609375,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.04990657418966293,
+      0.05000000074505806
+    ],
+    "native_record": {
+      "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+      "source_episode_id": 8186,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 970,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 970,
+      "state_ref": "native-state:9d3eacc03ffbfd7d08af8b954e1384974a786041b3022c324b8a3ad4b7bc6bf9",
+      "sequence_success": false,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 603.2117976099253,
+      "video_ref": "videos/env02-ep8186-f1608-f2093-r001-a01.mp4"
+    },
+    "job_id": "9f72e33fe849",
+    "log_sha256": "214d7aa7359f8450d30cd998a1b628fb6d06c464faf89f3eed254e233f126e69"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval005/progress/ep8183-f1182-f1483-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3671933.31466747,
+      "eef_world_m": [
+        6.961557388305664,
+        -0.007008581422269344,
+        0.5491986274719238
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.66140079498291,
+          -0.5998346209526062,
+          0.976105809211731
+        ],
+        "quaternion": [
+          -0.01011132262647152,
+          0.005841703619807959,
+          0.8768535852432251,
+          0.4806155860424042
+        ]
+      },
+      "bag_base_cm": [
+        117.82764669071054,
+        -17.18955554712263,
+        97.0869226613154
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.007848262786865,
+          0.3956156075000763,
+          0.005323514342308044
+        ],
+        "quaternion": [
+          9.694043546915054e-05,
+          -1.8490989532438107e-05,
+          -0.4099610149860382,
+          0.9121031761169434
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -90.79282869710632,
+        -12.990648174705202,
+        -42.692378770763256
+      ],
+      "distance_to_bag_origin_cm": 101.16685469242692,
+      "mean_finger_q_m": 0.049999846145510674,
+      "right_gripper_command": null
+    },
+    "actual_steps": 602,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 602,
+      "monotonic_s": 3672097.836141365,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 158,
+      "monotonic_s": 3671977.566766602,
+      "eef_world_m": [
+        7.406217098236084,
+        -0.6849820613861084,
+        1.0853886604309082
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.661399841308594,
+          -0.5998342037200928,
+          0.9761057496070862
+        ],
+        "quaternion": [
+          -0.010112961754202843,
+          0.005842526908963919,
+          0.8768537640571594,
+          0.48061537742614746
+        ]
+      },
+      "bag_base_cm": [
+        87.32427487689867,
+        6.874234706626449,
+        97.08225351411438
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.025967597961426,
+          0.0031499825417995453,
+          0.005327343940734863
+        ],
+        "quaternion": [
+          -0.00010543316602706909,
+          6.405531894415617e-05,
+          -0.4068605601787567,
+          0.9134902954101562
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -10.740989347236585,
+        -24.666866616185853,
+        10.921918769892853
+      ],
+      "distance_to_bag_origin_cm": 29.03638142490383,
+      "mean_finger_q_m": 0.049999551847577095,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 602,
+      "monotonic_s": 3672097.718367015,
+      "eef_world_m": [
+        7.040518283843994,
+        -0.6985204815864563,
+        1.2764694690704346
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.6613993644714355,
+          -0.599833071231842,
+          0.9761056900024414
+        ],
+        "quaternion": [
+          -0.01011879462748766,
+          0.005845509935170412,
+          0.8768541216850281,
+          0.48061445355415344
+        ]
+      },
+      "bag_base_cm": [
+        87.2744869051507,
+        -0.05856467060495335,
+        97.09673445545859
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.034774303436279,
+          0.007875077426433563,
+          0.005284741520881653
+        ],
+        "quaternion": [
+          2.4801120162010193e-05,
+          8.043995330808684e-05,
+          -0.37528979778289795,
+          0.9269075989723206
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -37.73800507336308,
+        -50.28510887540847,
+        30.02932420875751
+      ],
+      "distance_to_bag_origin_cm": 69.67430810704944,
+      "mean_finger_q_m": 0.04999998398125172,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      1.0,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.049995576962828636,
+      0.05000000074505806
+    ],
+    "native_record": {
+      "unit_id": "ep8183-f1182-f1483-r001-a01",
+      "source_episode_id": 8183,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 602,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 602,
+      "state_ref": "native-state:4a639e21bfb615441c4a46e99c3a8b7c942376b1a3c089383a7f1b928638461d",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 508.69955483963713,
+      "video_ref": "videos/ep8183-f1182-f1483-r001-a01.mp4"
+    },
+    "job_id": "c739d2d9eec0",
+    "log_sha256": "4f2bacf939c83cdf01a00a615ba5db65662ed3ccd3e79873cdcf58cd842c2690"
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006/env01/progress/env01-ep8190-f1267-f1642-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3672778.718930405,
+      "eef_world_m": [
+        7.112539768218994,
+        0.14647512137889862,
+        0.5359147787094116
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.632598400115967,
+          -0.5852444171905518,
+          0.9761057496070862
+        ],
+        "quaternion": [
+          -0.011450154706835747,
+          0.0023223545867949724,
+          0.9842026829719543,
+          0.17666001617908478
+        ]
+      },
+      "bag_base_cm": [
+        102.57164514132471,
+        -1.24344012685208,
+        97.07687763443475
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.321683406829834,
+          0.3922952711582184,
+          0.005338594317436218
+        ],
+        "quaternion": [
+          0.00011059269309043884,
+          -8.092695497907698e-05,
+          -0.5852894186973572,
+          0.810824453830719
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -85.82528519514311,
+        -26.33275268937699,
+        -44.01172905643083
+      ],
+      "distance_to_bag_origin_cm": 99.98212613235816,
+      "mean_finger_q_m": 0.04999999329447746,
+      "right_gripper_command": null
+    },
+    "actual_steps": 750,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 750,
+      "monotonic_s": 3672980.066562831,
+      "paused": false
+    },
+    "closure_status": "no_significant_measured_closure",
+    "command_strokes": [],
+    "first_commanded_attempt": null,
+    "last_commanded_attempt": null,
+    "first_closure": null,
+    "last_closure": null,
+    "nearest": {
+      "control_tick": 1,
+      "monotonic_s": 3672779.120287924,
+      "eef_world_m": [
+        7.111459732055664,
+        0.14904150366783142,
+        0.5365999341011047
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.632598400115967,
+          -0.5852445363998413,
+          0.9761056900024414
+        ],
+        "quaternion": [
+          -0.011449920944869518,
+          0.002321937819942832,
+          0.9842026829719543,
+          0.17666000127792358
+        ]
+      },
+      "bag_base_cm": [
+        102.54379167261322,
+        -1.2689105549469843,
+        97.08437108442513
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.321711540222168,
+          0.3920709192752838,
+          0.005319908261299133
+        ],
+        "quaternion": [
+          8.622370660305023e-05,
+          -2.8726721211569384e-05,
+          -0.5852099657058716,
+          0.8108819127082825
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -86.1055919039995,
+        -26.333141939518317,
+        -43.950686771884165
+      ],
+      "distance_to_bag_origin_cm": 100.19614810242636,
+      "mean_finger_q_m": 0.04999972879886627,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 750,
+      "monotonic_s": 3672979.979419908,
+      "eef_world_m": [
+        6.861846446990967,
+        0.31856706738471985,
+        0.7782168984413147
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.632599353790283,
+          -0.5852449536323547,
+          0.9761058688163757
+        ],
+        "quaternion": [
+          -0.011442502960562706,
+          0.0023208141792565584,
+          0.9842026829719543,
+          0.17665989696979523
+        ]
+      },
+      "bag_base_cm": [
+        100.95020820265846,
+        -7.103171125727102,
+        97.0983833072281
+      ],
+      "robot_world_pose": {
+        "position": [
+          7.345094680786133,
+          0.3852175176143646,
+          0.005285024642944336
+        ],
+        "quaternion": [
+          4.008691757917404e-05,
+          7.107889541657642e-05,
+          -0.5698130130767822,
+          0.821774423122406
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -111.66480233044386,
+        -40.49188460684851,
+        -19.807655649718072
+      ],
+      "distance_to_bag_origin_cm": 120.41994258720881,
+      "mean_finger_q_m": 0.04999986104667187,
+      "right_gripper_command": 1.0
+    },
+    "command_range": [
+      1.0,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.049999020993709564,
+      0.05000000074505806
+    ],
+    "log_sha256": "eacb74641ac104d43f70776c6f579fab14aa5f2f0b8ed37a19c1ec8c705d1287",
+    "native_record": {
+      "unit_id": "env01-ep8190-f1267-f1642-r001-a01",
+      "source_episode_id": 8190,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 750,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 750,
+      "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 533.8051745179109,
+      "video_ref": "videos/env01-ep8190-f1267-f1642-r001-a01.mp4"
+    }
+  },
+  "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006/env02/progress/env02-ep8187-f1808-f2229-r001-a01.jsonl": {
+    "definition": {
+      "reference": "right_eef_link origin from get_eef_position minus bag object origin; not verified contact center",
+      "axes": "instantaneous robot base: +x forward, +y left, +z up",
+      "command_index": 22,
+      "finger_open_m": 0.05,
+      "minimum_command_displacement_m": 0.005,
+      "minimum_measured_mean_finger_displacement_m": 0.005,
+      "minimum_consecutive_control_ticks": 3,
+      "event_position": "first tick of sustained >=5mm measured closure; endpoint is first tick within 0.1mm of stroke minimum q",
+      "success": "not inferred here; native stage_diagnostics is authoritative"
+    },
+    "initial": {
+      "control_tick": 0,
+      "monotonic_s": 3672780.320681769,
+      "eef_world_m": [
+        6.864564895629883,
+        -0.03694237023591995,
+        0.5451752543449402
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.4973955154418945,
+          -0.5677227973937988,
+          0.9761059880256653
+        ],
+        "quaternion": [
+          -0.00916170235723257,
+          0.007188747636973858,
+          0.8004503846168518,
+          0.5992860198020935
+        ]
+      },
+      "bag_base_cm": [
+        105.90509830579697,
+        -10.79002270766449,
+        97.07936007413034
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.921361923217773,
+          0.32752498984336853,
+          0.005339071154594421
+        ],
+        "quaternion": [
+          0.00012365635484457016,
+          -6.116036092862487e-05,
+          -0.433734267950058,
+          0.90104079246521
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -80.9599852914362,
+        -16.36809872015584,
+        -43.08832048750429
+      ],
+      "distance_to_bag_origin_cm": 93.16135209710963,
+      "mean_finger_q_m": 0.04999990575015545,
+      "right_gripper_command": null
+    },
+    "actual_steps": 207,
+    "unit_stop": {
+      "event": "unit_stop",
+      "control_tick": 207,
+      "monotonic_s": 3672836.290517565,
+      "paused": false
+    },
+    "closure_status": "measured_closure",
+    "command_strokes": [
+      {
+        "command_onset": {
+          "control_tick": 172,
+          "monotonic_s": 3672826.254432675,
+          "eef_world_m": [
+            7.351413249969482,
+            -0.6502788662910461,
+            1.0043749809265137
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.4526472091674805,
+              -0.5878579616546631,
+              1.0139248371124268
+            ],
+            "quaternion": [
+              -0.21881450712680817,
+              -0.05685202032327652,
+              0.6636213064193726,
+              0.7130882143974304
+            ]
+          },
+          "bag_base_cm": [
+            81.01398714551271,
+            -7.025730651204941,
+            100.84682328136101
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.998776912689209,
+              0.08676445484161377,
+              0.005382701754570007
+            ],
+            "quaternion": [
+              0.00020195543766021729,
+              -0.0001717668928904459,
+              -0.4310993552207947,
+              0.9023044109344482
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            -1.504593827495001,
+            -11.798090262089904,
+            -0.9487342736558516
+          ],
+          "distance_to_bag_origin_cm": 11.931422205126253,
+          "mean_finger_q_m": 0.045361388474702835,
+          "right_gripper_command": -0.86328125
+        },
+        "pre_stroke_mean_q_m": 0.049998797476291656,
+        "significant_closure": null,
+        "closure_endpoint": null
+      },
+      {
+        "command_onset": {
+          "control_tick": 174,
+          "monotonic_s": 3672826.766125041,
+          "eef_world_m": [
+            7.345798969268799,
+            -0.6490412950515747,
+            1.0000983476638794
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.447504043579102,
+              -0.5801174640655518,
+              1.0171164274215698
+            ],
+            "quaternion": [
+              -0.2426476925611496,
+              -0.06992781907320023,
+              0.6797268390655518,
+              0.6886245012283325
+            ]
+          },
+          "bag_base_cm": [
+            80.15264362250039,
+            -6.806507516266744,
+            101.10408953930663
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.998720169067383,
+              0.08672301471233368,
+              0.005584016442298889
+            ],
+            "quaternion": [
+              0.0005608666688203812,
+              -0.0006843581213615835,
+              -0.4311872720718384,
+              0.9022622108459473
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            -1.0270392009970961,
+            -12.245749427592578,
+            -1.6814180272224009
+          ],
+          "distance_to_bag_origin_cm": 12.403238148521204,
+          "mean_finger_q_m": 0.045316195115447044,
+          "right_gripper_command": -0.9453125
+        },
+        "pre_stroke_mean_q_m": 0.04941977746784687,
+        "significant_closure": null,
+        "closure_endpoint": null
+      },
+      {
+        "command_onset": {
+          "control_tick": 176,
+          "monotonic_s": 3672827.284835796,
+          "eef_world_m": [
+            7.342308521270752,
+            -0.6458536386489868,
+            0.996633768081665
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.443841934204102,
+              -0.5762514472007751,
+              1.019291877746582
+            ],
+            "quaternion": [
+              -0.26159292459487915,
+              -0.07677913457155228,
+              0.6813020706176758,
+              0.6793391108512878
+            ]
+          },
+          "bag_base_cm": [
+            79.723571069563,
+            -6.657271436869519,
+            101.21957507393668
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.9987077713012695,
+              0.08668440580368042,
+              0.005917027592658997
+            ],
+            "quaternion": [
+              0.0011522602289915085,
+              -0.0015328938607126474,
+              -0.43121790885925293,
+              0.9022457599639893
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            -0.9653310227163364,
+            -12.279991358343539,
+            -2.2223488917497742
+          ],
+          "distance_to_bag_origin_cm": 12.516744357010332,
+          "mean_finger_q_m": 0.04506874084472656,
+          "right_gripper_command": -0.92578125
+        },
+        "pre_stroke_mean_q_m": 0.04934835620224476,
+        "significant_closure": null,
+        "closure_endpoint": null
+      },
+      {
+        "command_onset": {
+          "control_tick": 178,
+          "monotonic_s": 3672827.801858899,
+          "eef_world_m": [
+            7.336838245391846,
+            -0.6456916928291321,
+            0.9926350712776184
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.432566165924072,
+              -0.5705304145812988,
+              1.0241109132766724
+            ],
+            "quaternion": [
+              -0.2780349850654602,
+              -0.11743386089801788,
+              0.7091515064239502,
+              0.6371892690658569
+            ]
+          },
+          "bag_base_cm": [
+            78.62556352677893,
+            -7.073960757182078,
+            101.65260264120212
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.998696804046631,
+              0.08667874336242676,
+              0.006092935800552368
+            ],
+            "quaternion": [
+              0.0014680856838822365,
+              -0.0019791333470493555,
+              -0.43122607469558716,
+              0.9022406339645386
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            -0.17109920379081028,
+            -12.183380177840114,
+            -3.0941560637153414
+          ],
+          "distance_to_bag_origin_cm": 12.571309059450375,
+          "mean_finger_q_m": 0.04035349749028683,
+          "right_gripper_command": -0.953125
+        },
+        "pre_stroke_mean_q_m": 0.049212219193577766,
+        "significant_closure": {
+          "control_tick": 178,
+          "monotonic_s": 3672827.801858899,
+          "eef_world_m": [
+            7.336838245391846,
+            -0.6456916928291321,
+            0.9926350712776184
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.432566165924072,
+              -0.5705304145812988,
+              1.0241109132766724
+            ],
+            "quaternion": [
+              -0.2780349850654602,
+              -0.11743386089801788,
+              0.7091515064239502,
+              0.6371892690658569
+            ]
+          },
+          "bag_base_cm": [
+            78.62556352677893,
+            -7.073960757182078,
+            101.65260264120212
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.998696804046631,
+              0.08667874336242676,
+              0.006092935800552368
+            ],
+            "quaternion": [
+              0.0014680856838822365,
+              -0.0019791333470493555,
+              -0.43122607469558716,
+              0.9022406339645386
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            -0.17109920379081028,
+            -12.183380177840114,
+            -3.0941560637153414
+          ],
+          "distance_to_bag_origin_cm": 12.571309059450375,
+          "mean_finger_q_m": 0.04035349749028683,
+          "right_gripper_command": -0.953125
+        },
+        "closure_endpoint": {
+          "control_tick": 183,
+          "monotonic_s": 3672829.202408999,
+          "eef_world_m": [
+            7.339427947998047,
+            -0.6353892683982849,
+            0.9865714907646179
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.419258117675781,
+              -0.546950101852417,
+              1.0245352983474731
+            ],
+            "quaternion": [
+              -0.2978619337081909,
+              -0.153586745262146,
+              0.7859637141227722,
+              0.519567608833313
+            ]
+          },
+          "bag_base_cm": [
+            75.69173767809949,
+            -7.067479650067901,
+            101.93578396739107
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.998773097991943,
+              0.08656252920627594,
+              0.005288854241371155
+            ],
+            "quaternion": [
+              3.429502248764038e-05,
+              6.485046469606459e-05,
+              -0.4312402307987213,
+              0.9022371768951416
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            1.868712502300362,
+            -11.766645809316344,
+            -3.7960368086044394
+          ],
+          "distance_to_bag_origin_cm": 12.50423642462493,
+          "mean_finger_q_m": 0.019889026880264282,
+          "right_gripper_command": -0.9140625
+        }
+      },
+      {
+        "command_onset": {
+          "control_tick": 188,
+          "monotonic_s": 3672830.523095985,
+          "eef_world_m": [
+            7.341461658477783,
+            -0.6235767602920532,
+            0.9815874099731445
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.421332359313965,
+              -0.53830486536026,
+              1.0226495265960693
+            ],
+            "quaternion": [
+              -0.2959136366844177,
+              -0.14243315160274506,
+              0.8067375421524048,
+              0.491245836019516
+            ]
+          },
+          "bag_base_cm": [
+            75.12271661466018,
+            -6.35257424600547,
+            101.74851508576224
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.998838901519775,
+              0.08629323542118073,
+              0.005285158753395081
+            ],
+            "quaternion": [
+              2.85319983959198e-05,
+              7.611785986227915e-05,
+              -0.4312448799610138,
+              0.9022349715232849
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            1.6199297620052684,
+            -11.570777618471487,
+            -4.10611325998846
+          ],
+          "distance_to_bag_origin_cm": 12.384152106170324,
+          "mean_finger_q_m": 0.02240209374576807,
+          "right_gripper_command": -1.0
+        },
+        "pre_stroke_mean_q_m": 0.03093412797898054,
+        "significant_closure": {
+          "control_tick": 188,
+          "monotonic_s": 3672830.523095985,
+          "eef_world_m": [
+            7.341461658477783,
+            -0.6235767602920532,
+            0.9815874099731445
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.421332359313965,
+              -0.53830486536026,
+              1.0226495265960693
+            ],
+            "quaternion": [
+              -0.2959136366844177,
+              -0.14243315160274506,
+              0.8067375421524048,
+              0.491245836019516
+            ]
+          },
+          "bag_base_cm": [
+            75.12271661466018,
+            -6.35257424600547,
+            101.74851508576224
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.998838901519775,
+              0.08629323542118073,
+              0.005285158753395081
+            ],
+            "quaternion": [
+              2.85319983959198e-05,
+              7.611785986227915e-05,
+              -0.4312448799610138,
+              0.9022349715232849
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            1.6199297620052684,
+            -11.570777618471487,
+            -4.10611325998846
+          ],
+          "distance_to_bag_origin_cm": 12.384152106170324,
+          "mean_finger_q_m": 0.02240209374576807,
+          "right_gripper_command": -1.0
+        },
+        "closure_endpoint": {
+          "control_tick": 203,
+          "monotonic_s": 3672834.590594833,
+          "eef_world_m": [
+            7.337881565093994,
+            -0.6113280653953552,
+            0.9908285140991211
+          ],
+          "bag_world_pose": {
+            "position": [
+              7.403013229370117,
+              -0.4948112666606903,
+              1.020520567893982
+            ],
+            "quaternion": [
+              -0.2806756794452667,
+              -0.13389654457569122,
+              0.8775002956390381,
+              0.3650836944580078
+            ]
+          },
+          "bag_base_cm": [
+            70.51479809378762,
+            -5.015221432938842,
+            101.53490695279785
+          ],
+          "robot_world_pose": {
+            "position": [
+              6.9991350173950195,
+              0.08558666706085205,
+              0.00528503954410553
+            ],
+            "quaternion": [
+              2.817995846271515e-05,
+              7.634486973984167e-05,
+              -0.4313088059425354,
+              0.9022045135498047
+            ]
+          },
+          "eef_minus_bag_base_cm": [
+            4.978575436833919,
+            -12.385495190027447,
+            -2.968584446711333
+          ],
+          "distance_to_bag_origin_cm": 13.674763667906268,
+          "mean_finger_q_m": 0.016914171603275463,
+          "right_gripper_command": -0.96875
+        }
+      }
+    ],
+    "first_commanded_attempt": {
+      "control_tick": 172,
+      "monotonic_s": 3672826.254432675,
+      "eef_world_m": [
+        7.351413249969482,
+        -0.6502788662910461,
+        1.0043749809265137
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.4526472091674805,
+          -0.5878579616546631,
+          1.0139248371124268
+        ],
+        "quaternion": [
+          -0.21881450712680817,
+          -0.05685202032327652,
+          0.6636213064193726,
+          0.7130882143974304
+        ]
+      },
+      "bag_base_cm": [
+        81.01398714551271,
+        -7.025730651204941,
+        100.84682328136101
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.998776912689209,
+          0.08676445484161377,
+          0.005382701754570007
+        ],
+        "quaternion": [
+          0.00020195543766021729,
+          -0.0001717668928904459,
+          -0.4310993552207947,
+          0.9023044109344482
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -1.504593827495001,
+        -11.798090262089904,
+        -0.9487342736558516
+      ],
+      "distance_to_bag_origin_cm": 11.931422205126253,
+      "mean_finger_q_m": 0.045361388474702835,
+      "right_gripper_command": -0.86328125
+    },
+    "last_commanded_attempt": {
+      "control_tick": 188,
+      "monotonic_s": 3672830.523095985,
+      "eef_world_m": [
+        7.341461658477783,
+        -0.6235767602920532,
+        0.9815874099731445
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.421332359313965,
+          -0.53830486536026,
+          1.0226495265960693
+        ],
+        "quaternion": [
+          -0.2959136366844177,
+          -0.14243315160274506,
+          0.8067375421524048,
+          0.491245836019516
+        ]
+      },
+      "bag_base_cm": [
+        75.12271661466018,
+        -6.35257424600547,
+        101.74851508576224
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.998838901519775,
+          0.08629323542118073,
+          0.005285158753395081
+        ],
+        "quaternion": [
+          2.85319983959198e-05,
+          7.611785986227915e-05,
+          -0.4312448799610138,
+          0.9022349715232849
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        1.6199297620052684,
+        -11.570777618471487,
+        -4.10611325998846
+      ],
+      "distance_to_bag_origin_cm": 12.384152106170324,
+      "mean_finger_q_m": 0.02240209374576807,
+      "right_gripper_command": -1.0
+    },
+    "first_closure": {
+      "command_onset": {
+        "control_tick": 178,
+        "monotonic_s": 3672827.801858899,
+        "eef_world_m": [
+          7.336838245391846,
+          -0.6456916928291321,
+          0.9926350712776184
+        ],
+        "bag_world_pose": {
+          "position": [
+            7.432566165924072,
+            -0.5705304145812988,
+            1.0241109132766724
+          ],
+          "quaternion": [
+            -0.2780349850654602,
+            -0.11743386089801788,
+            0.7091515064239502,
+            0.6371892690658569
+          ]
+        },
+        "bag_base_cm": [
+          78.62556352677893,
+          -7.073960757182078,
+          101.65260264120212
+        ],
+        "robot_world_pose": {
+          "position": [
+            6.998696804046631,
+            0.08667874336242676,
+            0.006092935800552368
+          ],
+          "quaternion": [
+            0.0014680856838822365,
+            -0.0019791333470493555,
+            -0.43122607469558716,
+            0.9022406339645386
+          ]
+        },
+        "eef_minus_bag_base_cm": [
+          -0.17109920379081028,
+          -12.183380177840114,
+          -3.0941560637153414
+        ],
+        "distance_to_bag_origin_cm": 12.571309059450375,
+        "mean_finger_q_m": 0.04035349749028683,
+        "right_gripper_command": -0.953125
+      },
+      "pre_stroke_mean_q_m": 0.049212219193577766,
+      "significant_closure": {
+        "control_tick": 178,
+        "monotonic_s": 3672827.801858899,
+        "eef_world_m": [
+          7.336838245391846,
+          -0.6456916928291321,
+          0.9926350712776184
+        ],
+        "bag_world_pose": {
+          "position": [
+            7.432566165924072,
+            -0.5705304145812988,
+            1.0241109132766724
+          ],
+          "quaternion": [
+            -0.2780349850654602,
+            -0.11743386089801788,
+            0.7091515064239502,
+            0.6371892690658569
+          ]
+        },
+        "bag_base_cm": [
+          78.62556352677893,
+          -7.073960757182078,
+          101.65260264120212
+        ],
+        "robot_world_pose": {
+          "position": [
+            6.998696804046631,
+            0.08667874336242676,
+            0.006092935800552368
+          ],
+          "quaternion": [
+            0.0014680856838822365,
+            -0.0019791333470493555,
+            -0.43122607469558716,
+            0.9022406339645386
+          ]
+        },
+        "eef_minus_bag_base_cm": [
+          -0.17109920379081028,
+          -12.183380177840114,
+          -3.0941560637153414
+        ],
+        "distance_to_bag_origin_cm": 12.571309059450375,
+        "mean_finger_q_m": 0.04035349749028683,
+        "right_gripper_command": -0.953125
+      },
+      "closure_endpoint": {
+        "control_tick": 183,
+        "monotonic_s": 3672829.202408999,
+        "eef_world_m": [
+          7.339427947998047,
+          -0.6353892683982849,
+          0.9865714907646179
+        ],
+        "bag_world_pose": {
+          "position": [
+            7.419258117675781,
+            -0.546950101852417,
+            1.0245352983474731
+          ],
+          "quaternion": [
+            -0.2978619337081909,
+            -0.153586745262146,
+            0.7859637141227722,
+            0.519567608833313
+          ]
+        },
+        "bag_base_cm": [
+          75.69173767809949,
+          -7.067479650067901,
+          101.93578396739107
+        ],
+        "robot_world_pose": {
+          "position": [
+            6.998773097991943,
+            0.08656252920627594,
+            0.005288854241371155
+          ],
+          "quaternion": [
+            3.429502248764038e-05,
+            6.485046469606459e-05,
+            -0.4312402307987213,
+            0.9022371768951416
+          ]
+        },
+        "eef_minus_bag_base_cm": [
+          1.868712502300362,
+          -11.766645809316344,
+          -3.7960368086044394
+        ],
+        "distance_to_bag_origin_cm": 12.50423642462493,
+        "mean_finger_q_m": 0.019889026880264282,
+        "right_gripper_command": -0.9140625
+      }
+    },
+    "last_closure": {
+      "command_onset": {
+        "control_tick": 188,
+        "monotonic_s": 3672830.523095985,
+        "eef_world_m": [
+          7.341461658477783,
+          -0.6235767602920532,
+          0.9815874099731445
+        ],
+        "bag_world_pose": {
+          "position": [
+            7.421332359313965,
+            -0.53830486536026,
+            1.0226495265960693
+          ],
+          "quaternion": [
+            -0.2959136366844177,
+            -0.14243315160274506,
+            0.8067375421524048,
+            0.491245836019516
+          ]
+        },
+        "bag_base_cm": [
+          75.12271661466018,
+          -6.35257424600547,
+          101.74851508576224
+        ],
+        "robot_world_pose": {
+          "position": [
+            6.998838901519775,
+            0.08629323542118073,
+            0.005285158753395081
+          ],
+          "quaternion": [
+            2.85319983959198e-05,
+            7.611785986227915e-05,
+            -0.4312448799610138,
+            0.9022349715232849
+          ]
+        },
+        "eef_minus_bag_base_cm": [
+          1.6199297620052684,
+          -11.570777618471487,
+          -4.10611325998846
+        ],
+        "distance_to_bag_origin_cm": 12.384152106170324,
+        "mean_finger_q_m": 0.02240209374576807,
+        "right_gripper_command": -1.0
+      },
+      "pre_stroke_mean_q_m": 0.03093412797898054,
+      "significant_closure": {
+        "control_tick": 188,
+        "monotonic_s": 3672830.523095985,
+        "eef_world_m": [
+          7.341461658477783,
+          -0.6235767602920532,
+          0.9815874099731445
+        ],
+        "bag_world_pose": {
+          "position": [
+            7.421332359313965,
+            -0.53830486536026,
+            1.0226495265960693
+          ],
+          "quaternion": [
+            -0.2959136366844177,
+            -0.14243315160274506,
+            0.8067375421524048,
+            0.491245836019516
+          ]
+        },
+        "bag_base_cm": [
+          75.12271661466018,
+          -6.35257424600547,
+          101.74851508576224
+        ],
+        "robot_world_pose": {
+          "position": [
+            6.998838901519775,
+            0.08629323542118073,
+            0.005285158753395081
+          ],
+          "quaternion": [
+            2.85319983959198e-05,
+            7.611785986227915e-05,
+            -0.4312448799610138,
+            0.9022349715232849
+          ]
+        },
+        "eef_minus_bag_base_cm": [
+          1.6199297620052684,
+          -11.570777618471487,
+          -4.10611325998846
+        ],
+        "distance_to_bag_origin_cm": 12.384152106170324,
+        "mean_finger_q_m": 0.02240209374576807,
+        "right_gripper_command": -1.0
+      },
+      "closure_endpoint": {
+        "control_tick": 203,
+        "monotonic_s": 3672834.590594833,
+        "eef_world_m": [
+          7.337881565093994,
+          -0.6113280653953552,
+          0.9908285140991211
+        ],
+        "bag_world_pose": {
+          "position": [
+            7.403013229370117,
+            -0.4948112666606903,
+            1.020520567893982
+          ],
+          "quaternion": [
+            -0.2806756794452667,
+            -0.13389654457569122,
+            0.8775002956390381,
+            0.3650836944580078
+          ]
+        },
+        "bag_base_cm": [
+          70.51479809378762,
+          -5.015221432938842,
+          101.53490695279785
+        ],
+        "robot_world_pose": {
+          "position": [
+            6.9991350173950195,
+            0.08558666706085205,
+            0.00528503954410553
+          ],
+          "quaternion": [
+            2.817995846271515e-05,
+            7.634486973984167e-05,
+            -0.4313088059425354,
+            0.9022045135498047
+          ]
+        },
+        "eef_minus_bag_base_cm": [
+          4.978575436833919,
+          -12.385495190027447,
+          -2.968584446711333
+        ],
+        "distance_to_bag_origin_cm": 13.674763667906268,
+        "mean_finger_q_m": 0.016914171603275463,
+        "right_gripper_command": -0.96875
+      }
+    },
+    "nearest": {
+      "control_tick": 166,
+      "monotonic_s": 3672824.721842582,
+      "eef_world_m": [
+        7.358480453491211,
+        -0.6547231078147888,
+        1.0129598379135132
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.457194805145264,
+          -0.5934523940086365,
+          1.0093708038330078
+        ],
+        "quaternion": [
+          -0.1852438896894455,
+          -0.04536176100373268,
+          0.6626006364822388,
+          0.7242841124534607
+        ]
+      },
+      "bag_base_cm": [
+        81.71315147548745,
+        -7.132247964496353,
+        100.42167871965708
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.998934745788574,
+          0.08702674508094788,
+          0.005285158753395081
+        ],
+        "quaternion": [
+          2.826005220413208e-05,
+          7.61283517931588e-05,
+          -0.43095093965530396,
+          0.9023754000663757
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        -1.4394874376560016,
+        -11.528851110421545,
+        0.3585021064435619
+      ],
+      "distance_to_bag_origin_cm": 11.623899844039624,
+      "mean_finger_q_m": 0.04999992623925209,
+      "right_gripper_command": 1.0
+    },
+    "terminal": {
+      "control_tick": 207,
+      "monotonic_s": 3672836.120858332,
+      "eef_world_m": [
+        7.339724063873291,
+        -0.6135215163230896,
+        1.0084481239318848
+      ],
+      "bag_world_pose": {
+        "position": [
+          7.408052921295166,
+          -0.49944543838500977,
+          1.042582392692566
+        ],
+        "quaternion": [
+          -0.28137731552124023,
+          -0.1458594799041748,
+          0.8681572675704956,
+          0.38190957903862
+        ]
+      },
+      "bag_base_cm": [
+        71.19089882663984,
+        -4.914139244876979,
+        103.74119296955952
+      ],
+      "robot_world_pose": {
+        "position": [
+          6.999140739440918,
+          0.08558276295661926,
+          0.005285128951072693
+        ],
+        "quaternion": [
+          2.863723784685135e-05,
+          7.609711610712111e-05,
+          -0.431308776140213,
+          0.9022043943405151
+        ]
+      },
+      "eef_minus_bag_base_cm": [
+        4.587927907171401,
+        -12.48105159593137,
+        -3.412857969074308
+      ],
+      "distance_to_bag_origin_cm": 13.728558780199835,
+      "mean_finger_q_m": 0.016819990405565477,
+      "right_gripper_command": -1.0
+    },
+    "command_range": [
+      -1.0,
+      1.0
+    ],
+    "mean_finger_q_range_m": [
+      0.016819990405565477,
+      0.05000000074505806
+    ],
+    "log_sha256": "341a715369fa278a8a6847cde09a982d2b62224760df24c7beebd621186e92fb",
+    "native_record": {
+      "unit_id": "env02-ep8187-f1808-f2229-r001-a01",
+      "source_episode_id": 8187,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "success",
+          "steps": 207
+        }
+      ],
+      "steps": 207,
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "sequence_success": true,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 390.9853859678842,
+      "video_ref": "videos/env02-ep8187-f1808-f2229-r001-a01.mp4"
+    }
+  }
+}
