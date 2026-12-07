@@ -442,7 +442,8 @@ async def create_agent(task: str, request_id: str) -> dict[str, Any]:
     title="Send agent message",
     description=(
         "Append a task to one memory_vla CloudCLI session. Running Codex "
-        "sessions report running_unsupported if native steering is unavailable."
+        "sessions report running_unsupported if native steering is unavailable. "
+        "Set track_result=true for wait_agent_result on the same request_id."
     ),
     annotations=ToolAnnotations(
         readOnlyHint=False,
@@ -455,16 +456,47 @@ async def send_message(
     session_id: str,
     message: str,
     request_id: str,
+    track_result: bool = False,
 ) -> dict[str, Any]:
-    return await _run_write(
-        request_id,
-        {
-            "tool": "send_message",
-            "session_id": session_id,
-            "message": message,
-        },
-        lambda: cloudcli.send_message(session_id, message),
-    )
+    # Keep legacy payload hashes unchanged when tracking is not requested.
+    payload = {"tool": "send_message", "session_id": session_id, "message": message}
+    if track_result:
+        payload["track_result"] = True
+    async def submit():
+        outgoing = message
+        if track_result:
+            if not message.strip():
+                raise ValueError("message must not be empty")
+            outgoing = f"[MemoryVLA request_id={request_id}]\\n{message}"
+        result = await cloudcli.send_message(session_id, outgoing)
+        if track_result and result.get("submitted") is True:
+            result["tracked"] = True
+        return result
+    return await _run_write(request_id, payload, submit)
+
+
+@mcp.tool(
+    name="wait_agent_result",
+    title="Wait for a tracked agent reply",
+    description=(
+        "Read-only bounded wait (0-25 seconds) for the exact request_id "
+        "submitted through send_message with track_result=true. Returns "
+        "finished only for the matching latest user message and stable idle "
+        "assistant reply; task_success is not inferred. Repeat safely on "
+        "timeout; never re-dispatch the original task."
+    ),
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
+)
+async def wait_agent_result(
+    session_id: str, request_id: str, timeout_seconds: float = 20.0,
+) -> dict[str, Any]:
+    try:
+        request_id = _validate_request_id(request_id)
+        return await cloudcli.wait_agent_result(
+            session_id, request_id, timeout_seconds=timeout_seconds,
+        )
+    except Exception as exc:
+        return _error_result(exc)
 
 
 @mcp.tool(
