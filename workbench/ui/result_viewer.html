@@ -4757,16 +4757,24 @@
       return;
     }
     if(!Array.isArray(c.applied_physical_action)&&!Array.isArray(c.joint_positions)){diagEmpty(body,'本回合未采集动作或关节时序，不能从录像反推。');return;}
-    diagSwitch(body,[['action','执行动作'],['position','关节位置'],['velocity','关节速度']],s.jointView,v=>{s.jointView=v;draw();},'动作质量数据');
+    const motionChoices=[['action','执行动作'],['position','关节位置'],['velocity','关节速度']].filter(([k])=>k==='action'?Array.isArray(c.applied_physical_action):k==='position'?Array.isArray(c.joint_positions):Array.isArray(c.joint_velocities));
+    if(!motionChoices.some(([k])=>k===s.jointView))s.jointView=motionChoices[0]?.[0];
+    diagSwitch(body,motionChoices,s.jointView,v=>{s.jointView=v;draw();},'动作质量数据');
     if(s.jointView==='action'){
-      const groups=summary.physical_action_groups||{},valid=diagGroups.filter(k=>Array.isArray(groups[k]?.indices)&&groups[k].indices.length);
+      const groups=summary.physical_action_groups||{},valid=[...diagGroups,'native'].filter(k=>Array.isArray(groups[k]?.indices)&&groups[k].indices.length);
       if(!valid.length||!Array.isArray(c.applied_physical_action)){diagEmpty(body,'执行动作曲线未发布');return;}
       if(!valid.includes(s.actionGroup))s.actionGroup=valid[0];
-      diagSwitch(body,valid.map(k=>[k,diagNames[k]]),s.actionGroup,v=>{s.actionGroup=v;s.actionChannel=0;draw();},'动作部件');
+      const groupName=k=>diagNames[k]||(k==='native'?'原生执行通道':k);
+      diagSwitch(body,valid.map(k=>[k,groupName(k)]),s.actionGroup,v=>{s.actionGroup=v;s.actionChannel=0;draw();},'动作部件');
       const ix=groups[s.actionGroup].indices;if(s.actionChannel>=ix.length)s.actionChannel=0;
-      diagSwitch(body,ix.map((v,i)=>[String(i),'通道 '+(i+1)]),String(s.actionChannel),v=>{s.actionChannel=Number(v);draw();},'部件动作通道');
-      diagLine(body,diagNames[s.actionGroup]+' · 执行通道 '+(s.actionChannel+1)+'（原生控制单位）',c.action_control_tick,c.applied_physical_action.map(row=>row?.[ix[s.actionChannel]]),1,s.tick);
-      body.append(diagnosticNode('div','记录为执行后控制步对应的控制指令；已过 TE，不是原始 Chunk 或实测关节角。','diag-question'));
+      if(ix.length<=8)diagSwitch(body,ix.map((v,i)=>[String(i),'通道 '+(i+1)]),String(s.actionChannel),v=>{s.actionChannel=Number(v);draw();},'部件动作通道');
+      else{
+        const select=diagnosticNode('select');select.setAttribute('aria-label','执行动作通道');
+        ix.forEach((v,i)=>{const option=diagnosticNode('option','通道 '+(i+1));option.value=String(i);select.append(option);});
+        select.value=String(s.actionChannel);select.onchange=()=>{s.actionChannel=Number(select.value);draw();};body.append(select);
+      }
+      diagLine(body,groupName(s.actionGroup)+' · 执行通道 '+(s.actionChannel+1)+'（原生控制单位）',c.action_control_tick,c.applied_physical_action.map(row=>row?.[ix[s.actionChannel]]),1,s.tick);
+      body.append(diagnosticNode('div',data.scope==='full_task'?'原生 metric 接收到的实际控制指令；未绑定预测 Chunk 和关节名称。':'记录为执行后控制步对应的控制指令；已过 TE，不是原始 Chunk 或实测关节角。','diag-question'));
     }else{
       const values=s.jointView==='position'?c.joint_positions:c.joint_velocities;
       if(!Array.isArray(values)||!Array.isArray(values[0])||!values[0].length){diagEmpty(body,'实测关节曲线未发布');return;}
