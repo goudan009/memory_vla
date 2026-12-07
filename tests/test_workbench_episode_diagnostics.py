@@ -1,0 +1,88 @@
+"""Synthetic schema regressions only; real artifacts are validated on host."""
+import hashlib
+import json
+from pathlib import Path
+import pytest
+from workbench.artifacts.episode_diagnostics import read,image,SCHEMA
+
+CHECKPOINT="a"*64
+
+def fixture(tmp_path,*,retry=1,env="env02"):
+    row=dict(unit_id="unit-a",key="native:unit-a",seed=42,attempt=retry,
+        attempt_index=retry,valid=True,steps=3,source_episode_id=8187,
+        state_ref="certified-state")
+    stem="unit-a"+(f"-retry{retry:03d}" if retry>1 else "")
+    row["video_ref"]=f"{env}/videos/{stem}.mp4"
+    (tmp_path/"job.json").write_text(json.dumps(dict(checkpoint_sha256=CHECKPOINT)))
+    base=tmp_path/env
+    progress=base/"progress";progress.mkdir(parents=True)
+    trace=progress/(stem+".jsonl")
+    def state(t):
+        return dict(frame=t,joint_positions=[t*.01,0],joint_velocities=[.3,0],
+            object_poses={"bag":{"position":[0,0,t*.01],"quaternion":[0,0,0,1]}},
+            truth={"held":t==2,"grasp_unknown":False})
+    records=[dict(event="unit_start",control_tick=0,unit_id="unit-a",
+        seed=42,attempt=retry,checkpoint_sha256=CHECKPOINT),
+        dict(event="restored",control_tick=0,physical_state=state(0))]
+    for t in range(1,4):
+        records.extend([dict(event="model_action",control_tick=t-1,action=[.1]*23),
+            dict(event="step",control_tick=t,action=[.1]*23,physical_state=state(t))])
+    records.append(dict(event="unit_stop",control_tick=3,paused=False))
+    trace.write_text("\n".join(map(json.dumps,records)))
+    return row,trace
+
+def manifest(row,trace):
+    directory=trace.parent.parent/"diagnostics"/trace.stem
+    directory.mkdir(parents=True)
+    identity=read(trace.parents[2],row)["identity"]
+    data=dict(schema=SCHEMA,identity=identity,control_hz=30,
+        control_hz_evidence="synthetic fixture, not runtime evidence",frames=[])
+    path=directory/"manifest.json"
+    path.write_text(json.dumps(data))
+    return path,data
+
+def test_trace_is_bound_to_real_env_and_attempt(tmp_path):
+    row,trace=fixture(tmp_path,retry=2)
+    d=read(tmp_path,row)
+    assert d["available"] and d["summary"]["control_steps"]==3
+    assert d["summary"]["bag_max_lift_m"]==pytest.approx(.03)
+    assert d["identity"]["attempt_index"]==2
+    assert d["summary"]["control_hz"] is None
+    assert d["summary"]["physical_contact_rate"] is None
+    assert d["held_events"]==[{"tick":0,"held":False},{"tick":2,"held":True},{"tick":3,"held":False}]
+    assert d["video_sync"] is None
+
+def test_unavailable_or_invalid(tmp_path):
+    row,trace=fixture(tmp_path)
+    assert read(tmp_path,dict(row,valid=False))["available"] is False
+    assert read(tmp_path,dict(row,unit_id="other"))["available"] is False
+    with pytest.raises(ValueError,match="identity"): read(tmp_path,dict(row,seed=43))
+    with pytest.raises(ValueError,match="tick count"): read(tmp_path,dict(row,steps=4))
+    with pytest.raises(ValueError): read(tmp_path,dict(row,unit_id="../secret"))
+
+def test_bound_manifest_and_image(tmp_path):
+    row,trace=fixture(tmp_path)
+    p,data=manifest(row,trace)
+    body=b"\x89PNG\r\n\x1a\n"+"fixture".encode()
+    (p.parent/"right.png").write_bytes(body)
+    data["frames"]=[dict(id="right0",kind="attention",control_tick=0,label="右臂",
+        file="right.png",sha256=hashlib.sha256(body).hexdigest())]
+    p.write_text(json.dumps(data))
+    result=read(tmp_path,row)
+    assert result["summary"]["control_hz"]==30
+    assert result["frames"]==[dict(id="right0",kind="attention",control_tick=0,label="右臂")]
+    assert image(tmp_path,row,"right0")==body
+    with pytest.raises(ValueError): image(tmp_path,row,"../secret")
+    (p.parent/"right.png").write_bytes(body+b"changed")
+    with pytest.raises(ValueError,match="content mismatch"): image(tmp_path,row,"right0")
+    data["identity"]["seed"]=43;p.write_text(json.dumps(data))
+    with pytest.raises(ValueError,match="manifest identity"): read(tmp_path,row)
+
+def test_symlink_and_ambiguous_trace_rejected(tmp_path):
+    row,trace=fixture(tmp_path)
+    other=tmp_path/"env03"/"progress"/trace.name
+    other.parent.mkdir(parents=True)
+    other.write_bytes(trace.read_bytes())
+    with pytest.raises(ValueError,match="ambiguous"): read(tmp_path,dict(row,video_ref=None))
+    trace.unlink();trace.symlink_to(other)
+    with pytest.raises(ValueError,match="symlink"): read(tmp_path,row)
