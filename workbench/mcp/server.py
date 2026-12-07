@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -19,9 +20,11 @@ try:
         PROJECT_PATH,
     )
     from .workbench_client import WorkbenchClient, WorkbenchError
+    from .git_reader import get_status as read_git_status, get_diff as read_git_diff
 except ImportError:
     from cloudcli_client import CloudCLIClient, CloudCLIError, PROJECT_PATH
     from workbench_client import WorkbenchClient, WorkbenchError
+    from git_reader import get_status as read_git_status, get_diff as read_git_diff
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -356,6 +359,32 @@ async def get_agent_messages(
 ) -> dict[str, Any]:
     try:
         return await cloudcli.get_agent_messages(session_id, limit=limit)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(
+    name="get_git_status",
+    title="Get local Git status",
+    description="Read local HEAD, cached origin/main, ahead/behind, changed paths and merge state. No fetch or writes. Check live GitHub separately.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
+)
+async def get_git_status() -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(read_git_status, Path(PROJECT_PATH))
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(
+    name="get_git_diff",
+    title="Get local Git diff",
+    description="Read bounded tracked diffs for 1-20 explicit repository-relative paths. Scope: working, staged, unstaged, local_commits. No untracked contents or writes.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
+)
+async def get_git_diff(paths: list[str], scope: str = "working") -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(read_git_diff, Path(PROJECT_PATH), paths, scope)
     except Exception as exc:
         return _error_result(exc)
 
