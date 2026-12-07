@@ -1,0 +1,191 @@
+"""Read-only, lazy episode diagnostics for the existing result inspector.
+
+Only a registered, validated terminal stage record can select a trace.
+Optional richer artifacts are published beside that same trace, never by
+episode ordinal, source demonstration number alone, or an arbitrary path.
+"""
+import hashlib
+import json
+import math
+import re
+from pathlib import Path
+
+SCHEMA = "workbench-episode-diagnostics-v1"
+SAFE = re.compile(r"[A-Za-z0-9_.-]{1,220}\Z")
+SHA = re.compile(r"[0-9a-f]{64}\Z")
+MAX_TRACE = 32 * 1024 * 1024
+MAX_MANIFEST = 1024 * 1024
+MAX_PNG = 8 * 1024 * 1024
+MAX_POINTS = 600
+MAX_FRAMES = 96
+
+
+def _safe_name(name):
+    if not isinstance(name,str) or not SAFE.fullmatch(name) or name in (".",".."):
+        raise ValueError("invalid diagnostic artifact identity")
+    return name
+
+
+def _file(root, relative, limit, *, optional=False):
+    root=Path(root).resolve(strict=True)
+    parts=Path(relative).parts
+    if not parts or Path(relative).is_absolute() or any(p in (".","..") for p in parts):
+        raise ValueError("invalid diagnostic relative path")
+    path=root
+    for part in parts:
+        path=path/_safe_name(part)
+        if path.is_symlink():
+            raise ValueError("diagnostic symlink is forbidden")
+    if not path.exists() and optional:
+        return None
+    if not path.is_file() or not path.resolve().is_relative_to(root) or path.stat().st_size>limit:
+        raise ValueError("missing or oversized diagnostic file")
+    return path
+
+
+def _json(path):
+    return json.loads(path.read_text(encoding="utf-8"),
+                      parse_constant=lambda v: (_ for _ in ()).throw(ValueError("nonfinite JSON")))
+
+
+def _sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _terminal(directory, row):
+    """Native stage rows are validated by episode_artifacts.resolve upstream."""
+    if row.get("valid") is not True or not row.get("unit_id"):
+        return None
+    unit=_safe_name(row["unit_id"])
+    attempt_index=row.get("attempt_index",1)
+    if type(attempt_index) is not int or not 1<=attempt_index<=1000:
+        raise ValueError("invalid diagnostic attempt index")
+    stem=unit+(f"-retry{attempt_index:03d}" if attempt_index>1 else "")
+    root=Path(directory).resolve(strict=True)
+    # For parallel jobs, the validated terminal video path carries the env
+    # scope. Without that evidence, accept only a single unambiguous trace.
+    video=row.get("video_ref")
+    candidates=[]
+    if isinstance(video,str):
+        parts=Path(video).parts
+        if len(parts)==3 and parts[0].startswith("env") and parts[1]=="videos":
+            candidates=[Path(_safe_name(parts[0]))/"progress"/(stem+".jsonl")]
+        elif len(parts)==2 and parts[0]=="videos":
+            candidates=[Path("progress")/(stem+".jsonl")]
+        else:
+            raise ValueError("invalid native terminal video scope")
+    else:
+        candidates=[Path("progress")/(stem+".jsonl")]
+        candidates.extend(p.relative_to(root)/"progress"/(stem+".jsonl")
+                          for p in sorted(root.glob("env*")) if p.is_dir() and not p.is_symlink())
+    traces=[p for rel in candidates if (p:=_file(root,rel,MAX_TRACE,optional=True)) is not None]
+    if not traces:
+        return None
+    if len(traces)!=1:
+        raise ValueError("ambiguous diagnostic trace")
+    path=traces[0]
+    job=_json(_file(root,"job.json",MAX_MANIFEST))
+    checkpoint=job.get("checkpoint_sha256")
+    if not isinstance(checkpoint,str) or not SHA.fullmatch(checkpoint):
+        raise ValueError("missing validated checkpoint hash")
+    expected={"unit_id":unit,"seed":row.get("seed"),"attempt":row.get("attempt"),
+              "checkpoint_sha256":checkpoint}
+    # First and last event + physics ticks are verified by analyze().
+    with path.open(encoding="utf-8") as f:
+        start=json.loads(f.readline())
+    if any(start.get(k)!=v or v is None for k,v in expected.items()):
+        raise ValueError("diagnostic trace identity differs from terminal record")
+    identity=dict(expected,attempt_index=attempt_index,source_episode_id=row.get("source_episode_id"),
+                  state_ref=row.get("state_ref"),trace_sha256=_sha(path))
+    return path,stem,identity
+
+
+def _finite(value):
+    if value is None:
+        return None
+    if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value):
+        raise ValueError("expected finite measured number or null")
+    return value
+
+
+def _manifest(trace,stem,identity):
+    path=_file(trace.parent.parent,Path("diagnostics")/stem/"manifest.json",
+               MAX_MANIFEST,optional=True)
+    if path is None:
+        return None,None
+    data=_json(path)
+    if data.get("schema")!=SCHEMA or data.get("identity")!=identity:
+        raise ValueError("diagnostic manifest identity mismatch")
+    hz=_finite(data.get("control_hz"))
+    if hz is not None and (hz<=0 or not data.get("control_hz_evidence")):
+        raise ValueError("missing verified control frequency evidence")
+    frames=data.get("frames",[])
+    if not isinstance(frames,list) or len(frames)>MAX_FRAMES:
+        raise ValueError("invalid diagnostic frame count")
+    ids=set()
+    for frame in frames:
+        ident=_safe_name(frame["id"])
+        if ident in ids or type(frame["control_tick"]) is not int or frame["control_tick"]<0:
+            raise ValueError("invalid diagnostic frame identity")
+        ids.add(ident)
+        file=_safe_name(frame["file"])
+        if not file.endswith(".png") or not SHA.fullmatch(frame.get("sha256","")):
+            raise ValueError("invalid published diagnostic PNG")
+        if frame.get("kind") not in ("attention","residual"):
+            raise ValueError("invalid diagnostic image kind")
+        if not isinstance(frame.get("label"),str) or len(frame["label"])>100:
+            raise ValueError("invalid diagnostic image label")
+    return path.parent,data
+
+
+def _downsample(values, indices):
+    return [values[i] for i in indices]
+
+
+def read(directory,row):
+    binding=_terminal(directory,row)
+    if binding is None:
+        return {"schema":SCHEMA,"available":False,"reason":"本回合未采集可验证的诊断数据"}
+    trace,stem,identity=binding
+    _,manifest=_manifest(trace,stem,identity)
+    from benchmarks.b1k2026.evaluation.behavior_diagnostics import analyze
+    data=analyze(trace,control_hz=manifest.get("control_hz") if manifest else None)
+    if data["trace_sha256"]!=identity["trace_sha256"] or data["summary"]["control_steps"]!=row.get("steps"):
+        raise ValueError("diagnostic trace changed or terminal tick count differs")
+    curves=data["curves"]; summary=data["summary"]; n=len(curves["control_tick"])
+    indices=sorted(set(round(i*(n-1)/min(n-1,MAX_POINTS-1)) for i in range(min(n,MAX_POINTS)))) if n>1 else [0]
+    # Do not hide brief contact/held events via sampled curve averages:
+    # retain exact event ticks separately. Curves are display-only samples.
+    held=curves["held"]
+    events=[i for i in range(n) if i==0 or held[i]!=held[i-1]]
+    sampled={k:_downsample(curves[k],indices) for k in ("control_tick","bag_lift_m","held")}
+    frames=[{k:f[k] for k in ("id","kind","control_tick","label")}
+            for f in (manifest or {}).get("frames",[])]
+    if any(f["control_tick"]>n-1 for f in frames):
+        raise ValueError("diagnostic frame outside actual terminal control range")
+    # No guessed TCP or contact value; additional fields are only provided
+    # by a validated publisher with per-episode provenance.
+    return dict(schema=SCHEMA,available=True,identity=identity,
+                summary=summary,curves=sampled,held_events=[dict(tick=i,held=held[i]) for i in events],
+                frames=frames,video_sync=None,
+                notes=data["warnings"]+["显示曲线已按控制步稀疏采样；原始日志保持不变。"])
+
+
+def image(directory,row,frame_id):
+    binding=_terminal(directory,row)
+    if binding is None:
+        raise ValueError("no bound diagnostic trace")
+    trace,stem,identity=binding
+    parent,manifest=_manifest(trace,stem,identity)
+    frame_id=_safe_name(frame_id)
+    frames=[f for f in (manifest or {}).get("frames",[]) if f["id"]==frame_id]
+    if len(frames)!=1:
+        raise ValueError("unknown diagnostic frame")
+    frame=frames[0]
+    if frame["control_tick"]>row.get("steps",-1):
+        raise ValueError("diagnostic image outside terminal control range")
+    path=_file(parent,frame["file"],MAX_PNG)
+    body=path.read_bytes()
+    if not body.startswith(b"\x89PNG\r\n\x1a\n") or hashlib.sha256(body).hexdigest()!=frame["sha256"]:
+        raise ValueError("diagnostic PNG content mismatch")
+    return body
