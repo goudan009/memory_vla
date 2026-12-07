@@ -202,6 +202,35 @@ def _downsample(values, indices):
     return [values[i] for i in indices]
 
 
+def motion_variation(velocities, ticks, control_hz=None, max_bins=100):
+    """Peak absolute change of measured joint velocity, per channel, per bin.
+
+    Computed before display downsampling. Not an anomaly score or a jitter
+    classifier: intentional acceleration can also cause a large variation.
+    Without verified frequency use native velocity change per step.
+    """
+    if len(velocities)!=len(ticks) or len(ticks)<2:
+        return None
+    count=len(velocities[0])
+    if count<1 or any(len(v)!=count for v in velocities):
+        raise ValueError("inconsistent joint velocity shape")
+    hz=control_hz if control_hz is not None else 1
+    if not math.isfinite(hz) or hz<=0:
+        raise ValueError("invalid motion sampling frequency")
+    n=len(ticks)-1
+    width=max(1,math.ceil(n/max_bins))
+    bins=[]
+    for start in range(1,len(ticks),width):
+        stop=min(start+width,len(ticks))
+        if any(ticks[i]-ticks[i-1]!=1 for i in range(start,stop)):
+            raise ValueError("motion variation requires consecutive control samples")
+        peaks=[max(abs(velocities[i][j]-velocities[i-1][j])*hz for i in range(start,stop)) for j in range(count)]
+        bins.append(dict(start_tick=ticks[start],end_tick=ticks[stop-1],values=peaks))
+    return dict(kind="peak_abs_measured_acceleration" if control_hz else "peak_abs_measured_velocity_change",
+                unit="native_velocity_per_second" if control_hz else "native_velocity_per_control_step",
+                channel_count=count,bins=bins,thresholds=None)
+
+
 def _full_episode(directory, row):
     """Resolve official full-task diagnostics from the native result identity.
 
@@ -338,6 +367,7 @@ def read(directory,row):
     # No guessed TCP or contact value; additional fields are only provided
     # by a validated publisher with per-episode provenance.
     return dict(schema=SCHEMA,available=True,identity=identity,
+                motion_variation=motion_variation(curves["joint_velocities"],curves["control_tick"],summary.get("control_hz")),
                 summary=summary,curves=sampled,held_events=[dict(tick=i,held=held[i]) for i in events],
                 frames=frames,presentation=_presentation(manifest,frames,n-1),video_sync=None,
                 notes=data["warnings"]+["显示曲线已按控制步稀疏采样；原始日志保持不变。"])
