@@ -17,7 +17,7 @@ MAX_TRACE = 32 * 1024 * 1024
 MAX_MANIFEST = 1024 * 1024
 MAX_PNG = 8 * 1024 * 1024
 MAX_POINTS = 600
-MAX_FRAMES = 96
+MAX_FRAMES = 2048  # bounded 96 decision samples × 21 verified images
 
 
 def _safe_name(name):
@@ -143,7 +143,7 @@ def _presentation(manifest, frames, last_tick):
     IDs refer exclusively to the already validated episode frame registry.
     """
     entries=(manifest or {}).get("presentation",[])
-    if not isinstance(entries,list) or len(entries)>32:
+    if not isinstance(entries,list) or len(entries)>96:
         raise ValueError("invalid diagnostic presentation")
     by_id={f["id"]:f for f in frames}
     groups=("base","torso","left_arm","left_gripper","right_arm","right_gripper")
