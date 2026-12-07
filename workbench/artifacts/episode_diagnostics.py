@@ -138,6 +138,66 @@ def _manifest(trace,stem,identity):
     return path.parent,data
 
 
+def _presentation(manifest, frames, last_tick):
+    """Optional structured visualization. Older composite PNGs remain valid.
+    IDs refer exclusively to the already validated episode frame registry.
+    """
+    entries=(manifest or {}).get("presentation",[])
+    if not isinstance(entries,list) or len(entries)>32:
+        raise ValueError("invalid diagnostic presentation")
+    by_id={f["id"]:f for f in frames}
+    groups=("base","torso","left_arm","left_gripper","right_arm","right_gripper")
+    cameras=("head","left_wrist","right_wrist")
+    seen=set()
+    def image_id(value,tick):
+        if value not in by_id or by_id[value]["control_tick"]!=tick:
+            raise ValueError("presentation image is not bound to this decision")
+        return value
+    result=[]
+    for item in entries:
+        tick=item["control_tick"]
+        if type(tick) is not int or not 0<=tick<last_tick or tick in seen:
+            raise ValueError("invalid presentation tick")
+        seen.add(tick)
+        raw=item["original"]
+        if set(raw)!=set(cameras):
+            raise ValueError("expected three measured cameras")
+        original={k:image_id(raw[k],tick) for k in cameras}
+        queries={}
+        for query,views in item["queries"].items():
+            if query not in ("global","left_arm","right_arm","left_gripper","right_gripper"):
+                raise ValueError("unknown diagnostic query")
+            queries[query]={}
+            for mode,value in views.items():
+                if mode not in ("semantic","fused") or set(value["images"])!=set(cameras) or set(value["camera_mass"])!=set(cameras):
+                    raise ValueError("invalid camera view")
+                mass={k:_finite(value["camera_mass"][k]) for k in cameras}
+                if any(v is None or not 0<=v<=1.01 for v in mass.values()) or sum(mass.values())>1.01:
+                    raise ValueError("invalid measured attention mass")
+                scale=_finite(value["scale_max"])
+                if scale is None or scale<=0:
+                    raise ValueError("invalid attention scale")
+                queries[query][mode]=dict(images={k:image_id(value["images"][k],tick) for k in cameras},
+                                          camera_mass=mass,scale_max=scale)
+        net=item.get("network")
+        network=None
+        if net is not None:
+            network={}
+            for kind in ("raw_delta","effective_delta","native_velocity"):
+                rows=net[kind]
+                if set(rows)!=set(groups):
+                    raise ValueError("invalid flow group set")
+                result_rows={k:[_finite(v) for v in rows[k]] for k in groups}
+                lengths={len(v) for v in result_rows.values()}
+                if len(lengths)!=1 or not 1<=next(iter(lengths))<=256 or any(v is None or v<0 for r in result_rows.values() for v in r):
+                    raise ValueError("invalid flow RMS matrix")
+                network[kind]=result_rows
+            if len({len(v["base"]) for v in network.values()})!=1:
+                raise ValueError("flow matrix step count mismatch")
+        result.append(dict(control_tick=tick,original=original,queries=queries,network=network))
+    return sorted(result,key=lambda x:x["control_tick"])
+
+
 def _downsample(values, indices):
     return [values[i] for i in indices]
 
@@ -159,6 +219,10 @@ def read(directory,row):
     held=curves["held"]
     events=[i for i in range(n) if i==0 or held[i]!=held[i-1]]
     sampled={k:_downsample(curves[k],indices) for k in ("control_tick","bag_lift_m","held")}
+    geometry=curves.get("grasp_reference")
+    if isinstance(geometry,list) and len(geometry)==n:
+        sampled["grasp_distance_m"]=[geometry[i]["distance_m"] if geometry[i] is not None else None for i in indices]
+        sampled["grasp_angle_deg"]=[geometry[i]["angle_deg"] if geometry[i] is not None else None for i in indices]
     frames=[{k:f[k] for k in ("id","kind","control_tick","label")}
             for f in (manifest or {}).get("frames",[])]
     if any(f["control_tick"]>n-1 for f in frames):
@@ -167,7 +231,7 @@ def read(directory,row):
     # by a validated publisher with per-episode provenance.
     return dict(schema=SCHEMA,available=True,identity=identity,
                 summary=summary,curves=sampled,held_events=[dict(tick=i,held=held[i]) for i in events],
-                frames=frames,video_sync=None,
+                frames=frames,presentation=_presentation(manifest,frames,n-1),video_sync=None,
                 notes=data["warnings"]+["显示曲线已按控制步稀疏采样；原始日志保持不变。"])
 
 
