@@ -111,7 +111,7 @@ def test_wrong_attempt_or_action_rejected(tmp_path):
     with pytest.raises(ValueError,match="terminal attempt"):
         verify()
     terminal["attempt_index"]=2
-    rows[6]["action"][0]=1.;write()
+    rows[6]["action"]=list(rows[6]["action"]);rows[6]["action"][0]=1.;write()
     with pytest.raises(ValueError,match="executed action"):
         verify()
 
