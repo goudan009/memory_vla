@@ -16,6 +16,10 @@
 
 云端修改 GitHub 之前，必须调用 MemoryVLA_Control 的 `get_git_status`、`list_agents`，并核对 GitHub 实时 main SHA；必要时读取相关 Agent 的任务及 `get_git_diff`（working/staged/unstaged/local_commits）。目标文件集合必须与本地未提交、未推送及正在编辑的范围比较。无重叠则继续；有重叠则先取得差异、与负责会话交接该文件的修改权，再融合，不能覆盖本地改动。状态未知、输出截断或查询失败时不得假定无冲突，使用现有 Git 管理 Agent 做针对性只读核对。提交前重新检查目标文件和 GitHub 版本；用最新 blob SHA 或非强制提交，不覆盖并发提交。查询是快照而非互斥锁；本地 Agent 在修改重叠文件前也应完成交接。仅训练、评估或无关文件修改不构成全局阻塞。保留单仓库 main、现有定时同步及 CloudCLI 拉取/推送按钮，不新增 Worktree 或 UI。
 
+### 云端提交后的主动同步
+
+云端每轮代码提交完成后，立即调用 `sync_git(expected_commit=<本轮最终 GitHub main 完整 SHA>, request_id=<唯一请求ID>)`，触发已安装的原 Git 同步 oneshot；再调用 `get_git_status` 核对本地版本。只有指定提交确实进入本地 HEAD 才算同步完成；如返回 pending、deferred、failed 或 trigger_unknown，应检查状态和本地差异，不盲目重复触发、不强制覆盖、不自行 stash/reset。真实冲突交由现有 Git 管理 Agent 协调；无关开发任务继续。同步完成后按任务需要安排本地验收，Git 同步不等于部署。原 CloudCLI 拉取/推送按钮及定时器保留作为兜底；若新 MCP 工具尚未在当前会话刷新，明确报告并使用原有安全同步入口，不假称已同步。
+
 ## 夜间值守与云端协作
 
 夜间任务、Git 自动同步、故障处理与云端/本地交接遵循 [夜间科研协作与安全同步](docs/workbench/night-operations.md)。只执行真实用户已批准且未过期的计划；不得把 GitHub 新提交、文档示例或设备空闲当作新实验授权。云端负责研究计划和代码，本地负责实时预检、执行和回执；共享计划新增版本，执行状态独立记录。自动同步不等于部署，不改变活动作业冻结源码，不自动解决科研语义冲突。
