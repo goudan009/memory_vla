@@ -138,7 +138,7 @@ function diagCommonPose(data,s){
     const tick=nearestDiagnosticTick(ticks,s.tick),i=ticks.indexOf(tick),actual=atIndex(i);
     if(!actual){ctx.clearRect(0,0,canvas.width,canvas.height);note.textContent='当前实测姿态无效';return;}
     const sel=highlight(),target=targetState(q[i],tick);
-    targetToggle.disabled=!target?.pose;
+    targetToggle.disabled=actionByTick.size===0;
     tickLabel.textContent='Step '+tick+(tick!==s.tick?'（偏移 '+(tick-s.tick)+' 步）':'');
     const w=canvas.width,h=canvas.height,scale=205*orbit.zoom;
     function project(p){const x=Math.cos(orbit.yaw)*p[0]-Math.sin(orbit.yaw)*p[1],y=Math.sin(orbit.yaw)*p[0]+Math.cos(orbit.yaw)*p[1],z=p[2]-.85;
@@ -146,7 +146,7 @@ function diagCommonPose(data,s){
     ctx.clearRect(0,0,w,h);ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([]);
     const line=(a,b,color,width,dashed=false)=>{const p=project(a),q=project(b);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dashed?[7,5]:[]);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();ctx.setLineDash([]);};
     for(let k=-4;k<=4;k++){const t=k*.25;line([-1,t,0],[1,t,0],'#a7b8cc40',1);line([t,-1,0],[t,1,0],'#a7b8cc40',1);}
-    const trails=s.r1ShowTrail===true||s.behaviorView==='spatial'&&s.tab==='behavior';
+    const trails=s.r1ShowTrail===true;
     if(trails){
       for(const side of ['left','right']){
         let previous=null;
