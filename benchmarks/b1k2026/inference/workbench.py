@@ -121,10 +121,13 @@ class NativeInferenceManager:
         residual = request.get('residual_diagnostic')
         if residual is not None:
             from benchmarks.b1k2026.evaluation.spatial_ablation import MODES
-            if residual not in MODES or spec.get('version') != 'V_0_1' or diagnostic:
+            if residual not in (*MODES, 'bound') or spec.get('version') != 'V_0_1' or diagnostic:
                 raise ValueError('explicit isolated V0.1 residual diagnostic mode required; do not combine observers')
+            if residual == 'bound' and (spec.get('control_mode') != 'temporal_ensemble' or spec.get('rtc') is not False):
+                raise ValueError('bound capture requires the original TE/RTC-off policy')
             spec['residual_diagnostic'] = residual
-            spec['residual_diagnostic_output'] = str(self.launch.root / 'outputs' / ('spatial-lambda-port'+str(spec['port'])))
+            prefix = 'spatial-bound-port' if residual == 'bound' else 'spatial-lambda-port'
+            spec['residual_diagnostic_output'] = str(self.launch.root / 'outputs' / (prefix+str(spec['port'])))
         if 'behavior_seed' in request:
             from .server import validate_behavior_seed_spec, BEHAVIOR_SEED_SCHEDULE
             spec['behavior_seed'] = request['behavior_seed']
