@@ -122,6 +122,9 @@ def test_full_task_native_conditions_and_env_binding(tmp_path):
     (tmp_path/"progress"/"301_0.jsonl").write_text(json.dumps(dict(action_steps=12,task_conditions=conditions(False,False))))
     assert read(tmp_path,row)["condition_events"]==[]
     with pytest.raises(ValueError,match="identity"):read(tmp_path,dict(row,instance_id=302))
+    with pytest.raises(ValueError,match="identity"):read(tmp_path,dict(row,success=0))
+    path.write_text(json.dumps(dict(action_steps=7,task_conditions=conditions(False,False))))
+    assert read(tmp_path,row)["condition_events"]==[]
     # Reused or overwritten logs are not certified as a coherent time axis.
     path.write_text("\n".join(json.dumps(dict(action_steps=t,task_conditions=conditions(a,False)))
                              for t,a in [(7,True),(2,False),(12,False)]))
@@ -135,6 +138,8 @@ def test_motion_peaks_are_calculated_before_sampling_and_no_anomaly_labels():
     assert m["thresholds"] is None
     assert m["bins"][0]["values"]==pytest.approx([30,6])
     assert m["bins"][1]["values"]==pytest.approx([60,0])
+    assert m["bins"][0]["peak_ticks"]==[1,1]
+    assert m["bins"][1]["peak_ticks"]==[3,3]
     with pytest.raises(ValueError,match="consecutive"):
         motion_variation([[0],[1]],[0,2])
 
