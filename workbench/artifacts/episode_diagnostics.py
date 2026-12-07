@@ -202,7 +202,104 @@ def _downsample(values, indices):
     return [values[i] for i in indices]
 
 
+def _full_episode(directory, row):
+    """Resolve official full-task diagnostics from the native result identity.
+
+    Historical condition transitions are observed goal predicates, not inferred
+    semantic stages, causal evidence, or a replacement success score.
+    Never attach a stage trace or sibling environment's artifacts to a result.
+    """
+    key=row.get("key","")
+    if not isinstance(key,str) or not key.startswith("native:"):
+        raise ValueError("missing native result identity")
+    rel=Path(key[len("native:"):])
+    if not ((len(rel.parts)==2 and rel.parts[0]=="json") or
+            (len(rel.parts)==3 and re.fullmatch(r"env[0-9]+",rel.parts[0]) and rel.parts[1]=="json")) or rel.suffix!=".json":
+        raise ValueError("invalid full-task result identity")
+    result_path=_file(directory,rel,MAX_MANIFEST)
+    native=_json(result_path)
+    for k in ("instance_id","rollout_id","steps","success"):
+        if native.get(k)!=row.get(k):
+            raise ValueError("full-task result identity changed")
+    steps=native.get("steps")
+    if type(steps) is not int or steps<1:
+        return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态控制步")
+    extra=native.get("workbench") or {}
+    summary=dict(control_steps=steps)
+    identity=dict(key=key,instance_id=native.get("instance_id"),rollout_id=native.get("rollout_id"),
+                  result_sha256=_sha(result_path))
+    conditions=extra.get("task_conditions") or []
+    def normalize(items):
+        if not isinstance(items,list):
+            raise ValueError("invalid native condition list")
+        out={}
+        for c in items:
+            i=c["id"]
+            if type(i) is not int or i<0 or i in out or not isinstance(c["label"],str):
+                raise ValueError("invalid native condition identity")
+            if type(c["satisfied"]) is not bool or type(c["ever_satisfied"]) is not bool:
+                raise ValueError("invalid native predicate state")
+            if c["satisfied"] and not c["ever_satisfied"]:
+                raise ValueError("inconsistent native predicate state")
+            out[i]=dict(id=i,label=c["label"],satisfied=c["satisfied"],ever_satisfied=c["ever_satisfied"])
+        return out
+    final=normalize(conditions)
+    timeline=extra.get("progress_timeline")
+    events=[]
+    timeline_status="未记录条件变化时间轴"
+    if timeline:
+        # The producer names this file using the actual instance and rollout;
+        # the result's directory, not the job root or source instance alone,
+        # selects the environment. Fail closed for overwritten/resumed logs.
+        expected=f"progress/{native.get('instance_id')}_{native.get('rollout_id')}.jsonl"
+        if timeline!=expected:
+            timeline_status="条件日志身份不一致"
+        else:
+            parent=result_path.parent.parent
+            trace=_file(parent,timeline,MAX_TRACE,optional=True)
+            if trace is not None:
+                previous=-1
+                prior={}
+                valid=True
+                for line in trace.read_text(encoding="utf-8").splitlines():
+                    if not line.strip():continue
+                    e=json.loads(line)
+                    t=e.get("action_steps")
+                    if type(t) is not int or not previous<t<=steps:
+                        valid=False;break
+                    previous=t
+                    current=normalize(e.get("task_conditions") or [])
+                    if not current:
+                        # Unknown observation is not an unsatisfied predicate.
+                        continue
+                    if set(current)!=set(final) or any(current[i]["label"]!=final[i]["label"] for i in current):
+                        valid=False;break
+                    if any(prior[i]["ever_satisfied"] and not current[i]["ever_satisfied"] for i in prior):
+                        valid=False;break
+                    changes=[dict(id=i,satisfied=c["satisfied"],ever_satisfied=c["ever_satisfied"])
+                             for i,c in current.items() if not prior or any(c[k]!=prior[i][k] for k in ("satisfied","ever_satisfied"))]
+                    if changes:events.append(dict(tick=t,conditions=changes))
+                    prior=current
+                if valid and prior==final and final:
+                    timeline_status="已核对终态的原生条件变化日志"
+                    identity["progress_sha256"]=_sha(trace)
+                else:
+                    events=[]
+                    timeline_status="条件日志与终态不一致或缺少可核对记录"
+    # Native progress is a diagnostic clue only; do not infer temporal order
+    # from BDDL condition ordering or give credit for invalid conditions.
+    return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,
+                summary=summary,curves={},held_events=[],frames=[],presentation=[],video_sync=None,
+                task_conditions=list(final.values()),condition_events=events,
+                condition_timeline_status=timeline_status,
+                notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。",
+                       "旧完整任务未采集的关节、动作、视觉及网络数据不可补零。"])
+
+
 def read(directory,row):
+    if not row.get("unit_id") and str(row.get("key","")).startswith("native:"):
+        return _full_episode(directory,row)
+
     binding=_terminal(directory,row)
     if binding is None:
         return {"schema":SCHEMA,"available":False,"reason":"本回合未采集可验证的诊断数据"}
