@@ -137,6 +137,16 @@ def publish_verified_capture(directory,row,*,control_tick,capture_path,raw_path,
     parent=Path(parent)
     manifest_path=parent/"manifest.json"
     original=manifest_path.read_bytes()
+    original_sha=hashlib.sha256(original).hexdigest()
+    for frame in manifest["frames"]:
+        from .episode_diagnostics import _file, MAX_PNG
+        existing=_file(parent,frame["file"],MAX_PNG)
+        if file_sha(existing)!=frame["sha256"]:
+            raise ValueError("existing published image digest mismatch")
+    with np.load(capture_path,allow_pickle=False) as cap:
+        meta=json.loads(str(cap["metadata_json"].item()))
+    if meta.get("identity",{}).get("checkpoint_sha256")!=identity["checkpoint_sha256"]:
+        raise ValueError("capture does not belong to terminal checkpoint")
     created=[]
     with tempfile.TemporaryDirectory(dir=parent,prefix=".presentation-stage-") as td:
         staging=Path(td)/"render"
@@ -167,6 +177,11 @@ def publish_verified_capture(directory,row,*,control_tick,capture_path,raw_path,
                 created.append(path)
             if manifest_path.read_bytes()!=original:
                 raise ValueError("manifest changed during publication")
+            backup=parent/("manifest-before-presentation-"+original_sha+".json")
+            if not backup.exists():
+                os.link(manifest_path,backup)
+            elif file_sha(backup)!=original_sha:
+                raise ValueError("manifest backup mismatch")
             os.replace(pending,manifest_path)
         except BaseException:
             # Prior manifest still points to its original files.
@@ -175,111 +190,20 @@ def publish_verified_capture(directory,row,*,control_tick,capture_path,raw_path,
     return dict(identity=identity,control_tick=control_tick,images=len(frames),
                 manifest_sha256=file_sha(manifest_path))
 
-def publish_presentation(manifest_path, capture_path, raw_path, *, certificate,
-                         camera_map, query_nodes):
-    """Publish only from a separately established actual episode certificate.
-
-    The certificate is supplied by the verified rollout binding/publisher,
-    never inferred from a filename. Required: identity (existing terminal
-    manifest identity), control_tick, capture_sha256, raw_sha256,
-    capture_identity (actual capture metadata identity), evidence_sha256,
-    and evidence_path (hash-checked original binding audit).
-    This is a presentation renderer, not a new historical certification.
-    """
-    import os
-    import tempfile
-    import shutil
-    from .episode_diagnostics import _presentation, _manifest, _file, SCHEMA, MAX_MANIFEST
-    manifest_path=Path(manifest_path)
-    if manifest_path.name!="manifest.json" or manifest_path.is_symlink() or not manifest_path.is_file():
-        raise ValueError("expected existing bound manifest")
-    root=manifest_path.parent
-    old_bytes=manifest_path.read_bytes()
-    old_sha=hashlib.sha256(old_bytes).hexdigest()
-    manifest=json.loads(old_bytes)
-    if manifest.get("schema")!=SCHEMA or manifest.get("identity")!=certificate["identity"]:
-        raise ValueError("certificate is not the existing terminal episode identity")
-    evidence=Path(certificate["evidence_path"])
-    if not evidence.is_file() or file_sha(evidence)!=certificate["evidence_sha256"]:
-        raise ValueError("missing original binding evidence")
-    tick=certificate["control_tick"]
-    if not any(f["control_tick"]==tick and f["kind"]=="attention" for f in manifest["frames"]):
-        raise ValueError("no already certified published decision at this tick")
-    with np.load(capture_path,allow_pickle=False) as cap:
-        meta=json.loads(str(cap["metadata_json"].item()))
-    if meta.get("identity")!=certificate["capture_identity"]:
-        raise ValueError("capture differs from certified original decision")
-    if meta["identity"].get("checkpoint_sha256")!=manifest["identity"]["checkpoint_sha256"]:
-        raise ValueError("capture checkpoint differs from terminal checkpoint")
-    if any(v["control_tick"]==tick for v in manifest.get("presentation",[])):
-        raise FileExistsError("structured presentation already published")
-    # Verify the pre-existing files and retain every historical descriptor.
-    for frame in manifest["frames"]:
-        path=_file(root,frame["file"],8*1024*1024)
-        if file_sha(path)!=frame["sha256"]:
-            raise ValueError("existing published frame digest mismatch")
-    staging=Path(tempfile.mkdtemp(prefix=".presentation-",dir=root.parent))
-    created=[]
-    pending=None
-    try:
-        frames,item=render_capture(capture_path,raw_path,staging/"images",control_tick=tick,
-            capture_sha256=certificate["capture_sha256"],raw_sha256=certificate["raw_sha256"],
-            camera_map=camera_map,query_nodes=query_nodes)
-        combined=dict(manifest)
-        combined["frames"]=[*manifest["frames"],*frames]
-        combined["presentation"]=[*manifest.get("presentation",[]),item]
-        combined["presentation_evidence"]=[*manifest.get("presentation_evidence",[]),dict(
-            control_tick=tick,capture_sha256=certificate["capture_sha256"],raw_sha256=certificate["raw_sha256"],
-            binding_evidence_sha256=certificate["evidence_sha256"],capture_identity=certificate["capture_identity"])]
-        ids=[f["id"] for f in combined["frames"]]
-        if len(ids)!=len(set(ids)):
-            raise ValueError("duplicate frame identity")
-        # Schema compatibility is checked by the same reader as production.
-        from .episode_diagnostics import MAX_FRAMES
-        if len(ids)>MAX_FRAMES:
-            raise ValueError("presentation exceeds bounded frame registry")
-        _presentation(combined,combined["frames"],max(tick+1,1))
-        payload=json.dumps(combined,ensure_ascii=False,allow_nan=False,indent=2).encode("utf-8")
-        if len(payload)>MAX_MANIFEST:
-            raise ValueError("manifest too large")
-        if file_sha(manifest_path)!=old_sha:
-            raise ValueError("manifest changed during rendering")
-        for frame in frames:
-            dst=root/frame["file"]
-            os.link(staging/"images"/frame["file"],dst)
-            created.append(dst)
-        with tempfile.NamedTemporaryFile(dir=root,delete=False) as handle:
-            pending=Path(handle.name);handle.write(payload);handle.flush();os.fsync(handle.fileno())
-        if file_sha(manifest_path)!=old_sha:
-            raise ValueError("manifest changed during publication")
-        # Preserve the old manifest verbatim, never overwrite prior evidence.
-        backup=root/("manifest-before-presentation-"+old_sha+".json")
-        if not backup.exists():
-            os.link(manifest_path,backup)
-        elif file_sha(backup)!=old_sha:
-            raise ValueError("manifest backup mismatch")
-        os.replace(pending,manifest_path);pending=None
-        created.clear()
-        return {"new_images":len(frames),"manifest_sha256":file_sha(manifest_path),"control_tick":tick}
-    finally:
-        if pending is not None: pending.unlink(missing_ok=True)
-        for dst in created: dst.unlink(missing_ok=True)
-        shutil.rmtree(staging,ignore_errors=True)
-
-
 def main():
     import argparse
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--manifest",required=True,type=Path)
+    p.add_argument("--directory",required=True,type=Path)
+    p.add_argument("--row",required=True,type=Path,help="actual independently verified terminal record")
     p.add_argument("--capture",required=True,type=Path)
     p.add_argument("--raw",required=True,type=Path)
-    p.add_argument("--certificate",required=True,type=Path)
-    p.add_argument("--mapping",required=True,type=Path)
-    args=p.parse_args()
-    mapping=json.loads(args.mapping.read_text())
-    result=publish_presentation(args.manifest,args.capture,args.raw,
-        certificate=json.loads(args.certificate.read_text()),
-        camera_map=mapping["camera_map"],query_nodes=mapping["query_nodes"])
+    p.add_argument("--binding",required=True,type=Path,help="verified V112 certificate source hashes, tick and exact camera/node mapping")
+    a=p.parse_args()
+    b=json.loads(a.binding.read_text())
+    result=publish_verified_capture(a.directory,json.loads(a.row.read_text()),
+        control_tick=b["control_tick"],capture_path=a.capture,raw_path=a.raw,
+        capture_sha256=b["capture_sha256"],raw_sha256=b["raw_sha256"],
+        camera_map=b["camera_map"],query_nodes=b["query_nodes"])
     print(json.dumps(result,ensure_ascii=False))
 
 
