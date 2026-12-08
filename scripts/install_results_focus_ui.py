@@ -303,7 +303,7 @@ def transform(s):
     const at=c.action_control_tick||[],qt=c.control_tick||[];''')
         q=once(q,"    diagSelectedVelocity(body,data,s,m);","")
         return q
-    s=once(s,"        s.updateMotionValue?.();", "        s.updateMotionValue?.();s.updateFocusPlot?.();")
+    s=once(s,"        s.updateR1Pro?.();\n        return;", "        s.updateR1Pro?.();s.updateFocusPlot?.();\n        return;")
     # Existing function ends immediately before shared pose component (or
     # renderer depending on exact local deployment); use stable suffix anchor
     # instead of replacing unrelated functions.
