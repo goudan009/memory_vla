@@ -76,3 +76,50 @@ def test_finite_gradient_mask_and_calibration():
     native = p.square().mean()
     w = calibrated_weight(native, loss, p, .075)
     assert math.isfinite(w) and w > 0.
+
+
+def test_native_decoder_reference_not_cumulative():
+    from benchmarks.b1k2026.r1pro_fk_action_decode import R1ProFKActionDecoder
+    stats = {"new_embodiment": {"action": {"base": {"q01": [-1.]*3, "q99": [1.]*3}},
+                                 "relative_action": {}}}
+    for name, n in (("torso", 4), ("left_arm", 7), ("right_arm", 7)):
+        stats["new_embodiment"]["relative_action"][name] = {
+            "min": [[-.2]*n for _ in range(16)], "max": [[.2]*n for _ in range(16)]}
+    decoder = R1ProFKActionDecoder(stats)
+    raw = torch.zeros(1, 61)
+    raw[:, 53:57] = .3
+    raw[:, 3:10] = .5
+    raw[:, 28:35] = -.5
+    a = torch.full((1, 8, 23), .5, requires_grad=True)
+    p = decoder(a, raw)
+    torch.testing.assert_close(p[..., :3], torch.tensor([.375,.375,.5]).expand(1,8,3))
+    torch.testing.assert_close(p[..., 3:7], torch.full((1,8,4), .4))
+    torch.testing.assert_close(p[..., 7:14], torch.full((1,8,7), .6))
+    torch.testing.assert_close(p[..., 15:22], torch.full((1,8,7), -.4))
+    p.sum().backward()
+    assert torch.isfinite(a.grad).all()
+    assert a.grad[..., 14].abs().sum() == 0
+
+
+def test_episode_boundary_masks_remaining_steps():
+    args = inputs()
+    with torch.no_grad():
+        args["prediction"][:, 1:, 0] = 1.
+    args["step_valid"] = torch.tensor([[True,False,False]])
+    loss = fk_position_loss(**args)
+    assert loss.item() == 0.
+    loss.backward()
+    assert torch.count_nonzero(args["prediction"].grad) == 0
+
+
+def test_gripper_link_is_not_joint_command():
+    fk = fixture()
+    geometry = SimpleNamespace(
+        parents=[-1,0,1,0,3], link_indices={"left":2,"right":4},
+        action_to_node=[-1,-1,-1,1,3]+[-1]*9+[2]+[-1]*7+[4],
+        joints=[(0,1,2,"revolute",torch.eye(4),[0.,0.,1.],(0,1.,0.)),
+                (0,3,4,"revolute",torch.eye(4),[0.,0.,1.],(1,1.,0.))])
+    real = WholeBodyFK(geometry,tcp_links=("left","right"),
+                       tcp_offsets=[[0.,0.,-.06],[0.,0.,-.06]],dt=1/30,
+                       velocity_frame="body")
+    assert 14 not in real.needed_actions and 22 not in real.needed_actions
