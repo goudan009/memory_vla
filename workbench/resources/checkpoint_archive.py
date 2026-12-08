@@ -19,6 +19,10 @@ DESTINATION = Path('/nvme2/memory_vla_checkpoint_archive')
 APPROVED = tuple(f'Output/B1k2026/v0/v00/train{train:03d}/step{step:06d}/checkpoint'
                  for train in (4, 5) for step in (2000, 4000, 6000)) + (
     'Output/B1k2026/v0/v00/train001/step004000/checkpoint',
+    # 2026-12-08: user-authorized cold-storage capacity recovery, verified inactive.
+    'Output/B1k2026/v0/v00/train002/step004000/checkpoint',
+    'Output/B1k2026/v0/v00/train007/step004000/checkpoint',
+    'Output/B1k2026/v0/v00/train007/step009000/checkpoint',
 )
 
 
