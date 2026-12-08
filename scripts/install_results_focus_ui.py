@@ -114,9 +114,10 @@ BEHAVIOR=r'''
         d+=(prev?' L':' M')+x(ticks[i])+' '+y(v);prev=true;
       });
       add('path',{d,fill:'none',stroke:line.color,'stroke-width':1.8});
-      if(diagFinite(line.values[idx]))add('circle',{cx:x(at),cy:y(line.values[idx]),r:3,fill:line.color,stroke:'white','stroke-width':1});
+      const dot=add('circle',{cx:x(at),cy:diagFinite(line.values[idx])?y(line.values[idx]):0,r:3,fill:line.color,stroke:'white','stroke-width':1});
+      dot.style.display=diagFinite(line.values[idx])?'':'none';line.dot=dot;
     }
-    add('line',{x1:x(s.tick),x2:x(s.tick),y1:top,y2:bottom,stroke:'currentColor','stroke-opacity':.4,'stroke-dasharray':'3 3'});
+    const cursor=add('line',{x1:x(s.tick),x2:x(s.tick),y1:top,y2:bottom,stroke:'currentColor','stroke-opacity':.4,'stroke-dasharray':'3 3'});
     for(const t of [...new Set([0,Math.round(end/2),end])])
       add('text',{x:x(t),y:139,'text-anchor':t===0?'start':t===end?'end':'middle','font-size':10,fill:'currentColor'},t===end?t+' 步':t);
     const hit=add('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'transparent',tabindex:0,role:'button','aria-label':'点击定位录像，方向键逐采样步移动'});
@@ -132,14 +133,24 @@ BEHAVIOR=r'''
       if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
       e.preventDefault();seek(ticks[Math.max(0,Math.min(ticks.length-1,idx+(e.key==='ArrowRight'?1:-1)))]);
     });
-    const legend=diagnosticNode('div',null,'diag-focus-legend');
+    const legend=diagnosticNode('div',null,'diag-focus-legend'),live=[];
     for(const line of series){
       const span=diagnosticNode('span'),i=diagnosticNode('i');
       i.style.background=line.color;
-      span.append(i,document.createTextNode(line.name+' '+(diagFinite(line.values[idx])?fmt(line.values[idx]):'—')+(opts.unit?' '+opts.unit:'')));legend.append(span);
+      const value=document.createTextNode(line.name+' '+(diagFinite(line.values[idx])?fmt(line.values[idx]):'—')+(opts.unit?' '+opts.unit:''));
+      span.append(i,value);legend.append(span);live.push([line,value]);
     }
     chart.append(legend);
-    chart.append(diagnosticNode('div','显示采样 Step '+at+(at===s.tick?'':'（与当前步有偏移）')+' · 点击曲线定位 · '+(opts.symmetric?'对称局部纵轴':'局部纵轴'),'diag-key'));
+    const note=diagnosticNode('div','','diag-key');chart.append(note);
+    s.updateFocusPlot=()=>{
+      if(!chart.isConnected)return;
+      const tick=nearestDiagnosticTick(ticks,s.tick),i=ticks.indexOf(tick);
+      cursor.setAttribute('x1',x(s.tick));cursor.setAttribute('x2',x(s.tick));
+      for(const [line,node] of live){const v=line.values[i];node.textContent=line.name+' '+(diagFinite(v)?fmt(v):'—')+(opts.unit?' '+opts.unit:'');
+        line.dot.style.display=diagFinite(v)?'':'none';line.dot.setAttribute('cx',x(tick));if(diagFinite(v))line.dot.setAttribute('cy',y(v));}
+      note.textContent='显示采样 Step '+tick+(tick===s.tick?'':'（与当前步有偏移）')+' · 点击曲线定位 · '+(opts.symmetric?'对称局部纵轴':'局部纵轴');
+    };
+    s.updateFocusPlot();
     return true;
   }
   function diagFocusTask(body,data,s,draw){
@@ -292,6 +303,7 @@ def transform(s):
     const at=c.action_control_tick||[],qt=c.control_tick||[];''')
         q=once(q,"    diagSelectedVelocity(body,data,s,m);","")
         return q
+    s=once(s,"        s.updateMotionValue?.();", "        s.updateMotionValue?.();s.updateFocusPlot?.();")
     # Existing function ends immediately before shared pose component (or
     # renderer depending on exact local deployment); use stable suffix anchor
     # instead of replacing unrelated functions.
