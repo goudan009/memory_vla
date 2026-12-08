@@ -9,6 +9,21 @@ def vector(v,n):
         return None
     return v
 
+def target_in_robot_frame(target, base, quat):
+    """Use the same xyzw base-frame convention as stage_native.grasp_kinematics."""
+    target, base, quat = vector(target,3), vector(base,3), vector(quat,4)
+    if target is None or base is None or quat is None:
+        return None
+    norm=math.sqrt(sum(v*v for v in quat))
+    if not math.isclose(norm,1.0,abs_tol=1e-3):
+        return None
+    x,y,z,w=[v/norm for v in quat]
+    rotation=((1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)),
+              (2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)),
+              (2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)))
+    delta=[a-b for a,b in zip(target,base)]
+    return [sum(rotation[j][i]*delta[j] for j in range(3)) for i in range(3)]
+
 def recover_spatial(trace,identity,ticks,steps):
     raw=trace.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
@@ -30,6 +45,12 @@ def recover_spatial(trace,identity,ticks,steps):
             out[name]=[series[t] for t in ticks]
             out[name.replace("world_m","displacement_m")]=[
                 math.dist(series[t],series[0]) if series[t] is not None else None for t in ticks]
+    local=[target_in_robot_frame(bag[t],base[t],records[t]["physical_state"].get("robot_pose",{}).get("quaternion")) for t in ticks]
+    if any(v is not None for v in local):
+        out["bag_base_m"]=local
+        out["target_region"]={"kind":"approximate_bag_origin_neighborhood",
+            "radius_m":0.10,"frame":"robot_base_local",
+            "note":"Illustrative 10 cm radius around the recorded bag origin (stage proximity event threshold); not object extent or calibrated grasp tolerance."}
     for arm in ("left","right"):
         samples=[]
         for i,r in enumerate(records):
