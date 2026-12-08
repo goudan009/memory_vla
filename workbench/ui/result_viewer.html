@@ -1386,6 +1386,7 @@
     #page-results .diag-focus-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:12px;margin:12px 0 5px}
     #page-results .diag-focus-metric{display:grid;grid-template-columns:65px minmax(0,1fr);align-items:center;gap:5px;margin:6px 0 12px}
     #page-results .diag-focus-buttons{grid-template-columns:1fr;gap:5px}
+    #page-results #episode-diagnostic-body [hidden],#page-results #episode-common-pose [hidden]{display:none!important}
     #page-results .diag-focus-buttons .diag-switches{display:flex;flex-wrap:wrap;gap:4px}
     #page-results .diag-focus-buttons .diag-switches button{min-height:29px;padding:4px 8px;flex:0 1 auto;white-space:normal}
     #page-results .diag-switches button[data-current-limit=true]{color:#c33c40!important;outline:1px solid #c33c40;outline-offset:-1px}
@@ -4635,7 +4636,7 @@
   }
   function updateDiagnosticVideoLabel(s){
     const host=$('episode-shared-timeline'),note=host.querySelector('.diag-time-label');
-    if(note)note.textContent=diagnosticVideo(s)?'录像与控制步按进度近似联动 · 非逐帧标定；热图取最近采集帧。':'录像未就绪或不可用 · 可独立查看控制步。';
+    if(note){note.textContent=diagnosticVideo(s)?'':'录像未就绪';note.title='录像与控制步按进度近似联动，非逐帧标定；热图取最近采集帧。';}
   }
   function renderSharedDiagnosticTimeline(data,s,draw){
     const host=$('episode-shared-timeline');
@@ -4796,8 +4797,8 @@
     }});
     for(const i of [...new Set([0,Math.round((values.length-1)/2),values.length-1])])
       add('text',{x:x(i),y:116,'text-anchor':i===0?'start':i===values.length-1?'end':'middle','font-size':9,fill:'currentColor'},i);
-    host.append(diagnosticNode('div',(angle?'角度（°）':'原始控制器归一化指令')+' · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。','diag-key'));
-    host.append(diagnosticNode('div','同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。','diag-key'));
+    diagExplain(host,(angle?'角度（°）':'原始控制器归一化指令')+' · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。');
+    diagExplain(host,'同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。');
   }
 
   function diagVisual(body,data,s,draw){
@@ -4872,7 +4873,7 @@
       item.title='实际施加残差与原生flow的RMS比值；分母为零时不可算';item.dataset.diagFocus='network:'+k;
       item.onclick=()=>{if(s.poseNetworkGroup!==k){s.poseNetworkGroup=k;draw();}};summary.append(item);
     }
-    body.append(diagnosticNode('div','实际残差 / 原生flow · 跨去噪步平方和开根比值；归一化流速度，非实际关节速度，不代表好坏。','diag-key'));
+    diagExplain(body,'实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。');
     const networkChoices=[['flow','网络修正']];
     if(diagTargetSample(data,p.control_tick)?.decoded_chunk?.length)networkChoices.push(['chunk','解码动作']);
     if(!networkChoices.some(v=>v[0]===s.focusNetworkMetric))s.focusNetworkMetric='flow';
@@ -4908,6 +4909,12 @@
     const key=diagnosticNode('div','0 — '+Number(max.toPrecision(3))+' · 同tick各分量共用色标；不能跨tick直接比颜色','diag-key');key.setAttribute('data-network-scale','');el.append(key);
     advanced.append(diagnosticNode('div','同输入同噪声物理动作配对未绑定；此处只报告去噪残差，不推断动作改善。','diag-key'));
   }
+  // Keep interpretive notes available without filling the default inspector.
+  function diagExplain(parent,message){
+    const note=diagnosticNode('div',message,'diag-key');
+    note.setAttribute('data-diag-explanation','');
+    note.hidden=true;parent.append(note);
+  }
   function diagFactRow(body,items){
     const row=diagnosticNode('div',null,'diag-inline-facts');
     for(const [label,value] of items)if(value!=null&&value!=='—')row.append(diagnosticNode('span',label+' '+value));
@@ -4938,7 +4945,7 @@
       });
       add('line',{x1:x(s.tick),x2:x(s.tick),y1:2,y2:h-22,stroke:'#6b829f','stroke-dasharray':'3 3'});
       add('text',{x:left,y:h-7,'font-size':9,fill:'currentColor'},'0');add('text',{x:right,y:h-7,'text-anchor':'end','font-size':9,fill:'currentColor'},end+' 步');
-      body.append(diagnosticNode('div','蓝色：条件满足；灰色：未确认或未满足。标记为真实日志变化，不代表阶段顺序。','diag-question'));
+      diagExplain(body,'蓝色：条件满足；灰色：未确认或未满足。标记为真实日志变化，不代表阶段顺序。');
     }else body.append(diagnosticNode('div',data.condition_timeline_status||'未采集条件时间轴，仅显示终态','diag-question'));
     const list=diagnosticNode('div',null,'diag-condition-list');
     conditions.forEach((c,i)=>{
@@ -5028,7 +5035,7 @@
         const xyz=c.grasp_object_frame_error_m;
         if(Array.isArray(xyz))for(let j=0;j<3;j++)diagLine(body,'物体坐标系 '+['X','Y','Z'][j]+' 偏差（cm）',c.control_tick,xyz.map(v=>Array.isArray(v)?v[j]:null),100,s.tick);
         if(c.grasp_angle_deg)diagLine(body,'操作姿态误差（°）',c.control_tick,c.grasp_angle_deg,1,s.tick);
-        body.append(diagnosticNode('div','由同一目标参考下的误差变化观察恢复、停滞或累积；不将自然轨迹直接当成纠错能力的因果证明。','diag-question'));
+        diagExplain(body,'由同一目标参考下的误差变化观察恢复、停滞或累积；不将自然轨迹直接当成纠错能力的因果证明。');
       }else diagEmpty(body,'本回合缺少经验证的操作对象与参考位姿绑定；不能计算定位误差或纠错趋势。');
       return;
     }
@@ -5059,7 +5066,7 @@
     }
     if(action)body.append(diagnosticNode('div','实际送入机器人控制器的指令，不等于实测关节位置。','diag-question'));
     diagMappedMotionVariation(body,data,s,draw);
-    body.append(diagnosticNode('div','尚未绑定的原始预测、解码 Chunk、TE 前后、示教阈值及越限证据不作推断。','diag-question'));
+    diagExplain(body,'尚未绑定的原始预测、解码 Chunk、TE 前后、示教阈值及越限证据不作推断。');
   }
   function diagMotionVariation(body,data,s,draw){
     if(Array.isArray(data.summary?.joint_mapping))return diagMappedMotionVariation(body,data,s,draw);
@@ -5111,7 +5118,7 @@
       diagLine(body,'末端到袋子原点距离（cm）',p.ticks,a.distance_m,100,s.tick);
       const axes=['X 前/后','Y 左/右','Z 上/下'];
       for(let j=0;j<3;j++)diagLine(body,'底盘坐标 '+axes[j]+' 相对偏差（cm）',p.ticks,a.base_error_m.map(v=>v?.[j]),100,s.tick);
-      body.append(diagnosticNode('div','偏差 = 实测末端 − 袋子原点；+Y 为机器人左侧。不是成功示教抓取位姿误差。','diag-question'));
+      diagExplain(body,'偏差 = 实测末端 − 袋子原点；+Y 为机器人左侧。不是成功示教抓取位姿误差。');
     }else diagEmpty(body,'历史回合没有直接记录末端到目标的几何关系；下面只显示已记录的位移。');
     if(Array.isArray(p.bag_displacement_m))diagLine(body,'袋子相对初始位置的位移（cm）',p.ticks,p.bag_displacement_m,100,s.tick);
     if(Array.isArray(p.base_displacement_m))diagLine(body,'底盘相对初始位置的位移（cm）',p.ticks,p.base_displacement_m,100,s.tick);
@@ -5224,7 +5231,7 @@
       cursor.setAttribute('x1',x(s.tick));cursor.setAttribute('x2',x(s.tick));
       for(const [line,node] of live){const v=line.values[i];node.textContent=line.name+' '+(diagFinite(v)?fmt(v):'—')+(opts.unit?' '+opts.unit:'');
         line.dot.style.display=diagFinite(v)?'':'none';line.dot.setAttribute('cx',x(tick));if(diagFinite(v))line.dot.setAttribute('cy',y(v));}
-      note.textContent='显示采样 Step '+tick+(tick===s.tick?'':'（与当前步有偏移）')+' · 点击曲线定位 · '+(opts.symmetric?'对称局部纵轴':'局部纵轴');
+      note.textContent=tick===s.tick?'':'采样 Step '+tick+'（偏移 '+(tick-s.tick)+' 步）';note.hidden=tick===s.tick;chart.title='点击曲线定位 · '+(opts.symmetric?'对称局部纵轴':'局部纵轴');
     };
     s.updateFocusPlot();
     return true;
@@ -5277,13 +5284,13 @@
       diagFocusDetails(body,s,'focusConditionsOpen','查看条件时间轴与事件',h=>diagFullConditions(h,data,s,draw));
     }else if(cur==='distance'){
       diagFocusPlot(body,reference?'到有效操作参考的距离（cm）':'末端到物体原点的距离（cm）',reference?c.control_tick:p.ticks,[line('距离',cm(reference?c.grasp_distance_m:arm.distance_m))],s,draw,{unit:'cm'});
-      body.append(diagnosticNode('div',reference?'依据已绑定的操作参考位姿。':'物体原点不是成功抓取位姿；距离近不代表能够抓取。','diag-key'));
+      diagExplain(body,reference?'依据已绑定的操作参考位姿。':'物体原点不是成功抓取位姿；距离近不代表能够抓取。');
     }else if(cur==='xyz'){
       const a=reference?c.grasp_object_frame_error_m:arm.base_error_m;
       const colors=['#477cb6','#b17f53','#8473ad'];
       diagFocusPlot(body,reference?'物体坐标系 XYZ 偏差（cm）':'底盘坐标系 XYZ 相对偏差（cm）',reference?c.control_tick:p.ticks,
         ['X','Y','Z'].map((k,j)=>line(k,cm(a.map(v=>v?.[j])),colors[j])),s,draw,{unit:'cm',symmetric:true});
-      body.append(diagnosticNode('div',reference?'物体参考坐标系；正负值表示相对方向。':'末端 − 物体原点；+X 前、+Y 左、+Z 上。','diag-key'));
+      diagExplain(body,reference?'物体参考坐标系；正负值表示相对方向。':'末端 − 物体原点；+X 前、+Y 左、+Z 上。');
     }else if(cur==='angle'){
       diagFocusPlot(body,'操作姿态误差（°）',c.control_tick,[line('角度误差',c.grasp_angle_deg)],s,draw,{unit:'°'});
     }else if(cur==='lift'){
@@ -5387,7 +5394,7 @@
     }
     if(s.qualityMetric==='raw'){
       if(!diagFocusPlot(body,group+' · '+m.label+' 原始指令',c.action_control_tick,[{name:'未截断命令',color:'#477cb6',values:raw.map(v=>v?.[m.index])}],s,draw,{symmetric:true}))diagEmpty(body,'无有效指令');
-      body.append(diagnosticNode('div','控制器输入参考范围 −1 至 +1；原值不截断。','diag-key'));return;
+      diagExplain(body,'控制器输入参考范围 −1 至 +1；原值不截断。');return;
     }
     const at=c.action_control_tick||[],qt=c.control_tick||[];
     const q=view.state_available?c.joint_positions||[]:[];
@@ -5420,10 +5427,10 @@
     const key=diagnosticNode('div',null,'diag-key');for(const v of series){const span=diagnosticNode('span'),i=diagnosticNode('i');i.style.background=v.color;span.append(i,document.createTextNode(v.name));key.append(span);}
     el.append(key);
     const current=diagnosticNode('div',null,'diag-r1-values');el.append(current);
-    const limits=diagnosticNode('div','固定纵轴 '+Number(lo.toPrecision(4))+' ～ '+Number(hi.toPrecision(4))+' '+m.unit+'；越界点用红色边界标记，不改变纵轴。','diag-key');el.append(limits);
-    if(m.kind==='base_velocity')el.append(diagnosticNode('div','机器人局部坐标系控制目标；未绑定同坐标系的实测速度，不作错误对比。','diag-key'));
-    if(m.kind==='finger_target')el.append(diagnosticNode('div','夹爪为每指位置目标，不是实测开口宽度。','diag-key'));
-    if(view.note)body.append(diagnosticNode('div',view.note,'diag-key'));
+    diagExplain(el,'固定纵轴 '+Number(lo.toPrecision(4))+' ～ '+Number(hi.toPrecision(4))+' '+m.unit+'；越界点用红色边界标记，不改变纵轴。');
+    if(m.kind==='base_velocity')diagExplain(el,'机器人局部坐标系控制目标；未绑定同坐标系的实测速度，不作错误对比。');
+    if(m.kind==='finger_target')diagExplain(el,'夹爪为每指位置目标，不是实测开口宽度。');
+    if(view.note)diagExplain(body,view.note);
     s.updateR1Pro=()=>{
       cursor.setAttribute('x1',x(s.tick));cursor.setAttribute('x2',x(s.tick));current.replaceChildren();
       for(const v of series){
@@ -5493,7 +5500,8 @@ function diagCommonPose(data,s){
   const regionByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.bag_base_m?.[i]]));
   const regionReady=modelFrameMatches();
   function modelFrameMatches(){return view.pose_model?.frame==='robot_base_local'&&region?.frame==='robot_base_local'&&region?.kind==='approximate_bag_origin_neighborhood'&&diagFinite(region.radius_m)&&region.radius_m>0&&regionByTick.size>0;}
-  const regionToggle=toggle('目标参考区','r1ShowGraspRegion');
+  const regionToggle=toggle('目标区','r1ShowGraspRegion');
+  regionToggle.parentElement.title='真实物体原点周围的10 cm半径示意区，并非物体尺寸或标定抓取容差。';
   regionToggle.disabled=!regionReady;
   toggle('末端轨迹','r1ShowTrail');
   const reset=diagnosticNode('button','重置视角');reset.type='button';opts.append(reset);
@@ -5502,7 +5510,7 @@ function diagCommonPose(data,s){
   host.append(canvas);
   const legend=diagnosticNode('div',null,'diag-common-legend');host.append(legend);
   const note=diagnosticNode('div','','diag-common-note');host.append(note);
-  const extra=diagnosticNode('div','','diag-common-note');host.append(extra);
+  const extra=diagnosticNode('div','','diag-common-note');host.append(extra);extra.hidden=true;
   const warning=diagnosticNode('div','','diag-limit-warning');warning.setAttribute('aria-live','off');host.append(warning);
   const ctx=canvas.getContext('2d');
   if(!ctx){note.textContent='浏览器不支持 Canvas 姿态显示';return;}
@@ -5644,7 +5652,7 @@ function diagCommonPose(data,s){
         }
       }
       ctx.fillStyle='#b38643';ctx.beginPath();ctx.arc(p[0],p[1],3,0,Math.PI*2);ctx.fill();
-      ctx.font='12px sans-serif';ctx.fillText('袋子原点参考区',Math.max(6,Math.min(w-104,p[0]+radius+5)),Math.max(14,Math.min(h-6,p[1]-radius)));
+
     }
     const trails=s.r1ShowTrail===true;
     if(trails){
@@ -5679,10 +5687,11 @@ function diagCommonPose(data,s){
       }
     }
     legend.replaceChildren();
-    for(const [color,label] of [['#8198b5','实测'],...(over.groups.size?[['#c33c40','本采样步越界']]:[]),...(showRegion?[['#b38643','目标近似参考区']]:[]),...(sel.label?[['#3979c9',sel.label]]:[]),...(s.r1ShowTarget&&target?.pose?[['#bf9159','执行控制目标']]:[]),...(trails?[['#608cc5','左轨迹'],['#8c83b9','右轨迹']]:[])]){
+    for(const [color,label] of [['#8198b5','实测'],...(over.groups.size?[['#c33c40','本采样步越界']]:[]),...(sel.label?[['#3979c9',sel.label]]:[]),...(s.r1ShowTarget&&target?.pose?[['#bf9159','执行控制目标']]:[]),...(trails?[['#608cc5','左轨迹'],['#8c83b9','右轨迹']]:[])]){
       const item=diagnosticNode('span'),dot=diagnosticNode('i');dot.style.background=color;item.append(dot,document.createTextNode(label));legend.append(item);
     }
-    note.textContent='底盘局部坐标 · 拖动旋转 / 滚轮缩放'+(trails?' · 近120步双指中心轨迹':'');
+    note.textContent='';
+    canvas.title='底盘局部坐标 · 拖动旋转 / 滚轮缩放'+(trails?' · 近120步双指关节中心轨迹':'');
     const facts=[];
     if(s.tab==='behavior'&&s.behaviorView==='task'&&Array.isArray(c.held)){
       const held=c.held[i];if(held===true||held===false)facts.push(held?'当前对象已抓持':'当前对象未抓持');
@@ -5700,9 +5709,9 @@ function diagCommonPose(data,s){
     warning.textContent=[
       over.command.length?'控制指令越界：'+limitLabels(over.command):'',
       over.measured.length?'实测位置越界：'+limitLabels(over.measured):'',
-      !over.hasAction?'此采样步无控制指令记录':''
+      ''
     ].filter(Boolean).join(' · ');
-    extra.textContent=facts.join(' · ');
+    extra.textContent=facts.join(' · ');canvas.title+=(facts.length?' · '+facts.join(' · '):'');
   }
   reset.onclick=()=>{Object.assign(orbit,{yaw:.65,pitch:.23,zoom:1});paint();};
   let drag=null;
@@ -5733,7 +5742,15 @@ function diagCommonPose(data,s){
         const next=[...body.querySelectorAll('[data-diag-focus]')].find(el=>el.dataset.diagFocus===focusKey&&!el.disabled);
         if(next)next.focus({preventScroll:true});
       }
-      const note=diagnosticNode('details');note.append(diagnosticNode('summary','数据说明','diag-key'),diagnosticNode('div','按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。','diag-key'));body.append(note);
+      const note=diagnosticNode('details');note.classList.add('diag-advanced');
+      note.open=selection.showDataNotes===true;
+      note.addEventListener('toggle',()=>{if(note.isConnected)selection.showDataNotes=note.open;});
+      note.append(diagnosticNode('summary','数据说明','diag-key'));
+      for(const item of [...body.querySelectorAll('[data-diag-explanation]')]){
+        item.hidden=false;note.append(item);
+      }
+      note.append(diagnosticNode('div','录像按控制进度近似联动，非逐帧标定；缺失指标不按零计算。','diag-key'));
+      note.append(diagnosticNode('div','三维目标区为真实物体原点周围10 cm半径示意，不代表物体尺寸或标定抓取容差；红色表示对应实测位置或送入控制器的指令越界。','diag-key'));body.append(note);
     }
     selection.draw=draw;draw();diagnosticFromVideo();
     $('episode-diagnostic-status').textContent=data.available?'':'未采集';
