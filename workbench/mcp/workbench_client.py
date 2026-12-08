@@ -128,8 +128,13 @@ def _normalise_inference_job(
 ) -> dict[str, Any]:
     serve_spec = job.get("serve_spec") if isinstance(job.get("serve_spec"), dict) else {}
     checkpoint = serve_spec.get("checkpoint") if isinstance(serve_spec.get("checkpoint"), dict) else {}
+    pid, ticks = job.get("pid"), job.get("start_ticks")
+    identity = (f"{pid}:{ticks}" if type(pid) is int and pid > 0
+                and str(ticks).isdigit() and int(ticks) > 0 else _job_id(job))
     return {
-        "id": _job_id(job),
+        "id": identity,
+        "pid": pid,
+        "start_ticks": ticks,
         "kind": "inference",
         "name": job.get("task_name") or job.get("method") or _job_id(job),
         "state": _state(job),

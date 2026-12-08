@@ -167,3 +167,39 @@ tunnel-client run --embedded-stateless-mcp-stub \
 
 Use `tunnel-client run --help` on the installed client to confirm additional
 control-plane flags.
+
+
+## Direct native job control (B1K-2026)
+
+These six tools call the existing 8765 API, without CloudCLI:
+
+- preview_job(kind, request): native prepare, returns preview_sha256.
+- start_training / start_inference / start_evaluation(request, preview_sha256, request_id):
+  revalidate the same request, then submit exactly once per request ID.
+- get_job_detail(kind, job_id): exact native inventory record, bounded metrics/log.
+- stop_job(kind, job_id, request_id): checkpoint-safe training pause, evaluation
+  pause or process-identity-checked inference stop.
+
+Scope: A100 training/inference, local 4090 evaluation, native b1k2026 only.
+Training uses the existing agent_plan binding and canonical run ID; no implicit
+agent session is created. Evaluation requires an already ready A100 policy,
+explicit GPU, seed and rollout budget (1–100 per environment). The existing
+native validators, resource checks, checkpoint identity, stage and version
+rules remain authoritative. No arbitrary URL, command, file read or deletion.
+Preview may prepare native source but does not launch a job. A preview digest
+binds the exact request and available native checkpoint identity; start repeats
+native preview rather than relying on stale resource availability.
+A returned submission/stop request is not actual running/terminal evidence;
+check get_experiments and get_job_detail. Inference IDs use pid:start_ticks.
+If a response is lost, do not retry with a new request ID until inventory
+has been reconciled. The existing persistent ledger prevents replay of the
+same request. Do not use this to bypass existing plan acceptance.
+
+Offline tests (no GPU):
+    python -m unittest discover -s tests -p test_mcp_job_control.py
+
+Deploy after a safe Git synchronization (do not reset a dirty worktree).
+Run the tests in the MCP virtual environment, then restart only
+memory-vla-mcp.service, not 8765, CloudCLI, or any GPU worker. Refresh the
+connected MCP tool list and first verify read-only get_job_detail on existing
+records; use native preview before any explicitly authorized launch.

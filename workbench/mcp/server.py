@@ -20,11 +20,13 @@ try:
         PROJECT_PATH,
     )
     from .workbench_client import WorkbenchClient, WorkbenchError
+    from .job_control import JobControl
     from .git_reader import get_status as read_git_status, get_diff as read_git_diff
     from .git_sync import sync_git as run_git_sync, validate_commit
 except ImportError:
     from cloudcli_client import CloudCLIClient, CloudCLIError, PROJECT_PATH
     from workbench_client import WorkbenchClient, WorkbenchError
+    from job_control import JobControl
     from git_reader import get_status as read_git_status, get_diff as read_git_diff
     from git_sync import sync_git as run_git_sync, validate_commit
 
@@ -213,6 +215,7 @@ workbench = WorkbenchClient(
     WORKBENCH_URL,
     benchmark=DEFAULT_BENCHMARK,
 )
+job_control = JobControl(workbench)
 cloudcli = CloudCLIClient(
     CLOUDCLI_URL,
     jwt_file=Path(
@@ -240,7 +243,8 @@ mcp = FastMCP(
     name="memory-vla-control",
     instructions=(
         "Read MemoryVLA Workbench state and supervise restricted Codex "
-        "sessions in /nvme3/projects/memory_vla. Write tools require request_id."
+        "sessions in /nvme3/projects/memory_vla. Direct native B1K2026 jobs "
+        "use Workbench validation. Mutating job tools require request_id."
     ),
     host="127.0.0.1",
     port=MCP_PORT,
@@ -550,6 +554,66 @@ async def stop_agent(session_id: str, request_id: str) -> dict[str, Any]:
         {"tool": "stop_agent", "session_id": session_id},
         lambda: cloudcli.stop_agent(session_id),
     )
+
+
+
+# Direct native job tools use the same durable ledger as other MCP writes.
+# Preview calls may trigger the native source preparation, but not a job start.
+@mcp.tool(name="preview_job", title="Preview native job",
+          description="Native B1K2026 preview. Supply kind and the exact existing Workbench request; returns preview_sha256. Does not start training, inference or evaluation.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
+async def preview_job(kind: str, request: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return await job_control.preview(kind, request)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+async def _start_native(kind: str, request: dict[str, Any], preview_sha256: str,
+                        request_id: str) -> dict[str, Any]:
+    return await _run_write(request_id,
+        {"tool": "start_" + kind, "request": request, "preview_sha256": preview_sha256},
+        lambda: job_control.start(kind, request, preview_sha256))
+
+
+@mcp.tool(name="start_training", title="Start native training",
+          description="Start one B1K2026 A100 training using an existing agent_plan binding and matching preview. Unique request_id required. Verify worker and first step separately.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+async def start_training(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
+    return await _start_native("training", request, preview_sha256, request_id)
+
+
+@mcp.tool(name="start_inference", title="Start native inference",
+          description="Load one exact checkpoint on an explicit A100 GPU/port via the native Workbench, with matching preview and request_id. Check readiness separately.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+async def start_inference(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
+    return await _start_native("inference", request, preview_sha256, request_id)
+
+
+@mcp.tool(name="start_evaluation", title="Start native evaluation",
+          description="Start B1K2026 evaluation on local GPU against a matching ready A100 inference service; explicit rollout budget, seed, preview and request_id.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+async def start_evaluation(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
+    return await _start_native("evaluation", request, preview_sha256, request_id)
+
+
+@mcp.tool(name="get_job_detail", title="Read native job detail",
+          description="Read exact native B1K2026 job by kind and ID. Inference ID is pid:start_ticks; includes bounded metrics, checkpoint/progress and available log tail.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def get_job_detail(kind: str, job_id: str) -> dict[str, Any]:
+    try:
+        return await job_control.detail(kind, job_id)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="stop_job", title="Stop or pause one native job",
+          description="Request training pause at next checkpoint, evaluation pause preserving records, or stop an exact inference process. No force kill, deletion or stop-all. Check terminal state separately.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
+async def stop_job(kind: str, job_id: str, request_id: str) -> dict[str, Any]:
+    return await _run_write(request_id,
+        {"tool": "stop_job", "kind": kind, "job_id": job_id},
+        lambda: job_control.stop(kind, job_id))
 
 
 if __name__ == "__main__":
