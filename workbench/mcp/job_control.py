@@ -146,8 +146,14 @@ def _checkpoint_hash(kind: str, value: dict[str, Any]) -> Any:
 
 
 def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) -> str:
+    native = receipt.get("plan") if isinstance(receipt.get("plan"), dict) else receipt
+    identity = {"checkpoint_sha256": _checkpoint_hash(kind, receipt)}
+    if kind == "training":
+        for key in ("recipe_sha256", "data_manifest_sha256", "source_revision"):
+            if native.get(key) is not None:
+                identity[key] = native[key]
     return hashlib.sha256(_json({"kind": kind, "request": config,
-                                "checkpoint_sha256": _checkpoint_hash(kind, receipt)})).hexdigest()
+                                "identity": identity})).hexdigest()
 
 
 def _summary(kind: str, row: dict[str, Any]) -> dict[str, Any]:
@@ -276,9 +282,24 @@ class JobControl:
             for key in ("metrics", "losses", "checkpoints", "validation", "validations"):
                 if isinstance(detail.get(key), list):
                     result[key] = detail[key][-100:]
-            for key in ("resume", "additional_training", "latest_checkpoint", "log_tail"):
+            detail_job = detail.get("job") or {}
+            if isinstance(detail_job, dict):
+                for key in ("resume", "additional_training"):
+                    if key in detail_job:
+                        result[key] = detail_job[key]
+            for key in ("epoch_progress", "checkpoint_index", "log_tail"):
                 if key in detail:
                     result[key] = detail[key][-12000:] if isinstance(detail[key], str) else detail[key]
+        elif kind == "evaluation":
+            records = row.get("stage_records")
+            if not isinstance(records, list):
+                records = row.get("native_metrics")
+            if isinstance(records, list):
+                allowed = ("episode", "episode_id", "instance", "seed", "valid",
+                           "success", "sequence_success", "termination_reason",
+                           "physical_steps", "steps", "task_progress")
+                result["episodes"] = [{k: r[k] for k in allowed if k in r}
+                    for r in records[-100:] if isinstance(r, dict)]
         return {"ok": True, "status": "ok", "job": result}
 
     async def stop(self, kind: str, job_id: str) -> dict[str, Any]:

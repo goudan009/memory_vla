@@ -1,9 +1,12 @@
 """No live GPU, network or job mutation: test the MCP adapter with a fake native API."""
-import asyncio
+import json
 import unittest
+from unittest.mock import patch
+
+import httpx
 
 from workbench.mcp.job_control import JobControl, _request_config
-from workbench.mcp.workbench_client import WorkbenchError
+from workbench.mcp.workbench_client import WorkbenchClient, WorkbenchError
 
 
 class Fake(JobControl):
@@ -90,3 +93,40 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
                                          "initiator": "user"})
         with self.assertRaises(WorkbenchError):
             _request_config("evaluation", {"use_existing_policy": False})
+
+
+    async def test_native_transport_uses_only_fixed_route_and_json(self):
+        calls = []
+
+        def handler(request):
+            calls.append((request.method, request.url.path, json.loads(request.content)))
+            return httpx.Response(200, json={"state": "preview"})
+
+        native_client = httpx.AsyncClient
+        transport = httpx.MockTransport(handler)
+        control = JobControl(WorkbenchClient("http://127.0.0.1:8765"))
+        with patch("workbench.mcp.job_control.httpx.AsyncClient",
+                   side_effect=lambda **kwargs: native_client(transport=transport, **kwargs)):
+            await control.preview("inference", inference())
+            with self.assertRaises(WorkbenchError):
+                await control._post("training", "delete", {})
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0:2], ("POST", "/api/inference/preview"))
+        self.assertEqual(calls[0][2]["device"], "a100")
+
+    async def test_transport_timeout_does_not_retry_submission(self):
+        calls = []
+
+        def handler(request):
+            calls.append(request.url.path)
+            raise httpx.ReadTimeout("mock lost response", request=request)
+
+        native_client = httpx.AsyncClient
+        transport = httpx.MockTransport(handler)
+        control = JobControl(WorkbenchClient("http://127.0.0.1:8765"))
+        with patch("workbench.mcp.job_control.httpx.AsyncClient",
+                   side_effect=lambda **kwargs: native_client(transport=transport, **kwargs)):
+            with self.assertRaises(WorkbenchError) as cm:
+                await control._post("inference", "start", inference())
+        self.assertEqual(cm.exception.code, "submission_unknown")
+        self.assertEqual(calls, ["/api/inference/start"])
