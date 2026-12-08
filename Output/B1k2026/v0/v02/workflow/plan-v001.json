@@ -1,0 +1,35 @@
+{
+  "goal": "验证Train009原始20k权重加入全身FK Loss后能否改善小样本操作精度，先低成本筛选，不重复对照组",
+  "created_at": "2026-12-08",
+  "author": "云端科研助手",
+  "reason": "用户授权V0.2独立短续训，云端编写代码、本地只验收执行",
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "代码和真实接口验收",
+      "after": [],
+      "acceptance": "云端代码已提交，CPU/真实动作解码FK梯度通过；pinned overlay及raw61/step_valid在正式输入路径正确；版本路径与资源核验"
+    },
+    {
+      "id": "train",
+      "title": "V0.2 FK短续训",
+      "after": [
+        "source"
+      ],
+      "acceptance": "通过8765正式preview/start，唯一原Train009-20k，真实首步、恒定1e-5、有效batch64、记录FK梯度校准，500/1000/2000保存及自动停止"
+    },
+    {
+      "id": "report",
+      "title": "训练回执",
+      "after": [
+        "train"
+      ],
+      "acceptance": "核实2000步及完整checkpoint、Loss和真实参数更新；不启动额外无改动对照或未经授权评估"
+    }
+  ]
+}
