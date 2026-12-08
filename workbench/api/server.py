@@ -217,7 +217,7 @@ def restore_evaluation_jobs(manager, records):
                     for p in (manager.evaluation / 'V_1_2' / group).glob('*/job.json')]
     native_paths.extend(p for group in ('official','self_trained')
                         for p in (manager.evaluation / 'b1k2026' / v12_contracts.B1K2026_VERSION / group).glob('*/job.json'))
-    artifact_roots = [manager.root / 'Output/B1k2026/v0' / version for version in ('v00', 'v01')]
+    artifact_roots = [manager.root / 'Output/B1k2026/v0' / version for version in ('v00', 'v01', 'v02')]
     for artifact_root in artifact_roots:
         if not artifact_root.is_dir():
             continue
@@ -699,11 +699,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('Agent 训练必须填写简短版本与目的备注')
         run = request.get('run_id', '')
         match = re.fullmatch(r'v[0-9_]+__test(\d{2})__exp(\d{2})__run\d+(?:__preflight\d+)?', run) if isinstance(run,str) else None
-        b1k2026_match = re.fullmatch(r'b1k2026__v0__v(?:00|01)__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
+        b1k2026_match = re.fullmatch(r'b1k2026__v0__v(?:00|01|02)__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
         if not (match or b1k2026_match) or not isinstance(binding, dict) or set(binding) != {'version','node'}:
             raise ValueError('Agent 新训练必须绑定规范 run_id 和 agent_plan（version、node）')
-        if request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
-            directory = self.agent_experiment_root / 'B1k2026/v0' / ('v01' if '__v01__' in run else 'v00')
+        if b1k2026_match or request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
+            directory = self.agent_experiment_root / 'B1k2026/v0' / ('v02' if '__v02__' in run else 'v01' if '__v01__' in run else 'v00')
         else:
             directory = (self.agent_experiment_root / 'B1k2026/v0/v00' if b1k2026_match else
                          self.agent_experiment_root / ('test_'+match[1]) / ('experiment_'+match[2]))
