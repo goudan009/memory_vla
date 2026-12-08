@@ -1,0 +1,68 @@
+{
+  "goal": "验证原始V0.0 Train009 20k是否根据当前目标视觉变化改变抓取动作，区分目标条件依赖不足与空间动作映射错误",
+  "created_at": "2026-12-08",
+  "author": "cloud research assistant",
+  "reason": "v002 执行接口修复：复用原生 A100 GPU2 推理服务的显式限额诊断模式，允许A/C先行；D未核验不计入，B真实移动仍待验证。权重、输入来源、种子、预算不变。",
+  "classification": {
+    "category": "科研故障诊断",
+    "theme": "目标视觉条件依赖",
+    "scheme": "固定状态与噪声的目标视觉单变量干预",
+    "graph_ids": "由现有工作台查询/注册实际ID，不预猜"
+  },
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "train_id": "b1k2026__v0__v00__train009",
+  "checkpoint": "Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+  "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+  "source_evidence": {
+    "job_id": "28fe772f8f9d",
+    "run": "V0.1 Train001 Eval017",
+    "purpose": "复用真实RGB/实例掩码及状态；仅作为原始模型诊断的输入，不作为其行为结果"
+  },
+  "budget": {
+    "training_steps": 0,
+    "anchors_max": 3,
+    "noise_seeds": [
+      42,
+      43
+    ],
+    "conditions": [
+      "A",
+      "A_repeat",
+      "C",
+      "D",
+      "B_real_if_verified"
+    ],
+    "max_native_forward_calls": 30,
+    "closed_loop_rollouts": 0
+  },
+  "mainline": [
+    "setup",
+    "forward",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "setup",
+      "title": "冻结诊断身份与输入",
+      "after": [],
+      "acceptance": "核实训练权重hash、原生推理源码/状态/语言/TE、实际工作台主题方案、Eval017真实请求与mask hash；记录实际样本和配置，preview通过"
+    },
+    {
+      "id": "forward",
+      "title": "目标视觉单变量配对推理",
+      "after": [
+        "setup"
+      ],
+      "acceptance": "通过现有原生推理服务的专用受控入口运行A/A_repeat/C；经背景语义独立核验后加入D，缺D时仅报告目标遮挡敏感性。实际B真实目标重渲染仍按v001验收，未执行明确记录。记录真实服务身份与每个pair的证据，最多6个pair、30次forward。"
+    },
+    {
+      "id": "report",
+      "title": "物理动作及末端响应结论",
+      "after": [
+        "forward"
+      ],
+      "acceptance": "保存原始RGB与干预RGB/mask、输入与噪声SHA、原生23D解码动作及FK末端轨迹，优先首8步，记录目标/背景响应幅度与真实位移响应方向；工作台关联实际job ID、run/config/source hash、task.md/progress.md/result.md/report.md、明确限制；不将遮挡因果响应等同闭环成功 独立诊断编号分配未开放时沿用已登记研究方案和实际推理服务作业身份，不伪造工程号；标明运行记录可见性。"
+    }
+  ]
+}
