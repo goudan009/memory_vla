@@ -17,9 +17,16 @@ def stage_resumable_type(native_type, *, prefetch=False, preparation_workers=1, 
                 summary = dataset.sampling_summary()
                 if "stage_selection" not in summary:
                     raise ValueError("partial-stage cursor requires stage-filtered datasets")
-                identities.append({key: summary[key] for key in (
+                identity = {key: summary[key] for key in (
                     "stage_selection", "stage_anchor_sha256", "action_delta_indices",
-                    "effective_anchors", "shard_lengths")})
+                    "effective_anchors")}
+                if summary.get("sampling_mode") == "global_random":
+                    # Rank-local shard lengths are rebuilt deterministically
+                    # from the restored epoch/rank/world, not world=1 at init.
+                    identity["sampling_mode"] = "global_random"
+                else:
+                    identity["shard_lengths"] = summary["shard_lengths"]
+                identities.append(identity)
             state["stage_sampling"] = identities
             return state
 
