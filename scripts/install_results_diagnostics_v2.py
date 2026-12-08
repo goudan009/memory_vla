@@ -6,6 +6,7 @@ replay, service restart, score changes, or invented grasp reference.
 import argparse
 import ast
 import hashlib
+import json
 import re
 import subprocess
 import tempfile
