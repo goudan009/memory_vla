@@ -27,8 +27,30 @@ def vector(value):
     return result
 
 
+def runtime_joint_mapping(robot):
+    """Use the actual R1Pro runtime DOF order, not action vector order."""
+    names=list(robot.joints)
+    if names!=list(robot.dof_names_ordered) or len(set(names))!=len(names):
+        raise ValueError("runtime DOF order differs from joint dictionary")
+    result=[]
+    for i,name in enumerate(names):
+        joint=robot.joints[name]
+        kind=str(joint.joint_type).lower()
+        unit="rad" if "revolute" in kind or "continuous" in kind else "m" if "prismatic" in kind else None
+        if unit is None:
+            raise ValueError("unrecognized runtime joint type: "+kind)
+        limited=bool(joint.has_limit)
+        lo=float(joint.lower_limit) if limited else None
+        hi=float(joint.upper_limit) if limited else None
+        if limited and (not math.isfinite(lo) or not math.isfinite(hi) or lo>hi):
+            raise ValueError("invalid runtime joint limit")
+        result.append(dict(index=i,name=name,type=kind,position_unit=unit,velocity_unit=unit+"/s",
+                           has_limit=limited,lower=lo,upper=hi))
+    return result
+
+
 class MotionRecorder:
-    def __init__(self, output, instance_id, rollout_id):
+    def __init__(self, output, instance_id, rollout_id, *, joint_mapping=None):
         self.output=Path(output)
         self.identity=dict(instance_id=int(instance_id),rollout_id=int(rollout_id))
         self.token=uuid4().hex
@@ -40,10 +62,13 @@ class MotionRecorder:
         self.shape=None
         self.error=None
         self.receipt=None
+        self.joint_mapping=joint_mapping
         try:
             self.path.parent.mkdir(parents=True,exist_ok=True)
             self.stream=self.path.open("xb")
-            self._write(dict(event="start",schema=SCHEMA,identity=self.identity))
+            start=dict(event="start",schema=SCHEMA,identity=self.identity)
+            if self.joint_mapping is not None:start["joint_mapping"]=self.joint_mapping
+            self._write(start)
         except Exception as exc:
             self.abort(exc)
 
@@ -71,6 +96,8 @@ class MotionRecorder:
             if (q is None)!=(dq is None) or (q is not None and len(q)!=len(dq)):
                 raise ValueError("joint state shape mismatch")
             shape=(len(a),len(q) if q is not None else None)
+            if self.joint_mapping is not None and shape[1]!=len(self.joint_mapping):
+                raise ValueError("runtime joint mapping and measured state differ")
             if self.shape is None:self.shape=shape
             if self.shape!=shape:raise ValueError("native motion layout changed")
             self._write(dict(event="step",tick=tick,action=a,joint_positions=q,joint_velocities=dq))

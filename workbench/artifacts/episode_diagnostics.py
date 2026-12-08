@@ -251,7 +251,8 @@ def _read_common_motion(parent, native, receipt):
     if _sha(path)!=receipt.get("sha256"):
         raise ValueError("common motion content mismatch")
     rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    if len(rows)!=steps+2 or rows[0]!=dict(event="start",schema=MOTION_SCHEMA,identity=identity) or rows[-1]!=dict(event="stop",steps=steps):
+    start=dict(event="start",schema=MOTION_SCHEMA,identity=identity)
+    if len(rows)!=steps+2 or any(rows[0].get(k)!=v for k,v in start.items()) or rows[-1]!=dict(event="stop",steps=steps):
         raise ValueError("incomplete common motion trace")
     def finite_vector(v):
         return isinstance(v,list) and bool(v) and all(type(x) in (float,int) and math.isfinite(x) for x in v)
@@ -272,7 +273,21 @@ def _read_common_motion(parent, native, receipt):
     curves=dict(action_control_tick=[ticks[i] for i in ids],applied_physical_action=[actions[i] for i in ids])
     if q:
         curves.update(control_tick=[ticks[i] for i in ids],joint_positions=[q[i] for i in ids],joint_velocities=[dq[i] for i in ids])
-    return curves,motion_variation(dq,ticks) if dq else None,layout
+    mapping=rows[0].get("joint_mapping")
+    if mapping is not None:
+        if not isinstance(mapping,list) or len(mapping)!=layout[1]:
+            raise ValueError("common motion joint mapping shape mismatch")
+        seen=set()
+        for i,j in enumerate(mapping):
+            if not isinstance(j,dict) or j.get("index")!=i or not isinstance(j.get("name"),str) or not j["name"] or j["name"] in seen:
+                raise ValueError("invalid joint identity")
+            seen.add(j["name"])
+            if j.get("position_unit") not in ("rad","m") or j.get("velocity_unit")!=j["position_unit"]+"/s" or type(j.get("has_limit")) is not bool:
+                raise ValueError("invalid joint unit or limit metadata")
+            if j["has_limit"]:
+                if not all(type(j.get(k)) in (int,float) and math.isfinite(j[k]) for k in ("lower","upper")) or j["lower"]>j["upper"]:
+                    raise ValueError("invalid joint limits")
+    return curves,motion_variation(dq,ticks) if dq else None,layout,mapping
 
 
 def _full_episode(directory, row):
@@ -369,8 +384,9 @@ def _full_episode(directory, row):
     notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。"]
     if extra.get("common_motion"):
         try:
-            curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"])
+            curves,variation,layout,mapping=_read_common_motion(result_path.parent.parent,native,extra["common_motion"])
             summary["physical_joint_count"]=layout[1]
+            if mapping is not None:summary["joint_mapping"]=mapping
             # Generic channel indices only: the raw command and measured joint
             # layout are separate unless verified metadata is published.
             summary["physical_action_groups"]={"native":dict(indices=list(range(layout[0])))}

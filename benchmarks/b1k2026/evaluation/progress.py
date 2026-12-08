@@ -38,8 +38,13 @@ class TaskProgressMetric:
         self.motion=None
         if self.capture_motion:
             try:
-                from .common_motion import MotionRecorder
-                self.motion=MotionRecorder(self.output,self.episode.instance_id,self.rollout())
+                from .common_motion import MotionRecorder,runtime_joint_mapping
+                mapping=None
+                try:
+                    mapping=runtime_joint_mapping(self.env_accessor.robot)
+                except (ValueError,AttributeError,TypeError,RuntimeError) as error:
+                    print(f'COMMON_JOINT_MAPPING_UNAVAILABLE {error}',flush=True)
+                self.motion=MotionRecorder(self.output,self.episode.instance_id,self.rollout(),joint_mapping=mapping)
             except Exception as error:
                 print(f'COMMON_MOTION_UNAVAILABLE {error}',flush=True)
 
