@@ -29,6 +29,8 @@ def read_verified(record):
 
 def validate_recipe(request):
     ft=request['finetune']; tr=request['training']
+    if request.get('sampling_mode','native_shards') not in ('native_shards','global_random'):
+        raise ValueError('unknown V0.1 sampling mode')
     locked=dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
         state_dropout_prob=.2,global_batch_size=16,gradient_accumulation_steps=4,
         dataloader_num_workers=0,learning_rate=1e-5,weight_decay=1e-5,warmup_ratio=0,
