@@ -164,6 +164,9 @@ def prepare_geometry_worker(plan):
 def native_config(job, plan, manifest, resume_checkpoint=None):
     """Build the pinned upstream configuration without loading model/GPU state."""
     upstream, geometry = prepare_geometry_worker(plan)
+    if plan.get('version') == 'V_0_2':
+        from benchmarks.b1k2026.training.v02_fk_submission import prepare_worker
+        upstream = prepare_worker(job, plan)
     request = plan['request']
     sys.path.insert(0, str(upstream))
     from gr00t.configs.base_config import get_default_config
@@ -233,7 +236,11 @@ def train(job, resume_checkpoint=None):
             raise ValueError('adapter source changed since preview: ' + name)
     upstream = Path(plan['upstream'])
     inspect_upstream(upstream)
-    inspect_checkpoint(request['base_checkpoint'], role='generic')
+    if plan.get('version') == 'V_0_2':
+        from benchmarks.b1k2026.training.v02_fk_submission import verify_parent
+        verify_parent(request, verify_weights=False)
+    else:
+        inspect_checkpoint(request['base_checkpoint'], role='generic')
     if checkpoint_digest(request['base_checkpoint']) != request['base_sha256']:
         raise ValueError('base checkpoint changed since preview')
     manifest = verify_manifest(request['data_manifest'])
@@ -431,7 +438,7 @@ def train(job, resume_checkpoint=None):
             if plan.get('continuation', {}).get('checkpoint_policy'):
                 from benchmarks.b1k2026.training.continuation import checkpoint_due
                 control.should_save = checkpoint_due(plan['continuation'], state.global_step)
-            if (plan.get('version')=='V_0_1' or request.get('paired_baseline')) and request.get('checkpoint_steps'):
+            if (plan.get('version') in ('V_0_1','V_0_2') or request.get('paired_baseline')) and request.get('checkpoint_steps'):
                 control.should_save = state.global_step in request['checkpoint_steps']
             pause = pause_requested(job, state.global_step) or (not resume_checkpoint and request.get('pause_after_steps') == state.global_step)
             if any(gather(pause)):
@@ -590,6 +597,10 @@ def train(job, resume_checkpoint=None):
                 parameter_update_verified=all(updates))
             if plan.get('continuation'):
                 identity['continuation'] = plan['continuation']
+            if plan.get('version') == 'V_0_2':
+                identity['weight_initialization'] = dict(parent_run='b1k2026__v0__v00__train009', parent_step=20000,
+                    parent_sha256=request['base_sha256'], fresh_optimizer=True,
+                    fk_calibration=json.loads((job/'v02_fk_calibration.json').read_text()))
             write_json(checkpoint / 'b1k2026_training.json', identity)
             step_directory = job / f'step{state.global_step:06d}'
             step_directory.mkdir(exist_ok=True)
