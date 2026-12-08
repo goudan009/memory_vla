@@ -88,7 +88,7 @@ def paired_forward(wrapper,conditions,seed):
     Caller must ensure a clean wrapper with actual native inference on each call.
     """
     import torch
-    if set(conditions) not in ({"A","C","D"},{"A","B","C","D"}):
+    if set(conditions) not in ({"A","C"},{"A","C","D"},{"A","B","C","D"}):
         raise ValueError("invalid diagnostic condition set")
     if wrapper.policy.model.training:
         raise ValueError("model not in eval mode")
