@@ -71,6 +71,9 @@ class StageFilteredDataset(ObservationStrideDataset):
             raise ValueError("selected stages have no valid native action windows")
         self._stage_anchors = anchors
         self._stage_counts_stride1 = stride1
+        if self.sampling_mode == 'global_random':
+            self.set_global_epoch(0, 0, 1)
+            return
         self._stage_building = True
         try:
             # Deliberately skip the stride subclass remap. The same native
@@ -84,6 +87,22 @@ class StageFilteredDataset(ObservationStrideDataset):
         ]
         if sum(int(n) for n in self.shard_lengths) != sum(map(len, anchors.values())):
             raise RuntimeError("native shard coverage differs from filtered anchor domain")
+
+    def set_global_epoch(self, epoch, rank, world):
+        if self.sampling_mode != 'global_random':
+            raise ValueError("stage global epoch requires explicit global_random")
+        from .global_sampling import global_anchor_shards
+        lengths = [len(self._stage_anchors[i]) for i in range(len(self._stage_anchors))]
+        # Shuffle compact eligible indices, then map to original frame IDs.
+        # Stride is already applied when constructing _stage_anchors.
+        shards, sizes, restore = global_anchor_shards(
+            lengths, 1, self.shard_size, self.seed,
+            epoch=epoch, rank=rank, world=world)
+        self.sharded_episodes = [
+            [(episode, self._stage_anchors[int(episode)][indices])
+             for episode, indices in shard] for shard in shards
+        ]
+        self.shard_lengths, self._restore_order = sizes, restore
 
     def sampling_summary(self):
         episodes = []
@@ -110,4 +129,5 @@ class StageFilteredDataset(ObservationStrideDataset):
                                  language=self.stage_selection.language,
                                  registry_sha256=self.stage_registry.sha256),
             stage_anchor_sha256=digest.hexdigest(),
+            sampling_mode=self.sampling_mode,
         )

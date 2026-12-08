@@ -66,6 +66,11 @@ def policy_command(serve):
         validate_behavior_seed_spec(serve)
         behavior = ['--behavior-seed', str(serve['behavior_seed']), '--behavior-seed-output',
                     serve['behavior_seed_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
+    visual = []
+    if 'visual_grounding' in serve:
+        from benchmarks.b1k2026.diagnostics.visual_grounding_service import validate_spec
+        validate_spec(serve)
+        visual = ['--visual-grounding', serve['visual_grounding'], '--visual-grounding-output', serve['visual_grounding_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
     if (serve.get('version') == 'V_0_1') != bool(runtime):
         raise ValueError('V0.1 requires exact geometry runtime; V0.0 must not use it')
     if runtime and not isolated:
@@ -83,7 +88,7 @@ def policy_command(serve):
                 raise ValueError('isolated residual diagnosis requires only the trained V0.1 geometry runtime')
             diagnostic = ['--residual-diagnostic', serve['residual_diagnostic'], '--residual-diagnostic-output',
                           serve['residual_diagnostic_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *argv[3:]]
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *argv[3:]]
     return argv
 
 

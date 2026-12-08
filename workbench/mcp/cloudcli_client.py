@@ -727,6 +727,91 @@ class CloudCLIClient:
                 "error": error,
             }
 
+    async def wait_agent_result(
+        self, session_id: str, request_id: str, *, timeout_seconds: float = 20.0,
+    ) -> dict[str, Any]:
+        """Bounded read-only wait for one explicitly marked, submitted message.
+
+        Never equate an idle session or an older reply with task success.
+        The marker must be the first line of a user message. A later user
+        message supersedes this wait. A stable idle state with a new assistant
+        reply indicates conversation completion, not scientific/test success.
+        No task is created, repeated, interrupted or modified.
+        """
+        session_id = self.validate_session_id(session_id)
+        if not isinstance(request_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}", request_id
+        ):
+            raise CloudCLIError("invalid_request_id", "Invalid tracked request_id.")
+        if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool) or not 0 <= timeout_seconds <= 25:
+            raise CloudCLIError("invalid_timeout", "timeout_seconds must be between 0 and 25.")
+        marker = f"[MemoryVLA request_id={request_id}]"
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        deadline = start + timeout_seconds
+        idle_signature = None
+        latest = {"ok": True, "status": "pending", "session_id": session_id,
+                  "request_id": request_id, "finished": False}
+        async def snapshot():
+            history = await self.get_agent_messages(session_id, limit=100)
+            running = await self._is_running(session_id)
+            return history, running
+        while True:
+            # Each network snapshot is also bounded. A slow upstream cannot
+            # silently extend the requested wait by its own HTTP timeout.
+            remaining = deadline - loop.time()
+            try:
+                history, running = await asyncio.wait_for(
+                    snapshot(), timeout=max(0.1, remaining) if timeout_seconds else 2.0
+                )
+            except asyncio.TimeoutError:
+                latest["status"] = "timeout"
+                break
+            messages = history["messages"]
+            matches = [
+                i for i, m in enumerate(messages)
+                if m.get("role") == "user" and isinstance(m.get("content"), str)
+                and m["content"].split("\n", 1)[0] == marker
+            ]
+            latest["running"] = running
+            if len(matches) > 1:
+                return {**latest, "ok": False, "status": "ambiguous_request"}
+            if not matches:
+                latest["status"] = "request_not_visible"
+                idle_signature = None
+            else:
+                index = matches[0]
+                message_id = messages[index].get("id")
+                tail = messages[index + 1:]
+                latest["user_message_id"] = message_id
+                if any(m.get("role") == "user" for m in tail):
+                    return {**latest, "ok": False, "status": "superseded"}
+                replies = [m for m in tail if m.get("role") == "assistant"
+                           and m.get("kind") == "text" and isinstance(m.get("content"), str)
+                           and m["content"].strip()]
+                if replies:
+                    latest["latest_reply"] = replies[-1]["content"]
+                    latest["reply_id"] = replies[-1].get("id")
+                latest["status"] = "running" if running else "awaiting_final_reply"
+                # Require the final visible event to be assistant text: a
+                # trailing tool call or partial transcript is not final proof.
+                final_text = bool(replies and tail and tail[-1] == replies[-1])
+                signature = (message_id, latest.get("reply_id"), history.get("total"))
+                if not running and final_text and message_id and latest.get("reply_id"):
+                    if signature == idle_signature:
+                        return {**latest, "status": "finished", "finished": True,
+                                "completion_evidence": "tracked_user_message_and_stable_idle_reply",
+                                "task_success": None, "elapsed_seconds": round(loop.time()-start, 3)}
+                    idle_signature = signature
+                else:
+                    idle_signature = None
+            remaining = deadline - loop.time()
+            if remaining <= 0 or timeout_seconds == 0:
+                break
+            await asyncio.sleep(min(1.0, remaining))
+        return {**latest, "finished": False, "elapsed_seconds": round(loop.time()-start, 3),
+                "retry_safe": True}
+
     async def stop_agent(self, session_id: str) -> dict[str, Any]:
         session_id = self.validate_session_id(session_id)
         await self._assert_owned(session_id)

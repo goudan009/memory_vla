@@ -44,6 +44,10 @@ def update_grasp_events(events, previous, measurement, tick):
         previous[arm] = q
 
 
+def measure_target_stage(plan):
+    return plan['selection']['stage_ids']==['task040_1967bff4ce71'] and len(plan['units'])==1
+
+
 def run(spec,output):
     from benchmarks.b1k2026.data.manifest import digest
     from benchmarks.b1k2026.stages.registry import StageRegistry
@@ -72,6 +76,17 @@ def run(spec,output):
     for name,sha in plan['source_sha256'].items():
         if digest(ROOT/name)!=sha:
             raise ValueError('diagnostic source changed: '+name)
+    bound=plan.get('bound_diagnostic')
+    if bool(bound)!=(binding['policy_identity'].get('residual_diagnostic')=='bound'):
+        raise ValueError('bound stage and serving identity mismatch')
+    if bound:
+        from .bound_stage_client import SCHEMA, STRIDE, MAX_SAMPLES, SOURCE_FILES
+        if (bound.get('schema')!=SCHEMA or bound.get('stride')!=STRIDE
+                or bound.get('max_samples')!=MAX_SAMPLES
+                or set(bound.get('source_sha256',{}))!=set(SOURCE_FILES)
+                or any(digest(ROOT/name)!=sha for name,sha in bound['source_sha256'].items())
+                or len(plan['units'])!=1 or not job.get('job_id')):
+            raise ValueError('frozen diagnostic capture contract changed')
     registry=StageRegistry.load(catalog_root(ROOT)/'task040.json')
     if registry.sha256!=plan['registry_sha256']:
         raise ValueError('diagnostic registry changed')
@@ -124,6 +139,12 @@ def run(spec,output):
         signal.signal(signal.SIGINT,stop)
         signal.signal(signal.SIGTERM,stop)
         from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
+        from .target_mask_capture import TargetMaskCapture, NOTE, MAX_SAMPLES as TARGET_CAP
+        target_capture=None
+        if job.get('notes')==NOTE:
+            if not bound or job.get('engineering_smoke') is not True or not measure_target_stage(plan):
+                raise ValueError('target mask pilot requires independent bound grasp engineering job')
+            target_capture=TargetMaskCapture(robot,predicates,output)
         trace=None
         control_tick=0
         grasp_events={}
@@ -139,14 +160,39 @@ def run(spec,output):
                 if measure_grasp:
                     row['grasp_kinematics']=grasp_kinematics(robot,row['physical_state'])
                     update_grasp_events(grasp_events,previous_gripper,row['grasp_kinematics'],control_tick)
+            if event=='decision_observation' and target_capture is not None:
+                row['target_mask_receipt']=target_capture.capture(data['request'])
             trace.write(json.dumps(row,allow_nan=False)+'\n')
             trace.flush()
         backend=IsaacStageBackend(evaluator,store,snapshots,predicates,
             task_prompt=plan['task_prompt'],render=og.sim.render,
             cancelled=lambda:stopped,record_event=record_event)
         state=evaluator.instance_eval_states[0]
+        active_unit=None
+        if bound:
+            from .bound_stage_client import tagged_forward
+            policy=evaluator.policy
+            original_forward=policy.forward
+            def forward(obs,*args,**kwargs):
+                if active_unit is None:
+                    raise ValueError('no active registered diagnostic unit')
+                if target_capture is not None and target_capture.count>=TARGET_CAP:
+                    return original_forward(obs,*args,**kwargs)
+                if control_tick % bound['stride'] != 0:
+                    return original_forward(obs,*args,**kwargs)
+                if control_tick // bound['stride'] >= bound['max_samples']:
+                    raise ValueError('diagnostic sample cap exceeded')
+                frozen=plan['units'][0]
+                identity=dict(job_id=job['job_id'],unit_id=active_unit['unit_id'],
+                    attempt=active_unit['attempt'],
+                    attempt_index=active_unit['attempt']-frozen['attempt']+1,
+                    seed=active_unit['seed'],source_episode_id=active_unit['source_episode_id'],
+                    checkpoint_sha256=plan['checkpoint_sha256'],control_tick=control_tick)
+                return tagged_forward(policy,original_forward,obs,identity,record_event,*args,**kwargs)
+            policy.forward=forward
         def initialize(unit):
-            nonlocal trace,control_tick
+            nonlocal trace,control_tick,active_unit
+            active_unit=unit
             seed_everything(unit['seed'])
             control_tick=0
             grasp_events.clear()
@@ -181,7 +227,7 @@ def run(spec,output):
                 evaluator._set_video_writer(state,create_video_writer(
                     fpath=str(path),resolution=(448,672),rate=30))
         def finalize(unit):
-            nonlocal trace
+            nonlocal trace,active_unit
             try:
                 evaluator._set_video_writer(state,None)
             finally:
@@ -194,11 +240,15 @@ def run(spec,output):
                     record_event('unit_stop',paused=stopped)
                     trace.close()
                     trace=None
+                active_unit=None
         try:
             summary=execute_stage_plan(output,plan,backend,initialize_unit=initialize,
                         finalize_unit=finalize,cancelled=lambda:stopped)
         except KeyboardInterrupt:
             return 130
+        finally:
+            if target_capture is not None:
+                target_capture.close()
     return 130 if stopped else 0 if summary['remaining_units']==0 else 1
 
 

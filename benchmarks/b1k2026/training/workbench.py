@@ -188,6 +188,8 @@ class V12TrainingManager:
         versions = {B1K2026_VERSION:dict(MODEL_VERSIONS[B1K2026_VERSION],launch_ready=bool(preflight))}
         versions['V_0_1']=dict(MODEL_VERSIONS['V_0_1'],launch_ready=False,
             reason='真实几何凭证与历史K科研决策逐请求核验；preview可用')
+        versions['V_0_2']=dict(MODEL_VERSIONS['V_0_2'],launch_ready=False,
+            reason='已授权 Train009-20k FK pilot，显式配方逐请求核验')
         datasets = [dict(path='/nvme3/datasets/b1k2026-task0-task40',tasks=[0,40],ready=False,
                          reason='需显式 split、语言选择和独立 train-only statistics')]
         manifest = Path(self.device.get('dataset_manifest','/nonexistent'))
@@ -210,7 +212,12 @@ class V12TrainingManager:
         return dict(device_id=self.device_id, device_label=self.label, benchmark='b1k2026',
             next_training_identity=dict(run_id=run_id(number), preflight_run_id=preflight_id(number, 1),
                                         formal_training_number=number),
-            method_training_identities={'V_0_1':dict(run_id=run_id(allocate_train_number(
+            method_training_identities={'V_0_2':dict(run_id=run_id(allocate_train_number(
+                self.experiment_root/'Output/B1k2026/v0/v02',
+                identity_root=self.device.get('identity_root', self.experiment_root)),'v02'),
+                formal_training_number=allocate_train_number(self.experiment_root/'Output/B1k2026/v0/v02',
+                identity_root=self.device.get('identity_root', self.experiment_root))),
+                'V_0_1':dict(run_id=run_id(allocate_train_number(
                 self.experiment_root/'Output/B1k2026/v0/v01',
                 identity_root=self.device.get('identity_root', self.experiment_root)),'v01'),
                 formal_training_number=allocate_train_number(self.experiment_root/'Output/B1k2026/v0/v01',
@@ -297,7 +304,7 @@ class V12TrainingManager:
                    'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase',
                    'data_preparation_workers','data_prefetch_shards','video_decode_threads','stage_selection',
                    'gpu_sharing_group','performance_only','sampling_mode'}
-        allowed |= {'kinematic_geometry','geometry_acceptance','checkpoint_steps','calibration_decision','paired_baseline'}
+        allowed |= {'kinematic_geometry','geometry_acceptance','checkpoint_steps','calibration_decision','paired_baseline','whole_body_fk'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         from benchmarks.b1k2026.training.resume import preparation_options
@@ -330,7 +337,8 @@ class V12TrainingManager:
             raise ValueError('automatic strict recovery is restricted to queued engineering preflights')
         identity = validate_run_identity(request.get('run_id'), request.get('version'), preflight=preflight)
         candidate = identity['model_version']=='V_0_1'
-        if identity['model_version'] not in (B1K2026_VERSION,'V_0_1') or type(request.get('engineering_only')) is not bool:
+        fk_candidate = identity['model_version']=='V_0_2'
+        if identity['model_version'] not in (B1K2026_VERSION,'V_0_1','V_0_2') or type(request.get('engineering_only')) is not bool:
             raise ValueError('explicit B1K-2026 V0_0 training category required')
         from .paired_baseline import selected as paired_selected
         paired = paired_selected(request)
@@ -338,8 +346,10 @@ class V12TrainingManager:
             raise ValueError('unknown explicitly approved paired baseline recipe')
         if candidate and 'paired_baseline' in request:
             raise ValueError('paired baseline marker belongs only to V0.0')
+        if not fk_candidate and 'whole_body_fk' in request:
+            raise ValueError('FK loss requires independent V0.2 identity')
         if not candidate and (any(k in request for k in ('kinematic_geometry','geometry_acceptance','calibration_decision'))
-                              or ('checkpoint_steps' in request and not paired)):
+                              or ('checkpoint_steps' in request and not paired and not fk_candidate)):
             raise ValueError('geometry/save policy is restricted to distinct V0.1 identity')
         formal = request['engineering_only'] is False
         self._validate_gpu_sharing(request)
@@ -347,7 +357,10 @@ class V12TrainingManager:
         distributed = len(gpus) > 1
         stage_preflight_requested = (isinstance(request.get('stage_selection'), dict)
                                     and request['engineering_only'] is True and preflight is True)
-        if candidate:
+        if fk_candidate:
+            from .v02_fk_submission import validate_recipe
+            validate_recipe(dict(request,version=identity['model_version']), device=self.device_id)
+        elif candidate:
             from .geometry_submission import validate_recipe
             validate_recipe(request)
             if not self.device or self.device_id!='a100':
@@ -380,13 +393,14 @@ class V12TrainingManager:
         artifact_number = (identity['train_number'] if identity.get('benchmark') == 'b1k2026'
                            else request.get('formal_training_number') if formal else None)
         if identity.get('benchmark') == 'b1k2026':
-            if candidate:
+            if candidate or fk_candidate:
                 parent=run_directory(self.experiment_root,request['run_id'])
                 reserved=parent if not identity.get('preflight_id') else parent.parent
                 if (parent/'job.json').exists() or ((reserved/'job.json').exists()
                         or (not reserved.exists() and identity['train_number']!=allocate_train_number(
                         version_artifact_root(self.experiment_root,request['run_id']),
-                        identity_root=self.device.get('identity_root', self.experiment_root)))):
+                        identity_root=self.device.get('identity_root', self.experiment_root),
+                        pending_request=request, device=self.device_id))):
                     raise ValueError('use next unique Workbench V0.1 training identity')
             else:
                 validate_training_slot(self.experiment_root / 'Output/B1k2026/v0/v00', request['run_id'],
@@ -439,11 +453,15 @@ class V12TrainingManager:
         gpu = selected[0]
         source = inspect_upstream(self.upstream)
         base = Path(request['base_checkpoint']).resolve(strict=True)
-        if base != Path(self.device.get('base_checkpoint','/nvme3/models/GR00T-N1.7-3B')).resolve():
-            raise ValueError('V1.2 engineering training must start from the verified generic N1.7-3B')
-        inspect_checkpoint(base, role='generic')
-        if checkpoint_digest(base) != request['base_sha256']:
-            raise ValueError('generic base checkpoint hash mismatch')
+        if fk_candidate:
+            from .v02_fk_submission import verify_parent
+            verify_parent(request, verify_weights=True)
+        else:
+            if base != Path(self.device.get('base_checkpoint','/nvme3/models/GR00T-N1.7-3B')).resolve():
+                raise ValueError('V1.2 engineering training must start from the verified generic N1.7-3B')
+            inspect_checkpoint(base, role='generic')
+            if checkpoint_digest(base) != request['base_sha256']:
+                raise ValueError('generic base checkpoint hash mismatch')
         manifest_path = Path(request['data_manifest']).resolve(strict=True)
         manifest = json.loads(manifest_path.read_text())
         if manifest.get('benchmark') != 'b1k2026' or manifest.get('schema') != 'native-v3-split-v1':
@@ -483,7 +501,7 @@ class V12TrainingManager:
             else:
                 validate_four_gpu(request)
         recipe_hash = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
-        plan = dict(version=identity['model_version'], display_version=('V0_1' if candidate else B1K2026_DISPLAY_VERSION),
+        plan = dict(version=identity['model_version'], display_version=('V0_2' if fk_candidate else 'V0_1' if candidate else B1K2026_DISPLAY_VERSION),
             method_family=B1K2026_FAMILY, benchmark='b1k2026', run_id=request['run_id'],
             test_id=identity.get('test_id'), experiment_id=identity.get('experiment_id'),
             artifact_path=job.relative_to(self.experiment_root).as_posix(), request=request,
@@ -503,11 +521,16 @@ class V12TrainingManager:
             from .geometry_submission import SOURCE_FILES,bind_geometry
             plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in SOURCE_FILES})
             bind_geometry(plan)
+        if fk_candidate:
+            from .v02_fk_submission import SOURCE_FILES, verify_data
+            verify_data(plan)
+            plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in SOURCE_FILES})
+            plan['weight_initialization'] = dict(parent_run='b1k2026__v0__v00__train009',parent_step=20000,parent_sha256=request['base_sha256'],fresh_optimizer=True)
         if paired:
             from .paired_baseline import SOURCE, verify_reference
             plan['adapter_source_sha256'][SOURCE] = digest(self.root/SOURCE)
             plan['paired_baseline'] = verify_reference(plan)
-        if formal and not candidate:
+        if formal and not candidate and not fk_candidate:
             if stage_binding is not None:
                 from benchmarks.b1k2026.training.stage_acceptance import collect_stage_acceptance
                 prior, _ = self._job({'run':request.get('accept_preflight')})
@@ -618,7 +641,7 @@ class V12TrainingManager:
         from benchmarks.b1k2026.training_scope import plan_scope
         jobs = []
         markers = list(self.training.glob('*/job.json'))
-        for version in ('v00','v01'):
+        for version in ('v00','v01','v02'):
             new_root = self.experiment_root / 'Output/B1k2026/v0' / version
             if new_root.is_dir():
                 markers.extend(new_root.glob('train*/job.json'))

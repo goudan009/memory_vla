@@ -131,7 +131,7 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         if output is not None:
             state = self.instance_eval_states[env_accessor.env_idx]
             metrics.append(TaskProgressMetric(env_accessor, state, output,
-                lambda: self._workbench_rollout, self.human_stats['length']))
+                lambda: self._workbench_rollout, self.human_stats['length'],capture_motion=True))
         return metrics
 
     @wraps(original_run)

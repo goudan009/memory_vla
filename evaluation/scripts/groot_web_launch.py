@@ -735,7 +735,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 plan['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
                 (Path(plan['output']) / 'job.json').write_text(
                     json.dumps(plan, ensure_ascii=False, indent=2) + '\n')
-                if Path(plan['output']).is_relative_to(self.root / 'Output/B1k2026/v0/v00'):
+                if any(Path(plan['output']).is_relative_to(self.root / 'Output/B1k2026/v0' / version)
+                       for version in ('v00', 'v01', 'v02')):
                     policy = plan.get('policy_identity', {})
                     checkpoint = policy.get('checkpoint', {}).get('path')
                     training_identity = policy.get('training_identity') or {}
@@ -881,7 +882,9 @@ class LaunchManager(B1K2026EvaluationMixin):
                     runner_state = None
                 if runner_state == 'paused':
                     status['state'] = 'paused'
-            canonical_root = self.root / 'Output/B1k2026/v0' / ('v01' if plan.get('version') == 'V_0_1' else 'v00')
+            canonical_root = self.root / 'Output/B1k2026/v0' / {
+                'V_0_0': 'v00', 'V_0_1': 'v01', 'V_0_2': 'v02'
+            }.get(plan.get('version'), 'v00')
             from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
             canonical = output.is_relative_to(canonical_root) and is_evaluation_directory(
                 output.relative_to(canonical_root).as_posix())

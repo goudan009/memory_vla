@@ -106,12 +106,29 @@ Read-only:
 - `get_results`
 - `list_agents`
 - `get_agent_messages`
+- `get_git_status`: local HEAD, cached origin/main, ahead/behind, changed paths, conflicts and Git operation markers.
+- `get_git_diff(paths, scope)`: bounded tracked diff for explicit repository-relative paths; scopes `working`, `staged`, `unstaged`, `local_commits`.
+
+Git readers never fetch, merge, or modify the index. LFS filters are disabled for read-only compatibility; LFS paths may be conservatively marked dirty. Cached origin/main is not live GitHub. Snapshots are not write locks; check both sides again before editing or committing, and coordinate overlapping files. Untracked contents are not returned; truncated results require targeted follow-up.
 
 Write:
 
 - `create_agent`
 - `send_message`
 - `stop_agent`
+
+For short, interactive engineering iterations, submit `send_message` with
+`track_result=true`, then call `wait_agent_result(session_id, request_id,
+timeout_seconds=20)`. The latter is read-only, with a 25-second maximum
+wait. Repeat only the wait on timeout or running status, not the send.
+A finished conversation means a matching new assistant reply and stable
+idle state, not that tests or an experiment passed. The latest reply is
+the evidence to inspect. A superseded or ambiguous request must not be
+treated as completed. If the tracked user message is no longer in the
+latest 100 messages, the wait cannot certify it; use the task's recorded
+artifacts and explicit history inspection instead. Long polling cannot
+wake a ChatGPT conversation after it has ended; hourly monitoring remains
+a fallback, not the interactive control loop.
 
 Every write requires a unique `request_id`. The service persists a small JSON
 ledger under `outputs/memory_vla_mcp/` and safely rejects duplicate network

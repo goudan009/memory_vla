@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -19,9 +20,13 @@ try:
         PROJECT_PATH,
     )
     from .workbench_client import WorkbenchClient, WorkbenchError
+    from .git_reader import get_status as read_git_status, get_diff as read_git_diff
+    from .git_sync import sync_git as run_git_sync, validate_commit
 except ImportError:
     from cloudcli_client import CloudCLIClient, CloudCLIError, PROJECT_PATH
     from workbench_client import WorkbenchClient, WorkbenchError
+    from git_reader import get_status as read_git_status, get_diff as read_git_diff
+    from git_sync import sync_git as run_git_sync, validate_commit
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -360,6 +365,32 @@ async def get_agent_messages(
         return _error_result(exc)
 
 
+@mcp.tool(
+    name="get_git_status",
+    title="Get local Git status",
+    description="Read local HEAD, cached origin/main, ahead/behind, changed paths and merge state. No fetch or writes. Check live GitHub separately.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
+)
+async def get_git_status() -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(read_git_status, Path(PROJECT_PATH))
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(
+    name="get_git_diff",
+    title="Get local Git diff",
+    description="Read bounded tracked diffs for 1-20 explicit repository-relative paths. Scope: working, staged, unstaged, local_commits. No untracked contents or writes.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
+)
+async def get_git_diff(paths: list[str], scope: str = "working") -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(read_git_diff, Path(PROJECT_PATH), paths, scope)
+    except Exception as exc:
+        return _error_result(exc)
+
+
 async def _run_write(
     request_id: str,
     payload: dict[str, Any],
@@ -383,6 +414,35 @@ async def _run_write(
     result = {"request_id": request_id, **result}
     ledger.finish(request_id, result)
     return result
+
+
+@mcp.tool(
+    name="sync_git",
+    title="Trigger safe local Git sync",
+    description=(
+        "Start the existing local Git synchronization service for main and "
+        "check whether the specified full GitHub commit is in local HEAD. "
+        "Respects the shared lock, dirty-worktree and runtime protections. "
+        "No forced overwrite, push, deployment or service restart. "
+        "Pending/deferred is not synchronized; check get_git_status."
+    ),
+    annotations=ToolAnnotations(
+        readOnlyHint=False, destructiveHint=False,
+        idempotentHint=True, openWorldHint=True,
+    ),
+)
+async def sync_git(expected_commit: str, request_id: str) -> dict[str, Any]:
+    try:
+        expected_commit = validate_commit(expected_commit)
+    except ValueError as exc:
+        return _error_result(exc)
+    async def trigger():
+        return await asyncio.to_thread(run_git_sync, Path(PROJECT_PATH), expected_commit)
+    return await _run_write(
+        request_id,
+        {"tool": "sync_git", "expected_commit": expected_commit},
+        trigger,
+    )
 
 
 @mcp.tool(
@@ -413,7 +473,8 @@ async def create_agent(task: str, request_id: str) -> dict[str, Any]:
     title="Send agent message",
     description=(
         "Append a task to one memory_vla CloudCLI session. Running Codex "
-        "sessions report running_unsupported if native steering is unavailable."
+        "sessions report running_unsupported if native steering is unavailable. "
+        "Set track_result=true for wait_agent_result on the same request_id."
     ),
     annotations=ToolAnnotations(
         readOnlyHint=False,
@@ -426,16 +487,47 @@ async def send_message(
     session_id: str,
     message: str,
     request_id: str,
+    track_result: bool = False,
 ) -> dict[str, Any]:
-    return await _run_write(
-        request_id,
-        {
-            "tool": "send_message",
-            "session_id": session_id,
-            "message": message,
-        },
-        lambda: cloudcli.send_message(session_id, message),
-    )
+    # Keep legacy payload hashes unchanged when tracking is not requested.
+    payload = {"tool": "send_message", "session_id": session_id, "message": message}
+    if track_result:
+        payload["track_result"] = True
+    async def submit():
+        outgoing = message
+        if track_result:
+            if not message.strip():
+                raise ValueError("message must not be empty")
+            outgoing = f"[MemoryVLA request_id={request_id}]\n{message}"
+        result = await cloudcli.send_message(session_id, outgoing)
+        if track_result and result.get("submitted") is True:
+            result["tracked"] = True
+        return result
+    return await _run_write(request_id, payload, submit)
+
+
+@mcp.tool(
+    name="wait_agent_result",
+    title="Wait for a tracked agent reply",
+    description=(
+        "Read-only bounded wait (0-25 seconds) for the exact request_id "
+        "submitted through send_message with track_result=true. Returns "
+        "finished only for the matching latest user message and stable idle "
+        "assistant reply; task_success is not inferred. Repeat safely on "
+        "timeout; never re-dispatch the original task."
+    ),
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
+)
+async def wait_agent_result(
+    session_id: str, request_id: str, timeout_seconds: float = 20.0,
+) -> dict[str, Any]:
+    try:
+        request_id = _validate_request_id(request_id)
+        return await cloudcli.wait_agent_result(
+            session_id, request_id, timeout_seconds=timeout_seconds,
+        )
+    except Exception as exc:
+        return _error_result(exc)
 
 
 @mcp.tool(

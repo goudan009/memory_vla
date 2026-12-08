@@ -116,7 +116,7 @@ class B1K2026EvaluationMixin:
     def checkpoint_evaluations(self, checkpoint, host, run):
         """Find canonical descendants, including completed outputs after a reload."""
         result = []
-        roots = [self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01')]
+        roots = [self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01','v02')]
         markers = []
         for root in roots:
             markers.extend(root.glob('train*/step*/eval/task*/eval*/job.json'))
@@ -147,7 +147,7 @@ class B1K2026EvaluationMixin:
             job = next((j for j in self.jobs if 'b1k2026/' + j['id'] == reference), None)
             reference = job['plan']['output'] if job else ''
         path = self.root / reference
-        root = next((self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01')
+        root = next((self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01','v02')
                      if path.is_relative_to(self.root / 'Output/B1k2026/v0' / v)), None)
         if root is None:
             raise ValueError('只能操作 B1K-2026 的单次评估目录')
@@ -161,7 +161,7 @@ class B1K2026EvaluationMixin:
             raise ValueError('评估目录不存在或含有软链接')
         plan = json.loads((path / 'job.json').read_text())
         if (plan.get('kind') != 'b1k2026_websocket' or Path(plan.get('output', '')).resolve() != path
-                or plan.get('version') != {'v00':'V_0_0','v01':'V_0_1'}[root.name]):
+                or plan.get('version') != {'v00':'V_0_0','v01':'V_0_1','v02':'V_0_2'}[root.name]):
             raise ValueError('原生评估身份不匹配')
         return path, plan
 
@@ -413,14 +413,14 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
-        allowed.update({'engineering_smoke', 'engineering_id'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
         version = canonical_version(request.get('version'))
         if version not in v12_contracts.B1K2026_VERSIONS:
-            raise ValueError('B1K-2026 requires exact V0.0 or V0.1')
-        version_root = self.root / 'Output/B1k2026/v0' / {'V_0_0':'v00','V_0_1':'v01'}[version]
+            raise ValueError('B1K-2026 requires an exact registered V0 version')
+        version_root = self.root / 'Output/B1k2026/v0' / {'V_0_0':'v00','V_0_1':'v01','V_0_2':'v02'}[version]
         if request.get('benchmark', 'b1k2026') != 'b1k2026':
             raise ValueError('V0_0 belongs exclusively to benchmark b1k2026')
         if request.get('protocol') != v12_contracts.B1K2026:
@@ -562,6 +562,15 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
+        bound_capture = request.get('diagnostic_capture', False)
+        if type(bound_capture) is not bool:
+            raise ValueError('diagnostic_capture must be a boolean')
+        if bound_capture != (spec.get('residual_diagnostic') == 'bound'):
+            raise ValueError('diagnostic capture must match the explicitly selected bound inference service')
+        if bound_capture and (not existing or not training or version != 'V_0_1' or stage_selection is None
+                or continuation or rollouts != 1 or request.get('policy_endpoints') is not None
+                or request.get('engineering_smoke') is not True or not record_video):
+            raise ValueError('first bound diagnostic mode requires one new recorded Task40 engineering stage unit with a ready bound service')
         if not continuation and output.exists() and (not output.is_dir() or any(output.iterdir())):
             raise ValueError('B1K-2026 评估输出必须是全新目录：' + str(output))
         output.mkdir(parents=True, exist_ok=True)
@@ -738,6 +747,14 @@ class B1K2026EvaluationMixin:
                 if len(sources)>1:
                     diagnostic.update(source_episode_id=None,bundle_job=None,bundle_sha256=None,
                         source_episode_ids=sources)
+            if bound_capture:
+                from .bound_stage_client import SCHEMA, STRIDE, MAX_SAMPLES, SOURCE_FILES
+                from benchmarks.b1k2026.data.manifest import digest
+                units=diagnostic['units']
+                if len(units)!=1 or units[0]['execution']!='independent' or sum(units[0]['budgets'].values())>STRIDE*MAX_SAMPLES:
+                    raise ValueError('bound diagnostic sample budget requires one independent stage with at most 960 controls')
+                diagnostic['bound_diagnostic']=dict(schema=SCHEMA,stride=STRIDE,max_samples=MAX_SAMPLES,
+                    source_sha256={name:digest(self.root/name) for name in SOURCE_FILES})
             smoke=request.get('engineering_smoke',False)
             if type(smoke) is not bool or (smoke and not re.fullmatch(r'eng[0-9]{3,}',request.get('engineering_id',''))):
                 raise ValueError('engineering smoke requires an independent engineering_id')

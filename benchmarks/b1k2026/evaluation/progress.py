@@ -11,13 +11,15 @@ PROGRESS_DEFINITION = 'ever_satisfied_task_conditions_v1'
 class TaskProgressMetric:
     """Duck-types the native metric interface, one instance per logical environment."""
 
-    def __init__(self, env_accessor, state, output, rollout, human_steps):
+    def __init__(self, env_accessor, state, output, rollout, human_steps, *, capture_motion=False):
         self.env_accessor = env_accessor
         self.episode = state
         self.output = Path(output)
         self.rollout = rollout
         self.human_steps = human_steps
         self.legacy = LegacyProgress(env_accessor)
+        self.capture_motion=capture_motion
+        self.motion=None
 
     def reset(self, env=None):
         task = self.env_accessor.shared_env.task
@@ -31,6 +33,15 @@ class TaskProgressMetric:
         self.max_steps = task._termination_config.get('max_steps')
         self.timeline = f'progress/{self.episode.instance_id}_{self.rollout()}.jsonl'
         self.last_event = None
+        if self.motion is not None and self.motion.stream is not None:
+            self.motion.abort(RuntimeError("reset before terminal receipt"))
+        self.motion=None
+        if self.capture_motion:
+            try:
+                from .common_motion import MotionRecorder
+                self.motion=MotionRecorder(self.output,self.episode.instance_id,self.rollout())
+            except Exception as error:
+                print(f'COMMON_MOTION_UNAVAILABLE {error}',flush=True)
 
     def snapshot(self):
         total = len(self.labels)
@@ -51,6 +62,19 @@ class TaskProgressMetric:
 
     def step(self, env=None, action=None, obs=None, reward=None, terminated=None, truncated=None, info=None):
         self.steps += 1
+        # This is the already-executed native metric action. Read robot state
+        # only; never issue a new simulation step, mutate action or affect Q.
+        if self.motion is not None and self.motion.stream is not None:
+            try:
+                robot=getattr(self.env_accessor,"robot",None)
+                if robot is None:
+                    # Preserve actual commands even if this accessor version
+                    # has no verified logical-environment robot property.
+                    self.motion.record(self.steps,action)
+                else:
+                    self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities())
+            except Exception as error:
+                self.motion.abort(error)
         self.legacy.step()
         goal = (info or {}).get('done', {}).get('goal_status')
         if goal is not None and self.labels:
@@ -76,7 +100,12 @@ class TaskProgressMetric:
                 print(f'TASK_PROGRESS_WRITE_ERROR path={path} error={error}', flush=True)
 
     def aggregate(self, env=None):
-        return {'workbench': self.snapshot()}
+        snapshot=self.snapshot()
+        if self.motion is not None:
+            receipt=self.motion.finish(self.steps)
+            if receipt:snapshot["common_motion"]=receipt
+            elif self.motion.error:snapshot["common_motion_error"]=self.motion.error
+        return {'workbench':snapshot}
 
 
 def native_episode_metrics(result):

@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'single_arm_pilot':
+        from .single_arm_pilot import prepare as prepare_single_arm
+        return prepare_single_arm(manager, request)
     if request.get('mode') == 'behavior_earlier_policy':
         from .behavior_earlier_policy import prepare as prepare_earlier_policy
         return prepare_earlier_policy(manager, request)

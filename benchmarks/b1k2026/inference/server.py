@@ -41,7 +41,8 @@ def _behavior_metadata(behavior):
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None):
+    visual_seen = set()
     behavior_metadata = {}
     if behavior is not None:
         if diagnostic or residual:
@@ -71,8 +72,14 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     from benchmarks.b1k2026.evaluation.spatial_runtime import install_observer
                     install_observer(wrapper, *diagnostic)
                 if residual:
-                    from benchmarks.b1k2026.evaluation.spatial_ablation import install
-                    install(wrapper, *residual)
+                    if residual[2] == 'bound':
+                        if diagnostic or behavior:
+                            raise ValueError('bound diagnostic mode is isolated from other diagnostics')
+                        from benchmarks.b1k2026.evaluation.bound_spatial_capture import install
+                        install(wrapper, residual[0], residual[1])
+                    else:
+                        from benchmarks.b1k2026.evaluation.spatial_ablation import install
+                        install(wrapper, *residual)
                 if behavior is not None:
                     import json
                     from pathlib import Path
@@ -91,6 +98,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                             stream.write(json.dumps(dict(row, connection_id=connection_id,
                                 behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE), allow_nan=False) + '\n')
                     install(wrapper, behavior['checkpoint_sha256'], record, seed=behavior['seed'])
+                if visual is not None:
+                    from benchmarks.b1k2026.diagnostics.visual_grounding_service import install
+                    install(wrapper, visual, visual_seen)
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
                 await connection._handler(websocket)
             finally:
@@ -102,9 +112,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual)
     try:
         yield
     finally:
@@ -118,11 +128,29 @@ def main():
     parser.add_argument('--kinematic-runtime')
     parser.add_argument('--spatial-diagnostics')
     parser.add_argument('--diagnostic-checkpoint-sha')
-    parser.add_argument('--residual-diagnostic', choices=('paired', 'lambda0', 'lambda1'))
+    parser.add_argument('--residual-diagnostic', choices=('paired', 'lambda0', 'lambda1', 'bound'))
     parser.add_argument('--residual-diagnostic-output')
     parser.add_argument('--behavior-seed', type=int)
     parser.add_argument('--behavior-seed-output')
+    parser.add_argument('--visual-grounding')
+    parser.add_argument('--visual-grounding-output')
     args, upstream_args = parser.parse_known_args()
+    visual = None
+    if args.visual_grounding is not None:
+        import os
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.diagnostics.visual_grounding_service import MODE, CHECKPOINT
+        if (args.visual_grounding != MODE or args.diagnostic_checkpoint_sha != CHECKPOINT or not args.text_prompt
+                or args.residual_diagnostic or args.spatial_diagnostics or args.behavior_seed is not None
+                or args.kinematic_runtime or os.environ.get('CUDA_VISIBLE_DEVICES') != '2'):
+            raise ValueError('isolated visual grounding service configuration mismatch')
+        visual = Path(args.visual_grounding_output).resolve()
+        expected = Path('/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/visual-grounding-diagnostic/native-pairs').resolve()
+        if visual.parent != expected:
+            raise ValueError('visual diagnostic output outside registered directory')
+        visual.mkdir(parents=True, exist_ok=False)
+        visual = str(visual)
     behavior = None
     if args.behavior_seed is not None:
         import os
@@ -173,7 +201,7 @@ def main():
     sys.argv = [args.official_script, *upstream_args]
     diagnostic = (args.spatial_diagnostics, args.diagnostic_checkpoint_sha) if args.spatial_diagnostics else None
     residual = (args.residual_diagnostic_output, args.diagnostic_checkpoint_sha, args.residual_diagnostic) if args.residual_diagnostic else None
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:

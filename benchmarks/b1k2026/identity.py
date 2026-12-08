@@ -5,16 +5,16 @@ import re
 from pathlib import Path
 
 
-RUN_ID = re.compile(r"^b1k2026__v0__(?P<version>v00|v01)__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
+RUN_ID = re.compile(r"^b1k2026__v0__(?P<version>v00|v01|v02)__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
 CHECKPOINT_ID = re.compile(
-    r"^(?P<run>b1k2026__v0__v(?:00|01)__train\d{3,})__step(?P<step>\d{6,})$"
+    r"^(?P<run>b1k2026__v0__v(?:00|01|02)__train\d{3,})__step(?P<step>\d{6,})$"
 )
 
 
 def run_id(train_number: int, version="v00") -> str:
     if type(train_number) is not int or train_number < 1:
         raise ValueError("train_number must be a positive integer")
-    if version not in ("v00", "v01"):
+    if version not in ("v00", "v01", "v02"):
         raise ValueError("unsupported B1K-2026 method version")
     return f"b1k2026__v0__{version}__train{train_number:03d}"
 
@@ -26,7 +26,7 @@ def parse_run_id(value: str) -> dict[str, str | int]:
     return {"benchmark": "b1k2026", "model_family": "v0", "model_version": match["version"],
             "train_id": f"train{int(match['train']):03d}", "train_number": int(match["train"]),
             "preflight_id": (f"preflight{int(match['preflight']):03d}" if match['preflight'] else None),
-            "model_version_id": "V_0_1" if match["version"] == "v01" else "V_0_0"}
+            "model_version_id": {"v00":"V_0_0","v01":"V_0_1","v02":"V_0_2"}[match["version"]]}
 
 
 def preflight_id(train_number: int, preflight_number: int, version="v00") -> str:
@@ -51,7 +51,7 @@ def parse_checkpoint_id(value: str) -> dict[str, str | int]:
     return result
 
 
-def allocate_train_number(version_root: str | Path, *, identity_root=None) -> int:
+def allocate_train_number(version_root: str | Path, *, identity_root=None, pending_request=None, device=None) -> int:
     root = Path(version_root)
     used = {int(path.name[5:]) for path in root.glob("train*")
             if path.is_dir() and re.fullmatch(r"train\d{3,}", path.name)}
@@ -69,6 +69,18 @@ def allocate_train_number(version_root: str | Path, *, identity_root=None) -> in
             identity = parse_run_id(record['run_id'])
             if record['run_id'] != marker.stem or identity['model_version'] != version:
                 raise ValueError('submission identity history mismatch')
+            # The API writes its own pending receipt before dispatch, then
+            # publishes it in the remote metadata snapshot. Do not let that
+            # exact in-flight request consume its own next number. Successful
+            # receipts, other identities, devices and changed notes still
+            # reserve numbers. Existing on-disk train directories remain used.
+            if (isinstance(pending_request, dict)
+                    and pending_request.get('initiator') == 'agent'
+                    and pending_request.get('run_id') == record['run_id']
+                    and pending_request.get('notes') == record.get('notes')
+                    and device == record.get('device') == 'a100'
+                    and record.get('status') == 'submission_pending'):
+                continue
             used.add(identity['train_number'])
     for marker in root.glob('train*/continuations/append*/job.json'):
         try:

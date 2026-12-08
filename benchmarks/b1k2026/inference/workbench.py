@@ -45,7 +45,8 @@ class NativeInferenceManager:
             entries.append(dict(path=str(config['checkpoint']), label='官方 Radio 权重',
                         model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256']))
         checkpoint_indexes = list((self.root / 'training/b1k2026').glob('*/checkpoint_index.json'))
-        for artifact_root in (self.root / 'Output/B1k2026/v0/v00', self.root / 'Output/B1k2026/v0/v01'):
+        for artifact_root in (self.root / 'Output/B1k2026/v0/v00', self.root / 'Output/B1k2026/v0/v01',
+                              self.root / 'Output/B1k2026/v0/v02'):
             if not artifact_root.is_dir():
                 continue
             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))
@@ -86,7 +87,7 @@ class NativeInferenceManager:
         return gpus
 
     def prepare(self, request, *, check_port=True):
-        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed'}
+        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
         config = self.launch._v12_config()
@@ -121,10 +122,13 @@ class NativeInferenceManager:
         residual = request.get('residual_diagnostic')
         if residual is not None:
             from benchmarks.b1k2026.evaluation.spatial_ablation import MODES
-            if residual not in MODES or spec.get('version') != 'V_0_1' or diagnostic:
+            if residual not in (*MODES, 'bound') or spec.get('version') != 'V_0_1' or diagnostic:
                 raise ValueError('explicit isolated V0.1 residual diagnostic mode required; do not combine observers')
+            if residual == 'bound' and (spec.get('control_mode') != 'temporal_ensemble' or spec.get('rtc') is not False):
+                raise ValueError('bound capture requires the original TE/RTC-off policy')
             spec['residual_diagnostic'] = residual
-            spec['residual_diagnostic_output'] = str(self.launch.root / 'outputs' / ('spatial-lambda-port'+str(spec['port'])))
+            prefix = 'spatial-bound-port' if residual == 'bound' else 'spatial-lambda-port'
+            spec['residual_diagnostic_output'] = str(self.launch.root / 'outputs' / (prefix+str(spec['port'])))
         if 'behavior_seed' in request:
             from .server import validate_behavior_seed_spec, BEHAVIOR_SEED_SCHEDULE
             spec['behavior_seed'] = request['behavior_seed']
@@ -132,6 +136,12 @@ class NativeInferenceManager:
             spec['behavior_seed_schedule'] = BEHAVIOR_SEED_SCHEDULE
             spec['behavior_seed_output'] = str(self.root / 'Output/B1k2026/engineering/behavior-diagnostics'
                                                / 'inference-noise' / spec['checkpoint_sha256'])
+        if 'visual_grounding' in request:
+            from benchmarks.b1k2026.diagnostics.visual_grounding_service import validate_spec
+            spec['visual_grounding'] = request['visual_grounding']
+            validate_spec(spec)
+            import uuid
+            spec['visual_grounding_output'] = str(self.root / 'Output/B1k2026/v0/v00/visual-grounding-diagnostic/native-pairs' / uuid.uuid4().hex)
         argv = policy_command(spec)
         adapter_source = str(Path(__file__).resolve().parents[3])
         # Bind the execution source in the service identity. The checkpoint
