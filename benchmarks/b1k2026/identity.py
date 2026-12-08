@@ -5,16 +5,16 @@ import re
 from pathlib import Path
 
 
-RUN_ID = re.compile(r"^b1k2026__v0__(?P<version>v00|v01)__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
+RUN_ID = re.compile(r"^b1k2026__v0__(?P<version>v00|v01|v02)__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
 CHECKPOINT_ID = re.compile(
-    r"^(?P<run>b1k2026__v0__v(?:00|01)__train\d{3,})__step(?P<step>\d{6,})$"
+    r"^(?P<run>b1k2026__v0__v(?:00|01|02)__train\d{3,})__step(?P<step>\d{6,})$"
 )
 
 
 def run_id(train_number: int, version="v00") -> str:
     if type(train_number) is not int or train_number < 1:
         raise ValueError("train_number must be a positive integer")
-    if version not in ("v00", "v01"):
+    if version not in ("v00", "v01", "v02"):
         raise ValueError("unsupported B1K-2026 method version")
     return f"b1k2026__v0__{version}__train{train_number:03d}"
 
@@ -26,7 +26,7 @@ def parse_run_id(value: str) -> dict[str, str | int]:
     return {"benchmark": "b1k2026", "model_family": "v0", "model_version": match["version"],
             "train_id": f"train{int(match['train']):03d}", "train_number": int(match["train"]),
             "preflight_id": (f"preflight{int(match['preflight']):03d}" if match['preflight'] else None),
-            "model_version_id": "V_0_1" if match["version"] == "v01" else "V_0_0"}
+            "model_version_id": {"v00":"V_0_0","v01":"V_0_1","v02":"V_0_2"}[match["version"]]}
 
 
 def preflight_id(train_number: int, preflight_number: int, version="v00") -> str:
