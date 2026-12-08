@@ -102,7 +102,11 @@ def stage_dataset_factory(request, manifest, manifest_sha256, *, binding=None,
     """
     from .sampling import ObservationStrideDataset
     stride,phase=validate_sampling(request)
-    native=partial(ObservationStrideDataset,observation_stride=stride,sampling_phase=phase)
+    mode=request.get("sampling_mode","native_shards")
+    if mode not in ("native_shards","global_random"):
+        raise ValueError("unknown sampling mode")
+    native=partial(ObservationStrideDataset,observation_stride=stride,sampling_phase=phase,
+                   sampling_mode=mode)
     selection_request=request.get("stage_selection")
     if selection_request is None:
         if binding is not None:
@@ -115,4 +119,4 @@ def stage_dataset_factory(request, manifest, manifest_sha256, *, binding=None,
         return native
     from .stage_sampling import StageFilteredDataset
     return partial(StageFilteredDataset,stage_registry=registry,stage_selection=selection,
-                   observation_stride=stride,sampling_phase=phase)
+                   observation_stride=stride,sampling_phase=phase,sampling_mode=mode)
