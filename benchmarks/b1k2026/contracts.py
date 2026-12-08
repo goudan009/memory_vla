@@ -15,7 +15,7 @@ VERSION = "V_1_2"
 # VERSION remains the historical identity imported by the retired 2025 candidates.
 # New native 2026 jobs use the user's concrete version within the V0 family.
 B1K2026_VERSION = "V_0_0"
-B1K2026_VERSIONS = ("V_0_0", "V_0_1")
+B1K2026_VERSIONS = ("V_0_0", "V_0_1", "V_0_2")
 B1K2026_DISPLAY_VERSION = "V0_0"
 B1K2026_FAMILY = "V0"
 FORK_URL = "https://github.com/wensi-ai/Isaac-GR00T"
@@ -274,7 +274,7 @@ def inspect_inference_checkpoint(checkpoint):
     identity = read(checkpoint / 'b1k2026_training.json')
     run_id = identity.get('run_id', '')
     version = identity.get('version')
-    prefix = {'V_0_0': 'v00', 'V_0_1': 'v01'}.get(version)
+    prefix = {'V_0_0': 'v00', 'V_0_1': 'v01', 'V_0_2': 'v02'}.get(version)
     valid_run_id = (re.fullmatch(r'b1k2026__v0__' + str(prefix) + r'__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)
                     or (version == B1K2026_VERSION and re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)))
     invalid_identity = [name for name, valid in (
@@ -370,7 +370,7 @@ def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
         role='trained_2026',method='self_trained',task=TASKS[task_index])
     spec['training_identity'] = identity
     spec['version'] = identity['version']
-    spec['display_version'] = 'V0.1' if identity['version'] == 'V_0_1' else B1K2026_DISPLAY_VERSION
+    spec['display_version'] = {'V_0_1':'V0.1','V_0_2':'V0.2'}.get(identity['version'], B1K2026_DISPLAY_VERSION)
     if identity['version'] == 'V_0_1':
         spec['kinematic_runtime'] = geometry_runtime(checkpoint, identity, upstream)
     return spec
