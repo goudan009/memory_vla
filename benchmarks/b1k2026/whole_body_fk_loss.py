@@ -42,6 +42,9 @@ class WholeBodyFK(nn.Module):
         for ai, node in enumerate(command_nodes[3:], 3):
             if node < 0:
                 continue
+            if ai in (14, 22) and node == self.tcp_nodes[(ai == 22)]:
+                # Gripper open/close command does not move the EEF helper origin.
+                continue
             if node not in joint_by_node:
                 raise ValueError("command mapped to non-joint node")
             mapping = joint_by_node[node][-1]
@@ -144,7 +147,7 @@ class WholeBodyFK(nn.Module):
 
 def fk_position_loss(*, fk, prediction, noisy, clean, tau_data,
                      action_mask, raw_state, decode_physical, horizon=8,
-                     reference_m=1.0):
+                     reference_m=1.0, step_valid=None):
     """Auxiliary FM loss; prediction is the native noise-to-data velocity.
 
     All action tensors and mask must already be aligned to native 23 channels.
@@ -170,7 +173,13 @@ def fk_position_loss(*, fk, prediction, noisy, clean, tau_data,
         if not torch.isfinite(tau).all() or (tau < 0).any() or (tau > 1).any():
             raise ValueError("invalid data interpolation coefficient")
         mask = action_mask[:, :k].bool()
-        valid = mask[..., list(fk.needed_actions)].all(-1).cumprod(1).bool()
+        valid = mask[..., list(fk.needed_actions)].all(-1)
+        if step_valid is not None:
+            if step_valid.shape != (b, h):
+                raise ValueError("step validity must be [B,H]")
+            valid = valid & step_valid[:, :k].bool()
+        valid = valid.cumprod(1).bool()
+        valid = valid & torch.isfinite(raw_state).all(-1, keepdim=True)
         if fk.needed_state:
             valid = valid & torch.isfinite(raw_state[:, list(fk.needed_state)]).all(-1, keepdim=True)
         # Mask before decoding and FK: padding may contain nonfinite values.
