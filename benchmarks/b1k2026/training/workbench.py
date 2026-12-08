@@ -386,7 +386,8 @@ class V12TrainingManager:
                 if (parent/'job.json').exists() or ((reserved/'job.json').exists()
                         or (not reserved.exists() and identity['train_number']!=allocate_train_number(
                         version_artifact_root(self.experiment_root,request['run_id']),
-                        identity_root=self.device.get('identity_root', self.experiment_root)))):
+                        identity_root=self.device.get('identity_root', self.experiment_root),
+                        pending_request=request, device=self.device_id)))):
                     raise ValueError('use next unique Workbench V0.1 training identity')
             else:
                 validate_training_slot(self.experiment_root / 'Output/B1k2026/v0/v00', request['run_id'],
