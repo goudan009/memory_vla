@@ -927,6 +927,36 @@ class V12TrainingManager:
                 atomic(job / 'status.json', dict(state='cancelled',step=state.get('step',0)))
                 return dict(run=plan['run_id'],state='cancelled',affected_runs=[plan['run_id']])
 
+    def _absolute_phase_recovery_sources(self, plan, latest, steps, state):
+        """Offer a published repair only before the failed phase made updates.
+        Normal pauses and other training methods retain their pinned source.
+        """
+        from benchmarks.b1k2026.training.absolute_joint import selected, SOURCE
+        phase = plan.get('continuation') or {}
+        if (state.get('state') != 'failed' or state.get('worker_alive')
+                or not selected(plan['request']) or not phase or not latest or not steps
+                or latest['step'] != phase.get('parent_step') or max(steps) != latest['step']
+                or latest['path'] != phase.get('parent_checkpoint')):
+            return None
+        control = Path(self.device.get('control_root', self.root)).resolve()
+        try:
+            manifest = json.loads((control / 'web_source_manifest.json').read_text())
+            if control.name != manifest['digest'] or control.parent.name != 'b1k2026_snapshots':
+                return None
+            names = tuple(dict.fromkeys((*plan['adapter_source_sha256'], SOURCE)))
+            current = {name: digest(control / name) for name in names}
+            if any(manifest['files'].get(name) != sha for name, sha in current.items()):
+                return None
+            # The known continuation validator must actually be present in the
+            # published snapshot. Never edit or unlock the previous snapshot.
+            if ('def validate_continuation(' not in (control / SOURCE).read_text()
+                    or 'validate_continuation(plan,' not in
+                    (control / 'benchmarks/b1k2026/training/worker.py').read_text()):
+                return None
+            return current
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
     def detail(self, request):
         job, plan = self._job(request)
         state = next(row for row in self.snapshot()['jobs'] if row['run'] == job_id(plan))
@@ -942,7 +972,8 @@ class V12TrainingManager:
                             for name, sha in plan.get('adapter_source_sha256', {}).items())
             steps = [r['step'] for r in metrics]
             recoverable_tail = state['state'] == 'failed' and steps and max(steps) > latest['step']
-            if unchanged and steps and (max(steps) == latest['step'] or recoverable_tail) and latest['step'] < plan['optimizer_steps']:
+            repaired_sources = self._absolute_phase_recovery_sources(plan, latest, steps, state)
+            if (unchanged or repaired_sources) and steps and (max(steps) == latest['step'] or recoverable_tail) and latest['step'] < plan['optimizer_steps']:
                 resume = dict(available=True,step=latest['step'],checkpoint=latest['path'],
                     gpus=self._gpus(plan['request']),seed=plan['request'].get('seed'),
                     default_steps=plan['optimizer_steps'],min_steps=plan['optimizer_steps'],step_interval=1,
@@ -950,10 +981,13 @@ class V12TrainingManager:
                     enqueue_editable=not bool(plan.get('continuation')),default_enqueue=not bool(plan.get('continuation')),
                     unsaved_steps=max(steps)-latest['step'],
                     recovery_confirmation=(dict(expected_checkpoint=latest['path'],
-                        expected_adapter_source_sha256=plan.get('adapter_source_sha256', {}),
+                        expected_adapter_source_sha256=repaired_sources or plan.get('adapter_source_sha256', {}),
                         **({'discard_unsaved_steps':True} if recoverable_tail else {}),
                         reason='Recover failed run from its last complete optimizer-boundary checkpoint')
                         if state['state'] == 'failed' else {}))
+                if repaired_sources and repaired_sources != plan.get('adapter_source_sha256'):
+                    resume['source_revision_changed'] = True
+                    resume['reason'] = '已发布修复版代码；保留原权重、优化器及采样状态恢复失败的追加阶段'
         state['resume'] = resume
         stage = plan.get('stage_binding') is not None or 'stage_selection' in plan['request']
         stage_accepted = not stage or bool(plan.get('stage_acceptance'))
@@ -1202,6 +1236,9 @@ class V12TrainingManager:
             source_names = (tuple(plan['adapter_source_sha256']) if plan.get('stage_binding') is not None or
                             request.get('expected_adapter_source_sha256',plan['adapter_source_sha256']) ==
                             plan['adapter_source_sha256'] else ADAPTER_FILES)
+            from benchmarks.b1k2026.training.absolute_joint import selected, SOURCE
+            if selected(plan['request']):
+                source_names = tuple(dict.fromkeys((*plan['adapter_source_sha256'], SOURCE)))
             current = {name:digest(self.root / name) if (self.root / name).is_file() else None
                        for name in source_names}
             changed = current != plan['adapter_source_sha256']

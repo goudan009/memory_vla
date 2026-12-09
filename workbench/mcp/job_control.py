@@ -380,8 +380,13 @@ class JobControl:
         if type(pending) is not int or pending < 0 or bool(pending) != discard:
             raise _fail("explicitly acknowledge the actual unsaved steps; no silent rollback")
         confirmation = resume.get("recovery_confirmation") or {}
+        # Native continuation phases explicitly forbid queueing. Preserve the
+        # advertised default, including False, rather than imposing a policy.
+        enqueue = resume.get("default_enqueue", True)
+        if type(enqueue) is not bool:
+            raise _fail("native resume returned an invalid queue default")
         payload = {"run": run, "device": "a100", "benchmark": BENCHMARK,
-                   "enqueue": True, "preview": True, "reason": reason}
+                   "enqueue": enqueue, "preview": True, "reason": reason}
         # Only use the checkpoint and source hashes returned by the exact native
         # job's own recovery affordance. No caller-supplied paths or source edits.
         for key in ("expected_checkpoint", "expected_adapter_source_sha256"):
