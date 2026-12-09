@@ -24,7 +24,8 @@ from urllib.request import ProxyHandler, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-REPORT = Path('reports/training')
+REPORT = Path('reports/training')  # historical, already-reviewed archive
+LOCAL_REPORT = Path('outputs/shared/training_archive/evidence')
 # Live telemetry and patrol journals are not formal experiment evidence.
 PUBLISH_PATHS = (str(REPORT),
                  ':(top,exclude)reports/training/device_status.json',
@@ -977,12 +978,35 @@ def main():
     parser.add_argument('--devices', nargs='+', default=['a100', 'a6000'])
     parser.add_argument('--backfill', action='append', default=[])
     parser.add_argument('--refresh-run', action='append', default=[], help='Recollect an explicitly selected terminal run with new evidence fields')
-    parser.add_argument('--publish', action='store_true')
+    parser.add_argument('--publish', action='store_true', help='Deprecated compatibility flag; scheduled evidence remains local. Review and commit formal summaries explicitly.')
     args = parser.parse_args()
-    if args.verify_only:
-        verify(args.root.resolve())
-        return 0
-    return scan(args)
+    return run_local_cli(args)
+
+
+def run_local_cli(args):
+    """The timer is a local evidence collector, never a Git writer.
+
+    Preserve historical committed archives and the existing scan state.
+    New evidence is written under an ignored directory. Even the old installed
+    service's --publish flag is harmless. Explicit legacy library functions
+    remain available to verify/import already-reviewed historical evidence.
+    """
+    global REPORT
+    previous = REPORT
+    try:
+        if args.verify_only:
+            REPORT = Path('reports/training')
+            verify(args.root.resolve())
+            REPORT = LOCAL_REPORT
+            verify(args.root.resolve())
+            return 0
+        if args.publish:
+            print('Automatic Git publication retired; collecting local evidence only.', file=sys.stderr)
+        args.publish = False
+        REPORT = LOCAL_REPORT
+        return scan(args)
+    finally:
+        REPORT = previous
 
 
 if __name__ == '__main__':
