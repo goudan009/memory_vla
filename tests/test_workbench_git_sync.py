@@ -52,9 +52,7 @@ class GitSyncTests(unittest.TestCase):
 
     def test_safe_fast_forward_while_runtime_is_busy(self):
         remote = self.push_peer('workbench/ui/test.js', '// updated\n')
-        with patch.object(sync, 'runtime_idle', return_value=False) as idle:
-            self.assertEqual(sync.sync(self.local, 'unused'), 0)
-            idle.assert_not_called()
+        self.assertEqual(sync.sync(self.local, 'unused'), 0)
         self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
         self.assertEqual(self.status()['status'], 'fast_forwarded')
 
@@ -70,9 +68,7 @@ class GitSyncTests(unittest.TestCase):
         remote = self.push_peer('workbench/ui/test.js', '// updated\n')
         (self.local/'docs/shared.md').write_text('local editing\n')
         (self.local/'local notes.txt').write_text('local-only\n')
-        with patch.object(sync, 'runtime_idle', return_value=False) as idle:
-            self.assertEqual(sync.sync(self.local, 'unused'), 0)
-            idle.assert_not_called()
+        self.assertEqual(sync.sync(self.local, 'unused'), 0)
         self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
         self.assertEqual((self.local/'docs/shared.md').read_text(), 'local editing\n')
         self.assertEqual((self.local/'local notes.txt').read_text(), 'local-only\n')
@@ -84,9 +80,7 @@ class GitSyncTests(unittest.TestCase):
         (self.local/'benchmarks/runtime.py').write_text('already deployed\n')
         (self.local/'docs/shared.md').write_text('remote same\n')
         (self.local/'local note').write_text('keep\n')
-        with patch.object(sync, 'runtime_idle', return_value=False) as idle:
-            self.assertEqual(sync.sync(self.local, 'unused'), 0)
-            idle.assert_not_called()
+        self.assertEqual(sync.sync(self.local, 'unused'), 0)
         self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
         self.assertEqual(self.git(self.local, 'status', '--porcelain'), '?? "local note"')
 
@@ -118,8 +112,7 @@ class GitSyncTests(unittest.TestCase):
         (self.local/'docs/shared.md').write_text('remote same\n')
         (self.local/'private.txt').write_text('local secret\n')
         head = self.git(self.local, 'rev-parse', 'HEAD')
-        with patch.object(sync, 'runtime_idle', return_value=True):
-            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(sync.sync(self.local, 'unused'), 0)
         self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), head)
         self.assertEqual((self.local/'private.txt').read_text(), 'local secret\n')
         self.assertEqual((self.local/'docs/shared.md').read_text(), 'remote same\n')
@@ -149,109 +142,43 @@ class GitSyncTests(unittest.TestCase):
         self.assertEqual(self.git(self.local, 'status', '--porcelain'), '')
         self.assertFalse(sync.git_path(self.local, 'MERGE_HEAD').exists())
 
-    def test_busy_runtime_defers_checkout_but_report_publication_survives(self):
-        remote = self.push_peer('benchmarks/runtime.py', 'new_source = True\n')
-        self.commit(self.local, 'reports/training/example.md', 'evidence\n')
-        head = self.git(self.local, 'rev-parse', 'HEAD')
-        with patch.object(sync, 'runtime_idle', return_value=False):
-            self.assertEqual(sync.sync(self.local, 'unused'), 0)
-            self.assertEqual(self.status()['reason'], 'runtime_update_waiting_for_idle')
-            self.assertEqual(archive.publish(self.local)['checkout'], 'deferred_runtime_update')
-        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), head)
-        self.assertFalse((self.local/'benchmarks/runtime.py').exists())
-        published = self.git(self.origin, 'rev-parse', 'main')
-        self.assertNotEqual(published, remote)
-        self.assertEqual(self.git(self.origin, 'show', 'main:reports/training/example.md'), 'evidence')
-        self.assertEqual(self.git(self.origin, 'show', 'main:benchmarks/runtime.py'), 'new_source = True')
-        with patch.object(sync, 'runtime_idle', return_value=True):
-            self.assertEqual(sync.sync(self.local, 'unused'), 0)
-        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), published)
+    def test_sync_accepts_all_source_types_without_gpu_or_service_checks(self):
+        for path in ('benchmarks/b1k2026/training/absolute_joint.py',
+                     'benchmarks/b1k2026/inference/server.py',
+                     'src/model.py', 'configs/runtime.json'):
+            with self.subTest(path=path):
+                remote = self.push_peer(path, 'new source\n')
+                # Only Git subprocesses are permitted, even for runtime files.
+                real_run = subprocess.run
+                def git_only(argv, *args, **kwargs):
+                    self.assertEqual(argv[0], 'git')
+                    return real_run(argv, *args, **kwargs)
+                with patch.object(sync.subprocess, 'run', side_effect=git_only):
+                    self.assertEqual(sync.sync(self.local, 'http://127.0.0.1:1'), 0)
+                self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
+                self.assertEqual(self.status()['status'], 'fast_forwarded')
 
     def test_report_only_bridge_never_publishes_local_development(self):
         self.push_peer('benchmarks/runtime.py', 'remote = True\n')
         self.commit(self.local, 'benchmarks/local.py', 'local = True\n')
         self.commit(self.local, 'reports/training/example.md', 'evidence\n')
         remote = self.git(self.origin, 'rev-parse', 'main')
-        with patch.object(sync, 'runtime_idle', return_value=False):
-            result = archive.publish(self.local)
-        self.assertEqual(result['reason'], 'local_development_requires_agent')
+        # Historical explicit archive helper is not the timer. Test its own
+        # defensive report-only publication contract, independent of Git sync.
+        self.git(self.local, 'fetch', 'origin')
+        with self.assertRaisesRegex(sync.Deferred, 'local_development_requires_agent'):
+            archive.publish_reports_without_checkout(self.local)
         self.assertEqual(self.git(self.origin, 'rev-parse', 'main'), remote)
 
-    def training_fixture(self):
-        (self.local/'configs').mkdir(exist_ok=True)
-        (self.local/'configs/workbench_devices.json').write_text(
-            json.dumps({'a100': {'host': 'a100.example.invalid'}}))
-        self.git(self.local, 'config', 'core.excludesFile', '/dev/null')
-        # Machine-specific configuration is intentionally untracked.
-        (self.local/'.git/info/exclude').write_text('/configs/workbench_devices.json\n')
-
-    def training_api(self, jobs=(), configuration=None, local_jobs=()):
-        def api(base, route):
-            if route == 'training/jobs?device=a100&benchmark=b1k2026':
-                return {'jobs': list(jobs)}
-            if route.startswith('training/detail?'):
-                return {'configuration': configuration}
-            if route.startswith('launch/jobs'):
-                return {'jobs': list(local_jobs)}
-            if route.startswith('inference/jobs?device=local'):
-                return {'jobs': []}
-            raise AssertionError('Unrelated device telemetry must not be used: '+route)
-        return api
-
-    def test_isolated_remote_training_sync_ignores_unrelated_gpu_occupancy(self):
-        self.training_fixture()
-        remote = self.push_peer('benchmarks/b1k2026/training/absolute_joint.py', 'new_policy = True\n')
-        frozen = dict(adapter_root='/remote/deployments/b1k2026_snapshots/'+'a'*64,
-                      adapter_source_sha256={'worker.py':'b'*64})
-        real_run = subprocess.run
-        def run(argv, *args, **kwargs):
-            if argv[0] == 'nvidia-smi':
-                return subprocess.CompletedProcess(argv, 0, '', '')
-            return real_run(argv, *args, **kwargs)
-        with patch.object(sync, 'api', side_effect=self.training_api(
-                jobs=[dict(id='training', state='running', worker_alive=True)], configuration=frozen)), \
-             patch.object(sync.subprocess, 'run', side_effect=run), \
-             patch.object(sync, 'runtime_idle', side_effect=AssertionError('global idle gate used')):
-            self.assertEqual(sync.sync(self.local, 'unused'), 0)
-        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
-        self.assertEqual(self.status()['status'], 'fast_forwarded')
-
-    def test_unfrozen_training_or_local_live_job_blocks_only_relevant_source(self):
-        self.training_fixture()
-        self.push_peer('benchmarks/b1k2026/training/absolute_joint.py', 'new_policy = True\n')
+    def test_busy_lock_does_not_modify_checkout(self):
+        import fcntl
+        self.push_peer('src/model.py', 'new source\n')
         head = self.git(self.local, 'rev-parse', 'HEAD')
-        with patch.object(sync, 'api', side_effect=self.training_api(
-                jobs=[dict(id='training', state='running')], configuration={'adapter_root':'/live'})):
+        lock = sync.git_path(self.local, 'workbench-ui-autosync.lock')
+        with lock.open('a') as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.assertEqual(sync.sync(self.local, 'unused'), 0)
-        self.assertEqual(self.status()['reason'], 'runtime_update_waiting_for_idle')
-        self.assertEqual(self.status()['paths'], ['benchmarks/b1k2026/training/absolute_joint.py'])
-        self.assertEqual(self.status()['blockers'][0]['job_id'], 'training')
-        with patch.object(sync, 'api', side_effect=self.training_api(
-                local_jobs=[dict(id='eval', state='running', device='local')])):
-            self.assertEqual(sync.sync(self.local, 'unused'), 0)
-        self.assertEqual(self.status()['blockers'][0]['kind'], 'local_live_job')
         self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), head)
-
-    def test_isolated_scope_blocks_unknown_local_cuda_inventory(self):
-        self.training_fixture()
-        real_run = subprocess.run
-        def run(argv, *args, **kwargs):
-            if argv[0] == 'nvidia-smi':
-                return subprocess.CompletedProcess(argv, 1, '', 'unavailable')
-            return real_run(argv, *args, **kwargs)
-        with patch.object(sync, 'api', side_effect=self.training_api()), \
-             patch.object(sync.subprocess, 'run', side_effect=run):
-            issues = sync.isolated_training_blockers(self.local, 'unused')
-        self.assertEqual(issues[0]['kind'], 'local_compute_unknown')
-
-    def test_scope_does_not_exempt_shared_inference_or_unknown_paths(self):
-        self.assertTrue(sync.isolated_remote_training_scope(['benchmarks/b1k2026/training/worker.py']))
-        self.assertFalse(sync.isolated_remote_training_scope(['benchmarks/b1k2026/inference/server.py']))
-        self.assertFalse(sync.isolated_remote_training_scope(['benchmarks/b1k2026/training/worker.py','src/model.py']))
-
-    def test_idle_requires_complete_telemetry(self):
-        with patch.object(sync, 'api', return_value={'local': {'ok': True}}):
-            self.assertFalse(sync.runtime_idle('unused'))
 
 
 if __name__ == '__main__':
