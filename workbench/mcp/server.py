@@ -702,7 +702,7 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Only stable verified remote A100 training can continue; local active or unknown jobs block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. No arbitrary command or delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Stable remote A100 training, verified durable queues and ready inference may continue; local active or unknown jobs block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. No arbitrary command or delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def engineering_action(action: Literal["deploy","test","receipt","restart"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",

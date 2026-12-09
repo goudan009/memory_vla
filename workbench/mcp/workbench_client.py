@@ -118,6 +118,8 @@ def _normalise_training_job(
         "active": _is_active(job),
         "device": device,
         "gpus": job.get("gpus") or [],
+        "queue": ({"supervisor_alive":job["queue"].get("supervisor_alive")}
+                  if isinstance(job.get("queue"),dict) else None),
         "progress": {
             "step": step,
             "max_steps": max_steps,

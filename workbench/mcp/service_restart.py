@@ -116,15 +116,33 @@ def protected_jobs(inventory):
     keep = []
     for job in checked_rows(inventory,'active_jobs'):
         progress = job.get('progress') or {}
-        # The only exception to active-job blocking is an established remote
-        # A100 training worker. Local evaluation/inference and launch states
-        # are deliberately not assumed detachable.
+        # Remote A100 jobs run outside the local web/MCP cgroups.
+        # Preserve stable worker, queue supervisor and inference identities.
+        # Local active jobs and unknown/transitional states still fail closed.
         if (job.get('kind') == 'training' and job.get('device') == 'a100'
                 and job.get('state') == 'running' and progress.get('worker_alive') is True
                 and type(progress.get('step')) is int and progress['step'] > 0
                 and isinstance(job.get('id'),str)
                 and job['id'].startswith('b1k2026__')):
-            keep.append({'id':job['id'],'step':progress['step'],'device':'a100'})
+            keep.append({'id':job['id'],'step':progress['step'],'device':'a100','kind':'training'})
+        elif (job.get('kind')=='training' and job.get('device')=='a100'
+                and job.get('state') in ('queued','waiting_for_gpus')
+                and progress.get('worker_alive') is False
+                and type(progress.get('step')) is int
+                and isinstance(job.get('queue'),dict)
+                and job['queue'].get('supervisor_alive') is True
+                and isinstance(job.get('id'),str) and job['id'].startswith('b1k2026__')):
+            keep.append({'id':job['id'],'step':progress['step'],'device':'a100','kind':'queue'})
+        elif (job.get('kind')=='inference' and job.get('device')=='a100'
+                and job.get('state')=='ready'
+                and type(job.get('pid')) is int and job['pid']>0
+                and str(job.get('start_ticks')).isdigit() and int(job['start_ticks'])>0
+                and job.get('id')==f"{job['pid']}:{job['start_ticks']}"
+                and type(job.get('port')) is int and 1<=job['port']<=65535
+                and re.fullmatch(r'[0-9a-f]{64}',str(job.get('checkpoint_sha256','')))):
+            keep.append({'id':job['id'],'kind':'inference','device':'a100',
+                         'pid':job['pid'],'start_ticks':job['start_ticks'],
+                         'port':job['port'],'checkpoint_sha256':job['checkpoint_sha256']})
         else:
             raise ValueError('active job must be protected: '+str(job.get('id','unknown')))
     return keep
@@ -219,7 +237,7 @@ async def preview(root, client, target, expected_commit):
              'protected_ids':sorted(job['id'] for job in keep)}
     sha = hashlib.sha256(json.dumps(bound,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     return dict(ok=True,status='preview',preview_sha256=sha,**bound,protected_jobs=keep,
-                note='Stable remote training is allowed. All unknown or local active work blocks restart.')
+                note='Stable remote A100 training, durable queues and ready inference are allowed; local or unknown active work blocks restart.')
 
 
 async def schedule(root,client,request_id,target,expected_commit,preview_sha256):
@@ -284,6 +302,30 @@ async def ready(name, previous_pid):
     raise ValueError('service health verification timed out: '+name)
 
 
+def verify_protected_after(before, rows):
+    verified=[]
+    for job in before:
+        current=rows.get(job['id'],{})
+        kind=job.get('kind','training')
+        if kind=='inference':
+            if (current.get('state')!='ready' or current.get('device')!='a100'
+                    or any(current.get(k)!=job[k] for k in
+                           ('pid','start_ticks','port','checkpoint_sha256'))):
+                raise ValueError('protected inference not verified: '+job['id'])
+            verified.append(dict(id=job['id'],state='ready',kind=kind,pid=current['pid']))
+            continue
+        progress=current.get('progress') or {}
+        state=current.get('state')
+        stable=(state in ('running','complete') and progress.get('step',-1)>=job['step'])
+        if kind=='queue' and state in ('queued','waiting_for_gpus'):
+            stable=(progress.get('step',-1)>=job['step']
+                    and (current.get('queue') or {}).get('supervisor_alive') is True)
+        if not stable:
+            raise ValueError('protected training/queue not verified: '+job['id'])
+        verified.append(dict(id=job['id'],state=state,kind=kind,step=progress['step']))
+    return verified
+
+
 async def execute(root,request_id):
     row = read_receipt(root,request_id)
     if not row or row.get('status') != 'scheduled':
@@ -313,14 +355,8 @@ async def execute(root,request_id):
             if after.get('status') != 'ok' or after.get('read_errors'):
                 raise ValueError('post-restart training inventory incomplete')
             rows = {j['id']:j for j in after.get('jobs',[])}
-            for job in row['protected_before']:
-                current = rows.get(job['id'],{})
-                if (current.get('state') not in ('running','complete')
-                        or (current.get('progress') or {}).get('step',-1)<job['step']):
-                    raise ValueError('protected training not verified: '+job['id'])
-            row.update(status='completed',ok=True,protected_after=[
-                {'id':j['id'],'state':rows[j['id']]['state'],
-                 'step':rows[j['id']]['progress']['step']} for j in row['protected_before']])
+            row.update(status='completed',ok=True,
+                       protected_after=verify_protected_after(row['protected_before'],rows))
     except Exception as error:
         row.update(ok=False,status='failed' if row.get('restart_attempted') else 'blocked',
                    error=str(error)[:500] if isinstance(error,(ValueError,MaintenanceBusy)) else type(error).__name__)

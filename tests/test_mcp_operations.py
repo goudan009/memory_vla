@@ -185,6 +185,23 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             s.protected_jobs(dict(data,status='partial'))
 
+    def test_remote_inference_and_durable_queue(self):
+        inference=dict(id='123:456',kind='inference',device='a100',state='ready',
+                       pid=123,start_ticks=456,port=5593,checkpoint_sha256='a'*64)
+        queue=dict(active_training(),id='b1k2026__v0__v02__train002',state='queued',
+                   progress={'step':0,'worker_alive':False},queue={'supervisor_alive':True})
+        data=dict(status='ok',read_errors=[],active_jobs=[inference,queue])
+        keep=s.protected_jobs(data)
+        self.assertEqual([j['kind'] for j in keep],['inference','queue'])
+        self.assertEqual(len(s.verify_protected_after(keep,{j['id']:j for j in [inference,queue]})),2)
+        for bad in (dict(inference,device='local'),dict(inference,pid=124),
+                    dict(queue,queue={'supervisor_alive':False})):
+            with self.assertRaises(ValueError):
+                s.protected_jobs(dict(data,active_jobs=[bad]))
+        with self.assertRaises(ValueError):
+            s.verify_protected_after(keep,{inference['id']:dict(inference,port=5594),
+                                           queue['id']:queue})
+
     def test_mutations_block_exclusive_maintenance(self):
         with tempfile.TemporaryDirectory() as root:
             with maintenance_guard(root):
