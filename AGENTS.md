@@ -22,7 +22,11 @@ GitHub main 仅作为正式代码、测试、版本化实验方案、可复现�
 
 ## 云端修改前的 Git 预检
 
-云端修改 GitHub 之前，必须调用 MemoryVLA_Control 的 `get_git_status`、`list_agents`，并核对 GitHub 实时 main SHA；必要时读取相关 Agent 的任务及 `get_git_diff`（working/staged/unstaged/local_commits）。目标文件集合必须与本地未提交、未推送及正在编辑的范围比较。无重叠则继续；有重叠则先取得差异、与负责会话交接该文件的修改权，再融合，不能覆盖本地改动。状态未知、输出截断或查询失败时不得假定无冲突，使用现有 Git 管理 Agent 做针对性只读核对。提交前重新检查目标文件和 GitHub 版本；用最新 blob SHA 或非强制提交，不覆盖并发提交。查询是快照而非互斥锁；本地 Agent 在修改重叠文件前也应完成交接。仅训练、评估或无关文件修改不构成全局阻塞。保留单仓库 main、现有定时同步及 CloudCLI 拉取/推送按钮，不新增 Worktree 或 UI。
+云端修改 GitHub 之前，必须调用 MemoryVLA_Control 的 `get_git_status`、`agent_query(action="list")`，并核对 GitHub 实时 main SHA；必要时读取相关 Agent 的任务及 `get_git_status(view="diff", paths=..., scope=...)`（working/staged/unstaged/local_commits）。目标文件集合必须与本地未提交、未推送及正在编辑的范围比较。无重叠则继续；有重叠则先取得差异、与负责会话交接该文件的修改权，再融合，不能覆盖本地改动。状态未知、输出截断或查询失败时不得假定无冲突，使用现有 Git 管理 Agent 做针对性只读核对。提交前重新检查目标文件和 GitHub 版本；用最新 blob SHA 或非强制提交，不覆盖并发提交。查询是快照而非互斥锁；本地 Agent 在修改重叠文件前也应完成交接。仅训练、评估或无关文件修改不构成全局阻塞。保留单仓库 main、现有定时同步及 CloudCLI 拉取/推送按钮，不新增 Worktree 或 UI。
+
+### MCP 统一入口
+
+MCP 固定维护五类共10个公共工具（见 [MCP 手册](workbench/mcp/README.md)），新增工作台能力优先扩展已有入口的 view/action/operation，不再逐功能新增工具。原生作业统一使用 `preview_job` / `control_job`；资源和诊断分别使用 `get_resources` / `get_results`；本地 Agent 使用 `agent_query` / `agent_control`。A6000 是可选设备，不通不阻塞 4090/A100。工具升级仅重载现有 MCP 服务并刷新客户端，不重启工作台或 GPU 作业。
 
 ### 云端提交后的主动同步
 
