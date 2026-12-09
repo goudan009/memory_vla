@@ -188,8 +188,11 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
     config.model.backbone_trainable_params_fp32 = True
     config.model.use_relative_action = True
     if 'action_representation' in request:
-        from benchmarks.b1k2026.training.absolute_joint import configure, validate_recipe
-        validate_recipe(request, len(request['gpus']))
+        from benchmarks.b1k2026.training.absolute_joint import configure, validate_recipe, validate_continuation
+        if plan.get('continuation'):
+            validate_continuation(plan, len(request['gpus']), resume_checkpoint)
+        else:
+            validate_recipe(request, len(request['gpus']))
         configure(config.data)
     if geometry is not None:
         config.model.kinematic_spatial_config = geometry.model_spec()

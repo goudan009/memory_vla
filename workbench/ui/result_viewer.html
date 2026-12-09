@@ -2007,7 +2007,7 @@
         <div class="result-info" id="pane-info">
         <nav class="result-extra-nav" aria-label="附加信息"><button type="button" data-result-extra="metrics" aria-controls="result-metrics-panel" aria-expanded="false">详细指标</button><button type="button" data-result-extra="config" aria-controls="result-config-panel" aria-expanded="false">评估配置</button><button type="button" data-result-extra="log" aria-controls="result-log-panel" aria-expanded="false">运行日志</button></nav>
         <div class="result-extra-panel" id="result-metrics-panel" hidden></div>
-        <div class="result-extra-panel" id="result-config-panel" hidden><div class="result-membership" id="result-membership" hidden><label for="result-research-select">所属训练的研究归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存训练归属</button><a id="result-research-manage" href="/workbench">管理所属训练 ↗</a><span id="result-research-message" role="status"></span></div><div class="details" id="configuration-details"></div><details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details></div>
+        <div class="result-extra-panel" id="result-config-panel" hidden><div class="result-membership" id="result-membership" hidden><span id="result-owner-version" class="subtle"></span><label for="result-research-select">所属训练的研究归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存训练归属</button><a id="result-research-manage" href="/workbench">管理所属训练 ↗</a><span id="result-research-message" role="status"></span></div><div class="details" id="configuration-details"></div><details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details></div>
         <div class="result-extra-panel" id="result-log-panel" hidden><div id="log"></div></div>
         </div>
       </section>
@@ -4406,12 +4406,25 @@
       const run=runs.find(r=>r._folder===folder);
       if(!run || !launchActiveStates.has(run.status)) evaluationStopping.delete(folder);
     }
-    $('evaluation-actions').replaceChildren(); // Lifecycle controls belong to 推理评估 only.
+    const host=$('evaluation-actions');
+    host.replaceChildren();
+    const record=selected;
+    const canDelete=activePage==='results'&&record?._benchmark==='b1k2026'&&record._capabilities?.manage===true&&!record._logical_batch&&record._raw?.management?.delete===true&&['complete','failed','paused','interrupted','stopped','cancelled'].includes(record.status);
+    host.hidden=!canDelete;
+    if(canDelete){
+      const button=document.createElement('button');
+      button.type='button';button.textContent='删除评估';button.disabled=evaluationActionBusy;
+      button.title='只删除本次评估，保留训练及权重';
+      button.onclick=()=>void evaluationAction('delete',record._folder);
+      host.append(button);
+    }
   }
   async function evaluationAction(action,folder) {
     if(evaluationActionBusy) return;
-    if(activePage!=='launch')return;
-    if(Object.keys(launchDeviceErrors).length){launchMessage('评估状态不完整，请重新检查后操作','error');return;}
+    const fromResults=activePage==='results'&&action==='delete';
+    if(activePage!=='launch'&&!fromResults)return;
+    if(fromResults&&(!selected||selected._folder!==folder||selected._logical_batch||selected._benchmark!=='b1k2026'||selected._raw?.management?.delete!==true||!['complete','failed','paused','interrupted','stopped','cancelled'].includes(selected.status)))return;
+    if(!fromResults&&Object.keys(launchDeviceErrors).length){launchMessage('评估状态不完整，请重新检查后操作','error');return;}
     if(action==='resume'){
       selectPage('launch');selectLaunchView('new');renderLaunchTemplates();$('launch-kind').value='resume';
       $('launch-resume-run').value=folder;$('launch-resume-budget').value=runs.find(r=>r._folder===folder)?.evaluation_mode==='diagnostic-stage'?'remaining':'additional';updateLaunchForm();
@@ -6238,6 +6251,7 @@ function diagCommonPose(data,s){
     const run=ti.run_id||pi.training_id,record=inherited?.record||resultTrainingRecords.get(r._folder)?.record;
     if(inherited?.record)resultTrainingRecords.set(r._folder,{record:inherited.record});
     const version=window.workbenchBenchmarks.display.version(r.version),items=(resultGraph?.items||[]).filter(x=>x.scope===scope);
+    $('result-owner-version').textContent='实际权重归属：'+window.workbenchBenchmarks.display.directory(r).filter(n=>['version','train','step'].includes(n.kind)).map(n=>n.label).join(' / ')+'（随权重确定）';
     const choices=items.filter(x=>x.kind==='scheme').flatMap(x=>{
       const root=window.workbenchBenchmarks.display.researchMembership({_benchmark:scope,_raw:{id:'choice'}},{items,links:[{scope,record:JSON.stringify(['eval',scope,'choice']),scheme:x.id}]});
       if(!root||root.nature!=='research')return [];
@@ -6325,6 +6339,9 @@ function diagCommonPose(data,s){
     const kind=raw.category??raw.experiment_kind??c.category;
     if(raw.engineering_only===true||c.engineering_only===true||raw.engineering_smoke===true||['engineering','engineering_test','engineering_preflight'].includes(kind)||r.evaluation_mode==='fast-debug')return 'engineering';
     const membership=resultMembership(r);if(membership)return membership.nature;
+    // Canonical formal evaluation identity does not require a manually created research scheme.
+    const pi=resultIdentity(r),ti=pi.training_identity||{};
+    if(r._benchmark==='b1k2026'&&raw.research_denominator_eligible===true&&raw.engineering_smoke===false&&ti.complete===true&&ti.run_id&&ti.version===raw.version&&ti.checkpoint_sha256===raw.checkpoint_sha256)return 'research';
     if(raw.engineering_only===false||c.engineering_only===false||['research','scientific','formal_training'].includes(kind))return 'research';
     return 'unknown';
   }

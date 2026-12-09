@@ -443,6 +443,9 @@ def prepare(manager, request):
         phase.update(rng='parent-rank-modulo', dataset_cursor='merge-or-partition-original-streams',
                      topology_policy='elastic-cursor-v1')
     source_files = list(ADAPTER_FILES)
+    from benchmarks.b1k2026.training.absolute_joint import selected, SOURCE
+    if selected(original['request']) and SOURCE not in source_files:
+        source_files.append(SOURCE)
     if stage:
         from benchmarks.b1k2026.training.stage_submission import STAGE_SOURCE_FILES
         source_files = list(dict.fromkeys(source_files + list(STAGE_SOURCE_FILES)))

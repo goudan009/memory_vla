@@ -75,6 +75,45 @@ def validate_recipe(request, world_size):
         raise ValueError("absolute-joint formal run must consume its matching accepted preflight")
 
 
+def validate_continuation(plan, world_size, resume_checkpoint):
+    """Continue only a bound absolute-joint checkpoint with inherited science."""
+    import hashlib
+    import json
+    from pathlib import Path
+    from benchmarks.b1k2026.training.continuation import phase_request, prior_plan_path
+
+    phase = plan.get("continuation")
+    request = plan["request"]
+    if not phase or not resume_checkpoint or not selected(request):
+        raise ValueError("absolute-joint continuation requires a verified resume checkpoint")
+    checkpoint = Path(phase["parent_checkpoint"]).resolve(strict=True)
+    parent = checkpoint.parents[1]
+    archived = Path(phase.get("parent_job_path") or prior_plan_path(parent, phase["parent_step"]))
+    if archived.is_symlink() or not archived.resolve().is_relative_to(parent.resolve()):
+        raise ValueError("absolute-joint parent recipe outside training directory")
+    content = archived.read_bytes()
+    if hashlib.sha256(content).hexdigest() != phase["parent_job_sha256"]:
+        raise ValueError("absolute-joint parent recipe digest mismatch")
+    original = json.loads(content)
+    previous = original["request"]
+    if (not selected(previous) or not original.get("formal_training")
+            or original["run_id"] != plan["run_id"]
+            or original["recipe_sha256"] != phase["parent_recipe_sha256"]
+            or original["optimizer_steps"] != phase["parent_step"]
+            or original["data_manifest_sha256"] != plan["data_manifest_sha256"]
+            or plan["data_manifest_sha256"] != DATA_SHA
+            or previous.get("base_sha256") != BASE_SHA):
+        raise ValueError("absolute-joint parent identity mismatch")
+    if not original.get("continuation"):
+        validate_recipe(previous, len(previous["gpus"]))
+    if (request != phase_request(previous, phase, previous["notes"])
+            or world_size != len(request["gpus"])
+            or request["effective_batch"] != 64
+            or plan["optimizer_steps"] != phase["parent_step"] + phase["additional_steps"]
+            or phase.get("optimizer") != "retain"):
+        raise ValueError("absolute-joint continuation changed inherited scientific recipe")
+
+
 def configure(data_config):
     """Copy only the dataset modality map; never modify installed native registry."""
     from gr00t.data.types import ActionRepresentation
