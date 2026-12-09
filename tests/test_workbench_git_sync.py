@@ -72,6 +72,58 @@ class GitSyncTests(unittest.TestCase):
         self.assertTrue(fetch_commands)
         self.assertIn('--no-auto-gc', fetch_commands[0])
 
+    def test_transient_fetch_failure_retries_and_verifies_head(self):
+        remote = self.push_peer('src/model.py', 'remote\n')
+        real_git = sync.git
+        attempts = []
+        def flaky(root, *args, **kwargs):
+            if args[0] == 'fetch':
+                attempts.append(args)
+                if len(attempts) == 1:
+                    raise sync.GitCommandError('fetch', 'transient_network', 128)
+            return real_git(root, *args, **kwargs)
+        with patch.object(sync, 'git', side_effect=flaky), patch.object(sync.time, 'sleep'):
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(self.status()['fetch_attempts'], 2)
+        self.assertEqual(self.status()['first_fetch_failure'], 'git_fetch_transient_network')
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
+
+    def test_auth_failure_is_not_retried_and_does_not_expose_secret(self):
+        self.push_peer('src/model.py', 'remote\n')
+        head = self.git(self.local, 'rev-parse', 'HEAD')
+        real_run = subprocess.run
+        attempts = []
+        def fail_fetch(argv, *args, **kwargs):
+            if 'fetch' in argv:
+                attempts.append(argv)
+                return subprocess.CompletedProcess(argv, 128, '',
+                    'fatal: Authentication failed for https://token-secret@example.invalid')
+            return real_run(argv, *args, **kwargs)
+        with patch.object(sync.subprocess, 'run', side_effect=fail_fetch):
+            self.assertEqual(sync.sync(self.local, 'unused'), 1)
+        self.assertEqual(len(attempts), 1)
+        self.assertEqual(self.status()['reason'], 'git_fetch_authentication_or_access')
+        self.assertNotIn('token-secret', json.dumps(self.status()))
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), head)
+
+    def test_persistent_fetch_timeout_stops_after_two_attempts(self):
+        real_git = sync.git
+        def fail(root, *args, **kwargs):
+            if args[0] == 'fetch':
+                raise sync.GitCommandError('fetch', 'timeout')
+            return real_git(root, *args, **kwargs)
+        with patch.object(sync, 'git', side_effect=fail), patch.object(sync.time, 'sleep'):
+            self.assertEqual(sync.sync(self.local, 'unused'), 1)
+        self.assertEqual(self.status()['reason'], 'git_fetch_timeout')
+        self.assertEqual(self.status()['fetch_attempts'], 2)
+
+    def test_false_merge_success_is_rejected(self):
+        self.push_peer('src/model.py', 'remote\n')
+        with patch.object(sync, 'merge_target', return_value='fast_forwarded'):
+            self.assertEqual(sync.sync(self.local, 'unused'), 1)
+        self.assertEqual(self.status()['reason'], 'git_verify_remote_commit_not_in_head')
+
     def test_dirty_checkout_fetches_but_never_overwrites(self):
         remote = self.push_peer('docs/shared.md', 'remote\n')
         (self.local/'docs/shared.md').write_text('uncommitted local\n')
