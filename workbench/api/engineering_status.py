@@ -33,7 +33,7 @@ def _call(name, arguments):
     # sessions discovered through agent_query(list), which also checks ownership.
     allowed = (name, arguments) in (
         ("get_resources", {"view": "health"}),
-        ("agent_query", {"action": "list", "limit": 50}),
+        ("agent_query", {"action": "running", "limit": 50}),
     )
     if name == "agent_query" and set(arguments) == {"action", "session_id", "limit"}:
         allowed = (arguments.get("action") == "messages" and arguments.get("limit") == 100
@@ -186,7 +186,7 @@ def _task_summary(messages):
 
 
 def _agents():
-    data = _call("agent_query", {"action": "list", "limit": 50})
+    data = _call("agent_query", {"action": "running", "limit": 50})
     rows = data.get("agents")
     if not isinstance(rows, list):
         raise ValueError("invalid agent inventory")
@@ -205,7 +205,7 @@ def _agents():
                         dispatched_at=None, task_known=False)
     with ThreadPoolExecutor(max_workers=10) as pool:
         tasks = list(pool.map(describe, active[:10]))
-    return dict(total=len(rows), active=tasks, running=len(active),
+    return dict(total=data.get("total",len(rows)), active=tasks, running=len(active),
         truncated=len(active)>len(tasks) or data.get("total",len(rows))>len(rows),
         partial=data.get("status")!="ok",
         unknown=sum(isinstance(r,dict) and r.get("status") not in ("running","idle","archived") for r in rows))
@@ -248,37 +248,50 @@ def _receipts(root):
 _CACHE = {}
 _CACHE_LOCK = threading.Lock()
 _CACHE_TTL = 15.0
+_SECTIONS = ("git", "health", "agents", "receipts")
+_SECTION_LOCKS = {name: threading.Lock() for name in _SECTIONS}
 
 
-def snapshot(root):
-    # Coalesce concurrent browser opens; short cache, no background polling.
-    # Preserve the original sample timestamp, including partial results.
-    key = str(Path(root).resolve())
-    with _CACHE_LOCK:
-        entry = _CACHE.get(key)
-        if entry and time.monotonic() - entry[0] < _CACHE_TTL:
-            return entry[1]
-        value = _snapshot(root)
-        _CACHE.clear()
-        _CACHE[key] = (time.monotonic(), value)
-        return value
-
-
-def _snapshot(root):
+def _read_section(root, section):
+    # Cache each independent source. A slow Git/Agent read must not hold
+    # another source's lock. Never cache a failed read as a healthy one.
     root = Path(root)
-    calls = {"git": lambda: _git(root), "health": _health,
-             "agents": _agents, "receipts": lambda: _receipts(root)}
-    values, errors = {}, {}
+    key = (str(root.resolve()), section)
+    with _SECTION_LOCKS[section]:
+        with _CACHE_LOCK:
+            entry = _CACHE.get(key)
+        if entry and time.monotonic() - entry[0] < entry[1]:
+            return entry[2]
+        try:
+            fn = {"git": lambda: _git(root), "health": _health,
+                  "agents": _agents, "receipts": lambda: _receipts(root)}[section]
+            value = fn()
+            error = None
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError,
+                subprocess.SubprocessError):
+            value, error = None, "暂不可查"
+        data = dict(section=section, value=value, error=error,
+                    sampled_at=datetime.now().astimezone().isoformat(timespec="seconds"))
+        degraded = error or (isinstance(value, dict) and
+                             (value.get("partial") or value.get("truncated") or
+                              value.get("mcp_query_available") is False))
+        with _CACHE_LOCK:
+            # One entry per section/project, with bounded lifetime.
+            for old in list(_CACHE):
+                if old[1] == section and old != key:
+                    del _CACHE[old]
+            _CACHE[key] = (time.monotonic(), 2.0 if degraded else _CACHE_TTL, data)
+        return data
+
+
+def snapshot(root, section=None):
+    if section is not None:
+        if section not in _SECTIONS:
+            raise ValueError("unknown status section")
+        return _read_section(root, section)
+    # Backwards-compatible full snapshot for existing clients.
     with ThreadPoolExecutor(max_workers=4) as pool:
-        futures = {key: pool.submit(fn) for key, fn in calls.items()}
-        for key, future in futures.items():
-            try:
-                values[key] = future.result()
-            except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError,
-                    subprocess.SubprocessError):
-                # Each section is independent. Never turn missing data into a
-                # zero count or a healthy status; do not send raw exception text.
-                values[key] = None
-                errors[key] = "暂不可查"
+        rows = list(pool.map(lambda name: _read_section(root, name), _SECTIONS))
     return dict(sampled_at=datetime.now().astimezone().isoformat(timespec="seconds"),
-                **values, errors=errors)
+                **{row["section"]: row["value"] for row in rows},
+                errors={row["section"]: row["error"] for row in rows if row["error"]})
