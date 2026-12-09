@@ -54,7 +54,7 @@ RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification ca
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
     paired_job host unit_id checkpoint_sha256 observation_job frame stage_id offsets_cm clearance_m""".split())
 RESTORE_MODES = {
-    "target_shift_v004", "grasp_follow_v007", "visual_pathway_v005", "single_arm_pilot", "behavior_earlier_policy",
+    "parameterized_stage_eval", "target_shift_v004", "grasp_follow_v007", "visual_pathway_v005", "single_arm_pilot", "behavior_earlier_policy",
     "behavior_earlier_positive", "behavior_policy_takeover", "behavior_train_readback",
     "native_spatial_capture", "native_geometry_capture", "both", "legacy_initial_state",
     "native_scene_action_rebuild", "native_stage_certification", "official_state_capture",
