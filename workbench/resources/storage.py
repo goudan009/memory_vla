@@ -44,7 +44,14 @@ def disk_info(path):
     while not os.path.ismount(mount) and mount != mount.parent:
         mount = mount.parent
     usage = shutil.disk_usage(path)
+    try:
+        fs = os.statvfs(path)
+        inode_total = fs.f_files or None
+        inode_free = fs.f_favail if inode_total is not None else None
+    except OSError:
+        inode_total = inode_free = None
     return dict(mount=str(mount), total=usage.total, used=usage.used, free=usage.free,
+                inode_total=inode_total, inode_free=inode_free,
                 percent=round(usage.used/usage.total*100, 1), checked_at=time.time())
 
 
