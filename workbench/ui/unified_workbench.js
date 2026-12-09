@@ -530,15 +530,20 @@ function paintEngineering(d){
  const serviceBody=h?(h.units||[]).map(u=>engRow(u.label,!u.available?'未知':u.state==='active'?'正常':u.state==='inactive'?'未运行':u.state||'未知',u.available&&u.state==='active'?'':'eng-muted')).join('')+
   engRow('MCP 加载版本',shortSha(h.loaded_head))+
   engRow('MCP 源码',h.source_changed===true?'需要重新加载':h.source_changed===false?'一致':'未知',h.source_changed===true?'eng-warn':''):engUnknown();
- const agentBody=a?'<div class="eng-task-head"><h3>本地任务 <span>'+esc(a.running)+'</span></h3>'+(a.partial||a.truncated?'<small>部分未确认</small>':'')+'</div>'+
-  ((a.active||[]).map(v=>'<article class="eng-task"><div class="eng-task-title"><strong>'+esc(v.task||'任务详情暂不可查')+'</strong><span>运行中</span></div><div class="eng-task-agent">'+esc(v.name)+' · '+esc(v.dispatched_at?'派发 '+engTime(v.dispatched_at):'派发时间未知')+'</div>'+(v.purpose?'<p>'+esc(v.purpose)+'</p>':'')+(v.progress?'<small class="eng-task-progress">'+esc(v.progress)+'</small>':'')+'</article>').join('')||'<p class="eng-muted">'+(a.partial||a.truncated?'暂无已确认的运行会话':'当前没有本地 Agent 任务')+'</p>')+
-  (a.unknown?'<small>另有 '+esc(a.unknown)+' 个会话状态未知</small>':''):'<h3>本地任务</h3>'+engUnknown();
+ const uncertain=!!(a&&(a.partial||(a.active||[]).length<a.running));
+ const agentBody=a?'<div class="wb-status-task-summary"><strong>'+esc(a.running)+'</strong><span>运行中</span>'+(uncertain?'<small>部分未知</small>':'')+'</div>'+
+  ((a.active||[]).map(v=>'<article class="wb-agent-row"><span class="wb-job-kind" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="6" width="14" height="13" rx="3"/><path d="M12 3v3M2 11v4M22 11v4M9 11h.01M15 11h.01M9 15h6"/></svg></span><div class="wb-job-main"><div class="wb-job-title"><strong>'+esc(v.task||'任务未读取')+'</strong><span class="wb-job-state active">运行中</span></div><small class="wb-job-meta">'+esc(v.name)+' · '+esc(v.dispatched_at?engTime(v.dispatched_at):'时间未知')+'</small>'+(v.purpose?'<p>'+esc(v.purpose)+'</p>':'')+(v.progress?'<small class="wb-agent-progress">'+esc(v.progress)+'</small>':'')+'</div></article>').join('')||'<div class="wb-status-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 5h14v14H5zM8 9h8M8 13h5"/></svg><span>'+ (uncertain?'部分任务未确认':'暂无本地任务')+'</span></div>'):'<div class="wb-status-empty">任务暂不可查</div>';
  const testsBody=r?(r.tests?.length?r.tests.map(t=>'<div class="eng-test">'+engRow(({mcp:'MCP 回归',git:'Git 同步',archive:'归档'})[t.suite]||t.suite,t.passed+'/'+t.total+(t.ok?' 通过':' 未通过'),t.ok?'':'eng-warn')+'<small>'+esc(shortSha(t.source_head)+' · '+engTime(t.updated_at)+(g?.head&&t.source_head!==g.head?' · 历史版本':''))+'</small></div>').join(''):'<small>尚无测试回执</small>'):engUnknown();
  const receipts=r?.recent||[];
  const receiptBody=r?(receipts.length?receipts.map(v=>'<div class="eng-receipt"><div title="'+esc(v.request_id)+'">'+esc(v.request_id)+'</div><small>'+esc(({completed:'回执完成',failed:'请求失败',in_progress:'处理中'})[v.state]||v.state)+' · '+esc(engTime(v.updated_at))+'</small></div>').join(''):'<small>暂无回执</small>'):engUnknown();
  const host=$('engineering-status-content'), opened=[...host.querySelectorAll('details')].map(v=>v.open);
- const html='<section class="eng-task-list">'+agentBody+'</section><details class="eng-system-details"><summary>Git、服务与工程测试</summary><div class="eng-grid">'+engSection('Git',gitBody)+engSection('服务',serviceBody)+engSection('工程测试',testsBody)+'</div></details><details class="eng-receipts"><summary>请求回执</summary>'+receiptBody+'</details><div class="eng-foot">'+esc(engTime(d.sampled_at))+'</div>';
- if(host._rendered!==html){host.innerHTML=html;host._rendered=html;host.querySelectorAll('details').forEach((v,i)=>{v.open=!!opened[i]});}
+ const systemSummary=g?(synced&&g.clean?'已同步':gitStatus):'未知';
+ const units=(h?.units||[]), confirmed=units.length&&units.every(u=>u.available&&u.state==='active');
+ const serviceSummary=confirmed?'正常':h?'待检查':'未知';
+ const testsSummary=r?.tests?.length?r.tests.every(t=>t.ok)?'已通过':'待检查':'未测试';
+ const fold=(name,summary,body)=>'<details class="wb-status-fold wb-eng-fold"><summary><span>'+esc(name)+'</span><small>'+esc(summary)+'</small></summary>'+body+'</details>';
+ const html='<div class="wb-status-layout"><div class="wb-status-main"><section class="wb-status-section"><h3>本地任务</h3>'+agentBody+'</section></div><aside class="wb-status-aside"><div class="wb-status-aside-head"><h3>工程状态</h3></div>'+fold('Git',systemSummary,gitBody)+fold('服务',serviceSummary,serviceBody)+fold('工程测试',testsSummary,testsBody)+fold('请求回执',String(receipts.length),receiptBody)+'</aside></div>';
+ if(host._rendered!==html){host.innerHTML=html;host._rendered=html;host.querySelectorAll('details').forEach((v,i)=>{v.open=!!opened[i]});}const stamp=$('engineering-status-time');if(stamp)stamp.textContent=engTime(d.sampled_at);
 }
 async function refreshEngineering(force=false){
  if(engineeringLoading)return;
