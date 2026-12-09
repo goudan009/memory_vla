@@ -291,7 +291,10 @@ class NativeInferenceDiagnosticsTests(unittest.TestCase):
             compile((root/name).read_bytes(), name, "exec")
 
     def test_wire_scope_and_budget(self):
-        import numpy as np
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest('requires NumPy in native inference runtime')
         from benchmarks.b1k2026.evaluation import native_diagnostics as nd
         obs = {f"camera{i}::rgb": np.zeros((2,2,3),dtype=np.uint8) for i in range(3)}
         obs.update({"robot::proprio":np.zeros(61,dtype=np.float32),
@@ -310,7 +313,10 @@ class NativeInferenceDiagnosticsTests(unittest.TestCase):
         with self.assertRaises(ValueError):nd.config(dict(stride=0,max_samples=16))
 
     def test_diagnostic_quota_does_not_retry_action(self):
-        import numpy as np
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest('requires NumPy in native inference runtime')
         import tempfile
         from types import SimpleNamespace
         from benchmarks.b1k2026.evaluation import native_diagnostics as nd
