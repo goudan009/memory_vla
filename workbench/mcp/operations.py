@@ -1,0 +1,396 @@
+"""Small fixed-scope MCP operations, reusing the Workbench API.
+
+No arbitrary shell/URL, filesystem deletion, GPU test or service restart.
+Optional A6000 telemetry never blocks 4090/A100 operations.
+"""
+from __future__ import annotations
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+import httpx
+
+try:
+    from .workbench_client import WorkbenchError
+    from .job_control import BENCHMARK, ROUTES, DEVICES, _evaluation_reference, _identity, _json
+    from .git_reader import get_status
+    from .git_sync import validate_commit, _receipt
+except ImportError:
+    from workbench_client import WorkbenchError
+    from job_control import BENCHMARK, ROUTES, DEVICES, _evaluation_reference, _identity, _json
+    from git_reader import get_status
+    from git_sync import validate_commit, _receipt
+
+ROOT = Path(__file__).resolve().parents[2]
+HOSTS = ("4090", "A100", "A6000")
+TESTS = {
+    "git": ("test_workbench_git_sync.py",),
+    "mcp": ("test_memory_vla_mcp.py", "test_mcp_job_control.py", "test_mcp_operations.py"),
+    "archive": ("test_training_archive.py",),
+}
+UNITS = ("memory-vla-web-8765.service", "memory-vla-mcp.service",
+         "memory-vla-workbench-ui-sync.service", "memory-vla-workbench-ui-sync.timer",
+         "memory-vla-training-archive.timer")
+DIAGNOSTIC_FIELDS = {"summary", "curves", "motion_variation", "recorded_spatial",
+    "target_attention", "r1pro_control", "task_conditions", "condition_events",
+    "held_events", "frames", "notes", "presentation", "identity"}
+MAX_RESULT = 64000
+
+
+def fail(message, code="invalid_operation"):
+    raise WorkbenchError(code, message)
+
+
+def digest(value):
+    return hashlib.sha256(_json(value)).hexdigest()
+
+
+def bounded(value, offset=0, limit=50, field=None):
+    """Return real values, or a selectable catalog; never silently slice JSON."""
+    if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 200:
+        fail("offset >= 0 and limit 1..200 required")
+    if field is not None:
+        if not isinstance(value, dict) or field not in value:
+            fail("field is not present; inspect the returned field catalog")
+        value = value[field]
+    if isinstance(value, list):
+        rows = []
+        used = 2
+        for row in value[offset:offset+limit]:
+            size = len(_json(row)) + 1
+            if used + size > MAX_RESULT:
+                if not rows:
+                    return dict(total=len(value), offset=offset, oversized_item=True,
+                                item_index=offset, item_fields=list(row) if isinstance(row, dict) else None)
+                break
+            rows.append(row)
+            used += size
+        end = offset + len(rows)
+        return dict(items=rows, total=len(value), offset=offset,
+                    next_offset=end if end < len(value) else None)
+    if len(_json(value)) <= MAX_RESULT:
+        return {"value": value}
+    if isinstance(value, dict):
+        return {"field_catalog": [{"field": k, "type": type(v).__name__,
+                    "count": len(v) if isinstance(v, (dict, list, str)) else None}
+                    for k, v in value.items()], "select_field": True}
+    return {"oversized": True, "bytes": len(_json(value))}
+
+
+def _git_head(root):
+    return subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"],
+                                   text=True, timeout=8).strip()
+
+
+def _module_hashes(root):
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted((root/"workbench/mcp").glob("*.py"))}
+
+
+def _unit(name):
+    try:
+        result = subprocess.run(["systemctl", "--user", "show", name,
+            "--property=LoadState,ActiveState,SubState,UnitFileState,MainPID,Result"],
+            capture_output=True, text=True, timeout=5)
+        return {"unit": name, **dict(line.split("=",1) for line in result.stdout.splitlines()
+                if "=" in line), "query_ok": result.returncode == 0}
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"unit": name, "query_ok": False, "error": type(exc).__name__}
+
+
+def _port(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+class Operations:
+    def __init__(self, workbench, jobs, root=ROOT):
+        self.workbench, self.jobs, self.root = workbench, jobs, Path(root)
+        try:
+            self.loaded_head = _git_head(self.root)
+            self.loaded_modules = _module_hashes(self.root)
+        except (OSError, subprocess.SubprocessError):
+            self.loaded_head, self.loaded_modules = None, {}
+
+    async def storage(self, host="all", action="disks", path=None, offset=0, limit=50):
+        if host not in (*HOSTS, "all") or action not in ("disks", "browse", "size"):
+            fail("select a registered host and disks/browse/size")
+        if action != "disks":
+            if host == "all" or not isinstance(path, str) or not path.startswith("/") or ".." in Path(path).parts:
+                fail("browse/size requires one registered host and absolute resource path")
+        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
+            fail("invalid storage page")
+        async def read(target):
+            try:
+                params = {"host": target, "action": action}
+                if action != "disks":
+                    params.update(path=path, offset=offset, limit=limit)
+                result = await self.workbench._request("/api/registry/storage", params=params)
+                if not isinstance(result, dict) or result.get("error"):
+                    fail("storage response unavailable")
+                # Resource browser can return file preview; this tool only returns metadata.
+                result.pop("preview", None)
+                if action == "disks":
+                    for disk in result.get("disks", []):
+                        if isinstance(disk, dict):
+                            disk.setdefault("inode_free", None)
+                            disk.setdefault("inode_total", None)
+                return {"host": target, "ok": True, "optional": target == "A6000", **result}
+            except (WorkbenchError, OSError, ValueError) as exc:
+                return {"host": target, "ok": False, "optional": target == "A6000",
+                        "error": str(exc)[:500]}
+        rows = await asyncio.gather(*(read(h) for h in (HOSTS if host == "all" else (host,))))
+        required = [r for r in rows if not r["optional"] or host != "all"]
+        ok = all(r["ok"] for r in required)
+        return dict(ok=ok, status="ok" if ok else "partial", hosts=rows,
+                    note="Directory sizes are on demand; no recursive scan of all storage.")
+
+    def health(self):
+        units = [_unit(name) for name in UNITS]
+        try:
+            # Detect the installed tunnel unit by service name, without returning
+            # command lines, credentials, environment or unrelated unit details.
+            listing = subprocess.run(["systemctl","--user","list-units","--all",
+                "--type=service","--no-legend","--no-pager","--plain"],
+                capture_output=True,text=True,timeout=5)
+            names = [line.split()[0] for line in listing.stdout.splitlines() if line.split()]
+            tunnel = [_unit(name) for name in names if re.fullmatch(
+                r"[A-Za-z0-9_.@-]*tunnel[A-Za-z0-9_.@-]*\.service", name)][:8]
+        except (OSError, subprocess.SubprocessError):
+            tunnel = []
+        head = _git_head(self.root)
+        hashes = _module_hashes(self.root)
+        return dict(ok=True, status="ok", units=units, tunnel_units=tunnel,
+                    tunnel_status="unit_inventory" if tunnel else "not_confirmed",
+                    ports={"8765": _port(8765), "8767": _port(8767)},
+                    git_head=head, mcp_loaded_head=self.loaded_head,
+                    mcp_source_changed=hashes != self.loaded_modules,
+                    changed_mcp_modules=sorted(k for k in set(hashes)|set(self.loaded_modules)
+                        if hashes.get(k) != self.loaded_modules.get(k)),
+                    git_sync_receipt=_receipt(self.root, datetime(1970,1,1,tzinfo=timezone.utc)),
+                    note="Port probe is not an end-to-end tunnel test; an old loaded HEAD alone does not require restart.")
+
+    async def options(self, kind, field=None, offset=0, limit=50):
+        if kind not in ROUTES:
+            fail("kind must be training/inference/evaluation/benchmark")
+        params = {} if kind == "benchmark" else {"benchmark": BENCHMARK, "device": DEVICES[kind]}
+        data = await self.workbench._request(ROUTES[kind]+"/options", params=params)
+        return dict(ok=True, kind=kind, **bounded(data,offset,limit,field))
+
+    async def deploy(self, expected_commit, device="a100"):
+        expected = validate_commit(expected_commit)
+        if device != "a100":
+            fail("native remote deployment currently supports A100; local checkout uses sync_git")
+        state = await asyncio.to_thread(get_status, self.root)
+        if state["head"] != expected:
+            fail("local HEAD differs from requested commit; sync_git first", "source_not_synced")
+        # Only block source changes that could invalidate the explicit deployment
+        # identity, not logs, results, GPU activity or optional device telemetry.
+        source = [r["path"] for r in state["changes"] if r["path"].startswith(
+            ("benchmarks/","src/","workbench/","train/","evaluation/","scripts/","configs/",
+             "baselines/")) or r["path"] in ("pyproject.toml","uv.lock")]
+        if source or state.get("changes_truncated") or not state.get("refs_stable"):
+            fail("deployment source identity is ambiguous: "+", ".join(source[:15]),"source_dirty")
+        receipt = await self.jobs._post("training","sync",{"device":device,"benchmark":BENCHMARK,
+                                                          "once":True,"if_changed":True})
+        after = await asyncio.to_thread(get_status,self.root)
+        return dict(ok=after["head"]==expected and not receipt.get("error"),
+                    status="deployment_receipt", expected_commit=expected,
+                    local_head_after=after["head"], native_receipt=receipt,
+                    note="Deployment receipt is not proof of a running job or a restarted service.")
+
+    async def diagnostics(self, job_id, episode_key=None, section="summary", field=None, offset=0, limit=50):
+        row = await self.jobs._find("evaluation",job_id)
+        stage = row.get("stage_protocol") == "diagnostic-stage-v1"
+        if stage:
+            keys = ["native:"+r["unit_id"] for r in row.get("stage_records",[]) if isinstance(r,dict) and isinstance(r.get("unit_id"),str)]
+        else:
+            keys = ["native:"+k for k in row.get("native_episode_keys",[]) if isinstance(k,str)]
+        if episode_key is None:
+            return dict(ok=True,job_id=job_id,episode_keys=keys)
+        if episode_key not in keys or section not in DIAGNOSTIC_FIELDS:
+            fail("select an exact recorded episode_key and diagnostic section")
+        data = await self.workbench._request("/api/episode-diagnostics",
+                params={"run":"b1k2026/"+job_id,"episode_key":episode_key})
+        if not isinstance(data,dict):
+            fail("invalid diagnostic response")
+        result = dict(ok=True,job_id=job_id,episode_key=episode_key,
+                      available=data.get("available") is True,identity=data.get("identity"),
+                      sections=[k for k in DIAGNOSTIC_FIELDS if k in data],
+                      reason=data.get("reason"),errors={k:v for k,v in data.items() if k.endswith("_error")})
+        if section in data:
+            result.update(bounded(data[section],offset,limit,field))
+        else:
+            result["section_available"]=False
+        return result
+
+    async def artifact(self, kind, job_id, artifact, field=None, offset=0, limit=50):
+        row = await self.jobs._find(kind,job_id)
+        if kind == "training":
+            allowed = {"configuration","metrics","checkpoints","validation","log_tail","sampling",
+                       "analysis_report","checkpoint_index","job","epoch_progress"}
+            if artifact not in allowed:
+                fail("unsupported training artifact")
+            data = await self.workbench._request("/api/training/detail",params={
+                "benchmark":BENCHMARK,"device":"a100","run":row.get("run") or job_id})
+            value = data.get(artifact)
+        elif kind == "benchmark":
+            data = await self.jobs.detail(kind,job_id)
+            if artifact not in ("reports","log_tail","source_digest","output"):
+                fail("unsupported benchmark artifact")
+            value = data["job"].get(artifact)
+        elif kind == "evaluation":
+            if artifact in ("episodes","job"):
+                value = (await self.jobs.detail(kind,job_id))["job"]
+                if artifact == "episodes":
+                    value = value.get("episodes")
+            elif artifact in ("results.json","job.json","episodes.jsonl"):
+                run = _evaluation_reference(row)
+                async with httpx.AsyncClient(base_url=self.workbench.base_url,
+                        timeout=20,trust_env=False,follow_redirects=False) as client:
+                    async with client.stream("GET","/api/launch/artifact",params={"run":run,"path":artifact}) as response:
+                        if response.status_code != 200:
+                            fail("registered evaluation artifact unavailable","artifact_unavailable")
+                        body = bytearray()
+                        async for chunk in response.aiter_bytes():
+                            body.extend(chunk)
+                            if len(body)>4_000_000:
+                                fail("artifact too large; use paged native detail","artifact_too_large")
+                if artifact.endswith(".json"):
+                    value = json.loads(body)
+                else:
+                    value = [json.loads(line) for line in body.splitlines() if line.strip()]
+            else:
+                fail("unsupported evaluation artifact")
+        else:
+            fail("unsupported artifact kind")
+        return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,
+                    available=value is not None,**bounded(value,offset,limit,field))
+
+    async def control(self, kind, job_id, operation, parameters, preview, preview_sha256):
+        if not isinstance(parameters,dict) or type(preview) is not bool:
+            fail("invalid control parameters")
+        if operation == "resume" and kind == "training":
+            request={"operation":"resume","run_id":job_id,**parameters}
+            if set(parameters)-{"reason","discard_unsaved_steps"}:
+                fail("unsupported resume parameters")
+            return (await self.jobs.preview(kind,request) if preview else
+                    await self.jobs.start(kind,request,preview_sha256))
+        row=await self.jobs._find(kind,job_id)
+        state=str(row.get("state") or row.get("status"))
+        if kind=="training" and operation in ("cancel","stop_at"):
+            payload={"benchmark":BENCHMARK,"device":"a100","run":row.get("run") or job_id}
+            if operation=="cancel":
+                if parameters or row.get("worker_alive") or state not in ("queued","waiting_for_gpus"):
+                    fail("only a waiting training can be cancelled")
+                action="cancel"
+            else:
+                step=parameters.get("step")
+                if set(parameters)!={"step"} or type(step) is not int or step<=int(row.get("step") or 0) or step>int(row.get("max_steps") or 0):
+                    fail("choose a future stop step within the training budget")
+                if state not in ("running","starting") or row.get("worker_alive") is not True:
+                    fail("only a live training can schedule a stop")
+                payload["step"]=step
+                action="stop"
+            if preview:
+                return dict(ok=True,status="preview",job_id=job_id,operation=operation,
+                            preview_sha256=digest(payload),native_request=payload)
+            if preview_sha256 and preview_sha256!=digest(payload):
+                fail("control preview mismatch")
+            receipt=await self.jobs._post(kind,action,payload)
+        elif kind=="training" and operation=="additional_training":
+            allowed={"additional_steps","learning_rate","scheduler","warmup_ratio","notes",
+                     "gpus","microbatch","gradient_accumulation_steps","effective_batch",
+                     "checkpoint_interval","checkpoint_steps"}
+            if set(parameters)-allowed:
+                fail("unsupported additional training parameters")
+            detail=(await self.jobs.detail(kind,job_id))["job"]
+            affordance=detail.get("additional_training") or {}
+            if not affordance.get("available") or not affordance.get("checkpoint"):
+                fail("native additional training is unavailable")
+            payload=dict(parameters,run=row.get("run") or job_id,device="a100",benchmark=BENCHMARK,
+                         mode="additional",expected_checkpoint=affordance["checkpoint"],preview=True)
+            native=await self.jobs._post(kind,"resume",payload)
+            plan=native.get("configuration") or {}
+            identity={k:plan.get(k) for k in ("recipe_sha256","adapter_source_sha256","continuation","optimizer_steps","run_id")}
+            if not identity["recipe_sha256"] or not identity["continuation"]:
+                fail("additional training preview lacks parent identity")
+            sha=digest({"payload":payload,"identity":identity})
+            if preview:
+                return dict(ok=True,status="preview",job_id=job_id,operation=operation,
+                            preview_sha256=sha,native_preview=native)
+            if preview_sha256!=sha:
+                fail("obtain a matching additional training preview","preview_mismatch")
+            receipt=await self.jobs._post(kind,"resume",dict(payload,preview=False))
+        elif kind=="evaluation" and operation in ("resume","append"):
+            allowed={"additional_episodes","policy_host","policy_port","policy_endpoints"}
+            if set(parameters)-allowed:
+                fail("unsupported evaluation continuation parameters")
+            count=parameters.get("additional_episodes")
+            if (operation=="append" and (type(count) is not int or not 1<=count<=100)
+                    or operation=="resume" and "additional_episodes" in parameters):
+                fail("append requires 1..100 additional episodes; resume retains original budget")
+            payload=dict(parameters,benchmark=BENCHMARK,device="local",resume_from=_evaluation_reference(row))
+            native=await self.jobs._post(kind,"preview",payload)
+            plan=native.get("plan") or native
+            identity={k:plan.get(k) for k in ("checkpoint_sha256","source_revision","resume_expected_digest",
+                                             "resume_job_id","additional_episodes","recorded_episodes")}
+            if not identity["resume_expected_digest"]:
+                fail("native continuation preview lacks original plan identity")
+            sha=digest({"payload":payload,"identity":identity})
+            if preview:
+                return dict(ok=True,status="preview",job_id=job_id,operation=operation,
+                            preview_sha256=sha,native_preview=native)
+            if preview_sha256!=sha:
+                fail("obtain a matching evaluation continuation preview","preview_mismatch")
+            receipt=await self.jobs._post(kind,"start",payload)
+        else:
+            fail("unsupported operation; use native start/stop for other jobs")
+        return dict(ok=True,status="submitted",kind=kind,job_id=job_id,operation=operation,
+                    native_receipt=receipt,note="Verify actual job state after submission.")
+
+    def run_tests(self, suite="mcp"):
+        if suite not in TESTS:
+            fail("choose a registered CPU suite: "+", ".join(TESTS))
+        results=[]
+        for pattern in TESTS[suite]:
+            argv=[sys.executable,"-m","unittest","discover","-s","tests","-p",pattern,"-v"]
+            env=dict(os.environ,CUDA_VISIBLE_DEVICES="",PYTHONDONTWRITEBYTECODE="1")
+            # Known test modules only, never caller commands or arbitrary paths.
+            with tempfile.TemporaryFile() as log:
+                proc=subprocess.Popen(argv,cwd=self.root,env=env,stdin=subprocess.DEVNULL,
+                    stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+                timed_out=False
+                try:
+                    code=proc.wait(timeout=60)
+                except subprocess.TimeoutExpired:
+                    timed_out=True
+                    try:
+                        os.killpg(proc.pid,signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    code=proc.wait(timeout=5)
+                length=log.tell()
+                log.seek(max(0,length-12000))
+                tail=log.read().decode("utf-8","replace")
+            # unittest discovery with zero matches exits successfully; do not
+            # report that as a real test pass.
+            matches=re.findall(r"Ran (\d+) tests? in ",tail)
+            count=int(matches[-1]) if matches else 0
+            results.append(dict(test=pattern,exit_code=code,passed=code==0 and count>0 and not timed_out,
+                                tests=count,timed_out=timed_out,log_tail=tail))
+        ok=all(r["passed"] for r in results)
+        return dict(ok=ok,status="passed" if ok else "failed",suite=suite,
+                    results=results,source_head=_git_head(self.root))
