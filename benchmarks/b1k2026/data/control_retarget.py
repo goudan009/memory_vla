@@ -41,7 +41,7 @@ class Chain:
                 raise ValueError('unmapped/mimic movable joint '+name)
             limit=j.find('limit')
             bounds=(float(limit.attrib['lower']),float(limit.attrib['upper'])) if kind in ('revolute','prismatic') else None
-            self.parts.append((name,kind,urdf_origin(j.find('origin')),axis/np.linalg.norm(axis),bounds))
+            self.parts.append((name,kind,urdf_origin(j.find('origin')),(axis/np.linalg.norm(axis) if kind!='fixed' else np.zeros(3)),bounds))
             tip=j.find('parent').attrib['link']
         self.parts.reverse()
     def fk(self,q):
@@ -85,7 +85,29 @@ def native_trace(report_path):
         raise ValueError('unaligned or incomplete expert trace')
     return report,samples
 
-def retarget(report_path,urdf,root,arm='right'):
+def select_approach_start(samples,arm):
+    """First 20–30cm bag-origin crossing, unheld, known no finger contact.
+
+    Bag origin is only a distance proxy, not surface clearance. Do not select
+    by IK success or by shortening to the contact tail.
+    """
+    first_held=next((i for i,row in enumerate(samples)
+                    if row['physical_state']['truth']['held']),len(samples))
+    for i,row in enumerate(samples[:first_held]):
+        state=row['physical_state'];f=state['grasp_frames'][arm]
+        if not f or state['truth']['grasp_unknown'] or not state['truth']['on_bar'] or not state['truth']['open']:
+            continue
+        contact=state['physical_contacts'][arm]
+        fingers=contact.get('fingers',[])
+        if len(fingers)!=2 or not all(x.get('known') is True and x.get('pairs')==[] for x in fingers):
+            continue
+        d=float(np.linalg.norm(np.asarray(f['position'])-np.asarray(state['object_poses']['bag']['position'])))
+        if .20<=d<=.30 and first_held-i>=30:
+            return i
+    raise ValueError('no eligible unheld noncontact 20–30cm start with >=30 controls before grasp')
+
+
+def retarget(report_path,urdf,root,arm='right',start_mode='original'):
     report,samples=native_trace(report_path)
     if arm!='right':raise ValueError('first pilot is right arm only')
     states=[r['physical_state'] for r in samples]
@@ -124,6 +146,13 @@ def retarget(report_path,urdf,root,arm='right'):
         notes='World parent-link trajectory, fixed initial body; no collision checking or physical success claim')
     if check_m>.02 or check_rad>np.deg2rad(3):
         return dict(result,kinematic_candidate=False,reason='reference FK/world pose mismatch',commands=[])
+    start=0 if start_mode=='original' else select_approach_start(samples,arm) if start_mode=='approach' else None
+    if start is None:raise ValueError('unknown start mode')
+    result.update(start_mode=start_mode,start_control_tick=start,
+        start_action_index=states[start]['frame'],original_source_steps=len(samples)-1,
+        source_steps=len(samples)-1-start,
+        initial_grasp_center_to_bag_origin_m=float(np.linalg.norm(np.asarray(frames[start]['position'])-np.asarray(states[start]['object_poses']['bag']['position']))),
+        initial_right_contact=states[start]['physical_contacts'][arm])
     # Use actual controller joint names if available in the certified trace;
     # the gripper-parent chain must have seven right arm revolute joints.
     right=[name for name,kind,_,_,_ in chain.parts if kind in ('revolute','continuous') and 'right' in name.lower() and 'arm' in name.lower()]
@@ -132,12 +161,12 @@ def retarget(report_path,urdf,root,arm='right'):
     bounds={name:limit for name,_,_,_,limit in chain.parts}
     lo=np.array([max(mapping[i]['lower'],bounds[n][0]) for n,i in zip(right,idx)])
     hi=np.array([min(mapping[i]['upper'],bounds[n][1]) for n,i in zip(right,idx)])
-    previous=q[0,idx].copy()
+    previous=q[start,idx].copy()
     def fk(x):
-        fixed=q[0].copy();fixed[idx]=x
-        return base[0]@chain.fk(fixed)
+        fixed=q[start].copy();fixed[idx]=x
+        return base[start]@chain.fk(fixed)
     commands=[];errors=[]
-    for row,target in zip(samples[1:],targets[1:]):
+    for row,target in zip(samples[start+1:],targets[start+1:]):
         command=np.asarray(row['action'],dtype=float)
         if command.shape!=(23,) or not np.isfinite(command).all():raise ValueError('invalid source physical action')
         previous,m,rad=solve_step(fk,target,previous,lo,hi)
@@ -154,9 +183,10 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--report',type=Path,required=True);p.add_argument('--urdf',type=Path,required=True)
     p.add_argument('--root',required=True);p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--start-mode',choices=('original','approach'),default='original')
     a=p.parse_args()
     if a.output.exists():p.error('refuse overwrite')
-    result=retarget(a.report,a.urdf,a.root)
+    result=retarget(a.report,a.urdf,a.root,start_mode=a.start_mode)
     a.output.parent.mkdir(parents=True,exist_ok=True)
     with a.output.open('x') as f:json.dump(result,f,ensure_ascii=False,allow_nan=False)
     print(json.dumps({k:v for k,v in result.items() if k not in ('commands','errors')},ensure_ascii=False))
