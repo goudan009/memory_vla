@@ -56,6 +56,22 @@ class GitSyncTests(unittest.TestCase):
         self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
         self.assertEqual(self.status()['status'], 'fast_forwarded')
 
+    def test_fetch_does_not_start_background_gc_while_holding_lock(self):
+        remote = self.push_peer('workbench/ui/test.js', '// updated\n')
+        real_run = subprocess.run
+        fetch_commands = []
+
+        def inspect_fetch(argv, *args, **kwargs):
+            if 'fetch' in argv:
+                fetch_commands.append(argv)
+            return real_run(argv, *args, **kwargs)
+
+        with patch.object(sync.subprocess, 'run', side_effect=inspect_fetch):
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
+        self.assertTrue(fetch_commands)
+        self.assertIn('--no-auto-gc', fetch_commands[0])
+
     def test_dirty_checkout_fetches_but_never_overwrites(self):
         remote = self.push_peer('docs/shared.md', 'remote\n')
         (self.local/'docs/shared.md').write_text('uncommitted local\n')

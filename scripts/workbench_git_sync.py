@@ -246,7 +246,7 @@ def sync(root, base):
         try:
             # Refresh the exact tracking ref used by MCP status; do not rely
             # on configured fetch refspecs or another client's FETCH_HEAD.
-            git(root, 'fetch', '--no-tags', 'origin',
+            git(root, 'fetch', '--no-auto-gc', '--no-tags', 'origin',
                 'refs/heads/main:refs/remotes/origin/main')
             head = git(root, 'rev-parse', 'HEAD').strip()
             target = git(root, 'rev-parse', 'refs/remotes/origin/main').strip()
