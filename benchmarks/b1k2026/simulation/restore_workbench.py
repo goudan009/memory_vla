@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'visual_pathway_v005':
+        from benchmarks.b1k2026.diagnostics.visual_pathway_v005 import prepare as prepare_pathway
+        return prepare_pathway(manager, request)
     if request.get('mode') == 'target_shift_v004':
         from .target_shift_v004 import prepare as prepare_shift
         return prepare_shift(manager, request)
