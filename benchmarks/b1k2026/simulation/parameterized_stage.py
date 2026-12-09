@@ -241,7 +241,7 @@ def worker(spec,output):
             gaps=[]
             for arm in robot.arm_names:
                 for finger in robot.finger_links[arm]:
-                    pts=np.asarray(finger.collision_boundary_points_world.detach().cpu(),float)
+                    pts=np.asarray(__import__("benchmarks.b1k2026.simulation.behavior_capture",fromlist=["array"]).array(finger.collision_boundary_points_world),float)
                     gap=np.maximum(np.maximum(lo-pts.max(axis=0),pts.min(axis=0)-hi),0)
                     gaps.append(float(np.linalg.norm(gap)))
             gap=min(gaps)
