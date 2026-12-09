@@ -105,7 +105,11 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                                 behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE), allow_nan=False) + '\n')
                     install(wrapper, behavior['checkpoint_sha256'], record, seed=behavior['seed'])
                 if visual is not None:
-                    from benchmarks.b1k2026.diagnostics.visual_grounding_service import install
+                    from pathlib import Path
+                    if Path(visual).parent.name == "target-shift-pairs":
+                        from benchmarks.b1k2026.diagnostics.target_shift_service import install
+                    else:
+                        from benchmarks.b1k2026.diagnostics.visual_grounding_service import install
                     install(wrapper, visual, visual_seen)
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
                 await connection._handler(websocket)
@@ -147,18 +151,24 @@ def main():
         import os
         from pathlib import Path
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-        from benchmarks.b1k2026.diagnostics.visual_grounding_service import MODE, CHECKPOINT, STATE_DRIFT_MODE
-        if (args.visual_grounding not in (MODE, STATE_DRIFT_MODE) or args.diagnostic_checkpoint_sha != CHECKPOINT or not args.text_prompt
+        from benchmarks.b1k2026.diagnostics.visual_grounding_service import MODE, CHECKPOINT, STATE_DRIFT_MODE, TARGET_SHIFT_MODE
+        if (args.visual_grounding not in (MODE, STATE_DRIFT_MODE, TARGET_SHIFT_MODE) or args.diagnostic_checkpoint_sha != CHECKPOINT or not args.text_prompt
                 or args.residual_diagnostic or args.spatial_diagnostics or args.behavior_seed is not None
-                or args.kinematic_runtime or os.environ.get('CUDA_VISIBLE_DEVICES') != '2'):
+                or args.kinematic_runtime or os.environ.get('CUDA_VISIBLE_DEVICES') != ('1' if args.visual_grounding == TARGET_SHIFT_MODE else '2')):
             raise ValueError('isolated visual grounding service configuration mismatch')
         visual = Path(args.visual_grounding_output).resolve()
         folder = ('state-drift-diagnostic' if args.visual_grounding == STATE_DRIFT_MODE else 'visual-grounding-diagnostic')
-        expected = (Path('/nvme3/projects/memory_vla/Output/B1k2026/v0/v00') / folder / 'native-pairs').resolve()
+        expected = (Path('/nvme3/projects/memory_vla/Output/B1k2026/v0/v00') / folder / ('target-shift-pairs' if args.visual_grounding == TARGET_SHIFT_MODE else 'native-pairs')).resolve()
         if visual.parent != expected:
             raise ValueError('visual diagnostic output outside registered directory')
         visual.mkdir(parents=True, exist_ok=False)
         visual = str(visual)
+        if args.visual_grounding == TARGET_SHIFT_MODE:
+            gate = argparse.ArgumentParser(add_help=False)
+            gate.add_argument("--port", type=int)
+            native, _ = gate.parse_known_args(upstream_args)
+            if native.port != 5589:
+                raise ValueError("target shift requires dedicated port5589")
         if args.visual_grounding == STATE_DRIFT_MODE:
             gate = argparse.ArgumentParser(add_help=False)
             gate.add_argument('--port', type=int)
