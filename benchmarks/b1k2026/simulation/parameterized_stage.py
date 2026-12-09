@@ -162,7 +162,7 @@ def prepare(manager,r):
 
 def worker(spec,output):
     from workbench.jobs.benchmarks import atomic_json
-    from .behavior_capture import measure
+    from .behavior_capture import measure,array
     report=dict(protocol=MODE,schema=SCHEMA,phase=spec["phase"],passed=False,valid=False,
         episode=spec["episode"],stage_id=spec["stage_id"],frame=spec["certificate"]["frame"],
         offsets_cm=spec["offsets_cm"],clearance_m=spec["clearance_m"],seed=spec["seed"],
@@ -197,10 +197,10 @@ def worker(spec,output):
             entry["identity"]["registry_sha256"],entry["identity"]["behavior_revision"])
         if identity!=entry["identity"] or action_digest(actions)!=source["source_action_sha256"]:
             raise ValueError("certified source/controller changed")
-        pred=Task40Predicates(env.scene,robot,{"goal:frame":cert["goal"]})
+        def predicates():return Task40Predicates(env.scene,robot,{"goal:frame":cert["goal"]})
         def precondition():
-            return pred.precondition(dict(stage_id=spec["stage_id"],goal_ref="goal:frame"))
-        def goal():return pred.goal("goal:frame")
+            return predicates().precondition(dict(stage_id=spec["stage_id"],goal_ref="goal:frame"))
+        def goal():return predicates().goal("goal:frame")
         def step(action):
             _,_,terminated,truncated,_=env.step(action)
             return bool(terminated[0] or truncated[0])
@@ -222,10 +222,11 @@ def worker(spec,output):
         evaluator=Native(OmegaConf.create(cfg));state=evaluator.instance_eval_states[0]
         state.active=True;state.instance_id=spec["episode"]
         def observe():
+            state.active=True;state.instance_id=spec["episode"]
             obs,_=env.get_obs();state.obs=evaluator._preprocess_obs(obs[0],state)
             return evaluator._batch_obs()
-        def geometry():
-            ph=physical_observation(env,frame);m=measure(env,robot)
+        def geometry(tick=0):
+            ph=physical_observation(env,frame+tick);m=measure(env,robot)
             g=m["grasp_frames"].get("right")
             if g is None:raise ValueError("right measured grasp center unavailable")
             gp=np.asarray(g["position"],float);bp=np.asarray(ph["object_poses"]["bag"]["position"],float)
@@ -236,12 +237,12 @@ def worker(spec,output):
         def check_clear():
             ph,m,gp,bp,contact=geometry()
             dist=float(np.linalg.norm(gp-bp))
-            bag=pred.objects["bag"]
+            bag=predicates().objects["bag"]
             lo,hi=[np.asarray(v.detach().cpu(),float) for v in bag.aabb]
             gaps=[]
             for arm in robot.arm_names:
                 for finger in robot.finger_links[arm]:
-                    pts=np.asarray(__import__("benchmarks.b1k2026.simulation.behavior_capture",fromlist=["array"]).array(finger.collision_boundary_points_world),float)
+                    pts=np.asarray(array(finger.collision_boundary_points_world),float)
                     gap=np.maximum(np.maximum(lo-pts.max(axis=0),pts.min(axis=0)-hi),0)
                     gaps.append(float(np.linalg.norm(gap)))
             gap=min(gaps)
@@ -282,7 +283,7 @@ def worker(spec,output):
             if not anchor["restore_verified"]:raise ValueError("derived frame failed original-action positive control")
             report["anchor_sha256"]=anchor["state_sha256"]
             if spec["clearance_m"]>0:
-                mask_capture=TargetMaskCapture(robot,pred,output.parent)
+                mask_capture=TargetMaskCapture(robot,predicates(),output.parent)
             baseline=None
             for i,offset in enumerate(spec["offsets_cm"]):
                 key="case-%02d"%i;store.restore(anchor)
@@ -290,7 +291,7 @@ def worker(spec,output):
                 ph=physical_observation(env,frame)
                 axis=lateral(ph["robot_pose"]["quaternion"])
                 if offset:
-                    bag=pred.objects["bag"];p,q=bag.get_position_orientation()
+                    bag=predicates().objects["bag"];p,q=bag.get_position_orientation()
                     bag.set_position_orientation(position=p+torch.as_tensor(axis*offset/100,
                         dtype=p.dtype,device=p.device),orientation=q)
                 # Verify actual settled geometry, not render-only teleports.
@@ -307,7 +308,7 @@ def worker(spec,output):
                 if not precondition() or goal():raise ValueError(key+" physical stage precondition failed")
                 if spec["clearance_m"]>0:
                     clear=check_clear()
-                    bag=pred.objects["bag"];bar=pred.objects["bar"]
+                    bag=predicates().objects["bag"];bar=predicates().objects["bar"]
                     lo,hi=[np.asarray(v.detach().cpu(),float) for v in bag.aabb]
                     blo,bhi=[np.asarray(v.detach().cpu(),float) for v in bar.aabb]
                     if not (np.all(lo[:2]>=blo[:2]-1e-4) and np.all(hi[:2]<=bhi[:2]+1e-4)):
@@ -322,7 +323,7 @@ def worker(spec,output):
                     # Pairing is measured after settling; reject material change
                     # of non-target geometry or initial robot pose.
                     for name,row in old_pose["objects"].items():
-                        if name==pred.objects["bag"].name:continue
+                        if name==predicates().objects["bag"].name:continue
                         x=settled["objects"][name]
                         if np.linalg.norm(np.asarray(x["position"])-row["position"])>.003:
                             raise ValueError(key+" non-target object moved: "+name)
@@ -331,7 +332,7 @@ def worker(spec,output):
                             raise ValueError(key+" non-target rotation changed: "+name)
                     if np.max(np.abs(np.asarray(settled["robot_joints"])-old_pose["robot_joints"]))>.005:
                         raise ValueError(key+" initial robot joints changed")
-                    bag_name=pred.objects["bag"].name
+                    bag_name=predicates().objects["bag"].name
                     actual=np.asarray(settled["objects"][bag_name]["position"])-old_pose["objects"][bag_name]["position"]
                     if np.linalg.norm(actual-axis*(offset-old_offset)/100)>.004:
                         raise ValueError(key+" actual settled offset differs from requested offset")
@@ -385,7 +386,7 @@ def worker(spec,output):
                     def sample(tick,command):
                         nonlocal first_contact,first_motion
                         if spec["stage_id"]==PICK:
-                            ph,m,gp,bp,contact=geometry()
+                            ph,m,gp,bp,contact=geometry(tick)
                             moved=float(np.linalg.norm(bp-initial_bag))
                             if first_contact is None and contact is not False:first_contact=tick
                             if first_motion is None and moved>.005:first_motion=tick
