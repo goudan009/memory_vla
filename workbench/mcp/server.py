@@ -560,7 +560,7 @@ async def stop_agent(session_id: str, request_id: str) -> dict[str, Any]:
 # Direct native job tools use the same durable ledger as other MCP writes.
 # Preview calls may trigger the native source preparation, but not a job start.
 @mcp.tool(name="preview_job", title="Preview native job",
-          description="Native B1K2026 preview. Supply kind and the exact existing Workbench request; returns preview_sha256. Does not start training, inference or evaluation.",
+          description="Native B1K2026 preview. Supply kind and the exact existing Workbench request; returns preview_sha256. Also supports kind=benchmark for registered native B1K restoration/diagnostic modes. Does not start a job.",
           annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, openWorldHint=False))
 async def preview_job(kind: str, request: dict[str, Any]) -> dict[str, Any]:
     try:
@@ -598,7 +598,7 @@ async def start_evaluation(request: dict[str, Any], preview_sha256: str, request
 
 
 @mcp.tool(name="get_job_detail", title="Read native job detail",
-          description="Read exact native B1K2026 job by kind and ID. Inference ID is pid:start_ticks; includes bounded metrics, checkpoint/progress and available log tail.",
+          description="Read exact native B1K2026 job (including benchmark) by kind and ID. Inference ID is pid:start_ticks; includes bounded metrics, checkpoint/progress and available log tail.",
           annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_job_detail(kind: str, job_id: str) -> dict[str, Any]:
     try:
@@ -608,12 +608,49 @@ async def get_job_detail(kind: str, job_id: str) -> dict[str, Any]:
 
 
 @mcp.tool(name="stop_job", title="Stop or pause one native job",
-          description="Request training pause at next checkpoint, evaluation pause preserving records, or stop an exact inference process. No force kill, deletion or stop-all. Check terminal state separately.",
+          description="Request training pause at next checkpoint, evaluation pause preserving records, or stop an exact inference process or native benchmark. No force kill, deletion or stop-all. Check terminal state separately.",
           annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def stop_job(kind: str, job_id: str, request_id: str) -> dict[str, Any]:
     return await _run_write(request_id,
         {"tool": "stop_job", "kind": kind, "job_id": job_id},
         lambda: job_control.stop(kind, job_id))
+
+
+@mcp.tool(name="start_benchmark", title="Start native diagnostic benchmark",
+          description="Start one registered B1K2026 stage restoration or simulation diagnostic on an explicit local GPU. Use preview_job(kind=benchmark) with the exact native request and a unique request_id. No shell commands or arbitrary scripts.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+async def start_benchmark(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
+    return await _start_native("benchmark", request, preview_sha256, request_id)
+
+
+@mcp.tool(name="list_benchmarks", title="List native diagnostic benchmarks",
+          description="List registered B1K2026 restoration and action diagnostic jobs, active first, including completed and failed history. Optional exact mode filter.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def list_benchmarks(limit: int = 30, mode: str | None = None) -> dict[str, Any]:
+    try:
+        return await job_control.list_benchmarks(limit=limit, mode=mode)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="get_benchmark_detail", title="Read native diagnostic benchmark",
+          description="Read one exact native diagnostic job by job_id, including progress, bounded log, source digest, report summaries and output directory.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def get_benchmark_detail(job_id: str) -> dict[str, Any]:
+    try:
+        return await job_control.detail("benchmark", job_id)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="stop_benchmark", title="Stop one native diagnostic benchmark",
+          description="Request a native Workbench stop for exactly one live registered diagnostic job. Preserves records and uses the existing process identity guard. No deletion or stop-all.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
+async def stop_benchmark(job_id: str, request_id: str) -> dict[str, Any]:
+    # Canonicalize alias with stop_job so request_id dedup covers both.
+    return await _run_write(request_id,
+        {"tool": "stop_job", "kind": "benchmark", "job_id": job_id},
+        lambda: job_control.stop("benchmark", job_id))
 
 
 if __name__ == "__main__":
