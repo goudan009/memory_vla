@@ -23,7 +23,7 @@ import httpx
 
 from workbench.maintenance import maintenance_guard, MaintenanceBusy
 from workbench.mcp.git_reader import get_status
-from workbench.mcp.workbench_client import WorkbenchClient
+from workbench.mcp.workbench_client import WorkbenchClient, WorkbenchError
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = {
@@ -109,7 +109,10 @@ def checked_rows(value, field='jobs'):
 
 def protected_jobs(inventory):
     if inventory.get('status') != 'ok' or inventory.get('read_errors'):
-        raise ValueError('native inventory incomplete; no restart')
+        failures = [str(source.get('kind'))+'/'+str(source.get('device'))+': '+
+                    str((source.get('error') or {}).get('message','unknown'))
+                    for source in inventory.get('source_status',[]) if not source.get('ok')]
+        raise ValueError('job inventory incomplete; no restart: '+('; '.join(failures) or 'unknown source'))
     keep = []
     for job in checked_rows(inventory,'active_jobs'):
         progress = job.get('progress') or {}
@@ -127,10 +130,44 @@ def protected_jobs(inventory):
     return keep
 
 
-async def inventory(client):
+async def registered_sources(root, client):
+    """Use registered managers; bootstrap the old server from its device config."""
+    try:
+        data = await client._request('/api/workbench/job-sources')
+    except WorkbenchError as error:
+        if error.status != 404:
+            raise
+        config = json.loads((Path(root)/'configs/workbench_devices.json').read_text())
+        if (not isinstance(config,dict) or not isinstance(config.get('a100'),dict)
+                or not config['a100'].get('b1k2026')
+                or any(not isinstance(name,str) or not isinstance(device,dict)
+                       for name,device in config.items())):
+            raise ValueError('cannot verify old Workbench device registration')
+        data = {'schema':'workbench-job-sources-v1','benchmarks':{
+            'b1k2026':{'training':['a100'],'inference':['local','a100']},
+            'b1k':{'training':sorted({'a100','local',*config}),
+                   'inference':sorted({'a100',*(name for name,device in config.items()
+                                                 if device.get('evaluation'))})}}}
+    if not isinstance(data,dict) or data.get('schema')!='workbench-job-sources-v1':
+        raise ValueError('invalid Workbench job source registration')
+    sources=data.get('benchmarks')
+    if not isinstance(sources,dict) or set(sources)!={'b1k2026','b1k'}:
+        raise ValueError('missing registered benchmark job sources')
+    for mapping in sources.values():
+        if (not isinstance(mapping,dict) or set(mapping)!={'training','inference'}
+                or any(not isinstance(names,list) or not names
+                       or any(not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',name)
+                              for name in names) or len(set(names))!=len(names)
+                       for names in mapping.values())):
+            raise ValueError('invalid registered job device list')
+    return sources
+
+
+async def inventory(client, root=ROOT):
+    sources=await registered_sources(root,client)
     native, legacy, bench, pipe1, pipe2, auto = await asyncio.gather(
-        client.get_experiments(benchmark='b1k2026',limit=100),
-        client.get_experiments(benchmark='b1k',limit=100),
+        client.get_experiments(benchmark='b1k2026',limit=100,sources=sources['b1k2026']),
+        client.get_experiments(benchmark='b1k',limit=100,sources=sources['b1k']),
         client._request('/api/benchmarks/jobs'),
         client._request('/api/launch/pipeline',params={'benchmark':'b1k2026'}),
         client._request('/api/launch/pipeline',params={'benchmark':'b1k'}),
@@ -174,7 +211,7 @@ async def preview(root, client, target, expected_commit):
     if target not in TARGETS:
         raise ValueError('target must be workbench, mcp or both')
     source_check(root,expected_commit)
-    keep = await inventory(client)
+    keep = await inventory(client, root)
     units = [unit_state(name) for name in TARGETS[target]]
     if any(unit['child_pids'] for unit in units):
         raise ValueError('target service contains child processes; refusing restart')

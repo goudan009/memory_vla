@@ -260,3 +260,34 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
             row=s.read_receipt(root,'request-01')
             self.assertEqual(row['status'],'completed')
             self.assertEqual(row['protected_after'][0]['step'],6002)
+
+
+    async def test_legacy_bootstrap_uses_configured_managers_not_local_label(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'configs').mkdir()
+            (root/'configs/workbench_devices.json').write_text(json.dumps({
+                'a100':{'b1k2026':True},
+                'extra':{'evaluation':True},
+                'training_only':{}}))
+            client=AsyncMock()
+            client._request.side_effect=WorkbenchError('workbench_http_error','not found',status=404)
+            sources=await s.registered_sources(root,client)
+            self.assertEqual(sources['b1k']['inference'],['a100','extra'])
+            self.assertIn('local',sources['b1k2026']['inference'])
+            self.assertEqual(sources['b1k']['training'],['a100','extra','local','training_only'])
+            client._request.side_effect=WorkbenchError('workbench_http_error','failure',status=503)
+            with self.assertRaises(WorkbenchError):
+                await s.registered_sources(root,client)
+
+    async def test_explicit_registered_source_failure_is_not_ignored(self):
+        wb=FakeWorkbench()
+        wb.responses={'/api/training/jobs':{'jobs':[]},
+                      '/api/inference/jobs':WorkbenchError('workbench_http_error','unreachable',status=400),
+                      '/api/launch/jobs':{'jobs':[]}}
+        data=await wb.get_experiments(benchmark='b1k',sources={'training':['a100'],'inference':['a100']})
+        self.assertEqual(data['status'],'partial')
+        self.assertEqual(data['read_errors'][0]['message'],'unreachable')
+        with self.assertRaisesRegex(ValueError,'inference/a100'):
+            s.protected_jobs(data)

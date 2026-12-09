@@ -476,36 +476,21 @@ class WorkbenchClient:
         *,
         benchmark: str | None = None,
         limit: int = 30,
+        sources: dict[str, list[str]] | None = None,
     ) -> dict[str, Any]:
         benchmark = benchmark or self.benchmark
         limit = max(1, min(int(limit), 100))
 
-        requests = [
-            (
-                "training",
-                "a100",
-                "/api/training/jobs",
-                {"benchmark": benchmark, "device": "a100"},
-            ),
-            (
-                "inference",
-                "local",
-                "/api/inference/jobs",
-                {"benchmark": benchmark, "device": "local"},
-            ),
-            (
-                "inference",
-                "a100",
-                "/api/inference/jobs",
-                {"benchmark": benchmark, "device": "a100"},
-            ),
-            (
-                "evaluation",
-                None,
-                "/api/launch/jobs",
-                {"benchmark": benchmark},
-            ),
-        ]
+        if sources is None:
+            sources = {"training":["a100"],"inference":["local","a100"]}
+        if (set(sources) != {"training","inference"} or any(
+                not isinstance(devices,list) or not devices or
+                any(not isinstance(device,str) or not device or "/" in device for device in devices)
+                or len(set(devices))!=len(devices) for devices in sources.values())):
+            raise WorkbenchError("invalid_response","Invalid registered job sources.")
+        requests = [(kind,device,"/api/"+kind+"/jobs",{"benchmark":benchmark,"device":device})
+                    for kind in ("training","inference") for device in sources[kind]]
+        requests.append(("evaluation",None,"/api/launch/jobs",{"benchmark":benchmark}))
 
         async def read(
             kind: str,

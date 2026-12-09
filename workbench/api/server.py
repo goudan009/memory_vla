@@ -1410,6 +1410,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path).path
+        if route == '/api/workbench/job-sources':
+            if (self.training_manager is None or self.launch_manager is None
+                    or self.inference_manager is None or self.native_inference_manager is None
+                    or self.b1k2026_training is None):
+                self._json({'error':'作业数据源未完全初始化'},503)
+                return
+            self._json({'schema':'workbench-job-sources-v1','benchmarks':{
+                'b1k2026':{'training':['a100'],
+                    'inference':sorted((self.native_inference_devices or {'local':self.native_inference_manager}).keys())},
+                'b1k':{'training':sorted((self.training_devices or {'a100':self.training_manager}).keys()),
+                    'inference':sorted((self.inference_devices or {'a100':self.inference_manager}).keys())}}})
+            return
         if route in ('/api/episode-diagnostics', '/api/episode-diagnostics/image'):
             try:
                 from workbench.artifacts import episode_diagnostics
