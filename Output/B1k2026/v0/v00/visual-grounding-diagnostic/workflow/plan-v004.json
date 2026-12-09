@@ -1,0 +1,81 @@
+{
+  "goal": "真实仿真目标位置干预：验证原始Train009预测末端是否跟随爆米花袋的位移",
+  "created_at": "2026-12-09",
+  "author": "cloud research assistant",
+  "reason": "用户明确批准真实移动爆米花袋；v003遮挡已结束，历史实际42次含12次重复，独立新增预算，不重复遮挡",
+  "classification": {
+    "category": "科研故障诊断",
+    "theme": "目标视觉条件依赖",
+    "theme_id": "rg-v00-target-visual-dependence",
+    "scheme": "固定状态与噪声的目标视觉单变量干预",
+    "scheme_id": "rg-v00-visual-grounding-v001"
+  },
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "train_id": "b1k2026__v0__v00__train009",
+  "checkpoint": "Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+  "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+  "budget": {
+    "training_steps": 0,
+    "closed_loop_rollouts": 0,
+    "anchors_max": 1,
+    "anchor": "previously certified TRAIN8000 frame2012, unheld pregrasp; exploratory training-state anchor, not generalization",
+    "offset_m": [
+      0,
+      -0.05,
+      0.05
+    ],
+    "axis": "robot initial base lateral +y left",
+    "noise_seeds": [
+      42,
+      43
+    ],
+    "conditions": [
+      "A",
+      "A_repeat",
+      "A_render",
+      "B_minus",
+      "B_plus"
+    ],
+    "additional_native_forward_calls_max": 10,
+    "historical_native_forward_calls": 42
+  },
+  "mainline": [
+    "setup",
+    "capture",
+    "forward",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "setup",
+      "title": "登记真实移位实验",
+      "after": [],
+      "acceptance": "同一研究图谱；真实证书、权重、源码hash、独立作业身份和固定预算；全局查重；不新建训练号"
+    },
+    {
+      "id": "capture",
+      "title": "真实同态仿真移位",
+      "after": [
+        "setup"
+      ],
+      "acceptance": "一次恢复认证快照，固定机器人、相机、物体朝向及其他物体；原位置重复render、左右5cm实测位移、仅render不step；保存三相机真实RGB、raw61、相机外参和实际pose；非RGB逐字节相等；核查目标仍在台面且可见，恢复原位。任何未通过的条件不推理。"
+    },
+    {
+      "id": "forward",
+      "title": "原始模型配对前向",
+      "after": [
+        "capture"
+      ],
+      "acceptance": "原生TE初始状态、语言、固定seed，实际噪声hash一致；每seed 5次上限，保存原生23维16步chunk和首执行动作；不回放物理动作"
+    },
+    {
+      "id": "report",
+      "title": "目标位移到预测末端响应",
+      "after": [
+        "forward"
+      ],
+      "acceptance": "使用已验收WholeBodyFK及原生控制缩放/坐标，先核对初始EEF与模拟器一致；报告左右两侧首8步逐步预测TCP位移、投影比例、方向和render重复误差，必要时注明FK不可用并保留关节结果；不将单训练快照推广到所有状态；归档版本化报告/数据/身份并释放本次服务"
+    }
+  ]
+}
