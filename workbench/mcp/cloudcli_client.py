@@ -401,6 +401,33 @@ class CloudCLIClient:
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         }
 
+    async def list_running_agents(self, *, limit: int = 50) -> dict[str, Any]:
+        """Read current project sessions only, without historical/model scans."""
+        limit = max(1, min(int(limit), 100))
+        running = await self._running_sessions()
+        ids = list(dict.fromkeys(str(row["sessionId"]) for row in running if row.get("sessionId")))
+        semaphore = asyncio.Semaphore(8)
+        errors = []
+
+        async def describe(session_id):
+            async with semaphore:
+                try:
+                    details = await self._session_details(session_id)
+                except CloudCLIError as exc:
+                    errors.append(exc.as_dict())
+                    return None
+            project = details.get("project")
+            if not isinstance(project, dict) or project.get("fullPath") != self.project_path:
+                return None
+            return dict(id=session_id, name=details.get("summary") or "Untitled Session",
+                        status="running", last_activity=details.get("lastActivity"))
+
+        rows = [row for row in await asyncio.gather(*(describe(i) for i in ids)) if row is not None]
+        rows.sort(key=lambda row: str(row.get("last_activity") or ""), reverse=True)
+        return dict(ok=not ids or len(errors)<len(ids),
+                    status="partial" if errors else "ok", agents=rows[:limit],
+                    total=len(rows), read_errors=errors)
+
     async def get_agent_messages(
         self,
         session_id: str,
