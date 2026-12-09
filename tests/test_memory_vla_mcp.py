@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 from workbench.mcp.cloudcli_client import (
     CloudCLIAccessDenied,
@@ -369,6 +370,88 @@ class RequestLedgerTests(unittest.TestCase):
             self.assertTrue(replayed["prior_result"]["ok"])
             conflict = ledger.begin("request-001", {"task": "b"})
             self.assertEqual(conflict["status"], "request_id_conflict")
+
+
+class PublicFacadeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_exact_ten_public_tools(self):
+        from workbench.mcp import server
+        tools = await server.mcp.list_tools()
+        self.assertEqual({t.name for t in tools}, {
+            "get_resources", "get_experiments", "get_results", "get_git_status",
+            "sync_git", "preview_job", "control_job", "engineering_action",
+            "agent_query", "agent_control",
+        })
+        self.assertEqual(len(tools), 10)
+
+    async def test_read_views_delegate_without_mutation(self):
+        from workbench.mcp import server
+        cases = [
+            ("get_resources", server.resources_query, {}, ()),
+            ("get_storage", server.resources_query, {"view":"storage","host":"A100"}, ("A100","disks",None,0,50)),
+            ("get_service_health", server.resources_query, {"view":"health"}, ()),
+            ("get_experiments", server.experiments_query, {"limit":5}, (server.DEFAULT_BENCHMARK,5)),
+            ("get_job_detail", server.experiments_query, {"view":"detail","kind":"training","job_id":"train"}, ("training","train")),
+            ("get_job_options", server.experiments_query, {"view":"options","kind":"evaluation"}, ("evaluation",None,0,30)),
+            ("list_benchmarks", server.experiments_query, {"view":"benchmarks","mode":"x"}, (30,"x")),
+            ("get_results", server.results_query, {}, (server.DEFAULT_BENCHMARK,30)),
+            ("get_diagnostics", server.results_query, {"view":"diagnostics","job_id":"eval"}, ("eval",None,"summary",None,0,30)),
+            ("get_artifact", server.results_query, {"view":"artifact","kind":"training","job_id":"train","artifact":"metrics"}, ("training","train","metrics",None,0,30)),
+            ("get_git_status", server.git_query, {}, ()),
+            ("get_git_diff", server.git_query, {"view":"diff","paths":["a.py"]}, (["a.py"],"working")),
+            ("get_request_status", server.engineering_action, {"action":"receipt","request_id":"request-01"}, ("request-01",)),
+            ("list_agents", server.agent_query, {}, (50,)),
+            ("get_agent_messages", server.agent_query, {"action":"messages","session_id":"session"}, ("session",50)),
+            ("wait_agent_result", server.agent_query, {"action":"wait","session_id":"session","request_id":"request-01","timeout_seconds":0}, ("session","request-01",0)),
+        ]
+        for target, facade, kwargs, args in cases:
+            with self.subTest(target=target), patch.object(server,target,new_callable=AsyncMock) as mock:
+                mock.return_value={"ok":True,"target":target}
+                self.assertEqual(await facade(**kwargs),mock.return_value)
+                mock.assert_awaited_once_with(*args)
+
+    async def test_job_actions_keep_native_preview_and_receipt_identity(self):
+        from workbench.mcp import server
+        native={"task":40}
+        for kind in ("training","inference","evaluation","benchmark"):
+            with self.subTest(kind=kind), patch.object(server,"preview_job",new_callable=AsyncMock) as pre, patch.object(server,"_start_native",new_callable=AsyncMock) as start:
+                await server.job_action(kind,"start",parameters=native)
+                pre.assert_awaited_once_with(kind,native)
+                start.assert_not_awaited()
+                await server.job_action(kind,"start",parameters=native,preview=False,preview_sha256="sha",request_id="request-01")
+                start.assert_awaited_once_with(kind,native,"sha","request-01")
+        with patch.object(server,"get_job_detail",new_callable=AsyncMock) as detail, patch.object(server,"stop_job",new_callable=AsyncMock) as stop:
+            await server.job_action("benchmark","stop",job_id="job")
+            detail.assert_awaited_once_with("benchmark","job")
+            stop.assert_not_awaited()
+            await server.job_action("benchmark","stop",job_id="job",preview=False,request_id="request-02")
+            stop.assert_awaited_once_with("benchmark","job","request-02")
+        for kind,operation in (("training","resume"),("training","additional_training"),("training","cancel"),("training","stop_at"),("evaluation","append"),("evaluation","resume")):
+            with self.subTest(operation=operation), patch.object(server,"control_job",new_callable=AsyncMock) as control:
+                await server.job_action(kind,operation,"job",native,False,"sha","request-03")
+                control.assert_awaited_once_with(kind,"job",operation,native,False,"sha","request-03")
+
+    async def test_engineering_and_agent_mutations_delegate_existing_ledger(self):
+        from workbench.mcp import server
+        cases=[
+            ("deploy_source",server.engineering_action,{"action":"deploy","request_id":"request-01","expected_commit":"a"*40},("a"*40,"request-01","a100")),
+            ("run_tests",server.engineering_action,{"action":"test","request_id":"request-02","suite":"git"},("git","request-02")),
+            ("send_message",server.agent_control,{"action":"send","request_id":"request-03","session_id":"s","message":"test"},("s","test","request-03",True)),
+            ("stop_agent",server.agent_control,{"action":"stop","request_id":"request-04","session_id":"s"},("s","request-04")),
+            ("create_agent",server.agent_control,{"action":"create","request_id":"request-05","task":"test"},("test","request-05")),
+        ]
+        for target,facade,kwargs,args in cases:
+            with self.subTest(target=target), patch.object(server,target,new_callable=AsyncMock) as mock:
+                await facade(**kwargs)
+                mock.assert_awaited_once_with(*args)
+
+    async def test_missing_identity_cannot_dispatch_mutations(self):
+        from workbench.mcp import server
+        with patch.object(server,"_start_native",new_callable=AsyncMock) as start, patch.object(server,"stop_job",new_callable=AsyncMock) as stop, patch.object(server,"send_message",new_callable=AsyncMock) as send:
+            self.assertFalse((await server.job_action("training","start",job_id="wrong",preview=False))["ok"])
+            self.assertFalse((await server.job_action("training","stop",preview=False))["ok"])
+            self.assertFalse((await server.agent_control("send","request-01",message="test"))["ok"])
+            for mock in (start,stop,send):
+                mock.assert_not_awaited()
 
 
 if __name__ == "__main__":
