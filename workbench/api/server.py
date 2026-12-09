@@ -1478,6 +1478,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({'error':str(error)},400)
             return
         route = urlparse(self.path).path
+        if route == '/api/engineering-status':
+            from workbench.api.engineering_status import snapshot
+            self._json(snapshot(PROJECT_ROOT))
+            return
         if route == '/api/engineering-catalog':
             try:
                 report_id = parse_qs(urlparse(self.path).query).get('report', [None])[0]
