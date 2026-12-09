@@ -166,6 +166,9 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(devices["remote"]["status"], "unknown")
         self.assertFalse(devices["remote"]["ok"])
         self.assertEqual(devices["remote"]["gpus"], [])
+        self.assertFalse(devices["a6000"]["ok"])
+        self.assertTrue(devices["a6000"]["reachable"])
+        self.assertFalse(devices["a6000"]["telemetry_known"])
 
     async def test_experiments_sort_active_and_keep_source_errors(self) -> None:
         client = FakeWorkbenchClient(
@@ -199,6 +202,26 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["active_jobs"][0]["id"], "active")
+
+    async def test_experiments_report_partial_inventory_and_live_queue(self) -> None:
+        client = FakeWorkbenchClient({
+            '/api/training/jobs?{"benchmark": "b1k2026", "device": "a100"}': {
+                "jobs": [
+                    {"id": "waiting", "state": "waiting_for_gpus"},
+                    {"id": "worker", "state": "unknown", "worker_alive": True},
+                    {"id": "queue", "state": "paused", "queue": {"supervisor_alive": True}},
+                    {"id": "finished", "state": "complete"}
+                ],
+                "device_errors": {"a100": "partial inventory"}
+            },
+            '/api/inference/jobs?{"benchmark": "b1k2026", "device": "local"}': {"jobs": []},
+            '/api/inference/jobs?{"benchmark": "b1k2026", "device": "a100"}': {"jobs": []},
+            '/api/launch/jobs?{"benchmark": "b1k2026"}': {"jobs": []},
+        })
+        result = await client.get_experiments()
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual({j["id"] for j in result["active_jobs"]}, {"waiting", "worker", "queue"})
+        self.assertEqual(result["read_errors"][0]["code"], "partial_job_inventory")
 
     async def test_results_derive_native_round_statistics(self) -> None:
         client = FakeWorkbenchClient(
