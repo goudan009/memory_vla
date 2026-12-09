@@ -23,7 +23,7 @@ def validate_request(r):
     if (set(r)!=KEYS or r["kind"]!="b1k2026_stage_restore" or r["mode"]!=MODE
         or type(r["gpu"]) is not int or r["gpu"] not in (0,1)
         or r["snapshot_sha256"]!=SNAP_SHA or type(r["seed"]) is not int or r["seed"]!=42
-        or r["port"]!=5591 or r["attempt"]!=1 or r["max_steps"]!=90
+        or r["port"]!=5591 or type(r["attempt"]) is not int or r["attempt"] not in (1,2) or r["max_steps"]!=90
         or not isinstance(r["notes"],str) or not 0<len(r["notes"])<=500):
         raise ValueError("registered v007 scope only")
 
@@ -43,8 +43,19 @@ def service():
 
 def prepare(manager,request):
     validate_request(request)
+    prior=[]
     for p in manager.runs.glob("*/grasp-follow-spec.json"):
-        if json.loads(p.read_text()).get("mode")==MODE:raise ValueError("v007 already registered")
+        old=json.loads(p.read_text())
+        if old.get("mode")!=MODE:continue
+        if old.get("attempt")==request["attempt"]:raise ValueError("attempt already registered")
+        prior.append(p)
+    if request["attempt"]==2:
+        if len(prior)!=1:raise ValueError("one prior failed attempt required")
+        state=json.loads((prior[0].parent/"state.json").read_text())
+        report=json.loads((prior[0].parent/"grasp-follow.json").read_text())
+        if state.get("status")!="failed" or report.get("actual_control_actions")!=0 or report.get("conditions") or report.get("valid") is not False:
+            raise ValueError("retry only after zero-control failed attempt")
+    elif prior:raise ValueError("v007 already registered")
     cert=certificate();policy=service()
     gpu,uuid=gpu_available(request["gpu"])
     from .restore_workbench import SOURCES
@@ -108,10 +119,6 @@ def worker(spec,output):
         evaluator=Native(OmegaConf.create(cfg));state=evaluator.instance_eval_states[0]
         state.active=True;state.instance_id=8000
         store=OfficialSceneStore(Path(spec["certificate"]["snapshot_path"]).parent,og.sim,env,robot,identity)
-        metadata=evaluator.policy.policy.get_server_metadata()
-        if metadata.get("behavior_seed")!=42 or metadata.get("behavior_seed_schedule")!=SCHEDULE:
-            raise ValueError("native paired noise schedule missing")
-        report["server_metadata"]=metadata
         reference=None
         for name,offset in OFFSETS.items():
             restored=store.restore(entry)
@@ -150,6 +157,10 @@ def worker(spec,output):
             signature=policy_observation(batch)
             if reference is None:reference=signature
             evaluator.policy.reset()
+            metadata=evaluator.policy.policy.get_server_metadata()
+            if not isinstance(metadata,dict) or metadata.get("behavior_seed")!=42 or metadata.get("behavior_seed_schedule")!=SCHEDULE:
+                raise ValueError("native paired noise schedule missing after websocket reset: "+repr(metadata))
+            report["server_metadata"]=metadata
             evaluator._set_video_writer(state,create_video_writer(fpath=str(output.parent/(name+".mp4")),resolution=(448,672),rate=30))
             rows=[];hold=0;first_held=None;first_close=None;success=False
             trace_path=output.parent/(name+".jsonl")
