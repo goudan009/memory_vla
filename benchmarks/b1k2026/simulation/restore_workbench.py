@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'target_shift_v004':
+        from .target_shift_v004 import prepare as prepare_shift
+        return prepare_shift(manager, request)
     if request.get('mode') == 'single_arm_pilot':
         from .single_arm_pilot import prepare as prepare_single_arm
         return prepare_single_arm(manager, request)
