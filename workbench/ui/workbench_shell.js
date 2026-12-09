@@ -50,7 +50,7 @@
   const number=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
   const gpuIds=j=>{const v=j.gpus??j.gpu_index??j.gpu;return (Array.isArray(v)?v:v==null?[]:String(v).split(',')).map(number).filter(v=>v!==null&&Number.isInteger(v)&&v>=0);};
   let snapshot={}, jobs=[], failures=[], pending=null, timer=null, mounted=false, paintFrame=0, sampled=false, sampledAt=null;
-  const jobSnapshots=new Map(), sourceTimes=new Map(), painted=new Map();
+  const jobSnapshots=new Map(), sourceTimes=new Map(), sourceFailures=new Map(), painted=new Map();
   let gpuReadAt=0, lastReadAt=0;
   const byId=id=>document.getElementById(id);
   function paintHtml(id,html){const el=byId(id);if(el&&painted.get(id)!==html){el.innerHTML=html;painted.set(id,html);}}
@@ -59,7 +59,7 @@
     if(mounted)return;
     const dialog=document.getElementById('device-dialog');if(!dialog)return;
     mounted=true;dialog.classList.add('wb-device-dialog');dialog.setAttribute('aria-labelledby','device-dialog-title');
-    dialog.innerHTML='<div class="wb-device-head"><div><h2 id="device-dialog-title">设备与作业</h2><small id="gpu-summary-status" role="status">正在读取…</small></div><div class="wb-device-head-actions"><button id="wb-device-refresh" type="button" title="刷新设备">刷新</button><button id="close-device-dialog" type="button" aria-label="关闭设备窗口">×</button></div></div><div class="wb-device-body"><div id="wb-job-totals" class="wb-job-totals"></div><section id="service-overview"><h3>运行与就绪</h3><div id="wb-running-jobs"></div><div id="wb-queued-section" hidden><h3>等待队列</h3><div id="wb-queued-jobs"></div></div></section><section class="wb-gpu-section"><h3>GPU 使用情况</h3><div id="gpu-overview">'+machines.slice(0,2).map(([side,,label])=>'<section class="wb-device-machine"><h4>'+label+'<small id="'+side+'-gpu-time"></small></h4><div id="'+side+'-gpus" class="wb-device-gpus"></div></section>').join('')+'</div><details id="wb-optional-device"><summary>RTX 6000 Ada · 可选设备</summary><div id="a6000-gpus" class="wb-device-gpus"></div></details><details id="wb-process-details" hidden><summary id="wb-process-summary">其他已识别进程</summary><div id="wb-other-processes"></div></details></section></div>';
+    dialog.innerHTML='<div class="wb-device-head"><div><h2 id="device-dialog-title">设备与作业</h2><small id="gpu-summary-status" role="status">正在读取…</small></div><div class="wb-device-head-actions"><button id="wb-device-refresh" type="button" title="刷新设备">刷新</button><button id="close-device-dialog" type="button" aria-label="关闭设备窗口">×</button></div></div><div class="wb-device-body"><div id="wb-job-totals" class="wb-job-totals"></div><section id="service-overview"><h3>运行中 / 就绪</h3><div id="wb-running-jobs"></div><div id="wb-queued-section" hidden><h3>等待队列</h3><div id="wb-queued-jobs"></div></div></section><section class="wb-gpu-section"><h3>GPU</h3><div id="gpu-overview">'+machines.slice(0,2).map(([side,,label])=>'<section class="wb-device-machine"><h4>'+label+'<small id="'+side+'-gpu-time"></small></h4><div id="'+side+'-gpus" class="wb-device-gpus"></div></section>').join('')+'</div><details id="wb-optional-device"><summary>A6000 · 可选</summary><div id="a6000-gpus" class="wb-device-gpus"></div></details><details id="wb-process-details" hidden><summary id="wb-process-summary">其他已识别进程</summary><div id="wb-other-processes"></div></details></section></div>';
     document.getElementById('open-device-dialog').onclick=()=>{if(!dialog.open)dialog.showModal();paintDevices();void refreshDevices();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&dialog.open)void refreshDevices();},15000);};
     document.getElementById('close-device-dialog').onclick=()=>dialog.close();
     document.getElementById('wb-device-refresh').onclick=()=>void refreshDevices(true);
@@ -83,18 +83,18 @@
   function paintDevices(){
     if(!mounted)return;
     const unavailable=machines.slice(0,2).some(([side])=>snapshot[side]?.ok!==true||snapshot[side]?.gpus_error||!snapshot[side]?.gpus?.length);
-    const requiredFailures=failures.filter(v=>v!=='a6000');
+    const requiredFailures=[...failures,...[...sourceFailures.values()].flat()].filter(v=>v!=='a6000');
     document.getElementById('device-alert-dot').hidden=!(sampled&&(unavailable||requiredFailures.length));
     const running=jobs.filter(j=>!isWaiting(j)), queued=jobs.filter(isWaiting);
     const headerButton=document.getElementById('open-device-dialog');
-    document.getElementById('wb-device-count').textContent=sampled?(requiredFailures.length?' · 部分':running.length||queued.length?' · '+running.length+'运行'+(queued.length?' / '+queued.length+'排队':''):' · 空闲'):'';
+    paintText('wb-device-count',sampled?(requiredFailures.length?' · 部分':running.length||queued.length?' · '+running.length+(queued.length?' / '+queued.length+'待':''):' · 0'):'');
     headerButton.title=sampledAt?'作业采样 '+sampledAt+'；点击查看实时详情':'查看设备与当前作业';
     if(!document.getElementById('device-dialog')?.open)return;
     document.getElementById('wb-device-refresh').disabled=!!pending;
     document.getElementById('gpu-summary-status').textContent=pending?'更新中…':requiredFailures.length?'部分来源不可查':sampledAt?sampledAt:'读取中…';
     const count=k=>running.filter(j=>j._kind===k).length;
-    paintHtml('wb-job-totals',[['训练',count('training')],['推理',count('inference')],['评估 / 诊断',count('evaluation')+count('benchmark')],['排队',queued.length]].map(([label,n])=>'<div><small>'+label+'</small><strong>'+(!sampled||requiredFailures.length&&!n?'—':n)+'</strong></div>').join(''));
-    paintHtml('wb-running-jobs',running.map(jobRow).join('')||'<p class="wb-device-help">'+(pending?'正在读取作业…':requiredFailures.length?'运行状态未完全确认':'未发现运行或就绪的工作台作业')+'</p>');
+    paintHtml('wb-job-totals',[['训练',count('training')],['推理',count('inference')],['评估',count('evaluation')+count('benchmark')],['排队',queued.length]].map(([label,n])=>'<div><small>'+label+'</small><strong>'+(!sampled||requiredFailures.length&&!n?'—':n)+'</strong></div>').join(''));
+    paintHtml('wb-running-jobs',running.map(jobRow).join('')||'<p class="wb-device-help">'+(pending?'读取中…':requiredFailures.length?'状态未确认':'暂无作业')+'</p>');
     document.getElementById('wb-queued-section').hidden=!queued.length;
     paintHtml('wb-queued-jobs',queued.map(jobRow).join(''));
     const other=[];
@@ -109,8 +109,8 @@
         const total=number(g.total_mb??g.memory_total_mb),used=number(g.used_mb??g.memory_used_mb),util=number(g.utilization??g.utilization_percent),idx=number(g.index),valid=total>0&&used!==null;
         const owners=registered.filter(j=>gpuIds(j).includes(idx));
         const busy=valid&&used>=2048||util!==null&&util>5;
-        const hint=owners.length?owners.map(j=>kinds[j._kind]||'作业').join(' / '):busy?'占用 · 未关联作业':valid?'低占用':'状态未知';
-        return '<div class="wb-device-gpu"><strong>GPU '+escape(g.index)+'</strong><small class="'+(busy&&!owners.length?'wb-unattributed':'')+'">'+escape(hint)+'</small><span>'+(valid?(used/1024).toFixed(1)+' / '+(total/1024).toFixed(0)+' GiB':'显存未知')+'</span><span class="wb-gpu-util">'+(util===null?'—':escape(util)+'%')+'</span>'+(valid?'<progress max="'+total+'" value="'+Math.min(total,Math.max(0,used))+'"></progress>':'')+'</div>';
+        const hint=owners.length?owners.map(j=>kinds[j._kind]||'作业').join(' / '):busy?'未关联':valid?'低占用':'状态未知';
+        return '<div class="wb-device-gpu"><strong>GPU '+escape(g.index)+'</strong><small class="'+(busy&&!owners.length?'wb-unattributed':'')+'">'+escape(hint)+'</small><span class="wb-gpu-memory">'+(valid?(used/1024).toFixed(1)+' / '+(total/1024).toFixed(0)+' GiB':'显存未知')+'</span><span class="wb-gpu-util">'+(util===null?'—':escape(util)+'%')+'</span>'+(valid?'<progress max="'+total+'" value="'+Math.min(total,Math.max(0,used))+'"></progress>':'')+'</div>';
       }).join(''):'<p class="wb-device-help">'+(device==='a6000'?'可选设备 · 暂不可查':escape('状态未知'))+'</p>');
     }
     document.getElementById('wb-process-details').hidden=!other.length;
@@ -136,8 +136,8 @@
         // Historical benchmarks and the optional host change less often.
         const ttl=s.device==='a6000'?60000:s.benchmark==='b1k'?30000:0;
         if(!force&&ttl&&Date.now()-(sourceTimes.get(s.url)||0)<ttl&&jobSnapshots.has(s.url))return;
-        try{const data=await read(s.url,s.device==='a6000'?5000:12000);if(!Array.isArray(data.jobs))throw Error('作业列表格式错误');if(data.device_errors)for(const k of Object.keys(data.device_errors))failures.push(k==='remote'?'a100':k);const next=[];for(const j of data.jobs){if(!active.has(stateOf(j))&&j.worker_alive!==true)continue;const device=({remote:'a100','4090':'local',A100:'a100',A6000:'a6000'})[j.device]||j.device||s.device;next.push({...j,device,_source:s.url,_benchmark:j.benchmark||s.benchmark,_kind:s.kind||(String(j.kind).includes('train')?'training':String(j.kind).includes('diagnostic')||String(j.kind).includes('stage_restore')?'benchmark':'evaluation')});}jobSnapshots.set(s.url,next);sourceTimes.set(s.url,Date.now());}
-        catch{jobSnapshots.delete(s.url);failures.push(s.device);}finally{publish();}
+        try{const data=await read(s.url,s.device==='a6000'?5000:12000);if(!Array.isArray(data.jobs))throw Error('作业列表格式错误');sourceFailures.set(s.url,data.device_errors?Object.keys(data.device_errors).map(k=>k==='remote'?'a100':k):[]);const next=[];for(const j of data.jobs){if(!active.has(stateOf(j))&&j.worker_alive!==true)continue;const device=({remote:'a100','4090':'local',A100:'a100',A6000:'a6000'})[j.device]||j.device||s.device;next.push({...j,device,_source:s.url,_benchmark:j.benchmark||s.benchmark,_kind:s.kind||(String(j.kind).includes('train')?'training':String(j.kind).includes('diagnostic')||String(j.kind).includes('stage_restore')?'benchmark':'evaluation')});}jobSnapshots.set(s.url,next);sourceTimes.set(s.url,Date.now());}
+        catch{jobSnapshots.delete(s.url);sourceFailures.set(s.url,[s.device]);}finally{publish();}
       })]);
     })().finally(()=>{sampled=true;lastReadAt=Date.now();sampledAt=new Date().toLocaleTimeString();pending=null;paintDevices();});
     paintDevices();return pending;
