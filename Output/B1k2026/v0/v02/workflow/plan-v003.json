@@ -1,0 +1,37 @@
+{
+  "version": "v003",
+  "goal": "独立从官方 N1.7 权重训练全身 FK-Loss，评估少样本全身动作精度",
+  "reason": "用户确认仅排队训练一；不加入抓取点预测，不新增无改动基线",
+  "author": "云端科研助手",
+  "created_at": "2026-12-09",
+  "run_id": "b1k2026__v0__v02__train002",
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "独立 FK 配方与归一化校验",
+      "after": [],
+      "acceptance": "新旧配方回归、训练实际processor与已验证的train-only统计一致，固定初始多微批次梯度比例15%"
+    },
+    {
+      "id": "train",
+      "title": "全身 FK 独立20k训练",
+      "after": [
+        "source"
+      ],
+      "acceptance": "官方 N1.7 初始化，Task40 180/20，Batch64，LR1e-4 cosine warmup5%，相对关节，Train010完成后GPU0/1空闲排队，5/10/15/20k保存"
+    },
+    {
+      "id": "report",
+      "title": "训练结果核实",
+      "after": [
+        "train"
+      ],
+      "acceptance": "真实首步和梯度校准记录、参数更新、完整权重与20k结束状态；另行评估，不启动训练二"
+    }
+  ]
+}
