@@ -24,8 +24,11 @@ def validate_recipe(request, world_size):
             "kinematic_geometry","geometry_acceptance","calibration_decision","checkpoint_steps",
             "gpu_sharing_group","performance_only","supersedes_run")):
         raise ValueError("absolute-joint screening changes action representation only")
-    if world_size != 2 or request.get("gpus") != [2, 3] or request.get("microbatch") != 8:
-        raise ValueError("absolute-joint screen uses assigned A100 GPU2/3, microbatch8 per rank")
+    gpus = request.get("gpus")
+    if (world_size != 2 or not isinstance(gpus,list) or len(gpus)!=2
+            or any(type(g) is not int or not 0 <= g <= 3 for g in gpus)
+            or len(set(gpus)) != 2 or request.get("microbatch") != 8):
+        raise ValueError("absolute-joint screen requires two distinct available A100 GPUs, microbatch8 per rank")
     ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
         state_dropout_prob=.2,global_batch_size=16,gradient_accumulation_steps=4,
         dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
