@@ -266,7 +266,7 @@ class JobControl:
         _kind(kind)
         valid = {"preview", "start", "pause" if kind == "evaluation" else "stop"}
         if kind == "training":
-            valid.add("resume")
+            valid.update(("resume", "sync", "cancel"))
         if action not in valid:
             raise _fail("unsupported job operation")
         read_only = action == "preview" or (action == "resume" and config.get("preview") is True)
