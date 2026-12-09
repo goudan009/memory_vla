@@ -6,9 +6,18 @@ from unittest.mock import patch
 import sys
 import numpy as np
 
-from benchmarks.b1k2026.training.absolute_joint import configure, verify_processor, verify_saved_processor
+from benchmarks.b1k2026.training.absolute_joint import configure, verify_processor, verify_saved_processor, matching_preflight
 
 class TestAbsoluteJoint(unittest.TestCase):
+    def test_retry_keeps_exact_formal_identity(self):
+        run = "b1k2026__v0__v00__train010"
+        self.assertTrue(matching_preflight(run, run+"__preflight001"))
+        self.assertTrue(matching_preflight(run, run+"__preflight002"))
+        for attempt in (None, run, run+"__preflight000", run+"__preflight0002",
+                        "b1k2026__v0__v00__train011__preflight002",
+                        "b1k2026__v0__v02__train010__preflight002"):
+            self.assertFalse(matching_preflight(run, attempt))
+
     def test_copy_only_three_relative_groups(self):
         from enum import Enum
         class Rep(Enum):

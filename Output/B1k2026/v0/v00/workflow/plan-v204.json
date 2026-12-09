@@ -1,0 +1,51 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v204",
+  "created_at": "2026-12-09T11:56:00+08:00",
+  "author": "ChatGPT",
+  "goal": "验证全身18个位置控制关节绝对动作表示能否降低漂移并改善首次抓取；从与Train009相同通用N1.7权重独立训练，Task40原180/20 split，全任务原语言，6k筛选，不重复相对动作续训对照。",
+  "reason": "原train010__preflight001实际提交明确HTTP400拒绝：已有Agent提交回执；权威A100训练清单完整17条且精确作业查询无001或正式010，native preview已接受同一正式训练的preflight002。保留原提交凭证不删除、不重用失败请求、不换正式编号，使用工作台原生下一工程尝试。训练代码科学行为和6k预算不变。",
+  "approval": {
+    "status": "approved",
+    "source": "用户本轮授权评估并安排一个必要的重新训练",
+    "constraints": "A100 GPU0/1；2×microbatch8×accum4=Batch64；不碰其他GPU；不修改既有权重/原始数据；云端写代码并通过MCP启动；本地Agent仅工程部署和CPU验收"
+  },
+  "mainline": [
+    "absolute-preflight",
+    "absolute-training",
+    "absolute-evaluation"
+  ],
+  "nodes": [
+    {
+      "id": "absolute-preflight",
+      "title": "绝对关节动作原生工程验收",
+      "after": [],
+      "acceptance": "唯一新增实际工程尝试preflight002，双卡2→4步；两个rank实际参数更新和完整保存恢复通过。001被明确拒绝且无对应作业，不重复提交、不删除原回执。"
+    },
+    {
+      "id": "absolute-training",
+      "title": "绝对关节动作独立6k训练",
+      "after": [
+        "absolute-preflight"
+      ],
+      "acceptance": "现有严格预检通过后原生队列启动唯一6k候选；A100 GPU0/1，2×8×4=64，原通用权重、原全量随机采样、保存2k/4k/6k；保持底盘速度与夹爪原语义；绑定同一train010的实际preflight002验收证据。"
+    },
+    {
+      "id": "absolute-evaluation",
+      "title": "绝对关节动作闭环评估",
+      "after": [
+        "absolute-training"
+      ],
+      "acceptance": "6k同Train009 20k Eval003原10回合协议，比较越限、持续漂移、首次抓取、末端到达、动作平滑；必要时决定是否继续，6k失败不等价于绝对动作无效"
+    }
+  ],
+  "research_scope": {
+    "baseline": "b1k2026__v0__v00__train009",
+    "candidate": "b1k2026__v0__v00__train010",
+    "mode": "absolute_joint_v1",
+    "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+    "preflight": "b1k2026__v0__v00__train010__preflight002"
+  },
+  "parent_plan": "v203",
+  "operating_policy": "后续已验收训练代码的普通参数调整不安排GPU工程预检，仅保留正常提交preview；已有工作台严格绑定限制需要按规则处理，不能绕过。"
+}

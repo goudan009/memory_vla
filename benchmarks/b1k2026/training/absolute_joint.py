@@ -15,6 +15,22 @@ def selected(request):
     return request.get("action_representation") == MODE
 
 
+def matching_preflight(run, attempt):
+    """A later engineering attempt may certify the same formal training.
+    The native Workbench still checks its exact receipt, source and recipe.
+    """
+    from benchmarks.b1k2026.identity import parse_run_id
+    if not isinstance(attempt, str):
+        return False
+    try:
+        identity = parse_run_id(attempt)
+    except ValueError:
+        return False
+    suffix = identity["preflight_id"]
+    return bool(suffix and int(suffix.removeprefix("preflight")) > 0
+                and attempt == run + "__" + suffix)
+
+
 def validate_recipe(request, world_size):
     from benchmarks.b1k2026.identity import parse_run_id
     ident = parse_run_id(request["run_id"])
@@ -53,7 +69,7 @@ def validate_recipe(request, world_size):
     elif (request.get("engineering_only") is not False or ident["preflight_id"]
             or request.get("formal_training_number") != ident["train_number"]
             or request.get("preflight_only",False) is not False
-            or request.get("accept_preflight") != request["run_id"]+"__preflight001"
+            or not matching_preflight(request["run_id"], request.get("accept_preflight"))
             or request.get("depends_on") != [PARENT] or request.get("pause_after_steps") is not None
             or request.get("stop_after_steps") is not None or request.get("auto_resume_preflight")):
         raise ValueError("absolute-joint formal run must consume its matching accepted preflight")
