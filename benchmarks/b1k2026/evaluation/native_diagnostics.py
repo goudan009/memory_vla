@@ -20,10 +20,8 @@ from unittest.mock import patch
 import numpy as np
 from .decision_binding import fingerprint, action_signature
 
-SCHEMA = "native-inference-diagnostics-v1"
+from .native_diagnostic_contract import SCHEMA, CAPABILITY, MAX_SAMPLES, config
 TAG = "__memoryvla_native_diagnostics_v1__"
-CAPABILITY = SCHEMA
-MAX_SAMPLES = 32
 MAX_RECORD = 192 * 1024
 MAX_SERVICE_BYTES = 128 * 1024 * 1024
 MAX_SERVICE_SAMPLES = 2048
@@ -38,18 +36,6 @@ def encode(value):
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
-
-
-def config(value):
-    if value is None or value is False:
-        return None
-    if not isinstance(value, dict) or set(value) != {"stride","max_samples"}:
-        raise ValueError("native_diagnostics requires stride and max_samples")
-    if type(value["stride"]) is not int or not 1 <= value["stride"] <= 10000:
-        raise ValueError("diagnostic stride must be 1–10000 control steps")
-    if type(value["max_samples"]) is not int or not 1 <= value["max_samples"] <= MAX_SAMPLES:
-        raise ValueError("diagnostic max_samples must be 1–32 per episode")
-    return dict(value)
 
 
 def safe_name(value):

@@ -77,7 +77,7 @@ def run(spec,output):
         if digest(ROOT/name)!=sha:
             raise ValueError('diagnostic source changed: '+name)
     bound=plan.get('bound_diagnostic')
-    from .native_diagnostics import CAPABILITY, config as native_config
+    from .native_diagnostic_contract import CAPABILITY, config as native_config
     native_capture=native_config(spec.get('native_diagnostics'))
     if native_capture and (bound or job.get('native_diagnostics')!=native_capture
             or binding['policy_identity'].get('native_diagnostics_capability')!=CAPABILITY):

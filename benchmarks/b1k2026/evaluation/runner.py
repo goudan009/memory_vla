@@ -90,7 +90,7 @@ def policy_command(serve):
                           serve['residual_diagnostic_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
         native = []
         if serve.get('native_diagnostics_capability'):
-            from benchmarks.b1k2026.evaluation.native_diagnostics import CAPABILITY
+            from benchmarks.b1k2026.evaluation.native_diagnostic_contract import CAPABILITY
             if serve['native_diagnostics_capability'] != CAPABILITY or not isolated or diagnostic or behavior or visual:
                 raise ValueError('incompatible native diagnostics capability')
             native = ['--native-diagnostic-output',serve['native_diagnostic_output'],'--diagnostic-checkpoint-sha',serve['checkpoint_sha256']]
@@ -257,7 +257,7 @@ def main():
     diagnostic = evaluate.get('stage_plan')
     capture = evaluate.get('native_diagnostics')
     if capture:
-        from benchmarks.b1k2026.evaluation.native_diagnostics import CAPABILITY, config
+        from benchmarks.b1k2026.evaluation.native_diagnostic_contract import CAPABILITY, config
         capture = config(capture)
         if serve.get('native_diagnostics_capability') != CAPABILITY:
             raise ValueError('selected inference service does not support native diagnostics')
@@ -325,8 +325,16 @@ def main():
         completed = evaluator
         if capture:
             try:
-                from benchmarks.b1k2026.evaluation.native_diagnostic_client import collect
-                collect(output,serve,evaluate)
+                # The outer runner is intentionally dependency-light. Use the
+                # same isolated evaluator environment for NumPy/PIL collection.
+                code=("import json,sys; from pathlib import Path; "
+                      "from benchmarks.b1k2026.evaluation.native_diagnostic_client import collect; "
+                      "p=json.load(sys.stdin); collect(Path(p['output']),p['serve'],p['evaluate'])")
+                result=subprocess.run([evaluate["argv"][0],"-c",code],
+                    input=json.dumps(dict(output=str(output),serve=serve,evaluate=evaluate)),
+                    text=True,cwd=REPO_ROOT,env=eval_env,timeout=600)
+                if result.returncode:
+                    raise RuntimeError("native diagnostic collector failed: "+str(result.returncode))
             except Exception as error:
                 print('NATIVE_DIAGNOSTICS_COLLECTION_UNAVAILABLE '+type(error).__name__,flush=True)
         native = sorted((output / "json").glob("*.json"))
