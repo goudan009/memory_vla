@@ -16,7 +16,6 @@ from unittest.mock import patch
 import numpy as np
 from .target_shift_service import NAMES, CHECKPOINT, SNAPSHOT, sha_json, validate_bundle
 from .visual_grounding_pair import array, fields, sha, _rng, _restore, _seed, GROUPS, summarize
-from .analyze_target_shift_v004 import load_npz
 
 MODE="visual_pathway_v005"
 ROOT=Path("/nvme3/projects/memory_vla")
@@ -29,7 +28,7 @@ PROMPT="In the kitchen, take the popcorn bag from the countertop, put it into th
 FILES=("benchmarks/b1k2026/diagnostics/visual_pathway_v005.py",
        "benchmarks/b1k2026/diagnostics/target_shift_service.py",
        "benchmarks/b1k2026/diagnostics/visual_grounding_pair.py",
-       "benchmarks/b1k2026/diagnostics/analyze_target_shift_v004.py")
+       "benchmarks/b1k2026/simulation/restore_workbench.py")
 PINNED={"scripts/b1k/serve_b1k.py":"6ae5314095339551e83f8785fb3844e89605b361",
         "gr00t/model/gr00t_n1d7/gr00t_n1d7.py":"346b597a4b9a115a9a5b1053621f47f07833da09",
         "gr00t/model/modules/qwen3_backbone.py":"658ea88f0d3cfb07a78aa67f6eba50994936ce58",
@@ -47,6 +46,9 @@ def upstream_check():
         b=(UPSTREAM/name).read_bytes()
         actual=hashlib.sha1(("blob %d\0"%len(b)).encode()+b).hexdigest()
         if actual!=expected:raise ValueError("pinned upstream file changed: "+name)
+def load_npz(path):
+    with np.load(path,allow_pickle=False) as f:
+        return {k:f[k].copy() for k in f.files}
 def inputs(directory):
     receipt=json.loads((directory/"render-receipt.json").read_text())
     if sha_json(receipt)!=SOURCE_RECEIPT:raise ValueError("v004 render receipt changed")
@@ -88,7 +90,6 @@ def prepare(manager,request):
     if not python.is_file() or not (WEIGHT/"processor_config.json").is_file():
         raise ValueError("local pinned upstream or exact transferred Train009 checkpoint missing")
     upstream_check()
-    from . import visual_pathway_v005
     from benchmarks.b1k2026.simulation.single_arm_pilot import gpu_available
     gpu,uuid=gpu_available(request["gpu"])
     spec=dict(request,checkpoint_sha256=CHECKPOINT,source_receipt_sha256=SOURCE_RECEIPT,
