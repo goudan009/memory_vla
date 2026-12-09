@@ -207,3 +207,26 @@ records; use native preview before any explicitly authorized launch.
 ### Native training recovery
 
 Use `preview_job(kind="training", request={"operation":"resume","run_id":<exact existing run>,"reason":<reason>,"discard_unsaved_steps":true|false})`, then `start_training` with the identical request and preview digest. The adapter uses the native job's current resume affordance and authoritative checkpoint/source identity, not arbitrary caller paths. An explicit true flag is required only for recorded unsaved-step rollback. No new run ID, changed training recipe, or duplicate live worker; the native backend archives discarded metrics. Inspect job detail (including native queue/error) after submission. Diagnose real storage or hardware errors before retrying.
+
+
+## Additional direct engineering operations
+
+A6000 is optional for the present workflow: unavailable telemetry remains a warning, not a failure of the required 4090/A100 resource query. Explicitly selecting A6000 still reports its actual availability.
+
+| Tool | Native capability |
+|---|---|
+| get_storage | Registered storage disks, inode counters, directory metadata and on-demand size (no cleanup) |
+| get_service_health | Fixed systemd unit/port checks, detected tunnel units, loaded MCP module hashes and latest Git receipt |
+| deploy_source | Explicit A100 native source snapshot synchronization of the requested local HEAD; no GPU admission or restart |
+| run_tests | Registered CPU-only git, mcp or archive regression suites; bounded logs and actual exit/test counts |
+| get_job_options | Native training/inference/evaluation/benchmark options with paged field selection |
+| control_job | Same-run resume, additional training, queue cancellation, scheduled stop, evaluation resume/append |
+| get_diagnostics | Verified registered native evaluation episode keys and recorded L1/L2/L3 data; no synthetic evidence |
+| get_artifact | Registered native job artifacts/metrics/configuration/validation/logs |
+| get_request_status | Existing exact request-ledger receipt; no replay or inference of job success |
+
+Use `get_service_health` to distinguish a Git checkout update from a running MCP process still using previous modules. For a new MCP release, run the fixed CPU tests and restart only the existing 8767 MCP service, then refresh the connected tool list. Do not restart 8765 or GPU jobs just to refresh MCP tools. The new local inode fallback does not require reloading 8765; A100 storage uses its existing SSH resource query.
+
+For lifecycle changes requiring native preview, call `control_job(preview=true,...)` then submit the identical operation/parameters with `preview=false`, the returned `preview_sha256` and a unique `request_id`. Cancel and scheduled stop can submit directly using exact job identity; native validation remains authoritative. For large reads, use the returned field catalog and offset/limit; a missing section or unavailable artifact is not a measured zero. Read-only or mock tests are not GPU acceptance. Do not retry uncertain job submissions blindly; use the request receipt and real job inventory.
+
+Git synchronization is independent of device health. After cloud code commits, actively invoke sync_git and verify the exact HEAD; deploy_source is separate and explicit.
