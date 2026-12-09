@@ -489,7 +489,9 @@ class BenchmarkManager:
     def image_path(self, request):
         directory = self._directory(request.get('run'))
         name = request.get('file', '')
-        if not re.fullmatch(r'task-\d+-(frames|episode-\d+)/(start|end)-(agentview|robot0_eye_in_hand)\.png', name):
+        mode=read_json(directory/'plan.json',{}).get('config',{}).get('mode')
+        if not (re.fullmatch(r'task-\d+-(frames|episode-\d+)/(start|end)-(agentview|robot0_eye_in_hand)\.png', name)
+                or mode=='parameterized_stage_eval' and re.fullmatch(r'case-0[0-4]-camera[0-2]\.png',name)):
             raise ValueError('相机截图路径不正确')
         path = (directory/name).resolve()
         if not path.is_relative_to(directory) or not path.is_file():
@@ -499,7 +501,11 @@ class BenchmarkManager:
     def video_path(self, request):
         directory = self._directory(request.get('run'))
         name=request.get('file','')
-        if not re.fullmatch(r'task-\d+-episode-\d+/rollout\.mp4',name):
+        mode=read_json(directory/'plan.json',{}).get('config',{}).get('mode')
+        allowed=(re.fullmatch(r'task-\d+-episode-\d+/rollout\.mp4',name)
+                 or mode=='parameterized_stage_eval' and re.fullmatch(r'case-0[0-4]\.mp4',name)
+                 or mode=='grasp_follow_v007' and name in ('A.mp4','B_minus.mp4','B_plus.mp4'))
+        if not allowed:
             raise ValueError('录像路径不正确')
         path=(directory/name).resolve()
         if not path.is_relative_to(directory) or not path.is_file(): raise ValueError('录像不存在')
