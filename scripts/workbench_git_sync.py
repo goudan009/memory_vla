@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 
 class Deferred(RuntimeError):
     def __init__(self, reason, paths=(), blockers=()):
@@ -22,12 +23,68 @@ class Deferred(RuntimeError):
         self.blockers = list(blockers)
 
 
-def git(root, *args):
-    result = subprocess.run(['git', '-C', str(root), *args],
-                            text=True, capture_output=True, timeout=120)
+def failure_code(stderr):
+    """Report useful categories without exposing remote URLs or credentials."""
+    message = stderr.lower()
+    if any(x in message for x in ('authentication failed', 'permission denied (publickey)',
+                                  'could not read username', 'access denied', 'repository not found')) or re.search(r'(?:http|error|returned)[ :]+(?:401|403)\b', message):
+        return 'authentication_or_access'
+    if any(x in message for x in ('no space left on device', 'disk quota exceeded')):
+        return 'storage_full'
+    if any(x in message for x in ('unable to create', 'cannot lock ref', 'could not lock')) and (
+            '.lock' in message or 'lock ref' in message or 'file exists' in message):
+        return 'git_lock_contention'
+    if any(x in message for x in ('could not resolve host', 'could not resolve hostname',
+                                  'connection timed out', 'connection reset', 'failed to connect',
+                                  'connection refused', 'network is unreachable', 'early eof',
+                                  'remote end hung up unexpectedly', 'temporary failure in name resolution')) or re.search(r'(?:http|error|returned)[ :]+(?:502|503|504)\b', message):
+        return 'transient_network'
+    if any(x in message for x in ('corrupt', 'bad object', 'invalid object', 'not a git repository')):
+        return 'repository_integrity'
+    if 'non-fast-forward' in message or 'forced update' in message:
+        return 'remote_history_changed'
+    if 'permission denied' in message or 'read-only file system' in message:
+        return 'filesystem_access'
+    if "couldn't find remote ref" in message:
+        return 'remote_ref_missing'
+    return 'command_failed'
+
+
+class GitCommandError(RuntimeError):
+    def __init__(self, operation, code, returncode=None):
+        self.operation, self.code, self.returncode = operation, code, returncode
+        super().__init__('git_'+operation+'_'+code)
+
+
+def git(root, *args, timeout=120):
+    # Prevent automatic maintenance during both fetch and merge; do not
+    # change the user's permanent Git configuration.
+    operation = args[2] if args[0] == '-c' else args[1] if args[0] == '--literal-pathspecs' else args[0]
+    try:
+        result = subprocess.run(
+            ['git', '-C', str(root), '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', *args],
+            text=True, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise GitCommandError(operation, 'timeout') from error
     if result.returncode:
-        raise RuntimeError('git '+args[0]+' failed: '+result.stderr.strip())
+        raise GitCommandError(operation, failure_code(result.stderr), result.returncode)
     return result.stdout
+
+
+def fetch_main(root, metadata):
+    # Retry only an idempotent fetch, never a partially applied merge.
+    for attempt in (1, 2):
+        metadata['fetch_attempts'] = attempt
+        try:
+            git(root, 'fetch', '--no-auto-gc', '--no-tags', 'origin',
+                'refs/heads/main:refs/remotes/origin/main', timeout=35)
+            return
+        except GitCommandError as error:
+            if attempt == 2 or error.code not in (
+                    'transient_network', 'git_lock_contention', 'timeout'):
+                raise
+            metadata['first_fetch_failure'] = str(error)
+            time.sleep(2)
 
 
 def git_path(root, name):
@@ -218,7 +275,7 @@ def merge_target(root, target, base='http://127.0.0.1:8765'):
             git(root, '--literal-pathspecs', 'restore', '--staged', '--source='+head, '--', *exact)
         if isinstance(error, Deferred):
             raise
-        raise Deferred('merge_failed_agent_required')
+        raise Deferred('merge_failed_agent_required', blockers=[{'kind':'git','reason':str(error)}])
     return 'merged' if divergent else 'fast_forwarded'
 
 
@@ -246,19 +303,23 @@ def sync(root, base):
         try:
             # Refresh the exact tracking ref used by MCP status; do not rely
             # on configured fetch refspecs or another client's FETCH_HEAD.
-            git(root, 'fetch', '--no-auto-gc', '--no-tags', 'origin',
-                'refs/heads/main:refs/remotes/origin/main')
+            fetch_main(root, metadata)
             head = git(root, 'rev-parse', 'HEAD').strip()
             target = git(root, 'rev-parse', 'refs/remotes/origin/main').strip()
-            metadata = dict(local_before=head, remote=target)
+            metadata.update(local_before=head, remote=target)
             result = merge_target(root, target, base)
             metadata['local_after'] = git(root, 'rev-parse', 'HEAD').strip()
+            if git(root, 'merge-base', metadata['local_after'], target).strip() != target:
+                raise GitCommandError('verify', 'remote_commit_not_in_head')
             write_status(root, result, **metadata)
         except Deferred as error:
             metadata['local_after'] = git(root, 'rev-parse', 'HEAD').strip()
             write_status(root, 'deferred', reason=str(error), paths=error.paths[:100], blockers=error.blockers[:50], **metadata)
         except (OSError, RuntimeError, subprocess.SubprocessError, ValueError) as error:
-            write_status(root, 'failed', reason=type(error).__name__, **metadata)
+            reason = str(error) if isinstance(error, GitCommandError) else type(error).__name__
+            if isinstance(error, GitCommandError) and error.returncode is not None:
+                metadata['git_exit_code'] = error.returncode
+            write_status(root, 'failed', reason=reason, **metadata)
             return 1
     return 0
 
