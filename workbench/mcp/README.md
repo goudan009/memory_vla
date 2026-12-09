@@ -97,47 +97,41 @@ this documentation.
 The model and reasoning effort are read from `~/.codex/config.toml`; no model
 name is hardcoded. `MEMORY_VLA_CODEX_CONFIG` can point at another local config.
 
-## Tools
+## Ten public MCP tools
 
-Read-only:
+Use the five domains below. Older tool names are internal handlers, not public MCP tools. Refresh the connected tool list after updating this service; no new service, port, tunnel or business API is required.
 
-- `get_resources`
-- `get_experiments`
-- `get_results`
-- `list_agents`
-- `get_agent_messages`
-- `get_git_status`: local HEAD, cached origin/main, ahead/behind, changed paths, conflicts and Git operation markers.
-- `get_git_diff(paths, scope)`: bounded tracked diff for explicit repository-relative paths; scopes `working`, `staged`, `unstaged`, `local_commits`.
+| Domain | Tool | Views / actions |
+|---|---|---|
+| Resources | `get_resources` | view=gpu (default), storage, health |
+| Experiments | `get_experiments` | view=list (default), detail, options, benchmarks |
+| Experiments | `preview_job` | Native preview by kind/request |
+| Experiments | `control_job` | operation=start, stop, resume, additional_training, cancel, stop_at, append |
+| Results | `get_results` | view=summary (default), diagnostics, artifact |
+| Engineering | `get_git_status` | view=status (default), diff |
+| Engineering | `sync_git` | Synchronize exact expected_commit |
+| Engineering | `engineering_action` | action=deploy, test, receipt |
+| Agent | `agent_query` | action=list, messages, wait |
+| Agent | `agent_control` | action=send, stop, create |
 
-Git readers never fetch, merge, or modify the index. LFS filters are disabled for read-only compatibility; LFS paths may be conservatively marked dirty. Cached origin/main is not live GitHub. Snapshots are not write locks; check both sides again before editing or committing, and coordinate overlapping files. Untracked contents are not returned; truncated results require targeted follow-up.
+### Usage
 
-Write:
+- GPU inventory: `get_resources()`. A6000 is optional, not a failure of 4090/A100. Disk/inode information: `get_resources(view="storage",host="A100")`; registered directory browse/size use action/path. Health and loaded source: `get_resources(view="health")`.
+- Read exact job: `get_experiments(view="detail",kind="training",job_id="...")`; native options: view=options with kind; benchmark inventory: view=benchmarks.
+- Start any native training, inference, evaluation or benchmark: `preview_job(kind=...,request=...)`; then `control_job(kind=...,operation="start",parameters=<same request>,preview=false,preview_sha256=<returned digest>,request_id=<unique ID>)`.
+- Existing job control: `control_job(kind=...,job_id=...,operation=...,parameters=...,preview=true)`. Submit with preview=false and a unique request_id; use matching preview_sha256 for continuations. Stop defaults to a read-only job detail when preview=true; stop, cancel and stop_at may explicitly submit without a digest. No arbitrary command or force kill.
+- Same-run training recovery: operation=resume, kind=training, exact job_id, parameters={reason,discard_unsaved_steps}. Explicitly acknowledge actual unsaved steps; native checkpoint/source identity and queue recovery remain authoritative. Additional training requires explicit learning rate, scheduler and budget. Evaluation resume retains original budget; append supplies additional_episodes.
+- Diagnostic data: `get_results(view="diagnostics",job_id=...)` lists episode keys; select episode_key/section/field. Registered configuration, metrics, checkpoints and log: view=artifact with kind/job_id/artifact. Page via offset/limit. Missing evidence is not a measured zero.
+- Git: `get_git_status()` remains a read-only snapshot, not a lock or live GitHub query; view=diff uses exact paths and scope (working/staged/unstaged/local_commits). After cloud commits invoke `sync_git(expected_commit=...,request_id=...)` and verify HEAD. Git synchronization never depends on GPU/device state. Deployment is separate: `engineering_action(action="deploy",expected_commit=...,request_id=...)`. CPU tests: action=test, suite=git/mcp/archive. Historical ledger: action=receipt, request_id.
+- Agent: `agent_query(action="list")` or messages with session_id. `agent_control(action="send",session_id=...,message=...,request_id=...,track_result=true)`; `agent_query(action="wait",session_id=...,request_id=...,timeout_seconds=20)` reads the matching reply (max 25 seconds). Repeat only the wait on timeout. A finished reply is not proof an experiment passed. Create only when explicitly authorized.
 
-- `create_agent`
-- `send_message`
-- `stop_agent`
+Native Workbench validators, existing frozen-source/plan bindings, resource checks, stable job identity and persistent deduplication remain unchanged. Scope: A100 training/inference, local 4090 evaluation and native B1K2026 diagnostics. Inference IDs use pid:start_ticks. An accepted submission or stop request is not proof of readiness or completion; verify actual job state. Do not retry uncertain writes with a new request_id until reconciled. Every write uses a unique request_id; the same ledger and payload hashes preserve replay protection across this consolidation.
 
-For short, interactive engineering iterations, submit `send_message` with
-`track_result=true`, then call `wait_agent_result(session_id, request_id,
-timeout_seconds=20)`. The latter is read-only, with a 25-second maximum
-wait. Repeat only the wait on timeout or running status, not the send.
-A finished conversation means a matching new assistant reply and stable
-idle state, not that tests or an experiment passed. The latest reply is
-the evidence to inspect. A superseded or ambiguous request must not be
-treated as completed. If the tracked user message is no longer in the
-latest 100 messages, the wait cannot certify it; use the task's recorded
-artifacts and explicit history inspection instead. Long polling cannot
-wake a ChatGPT conversation after it has ended; hourly monitoring remains
-a fallback, not the interactive control loop.
+The service accepts no arbitrary shell command, URL, project path or deletion. Agent sessions are restricted to the existing project. Stopping an Agent is not stopping a GPU worker. LFS filters are disabled for read-only Git compatibility. Reports and request receipts stay local.
 
-Every write requires a unique `request_id`. The service persists a small JSON
-ledger under `outputs/memory_vla_mcp/` and safely rejects duplicate network
-attempts. `MEMORY_VLA_MCP_STATE_DIR` may relocate this local runtime state.
+### Release verification
 
-The service accepts no caller-supplied project path, working directory, URL,
-or shell command. Agent sessions are restricted to
-`/nvme3/projects/memory_vla`, and stopping one session does not stop training,
-evaluation, inference, or any other agent.
+Run the CPU-only regression suites in the MCP virtual environment, including test_memory_vla_mcp.py (exact ten-tool schema and routing), test_mcp_job_control.py, test_mcp_operations.py, test_workbench_git_sync.py and test_training_archive.py. Only restart memory-vla-mcp.service on 8767, not 8765, CloudCLI, tunnel or GPU workers. Refresh the client tool list, then verify read-only calls. Keep new operations under these ten tools; do not add public aliases for each new Workbench feature.
 
 ## Tunnel
 
@@ -167,66 +161,3 @@ tunnel-client run --embedded-stateless-mcp-stub \
 
 Use `tunnel-client run --help` on the installed client to confirm additional
 control-plane flags.
-
-
-## Direct native job control (B1K-2026)
-
-These six tools call the existing 8765 API, without CloudCLI:
-
-- preview_job(kind, request): native prepare, returns preview_sha256.
-- start_training / start_inference / start_evaluation(request, preview_sha256, request_id):
-  revalidate the same request, then submit exactly once per request ID.
-- get_job_detail(kind, job_id): exact native inventory record, bounded metrics/log.
-- stop_job(kind, job_id, request_id): checkpoint-safe training pause, evaluation
-  pause or process-identity-checked inference stop.
-
-Scope: A100 training/inference, local 4090 evaluation, native b1k2026 only.
-Training uses the existing agent_plan binding and canonical run ID; no implicit
-agent session is created. Evaluation requires an already ready A100 policy,
-explicit GPU, seed and rollout budget (1–100 per environment). The existing
-native validators, resource checks, checkpoint identity, stage and version
-rules remain authoritative. No arbitrary URL, command, file read or deletion.
-Preview may prepare native source but does not launch a job. A preview digest
-binds the exact request and available native checkpoint identity; start repeats
-native preview rather than relying on stale resource availability.
-A returned submission/stop request is not actual running/terminal evidence;
-check get_experiments and get_job_detail. Inference IDs use pid:start_ticks.
-If a response is lost, do not retry with a new request ID until inventory
-has been reconciled. The existing persistent ledger prevents replay of the
-same request. Do not use this to bypass existing plan acceptance.
-
-Offline tests (no GPU):
-    python -m unittest discover -s tests -p test_mcp_job_control.py
-
-Deploy after a safe Git synchronization (do not reset a dirty worktree).
-Run the tests in the MCP virtual environment, then restart only
-memory-vla-mcp.service, not 8765, CloudCLI, or any GPU worker. Refresh the
-connected MCP tool list and first verify read-only get_job_detail on existing
-records; use native preview before any explicitly authorized launch.
-
-### Native training recovery
-
-Use `preview_job(kind="training", request={"operation":"resume","run_id":<exact existing run>,"reason":<reason>,"discard_unsaved_steps":true|false})`, then `start_training` with the identical request and preview digest. The adapter uses the native job's current resume affordance and authoritative checkpoint/source identity, not arbitrary caller paths. An explicit true flag is required only for recorded unsaved-step rollback. No new run ID, changed training recipe, or duplicate live worker; the native backend archives discarded metrics. Inspect job detail (including native queue/error) after submission. Diagnose real storage or hardware errors before retrying.
-
-
-## Additional direct engineering operations
-
-A6000 is optional for the present workflow: unavailable telemetry remains a warning, not a failure of the required 4090/A100 resource query. Explicitly selecting A6000 still reports its actual availability.
-
-| Tool | Native capability |
-|---|---|
-| get_storage | Registered storage disks, inode counters, directory metadata and on-demand size (no cleanup) |
-| get_service_health | Fixed systemd unit/port checks, detected tunnel units, loaded MCP module hashes and latest Git receipt |
-| deploy_source | Explicit A100 native source snapshot synchronization of the requested local HEAD; no GPU admission or restart |
-| run_tests | Registered CPU-only git, mcp or archive regression suites; bounded logs and actual exit/test counts |
-| get_job_options | Native training/inference/evaluation/benchmark options with paged field selection |
-| control_job | Same-run resume, additional training, queue cancellation, scheduled stop, evaluation resume/append |
-| get_diagnostics | Verified registered native evaluation episode keys and recorded L1/L2/L3 data; no synthetic evidence |
-| get_artifact | Registered native job artifacts/metrics/configuration/validation/logs |
-| get_request_status | Existing exact request-ledger receipt; no replay or inference of job success |
-
-Use `get_service_health` to distinguish a Git checkout update from a running MCP process still using previous modules. For a new MCP release, run the fixed CPU tests and restart only the existing 8767 MCP service, then refresh the connected tool list. Do not restart 8765 or GPU jobs just to refresh MCP tools. The new local inode fallback does not require reloading 8765; A100 storage uses its existing SSH resource query.
-
-For lifecycle changes requiring native preview, call `control_job(preview=true,...)` then submit the identical operation/parameters with `preview=false`, the returned `preview_sha256` and a unique `request_id`. Cancel and scheduled stop can submit directly using exact job identity; native validation remains authoritative. For large reads, use the returned field catalog and offset/limit; a missing section or unavailable artifact is not a measured zero. Read-only or mock tests are not GPU acceptance. Do not retry uncertain job submissions blindly; use the request receipt and real job inventory.
-
-Git synchronization is independent of device health. After cloud code commits, actively invoke sync_git and verify the exact HEAD; deploy_source is separate and explicit.
