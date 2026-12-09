@@ -95,7 +95,7 @@ def unit_state(name, *, inspect_children=True):
     if name not in PORTS:
         raise ValueError('service not registered')
     result = subprocess.run(['systemctl','--user','show',name,
-        '--property=LoadState,ActiveState,SubState,MainPID,ControlGroup,Result'],
+        '--property=LoadState,ActiveState,SubState,MainPID,ControlGroup,Result,KillMode,ExecStop,ExecStopPost'],
         capture_output=True,text=True,timeout=5,check=True)
     values = dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
     pid = int(values.get('MainPID') or 0)
@@ -122,7 +122,25 @@ def unit_state(name, *, inspect_children=True):
             raise ValueError('service PID absent from cgroup: '+name)
         children = sorted(pids - {pid})
     return {'unit':name,'pid':pid,'control_group':values.get('ControlGroup'),
-            'child_pids':children}
+            'child_pids':children,'kill_mode':values.get('KillMode'),
+            'stop_hooks_clear':values.get('ExecStop')=='' and values.get('ExecStopPost')==''}
+
+
+def restart_identity(unit):
+    """Bind the effective stop semantics, not ephemeral status-query PIDs.
+
+    Only the registered HTTP unit may use process-only stop semantics. Its
+    installed KillMode and absence of stop hooks must be verified from systemd,
+    not inferred from the repository unit file. Active local/unknown jobs are
+    still rejected by inventory; other target units retain the child guard.
+    """
+    identity=dict(unit)
+    if (unit.get('unit')==TARGETS['workbench'][0]
+            and unit.get('kill_mode')=='process' and unit.get('stop_hooks_clear') is True):
+        identity['child_pids']=[]
+    elif unit.get('child_pids'):
+        raise ValueError('target service contains child processes; refusing restart')
+    return identity
 
 
 def checked_rows(value, field='jobs'):
@@ -256,20 +274,23 @@ async def preview(root, client, target, expected_commit):
         raise ValueError('target must be workbench, mcp or both')
     source_check(root,expected_commit)
     keep = await inventory(client, root)
-    # Short-lived read-only SSH status queries can overlap the inventory.
-    # Wait for actual empty child lists; never exempt or kill a child.
+    # The HTTP unit deliberately uses process-only stop semantics to
+    # preserve detached children. Verify installed semantics on every pass.
+    # Other units must have no children. Do not bind transient query PIDs.
     for attempt in range(6):
-        units = [unit_state(name) for name in TARGETS[target]]
-        if not any(unit['child_pids'] for unit in units):
+        observed = [unit_state(name) for name in TARGETS[target]]
+        try:
+            units = [restart_identity(unit) for unit in observed]
             break
-        if attempt<5:
+        except ValueError:
+            if attempt==5:
+                raise
             await asyncio.sleep(1)
-    else:
-        raise ValueError('target service contains child processes; refusing restart')
     bound = {'target':target,'expected_commit':expected_commit,'units':units,
              'protected_ids':sorted(job['id'] for job in keep)}
     sha = hashlib.sha256(json.dumps(bound,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     return dict(ok=True,status='preview',preview_sha256=sha,**bound,protected_jobs=keep,
+                observed_service_processes=observed,
                 note='Stable remote A100 training, durable queues and ready inference are allowed; local or unknown active work blocks restart.')
 
 
@@ -375,7 +396,7 @@ async def execute(root,request_id):
             for unit in fresh['units']:
                 # Check the actual cgroup immediately before this restart.
                 source_check(root,row['expected_commit'])
-                if unit_state(unit['unit']) != unit:
+                if restart_identity(unit_state(unit['unit'])) != unit:
                     raise ValueError('service cgroup changed before restart: '+unit['unit'])
                 row['restart_attempted'] = unit['unit']
                 write_receipt(root,row)

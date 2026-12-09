@@ -233,6 +233,20 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError,'target'):
                 await s.preview('/tmp',None,'ssh','a'*40)
 
+    async def test_process_only_web_reload_binds_stop_policy_not_query_pids(self):
+        unit={'unit':s.TARGETS['workbench'][0],'pid':1,'child_pids':[2],
+              'kill_mode':'process','stop_hooks_clear':True}
+        with patch.object(s,'source_check'),patch.object(s,'inventory',new=AsyncMock(return_value=[])), \
+                patch.object(s,'unit_state',side_effect=[unit,dict(unit,child_pids=[3,4])]):
+            one=await s.preview('/tmp',None,'workbench','a'*40)
+            two=await s.preview('/tmp',None,'workbench','a'*40)
+        self.assertEqual(one['preview_sha256'],two['preview_sha256'])
+        self.assertEqual(two['observed_service_processes'][0]['child_pids'],[3,4])
+        for bad in (dict(unit,kill_mode='control-group'),dict(unit,stop_hooks_clear=False),
+                    dict(unit,unit=s.TARGETS['mcp'][0])):
+            with self.assertRaises(ValueError):
+                s.restart_identity(bad)
+
     async def test_preview_stable_as_remote_step_advances(self):
         unit={'unit':s.TARGETS['workbench'][0],'pid':1,'child_pids':[]}
         with patch.object(s,'source_check'),patch.object(s,'unit_state',return_value=unit), \
