@@ -170,6 +170,17 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(devices["a6000"]["reachable"])
         self.assertFalse(devices["a6000"]["telemetry_known"])
 
+    async def test_a6000_is_optional_when_required_hosts_are_healthy(self) -> None:
+        healthy = {"ok": True, "gpus": [{"index": 0}], "processes": []}
+        client = FakeWorkbenchClient({"/api/services": {
+            "local": healthy, "remote": healthy,
+            "a6000": {"ok": False, "error": "offline", "gpus": [], "processes": []}}})
+        result = await client.get_resources()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["read_errors"], [])
+        self.assertEqual(result["warnings"][0]["device"], "a6000")
+        self.assertEqual(result["devices"][-1]["status"], "optional_unavailable")
+
     async def test_experiments_sort_active_and_keep_source_errors(self) -> None:
         client = FakeWorkbenchClient(
             {
