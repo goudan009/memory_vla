@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 import argparse
 import fcntl
 import json
+import os
+import stat
 from pathlib import Path
 import re
 import subprocess
@@ -14,7 +16,8 @@ import tempfile
 from urllib.request import ProxyHandler, build_opener
 
 SAFE_EXACT = {
-    'AGENTS.md', 'README.md', 'scripts/workbench_ui_autosync.sh',
+    'AGENTS.md', 'README.md', '.gitignore', 'scripts/workbench_ui_autosync.sh',
+    'scripts/systemd/memory-vla-training-archive.service',
     'scripts/workbench_git_sync.py', 'scripts/training_archive.py',
     'scripts/training_archive_remote.py',
     'scripts/systemd/memory-vla-workbench-ui-sync.service',
@@ -114,14 +117,119 @@ def runtime_idle(base):
         return False
 
 
-def ensure_clean(root):
+def ensure_main(root):
     if git(root, 'symbolic-ref', '--quiet', '--short', 'HEAD').strip() != 'main':
         raise Deferred('not_main')
     if any(git_path(root, marker).exists() for marker in
            ('MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD', 'REVERT_HEAD')):
         raise Deferred('git_operation_in_progress')
+    if git(root, 'ls-files', '-u').strip():
+        raise Deferred('unmerged_index')
+
+
+def ensure_clean(root):
+    ensure_main(root)
     if git(root, 'status', '--porcelain', '--untracked-files=normal').strip():
         raise Deferred('local_uncommitted_changes')
+
+
+def status_entries(root):
+    # NUL delimiters, no rename detection or filename quoting.
+    entries = git(root, 'status', '--porcelain=v1', '-z', '--no-renames',
+                  '--untracked-files=all').split('\0')
+    return {row[3:]:row[:2] for row in entries if row}
+
+
+def related(a, b):
+    return a == b or a.startswith(b+'/') or b.startswith(a+'/')
+
+
+def tree_entry(root, target, path):
+    rows = git(root, '--literal-pathspecs', 'ls-tree', '-z', target, '--', path).split('\0')
+    for row in rows:
+        if not row:
+            continue
+        meta, name = row.split('\t', 1)
+        if name == path:
+            mode, kind, oid = meta.split(' ')
+            return mode, kind, oid
+    return None
+
+
+def exact_worktree_entry(root, target, path):
+    """Only acknowledge regular file blobs, with mode and exact raw bytes.
+
+    Filtered/LFS, symlink, ignored collision and directory transitions remain
+    subject to normal Git checks. Never stage a file just because its name
+    appears on both sides.
+    """
+    entry = tree_entry(root, target, path)
+    file = root/path
+    for parent in file.parents:
+        if parent == root:
+            break
+        if parent.is_symlink():
+            return False
+    try:
+        info = file.lstat()
+    except FileNotFoundError:
+        return entry is None
+    except OSError:
+        return False
+    if not entry or entry[0] not in ('100644', '100755') or not stat.S_ISREG(info.st_mode):
+        return False
+    if bool(info.st_mode & stat.S_IXUSR) != (entry[0] == '100755'):
+        return False
+    # Explicitly refuse clean filters and working-tree encodings.
+    attrs = git(root, 'check-attr', '-z', 'filter', 'working-tree-encoding', '--', path).split('\0')
+    if any(attrs[i] not in ('unspecified', 'unset') for i in range(2, len(attrs)-1, 3)):
+        return False
+    oid = git(root, 'hash-object', '--no-filters', '--', path).strip()
+    return oid == entry[2]
+
+
+def fast_forward_preflight(root, head, target, paths):
+    ensure_main(root)
+    if git(root, 'rev-parse', 'HEAD').strip() != head:
+        raise Deferred('head_changed')
+    entries = status_entries(root)
+    staged = [p for p, xy in entries.items() if xy != '??' and xy[0] != ' ']
+    if staged:
+        raise Deferred('local_staged_changes', staged)
+    # Never accept assume-unchanged/skip-worktree flags on incoming paths.
+    flags = git(root, 'ls-files', '-v', '-z').split('\0')
+    hidden = [row[2:] for row in flags if row and (row[0].islower() or row[0]=='S')
+              and any(related(row[2:],p) for p in paths)]
+    if hidden:
+        raise Deferred('hidden_index_paths', hidden)
+    exact, conflict = [], []
+    for p in entries:
+        hits = [q for q in paths if related(p, q)]
+        if not hits:
+            continue
+        if hits == [p] and exact_worktree_entry(root, target, p):
+            exact.append(p)
+        else:
+            conflict.append(p)
+    if conflict:
+        raise Deferred('local_uncommitted_changes', conflict)
+    return sorted(exact)
+
+
+def acknowledge_exact(root, head, target, paths):
+    """Stage only verified incoming matches; callers own the shared lock."""
+    if not paths:
+        return
+    if not all(exact_worktree_entry(root, target, p) for p in paths):
+        raise Deferred('local_files_changed', paths)
+    git(root, '--literal-pathspecs', 'add', '-A', '--', *paths)
+    # Verify both the index and working tree after Git's clean conversion.
+    if git(root, '--literal-pathspecs', 'diff', '--cached', '--name-only', '-z',
+           target, '--', *paths) or not all(exact_worktree_entry(root, target,p) for p in paths):
+        raise Deferred('local_files_changed', paths)
+    if git(root, 'rev-parse', 'HEAD').strip() != head:
+        raise Deferred('head_changed')
+
 
 
 def merge_tree(root, ours, theirs):
@@ -150,33 +258,53 @@ def merge_tree(root, ours, theirs):
 
 def merge_target(root, target, base='http://127.0.0.1:8765'):
     """Caller holds the shared Git lock. Never push from this function."""
-    ensure_clean(root)
+    ensure_main(root)
     head = git(root, 'rev-parse', 'HEAD').strip()
     target = git(root, 'rev-parse', target).strip()
     common = git(root, 'merge-base', head, target).strip()
     if common == target:
         return 'up_to_date' if head == target else 'local_ahead'
-    # Inspect the entire incoming delta, including deletions and renames.
-    paths = git(root, 'diff', '--name-only', '--no-renames', '-z', common, target).split('\0')
-    risky = [p for p in paths if p and not safe_path(p)]
-    if risky and not runtime_idle(base):
-        raise Deferred('runtime_update_waiting_for_idle', risky)
+    paths = [p for p in git(root, 'diff', '--name-only', '--no-renames', '-z',
+                            common, target).split('\0') if p]
     divergent = common != head
     if divergent:
+        # True history divergence remains conservative; do not auto-resolve
+        # scientific semantics or merge a dirty index.
+        ensure_clean(root)
         merge_tree(root, head, target)
-    ensure_clean(root)
-    if git(root, 'rev-parse', 'HEAD').strip() != head:
-        raise Deferred('head_changed')
-    # Recheck runtime state immediately before changing live source.
+        exact = []
+    else:
+        exact = fast_forward_preflight(root, head, target, paths)
+    # Already deployed byte-identical files need no runtime content update.
+    risky = [p for p in paths if p not in exact and not safe_path(p)]
     if risky and not runtime_idle(base):
         raise Deferred('runtime_update_waiting_for_idle', risky)
+    if divergent:
+        ensure_clean(root)
+    elif fast_forward_preflight(root, head, target, paths) != exact:
+        raise Deferred('local_files_changed')
+    if git(root, 'rev-parse', 'HEAD').strip() != head:
+        raise Deferred('head_changed')
+    if risky and not runtime_idle(base):
+        raise Deferred('runtime_update_waiting_for_idle', risky)
+    started_staging = False
     try:
-        git(root, '-c', 'merge.autoStash=false', 'merge',
+        started_staging = bool(exact)
+        acknowledge_exact(root, head, target, exact)
+        staged = git(root, 'diff', '--cached', '--name-only', '--no-renames', '-z').split('\0')
+        if set(filter(None,staged)) != set(exact):
+            raise Deferred('local_staged_changes', list(filter(None,staged)))
+        git(root, '-c', 'merge.autoStash=false', 'merge', '--no-overwrite-ignore',
             *(['--no-edit', '--no-ff'] if divergent else ['--ff-only']), target)
-    except RuntimeError:
-        # Abort only the merge started by this function from a clean tree.
-        if git_path(root, 'MERGE_HEAD').exists():
+    except RuntimeError as error:
+        if divergent and git_path(root, 'MERGE_HEAD').exists():
             git(root, 'merge', '--abort')
+        # Restore only the index entries we temporarily staged, never the
+        # working files. Pre-existing staged changes were explicitly refused.
+        if started_staging and git(root, 'rev-parse', 'HEAD').strip() == head:
+            git(root, '--literal-pathspecs', 'restore', '--staged', '--source='+head, '--', *exact)
+        if isinstance(error, Deferred):
+            raise
         raise Deferred('merge_failed_agent_required')
     return 'merged' if divergent else 'fast_forwarded'
 
@@ -212,7 +340,7 @@ def sync(root, base):
             write_status(root, result, **metadata)
         except Deferred as error:
             metadata['local_after'] = git(root, 'rev-parse', 'HEAD').strip()
-            write_status(root, 'deferred', reason=str(error), **metadata)
+            write_status(root, 'deferred', reason=str(error), paths=error.paths[:100], **metadata)
         except (OSError, RuntimeError, subprocess.SubprocessError, ValueError) as error:
             write_status(root, 'failed', reason=type(error).__name__, **metadata)
             return 1
