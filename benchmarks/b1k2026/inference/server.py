@@ -55,8 +55,13 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                 **behavior_metadata))
             self._connections = 0
             if state_drift is not None:
-                from benchmarks.b1k2026.diagnostics.state_drift import run
-                run(policy, state_drift)
+                from pathlib import Path
+                if Path(state_drift).parent.name == "visual-pathway-v005":
+                    from benchmarks.b1k2026.diagnostics.visual_pathway_v005 import run_service
+                    run_service(policy, state_drift)
+                else:
+                    from benchmarks.b1k2026.diagnostics.state_drift import run
+                    run(policy, state_drift)
 
         async def _handler(self, websocket):
             if state_drift is not None:
@@ -151,14 +156,14 @@ def main():
         import os
         from pathlib import Path
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-        from benchmarks.b1k2026.diagnostics.visual_grounding_service import MODE, CHECKPOINT, STATE_DRIFT_MODE, TARGET_SHIFT_MODE
-        if (args.visual_grounding not in (MODE, STATE_DRIFT_MODE, TARGET_SHIFT_MODE) or args.diagnostic_checkpoint_sha != CHECKPOINT or not args.text_prompt
+        from benchmarks.b1k2026.diagnostics.visual_grounding_service import MODE, CHECKPOINT, STATE_DRIFT_MODE, TARGET_SHIFT_MODE, PATHWAY_MODE
+        if (args.visual_grounding not in (MODE, STATE_DRIFT_MODE, TARGET_SHIFT_MODE, PATHWAY_MODE) or args.diagnostic_checkpoint_sha != CHECKPOINT or not args.text_prompt
                 or args.residual_diagnostic or args.spatial_diagnostics or args.behavior_seed is not None
-                or args.kinematic_runtime or os.environ.get('CUDA_VISIBLE_DEVICES') != ('1' if args.visual_grounding == TARGET_SHIFT_MODE else '2')):
+                or args.kinematic_runtime or (os.environ.get('CUDA_VISIBLE_DEVICES') not in ('0','1','2','3') if args.visual_grounding == PATHWAY_MODE else os.environ.get('CUDA_VISIBLE_DEVICES') != ('1' if args.visual_grounding == TARGET_SHIFT_MODE else '2'))):
             raise ValueError('isolated visual grounding service configuration mismatch')
         visual = Path(args.visual_grounding_output).resolve()
         folder = ('state-drift-diagnostic' if args.visual_grounding == STATE_DRIFT_MODE else 'visual-grounding-diagnostic')
-        expected = (Path('/nvme3/projects/memory_vla/Output/B1k2026/v0/v00') / folder / ('target-shift-pairs' if args.visual_grounding == TARGET_SHIFT_MODE else 'native-pairs')).resolve()
+        expected = (Path('/nvme3/projects/memory_vla/Output/B1k2026/v0/v00') / folder / ('visual-pathway-v005' if args.visual_grounding == PATHWAY_MODE else 'target-shift-pairs' if args.visual_grounding == TARGET_SHIFT_MODE else 'native-pairs')).resolve()
         if visual.parent != expected:
             raise ValueError('visual diagnostic output outside registered directory')
         visual.mkdir(parents=True, exist_ok=False)
@@ -169,12 +174,12 @@ def main():
             native, _ = gate.parse_known_args(upstream_args)
             if native.port != 5589:
                 raise ValueError("target shift requires dedicated port5589")
-        if args.visual_grounding == STATE_DRIFT_MODE:
+        if args.visual_grounding in (STATE_DRIFT_MODE, PATHWAY_MODE):
             gate = argparse.ArgumentParser(add_help=False)
             gate.add_argument('--port', type=int)
             native, _ = gate.parse_known_args(upstream_args)
-            if native.port != 5588:
-                raise ValueError('state drift diagnostic requires port 5588')
+            if native.port != (5590 if args.visual_grounding == PATHWAY_MODE else 5588):
+                raise ValueError('one-shot diagnostic port mismatch')
             state_drift, visual = visual, None
     behavior = None
     if args.behavior_seed is not None:
