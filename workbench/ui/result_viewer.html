@@ -1928,7 +1928,24 @@
               <div class="launch-preview"><div id="launch-message" role="status" class="launch-message"></div><div id="launch-plan" hidden></div></div>
               <div class="launch-actions"><button type="button" id="launch-check">检查配置</button><button type="submit" id="launch-submit" class="primary-button">启动评估</button></div>
             </form>
-
+            <details id="frame-diagnostic" class="compact-fold" hidden>
+              <summary>指定帧 / 目标位移 · 专项诊断</summary>
+              <div class="launch-fields">
+                <label>示教编号<input id="frame-episode" type="number" min="0" step="1" value="8180"></label>
+                <label>阶段<select id="frame-stage"><option value="task040_a0a78df61be3">导航至微波炉</option><option value="task040_8f4e844fcf43">开门</option><option value="task040_ab4451098817">导航至袋子</option><option selected value="task040_1967bff4ce71">抓袋</option><option value="task040_614082a26265">返回微波炉</option><option value="task040_188a33b94c78">放入</option><option value="task040_ffd654eaff30">关门</option><option value="task040_b57d225aa65a">启动</option></select></label>
+                <label>启动帧（留空为阶段起点）<input id="frame-index" type="number" min="0" step="1" placeholder="原动作推进至指定帧"></label>
+                <label>目标横移（cm）<input id="frame-offsets" value="0,-5,5"></label>
+                <label>夹爪中心最小距离（cm）<input id="frame-clearance" type="number" min="0" max="60" value="20"></label>
+                <label>动作上限<input id="frame-budget" type="number" min="1" max="1200" value="300"></label>
+                <label>随机种子<input id="frame-seed" type="number" min="0" max="4294967295" value="42"></label>
+                <label>仿真 GPU<select id="frame-gpu"><option value="1">GPU 1</option><option value="0">GPU 0</option></select></label>
+                <div class="wide launch-actions"><button type="button" id="frame-prepare">准备并检查起点</button><button type="button" id="frame-run" class="primary-button" disabled>开始专项评估</button></div>
+                <div class="wide mode-note">复用已认证阶段，原动作推进至选帧。非精确录制状态；位移对照要求无接触、可见、稳定和固定噪声的独立 A100 服务。</div>
+                <label class="wide">已准备起点 / 专项评估<select id="frame-history"><option value="">选择记录</option></select></label>
+                <div class="wide"><button type="button" id="frame-refresh">刷新记录</button><span id="frame-status" class="subtle" role="status"></span></div>
+                <div class="wide" id="frame-result"></div>
+              </div>
+            </details>
           </section>
           <aside id="launch-wizard-review" hidden aria-label="配置概览"><div class="launch-review-head"><h3>配置概览</h3><span id="launch-review-state"></span></div><div id="launch-wizard-review-body"></div><div id="launch-start-status" role="status" aria-live="polite"><div class="launch-status-heading"><strong>启动状态</strong><span id="launch-start-phase"></span></div><p id="launch-start-message"></p><button id="launch-api-recheck" type="button" hidden>重新检查接口</button></div></aside>
           <div id="launch-wizard-footer" hidden><span id="launch-unified-message" role="status"></span><button id="launch-unified-submit" type="button" class="primary-button">启动推理评估</button></div>
@@ -2229,7 +2246,101 @@
     pendingInference=null;launchServiceChoice='';$('launch-host').value='';$('launch-port').value='';$('launch-service').value='';nativeCheckpointIdentity=null;lineageCheckpointError='';
   }
   var evaluationStages=null;
-  function syncEvaluationStages(){
+  // One reusable diagnostic entry, using the existing managed benchmark API.
+  let frameBusy=false,framePoll=null,frameResultSignature='',frameHistoryRows=[];
+  const framePanel=$('frame-diagnostic');
+  function frameRequest(phase){
+    const val=id=>$(id).value,frame=val('frame-index').trim(),offsets=val('frame-offsets').split(',').map(x=>x.trim());
+    if(offsets.some(x=>x===''))throw Error('目标位移必须为逗号分隔的数值');
+    const r={kind:'b1k2026_stage_restore',mode:'parameterized_stage_eval',phase,gpu:Number(val('frame-gpu')),
+      episode:Number(val('frame-episode')),stage_id:val('frame-stage'),frame:frame===''?null:Number(frame),
+      offsets_cm:offsets.map(Number),clearance_m:Number(val('frame-clearance'))/100,
+      seed:Number(val('frame-seed')),max_steps:Number(val('frame-budget')),notes:'指定帧专项诊断'};
+    if(phase==='run'){
+      const row=frameHistoryRows.find(j=>j.id===val('frame-history'));
+      if(!row||row.config?.phase!=='inspect'||row.status!=='complete')throw Error('先选择已通过起点检查的记录');
+      const policy=selectedNativePolicy();
+      if(!policy||policy.state!=='ready'||!policy.checkpoint_sha256)throw Error('先选择已就绪的 A100 推理服务');
+      Object.assign(r,{positive_job:row.id,port:Number(policy.port),checkpoint_sha256:policy.checkpoint_sha256});
+    }
+    return r;
+  }
+  async function frameApi(path,body){
+    const response=await fetch('/api/benchmarks/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+    const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'专项诊断请求失败');return data;
+  }
+  function frameButtons(){
+    const row=frameHistoryRows.find(j=>j.id===$('frame-history').value);
+    $('frame-prepare').disabled=frameBusy;
+    $('frame-run').disabled=frameBusy||row?.config?.phase!=='inspect'||row?.status!=='complete';
+  }
+  function frameApplyRecord(row){
+    if(row?.config?.mode!=='parameterized_stage_eval')return;
+    const c=row.config;
+    for(const [id,v] of [['frame-episode',c.episode],['frame-stage',c.stage_id],['frame-index',c.frame??''],
+      ['frame-offsets',c.offsets_cm.join(',')],['frame-clearance',c.clearance_m*100],['frame-budget',c.max_steps],['frame-seed',c.seed]])$(id).value=String(v);
+  }
+  function frameMedia(run,file,type){
+    return '/api/benchmarks/'+type+'?'+new URLSearchParams({run,file});
+  }
+  function frameRender(detail){
+    const pane=$('frame-result'),r=detail.reports?.[0]?.data,j=detail.job;
+    const signature=JSON.stringify([j.id,j.status,r?.valid,r?.errors,r?.cases,r?.conditions]);
+    if(signature===frameResultSignature)return;frameResultSignature=signature;pane.replaceChildren();
+    const p=document.createElement('p');p.className='subtle';p.textContent=j.id+' · '+({complete:'已完成',failed:'失败',running:'运行中',starting:'启动中'}[j.status]||j.status);pane.append(p);
+    if(!r)return;
+    const rows=r.cases||r.conditions||{},keys=Object.keys(rows);
+    if(r.errors?.length){const err=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent='检查失败原因';pre.style.whiteSpace='pre-wrap';pre.textContent=r.errors.map(String).join('\n');err.append(summary,pre);pane.append(err);}
+    if(!keys.length)return;
+    const select=document.createElement('select'),media=document.createElement('div');select.setAttribute('aria-label','实验条件');
+    const legacy=j.config?.mode==='grasp_follow_v007';
+    for(const k of keys){const c=rows[k],o=document.createElement('option');o.value=k;o.textContent=(c.offset_cm??(c.offset_m*100))+' cm · '+(c.success===undefined?'起点检查':c.success?'成功':'失败');select.append(o);}
+    function show(){
+      media.querySelector('video')?.pause();media.replaceChildren();
+      const k=select.value,c=rows[k],info=document.createElement('p');info.className='subtle';
+      info.textContent=c.physical_check?'起始距离 '+(c.physical_check.center_distance_m*100).toFixed(1)+' cm · 指间无接触 · 夹爪间隙 '+(c.physical_check.finger_aabb_gap_m*100).toFixed(1)+' cm':c.steps!==undefined?c.steps+' 步'+(c.clean_precontact_steps!==undefined?' · 接触前有效 '+c.clean_precontact_steps+' 步':''):'物理检查';
+      media.append(info);
+      if(c.video_sha256){const video=document.createElement('video');video.controls=true;video.preload='metadata';video.style.width='100%';video.playbackRate=8;video.src=frameMedia(j.id,k+'.mp4','video');media.append(video);}
+      else if(c.images?.length){const grid=document.createElement('div');grid.style.display='grid';grid.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';grid.style.gap='4px';for(const file of c.images){const img=document.createElement('img');img.loading='lazy';img.alt=file;img.style.width='100%';img.src=frameMedia(j.id,file,'image');grid.append(img);}media.append(grid);}
+      if(legacy){const note=document.createElement('small');note.textContent='历史近接触试验，仅供录像回看，不作为目标跟随证据。';media.append(note);}
+    }
+    select.onchange=show;pane.append(select,media);show();
+  }
+  async function frameRefresh(preferred){
+    if(framePanel.hidden||!framePanel.open)return;
+    try{
+      const data=await frameApi('jobs');frameHistoryRows=data.jobs.filter(j=>['parameterized_stage_eval','grasp_follow_v007'].includes(j.config?.mode));
+      const sel=$('frame-history'),wanted=preferred||sel.value;sel.replaceChildren(new Option('选择记录',''));
+      for(const j of frameHistoryRows)sel.append(new Option(j.created_at+' · '+j.title+' · '+({complete:'完成',failed:'失败',running:'运行中',starting:'启动中'}[j.status]||j.status),j.id));
+      if(frameHistoryRows.some(j=>j.id===wanted))sel.value=wanted;
+      else if(frameHistoryRows.length)sel.value=frameHistoryRows[0].id;
+      frameButtons();
+      if(sel.value)frameRender(await frameApi('detail?run='+encodeURIComponent(sel.value)));
+      if(frameHistoryRows.some(j=>['starting','running','stopping'].includes(j.status))){clearTimeout(framePoll);framePoll=setTimeout(()=>void frameRefresh(),5000);}
+    }catch(e){$('frame-status').textContent=e.message;}
+  }
+  async function frameSubmit(phase){
+    if(frameBusy)return;frameBusy=true;frameButtons();
+    try{
+      const r=frameRequest(phase),p=await frameApi('preview',r);
+      if(!p.ready)throw Error('仿真 GPU 资源不足');
+      $('frame-status').textContent='配置检查通过，提交作业…';
+      const a=await frameApi('start',r);
+      $('frame-status').textContent='已提交 '+a.job.id;
+      await frameRefresh(a.job.id);
+    }catch(e){$('frame-status').textContent=e.message;}
+    finally{frameBusy=false;frameButtons();}
+  }
+  $('frame-stage').onchange=()=>{const pick=$('frame-stage').value==='task040_1967bff4ce71';$('frame-offsets').value=pick?'0,-5,5':'0';$('frame-clearance').value=pick?'20':'0';};
+  $('frame-prepare').onclick=()=>void frameSubmit('inspect');
+  $('frame-run').onclick=()=>void frameSubmit('run');
+  $('frame-refresh').onclick=()=>void frameRefresh();
+  $('frame-history').onchange=()=>{frameApplyRecord(frameHistoryRows.find(j=>j.id===$('frame-history').value));frameButtons();void frameRefresh();};
+  framePanel.ontoggle=()=>{if(framePanel.open)void frameRefresh();else{clearTimeout(framePoll);$('frame-result').querySelector('video')?.pause();}};
+  function syncEvaluationStages(){ 
+    framePanel.hidden=window.benchmarkWorkbench?.current()!=='b1k2026'||$('launch-kind').value!=='new';
+    if(framePanel.hidden){clearTimeout(framePoll);framePanel.open=false;}
+
     if(!window.workbenchStageScope)return;
     if(!evaluationStages)evaluationStages=window.workbenchStageScope.create($('launch-stage-selector'),'eval',()=>{pipelineDraft=null;updateLaunchWizard();});
     if(!wizardEnabled()||window.benchmarkWorkbench?.current()!=='b1k2026'||$('launch-kind').value!=='new'){evaluationStages.dispose();return;}
