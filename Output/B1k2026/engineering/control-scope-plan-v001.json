@@ -1,7 +1,7 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase1_scan_complete",
+  "status": "phase2_retarget_implemented_pending_test",
   "steps": [
     {
       "id": "E01",
@@ -16,12 +16,12 @@
     {
       "id": "E03",
       "title": "专家回放与可达性证书",
-      "status": "pending"
+      "status": "offline_bounded_ik_implemented_pending_real_trace_test"
     },
     {
       "id": "E04",
       "title": "派生数据登记与资源页/MCP",
-      "status": "read_only_catalog_implemented_pending_deploy"
+      "status": "read_only_catalog_live_ui_and_mcp_verified_derived_publish_pending"
     },
     {
       "id": "E05",
@@ -44,6 +44,18 @@
     "validation_episodes": 20,
     "right_only_train_candidates": 0,
     "right_only_validation_candidates": 0,
-    "limits": "初步严格阈值；原始完整阶段不满足静止筛选。未验证底盘实际位姿漂移/可达性，不能据此推断单臂学习失败。"
+    "limits": "初步严格阈值；原始完整阶段不满足静止筛选。未验证底盘实际位姿漂移/可达性，不能据此推断单臂学习失败。",
+    "live": {
+      "commit": "acf088dc05558f85773481fe7ea7ad72ea3f03f4",
+      "maintenance": "20261210-reload-both-acf088d",
+      "http_mcp_sha_match": true,
+      "firefox_8_stages_5_scopes": true,
+      "console_errors": 0
+    },
+    "retarget": {
+      "source_job": "20261207-033433-6dc3fe01",
+      "source": "train8000 earlier1740 positive up to295 steps",
+      "training_ready": false
+    }
   }
 }
