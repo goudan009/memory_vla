@@ -244,9 +244,12 @@ def sync(root, base):
             return 0
         metadata = {}
         try:
-            git(root, 'fetch', '--no-tags', 'origin', 'main')
+            # Refresh the exact tracking ref used by MCP status; do not rely
+            # on configured fetch refspecs or another client's FETCH_HEAD.
+            git(root, 'fetch', '--no-tags', 'origin',
+                'refs/heads/main:refs/remotes/origin/main')
             head = git(root, 'rev-parse', 'HEAD').strip()
-            target = git(root, 'rev-parse', 'FETCH_HEAD').strip()
+            target = git(root, 'rev-parse', 'refs/remotes/origin/main').strip()
             metadata = dict(local_before=head, remote=target)
             result = merge_target(root, target, base)
             metadata['local_after'] = git(root, 'rev-parse', 'HEAD').strip()
