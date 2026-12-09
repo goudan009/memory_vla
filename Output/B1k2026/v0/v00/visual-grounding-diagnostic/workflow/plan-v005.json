@@ -1,0 +1,81 @@
+{
+  "goal": "定位真实目标空间位移信息在冻结VLM、VLLN/VL self-attention及DiT的传递和因果利用瓶颈",
+  "created_at": "2026-12-09",
+  "author": "cloud research assistant",
+  "reason": "v004真实左右各5cm移位，10次前向显示首8步TCP横向响应弱；用户批准表征与因果分析，不再做遮挡",
+  "classification": {
+    "category": "科研故障诊断",
+    "theme": "目标视觉条件依赖",
+    "theme_id": "rg-v00-target-visual-dependence",
+    "scheme": "真实位置反事实的分层表征与因果传递",
+    "scheme_id": "rg-v00-visual-grounding-v001",
+    "note": "延续原方案的下一阶段；不新增方法/训练编号"
+  },
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "train_id": "b1k2026__v0__v00__train009",
+  "checkpoint": "Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+  "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+  "upstream_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "source_job": "20261209-114440-ab3c6655",
+  "source_receipt_sha256": "24d5f15ad71bd0f8e1369a3f617bac80092cc05a5fc9974643abc6baf9bd6750",
+  "budget": {
+    "training_steps": 0,
+    "simulation_rollouts": 0,
+    "source_conditions": [
+      "A",
+      "A_render",
+      "B_minus",
+      "B_plus"
+    ],
+    "noise_seed": 42,
+    "baseline_calls": 5,
+    "causal_calls_max": 7,
+    "total_native_calls_max": 12,
+    "device": "4090 if exact checkpoint registered; do not preempt Train010"
+  },
+  "references": [
+    "https://arxiv.org/abs/2603.19233",
+    "https://arxiv.org/abs/2610.10178",
+    "https://arxiv.org/abs/2611.32206",
+    "https://arxiv.org/abs/2608.02197"
+  ],
+  "mainline": [
+    "setup",
+    "representation",
+    "causal",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "setup",
+      "title": "复用真实移位输入与固定原始权重",
+      "after": [],
+      "acceptance": "实际v004作业已完成；receipt、RGB、非视觉输入、掩码hash、权重及固定上游源校验；全局查重；无新增仿真或训练"
+    },
+    {
+      "id": "representation",
+      "title": "VLM与动作专家分层表征",
+      "after": [
+        "setup"
+      ],
+      "acceptance": "A/A_repeat/A_render/B±固定seed42原生前向；记录Qwen视觉块/语言块/最终backbone/VLLN/VL self-attn/状态编码及每个DiT层每个去噪步真实输出、输入token ID/grid/image_mask；原位重渲染作为噪声对照。空间图仅在真实预处理映射已核验时输出；不将单anchor特征差异当作位置可解码证明；不伪造flash-attention权重"
+    },
+    {
+      "id": "causal",
+      "title": "原生特征替换与层级定位",
+      "after": [
+        "representation"
+      ],
+      "acceptance": "复用B_plus真实激活；完整backbone、image-only、non-image-only互换以及4个代表性DiT层首去噪步残差替换；A/B同噪声/状态/形状/掩码，完整替换验证B输出等价；保留原生解码、各组首8步关节差，若目标差异低于噪声底则不报告不稳定的归一化恢复率；不把层间相似度当因果证明"
+    },
+    {
+      "id": "report",
+      "title": "记录实测证据与局限",
+      "after": [
+        "causal"
+      ],
+      "acceptance": "保存原生trace、模块名、shape、seed、噪声hash、输入/输出hash、源码身份与实际job；说明单anchor不能证明普适线性可解码性，后续需要独立位置样本才做probe；按实际证据归类，释放本次资源"
+    }
+  ]
+}
