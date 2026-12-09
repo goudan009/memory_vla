@@ -44,6 +44,48 @@ class EngineeringStatusTests(unittest.TestCase):
         self.assertEqual(result["agents"]["running"], 1)
         self.assertEqual(set(result["errors"]), {"health", "receipts"})
 
+    def test_task_summary_binds_latest_dispatch(self):
+        messages = [
+            {"role": "user", "content": "[MemoryVLA request_id=previous-task]\n【任务】旧任务"},
+            {"role": "assistant", "content": "【进度】旧任务完成"},
+            {"role": "user", "content": "[MemoryVLA request_id=20261209-v005-native-mode-reload]\n原始技术指令", "timestamp": "2026-12-09T06:31:00Z"},
+            {"role": "assistant", "content": "正在执行。"},
+        ]
+        result = status._task_summary(messages)
+        self.assertEqual(result["task"], "准备 V005 诊断")
+        self.assertIsNone(result["progress"])
+        self.assertEqual(result["dispatched_at"], "2026-12-09T06:31:00Z")
+
+    def test_marked_task_labels_and_progress(self):
+        result = status._task_summary([
+            {"role": "user", "content": "【任务】测试工作台\n【目的】确认页面可用\n技术指令"},
+            {"role": "assistant", "content": "【进度】页面已打开"},
+        ])
+        self.assertEqual(result["task"], "测试工作台")
+        self.assertEqual(result["purpose"], "确认页面可用")
+        self.assertEqual(result["progress"], "页面已打开")
+
+    def test_no_raw_commands_or_credentials_in_task_summary(self):
+        result = status._task_summary([
+            {"role": "user", "content": "【任务】password 12345\n【目的】/etc/passwd"},
+            {"role": "assistant", "content": "【进度】Bearer abc123"},
+        ])
+        self.assertFalse(result["task_known"])
+        self.assertIsNone(result["purpose"])
+        self.assertIsNone(result["progress"])
+
+    def test_missing_history_keeps_active_session_visible(self):
+        def call(name, args):
+            if args["action"] == "list":
+                return {"ok": True, "status": "ok", "agents": [
+                    {"id": "fake", "name": "工作台优化", "status": "running"}]}
+            raise OSError("offline")
+        with patch.object(status, "_call", side_effect=call):
+            result = status._agents()
+        self.assertEqual(result["running"], 1)
+        self.assertFalse(result["active"][0]["task_known"])
+        self.assertEqual(result["active"][0]["state"], "running")
+
     def test_fixed_scope_only(self):
         with self.assertRaises(ValueError):
             status._call("engineering_action", {"action": "test"})
