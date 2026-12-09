@@ -15,29 +15,37 @@ MAX_ENVIRONMENTS = 4
 BEHAVIOR_SEED_SCHEDULE = 'base_seed_plus_control_tick_reset_zero-v1'
 
 
-def validate_behavior_seed_spec(spec):
-    """Only the approved original-model behavior pair may opt in."""
+def _seeded_placement(checkpoint_sha, gpu, port):
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
+    from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
+    return ((checkpoint_sha in {v[1] for v in MODELS.values()} and gpu == 3 and port == 5586)
+            or (checkpoint_sha == CHECKPOINT and gpu in (0, 1) and port == 5591))
+
+
+def validate_behavior_seed_spec(spec):
+    """Keep legacy paired controls and authorize the bounded Train009 root-cause test."""
     if (type(spec.get('behavior_seed')) is not int or spec['behavior_seed'] != 42
-            or spec.get('checkpoint_sha256') not in {v[1] for v in MODELS.values()}
-            or type(spec.get('gpu_index')) is not int or spec['gpu_index'] != 3
-            or type(spec.get('port')) is not int or spec['port'] != 5586
-            or spec.get('env', {}).get('CUDA_VISIBLE_DEVICES') != '3'
+            or type(spec.get('gpu_index')) is not int
+            or type(spec.get('port')) is not int
+            or not _seeded_placement(spec.get('checkpoint_sha256'), spec['gpu_index'], spec['port'])
+            or spec.get('env', {}).get('CUDA_VISIBLE_DEVICES') != str(spec['gpu_index'])
             or spec.get('task_name') != 'make_microwave_popcorn'
             or spec.get('method') != 'self_trained'
             or spec.get('control_mode') != 'temporal_ensemble'
             or spec.get('rtc') is not False
             or spec.get('language', {}).get('mode') != 'task_description'
             or spec.get('session_isolation') != SESSION_ISOLATION
-            or spec.get('spatial_diagnostics') or spec.get('residual_diagnostic') is not None):
-        raise ValueError('behavior seed requires the fixed original Task40 pair, GPU3/5586, seed42 TE/RTC off, without other diagnostics')
+            or spec.get('spatial_diagnostics') or spec.get('residual_diagnostic') is not None
+            or spec.get('visual_grounding') is not None):
+        raise ValueError('seeded service requires registered original Task40 checkpoint and placement, seed42 TE/RTC off')
 
 
 def _behavior_metadata(behavior):
     from benchmarks.b1k2026.simulation.behavior_takeover import MODELS
+    from benchmarks.b1k2026.diagnostics.target_shift_service import CHECKPOINT
     if (type(behavior.get('seed')) is not int or behavior['seed'] != 42
-            or behavior.get('checkpoint_sha256') not in {v[1] for v in MODELS.values()}):
-        raise ValueError('behavior seed requires the fixed original model pair and seed42')
+            or behavior.get('checkpoint_sha256') not in ({v[1] for v in MODELS.values()} | {CHECKPOINT})):
+        raise ValueError('behavior seed requires the registered original checkpoint and seed42')
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 
 
@@ -193,8 +201,9 @@ def main():
         gate.add_argument('--control-mode')
         native, _ = gate.parse_known_args(upstream_args)
         if (args.spatial_diagnostics or args.residual_diagnostic
-                or os.environ.get('CUDA_VISIBLE_DEVICES') != '3'
-                or native.port != 5586 or native.control_mode != 'temporal_ensemble'
+                or os.environ.get('CUDA_VISIBLE_DEVICES') not in ('0', '1', '3')
+                or not _seeded_placement(args.diagnostic_checkpoint_sha, int(os.environ['CUDA_VISIBLE_DEVICES']), native.port)
+                or native.control_mode != 'temporal_ensemble'
                 or not args.text_prompt or not args.behavior_seed_output):
             raise ValueError('behavior seed requires isolated GPU3/5586 original TE and no other diagnostics')
         output = Path(args.behavior_seed_output)
