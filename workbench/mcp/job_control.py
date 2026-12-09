@@ -23,8 +23,8 @@ except ImportError:
     )
 
 ROUTES = {"training": "/api/training", "inference": "/api/inference",
-          "evaluation": "/api/launch"}
-DEVICES = {"training": "a100", "inference": "a100", "evaluation": "local"}
+          "evaluation": "/api/launch", "benchmark": "/api/benchmarks"}
+DEVICES = {"training": "a100", "inference": "a100", "evaluation": "local", "benchmark": "local"}
 ALLOWED = {
     "training": set("""version run_id initiator notes engineering_only
         base_checkpoint base_sha256 data_manifest finetune gpu_index seed
@@ -47,6 +47,20 @@ ALLOWED = {
         video_steps_per_render engineering_smoke engineering_id
         diagnostic_capture stage_selection device""".split()),
 }
+# Only registered native B1K diagnostics, not arbitrary benchmark commands.
+BENCHMARK_KINDS = {"b1k2026_stage_restore", "b1k2026_action_diagnostic"}
+BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
+RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
+    phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
+    paired_job host unit_id checkpoint_sha256 observation_job""".split())
+RESTORE_MODES = {
+    "target_shift_v004", "single_arm_pilot", "behavior_earlier_policy",
+    "behavior_earlier_positive", "behavior_policy_takeover", "behavior_train_readback",
+    "native_spatial_capture", "native_geometry_capture", "both", "legacy_initial_state",
+    "native_scene_action_rebuild", "native_stage_certification", "official_state_capture",
+    "official_snapshot_smoke", "official_visual_replay", "official_stage_certification",
+    "official_stage_calibration", "official_stage_failure_trace",
+}
 BENCHMARK = "b1k2026"
 PROJECT = PurePosixPath("/nvme3/projects/memory_vla")
 MAX_BODY = 8192
@@ -58,7 +72,7 @@ def _fail(message: str, code: str = "invalid_job_request") -> WorkbenchError:
 
 def _kind(kind: str) -> str:
     if kind not in ROUTES:
-        raise _fail("kind must be training, inference or evaluation")
+        raise _fail("kind must be training, inference, evaluation or benchmark")
     return kind
 
 
@@ -67,8 +81,44 @@ def _json(value: Any) -> bytes:
                       separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 
+def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(request, dict):
+        raise _fail("explicit native benchmark request required")
+    config = dict(request)
+    # Strict native BenchmarkManager schemas do not take benchmark/device.
+    if config.pop("benchmark", BENCHMARK) != BENCHMARK or config.pop("device", "local") != "local":
+        raise _fail("benchmark must be native b1k2026 on a local GPU")
+    if type(config.get("gpu")) is not int or config["gpu"] < 0:
+        raise _fail("explicit local benchmark GPU required")
+    if config.get("kind") != "b1k2026_stage_restore":
+        raise _fail("start supports registered b1k2026_stage_restore modes; action diagnostics currently read/stop only")
+    if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
+        raise _fail("unsupported native restore mode or fields")
+    # The native typed prepare() remains authoritative for mode-specific
+    # schemas, snapshot identity, resource ownership and scientific budgets.
+    if len(_json(config)) > MAX_BODY:
+        raise _fail("native request exceeds 8192 bytes")
+    return config
+
+
+def _benchmark_row(value: dict[str, Any]) -> dict[str, Any]:
+    row = value.get("job", value)
+    if not isinstance(row, dict):
+        raise _fail("invalid benchmark row", "invalid_response")
+    return row
+
+
+def _benchmark_allowed(row: dict[str, Any]) -> bool:
+    return (row.get("kind") in BENCHMARK_KINDS
+            and row.get("legacy") is not True
+            and isinstance(row.get("id"), str)
+            and BENCHMARK_ID.fullmatch(row["id"]) is not None)
+
+
 def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
     kind = _kind(kind)
+    if kind == "benchmark":
+        return _benchmark_config(request)
     if not isinstance(request, dict) or set(request) - ALLOWED[kind]:
         raise _fail("unsupported native job fields")
     config = dict(request)
@@ -111,6 +161,9 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
 
 
 def _identity(kind: str, row: dict[str, Any]) -> str:
+    if kind == "benchmark":
+        row = _benchmark_row(row)
+        return row["id"] if _benchmark_allowed(row) else "unknown"
     if kind == "inference":
         pid, ticks = row.get("pid"), row.get("start_ticks")
         if type(pid) is int and pid > 0 and str(ticks).isdigit() and int(ticks) > 0:
@@ -153,12 +206,41 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
         for key in ("recipe_sha256", "data_manifest_sha256", "source_revision"):
             if native.get(key) is not None:
                 identity[key] = native[key]
+    if kind == "benchmark":
+        # Stable scientific identities, not GPU usage or live service logs.
+        identity["stages"] = []
+        for stage in native.get("stages", []):
+            spec = stage.get("spec") or {}
+            policy = spec.get("policy") or {}
+            identity["stages"].append({
+                "name": stage.get("name"),
+                "source_sha256": spec.get("source_sha256"),
+                "checkpoint_sha256": spec.get("checkpoint_sha256"),
+                "snapshot_sha256": spec.get("snapshot_sha256"),
+                "certificate": spec.get("certificate"),
+                "policy_process": {k: policy.get(k) for k in
+                    ("pid", "start_ticks", "checkpoint_sha256", "port")},
+            })
+        if not identity["stages"]:
+            raise _fail("native benchmark preview lacks stages", "invalid_response")
     return hashlib.sha256(_json({"kind": kind, "request": config,
                                 "identity": identity})).hexdigest()
 
 
 def _summary(kind: str, row: dict[str, Any]) -> dict[str, Any]:
-    if kind == "training":
+    if kind == "benchmark":
+        config = row.get("config") or {}
+        state = row.get("status") or row.get("state")
+        result = {
+            "kind": "benchmark", "benchmark_kind": row.get("kind"),
+            "name": row.get("title"), "mode": config.get("mode"),
+            "device": "local", "gpu": config.get("gpu"),
+            "state": state, "active": state in ("starting", "running", "stopping"),
+            "created_at": row.get("created_at"),
+            "progress": {k: row.get(k) for k in ("completed", "total", "step", "steps")},
+            "config": config,
+        }
+    elif kind == "training":
         result = _normalise_training_job(row, device=DEVICES[kind])
     elif kind == "inference":
         result = _normalise_inference_job(row, device=DEVICES[kind])
@@ -221,13 +303,26 @@ class JobControl:
 
     async def _rows(self, kind: str) -> list[dict[str, Any]]:
         kind = _kind(kind)
-        params = {"benchmark": BENCHMARK}
-        if kind != "evaluation":
+        params = {} if kind == "benchmark" else {"benchmark": BENCHMARK}
+        if kind not in ("evaluation", "benchmark"):
             params["device"] = DEVICES[kind]
         value = await self.workbench._request(ROUTES[kind] + "/jobs", params=params)
         if isinstance(value, dict) and (value.get("device_errors") or value.get("error")):
             raise _fail("Native inventory incomplete; no action taken", "inventory_unavailable")
-        return _jobs_from_payload(value, kind)
+        rows = _jobs_from_payload(value, kind)
+        return [row for row in rows if _benchmark_allowed(row)] if kind == "benchmark" else rows
+
+    async def list_benchmarks(self, limit: int = 30, mode: str | None = None) -> dict[str, Any]:
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise _fail("limit must be 1..100")
+        if mode is not None and (not isinstance(mode, str) or not re.fullmatch(r"[a-z0-9_]{1,64}", mode)):
+            raise _fail("invalid mode filter")
+        rows = [_summary("benchmark", row) for row in await self._rows("benchmark")
+                if mode is None or (row.get("config") or {}).get("mode") == mode]
+        rows.sort(key=lambda row: (row["active"], row.get("created_at") or ""), reverse=True)
+        return {"ok": True, "status": "ok", "total": len(rows),
+                "active_count": sum(row["active"] for row in rows),
+                "jobs": rows[:limit], "truncated": len(rows) > limit}
 
     async def _find(self, kind: str, job_id: str) -> dict[str, Any]:
         if not job_id or job_id == "unknown":
@@ -272,6 +367,9 @@ class JobControl:
         if preview["preview_sha256"] != preview_sha256:
             raise _fail("request or checkpoint changed; obtain a fresh preview", "preview_mismatch")
         receipt = await self._post(kind, "start", config)
+        if kind == "benchmark" and _identity(kind, receipt) == "unknown":
+            raise _fail("Native benchmark start receipt missing exact job identity; inspect inventory; do not retry",
+                        "submission_unknown")
         expected = _checkpoint_hash(kind, preview["native_preview"])
         actual = _checkpoint_hash(kind, receipt)
         if expected and actual and actual != expected:
@@ -301,6 +399,38 @@ class JobControl:
             for key in ("epoch_progress", "checkpoint_index", "log_tail"):
                 if key in detail:
                     result[key] = detail[key][-12000:] if isinstance(detail[key], str) else detail[key]
+        elif kind == "benchmark":
+            detail = await self.workbench._request("/api/benchmarks/detail", params={"run": job_id})
+            if not isinstance(detail, dict) or _identity(kind, detail) != job_id:
+                raise _fail("native benchmark detail identity mismatch", "invalid_response")
+            result = _summary(kind, _benchmark_row(detail))
+            result["log_tail"] = str(detail.get("log") or "")[-12000:]
+            plan = detail.get("plan") or {}
+            result["source_digest"] = plan.get("source_digest")
+            result["output"] = str(PROJECT / "outputs/benchmarks/web" / job_id)
+            result["reports"] = []
+            remaining = 48000
+            for report in (detail.get("reports") or [])[:20]:
+                if not isinstance(report, dict):
+                    continue
+                size = len(_json(report))
+                if size <= remaining:
+                    result["reports"].append(report)
+                    remaining -= size
+                else:
+                    data = report.get("data")
+                    if not isinstance(data, dict):
+                        data = {}
+                    summary = {k: data[k] for k in
+                        ("protocol", "passed", "valid", "success", "worker_pid",
+                         "control_steps", "forward_calls", "forward_seeds_completed",
+                         "capture_valid", "render_receipt_sha256", "errors", "remote_output")
+                        if k in data}
+                    if len(_json(summary)) > 2000:
+                        summary = {"passed": data.get("passed"), "valid": data.get("valid")}
+                    result["reports"].append({"name": report.get("name"),
+                        "data": summary, "truncated": True, "original_bytes": size})
+            result["report_count"] = len(detail.get("reports") or [])
         elif kind == "evaluation":
             records = row.get("stage_records")
             if not isinstance(records, list):
@@ -329,6 +459,10 @@ class JobControl:
                 if row.get(key) is None:
                     raise _fail("native process identity incomplete")
                 config[key] = row[key]
+        elif kind == "benchmark":
+            if state not in ("starting", "running", "stopping"):
+                raise _fail("only an active native benchmark may be stopped")
+            config = {"run": job_id}
         else:
             if state not in ("running", "starting"):
                 raise _fail("only an active evaluation may be paused")
