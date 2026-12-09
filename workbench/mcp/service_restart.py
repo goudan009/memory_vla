@@ -138,13 +138,14 @@ async def inventory(client):
     keep = protected_jobs(native)
     if protected_jobs(legacy):
         raise ValueError('unexpected legacy training identity')
-    for rows in (checked_rows(bench),checked_rows(pipe1),checked_rows(pipe2)):
+    for kind, rows in (('benchmark',checked_rows(bench)),
+                       ('pipeline',checked_rows(pipe1)),('pipeline',checked_rows(pipe2))):
         for row in rows:
             # submitted pipeline receipts may be historical, but only allow
             # them if the native/legacy inventory was complete and no local
             # evaluation/inference remains active.
             state = row.get('state') or row.get('status')
-            if state not in TERMINAL and not (rows is not None and
+            if state not in TERMINAL and not (kind == 'pipeline' and
                     state == 'submitted' and row.get('evaluation_id')):
                 raise ValueError('active benchmark or pipeline: '+str(row.get('id','unknown')))
     if auto.get('available') is not True or auto.get('last_error'):
@@ -270,6 +271,7 @@ async def execute(root,request_id):
                                check=True,timeout=90,capture_output=True,text=True)
                 row['services_after'].append(await ready(unit['unit'],unit['pid']))
                 write_receipt(root,row)
+            source_check(root,row['expected_commit'])
             after = await client.get_experiments(benchmark='b1k2026',limit=100)
             if after.get('status') != 'ok' or after.get('read_errors'):
                 raise ValueError('post-restart training inventory incomplete')
@@ -282,7 +284,7 @@ async def execute(root,request_id):
             row.update(status='completed',ok=True,protected_after=[
                 {'id':j['id'],'state':rows[j['id']]['state'],
                  'step':rows[j['id']]['progress']['step']} for j in row['protected_before']])
-    except (Exception,) as error:
+    except Exception as error:
         row.update(ok=False,status='failed' if row.get('restart_attempted') else 'blocked',
                    error=str(error)[:500] if isinstance(error,(ValueError,MaintenanceBusy)) else type(error).__name__)
     write_receipt(root,row)

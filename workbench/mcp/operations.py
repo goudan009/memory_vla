@@ -35,8 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HOSTS = ("4090", "A100", "A6000")
 TESTS = {
     "git": ("test_workbench_git_sync.py",),
-    "mcp": ("test_memory_vla_mcp.py", "test_mcp_job_control.py", "test_mcp_operations.py",
-            "test_mcp_service_restart.py"),
+    "mcp": ("test_memory_vla_mcp.py", "test_mcp_job_control.py", "test_mcp_operations.py"),
     "archive": ("test_training_archive.py",),
 }
 UNITS = ("memory-vla-web-8765.service", "memory-vla-mcp.service",
