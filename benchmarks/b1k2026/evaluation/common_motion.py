@@ -60,7 +60,17 @@ class MotionRecorder:
         self.error=f"{type(error).__name__}: {error}"
         self.receipt=None
 
-    def record(self,tick,action,positions=None,velocities=None):
+    def record(self,tick,action,positions=None,velocities=None,*,robot_pose=None,eef_world=None):
+        spatial={}
+        try:
+            if robot_pose is not None:
+                p,q=map(vector,robot_pose)
+                if len(p)==3 and len(q)==4 and math.isclose(math.sqrt(sum(v*v for v in q)),1.0,abs_tol=1e-3):
+                    spatial["robot_pose"]=dict(position=p,quaternion=q)
+            if eef_world:
+                spatial["eef_world_m"]={str(k):p for k,v in eef_world.items() if len(p:=vector(v))==3}
+        except (ValueError,TypeError,RuntimeError):
+            pass
         if self.stream is None:return
         try:
             if tick!=self.steps+1:
@@ -73,7 +83,7 @@ class MotionRecorder:
             shape=(len(a),len(q) if q is not None else None)
             if self.shape is None:self.shape=shape
             if self.shape!=shape:raise ValueError("native motion layout changed")
-            self._write(dict(event="step",tick=tick,action=a,joint_positions=q,joint_velocities=dq))
+            self._write(dict(event="step",tick=tick,action=a,joint_positions=q,joint_velocities=dq,**spatial))
             self.steps=tick
         except Exception as exc:
             self.abort(exc)

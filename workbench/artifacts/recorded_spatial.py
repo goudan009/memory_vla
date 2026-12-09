@@ -24,7 +24,7 @@ def target_in_robot_frame(target, base, quat):
     delta=[a-b for a,b in zip(target,base)]
     return [sum(rotation[j][i]*delta[j] for j in range(3)) for i in range(3)]
 
-def recover_spatial(trace,identity,ticks,steps):
+def recover_spatial(trace,identity,ticks,steps,stages=None):
     raw=trace.read_bytes()
     if hashlib.sha256(raw).hexdigest()!=identity["trace_sha256"]:
         raise ValueError("spatial trace hash changed")
@@ -61,6 +61,34 @@ def recover_spatial(trace,identity,ticks,steps):
         out["target_region"]={"kind":"approximate_bag_origin_neighborhood",
             "radius_m":0.10,"frame":"robot_base_local",
             "note":"Illustrative 10 cm radius around the recorded bag origin (stage proximity event threshold); not object extent or calibrated grasp tolerance."}
+    # Object origin only, never imply an exact door handle or button contact.
+    from benchmarks.b1k2026.evaluation.task40_predicates import STAGE_IDS
+    target_keys=("microwave","microwave","bag","bag","microwave","microwave","microwave","microwave")
+    stage_labels=("导航至微波炉","开门","导航至袋子","抓袋","搬运至微波炉","放入","关门","开机")
+    bounds=[]
+    end=0
+    for stage in stages or []:
+        count=stage.get("steps")
+        stage_id=stage.get("stage_id")
+        if type(count) is not int or count<0 or stage_id not in STAGE_IDS:
+            bounds=[];break
+        if count:
+            i=STAGE_IDS.index(stage_id)
+            bounds.append((end,end+count,target_keys[i],stage_labels[i]))
+        end+=count
+    if end==steps and bounds:
+        targets=[]
+        for t in ticks:
+            b=next((v for v in bounds if v[0]<=t<v[1]),bounds[-1] if t==steps else None)
+            if b is None:
+                targets.append(None);continue
+            key,label=b[2:]
+            obj=records[t]["physical_state"].get("object_poses",{}).get(key,{})
+            pos=vector(obj.get("position"),3)
+            local=target_in_robot_frame(pos,base[t],quats[t])
+            targets.append(dict(key=key,stage=label,world_m=pos,base_m=local,
+                quaternion_xyzw=vector(obj.get("quaternion"),4),reference="object_origin"))
+        out["stage_targets"]=targets
     for arm in ("left","right"):
         samples=[]
         for i,r in enumerate(records):
@@ -89,13 +117,24 @@ def recover_spatial(trace,identity,ticks,steps):
     return out
 
 def attach_spatial(data,directory,row,terminal):
-    if not data.get("available") or data.get("scope")=="full_task":return data
+    if not data.get("available"):return data
+    if data.get("scope")=="full_task":
+        c=data.get("curves") or {}
+        base=c.get("recorded_base_world_m") or []
+        quat=c.get("recorded_base_quaternion_xyzw") or []
+        ticks=c.get("control_tick") or []
+        if len(base)==len(quat)==len(ticks) and base and vector(base[0],3) and vector(quat[0],4):
+            data["recorded_spatial"]=dict(ticks=ticks,initial_base_world_m=base[0],
+                initial_base_quaternion_xyzw=quat[0],base_world_m=base,base_quaternion_xyzw=quat,
+                reference="first recorded executed control tick; not pre-action reset",
+                arms={arm:dict(eef_world_m=c[arm+"_eef_world_m"]) for arm in ("left","right") if arm+"_eef_world_m" in c})
+        return data
     try:
         binding=terminal(directory,row)
         if binding is None:return data
         trace,_,identity=binding
         if identity!=data.get("identity"):raise ValueError("episode identity changed")
-        data["recorded_spatial"]=recover_spatial(trace,identity,data["curves"]["control_tick"],data["summary"]["control_steps"])
+        data["recorded_spatial"]=recover_spatial(trace,identity,data["curves"]["control_tick"],data["summary"]["control_steps"],row.get("stages"))
     except (ValueError,TypeError,KeyError,OSError,OverflowError) as exc:
         data["recorded_spatial_error"]=str(exc)
     return data

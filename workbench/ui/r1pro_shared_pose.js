@@ -48,13 +48,15 @@ function diagCommonPose(data,s){
   if(s.r1ShowGraspRegion===undefined)s.r1ShowGraspRegion=true;
   const spatial=data.recorded_spatial,region=spatial?.target_region;
   const regionByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.bag_base_m?.[i]]));
-  const regionReady=modelFrameMatches();
+  const stageTargetByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.stage_targets?.[i]]));
+  const stageTargetsReady=Array.from(stageTargetByTick.values()).some(v=>v?.world_m);
+  const regionReady=modelFrameMatches()||stageTargetsReady;
   function modelFrameMatches(){return view.pose_model?.frame==='robot_base_local'&&region?.frame==='robot_base_local'&&region?.kind==='approximate_bag_origin_neighborhood'&&diagFinite(region.radius_m)&&region.radius_m>0&&regionByTick.size>0;}
   const frameToggle=diagnosticNode('select');frameToggle.setAttribute('aria-label','姿态坐标系');
   for(const [value,label] of [['fixed','初始底盘系'],['local','随动底盘系']]){const option=diagnosticNode('option',label);option.value=value;frameToggle.append(option);}
   opts.append(frameToggle);
-  const regionToggle=toggle('目标区','r1ShowGraspRegion');
-  regionToggle.parentElement.title='真实物体原点周围的10 cm半径示意区，并非物体尺寸或标定抓取容差。';
+  const regionToggle=toggle('目标','r1ShowGraspRegion');
+  regionToggle.parentElement.title='阶段对应物体的真实原点；袋子10 cm示意区不是物体尺寸或抓取容差。';
   regionToggle.disabled=!regionReady;
   toggle('末端轨迹','r1ShowTrail');
   const reset=diagnosticNode('button','重置视角');reset.type='button';opts.append(reset);
@@ -212,8 +214,11 @@ function diagCommonPose(data,s){
     // instead use the requested step, identical to the control buttons.
     const sel=highlight(),target=targetState(q[i],tick),over=diagLimitAt(data,s.tick);
     if(target?.pose)target.pose=transformPose(target.pose,tick);
-    const targetWorld=worldTargetByTick.get(tick);
-    const center=regionReady&&s.r1ShowGraspRegion?(fixedFrame()?(vec(targetWorld,3)?mv(initialInverse,sub(targetWorld,origin)):null):regionByTick.get(tick)):null;
+    const stageTarget=stageTargetByTick.get(tick);
+    const targetWorld=stageTargetsReady?stageTarget?.world_m:worldTargetByTick.get(tick);
+    const targetLocal=stageTargetsReady?stageTarget?.base_m:regionByTick.get(tick);
+    const center=regionReady&&s.r1ShowGraspRegion?(fixedFrame()?(vec(targetWorld,3)?mv(initialInverse,sub(targetWorld,origin)):null):targetLocal):null;
+    const targetRadius=stageTarget&&stageTarget.key!=='bag'?0:(region?.radius_m||0);
     const showRegion=Array.isArray(center)&&center.length===3&&center.every(diagFinite);
     canvas.dataset.limitIndices=[...over.indices].join(',');
     canvas.dataset.limitGroups=[...over.groups].join(',');
@@ -239,18 +244,21 @@ function diagCommonPose(data,s){
     }
     if(showRegion){
       // Orthographic projection of an explicitly illustrative spherical region.
-      const p=project(center),radius=region.radius_m*scale;
+      const p=project(center),radius=targetRadius*scale;
+      if(targetRadius>0){
       ctx.beginPath();ctx.arc(p[0],p[1],radius,0,Math.PI*2);
       ctx.fillStyle='#c79a5330';ctx.fill();ctx.strokeStyle='#b38643';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);
       for(const axes of [[0,1],[0,2],[1,2]]){
         let prev=null;
         for(let k=0;k<=32;k++){
           const a=k/32*2*Math.PI,pt=center.slice();
-          pt[axes[0]]+=Math.cos(a)*region.radius_m;pt[axes[1]]+=Math.sin(a)*region.radius_m;
+          pt[axes[0]]+=Math.cos(a)*targetRadius;pt[axes[1]]+=Math.sin(a)*targetRadius;
           if(prev)line(prev,pt,'#b3864370',1);prev=pt;
         }
       }
-      ctx.fillStyle='#b38643';ctx.beginPath();ctx.arc(p[0],p[1],3,0,Math.PI*2);ctx.fill();
+      }
+      ctx.fillStyle='#b38643';ctx.beginPath();ctx.arc(p[0],p[1],5,0,Math.PI*2);ctx.fill();
+      if(stageTarget){ctx.font='11px sans-serif';ctx.fillText(({microwave:'微波炉',bag:'爆米花袋',bar:'台面'})[stageTarget.key]||stageTarget.key,p[0]+7,p[1]-6);}
 
     }
     const trails=s.r1ShowTrail===true;
@@ -301,7 +309,7 @@ function diagCommonPose(data,s){
     }
     if(s.tab==='visual')facts.push('相机视锥仅在真实相机安装与内参绑定后显示');
     if(s.r1ShowGraspRegion){
-      if(showRegion)facts.push('袋子原点周围 '+Math.round(region.radius_m*100)+' cm 半径示意区，不代表物体尺寸或有效抓取容差');
+      if(showRegion)facts.push(stageTarget?stageTarget.stage+' · 物体原点，非把手/按钮/放置接触点':'袋子原点示意区，非物体尺寸或有效抓取容差');
       else facts.push('当前采样未绑定目标局部位置，不绘制推测范围');
     }
     const limitLabels=items=>items.map(m=>(names[m.group]||m.group)+' '+m.label).join('、');

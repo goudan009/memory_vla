@@ -272,6 +272,18 @@ def _read_common_motion(parent, native, receipt):
     curves=dict(action_control_tick=[ticks[i] for i in ids],applied_physical_action=[actions[i] for i in ids])
     if q:
         curves.update(control_tick=[ticks[i] for i in ids],joint_positions=[q[i] for i in ids],joint_velocities=[dq[i] for i in ids])
+    from .recorded_spatial import vector
+    if q:
+        pose_rows=rows[1:-1]
+        base=[vector((r.get("robot_pose") or {}).get("position"),3) for r in pose_rows]
+        quat=[vector((r.get("robot_pose") or {}).get("quaternion"),4) for r in pose_rows]
+        if base[0] is not None and quat[0] is not None:
+            curves["recorded_base_world_m"]=[base[i] for i in ids]
+            curves["recorded_base_quaternion_xyzw"]=[quat[i] for i in ids]
+        for arm in ("left","right"):
+            positions=[vector((r.get("eef_world_m") or {}).get(arm),3) for r in pose_rows]
+            if any(v is not None for v in positions):
+                curves[arm+"_eef_world_m"]=[positions[i] for i in ids]
     return curves,motion_variation(dq,ticks) if dq else None,layout
 
 

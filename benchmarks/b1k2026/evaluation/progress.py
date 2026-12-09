@@ -87,7 +87,13 @@ class TaskProgressMetric:
                     # has no verified logical-environment robot property.
                     self.motion.record(self.steps,action)
                 else:
-                    self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities())
+                    pose=None
+                    eef={}
+                    try:pose=robot.get_position_orientation()
+                    except (AttributeError,RuntimeError,ValueError):pass
+                    try:eef={str(arm):robot.get_eef_position(arm) for arm in robot.arm_names}
+                    except (AttributeError,RuntimeError,ValueError):pass
+                    self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities(),robot_pose=pose,eef_world=eef)
             except Exception as error:
                 self.motion.abort(error)
         self.legacy.step()
