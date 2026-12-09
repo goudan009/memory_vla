@@ -8,6 +8,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import json
+import re
 from pathlib import Path
 import subprocess
 import urllib.request
@@ -26,11 +27,17 @@ UNITS = {
 
 
 def _call(name, arguments):
-    # Stateless JSON MCP endpoint. Only these two preselected read operations.
-    if (name, arguments) not in (
+    # Fixed read operations only; session history is read only for project
+    # sessions discovered through agent_query(list), which also checks ownership.
+    allowed = (name, arguments) in (
         ("get_resources", {"view": "health"}),
         ("agent_query", {"action": "list", "limit": 50}),
-    ):
+    )
+    if name == "agent_query" and set(arguments) == {"action", "session_id", "limit"}:
+        allowed = (arguments.get("action") == "messages" and arguments.get("limit") == 100
+                   and isinstance(arguments.get("session_id"), str)
+                   and re.fullmatch(r"[0-9a-fA-F-]{36}", arguments["session_id"]) is not None)
+    if not allowed:
         raise ValueError("unsupported status query")
     request = urllib.request.Request(MCP_URL, data=json.dumps({
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -96,16 +103,110 @@ def _health():
                          for k in ("status", "reason", "checked_at")})
 
 
+# Known existing dispatches get plain-language labels, never raw command text.
+# Future cloud dispatches carry explicit human-readable fields in the message.
+_TASK_LABELS = (
+    ("v005-4090-model-transfer", "传输 Train009 权重", "把推理权重复制到4090，用于 V005 视觉诊断"),
+    ("v005-native-mode-reload", "准备 V005 诊断", "测试诊断代码并加载 MCP，让新实验可以启动"),
+    ("graph-unclassified", "整理实验归属", "把未归类的实验关联到已有方案"),
+    ("reload-workbench-ui", "更新工作台页面", "重载工作台并验证工程状态与设备页面"),
+    ("engineering-status-ui", "验证工程状态页面", "测试页面及服务状态读取"),
+    ("ten-tool-mcp", "加载精简后的 MCP", "验收十个统一控制入口"),
+    ("mcp-operations-cpu-release", "验收 MCP 新功能", "执行 CPU 测试并加载新接口"),
+    ("git-only-sync-bootstrap", "修复代码同步", "使本地仓库追上 GitHub"),
+)
+
+
+def _safe_label(value, max_len=88):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    # Only short, natural-language labels; no raw paths, URLs, shell
+    # fragments, long opaque tokens, credentials or arbitrary log text.
+    if not value or len(value) > max_len:
+        return None
+    if not re.fullmatch(r"[\u4e00-\u9fffA-Za-z0-9 ，。；：、（）()·%+_-]+", value):
+        return None
+    if re.search(r"(token|password|secret|api.?key|bearer|jwt|密码|密钥|令牌)|[A-Za-z0-9_-]{25,}",
+                 value, re.IGNORECASE):
+        return None
+    return value
+
+
+def _marked(text, label, max_len=88):
+    match = re.search(r"(?m)^【"+label+r"】[ \t]*(.+)$", text)
+    return _safe_label(match.group(1), max_len) if match else None
+
+
+def _task_summary(messages):
+    """Bind to latest actual user dispatch, not the Agent's historical topic."""
+    rows = [m for m in messages if isinstance(m, dict)]
+    # CloudCLI returns chronological history. Preserve order if timestamps
+    # are missing; do not carry a previous task's progress forward.
+    if rows and all(isinstance(m.get("timestamp"),str) for m in rows):
+        rows.sort(key=lambda m: m["timestamp"])
+    index = next((i for i in range(len(rows)-1,-1,-1)
+                  if rows[i].get("role") == "user" and isinstance(rows[i].get("content"),str)), None)
+    if index is None:
+        return {"task": "当前任务未读取到", "purpose": None, "progress": None,
+                "dispatched_at": None, "task_known": False}
+    user = rows[index]
+    content = user["content"]
+    request = re.match(r"\[MemoryVLA request_id=([A-Za-z0-9._:-]{8,128})\]",content)
+    request_id = request.group(1).lower() if request else ""
+    title = _marked(content,"任务",48)
+    purpose = _marked(content,"目的",88)
+    if not title:
+        for key, known_title, known_purpose in _TASK_LABELS:
+            if key in request_id:
+                title, purpose = known_title, known_purpose
+                break
+    replies = [m for m in rows[index+1:] if m.get("role") == "assistant"
+               and isinstance(m.get("content"), str)]
+    if not title:
+        # Older Agents often start with a short explicit topic. It is a
+        # reported topic, not an invented description of task success.
+        for reply in replies:
+            match = re.search(r"主题[：:]\s*([^；;。\n]+)",reply["content"])
+            title = _safe_label(match.group(1),48) if match else None
+            if title:
+                break
+    progress = None
+    # Only the latest explicit progress report belonging to this dispatch.
+    # Do not infer execution progress from tool calls or planning prose.
+    for reply in reversed(replies):
+        progress = _marked(reply["content"],"进度",88)
+        if progress:
+            break
+    return dict(task=title or "当前任务尚无简短说明", purpose=purpose,
+                progress=progress, dispatched_at=user.get("timestamp"),
+                task_known=title is not None)
+
+
 def _agents():
     data = _call("agent_query", {"action": "list", "limit": 50})
     rows = data.get("agents")
     if not isinstance(rows, list):
         raise ValueError("invalid agent inventory")
-    return dict(total=len(rows), active=[dict(name=str(r.get("name") or "Agent")[:100],
-        state=str(r.get("status") or "unknown")[:32]) for r in rows
-        if isinstance(r, dict) and r.get("status") == "running"][:10],
-        running=sum(isinstance(r, dict) and r.get("status") == "running" for r in rows),
-        unknown=sum(isinstance(r, dict) and r.get("status") not in ("running", "idle") for r in rows))
+    active = [r for r in rows if isinstance(r,dict) and r.get("status")=="running"]
+    active.sort(key=lambda r:str(r.get("last_activity") or ""), reverse=True)
+
+    def describe(row):
+        base = dict(name=_safe_label(row.get("name"),60) or "未命名 Agent",
+                    state="running", last_activity=row.get("last_activity"))
+        try:
+            history = _call("agent_query", {"action":"messages",
+                "session_id":row["id"],"limit":100})
+            return dict(base, **_task_summary(history.get("messages") or []))
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError):
+            return dict(base, task="任务详情暂不可查", purpose=None, progress=None,
+                        dispatched_at=None, task_known=False)
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        tasks = list(pool.map(describe, active[:10]))
+    return dict(total=len(rows), active=tasks, running=len(active),
+        truncated=len(active)>len(tasks) or data.get("total",len(rows))>len(rows),
+        partial=data.get("status")!="ok",
+        unknown=sum(isinstance(r,dict) and r.get("status") not in ("running","idle","archived") for r in rows))
 
 
 def _receipts(root):
