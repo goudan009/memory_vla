@@ -2162,7 +2162,7 @@
       $('page-'+name).hidden=name!==page;
       $('page-tab-'+name).setAttribute('aria-selected',String(name===page));
     }
-    $('service-overview').hidden=false;
+    if($('service-overview'))$('service-overview').hidden=false;
     if(page!=='results'){
       stopPreview();$('video-player').pause();renderPreviewControl(selected);
     }
@@ -6814,7 +6814,7 @@ function diagCommonPose(data,s){
 <script src="/agent_experiments.js"></script>
 <script>
   if(agentBoardPage){
-    $('service-overview').hidden=false;
+    if($('service-overview'))$('service-overview').hidden=false;
     refresh();
   }else{
     if(workbenchPageFromURL()!=='results') selectPage(workbenchPageFromURL(),false);
