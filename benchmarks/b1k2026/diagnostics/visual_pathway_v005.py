@@ -70,42 +70,7 @@ def inputs(directory):
     return conditions,mask_metrics,mask_arrays
 
 def prepare(manager,request):
-    if (set(request)!={"kind","mode","gpu","capture_job","seed","attempt","notes"}
-        or request["kind"]!="b1k2026_stage_restore" or request["mode"]!=MODE
-        or request["capture_job"]!=SOURCE_JOB or type(request["gpu"]) is not int
-        or request["gpu"] not in (0,1) or type(request["seed"]) is not int or request["seed"]!=42
-        or type(request["attempt"]) is not int or request["attempt"]!=1
-        or not isinstance(request["notes"],str) or len(request["notes"])>500):
-        raise ValueError("registered v005 request only")
-    for p in manager.runs.glob("*/visual-pathway-spec.json"):
-        if json.loads(p.read_text()).get("mode")==MODE:
-            raise ValueError("v005 already registered; inspect existing result")
-    directory=manager._directory(SOURCE_JOB)
-    result=json.loads((directory/"target-shift.json").read_text())
-    if (json.loads((directory/"state.json").read_text()).get("status")!="complete"
-        or result.get("valid") is not True or result.get("forward_calls")!=10
-        or result.get("render_receipt_sha256")!=SOURCE_RECEIPT):
-        raise ValueError("verified completed v004 required")
-    inputs(directory)
-    python=UPSTREAM/".venv/bin/python"
-    if not python.is_file() or not (WEIGHT/"processor_config.json").is_file():
-        raise ValueError("local pinned upstream or exact transferred Train009 checkpoint missing")
-    upstream_check()
-    from benchmarks.b1k2026.simulation.single_arm_pilot import gpu_available
-    gpu,uuid=gpu_available(request["gpu"])
-    spec=dict(request,checkpoint_sha256=CHECKPOINT,source_receipt_sha256=SOURCE_RECEIPT,
-              source_sha256={p:digest(manager.root/p) for p in FILES},upstream_revision=REV,
-              source_directory=str(directory),gpu_uuid=uuid,max_native_calls=12)
-    argv=[str(python),"-u","-m","benchmarks.b1k2026.diagnostics.visual_pathway_v005",
-          "--spec","{run}/visual-pathway-spec.json","--output","{run}/visual-pathway.json"]
-    return dict(config=dict(request,category="research_diagnostic"),
-        title="V0.0 · visual pathway v005",gpu=gpu,ready=gpu["free_mb"]>=20000,
-        required_free_mb=20000,source_files=list(FILES),
-        stages=[dict(name="Native VLM/DiT representation and activation patching",argv=argv,
-                     spec=spec,spec_file="visual-pathway-spec.json",report="visual-pathway.json")],
-        environment=dict(PYTHONPATH=os.pathsep.join((str(manager.root),str(UPSTREAM),str(manager.root/"src"))),
-                         HF_HUB_CACHE="/nvme3/models/.hf-cache/hub",HF_HUB_OFFLINE="1",
-                         TRANSFORMERS_OFFLINE="1",GROOT_HF_LOCAL_FIRST="1",GROOT_PATCH_MISTRAL="1"))
+    raise ValueError("v005 is A100 inference-only; use the registered native inference mode train009-visual-pathway-v005")
 
 def tensor(x):
     import torch
@@ -415,31 +380,43 @@ def attention_summary(row,maps,original_maps):
                 "target_enrichment":enrich(frac),"original_region_enrichment":enrich(original)}
     return result
 
-def run(spec,output):
-    from workbench.jobs.benchmarks import atomic_json
-    import torch
-    from benchmarks.b1k2026.contracts import checkpoint_digest
+SERVICE_MODE="train009-visual-pathway-v005"
+OUTPUT=ROOT/"Output/B1k2026/v0/v00/visual-grounding-diagnostic/visual-pathway-v005"
+SOURCE_DIRECTORY=ROOT/"outputs/benchmarks/web"/SOURCE_JOB
+
+def atomic_json(path,value):
+    tmp=path.with_name(path.name+".tmp")
+    tmp.write_text(json.dumps(value,indent=2,allow_nan=False)+"\n")
+    os.replace(tmp,path)
+
+def run_service(wrapper,output_dir):
+    """Called once from the actual Workbench native inference server.
+    No separate model, GPU worker, simulation or checkpoint copy.
+    A persistent exclusive claim prevents two clients replaying the budget.
+    """
+    output_dir=Path(output_dir).resolve()
+    if output_dir.parent!=OUTPUT.resolve() or not output_dir.is_dir():
+        raise ValueError("unregistered v005 evidence output")
+    output=output_dir/"visual-pathway.json"
     result=dict(protocol=MODE,valid=False,passed=False,forward_calls=0,source_job=SOURCE_JOB,
-                checkpoint_sha256=CHECKPOINT,source_receipt_sha256=SOURCE_RECEIPT,errors=[])
+                checkpoint_sha256=CHECKPOINT,source_receipt_sha256=SOURCE_RECEIPT,errors=[],
+                device="A100",physical_gpu=os.environ.get("CUDA_VISIBLE_DEVICES"),
+                source_sha256=digest(Path(__file__)),pid=os.getpid())
     atomic_json(output,result)
     try:
-        if spec["mode"]!=MODE or spec["source_receipt_sha256"]!=SOURCE_RECEIPT or spec["max_native_calls"]!=12:
-            raise ValueError("unexpected diagnostic identity")
-        for p,h in spec["source_sha256"].items():
-            if digest(ROOT/p)!=h:raise ValueError("diagnostic source changed: "+p)
         upstream_check()
-        if checkpoint_digest(WEIGHT)!=CHECKPOINT:raise ValueError("actual local checkpoint digest mismatch")
-        conditions,result["mask_centroids"],mask_arrays=inputs(Path(spec["source_directory"]))
-        sys.path.insert(0,str(UPSTREAM))
-        from gr00t.eval.eval_b1k_wrapper import B1KPolicyWrapper,load_modality_config
-        from gr00t.policy.gr00t_policy import Gr00tPolicy
-        from gr00t.data.embodiment_tags import EmbodimentTag
-        load_modality_config(str(UPSTREAM/"examples/b1k/r1pro.py"))
-        tag=EmbodimentTag.NEW_EMBODIMENT
-        policy=Gr00tPolicy(embodiment_tag=tag,model_path=str(WEIGHT),device="cuda:0")
-        wrapper=B1KPolicyWrapper(policy=policy,embodiment_tag=tag,
-            modality_config=json.loads((UPSTREAM/"examples/b1k/r1pro.json").read_text()),
-            text_prompt=PROMPT,control_mode="temporal_ensemble")
+        conditions,result["mask_centroids"],mask_arrays=inputs(SOURCE_DIRECTORY)
+        policy=wrapper.policy
+        if wrapper.control_mode!="temporal_ensemble" or not wrapper.text_prompt:
+            raise ValueError("native TE and task language required")
+        result["task_prompt"]=wrapper.text_prompt
+        # Claim only after validating inputs and actual loaded model identity.
+        # A failed or partial execution retains this claim for manual review.
+        claim=OUTPUT/"execution-claim.json"
+        with claim.open("x") as stream:
+            json.dump({"output":str(output),"pid":os.getpid(),"checkpoint_sha256":CHECKPOINT,
+                       "source_receipt_sha256":SOURCE_RECEIPT},stream)
+        import torch
         model=policy.model
         if model.training or policy.processor.training or model.action_head.num_inference_timesteps!=4:
             raise ValueError("unexpected model mode or native denoise count")
@@ -517,9 +494,9 @@ def run(spec,output):
         import traceback
         result["errors"].append(traceback.format_exc());print(result["errors"][-1],flush=True)
     atomic_json(output,result)
-    return 0 if result["valid"] else 1
+    print("V005_RESULT "+json.dumps({"valid":result["valid"],"forward_calls":result["forward_calls"],
+          "output":str(output),"errors":result["errors"][:1]},allow_nan=False),flush=True)
+    return result
 
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--spec",type=Path,required=True);p.add_argument("--output",type=Path,required=True)
-    a=p.parse_args()
-    sys.exit(run(json.loads(a.spec.read_text()),a.output))
+    raise SystemExit("Use the registered A100 native inference service only")
