@@ -1,0 +1,70 @@
+{
+  "created_at": "2026-12-09",
+  "goal": "先排查根因，不讨论或实施改进：固定抓取右偏、目标移动但动作不跟随、是否为轨迹捷径/过拟合",
+  "classification": {
+    "category": "科研故障诊断",
+    "theme_id": "rg-v00-target-visual-dependence",
+    "scheme_id": "rg-v00-visual-grounding-v001",
+    "note": "沿用已有视觉主题；v007位置probe保留为条件性备用，不重复其计划或覆盖"
+  },
+  "benchmark": "b1k2026",
+  "train_id": "b1k2026__v0__v00__train009",
+  "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+  "constraints": [
+    "零新增训练、VLM/DiT冻结、不遮挡、不重复既有前向",
+    "A100训练/推理共卡，4090仅仿真评估，CPU只读分析",
+    "先已有证据，确需补充才新增作业；不以训练步数、单次注意力或单个训练快照断言过拟合",
+    "实验完成须包含真实数值、结论、归类和资源释放"
+  ],
+  "nodes": [
+    {
+      "id": "P0a",
+      "title": "已有v005因果动作末端化",
+      "status": "submitted",
+      "request_id": "20261209-v007-existing-fk-evidence-transfer",
+      "source": "12组原生动作与v004已验收几何",
+      "acceptance": "25文件逐项SHA、本机CPU d642f025、初始FK误差≤2mm，输出实际左右方向、原位噪声和七组替换末端响应，零额外前向"
+    },
+    {
+      "id": "P0b",
+      "title": "示教位置与抓取点分布/既有失败证据",
+      "status": "planned",
+      "acceptance": "先复用已有8000/8001/8002 readback及几何cross-demo、实际训练manifest/Task40标注；核查真实物体位置及持有事件覆盖率；以基座坐标系下实际抓取中心与目标偏差比较，不把关节命令等同于抓取成功。若全量物体姿态真值缺失，不虚构200条或无意义全量重放，确定最小补充样本。"
+    },
+    {
+      "id": "P1",
+      "title": "真实移位闭环抓取点验证",
+      "after": [
+        "P0a",
+        "P0b"
+      ],
+      "status": "conditional",
+      "acceptance": "若未有充分闭环空间证据，固定认证预抓取起点，真实位置-5,-2.5,0,+2.5,+5cm，各2个匹配随机种子，共10次，固定物理正控和实际有界控制预算，记录第一次闭合/最近目标距离、接触/持有、抓取中心相对目标及初始基座、终止和视频，失败不伪造抓取点。拟合空间跟随斜率和偏差；单anchor仅机制测试。先核查有效可达位移与实现接口，正式native作业单独登记启动。"
+    },
+    {
+      "id": "P2",
+      "title": "训练程度与本体捷径的区分",
+      "after": [
+        "P1"
+      ],
+      "status": "conditional",
+      "acceptance": "按真实结果决定最小追加实验；复用既有早期/20k checkpoint同场景和留出场景，非同模型不同训练不作为唯一过拟合对照；必要时独立真实改变初始本体状态和目标位置并重新渲染，禁止不一致的关节数值替换。保留v007空间probe仅当表征可读出性仍构成实质性歧义时使用。"
+    },
+    {
+      "id": "report",
+      "title": "根因证据和剩余不确定性",
+      "after": [
+        "P2"
+      ],
+      "status": "conditional",
+      "acceptance": "分别判断固定右偏、空间响应不足、训练数据偏置、轨迹记忆、本体捷径；按真实实验结果给结论，不提前给网络改造。各阶段满足证据后可终止后续无价值实验。"
+    }
+  ],
+  "budget": {
+    "new_training_steps": 0,
+    "first_cpu_inference_calls": 0,
+    "conditional_closed_loop_episodes_max": 10,
+    "additional_checkpoint_or_probe": "依据前项结果另行明确预算；不自动重复"
+  },
+  "status": "initial_cpu_evidence_requested"
+}
