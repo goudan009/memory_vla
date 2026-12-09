@@ -73,12 +73,21 @@ def solve_step(fk,target,previous,lo,hi,max_delta=.10):
     lo=np.maximum(lo,previous-max_delta);hi=np.minimum(hi,previous+max_delta)
     if np.any(lo>=hi) or np.any(previous<lo) or np.any(previous>hi):
         raise ValueError('empty bounded IK interval')
-    def residual(q):
-        e=pose_error(fk(q),target)
-        return np.r_[e[:3],.15*e[3:],.0005*(q-previous)]
-    sol=least_squares(residual,previous,bounds=(lo,hi),max_nfev=80,ftol=1e-8,xtol=1e-8,gtol=1e-8)
-    e=pose_error(fk(sol.x),target)
-    return sol.x,float(np.linalg.norm(e[:3])),float(np.linalg.norm(e[3:]))
+    best=None
+    # Retain original balanced solution when it passes. If not, try a
+    # finite position/rotation tradeoff search under identical hard bounds.
+    # Selection minimizes the worst normalized error, never relaxes a gate.
+    for w in (.15,.075,.04,.25,.4):
+        def residual(q):
+            e=pose_error(fk(q),target)
+            return np.r_[e[:3],w*e[3:],.0005*(q-previous)]
+        sol=least_squares(residual,previous,bounds=(lo,hi),max_nfev=80,ftol=1e-8,xtol=1e-8,gtol=1e-8)
+        e=pose_error(fk(sol.x),target)
+        m,rad=float(np.linalg.norm(e[:3])),float(np.linalg.norm(e[3:]))
+        score=max(m/.01,rad/np.deg2rad(5.))
+        if best is None or score<best[0]:best=(score,sol.x,m,rad)
+        if score<=1.:break
+    return best[1:]
 
 def native_trace(report_path):
     report_path=Path(report_path)
@@ -133,7 +142,7 @@ def solve_anchored_path(fk,targets,anchor,seed,lo,hi):
     return q,errors
 
 
-def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_mode='start'):
+def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_mode='start',anchor_offset=0):
     report,samples=native_trace(report_path)
     if arm!='right':raise ValueError('first pilot is right arm only')
     states=[r['physical_state'] for r in samples]
@@ -193,7 +202,9 @@ def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_
         if start_mode!='approach':raise ValueError('grasp anchor requires noncontact approach start')
         held=next((i for i,row in enumerate(states) if row['truth']['held']),None)
         if held is None or held<=start:raise ValueError('missing valid grasp anchor')
-        anchor=held-1
+        if type(anchor_offset) is not int or not 0<=anchor_offset<=60:raise ValueError('invalid anchor offset')
+        anchor=held-1-anchor_offset
+        if anchor<start:raise ValueError('anchor before approach')
         # Reconstruct a new fixed-body initial configuration, not the original
         # snapshot. Never claim that the resulting scene has been validated.
         fixed_index=anchor
@@ -202,7 +213,7 @@ def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_
     previous,projection=initial_ik_seed(q[anchor,idx],lo,hi)
     result.update(initial_seed_projection_rad=projection,initial_seed_tolerance_rad=1e-5,
         fixed_body_mode=fixed_body_mode,fixed_body_source_frame=states[fixed_index]['frame'],
-        anchor_source_frame=states[anchor]['frame'],requires_new_initial_configuration=fixed_body_mode!='start')
+        anchor_source_frame=states[anchor]['frame'],anchor_offset=anchor_offset,requires_new_initial_configuration=fixed_body_mode!='start')
     def fk(x):
         fixed=q[fixed_index].copy();fixed[idx]=x
         return base[fixed_index]@chain.fk(fixed)
@@ -226,15 +237,35 @@ def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_
         max_position_error_m=float(errors[:,0].max()),max_orientation_error_deg=float(errors[:,1].max()),
         reason='requires native physical replay' if initial_valid and not bad.any() else 'bounded IK tolerance exceeded')
 
+def search_anchors(report_path,urdf,root):
+    reports=[]
+    for offset in (0,10,20,40,60):
+        try:
+            item=retarget(report_path,urdf,root,start_mode='approach',fixed_body_mode='grasp_anchor',anchor_offset=offset)
+        except ValueError as exc:
+            reports.append(dict(anchor_offset=offset,error=str(exc)))
+            continue
+        reports.append(item)
+        if item['kinematic_candidate']:break
+    valid=[r for r in reports if 'failed_steps' in r]
+    if not valid:raise ValueError('no anchor evaluated: '+str(reports))
+    best=min(valid,key=lambda r:(not r['kinematic_candidate'],r['failed_steps']+(not r['initial_target_valid']),
+        max(r['max_position_error_m']/.01,r['max_orientation_error_deg']/5.)))
+    return dict(best,anchor_search=[{k:r[k] for k in ('anchor_offset','anchor_source_frame','kinematic_candidate',
+        'initial_target_valid','failed_steps','max_position_error_m','max_orientation_error_deg','error') if k in r} for r in reports],
+        selection='first feasible anchor, otherwise minimum failures; identical hard gates')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--report',type=Path,required=True);p.add_argument('--urdf',type=Path,required=True)
     p.add_argument('--root',required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--start-mode',choices=('original','approach'),default='original')
-    p.add_argument('--fixed-body-mode',choices=('start','grasp_anchor'),default='start')
+    p.add_argument('--fixed-body-mode',choices=('start','grasp_anchor','anchor_search'),default='start')
     a=p.parse_args()
     if a.output.exists():p.error('refuse overwrite')
-    result=retarget(a.report,a.urdf,a.root,start_mode=a.start_mode,fixed_body_mode=a.fixed_body_mode)
+    result=(search_anchors(a.report,a.urdf,a.root) if a.fixed_body_mode=='anchor_search' else
+        retarget(a.report,a.urdf,a.root,start_mode=a.start_mode,fixed_body_mode=a.fixed_body_mode))
     a.output.parent.mkdir(parents=True,exist_ok=True)
     with a.output.open('x') as f:json.dump(result,f,ensure_ascii=False,allow_nan=False)
     print(json.dumps({k:v for k,v in result.items() if k not in ('commands','errors')},ensure_ascii=False))

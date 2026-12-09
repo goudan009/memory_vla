@@ -44,3 +44,11 @@ def test_anchored_path_is_continuous_in_both_directions():
     assert np.max(e[:,0])<1e-5
     assert np.max(e[:,1])<.01
     assert np.max(np.abs(np.diff(q,axis=0)))<=.10
+
+def test_pose_tradeoff_keeps_hard_joint_and_step_limits():
+    from benchmarks.b1k2026.data.control_retarget import solve_step
+    def fk(q):return transform(axis_rotation([0,0,1],q[0]),[q[0],0,0])
+    target=transform(axis_rotation([0,0,1],.2),[.03,0,0])
+    q,m,rad=solve_step(fk,target,np.zeros(1),np.array([-.04]),np.array([.04]))
+    assert -.04<=q[0]<=.04
+    assert np.isfinite(m+rad)
