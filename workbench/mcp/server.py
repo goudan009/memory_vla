@@ -23,12 +23,14 @@ try:
     from .job_control import JobControl
     from .git_reader import get_status as read_git_status, get_diff as read_git_diff
     from .git_sync import sync_git as run_git_sync, validate_commit
+    from .operations import Operations, bounded
 except ImportError:
     from cloudcli_client import CloudCLIClient, CloudCLIError, PROJECT_PATH
     from workbench_client import WorkbenchClient, WorkbenchError
     from job_control import JobControl
     from git_reader import get_status as read_git_status, get_diff as read_git_diff
     from git_sync import sync_git as run_git_sync, validate_commit
+    from operations import Operations, bounded
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -185,6 +187,15 @@ class RequestLedger:
             self._write()
         return None
 
+    def lookup(self, request_id: str) -> dict[str, Any]:
+        with self._lock:
+            record = self._records.get(request_id)
+            if record is None:
+                return {"ok": False, "status": "not_found", "request_id": request_id}
+            return {"ok": True, "status": record["state"], "request_id": request_id,
+                    "created_at": record["created_at"], "updated_at": record["updated_at"],
+                    "payload_sha256": record.get("payload_sha256"), **bounded(record.get("result"))}
+
     def finish(
         self,
         request_id: str,
@@ -216,6 +227,7 @@ workbench = WorkbenchClient(
     benchmark=DEFAULT_BENCHMARK,
 )
 job_control = JobControl(workbench)
+operations = Operations(workbench, job_control, REPO_ROOT)
 cloudcli = CloudCLIClient(
     CLOUDCLI_URL,
     jwt_file=Path(
@@ -426,7 +438,7 @@ async def _run_write(
     description=(
         "Start the existing local Git synchronization service for main and "
         "check whether the specified full GitHub commit is in local HEAD. "
-        "Respects the shared lock, dirty-worktree and runtime protections. "
+        "Respects the shared Git lock and protects conflicting local changes. No GPU or service-health gate. "
         "No forced overwrite, push, deployment or service restart. "
         "Pending/deferred is not synchronized; check get_git_status."
     ),
@@ -651,6 +663,105 @@ async def stop_benchmark(job_id: str, request_id: str) -> dict[str, Any]:
     return await _run_write(request_id,
         {"tool": "stop_job", "kind": "benchmark", "job_id": job_id},
         lambda: job_control.stop("benchmark", job_id))
+
+
+# Reuse the existing service and request ledger for all additional operations.
+@mcp.tool(name="get_storage", title="Read registered storage",
+          description="Read disk capacity, roots and available inode counters on 4090/A100; A6000 is optional. For one registered host, browse/size reads an explicit resource path, never deletes. No full-disk scan.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def get_storage(host: str = "all", action: str = "disks", path: str | None = None,
+                      offset: int = 0, limit: int = 50) -> dict[str, Any]:
+    try:
+        return await operations.storage(host, action, path, offset, limit)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="get_service_health", title="Read service and loaded source health",
+          description="Read fixed local Workbench/MCP/Git timer unit status, detected tunnel units, port probes, Git receipt and loaded MCP source identity. No restart or GPU gate.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def get_service_health() -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(operations.health)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="deploy_source", title="Deploy synchronized native A100 source",
+          description="Deploy exact locally synchronized Git HEAD to native A100 live source using the existing Workbench training sync. Does not launch jobs, restart services or change frozen snapshots. Use sync_git first.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+async def deploy_source(expected_commit: str, request_id: str, device: str = "a100") -> dict[str, Any]:
+    return await _run_write(request_id,
+        {"tool":"deploy_source","expected_commit":expected_commit,"device":device},
+        lambda: operations.deploy(expected_commit,device))
+
+
+@mcp.tool(name="run_tests", title="Run registered CPU regression tests",
+          description="Run one fixed CPU-only test suite: git, mcp or archive. No arbitrary shell, GPU jobs or deployment. Returns real exit status, counts and bounded log.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+async def run_tests(suite: str, request_id: str) -> dict[str, Any]:
+    return await _run_write(request_id, {"tool":"run_tests","suite":suite},
+                            lambda: asyncio.to_thread(operations.run_tests,suite))
+
+
+@mcp.tool(name="get_job_options", title="Read native job options",
+          description="Read existing native training/inference/evaluation/benchmark options and available identity bindings. Select a field and page lists using offset/limit.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def get_job_options(kind: str, field: str | None = None, offset: int = 0,
+                          limit: int = 50) -> dict[str, Any]:
+    try:
+        return await operations.options(kind,field,offset,limit)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="control_job", title="Control one existing native job",
+          description="Training: resume, additional_training, cancel, stop_at(step). Evaluation: resume or append(additional_episodes). Use preview=true then preview=false with matching preview_sha256 for continuations; cancel/stop_at may directly submit. Native validation remains authoritative. No delete/force kill.",
+          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
+async def control_job(kind: str, job_id: str, operation: str, parameters: dict[str, Any] | None = None,
+                      preview: bool = True, preview_sha256: str = "", request_id: str = "") -> dict[str, Any]:
+    parameters = {} if parameters is None else parameters
+    if preview:
+        try:
+            return await operations.control(kind,job_id,operation,parameters,True,preview_sha256)
+        except Exception as exc:
+            return _error_result(exc)
+    return await _run_write(request_id,
+        {"tool":"control_job","kind":kind,"job_id":job_id,"operation":operation,
+         "parameters":parameters,"preview_sha256":preview_sha256},
+        lambda: operations.control(kind,job_id,operation,parameters,False,preview_sha256))
+
+
+@mcp.tool(name="get_diagnostics", title="Read recorded episode diagnostics",
+          description="Read verified native B1K2026 L1/L2/L3 evidence for an exact evaluation job and episode. Omit episode_key to list actual keys; select summary, curves, recorded_spatial, target_attention, r1pro_control or another returned section. Page lists/select field. No invented evidence.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def get_diagnostics(job_id: str, episode_key: str | None = None, section: str = "summary",
+                          field: str | None = None, offset: int = 0, limit: int = 50) -> dict[str, Any]:
+    try:
+        return await operations.diagnostics(job_id,episode_key,section,field,offset,limit)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="get_artifact", title="Read registered native job artifact",
+          description="Read actual registered training configuration, metrics, checkpoints, validation or log_tail; benchmark reports; evaluation job, episodes or registered results.json/job.json/episodes.jsonl. No arbitrary file paths. Page lists/select field.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def get_artifact(kind: str, job_id: str, artifact: str, field: str | None = None,
+                       offset: int = 0, limit: int = 50) -> dict[str, Any]:
+    try:
+        return await operations.artifact(kind,job_id,artifact,field,offset,limit)
+    except Exception as exc:
+        return _error_result(exc)
+
+
+@mcp.tool(name="get_request_status", title="Read exact MCP request receipt",
+          description="Read durable ledger status for a previously submitted exact request_id. No action or replay; a completed receipt is not proof of job completion.",
+          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def get_request_status(request_id: str) -> dict[str, Any]:
+    try:
+        return ledger.lookup(_validate_request_id(request_id))
+    except Exception as exc:
+        return _error_result(exc)
 
 
 if __name__ == "__main__":
