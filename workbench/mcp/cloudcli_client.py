@@ -17,6 +17,9 @@ import websockets
 
 
 PROJECT_PATH = "/nvme3/projects/memory_vla"
+# Project-level dispatch preference. Do not copy the global Codex model over
+# the user's selected model on every local task.
+DEFAULT_AGENT_MODEL = "deepseek-v4.1-flash"
 SESSION_ID_PATTERN = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
     r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -603,6 +606,10 @@ class CloudCLIClient:
 
     def _chat_options(self) -> tuple[CodexModelSettings, dict[str, Any]]:
         settings = read_codex_model_settings(self.codex_config)
+        preferred = os.environ.get("MEMORY_VLA_AGENT_MODEL", DEFAULT_AGENT_MODEL).strip()
+        if preferred and preferred != settings.model:
+            # A different provider/model must not inherit GPT reasoning effort.
+            settings = CodexModelSettings(model=preferred, effort=None)
         options: dict[str, Any] = {
             "model": settings.model,
             "permissionMode": "acceptEdits",
@@ -721,7 +728,8 @@ class CloudCLIClient:
                     "sessionId": session_id,
                     "messageId": str(uuid.uuid4()),
                     "content": message,
-                    "options": options,
+                    # Steering an existing turn must not change its model.
+                    "options": {"permissionMode": options["permissionMode"]},
                 }
                 submitted, error = await self._submit_chat_frame(
                     frame,

@@ -348,10 +348,11 @@ class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):
             client.codex_config = config
             client._chat_options = CloudCLIClient._chat_options.__get__(client)
 
-            created = await client.create_agent("Mocked create; do not execute")
-            resumed = await client.send_message(
-                created["session_id"], "Mocked continuation; do not execute"
-            )
+            with patch.dict("os.environ", {"MEMORY_VLA_AGENT_MODEL": "test-model"}):
+                created = await client.create_agent("Mocked create; do not execute")
+                resumed = await client.send_message(
+                    created["session_id"], "Mocked continuation; do not execute"
+                )
 
         self.assertTrue(created["submitted"])
         self.assertTrue(resumed["submitted"])
@@ -367,6 +368,21 @@ class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):
                     "permissionMode": "acceptEdits",
                 },
             )
+
+
+    async def test_dispatch_prefers_deepseek_without_inherited_gpt_effort(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "model.toml"
+            config.write_text('model = "gpt-6.1-sol"\nmodel_reasoning_effort = "high"\n')
+            client = FakeCloudCLIClient()
+            client.codex_config = config
+            client._chat_options = CloudCLIClient._chat_options.__get__(client)
+            with patch.dict("os.environ", {"MEMORY_VLA_AGENT_MODEL": "deepseek-v4.1-flash"}):
+                result = await client.send_message("11111111-1111-1111-1111-111111111111", "test")
+            self.assertTrue(result["submitted"])
+            self.assertEqual(result["model"], "deepseek-v4.1-flash")
+            options = client.submitted_frames[0][0]["options"]
+            self.assertEqual(options, {"model": "deepseek-v4.1-flash", "permissionMode": "acceptEdits"})
 
 
 class RequestLedgerTests(unittest.TestCase):

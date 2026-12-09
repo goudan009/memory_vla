@@ -71,6 +71,27 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
                 await control.start("training", request, preview["preview_sha256"])
             self.assertEqual(len(control.calls), 3)
 
+    async def test_continuation_respects_native_direct_resume(self):
+        from unittest.mock import AsyncMock
+        control = Fake()
+        run = "b1k2026__v0__v00__train010"
+        detail = {"job": {"id": run, "state": "failed", "worker_alive": False,
+            "resume": {"available": True, "unsaved_steps": 0,
+                "default_enqueue": False, "enqueue_editable": False,
+                "recovery_confirmation": {"expected_checkpoint": "/checkpoint",
+                                         "expected_adapter_source_sha256": {"worker.py": "b"*64}}}}}
+        async def post(kind, action, payload):
+            self.assertEqual((kind, action), ("training", "resume"))
+            self.assertIs(payload["enqueue"], False)
+            self.assertEqual(payload["expected_adapter_source_sha256"], {"worker.py": "b"*64})
+            return {"state": "preview" if payload["preview"] else "starting", "run": run}
+        req = {"operation": "resume", "run_id": run, "reason": "approved source repair"}
+        with patch.object(control, "detail", new=AsyncMock(return_value=detail)), patch.object(control, "_post", side_effect=post):
+            preview = await control.preview("training", req)
+            self.assertIs(preview["native_request"]["enqueue"], False)
+            result = await control.start("training", req, preview["preview_sha256"])
+            self.assertEqual(result["job_id"], run)
+
     async def test_resume_preview_accepts_native_http202_without_mutation(self):
         native_client = httpx.AsyncClient
         calls = []
