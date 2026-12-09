@@ -154,3 +154,8 @@ body > header.workbench-header #benchmark-selector { display: block; margin: 0; 
   .workbench-header .header-actions button { padding-inline: 7px; }
   .workbench-header .header-actions #refresh { width: 32px; }
 }
+
+/* Consumer status stays visible after a simulation terminates. */
+.wb-status-dialog .wb-bound-consumers{margin-top:8px;padding:6px 9px;border-left:2px solid var(--wb-selected-border);background:var(--wb-subtle);border-radius:0 var(--wb-radius-small) var(--wb-radius-small) 0}
+.wb-status-dialog .wb-bound-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0;min-width:0;font-size:11px;color:var(--wb-secondary)}
+.wb-status-dialog .wb-bound-row>strong{flex:none;font-size:11px;font-weight:550;color:var(--wb-muted)}.wb-status-dialog .wb-bound-row>strong.wb-bound-error{color:var(--wb-danger)}.wb-status-dialog .wb-bound-row>strong.wb-bound-active{color:var(--wb-accent)}.wb-status-dialog .wb-bound-label{min-width:0;flex:1}.wb-status-dialog .wb-bound-label>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wb-status-dialog .wb-bound-label>small,.wb-status-dialog .wb-bound-note{font-size:10px;color:var(--wb-muted)}
