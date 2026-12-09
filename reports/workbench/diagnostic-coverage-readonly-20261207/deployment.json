@@ -1,0 +1,10 @@
+{
+  "http_sha256": "4793d810aae20aef0dd5933cafdf283ca08589e439deba2c301ea2499d66ceb6",
+  "equals_local_html": true,
+  "equals_abb53b4": true,
+  "equals_949c5057": false,
+  "service": "MainPID=2619992\nActiveState=active\n",
+  "historical_joint_and_action_mapping_absent": true,
+  "formal_source_modified_by_this_probe": false,
+  "production_manifests_unchanged": true
+}

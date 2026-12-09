@@ -1,0 +1,14 @@
+{
+  "decision": "approve_reconstructed_official_replay_calibration",
+  "manifest_sha256": "d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e",
+  "historical_dataset_calibration_verified": false,
+  "run_id": "b1k2026__v0__v01__train002",
+  "user_authorization_quote": "新独立同base配方仅sampling_mode=global_random，原Task40阶段绑定/manifest/seed42/1e-5 constant/20k保存4/6/12/20k保持，必须登记新训练编号。",
+  "authorized_at": "2026-12-08",
+  "timestamp_basis": "Current explicit request_id=v01-stage-random-preflight-2c935618-20261208; date only, not an invented message timestamp.",
+  "authorization_scope": "Carry forward the already approved reconstructed official-replay calibration unchanged because this comparison authorizes only sampling_mode to change. This is not a new calibration claim or an extension to other methods/data.",
+  "original_authorization_record": "calibration-decision-v090.json",
+  "original_authorization_run_id": "b1k2026__v0__v01__train001",
+  "original_authorization_quote": "用户已正式确认方案B：使用官方回放配置重建的真实标定，历史发布K未确证作为实验限制记录，不再阻塞训练，不得伪造历史K。",
+  "limitation": "Exact historical publication calibration remains unverified. Original manifest, geometry inputs/model receipts and reconstructed calibration bytes remain unchanged. New sampling execution requires its own real four-step strict-recovery preflight."
+}

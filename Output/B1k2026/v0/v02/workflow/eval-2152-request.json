@@ -1,0 +1,48 @@
+{
+  "version": "V_0_2",
+  "benchmark": "b1k2026",
+  "protocol": "b1k2026_websocket",
+  "task": "make_microwave_popcorn",
+  "instance": 0,
+  "seed": 42,
+  "rollouts": 5,
+  "gpu_index": 0,
+  "policy_host": "172.28.62.17",
+  "policy_port": 5586,
+  "use_existing_policy": true,
+  "video_steps_per_render": 12,
+  "record_video": true,
+  "notes": "V0.2 FK lambda1.714586 LR1e-5 final2000; matched Train00920k grasp eval003 b0ded3c75cd8; request20261208-v02-fk-closedloop-eval-2152",
+  "attempt": 1,
+  "model_role": "self_trained",
+  "language_mode": "task_description",
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step002000/checkpoint",
+  "checkpoint_sha256": "5442efc9c1943576ae58c74168ddf5c5b5caeeb3ad1bd7e230230a08a55e997f",
+  "engineering_only": true,
+  "policy_endpoints": [
+    {
+      "host": "172.28.62.17",
+      "port": 5586
+    },
+    {
+      "host": "172.28.62.17",
+      "port": 5586
+    }
+  ],
+  "instances": [
+    0,
+    0
+  ],
+  "environment_gpus": [
+    0,
+    0
+  ],
+  "stage_selection": {
+    "stage_ids": [
+      "task040_1967bff4ce71"
+    ],
+    "execution": "independent",
+    "language": "task",
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+  }
+}

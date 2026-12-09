@@ -1,0 +1,86 @@
+[
+  {
+    "job": "dc1ec465e57c",
+    "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006",
+    "unit_id": "env01-ep8190-f1267-f1642-r001-a01",
+    "episode_key": "native:env01-ep8190-f1267-f1642-r001-a01",
+    "source": 8190,
+    "identity": {
+      "unit_id": "env01-ep8190-f1267-f1642-r001-a01",
+      "seed": 42,
+      "attempt": 1,
+      "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+      "attempt_index": 1,
+      "source_episode_id": 8190,
+      "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+      "trace_sha256": "eacb74641ac104d43f70776c6f579fab14aa5f2f0b8ed37a19c1ec8c705d1287"
+    },
+    "steps": 750,
+    "arms": {
+      "left": {
+        "min_distance_m": 0.5953724278738747,
+        "nearest_tick": 440,
+        "final_distance_m": 0.630153888002242,
+        "valid_samples": 751,
+        "total_samples": 751
+      },
+      "right": {
+        "min_distance_m": 0.9998212613235816,
+        "nearest_tick": 0,
+        "final_distance_m": 1.204199425872088,
+        "valid_samples": 751,
+        "total_samples": 751
+      }
+    },
+    "velocity": {
+      "id": "right_arm_joint1",
+      "state_index": 11,
+      "peak_deg_s": 1.8760040899846204
+    },
+    "max_bag_displacement_m": 7.620308726029031e-06,
+    "frames": 0,
+    "spatial_points": 600
+  },
+  {
+    "job": "28fe772f8f9d",
+    "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval017",
+    "unit_id": "ep8187-f1808-f2229-r001-a01",
+    "episode_key": "native:ep8187-f1808-f2229-r001-a01",
+    "source": 8187,
+    "identity": {
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "seed": 43,
+      "attempt": 1,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 1,
+      "source_episode_id": 8187,
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "trace_sha256": "892290447e926c2ec388cae264e20e213cf4eb7926243917eaaa2fc0832d5c71"
+    },
+    "steps": 842,
+    "arms": {
+      "left": {
+        "min_distance_m": 1.0624243799095678,
+        "nearest_tick": 89,
+        "final_distance_m": 1.3825483479829317,
+        "valid_samples": 843,
+        "total_samples": 843
+      },
+      "right": {
+        "min_distance_m": 0.22455652485522679,
+        "nearest_tick": 482,
+        "final_distance_m": 0.3312718026409744,
+        "valid_samples": 843,
+        "total_samples": 843
+      }
+    },
+    "velocity": {
+      "id": "right_arm_joint1",
+      "state_index": 11,
+      "peak_deg_s": 10.119698774297394
+    },
+    "max_bag_displacement_m": 9.77552517936381e-06,
+    "frames": 240,
+    "spatial_points": 600
+  }
+]

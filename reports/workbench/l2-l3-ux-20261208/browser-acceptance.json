@@ -1,0 +1,21 @@
+{
+  "job_id": "0a6bbff6ca16",
+  "checks": [
+    {
+      "name": "L2_1440",
+      "value": {
+        "count": 3,
+        "imgs": 3,
+        "query": "right_arm",
+        "mode": "fused",
+        "tick": 420,
+        "overflow": false,
+        "text": "‹\n采集 Step 420 · 43/85 · 当前采集帧\n›\n关注部件\n全局\n左末端\n右末端\n显示内容\n原图\n语义\n融合\n结构检索注意力 · 非原生 DiT\n头部\n44.1%\n左腕\n29.7%\n右腕\n26.2%\n0\n0.0535 · 同时刻共用色标\n如何理解这些图\n数据说明"
+      }
+    }
+  ],
+  "screenshots": [
+    "reports/workbench/l2-l3-ux-20261208/L2-1440-right-end-fused.png"
+  ],
+  "errors": []
+}

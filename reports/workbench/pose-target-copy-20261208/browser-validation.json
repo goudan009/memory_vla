@@ -1,0 +1,777 @@
+{
+  "checks": [
+    {
+      "name": "Train008 browser binds actual current API",
+      "passed": true,
+      "result": {
+        "unit_id": "env01-ep8190-f1267-f1642-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+        "attempt_index": 1,
+        "source_episode_id": 8190,
+        "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+        "trace_sha256": "eacb74641ac104d43f70776c6f579fab14aa5f2f0b8ed37a19c1ec8c705d1287"
+      }
+    },
+    {
+      "name": "1440 task buttons/layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "selects": 0,
+        "metrics": [
+          "目标距离",
+          "XYZ 相对偏差",
+          "物体抬升",
+          "物体与底盘位移"
+        ],
+        "charts": [
+          {
+            "title": "末端到物体原点的距离（cm）",
+            "right": 1386,
+            "svg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "1440 XYZ one graph three paths",
+      "passed": true,
+      "result": {
+        "charts": 1,
+        "paths": 3
+      }
+    },
+    {
+      "name": "1440 velocity/buttons/layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "selects": 0,
+        "metrics": [
+          "位置 / 控制目标",
+          "实测速度"
+        ],
+        "charts": [
+          {
+            "title": "右臂 · J1 速度（°/s）",
+            "right": 1386,
+            "svg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 task buttons/layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "selects": 0,
+        "metrics": [
+          "目标距离",
+          "XYZ 相对偏差",
+          "物体抬升",
+          "物体与底盘位移"
+        ],
+        "charts": [
+          {
+            "title": "末端到物体原点的距离（cm）",
+            "right": 1680.0000610351562,
+            "svg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 XYZ one graph three paths",
+      "passed": true,
+      "result": {
+        "charts": 1,
+        "paths": 3
+      }
+    },
+    {
+      "name": "1920 velocity/buttons/layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "selects": 0,
+        "metrics": [
+          "位置 / 控制目标",
+          "实测速度"
+        ],
+        "charts": [
+          {
+            "title": "右臂 · J1 速度（°/s）",
+            "right": 1680.0000610351562,
+            "svg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "explanations hidden by default, data notes open for verification",
+      "passed": true,
+      "result": {
+        "open": false,
+        "text": "数据说明",
+        "visible": "任务与定位\n动作质量\n抓持结果\n未抓持\n最近末端距离\n99.98 cm\nStep 0 · 定位\n最大物体抬升\n0.00 cm\n执行步数\n750\n左末端\n右末端\n分析指标\n目标距离\nXYZ 相对偏差\n物体抬升\n物体与底盘位移\n末端到物体原点的距离（cm）\n031.56394.51260375750 步\n距离 100 cm\n查看抓持状态时间轴\n数据说明",
+        "notes": 1
+      }
+    },
+    {
+      "name": "real time-varying local target and10cm sphere, no target canvas text",
+      "passed": true,
+      "result": [
+        {
+          "tick": 0,
+          "center": [
+            1.0257164390122353,
+            -0.012434418012025843,
+            0.9707687763443195
+          ],
+          "expected": [
+            488.93668284817363,
+            227.04270977065968,
+            20.5
+          ],
+          "arc": [
+            488.93668284817363,
+            227.04270977065968,
+            20.5,
+            0,
+            6.283185307179586
+          ],
+          "dataset": {
+            "limitIndices": "",
+            "limitGroups": "",
+            "targetRegion": "recorded-origin-approximation"
+          },
+          "texts": [
+            "X",
+            "Y",
+            "Z"
+          ],
+          "legend": "实测\n末端轨迹 · 双指关节中心\n左轨迹\n右轨迹",
+          "title": "底盘局部坐标 · 拖动旋转 / 滚轮缩放 · 近120步双指关节中心轨迹 · 袋子原点周围 10 cm 半径示意区，不代表物体尺寸或有效抓取容差"
+        },
+        {
+          "tick": 439,
+          "center": [
+            1.0199959939249377,
+            -0.057790640418809554,
+            0.9709838148292088
+          ],
+          "expected": [
+            493.63016103830955,
+            225.15050147745893,
+            20.5
+          ],
+          "arc": [
+            493.63016103830955,
+            225.15050147745893,
+            20.5,
+            0,
+            6.283185307179586
+          ],
+          "dataset": {
+            "limitIndices": "12,25,17",
+            "limitGroups": "left_arm,right_arm",
+            "targetRegion": "recorded-origin-approximation"
+          },
+          "texts": [
+            "X",
+            "Y",
+            "Z"
+          ],
+          "legend": "实测\n本采样步越界\n末端轨迹 · 双指关节中心\n左轨迹\n右轨迹",
+          "title": "底盘局部坐标 · 拖动旋转 / 滚轮缩放 · 近120步双指关节中心轨迹 · 袋子原点周围 10 cm 半径示意区，不代表物体尺寸或有效抓取容差"
+        },
+        {
+          "tick": 750,
+          "center": [
+            1.0095020249678741,
+            -0.071031782338356,
+            0.9709838330594002
+          ],
+          "expected": [
+            493.5603135237815,
+            224.36104985821433,
+            20.5
+          ],
+          "arc": [
+            493.5603135237815,
+            224.36104985821433,
+            20.5,
+            0,
+            6.283185307179586
+          ],
+          "dataset": {
+            "limitIndices": "12,25,17,23",
+            "limitGroups": "left_arm,right_arm",
+            "targetRegion": "recorded-origin-approximation"
+          },
+          "texts": [
+            "X",
+            "Y",
+            "Z"
+          ],
+          "legend": "实测\n本采样步越界\n末端轨迹 · 双指关节中心\n左轨迹\n右轨迹",
+          "title": "底盘局部坐标 · 拖动旋转 / 滚轮缩放 · 近120步双指关节中心轨迹 · 袋子原点周围 10 cm 半径示意区，不代表物体尺寸或有效抓取容差"
+        }
+      ]
+    },
+    {
+      "name": "real first/max violation jumps, adjacent no-violation restores",
+      "passed": true,
+      "result": {
+        "jumps": [
+          {
+            "label": "首次指令越界",
+            "expected": {
+              "tick": 189,
+              "excess": 0.16246422651122572,
+              "value": 0.3519355356693268
+            },
+            "actual": {
+              "tick": 189,
+              "canvas": {
+                "limitIndices": "17",
+                "limitGroups": "right_arm",
+                "targetRegion": "recorded-origin-approximation"
+              },
+              "warning": "控制指令越界：右臂 J4",
+              "red": [
+                "控制部件:right_arm",
+                "控制对象:right_arm_joint4"
+              ],
+              "facts": "越界采样\n350/599\n首次指令越界\nStep 189\nStep 189 · 定位\n最大超出限位量\n1.9165°\nStep 194 · 定位",
+              "time": 6.3
+            }
+          },
+          {
+            "label": "最大超出限位量",
+            "expected": {
+              "tick": 194,
+              "excess": 1.9165182770730311,
+              "value": 0.38254955410957336
+            },
+            "actual": {
+              "tick": 194,
+              "canvas": {
+                "limitIndices": "17",
+                "limitGroups": "right_arm",
+                "targetRegion": "recorded-origin-approximation"
+              },
+              "warning": "控制指令越界：右臂 J4 · 实测位置越界：右臂 J4",
+              "red": [
+                "控制部件:right_arm",
+                "控制对象:right_arm_joint4"
+              ],
+              "facts": "越界采样\n350/599\n首次指令越界\nStep 189\nStep 189 · 定位\n最大超出限位量\n1.9165°\nStep 194 · 定位",
+              "time": 6.466666666666667
+            }
+          }
+        ],
+        "adjacentNormal": {
+          "tick": 188,
+          "command": [],
+          "measured": [
+            "left_gripper"
+          ],
+          "red": [
+            "控制部件:left_arm"
+          ],
+          "canvas": {
+            "limitIndices": "24,25",
+            "limitGroups": "left_arm",
+            "targetRegion": "recorded-origin-approximation"
+          }
+        }
+      }
+    },
+    {
+      "name": "real simultaneous joints and measured/command warning separation",
+      "passed": true,
+      "result": {
+        "expected": {
+          "tick": 273,
+          "command": [
+            "left_arm_joint2",
+            "right_arm_joint4"
+          ],
+          "measured": [
+            "right_arm_joint4"
+          ],
+          "indices": [
+            12,
+            17
+          ]
+        },
+        "actual": {
+          "canvas": {
+            "limitIndices": "12,17",
+            "limitGroups": "left_arm,right_arm",
+            "targetRegion": "recorded-origin-approximation"
+          },
+          "warning": "控制指令越界：左臂 J2、右臂 J4 · 实测位置越界：右臂 J4",
+          "redStrokes": 3
+        }
+      }
+    },
+    {
+      "name": "unrecorded step behavior recorded explicitly",
+      "passed": true,
+      "result": {
+        "requested": 2,
+        "displayed": "三维姿态\nStep 1（偏移 -1 步）\n放大\n收起",
+        "exactIndices": [],
+        "canvas": {
+          "limitIndices": "24",
+          "limitGroups": "left_arm",
+          "targetRegion": "recorded-origin-approximation"
+        },
+        "warning": "实测位置越界：左臂 夹爪"
+      }
+    },
+    {
+      "name": "video cursor and3D controls regression",
+      "passed": true,
+      "result": {
+        "playbackBefore": {
+          "tick": 4,
+          "x": "49.93066666666667"
+        },
+        "playbackAfter": {
+          "tick": 12,
+          "x": "53.792"
+        },
+        "views": "four presets/enlarge/fold verified"
+      }
+    },
+    {
+      "name": "missing target data omits sphere, explanation remains accessible",
+      "passed": true,
+      "result": {
+        "type": "isolated missing-data fixture",
+        "result": {
+          "region": "unavailable",
+          "disabled": true,
+          "title": "底盘局部坐标 · 拖动旋转 / 滚轮缩放 · 近120步双指关节中心轨迹 · 当前采样未绑定目标局部位置，不绘制推测范围"
+        }
+      }
+    },
+    {
+      "name": "Train008 missing visual visible",
+      "passed": true,
+      "result": "本回合没有已发布的视觉注意力采样。历史录像不包含网络权重；原生模型须另采原生注意力，不能用 V0.1 结构热图代替。\n数据说明"
+    },
+    {
+      "name": "Train008 missing network visible",
+      "passed": true,
+      "result": "本回合未发布网络内部证据。控制动作日志不等于动作专家输出；须采集与同次观测、同次推理绑定的证据。\n数据说明"
+    },
+    {
+      "name": "Eval017 browser binds actual current API",
+      "passed": true,
+      "result": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8187,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "trace_sha256": "892290447e926c2ec388cae264e20e213cf4eb7926243917eaaa2fc0832d5c71"
+      }
+    },
+    {
+      "name": "Eval017 L2 ten real target tables",
+      "passed": true,
+      "result": [
+        {
+          "tick": 0,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.54×",
+            "左腕不可见—",
+            "右腕不可见—"
+          ]
+        },
+        {
+          "tick": 10,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.53×",
+            "左腕不可见—",
+            "右腕不可见—"
+          ]
+        },
+        {
+          "tick": 20,
+          "rows": [
+            "相机目标权重富集度",
+            "头部1.7%0.38×",
+            "左腕不可见—",
+            "右腕不可见—"
+          ]
+        },
+        {
+          "tick": 30,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.54×",
+            "左腕不可见—",
+            "右腕不可见—"
+          ]
+        },
+        {
+          "tick": 40,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.0%0.45×",
+            "左腕不可见—",
+            "右腕9.0%0.57×"
+          ]
+        },
+        {
+          "tick": 50,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.3%0.53×",
+            "左腕不可见—",
+            "右腕8.7%0.69×"
+          ]
+        },
+        {
+          "tick": 60,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.1%0.51×",
+            "左腕不可见—",
+            "右腕9.8%0.82×"
+          ]
+        },
+        {
+          "tick": 70,
+          "rows": [
+            "相机目标权重富集度",
+            "头部3.1%0.68×",
+            "左腕不可见—",
+            "右腕12.4%1.01×"
+          ]
+        },
+        {
+          "tick": 80,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.54×",
+            "左腕不可见—",
+            "右腕10.2%0.80×"
+          ]
+        },
+        {
+          "tick": 90,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.54×",
+            "左腕不可见—",
+            "右腕12.3%0.92×"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1440 Eval017 L2 layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "selects": 0,
+        "metrics": [],
+        "charts": [
+          {
+            "title": "目标关注 · 实例真值",
+            "right": 1386,
+            "svg": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 Eval017 L2 layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "selects": 0,
+        "metrics": [],
+        "charts": [
+          {
+            "title": "目标关注 · 实例真值",
+            "right": 1680.0000610351562,
+            "svg": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Eval017 L2 lazy truth masks still usable",
+      "passed": true,
+      "result": [
+        {
+          "alt": "头部 · 真值掩码",
+          "width": 224,
+          "src": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-target-mask"
+        },
+        {
+          "alt": "左腕 · 真值掩码",
+          "width": 224,
+          "src": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-target-mask"
+        },
+        {
+          "alt": "右腕 · 真值掩码",
+          "width": 224,
+          "src": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-target-mask"
+        }
+      ]
+    },
+    {
+      "name": "1440 Eval017 L3 flow layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "selects": 0,
+        "metrics": [
+          "网络修正",
+          "解码动作"
+        ],
+        "charts": [
+          {
+            "title": "右臂 · 当前去噪步配对曲线",
+            "right": 1386,
+            "svg": 1
+          },
+          {
+            "title": "Flow Matching 步序",
+            "right": 1386,
+            "svg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "1440 Eval017 L3 chunk layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "selects": 0,
+        "metrics": [
+          "网络修正",
+          "解码动作"
+        ],
+        "charts": [
+          {
+            "title": "真实解码 Action Chunk · Step 90",
+            "right": 1386,
+            "svg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 Eval017 L3 flow layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "selects": 0,
+        "metrics": [
+          "网络修正",
+          "解码动作"
+        ],
+        "charts": [
+          {
+            "title": "右臂 · 当前去噪步配对曲线",
+            "right": 1680.0000610351562,
+            "svg": 1
+          },
+          {
+            "title": "Flow Matching 步序",
+            "right": 1680.0000610351562,
+            "svg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 Eval017 L3 chunk layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "selects": 0,
+        "metrics": [
+          "网络修正",
+          "解码动作"
+        ],
+        "charts": [
+          {
+            "title": "真实解码 Action Chunk · Step 90",
+            "right": 1680.0000610351562,
+            "svg": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Eval017 L3 exclusive flow/chunk,10 real decoded chunks",
+      "passed": true,
+      "result": [
+        {
+          "tick": 0,
+          "points": 16,
+          "error": 5.5067062021407764e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 10,
+          "points": 16,
+          "error": 5.3290705182007514e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 20,
+          "points": 16,
+          "error": 6.394884621840902e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 30,
+          "points": 16,
+          "error": 6.927791673660977e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 40,
+          "points": 16,
+          "error": 3.552713678800501e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 50,
+          "points": 16,
+          "error": 4.263256414560601e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 60,
+          "points": 16,
+          "error": 4.263256414560601e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 70,
+          "points": 16,
+          "error": 3.552713678800501e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 80,
+          "points": 16,
+          "error": 3.552713678800501e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        },
+        {
+          "tick": 90,
+          "points": 16,
+          "error": 3.552713678800501e-14,
+          "notes": [
+            "实际残差 / 原生flow：跨去噪步平方和开根比值，归一化流速度，非实际关节速度，不代表好坏。",
+            "角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。",
+            "同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          ]
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    "Train008-1440-task.png",
+    "Train008-1440-xyz.png",
+    "Train008-1440-velocity.png",
+    "Train008-1920-task.png",
+    "Train008-1920-xyz.png",
+    "Train008-1920-velocity.png",
+    "Train008-1440-notes-open.png",
+    "Train008-1920-notes-open.png",
+    "Train008-1440-region-step0.png",
+    "Train008-1920-region-step0.png",
+    "Train008-1440-region-step440.png",
+    "Train008-1920-region-step440.png",
+    "Train008-1440-region-step750.png",
+    "Train008-1920-region-step750.png",
+    "Train008-1440-limit-first.png",
+    "Train008-1920-limit-first.png",
+    "Train008-1440-limit-max.png",
+    "Train008-1920-limit-max.png",
+    "Train008-1440-multiple-limits.png",
+    "Train008-1920-multiple-limits.png",
+    "Eval017-1440-L2.png",
+    "Eval017-1920-L2.png",
+    "Eval017-1440-L3-flow.png",
+    "Eval017-1440-L3-chunk.png",
+    "Eval017-1920-L3-flow.png",
+    "Eval017-1920-L3-chunk.png"
+  ],
+  "passed": true,
+  "errors": [],
+  "writes": [],
+  "interaction_checks_passed": true,
+  "overall_acceptance_passed": false,
+  "known_failures": [
+    "Sparse requested Step2 renders limit warning of nearest recorded Step1; exact current-step state is missing. See sparse-step-failure.json."
+  ]
+}

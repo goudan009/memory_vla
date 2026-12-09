@@ -38,6 +38,9 @@ def validate_four_gpu(request, *, stage_preflight=False):
 
 def validate_single_gpu(request, *, stage_preflight=False):
     """Approved Stride8 or isolated-stage Batch64; keep native checks."""
+    if "action_representation" in request:
+        from .absolute_joint import validate_recipe
+        return validate_recipe(request, 1)
     if isinstance(request.get('stage_selection'), dict):
         if (request.get('observation_stride') != 1 or request.get('sampling_phase', 0) != 0
                 or request.get('microbatch') != 8
@@ -57,6 +60,9 @@ def validate_single_gpu(request, *, stage_preflight=False):
 
 def validate_two_gpu(request, *, world_size=2, stage_preflight=False):
     """Batch64 baseline/control; optionally place it on four A100 ranks."""
+    if "action_representation" in request:
+        from .absolute_joint import validate_recipe
+        return validate_recipe(request, world_size)
     if 'paired_baseline' in request:
         from .paired_baseline import validate_recipe
         if world_size != 2:

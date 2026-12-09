@@ -1,0 +1,104 @@
+{
+  "device": "a100",
+  "benchmark": "b1k2026",
+  "version": "V_0_1",
+  "run_id": "b1k2026__v0__v01__train002",
+  "initiator": "agent",
+  "agent_plan": {
+    "version": "v098",
+    "node": "formal-training"
+  },
+  "notes": "V0.1 / 原通用N1.7：仅阶段global_random采样对照，独立同base初始化20k",
+  "engineering_only": false,
+  "preflight_only": false,
+  "formal_training_number": 2,
+  "accept_preflight": "b1k2026__v0__v01__train002__preflight001",
+  "calibration_decision": {
+    "path": "/nvme3/projects/memory_vla/outputs/artifact-ce29796dbd99dba7e688c2fe/calibration-decision-v098.json",
+    "sha256": "c205eb09ea0c4006b62524687e2bddfae19fed66d1efa377f7de929caa914c4f"
+  },
+  "base_checkpoint": "/nvme3/models/GR00T-N1.7-3B-b1k2026",
+  "base_sha256": "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d",
+  "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+  "gpus": [
+    2,
+    3
+  ],
+  "microbatch": 8,
+  "effective_batch": 64,
+  "seed": 42,
+  "gradient_checkpointing": true,
+  "minimum_free_mib": 44000,
+  "video_backend": "torchcodec",
+  "decode_only_used_frames": true,
+  "observation_stride": 1,
+  "sampling_phase": 0,
+  "checkpoint_steps": [
+    4000,
+    6000,
+    12000,
+    20000
+  ],
+  "finetune": {
+    "tune_llm": false,
+    "tune_visual": false,
+    "tune_projector": true,
+    "tune_diffusion_model": true,
+    "state_dropout_prob": 0.2,
+    "global_batch_size": 16,
+    "gradient_accumulation_steps": 4,
+    "dataloader_num_workers": 0,
+    "learning_rate": 0.00001,
+    "weight_decay": 0.00001,
+    "warmup_ratio": 0,
+    "max_steps": 20000,
+    "save_steps": 2000,
+    "shard_size": 1024,
+    "episode_sampling_rate": 0.1,
+    "num_shards_per_epoch": 100000
+  },
+  "training": {
+    "optim": "adamw_torch_fused",
+    "lr_scheduler_type": "constant",
+    "max_grad_norm": 1,
+    "bf16": true,
+    "tf32": true,
+    "fp16": false,
+    "logging_steps": 10,
+    "save_total_limit": 0,
+    "save_only_model": false,
+    "eval_strategy": "no",
+    "use_ddp": true
+  },
+  "stage_selection": {
+    "stage_ids": [
+      "task040_1967bff4ce71"
+    ],
+    "execution": "continuous",
+    "language": "task",
+    "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+  },
+  "kinematic_geometry": {
+    "reference": {
+      "path": "/nvme3/projects/memory_vla/outputs/artifact-93a57250ac2dff277e971e07/geometry-manifest.json",
+      "sha256": "d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e"
+    },
+    "overlay": "/nvme3/projects/memory_vla/outputs/geometry-v087-native-c3d2300"
+  },
+  "geometry_acceptance": {
+    "inputs": {
+      "path": "/nvme3/projects/memory_vla/outputs/geometry-v088-inputs-a02/receipt.json",
+      "sha256": "bffa9d44d2fb7e13f1ebf7e597483d3870a584ba8d1acc1ba69f547721f83749"
+    },
+    "model": {
+      "path": "/nvme3/projects/memory_vla/outputs/geometry-v088-model-a04/receipt.json",
+      "sha256": "f1c1095904b319b5a1d3e56336830e1718fadc66e559eff993f7ece8cae47e38"
+    },
+    "train_job": {
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train008/job.json",
+      "sha256": "a354dfd9a3a02ceef314c2e5fcd83301ceafc5326848de9cad2ad07118a6cf77"
+    },
+    "runtime_source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/b2d309eb243ba147f41a71eaa3f6e27bea569024d1acc4921e664b336f74ae84"
+  },
+  "sampling_mode": "global_random"
+}

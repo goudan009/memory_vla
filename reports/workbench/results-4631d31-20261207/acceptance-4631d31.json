@@ -1,0 +1,151 @@
+{
+  "requested_commit": "4631d3120e0f94361230152e52c9ce86e5b57e28",
+  "checks": {
+    "duplicate_ids": {
+      "episode-diagnostic-panel": 1,
+      "episode-diagnostic-status": 1,
+      "episode-diagnostic-body": 1
+    },
+    "shared_timeline": [
+      {
+        "tab": "behavior",
+        "tick": 37,
+        "slider": "37",
+        "videoTime": 0,
+        "text": "夹爪参考距离未采集物体抬升高度（cm）-0.00002980.000470.000970477954 步接触与抓持状态0954 步抓持未抓持未知接触：未采集分部件执行动作差分 RMS（原生控制单位）底盘0.120516333926363710.0984192471989146620.108958455127869330.12升降0.01233071906459226210.016055779421936220.0060105300671"
+      },
+      {
+        "tab": "network",
+        "tick": 37,
+        "slider": "37",
+        "videoTime": 0,
+        "text": "网络残差未采集数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+      },
+      {
+        "tab": "visual",
+        "tick": 37,
+        "slider": "37",
+        "videoTime": 0,
+        "text": "‹采集 Step 0 · 1/1 · 最近采集帧›右臂左臂全局λ0真实右臂Query（有效残差关闭；非TCP）数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+      }
+    ],
+    "layout": {
+      "viewport": [
+        1440,
+        1014
+      ],
+      "overflow": false,
+      "kpis": 6,
+      "widths": [
+        387.76666259765625,
+        660.2333374023438
+      ],
+      "treeEpisodeLeaves": 0
+    },
+    "rapid_switch": {
+      "index": 7,
+      "target": {
+        "run": "b1k2026/7900866c3b9f",
+        "episode_key": "native:env01-ep8191-f1332-f1761-r001-a01"
+      },
+      "source": 8191,
+      "unit": "env01-ep8191-f1332-f1761-r001-a01",
+      "video": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval011&path=env01%2Fvideos%2Fenv01-ep8191-f1332-f1761-r001-a01.mp4",
+      "active": [
+        "○单元 7"
+      ],
+      "errors": []
+    },
+    "uncollected_visual": {
+      "target": {
+        "run": "b1k2026/0f40e7c54a44",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "frames": 0,
+      "message": "视觉关注未采集数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "imageCount": 0
+    },
+    "full_task": {
+      "first": 1,
+      "episodes": 10,
+      "instances": [
+        301,
+        302
+      ],
+      "strip": 10,
+      "fold": false
+    },
+    "same_instance_distinct_rounds": [
+      {
+        "index": 2,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_1.json",
+        "video": "env01/videos/make_microwave_popcorn_301_1.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_1.mp4"
+      },
+      {
+        "index": 6,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_0.json",
+        "video": "env02/videos/make_microwave_popcorn_302_0.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_0.mp4"
+      },
+      {
+        "index": 3,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_2.json",
+        "video": "env01/videos/make_microwave_popcorn_301_2.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_2.mp4"
+      },
+      {
+        "index": 10,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_4.json",
+        "video": "env02/videos/make_microwave_popcorn_302_4.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_4.mp4"
+      },
+      {
+        "index": 1,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_0.json",
+        "video": "env01/videos/make_microwave_popcorn_301_0.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_0.mp4"
+      },
+      {
+        "index": 9,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_3.json",
+        "video": "env02/videos/make_microwave_popcorn_302_3.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_3.mp4"
+      }
+    ],
+    "old_video": {
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain009%2Fcontinuations%2Fcorrection001%2Fstep030000%2Feval%2Ftask040%2Feval001&path=env02%2Fvideos%2Fmake_microwave_popcorn_302_3.mp4",
+      "width": 672,
+      "height": 448,
+      "error": null,
+      "http": 206,
+      "range": "bytes 0-1023/865538"
+    },
+    "notes": {
+      "visible": true,
+      "value": "",
+      "expected": "",
+      "enabled": true
+    },
+    "statistics": {
+      "open": true,
+      "rows": 53,
+      "text": "评估统计表当前筛选 48 条评估记录 · 按协议及统计单位分表，不合并不同协议成绩。导出 CSV独立阶段诊断 · 单阶段尝试 · 30 行版本训练权重评估验证目的任务推理配置性质阶段 / 统计单位成功有效 / 尝试无效成功率未到达状态V_0_0train_008step_012000配对评估组 · 10态V0.0/v070 Train00812k两个新增held-out抓袋起点8182/8188各1回合；8180仅作已有固定态基准，非新增10实例；认证通过后提交，视频待人工核查Task40 · 微波炉爆米花时序融合 · 实时修正关科研拿起 · 爆米花袋、台面110010.0%0complete"
+    }
+  },
+  "screenshots": [
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/02-real-heatmap.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/04-network-not-collected.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/05-uncollected-visual.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/06-expanded-table.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/07-configuration.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/09-notes-readonly.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/10-statistics.png"
+  ]
+}

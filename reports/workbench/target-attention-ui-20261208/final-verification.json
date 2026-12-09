@@ -1,0 +1,46 @@
+{
+  "status": "DONE",
+  "training": {
+    "id": "b1k2026__v0__v02__train001",
+    "state": "running",
+    "pid": 4139830,
+    "step": 1774,
+    "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001"
+  },
+  "training_process": {
+    "pid": 4139830,
+    "start_ticks": "1506648857",
+    "command_sha256": "fa11c79ab362acef9833f1e4319b6ee7b8065e281fbcb899f90982e1a00387ae"
+  },
+  "training_process_unchanged": true,
+  "service": "MainPID=4053004\nKillMode=process\nActiveState=active\nSubState=running\n",
+  "browser_passed": true,
+  "http_passed": true,
+  "tests": "14 passed in 1.55s",
+  "file_sha256": {
+    "scripts/install_target_attention_ui.py": "e546db77528ee8e176076e047a6f7e437ad3ba0ae0873edf29b75097897f1054",
+    "workbench/ui/result_viewer.html": "26db129117d5ce1572b5f9520532bd858f5c03d40488444e6d6c9d0f1e06e7d1",
+    "workbench/artifacts/episode_diagnostics.py": "d7799ff64afbc89dca5de0e23b15005542c83b556a906d17792c7138d7b61fa2",
+    "workbench/artifacts/target_mask_publish.py": "184548e1cacaa697f993f2a99a44655b8378c270ec458c443fda2a15a79af3be",
+    "workbench/artifacts/recorded_spatial.py": "881c2f823976a9a464d23de0c7514bf9c33ddcd7d6e07237911f61547dccffe0",
+    "workbench/api/server.py": "8e4e5f4c38b6e3ba99954f4a779b502a909da5050c0c531f69fea392d6aed37e"
+  },
+  "head": "3b69beb6d853c3fa5dc4d2327db6da033224d503",
+  "tick0_fused_right_head": {
+    "camera": "head",
+    "group": "right_arm",
+    "kind": "fused_weight",
+    "head": "mean",
+    "active": true,
+    "target_visible": true,
+    "target_pixels": 2015,
+    "target_usable_pixels": 2015,
+    "uniform_target_mass": 0.04508501985576416,
+    "camera_mass": 0.43168491311371326,
+    "target_mass": 0.024254595782913342,
+    "enrichment": 0.5379746057672495,
+    "peak_hit": 0.0,
+    "entropy": 0.892497819016496,
+    "peak_target_fraction": 0.0
+  }
+}

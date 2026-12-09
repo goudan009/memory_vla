@@ -1,0 +1,650 @@
+{
+  "checks": [
+    {
+      "view": "L2 target enrichment",
+      "tick": 0,
+      "rows": [
+        {
+          "text": "头部\n目标权重 2.43%\n富集 0.54×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标不可见（不计零）",
+          "bar": false
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 10,
+      "rows": [
+        {
+          "text": "头部\n目标权重 2.38%\n富集 0.53×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标不可见（不计零）",
+          "bar": false
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 20,
+      "rows": [
+        {
+          "text": "头部\n目标权重 1.73%\n富集 0.38×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标不可见（不计零）",
+          "bar": false
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 30,
+      "rows": [
+        {
+          "text": "头部\n目标权重 2.41%\n富集 0.54×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标不可见（不计零）",
+          "bar": false
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 40,
+      "rows": [
+        {
+          "text": "头部\n目标权重 2.01%\n富集 0.45×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标权重 8.96%\n富集 0.57×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 50,
+      "rows": [
+        {
+          "text": "头部\n目标权重 2.26%\n富集 0.53×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标权重 8.67%\n富集 0.69×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 60,
+      "rows": [
+        {
+          "text": "头部\n目标权重 2.13%\n富集 0.51×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标权重 9.84%\n富集 0.82×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 70,
+      "rows": [
+        {
+          "text": "头部\n目标权重 3.05%\n富集 0.68×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标权重 12.42%\n富集 1.01×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 80,
+      "rows": [
+        {
+          "text": "头部\n目标权重 2.42%\n富集 0.54×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标权重 10.22%\n富集 0.80×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        }
+      ]
+    },
+    {
+      "view": "L2 target enrichment",
+      "tick": 90,
+      "rows": [
+        {
+          "text": "头部\n目标权重 2.44%\n富集 0.54×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        },
+        {
+          "text": "左腕\n目标不可见（不计零）",
+          "bar": false
+        },
+        {
+          "text": "右腕\n目标权重 12.29%\n富集 0.92×\n峰值命中 0%\n1× 均匀",
+          "bar": true
+        }
+      ]
+    },
+    {
+      "view": "query/mode preserves media and 3D",
+      "value": {
+        "tick": 0,
+        "time": 0,
+        "orbit": "{\"yaw\":0.9,\"pitch\":0.3,\"zoom\":1.2}"
+      }
+    },
+    {
+      "view": "same-observation ground truth masks",
+      "tick": 0,
+      "images": [
+        {
+          "alt": "头部 · 真值掩码",
+          "src": "/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-target-mask",
+          "width": 224,
+          "height": 224
+        },
+        {
+          "alt": "左腕 · 真值掩码",
+          "src": "/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-target-mask",
+          "width": 224,
+          "height": 224
+        },
+        {
+          "alt": "右腕 · 真值掩码",
+          "src": "/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-target-mask",
+          "width": 224,
+          "height": 224
+        }
+      ]
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -11.611950820198965,
+      "last": -11.383960813251232,
+      "clipped": 0,
+      "maxError": 5.5067062021407764e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 10,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -10.833720773715005,
+      "last": -11.577845978125797,
+      "clipped": 0,
+      "maxError": 5.3290705182007514e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 20,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -10.30753239156733,
+      "last": -31.173072164397407,
+      "clipped": 0,
+      "maxError": 6.394884621840902e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 30,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -13.91174296186031,
+      "last": -31.04302194750578,
+      "clipped": 0,
+      "maxError": 6.927791673660977e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 40,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -21.984538202289727,
+      "last": -53.73635620072441,
+      "clipped": 0,
+      "maxError": 3.552713678800501e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 50,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -30.70154663995099,
+      "last": -46.140499409658645,
+      "clipped": 0,
+      "maxError": 4.263256414560601e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 60,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -38.13516936275603,
+      "last": -40.86794512515105,
+      "clipped": 0,
+      "maxError": 4.263256414560601e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 70,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -40.59681393585823,
+      "last": -41.639681369281625,
+      "clipped": 0,
+      "maxError": 3.552713678800501e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 80,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -40.00215376105482,
+      "last": -42.10029908162353,
+      "clipped": 0,
+      "maxError": 3.552713678800501e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 90,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -42.126096706118666,
+      "last": -41.25944132309243,
+      "clipped": 0,
+      "maxError": 3.552713678800501e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "vx",
+      "index": 0,
+      "points": 16,
+      "first": 0.008030884899199009,
+      "last": -0.00198416062630713,
+      "clipped": 0,
+      "maxError": 0
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "vy",
+      "index": 1,
+      "points": 16,
+      "first": -0.010101149789988995,
+      "last": -0.000920468068215996,
+      "clipped": 0,
+      "maxError": 0
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "wz",
+      "index": 2,
+      "points": 16,
+      "first": -0.007818116806447506,
+      "last": 0.04789618030190468,
+      "clipped": 0,
+      "maxError": 0
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "torso_joint1",
+      "index": 3,
+      "points": 16,
+      "first": 43.55824394109777,
+      "last": 42.11794487534426,
+      "clipped": 0,
+      "maxError": 2.1316282072803006e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "torso_joint2",
+      "index": 4,
+      "points": 16,
+      "first": -55.33355837209145,
+      "last": -52.61197045955691,
+      "clipped": 0,
+      "maxError": 3.552713678800501e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "torso_joint3",
+      "index": 5,
+      "points": 16,
+      "first": -17.492496954996177,
+      "last": -17.304992894353692,
+      "clipped": 0,
+      "maxError": 1.4210854715202004e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "torso_joint4",
+      "index": 6,
+      "points": 16,
+      "first": -0.011213395535038993,
+      "last": -0.006886955112328565,
+      "clipped": 0,
+      "maxError": 3.445160823289939e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_arm_joint1",
+      "index": 7,
+      "points": 16,
+      "first": 0.2611419309099767,
+      "last": 0.29324734182532747,
+      "clipped": 0,
+      "maxError": 5.417888360170764e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_arm_joint2",
+      "index": 8,
+      "points": 16,
+      "first": -1.1414799971127485,
+      "last": -1.1021382142151808,
+      "clipped": 0,
+      "maxError": 1.687538997430238e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_arm_joint3",
+      "index": 9,
+      "points": 16,
+      "first": 1.5429860507261897,
+      "last": 1.9350359208771597,
+      "clipped": 0,
+      "maxError": 1.3766765505351941e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_arm_joint4",
+      "index": 10,
+      "points": 16,
+      "first": -4.36266935356387,
+      "last": -2.5849668402179544,
+      "clipped": 0,
+      "maxError": 1.7319479184152442e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_arm_joint5",
+      "index": 11,
+      "points": 16,
+      "first": 13.683169827512188,
+      "last": 14.086635931974012,
+      "clipped": 0,
+      "maxError": 1.2434497875801753e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_arm_joint6",
+      "index": 12,
+      "points": 16,
+      "first": -5.292625222270494,
+      "last": -5.831408473247671,
+      "clipped": 0,
+      "maxError": 7.993605777301127e-15
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_arm_joint7",
+      "index": 13,
+      "points": 16,
+      "first": 2.901486130649396,
+      "last": 2.5449214411141696,
+      "clipped": 0,
+      "maxError": 2.0650148258027912e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_gripper",
+      "index": 14,
+      "points": 16,
+      "first": 1,
+      "last": 1,
+      "clipped": 0,
+      "maxError": 0
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "left_gripper",
+      "index": 14,
+      "points": 16,
+      "first": 1,
+      "last": 1,
+      "clipped": 0,
+      "maxError": 0
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_arm_joint1",
+      "index": 15,
+      "points": 16,
+      "first": -11.611950820198965,
+      "last": -11.383960813251232,
+      "clipped": 0,
+      "maxError": 5.5067062021407764e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_arm_joint2",
+      "index": 16,
+      "points": 16,
+      "first": -1.7580440549758556,
+      "last": -1.7659261999997562,
+      "clipped": 0,
+      "maxError": 4.263256414560601e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_arm_joint3",
+      "index": 17,
+      "points": 16,
+      "first": -29.317453200877512,
+      "last": -28.646665445132438,
+      "clipped": 0,
+      "maxError": 4.263256414560601e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_arm_joint4",
+      "index": 18,
+      "points": 16,
+      "first": 1.3941067098401292,
+      "last": 2.504083953510075,
+      "clipped": 0,
+      "maxError": 3.4638958368304884e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_arm_joint5",
+      "index": 19,
+      "points": 16,
+      "first": 32.77303031709455,
+      "last": 34.428094436015364,
+      "clipped": 0,
+      "maxError": 4.263256414560601e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_arm_joint6",
+      "index": 20,
+      "points": 16,
+      "first": -4.422495407390835,
+      "last": -5.479437299372689,
+      "clipped": 0,
+      "maxError": 7.105427357601002e-15
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_arm_joint7",
+      "index": 21,
+      "points": 16,
+      "first": -2.8529091849420305,
+      "last": -2.3545260760186557,
+      "clipped": 0,
+      "maxError": 1.7319479184152442e-14
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_gripper",
+      "index": 22,
+      "points": 16,
+      "first": 0.99609375,
+      "last": 0.9765625,
+      "clipped": 0,
+      "maxError": 0
+    },
+    {
+      "view": "L3 actual decoded chunk",
+      "tick": 0,
+      "control": "right_gripper",
+      "index": 22,
+      "points": 16,
+      "first": 0.99609375,
+      "last": 0.9765625,
+      "clipped": 0,
+      "maxError": 0
+    },
+    {
+      "view": "prior L3 paired flow preserved",
+      "scale": "0 — 2.12 · 同tick各分量共用色标；不能跨tick直接比颜色"
+    },
+    {
+      "view": "visual layout",
+      "width": 500,
+      "scroll": 488
+    },
+    {
+      "view": "network layout",
+      "width": 500,
+      "scroll": 488
+    },
+    {
+      "view": "visual layout",
+      "width": 1440,
+      "scroll": 1428
+    },
+    {
+      "view": "network layout",
+      "width": 1440,
+      "scroll": 1428
+    },
+    {
+      "view": "visual layout",
+      "width": 1920,
+      "scroll": 1908
+    },
+    {
+      "view": "network layout",
+      "width": 1920,
+      "scroll": 1908
+    },
+    {
+      "view": "Train008 full old API plus spatial/velocity/missing L2 L3 regression",
+      "passed": true
+    }
+  ],
+  "screenshots": [
+    "Eval017-L2-target-enrichment-masks.png",
+    "Eval017-L2-tick90.png",
+    "Eval017-L3-decoded-right-arm-J1.png",
+    "Eval017-L3-decoded-gripper.png",
+    "Train008-L1-spatial-regression.png",
+    "Train008-velocity-regression.png"
+  ],
+  "errors": [],
+  "passed": true,
+  "writes": []
+}

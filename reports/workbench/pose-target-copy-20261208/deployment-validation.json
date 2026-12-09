@@ -1,0 +1,39 @@
+{
+  "status": "PARTIAL",
+  "source_commits": [
+    "e0c7edce03af96e79f7ee434540c13f14b8fd8bc",
+    "12aa656a3882a1501035e529d84f8c42ff70f224",
+    "d558f62340a6fe4b6f28fe5485639844158e46fe"
+  ],
+  "head": "c321911165098606abc0dfa79877b573c288a073",
+  "origin_main": "d558f62340a6fe4b6f28fe5485639844158e46fe",
+  "git_dir_writable": false,
+  "service": "MainPID=4125114\nKillMode=process\nActiveState=active\nSubState=running\n",
+  "evaluation_before": {
+    "id": "d8829542a518",
+    "state": "running",
+    "pid": 4128772,
+    "started_at": "2026-12-08 22:04:33"
+  },
+  "evaluation_after": {
+    "id": "d8829542a518",
+    "state": "complete",
+    "pid": 4128772,
+    "started_at": "2026-12-08 22:04:33"
+  },
+  "evaluation_process_present": false,
+  "file_sha256": {
+    "workbench/ui/result_viewer.html": "49b6075ba5d45013346ff66bcfbfb96aa6d7985c7b3468b6453e02b79d663c26",
+    "workbench/artifacts/recorded_spatial.py": "cc5c5783159df28f11ca64a4a5bfeb67b48736fa0c12192f27b0e856951a9c48",
+    "workbench/artifacts/episode_diagnostics.py": "d7799ff64afbc89dca5de0e23b15005542c83b556a906d17792c7138d7b61fa2",
+    "benchmarks/b1k2026/evaluation/runner.py": "b6cd6d02548ef9a2a56020d5cdbad1a58e45a8c67867df2cb5313da6be711759",
+    "workbench/api/server.py": "0b0db6853fa97507276cb2ffba8478997bf45d7228439192b646ffe2778642b1"
+  },
+  "restarted_service": false,
+  "new_gpu_tasks": 0,
+  "cpu_checks": "7 targeted spatial +11 diagnostic +32 Node adapter checks passed; all inline scripts node --check passed",
+  "scope": "one sparse-step warning requirement fails; see sparse-step-failure.json",
+  "http_status": 200,
+  "http_sha256": "49b6075ba5d45013346ff66bcfbfb96aa6d7985c7b3468b6453e02b79d663c26",
+  "http_matches_disk": true
+}

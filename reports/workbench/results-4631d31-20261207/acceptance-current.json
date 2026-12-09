@@ -1,0 +1,209 @@
+{
+  "requested_commit": "4631d3120e0f94361230152e52c9ce86e5b57e28",
+  "deployed_commit": "3538a7ad1789a10194a5962ee1ed8f05b5c75727",
+  "checks": {
+    "layout": {
+      "viewport": [
+        1440,
+        1014
+      ],
+      "overflow": false,
+      "kpis": 6,
+      "widths": [
+        481.16668701171875,
+        564.8333129882812
+      ],
+      "treeEpisodeLeaves": 0,
+      "first": 1,
+      "tableFold": false,
+      "ids": {
+        "episode-diagnostic-panel": 1,
+        "episode-diagnostic-status": 1,
+        "episode-diagnostic-body": 1
+      }
+    },
+    "timeline": [
+      {
+        "tab": "visual",
+        "tick": 37,
+        "slider": "37",
+        "time": 1.2333333333333334,
+        "duration": 31.8,
+        "label": "录像与控制步按进度近似联动 · 非逐帧标定；热图取最近采集帧。",
+        "caption": "‹采集 Step 0 · 1/1 · 最近采集帧›右臂左臂全局λ0真实右臂Query（有效残差关闭；非TCP）数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+      },
+      {
+        "tab": "network",
+        "tick": 37,
+        "slider": "37",
+        "time": 1.2333333333333334,
+        "duration": 31.8,
+        "label": "录像与控制步按进度近似联动 · 非逐帧标定；热图取最近采集帧。",
+        "caption": "网络残差未采集数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+      },
+      {
+        "tab": "behavior",
+        "tick": 37,
+        "slider": "37",
+        "time": 1.2333333333333334,
+        "duration": 31.8,
+        "label": "录像与控制步按进度近似联动 · 非逐帧标定；热图取最近采集帧。",
+        "caption": "夹爪参考距离未采集物体抬升高度（cm）-0.00002980.000470.000970477954 步接触与抓持状态0954 步抓持未抓持未知接触：未采集数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+      },
+      {
+        "tab": "visual",
+        "tick": 37,
+        "slider": "37",
+        "time": 1.2333333333333334,
+        "duration": 31.8,
+        "label": "录像与控制步按进度近似联动 · 非逐帧标定；热图取最近采集帧。",
+        "caption": "‹采集 Step 0 · 1/1 · 最近采集帧›右臂左臂全局λ0真实右臂Query（有效残差关闭；非TCP）数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+      }
+    ],
+    "fixed_video_column": {
+      "columns": "481.167px",
+      "videoWidth": 481.16668701171875,
+      "columnWidth": 481.16668701171875
+    },
+    "real_heatmap": {
+      "target": {
+        "run": "b1k2026/2dddb45f6bd5",
+        "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+      },
+      "identity": {
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "seed": 42,
+        "attempt": 2,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 2,
+        "source_episode_id": 8182,
+        "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+        "trace_sha256": "89f6f38bd81051f83d77c3988b551ee5a8001ba1e218c513579b4f89a636efed"
+      },
+      "caption": "‹采集 Step 0 · 1/1 · 最近采集帧›右臂左臂全局λ0真实右臂Query（有效残差关闭；非TCP）数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "images": [
+        {
+          "url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F2dddb45f6bd5&episode_key=native%3Aenv01-ep8182-f1712-f2189-r001-a01&frame=lambda0-right_arm-tick0-v112",
+          "width": 1210,
+          "height": 1320,
+          "http": 200,
+          "sha256": "6af86c9679f3f1d39482e0645d26f6dc552ed3e3b55210a6a18ff7d95c161afa"
+        }
+      ],
+      "tick": 37
+    },
+    "rapid_switch": {
+      "index": 7,
+      "target": {
+        "run": "b1k2026/7900866c3b9f",
+        "episode_key": "native:env01-ep8191-f1332-f1761-r001-a01"
+      },
+      "source": 8191,
+      "unit": "env01-ep8191-f1332-f1761-r001-a01",
+      "video": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval011&path=env01%2Fvideos%2Fenv01-ep8191-f1332-f1761-r001-a01.mp4",
+      "active": [
+        "○单元 7"
+      ]
+    },
+    "uncollected_visual": {
+      "target": {
+        "run": "b1k2026/0f40e7c54a44",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "frames": 0,
+      "message": "视觉关注未采集数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "imageCount": 0
+    },
+    "config": {
+      "configVisible": true,
+      "membershipInside": true,
+      "configChars": 1003
+    },
+    "full_task_default_first": true,
+    "same_instance_distinct_rounds": [
+      {
+        "index": 2,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_1.json",
+        "video": "env01/videos/make_microwave_popcorn_301_1.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_1.mp4"
+      },
+      {
+        "index": 6,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_0.json",
+        "video": "env02/videos/make_microwave_popcorn_302_0.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_0.mp4"
+      },
+      {
+        "index": 3,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_2.json",
+        "video": "env01/videos/make_microwave_popcorn_301_2.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_2.mp4"
+      },
+      {
+        "index": 10,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_4.json",
+        "video": "env02/videos/make_microwave_popcorn_302_4.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_4.mp4"
+      },
+      {
+        "index": 1,
+        "instance": 301,
+        "key": "env01/json/make_microwave_popcorn_301_0.json",
+        "video": "env01/videos/make_microwave_popcorn_301_0.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_0.mp4"
+      },
+      {
+        "index": 9,
+        "instance": 302,
+        "key": "env02/json/make_microwave_popcorn_302_3.json",
+        "video": "env02/videos/make_microwave_popcorn_302_3.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_3.mp4"
+      }
+    ],
+    "old_video": {
+      "url": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain009%2Fcontinuations%2Fcorrection001%2Fstep030000%2Feval%2Ftask040%2Feval001&path=env02%2Fvideos%2Fmake_microwave_popcorn_302_3.mp4",
+      "width": 672,
+      "height": 448,
+      "error": null,
+      "http": 206,
+      "range": "bytes 0-1023/865538"
+    },
+    "notes": {
+      "visible": true,
+      "value": "",
+      "expected": "",
+      "enabled": true
+    },
+    "statistics": {
+      "open": true,
+      "rows": 53
+    },
+    "reload_exact_episode": {
+      "run": "b1k2026/c24833597ad6",
+      "index": 9,
+      "key": "env02/json/make_microwave_popcorn_302_3.json",
+      "error": null
+    }
+  },
+  "screenshots": [
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/11-current-desktop.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/12-current-heatmap-top.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/13-current-heatmap-detail.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/14-fixed-desktop.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/15-fixed-heatmap-top.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/16-fixed-heatmap-detail.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/17-fixed-network-missing.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/18-fixed-uncollected.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/19-fixed-expanded-table.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/20-fixed-configuration.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/21-fixed-full-task.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/22-fixed-notes.png",
+    "/nvme3/projects/memory_vla/reports/workbench/results-4631d31-20261207/23-fixed-statistics.png"
+  ],
+  "local_fix": "Set one grid column inside the video/controls column; retain cloud layout.",
+  "html_sha256": "8e4a483f64145d7daaf8856299c6d81cb203055335eb03be39ce4624d06f1c5b"
+}

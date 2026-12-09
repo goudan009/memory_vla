@@ -1,0 +1,233 @@
+{
+  "checks": [
+    {
+      "name": "toolbar_timeline_1440",
+      "value": {
+        "groups": [
+          {
+            "label": "关注部件",
+            "buttons": "全局左末端右末端"
+          },
+          {
+            "label": "显示内容",
+            "buttons": "原图语义融合"
+          }
+        ],
+        "timelineCount": 1,
+        "afterVideo": true,
+        "beforePose": true
+      }
+    },
+    {
+      "name": "keyboard_original_1440",
+      "value": {
+        "original": true,
+        "focus": "显示内容:original",
+        "mass": 0,
+        "scale": 0,
+        "images": 3
+      }
+    },
+    {
+      "name": "keyboard_global_1440",
+      "value": {
+        "focus": "关注部件:global",
+        "tick": 420
+      }
+    },
+    {
+      "name": "keyboard_sample_1440",
+      "value": {
+        "tick": 430,
+        "focus": "sample:next"
+      }
+    },
+    {
+      "name": "network_pose_1440",
+      "value": {
+        "group": "left_arm",
+        "focus": "network:left_arm",
+        "pose": "3D 机器人姿态\nStep 430\n控制目标\n末端轨迹\n重置视角\n实测\n网络残差分组 · 左臂（采集 Step 430）\n左轨迹\n右轨迹\n真实 URDF 骨架 · 底盘局部坐标 · 拖动旋转 / 滚轮缩放 · 近120步双指关节中心轨迹（不含底盘运动）",
+        "curves": 2
+      }
+    },
+    {
+      "name": "L1_1440",
+      "value": {
+        "tab": "behavior",
+        "tick": 430,
+        "choices": [
+          "任务执行",
+          "空间定位",
+          "动作质量"
+        ],
+        "charts": 2
+      }
+    },
+    {
+      "name": "toolbar_timeline_1920",
+      "value": {
+        "groups": [
+          {
+            "label": "关注部件",
+            "buttons": "全局左末端右末端"
+          },
+          {
+            "label": "显示内容",
+            "buttons": "原图注意力"
+          }
+        ],
+        "timelineCount": 1,
+        "afterVideo": true,
+        "beforePose": true
+      }
+    },
+    {
+      "name": "keyboard_original_1920",
+      "value": {
+        "original": true,
+        "focus": "显示内容:original",
+        "mass": 0,
+        "scale": 0,
+        "images": 3
+      }
+    },
+    {
+      "name": "keyboard_global_1920",
+      "value": {
+        "focus": "关注部件:global",
+        "tick": 420
+      }
+    },
+    {
+      "name": "keyboard_sample_1920",
+      "value": {
+        "tick": 430,
+        "focus": "sample:next"
+      }
+    },
+    {
+      "name": "network_pose_1920",
+      "value": {
+        "group": "left_arm",
+        "focus": "network:left_arm",
+        "pose": "3D 机器人姿态\nStep 430\n控制目标\n末端轨迹\n重置视角\n实测\n网络残差分组 · 左臂（采集 Step 430）\n左轨迹\n右轨迹\n真实 URDF 骨架 · 底盘局部坐标 · 拖动旋转 / 滚轮缩放 · 近120步双指关节中心轨迹（不含底盘运动）",
+        "curves": 2
+      }
+    },
+    {
+      "name": "L1_1920",
+      "value": {
+        "tab": "behavior",
+        "tick": 430,
+        "choices": [
+          "任务执行",
+          "空间定位",
+          "动作质量"
+        ],
+        "charts": 2
+      }
+    },
+    {
+      "name": "real_group_episodes",
+      "value": [
+        {
+          "index": 1,
+          "key": "c6ca0e819d1c:env01-ep8182-f1712-f2189-r001-a01",
+          "source": 8182,
+          "run": "b1k2026/c6ca0e819d1c"
+        },
+        {
+          "index": 2,
+          "key": "c6ca0e819d1c:env02-ep8188-f891-f1133-r001-a01",
+          "source": 8188,
+          "run": "b1k2026/c6ca0e819d1c"
+        },
+        {
+          "index": 3,
+          "key": "84e506b285ef:env01-ep8181-f1506-f1849-r001-a01",
+          "source": 8181,
+          "run": "b1k2026/84e506b285ef"
+        },
+        {
+          "index": 4,
+          "key": "84e506b285ef:env02-ep8186-f1608-f2093-r001-a01",
+          "source": 8186,
+          "run": "b1k2026/84e506b285ef"
+        },
+        {
+          "index": 5,
+          "key": "49eb38a3dafb:env01-ep8190-f1267-f1642-r001-a01",
+          "source": 8190,
+          "run": "b1k2026/49eb38a3dafb"
+        },
+        {
+          "index": 6,
+          "key": "49eb38a3dafb:env02-ep8187-f1808-f2229-r001-a01",
+          "source": 8187,
+          "run": "b1k2026/49eb38a3dafb"
+        },
+        {
+          "index": 7,
+          "key": "0c72f5b1d3a9:env01-ep8191-f1332-f1761-r001-a01",
+          "source": 8191,
+          "run": "b1k2026/0c72f5b1d3a9"
+        },
+        {
+          "index": 8,
+          "key": "0c72f5b1d3a9:env02-ep8192-f1207-f1515-r001-a01",
+          "source": 8192,
+          "run": "b1k2026/0c72f5b1d3a9"
+        },
+        {
+          "index": 9,
+          "key": "960ac0f3bf30:ep8183-f1182-f1483-r001-a01",
+          "source": 8183,
+          "run": "b1k2026/960ac0f3bf30"
+        },
+        {
+          "index": 10,
+          "key": "0f40e7c54a44:ep8185-f1622-f2173-r001-a01",
+          "source": 8185,
+          "run": "b1k2026/0f40e7c54a44"
+        }
+      ]
+    },
+    {
+      "name": "episode_switch_immediate",
+      "value": {
+        "tab": "network",
+        "tick": 0,
+        "hasData": false,
+        "key": "{\"run\":\"b1k2026/c6ca0e819d1c\",\"episode_key\":\"native:env02-ep8188-f891-f1133-r001-a01\"}",
+        "oldKey": "{\"run\":\"b1k2026/c6ca0e819d1c\",\"episode_key\":\"native:env01-ep8182-f1712-f2189-r001-a01\"}",
+        "oldObject": false
+      }
+    },
+    {
+      "name": "episode_switch_loaded",
+      "value": {
+        "tab": "network",
+        "tick": 0,
+        "sameData": false,
+        "available": true,
+        "body": "本回合没有已绑定的模块诊断或物理动作配对证据\n数据说明",
+        "target": {
+          "run": "b1k2026/c6ca0e819d1c",
+          "episode_key": "native:env02-ep8188-f891-f1133-r001-a01"
+        }
+      }
+    }
+  ],
+  "screenshots": [
+    "reports/workbench/results-ux-polish-20261208/polish-1440-original.png",
+    "reports/workbench/results-ux-polish-20261208/polish-1440-network-linked.png",
+    "reports/workbench/results-ux-polish-20261208/polish-1440-L1.png",
+    "reports/workbench/results-ux-polish-20261208/polish-1920-original.png",
+    "reports/workbench/results-ux-polish-20261208/polish-1920-network-linked.png",
+    "reports/workbench/results-ux-polish-20261208/polish-1920-L1.png",
+    "reports/workbench/results-ux-polish-20261208/polish-historical-network.png"
+  ],
+  "errors": [],
+  "passed": true
+}

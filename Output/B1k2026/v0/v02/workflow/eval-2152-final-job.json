@@ -1,0 +1,283 @@
+{
+  "id": "d8829542a518",
+  "pid": 4128772,
+  "state": "complete",
+  "returncode": 0,
+  "started_at": "2026-12-08 22:04:33",
+  "folder": "Output/B1k2026/v0/v02/train001/step002000/eval/task040/eval001",
+  "stage_summary": {
+    "protocol": "diagnostic-stage-v1",
+    "units": [
+      {
+        "execution": "independent",
+        "planned": 10,
+        "invalid": 0,
+        "valid": 10,
+        "success": 0,
+        "success_rate": 0
+      }
+    ],
+    "stages": [
+      {
+        "execution": "independent",
+        "stage_id": "task040_1967bff4ce71",
+        "valid": 10,
+        "invalid": 0,
+        "success": 0,
+        "failed": 10,
+        "not_reached": 0,
+        "attempted": 10,
+        "planned_success_rate": 0,
+        "attempted_success_rate": 0
+      }
+    ],
+    "transitions": [],
+    "planned_units": 10,
+    "recorded_units": 10,
+    "remaining_units": 0,
+    "invalid_attempts": 0
+  },
+  "stage_records": [
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r001-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 42,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 592.9454085899633,
+      "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r001-a01.mp4"
+    },
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r002-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 44,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 577.2477405410027,
+      "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r002-a01.mp4"
+    },
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r003-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 46,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 553.6968607989838,
+      "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r003-a01.mp4"
+    },
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r004-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 48,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 561.6315536809852,
+      "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r004-a01.mp4"
+    },
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r005-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 50,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 564.1567244710168,
+      "video_ref": "env01/videos/env01-ep8180-f1377-f1840-r005-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r001-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 43,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 591.5479179489776,
+      "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r001-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r002-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 45,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 578.3117404489894,
+      "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r002-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r003-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 47,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 553.3420564539847,
+      "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r003-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r004-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 49,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 558.096348615014,
+      "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r004-a01.mp4"
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r005-a01",
+      "source_episode_id": 8180,
+      "execution": "independent",
+      "valid": true,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "steps": 926,
+      "state_ref": "native-state:52e021b77760486d95256c224021a0cda212a8d57b8ca9a9a3aacb6bac54c822",
+      "sequence_success": false,
+      "seed": 51,
+      "attempt": 1,
+      "attempt_index": 1,
+      "invalid_attempt_history": [],
+      "duration_s": 562.790296199033,
+      "video_ref": "env02/videos/env02-ep8180-f1377-f1840-r005-a01.mp4"
+    }
+  ],
+  "elapsed_wall_s": 3058.9076220360002
+}

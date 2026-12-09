@@ -1,0 +1,20 @@
+{
+  "schema": "b1k2026-run-v1",
+  "benchmark": "b1k2026",
+  "run_id": "b1k2026__v0__v01__train002",
+  "version": "V_0_1",
+  "method_family": "V0",
+  "tasks": [
+    40
+  ],
+  "workbench_job_id": "b1k2026__v0__v01__train002",
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train002",
+  "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+  "config_sha256": "8a51a844e2d88755ca4d1078878d26b5fca34034dc22a34696f3923e521d515c",
+  "data_manifest": "data_manifest.json",
+  "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+  "data_manifest_source": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+  "formal_training": true,
+  "formal_training_number": 2,
+  "notes": "V0.1 / 原通用N1.7：仅阶段global_random采样对照，独立同base初始化20k"
+}

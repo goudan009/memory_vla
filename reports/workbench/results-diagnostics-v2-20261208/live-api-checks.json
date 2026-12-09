@@ -1,0 +1,24 @@
+[
+  {
+    "job": "dc1ec465e57c",
+    "status": 200,
+    "available": true,
+    "spatial_arms": [
+      "left",
+      "right"
+    ],
+    "steps": 750,
+    "equals_local": true
+  },
+  {
+    "job": "28fe772f8f9d",
+    "status": 200,
+    "available": true,
+    "spatial_arms": [
+      "left",
+      "right"
+    ],
+    "steps": 842,
+    "equals_local": true
+  }
+]

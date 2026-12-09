@@ -1,0 +1,362 @@
+{
+  "exact_transform": true,
+  "installer_sha256": "e546db77528ee8e176076e047a6f7e437ad3ba0ae0873edf29b75097897f1054",
+  "episodes": {
+    "Train008": {
+      "old_fields_identical": true,
+      "identity": {
+        "unit_id": "env01-ep8190-f1267-f1642-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+        "attempt_index": 1,
+        "source_episode_id": 8190,
+        "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+        "trace_sha256": "eacb74641ac104d43f70776c6f579fab14aa5f2f0b8ed37a19c1ec8c705d1287"
+      }
+    },
+    "Eval017": {
+      "old_fields_identical": true,
+      "identity": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8187,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "trace_sha256": "892290447e926c2ec388cae264e20e213cf4eb7926243917eaaa2fc0832d5c71"
+      },
+      "manifest": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval017/diagnostics/ep8187-f1808-f2229-r001-a01/manifest.json",
+      "manifest_sha256": "537000bd54b14b07c9eca66bdb9b3d3771785404dd6b02f58da6662a5ed25abc",
+      "target_sidecar_sha256": "f1c245747d998286e848f739b92e114ff94ceeaf925a3aed64f1cbfa5bab126c",
+      "presentation": 10,
+      "images": 240,
+      "target_samples": 10,
+      "target_rows": 180,
+      "all_capture_bindings_verified": true,
+      "samples": [
+        {
+          "tick": 0,
+          "rows": 18,
+          "masks": {
+            "head": "tick000000-head-target-mask",
+            "left_wrist": "tick000000-left_wrist-target-mask",
+            "right_wrist": "tick000000-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "1dc8276db02ca81942bd5428f26d9c92dc874c9776e7ecee35b0e6c55a53d959",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 2015,
+            "target_usable_pixels": 2015,
+            "uniform_target_mass": 0.04508501985576416,
+            "camera_mass": 0.43168491311371326,
+            "target_mass": 0.024254595782913342,
+            "enrichment": 0.5379746057672495,
+            "peak_hit": 0.0,
+            "entropy": 0.892497819016496,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 10,
+          "rows": 18,
+          "masks": {
+            "head": "tick000010-head-target-mask",
+            "left_wrist": "tick000010-left_wrist-target-mask",
+            "right_wrist": "tick000010-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "4cc62b4aaf6267bb59c4b63dd371fbfc5fb8b0f34e19ab8796a28b01bbc98bcf",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 2025,
+            "target_usable_pixels": 2025,
+            "uniform_target_mass": 0.04527991858832314,
+            "camera_mass": 0.41507255658507347,
+            "target_mass": 0.02377858427724159,
+            "enrichment": 0.5251463566759514,
+            "peak_hit": 0.0,
+            "entropy": 0.8727594542435413,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 20,
+          "rows": 18,
+          "masks": {
+            "head": "tick000020-head-target-mask",
+            "left_wrist": "tick000020-left_wrist-target-mask",
+            "right_wrist": "tick000020-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "4d5214af4749a80bebbf4b53523d9f571e4e7c107224f04553e55b73c5374643",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 2021,
+            "target_usable_pixels": 2021,
+            "uniform_target_mass": 0.04516219303211824,
+            "camera_mass": 0.45686737075448036,
+            "target_mass": 0.017314361215962804,
+            "enrichment": 0.38338176367231,
+            "peak_hit": 0.0,
+            "entropy": 0.8725195861,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 30,
+          "rows": 18,
+          "masks": {
+            "head": "tick000030-head-target-mask",
+            "left_wrist": "tick000030-left_wrist-target-mask",
+            "right_wrist": "tick000030-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "02afef8725a8231f6f762b6e7d543e66348acd77513d13921dc18a4ba11d7ecb",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 2017,
+            "target_usable_pixels": 2017,
+            "uniform_target_mass": 0.04503695307870877,
+            "camera_mass": 0.4743637144565582,
+            "target_mass": 0.024109493848883314,
+            "enrichment": 0.5353269304597136,
+            "peak_hit": 0.0,
+            "entropy": 0.8904243151430921,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 40,
+          "rows": 18,
+          "masks": {
+            "head": "tick000040-head-target-mask",
+            "left_wrist": "tick000040-left_wrist-target-mask",
+            "right_wrist": "tick000040-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "e8b37e5104006545618e8f6633bdc600458e3a019c47e5acd613c63767566c59",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 2019,
+            "target_usable_pixels": 2019,
+            "uniform_target_mass": 0.045061176705140385,
+            "camera_mass": 0.4713370203971863,
+            "target_mass": 0.020106989101999193,
+            "enrichment": 0.44621535814677193,
+            "peak_hit": 0.0,
+            "entropy": 0.9314555345349289,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 50,
+          "rows": 18,
+          "masks": {
+            "head": "tick000050-head-target-mask",
+            "left_wrist": "tick000050-left_wrist-target-mask",
+            "right_wrist": "tick000050-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "841d0c506c8911b6aebe0f34a908d8b8f002bb4f3ab208c6403f7b62ba25b782",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 1928,
+            "target_usable_pixels": 1928,
+            "uniform_target_mass": 0.04307629782834555,
+            "camera_mass": 0.4697530269622803,
+            "target_mass": 0.022637710074849278,
+            "enrichment": 0.5255258974449971,
+            "peak_hit": 0.0,
+            "entropy": 0.9389336265824857,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 60,
+          "rows": 18,
+          "masks": {
+            "head": "tick000060-head-target-mask",
+            "left_wrist": "tick000060-left_wrist-target-mask",
+            "right_wrist": "tick000060-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "15f3c01cdd7ca6d7b7ce4516263da151266584430a6e31b252741a9ad868303e",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 1872,
+            "target_usable_pixels": 1872,
+            "uniform_target_mass": 0.04175760038473714,
+            "camera_mass": 0.4561065435409546,
+            "target_mass": 0.021308861829389954,
+            "enrichment": 0.510299002650032,
+            "peak_hit": 0.0,
+            "entropy": 0.9331146842132982,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 70,
+          "rows": 18,
+          "masks": {
+            "head": "tick000070-head-target-mask",
+            "left_wrist": "tick000070-left_wrist-target-mask",
+            "right_wrist": "tick000070-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "41dff81fc9c1642c475159e35d56797eb825e26e6e9bcd2bbccd0850c987b4d8",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 2005,
+            "target_usable_pixels": 2005,
+            "uniform_target_mass": 0.04466614769766479,
+            "camera_mass": 0.46192383766174316,
+            "target_mass": 0.030509085282312005,
+            "enrichment": 0.6830471588644987,
+            "peak_hit": 0.0,
+            "entropy": 0.9423498604787321,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 80,
+          "rows": 18,
+          "masks": {
+            "head": "tick000080-head-target-mask",
+            "left_wrist": "tick000080-left_wrist-target-mask",
+            "right_wrist": "tick000080-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "70dc8b18310d5ac3eef1bd92c99ae1e6b49141d49f1a69d0edafb7521fe304e1",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 2012,
+            "target_usable_pixels": 2012,
+            "uniform_target_mass": 0.04480267510003977,
+            "camera_mass": 0.4573507308959961,
+            "target_mass": 0.024212252540615133,
+            "enrichment": 0.5404197960624374,
+            "peak_hit": 0.0,
+            "entropy": 0.9401963775598172,
+            "peak_target_fraction": 0.0
+          }
+        },
+        {
+          "tick": 90,
+          "rows": 18,
+          "masks": {
+            "head": "tick000090-head-target-mask",
+            "left_wrist": "tick000090-left_wrist-target-mask",
+            "right_wrist": "tick000090-right_wrist-target-mask"
+          },
+          "chunk_shape": [
+            16,
+            23
+          ],
+          "raw_chunk_matches": true,
+          "chunk_sha256": "d84987b1c7b78d5b3a7c7a86983c1b1e8d30171d80e980ee6d55d2d63e3435c4",
+          "right_fused_head": {
+            "camera": "head",
+            "group": "right_arm",
+            "kind": "fused_weight",
+            "head": "mean",
+            "active": true,
+            "target_visible": true,
+            "target_pixels": 2015,
+            "target_usable_pixels": 2015,
+            "uniform_target_mass": 0.044848554141200155,
+            "camera_mass": 0.46927356719970703,
+            "target_mass": 0.02439801246683998,
+            "enrichment": 0.5440088969206418,
+            "peak_hit": 0.0,
+            "entropy": 0.9239323089327008,
+            "peak_target_fraction": 0.0
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,132 @@
+[
+  {
+    "source": 8182,
+    "job": "2dddb45f6bd5",
+    "target": {
+      "run": "b1k2026/2dddb45f6bd5",
+      "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+    },
+    "identity": {
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "seed": 42,
+      "attempt": 2,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 2,
+      "source_episode_id": 8182,
+      "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+      "trace_sha256": "89f6f38bd81051f83d77c3988b551ee5a8001ba1e218c513579b4f89a636efed"
+    },
+    "archive": "Output/B1k2026/engineering/workbench-reliability/spatial-lambda-core-geometry-v2/8182.npz",
+    "archive_sha256": "b82dae13fa32e4ce8b10f9a054c21c0e333c8e45dbfb92476d6334561c300559",
+    "arrays": {
+      "control_tick": [
+        954
+      ],
+      "left_object_from_grasp_xyz_m": [
+        954,
+        3
+      ],
+      "left_object_from_grasp_rotation": [
+        954,
+        3,
+        3
+      ],
+      "left_distance_to_bag_origin_m": [
+        954
+      ],
+      "left_eef_validation_error_m": [
+        954
+      ],
+      "right_object_from_grasp_xyz_m": [
+        954,
+        3
+      ],
+      "right_object_from_grasp_rotation": [
+        954,
+        3,
+        3
+      ],
+      "right_distance_to_bag_origin_m": [
+        954
+      ],
+      "right_eef_validation_error_m": [
+        954
+      ]
+    },
+    "right_min_m": 0.5655342300451038,
+    "right_min_tick": 12,
+    "missing_api_fields": [
+      "grasp_distance_m",
+      "grasp_angle_deg",
+      "grasp_object_frame_error_m"
+    ],
+    "semantics": "Measured collision-support center, not factory TCP/contact/success target. XYZ in bag object frame. Historical policy noise unrecorded; no contact/runtime-limit inference.",
+    "calibration_sha256": "39af96db15ca906d16892413d75e153387059a9d59bad21f1a2eaf32bdfde390",
+    "terminal_sha256": "e8803a938adf14de9b8d50243286438ff014e1b375f6c811141a3988aa18e206"
+  },
+  {
+    "source": 8187,
+    "job": "8da3174da770",
+    "target": {
+      "run": "b1k2026/8da3174da770",
+      "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+    },
+    "identity": {
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "seed": 43,
+      "attempt": 1,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 1,
+      "source_episode_id": 8187,
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+    },
+    "archive": "Output/B1k2026/engineering/workbench-reliability/spatial-lambda-core-geometry-v2/8187.npz",
+    "archive_sha256": "3f247e4dcea5092c2cf1f1772565f81ca6fd8d304c9b621d13ef88f5bb9758bc",
+    "arrays": {
+      "control_tick": [
+        842
+      ],
+      "left_object_from_grasp_xyz_m": [
+        842,
+        3
+      ],
+      "left_object_from_grasp_rotation": [
+        842,
+        3,
+        3
+      ],
+      "left_distance_to_bag_origin_m": [
+        842
+      ],
+      "left_eef_validation_error_m": [
+        842
+      ],
+      "right_object_from_grasp_xyz_m": [
+        842,
+        3
+      ],
+      "right_object_from_grasp_rotation": [
+        842,
+        3,
+        3
+      ],
+      "right_distance_to_bag_origin_m": [
+        842
+      ],
+      "right_eef_validation_error_m": [
+        842
+      ]
+    },
+    "right_min_m": 0.6371628960670505,
+    "right_min_tick": 382,
+    "missing_api_fields": [
+      "grasp_distance_m",
+      "grasp_angle_deg",
+      "grasp_object_frame_error_m"
+    ],
+    "semantics": "Measured collision-support center, not factory TCP/contact/success target. XYZ in bag object frame. Historical policy noise unrecorded; no contact/runtime-limit inference.",
+    "calibration_sha256": "39af96db15ca906d16892413d75e153387059a9d59bad21f1a2eaf32bdfde390",
+    "terminal_sha256": "c44b89ead36a93f05efb91f87fd06cb997123758ee80e3b9c12edfcf901f3323"
+  }
+]

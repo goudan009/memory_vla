@@ -1,0 +1,168 @@
+--- /tmp/result-viewer-before-polish-20261208-0937.html	2026-12-08 09:44:44.620600298 +0800
++++ workbench/ui/result_viewer.html	2026-12-08 09:44:44.835599754 +0800
+@@ -1354,6 +1354,24 @@
+     #page-results .diag-r1-values{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--wb-accent);padding:5px 0}
+     #page-results .diag-r1-over{color:#b66c68;font-weight:600}
+ 
++    /* Result inspector interaction polish. */
++    #page-results #episode-diagnostic-panel .diag-tabs{gap:3px;padding:3px;background:var(--wb-subtle);border-radius:7px}
++    #page-results #episode-diagnostic-panel .diag-tabs button{min-height:32px;background:transparent}
++    #page-results #episode-diagnostic-panel .diag-tabs button[aria-pressed=true]{background:var(--wb-surface);color:var(--wb-accent)}
++    #page-results .diag-visual-toolbar{display:grid;gap:6px;padding:8px;background:var(--wb-subtle);border-radius:6px}
++    #page-results .diag-visual-control{display:grid;grid-template-columns:60px minmax(0,1fr);align-items:center;gap:5px}
++    #page-results .diag-control-label{font-size:11px;color:var(--muted);white-space:nowrap}
++    #page-results .diag-visual-control .diag-switches{display:flex;gap:3px;flex-wrap:wrap}
++    #page-results .diag-visual-control .diag-switches button{flex:1;min-height:29px;padding:4px 6px;background:transparent;white-space:nowrap}
++    #page-results .diag-visual-control .diag-switches button[aria-pressed=true]{background:var(--wb-surface);color:var(--wb-accent)}
++    #page-results .diag-camera-head{display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap;min-height:16px}
++    #page-results .diag-camera-head .diag-camera-mass{white-space:nowrap}
++    #page-results #episode-shared-timeline .diag-time output{font-variant-numeric:tabular-nums;white-space:nowrap}
++    #page-results #episode-diagnostic-body .diag-time button{min-width:30px;min-height:28px}
++    #page-results #episode-diagnostic-body .diag-time span{flex:1;text-align:center;font-variant-numeric:tabular-nums}
++    #page-results #episode-diagnostic-body .diag-advanced>summary{padding:6px 0}
++    #page-results #episode-diagnostic-panel button:not(:disabled):hover{filter:brightness(.97)}
++    @media(max-width:540px){#page-results .diag-visual-control{grid-template-columns:minmax(0,1fr)}}
+     /* Launch management: direct service controls, visible blockers, consistent compact navigation. */
+     #page-launch .launch-sidebar>.section-head{padding:14px 14px 0}
+     #page-launch .launch-nav{padding:10px 12px 8px}
+@@ -1886,9 +1904,9 @@
+         <div class="episode-analysis-grid" id="episode-analysis-grid">
+         <div class="media-grid">
+         <div class="video-panel"><div id="video-empty" class="subtle" role="status">暂无录像</div><video id="video-player" aria-label="回合录像" controls preload="metadata" playsinline hidden></video><div id="video-feedback" class="subtle" role="status" hidden>录像加载失败。<button id="video-retry" type="button">重新加载录像</button></div></div>
++        <div id="episode-shared-timeline" hidden></div>
+         <section id="episode-common-pose" aria-label="常驻机器人姿态" hidden></section>
+         <div class="video-panel" id="preview-panel" hidden><div class="preview-head"><span id="preview-title" hidden>相机回放</span><label class="preview-switch"><input id="preview-toggle" type="checkbox" role="switch"><span id="preview-toggle-label">三路相机</span></label></div><div id="preview-status" class="subtle" role="status" hidden></div><div id="preview-environments" hidden></div></div>
+-        <div id="episode-shared-timeline" hidden></div>
+         <div id="episode-video-events" hidden></div>
+         <details class="result-fold" id="episode-note-panel" hidden>
+           <summary>回合备注 <span id="episode-note-state" class="subtle"></span></summary>
+@@ -4391,7 +4409,13 @@
+     if(diagnosticSelection?.key===key&&key!==null)return;
+     if(diagnosticAbort)diagnosticAbort.abort();
+     diagnosticGeneration++;
+-    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'task',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta'}:null;
++    const previous=diagnosticSelection;
++    const prefs=previous?{tab:previous.tab,behaviorView:previous.behaviorView,jointView:previous.jointView,
++      actionGroup:previous.actionGroup,query:previous.query,mode:previous.mode,showOriginal:!!previous.showOriginal,
++      poseNetworkGroup:previous.poseNetworkGroup,networkAdvanced:previous.networkAdvanced===true,
++      visualHelp:previous.visualHelp===true}: {};
++    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'task',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta',...prefs}:null;
++    document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===(diagnosticSelection?.tab||'behavior'))));
+     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();diagCommonPoseReset();
+     $('episode-video-events').hidden=true;$('episode-video-events').replaceChildren();
+     $('episode-shared-timeline').hidden=true;$('episode-shared-timeline').replaceChildren();
+@@ -4510,7 +4534,8 @@
+   function diagSwitch(parent,options,value,onChange,label){
+     const bar=diagnosticNode('div',null,'diag-switches');bar.setAttribute('role','group');bar.setAttribute('aria-label',label);
+     for(const [id,name] of options){
+-      const b=diagnosticNode('button',name);b.type='button';b.setAttribute('aria-pressed',String(id===value));b.onclick=()=>onChange(id);bar.append(b);
++      const b=diagnosticNode('button',name);b.type='button';b.setAttribute('aria-pressed',String(id===value));
++      b.dataset.diagFocus=label+':'+String(id);b.onclick=()=>{if(id!==value)onChange(id);};bar.append(b);
+     }parent.append(bar);
+   }
+   function diagImage(parent,id,label,selection){
+@@ -4613,7 +4638,10 @@
+     selection.lastDisplayedSample=frameTick;
+     const index=ticks.indexOf(frameTick),bar=diagnosticNode('div',null,'diag-time');
+     const prev=diagnosticNode('button','‹'),next=diagnosticNode('button','›');
+-    prev.type=next.type='button';prev.title='上一采集时刻';next.title='下一采集时刻';prev.disabled=index<=0;next.disabled=index>=ticks.length-1;
++    prev.type=next.type='button';prev.title='上一采集时刻';next.title='下一采集时刻';
++    prev.setAttribute('aria-label',prev.title);next.setAttribute('aria-label',next.title);
++    prev.dataset.diagFocus='sample:prev';next.dataset.diagFocus='sample:next';
++    prev.disabled=index<=0;next.disabled=index>=ticks.length-1;
+     const choose=i=>{selection.tick=ticks[i];diagnosticSeekVideo(selection,selection.tick);draw();};prev.onclick=()=>choose(index-1);next.onclick=()=>choose(index+1);
+     const delta=frameTick-selection.tick,hz=selection.data?.summary?.control_hz;
+     const offset=delta===0?' · 当前采集帧':' · 偏移 '+(delta>0?'+':'')+delta+' 步'+(diagFinite(hz)&&hz>0?' ('+(delta/hz).toFixed(2)+' s)':'');
+@@ -4659,7 +4687,7 @@
+           return new Uint8Array(await r.arrayBuffer());
+         }));
+         return buffers[0].length===buffers[1].length&&buffers[0].every((v,i)=>v===buffers[1][i]);
+-      })).then(equal=>{cache.set(key,equal.every(Boolean));if(diagnosticSelection===s&&s.tab==='visual'&&s.query==='global')draw();})
++      })).then(equal=>{cache.set(key,equal.every(Boolean));if(diagnosticSelection===s&&s.tab==='visual'&&s.query==='global'&&s.lastDisplayedSample===tick)draw();})
+         .catch(()=>cache.set(key,false));
+     }
+     return cache.get(key)===true;
+@@ -4668,9 +4696,14 @@
+     const card=diagnosticNode('div',null,'diag-camera-card'),figure=diagnosticNode('figure'),img=diagnosticNode('img');
+     const imageId=s.showOriginal?original:current?.images?.[camera];
+     if(imageId)img.src='/api/episode-diagnostics/image?'+new URLSearchParams({...s.target,frame:imageId});
+-    img.alt=diagNames[camera]+(s.showOriginal?' · 原图':' · '+(mode==='semantic'?'语义注意力':'融合注意力'));img.loading='lazy';figure.append(img,diagnosticNode('figcaption',s.showOriginal?'原图':(mode==='semantic'?'语义注意力':'融合注意力')));
+-    const mass=current?.camera_mass?.[camera],massText=diagFinite(mass)?'注意力 '+(mass*100).toFixed(1)+'%':'注意力未记录';
+-    card.append(diagnosticNode('div',diagNames[camera],'diag-camera-title'),diagnosticNode('div',massText,'diag-camera-mass'),figure);parent.append(card);
++    img.alt=diagNames[camera]+(s.showOriginal?' · 原图':' · '+(mode==='semantic'?'语义注意力':'融合注意力'));img.loading='lazy';figure.append(img);
++    img.onerror=()=>{if(img.isConnected)figure.append(diagnosticNode('figcaption','图像读取失败'));};
++    const mass=current?.camera_mass?.[camera],head=diagnosticNode('div',null,'diag-camera-head');
++    head.append(diagnosticNode('span',diagNames[camera],'diag-camera-title'));
++    if(!s.showOriginal&&diagFinite(mass)){
++      const value=diagnosticNode('span',(mass*100).toFixed(1)+'%','diag-camera-mass');value.title='相机注意力权重占比（非目标区域）';head.append(value);
++    }
++    card.append(head,figure);parent.append(card);
+   }
+   function diagVisual(body,data,s,draw){
+     const structured=data.presentation||[],legacy=(data.frames||[]).filter(f=>f.kind==='attention');
+@@ -4685,17 +4718,26 @@
+       const modes=['semantic','fused'].filter(k=>views[k]).map(k=>[k,k==='semantic'?'语义':'融合']);
+       if(sameSemanticFused){modes.splice(1,1);modes[0]=['fused','注意力'];}
+       if(!modes.some(m=>m[0]===s.mode))s.mode=modes[0]?.[0]||'fused';
+-      if(queries.length)diagSwitch(body,queries.map(k=>[k,diagQueryNames[k]||k]),s.query,v=>{s.query=v;s.showOriginal=false;draw();},'身体query');
+-      diagSwitch(body,modes,s.mode,v=>{s.mode=v;s.showOriginal=false;draw();},'图像视图');
+-      diagSwitch(body,[[false,'返回热图'],[true,'原图']],!!s.showOriginal,v=>{s.showOriginal=v;draw();},'原图切换');
++      const toolbar=diagnosticNode('div',null,'diag-visual-toolbar');body.append(toolbar);
++      const section=(label,options,value,change)=>{
++        const group=diagnosticNode('div',null,'diag-visual-control');
++        group.append(diagnosticNode('span',label,'diag-control-label'));toolbar.append(group);
++        diagSwitch(group,options,value,change,label);
++      };
++      if(queries.length) section('关注部件',queries.map(k=>[k,diagQueryNames[k]||k]),s.query,v=>{s.query=v;draw();});
++      section('显示内容',[['original','原图'],...modes],s.showOriginal?'original':s.mode,v=>{
++        s.showOriginal=v==='original';if(!s.showOriginal)s.mode=v;draw();
++      });
+       const current=views[s.mode]||views.fused||views.semantic;
+-      body.append(diagnosticNode('div','V0.1 结构检索 · 非原生 DiT · 左右末端 query 为实际 link7','diag-question'));
++      body.append(diagnosticNode('div','结构检索注意力 · 非原生 DiT','diag-question'));
+       const grid=diagnosticNode('div',null,'diag-camera-grid');body.append(grid);
+       for(const k of diagCameras)diagCameraCard(grid,k,p.original[k],current,s.mode,s,draw);
+-      if(current){
+-        const key=diagnosticNode('div',null,'diag-key');key.append(document.createTextNode('0'),diagnosticNode('i',null,'diag-gradient'),document.createTextNode(Number(current.scale_max.toPrecision(3)).toString()+' · 共用色标'));body.append(key);
++      if(current&&!s.showOriginal){
++        const key=diagnosticNode('div',null,'diag-key');key.append(document.createTextNode('0'),diagnosticNode('i',null,'diag-gradient'),document.createTextNode(Number(current.scale_max.toPrecision(3)).toString()+' · 同时刻共用色标'));body.append(key);
+       }
+-      const help=diagnosticNode('details',null,'diag-advanced');help.append(diagnosticNode('summary','如何理解这些图'),diagnosticNode('div','百分比为该相机的真实注意力质量，不是目标占比。目标mask未发布。全局语义/融合仅在已校验图片内容、mass及色标一致时合并。热图共用色标，不按各相机单独归一化。','diag-question'));body.append(help);
++      const help=diagnosticNode('details',null,'diag-advanced');help.open=s.visualHelp===true;
++      help.addEventListener('toggle',()=>{if(help.isConnected)s.visualHelp=help.open;});
++      help.append(diagnosticNode('summary','如何理解这些图'),diagnosticNode('div','百分比表示该相机获得的注意力权重，不是目标区域占比。目标掩码未发布。左右末端对应 link7。语义是无几何偏置对照，融合是实际检索权重。全局仅在已校验图像、权重和色标一致时合并。色标不用于跨时刻比较。','diag-question'));body.append(help);
+     }else{
+       // Historical certified composite images remain available; do not crop
+       // them into invented camera images or estimate their attention mass.
+@@ -4731,7 +4773,8 @@
+       const den=base.reduce((n,v)=>n+v*v,0),num=delta.reduce((n,v)=>n+v*v,0),ratio=den>0?Math.sqrt(num/den):null;
+       const item=diagnosticNode('button',null,'diag-kpi');item.type='button';item.setAttribute('aria-pressed',String(s.poseNetworkGroup===k));item.setAttribute('aria-label',diagNames[k]);
+       item.append(diagnosticNode('small',diagNames[k]),diagnosticNode('strong',ratio===null?'不可算':ratio.toFixed(2)+'×'));
+-      item.title='实际施加残差与原生flow的RMS比值；分母为零时不可算';item.onclick=()=>{s.poseNetworkGroup=k;draw();};summary.append(item);
++      item.title='实际施加残差与原生flow的RMS比值；分母为零时不可算';item.dataset.diagFocus='network:'+k;
++      item.onclick=()=>{if(s.poseNetworkGroup!==k){s.poseNetworkGroup=k;draw();}};summary.append(item);
+     }
+     body.append(diagnosticNode('div','实际残差 / 原生flow · 跨去噪步平方和开根比值；归一化流速度，非实际关节速度，不代表好坏。','diag-key'));
+     const group=s.poseNetworkGroup,effective=p.network.effective_delta[group],base=p.network.native_velocity[group];
+@@ -5138,7 +5181,9 @@
+ 
+     function draw(){
+       if(diagnosticSelection!==selection)return;
+-      const body=$('episode-diagnostic-body');body.replaceChildren();selection.updateR1Pro=null;
++      const body=$('episode-diagnostic-body'),active=document.activeElement;
++      const focusKey=active&&body.contains(active)?active.dataset?.diagFocus:null;
++      body.replaceChildren();selection.updateR1Pro=null;
+       document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===selection.tab)));
+       renderSharedDiagnosticTimeline(data,selection,draw);
+       if(!data.available){diagEmpty(body,data.reason||'本回合未采集');diagCommonPoseReset();return;}
+@@ -5146,6 +5191,10 @@
+       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
+       else diagBehavior(body,data,selection,draw);
+       diagCommonPose(data,selection);
++      if(focusKey){
++        const next=[...body.querySelectorAll('[data-diag-focus]')].find(el=>el.dataset.diagFocus===focusKey&&!el.disabled);
++        if(next)next.focus({preventScroll:true});
++      }
+       const note=diagnosticNode('details');note.append(diagnosticNode('summary','数据说明','diag-key'),diagnosticNode('div','按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。','diag-key'));body.append(note);
+     }
+     selection.draw=draw;draw();diagnosticFromVideo();

@@ -1,0 +1,54 @@
+{
+  "time": "2026-12-08T18:55:15.258207+08:00",
+  "first_optimizer_step": {
+    "step": 1,
+    "elapsed_seconds": 94.75285696983337,
+    "lr_used": 0.00001,
+    "lr": 0.00001,
+    "gradient_norms": {
+      "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.0030164814088493586,
+      "action_head.state_encoder.layer1.W": 0.012225457467138767,
+      "action_head.action_encoder.W1.W": 0.008020141161978245,
+      "action_head.action_decoder.layer1.W": 0.034179817885160446,
+      "action_head.vlln.weight": 0.000669674074742943,
+      "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0006025891052559018,
+      "action_head.position_embedding.weight": 0.0002467381418682635
+    },
+    "parameter_delta": {
+      "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.000009998679161071777,
+      "action_head.state_encoder.layer1.W": 0.000009999610483646393,
+      "action_head.action_encoder.W1.W": 0.000009998679161071777,
+      "action_head.action_decoder.layer1.W": 0.000009999610483646393,
+      "action_head.vlln.weight": 0.000010013580322265625,
+      "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.000010013580322265625,
+      "action_head.position_embedding.weight": 0.000009998679161071777
+    },
+    "step_seconds": 94.75285696983337,
+    "samples_per_second": 0.6754413750329005,
+    "flow_loss": {
+      "total": 0.014524405417235,
+      "base": 0.06684889396031697,
+      "torso": 0.01004592515528202,
+      "left_arm": 0.005258193505661828,
+      "left_gripper": 0.0006379391998052597,
+      "right_arm": 0.005921532000814166,
+      "right_gripper": 0.014434915035963058
+    }
+  },
+  "first_fk_microbatch": {
+    "microbatch": 1,
+    "rank": 0,
+    "fm": 0.010444097220897675,
+    "fk": 0.000052871895604766905,
+    "weighted_fk": 0.00009065341768801688,
+    "total": 0.010534750297665596,
+    "weight": 1.714586107630376,
+    "valid_prefix_steps": 64
+  },
+  "calibrated_ratio": 0.075,
+  "status": {
+    "state": "running",
+    "step": 32,
+    "pid": 4139830
+  }
+}

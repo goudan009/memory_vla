@@ -1,0 +1,353 @@
+{
+  "deployment_allowed": false,
+  "reason": "historical mappings absent: named-only 949 UI hides previously visible data",
+  "real_payload_cases": [
+    {
+      "source": 8182,
+      "identity": {
+        "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+        "seed": 42,
+        "attempt": 2,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 2,
+        "source_episode_id": 8182,
+        "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+        "trace_sha256": "89f6f38bd81051f83d77c3988b551ee5a8001ba1e218c513579b4f89a636efed"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8188,
+      "identity": {
+        "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+        "seed": 43,
+        "attempt": 2,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 2,
+        "source_episode_id": 8188,
+        "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+        "trace_sha256": "45e6429d2c3a7159a543741bfcad3cccb482ef183a7b23b9de969c7ebe873449"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8187,
+      "identity": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8187,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8181,
+      "identity": {
+        "unit_id": "env01-ep8181-f1506-f1849-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8181,
+        "state_ref": "native-state:fda58e9fd1bd70202002c0609a4b426f953e6fc69ed00d8088a1b2a30cb91095",
+        "trace_sha256": "d5622634444bf2276afefb6a7ed038526124d5a4cb1d92b27fbeeb1fea714808"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8186,
+      "identity": {
+        "unit_id": "env02-ep8186-f1608-f2093-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8186,
+        "state_ref": "native-state:9d3eacc03ffbfd7d08af8b954e1384974a786041b3022c324b8a3ad4b7bc6bf9",
+        "trace_sha256": "47a5b51888f51f05968041630d9b0fd70d32c9b6a31aaf8a31e87928ab0c3a17"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8190,
+      "identity": {
+        "unit_id": "ep8190-f1267-f1642-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8190,
+        "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+        "trace_sha256": "bca1766fa4db38da06c564139e6e814f2c837caf302fdb838a9bbd07ff017ca5"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8191,
+      "identity": {
+        "unit_id": "env01-ep8191-f1332-f1761-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8191,
+        "state_ref": "native-state:f7abea9387423bbebdad2650e59a1773bc2f7cfab3ab2c34017c951b0d01c067",
+        "trace_sha256": "282a80349e38997543c5065ffbde8ac5cc0b2d7d580360dc0dcf10e966fe5d22"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8192,
+      "identity": {
+        "unit_id": "env02-ep8192-f1207-f1515-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8192,
+        "state_ref": "native-state:3159bf9177e2810738760868f7c2a105542efbf349cae56a834f1fabdd935e38",
+        "trace_sha256": "cb45dc2f7ea5106874f9b834a7dedde338ccc4502dd323d676cea6cc1b6a3afb"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8183,
+      "identity": {
+        "unit_id": "ep8183-f1182-f1483-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8183,
+        "state_ref": "native-state:4a639e21bfb615441c4a46e99c3a8b7c942376b1a3c089383a7f1b928638461d",
+        "trace_sha256": "373f978d507ff8deccfa70e660ae874b96b3d87ac30047b3eed8dd7d3a3e5058"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8185,
+      "identity": {
+        "unit_id": "ep8185-f1622-f2173-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8185,
+        "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+        "trace_sha256": "6b32b7b16c50965658a555fc79c6f88dc752c6b6ac01b678267b4406c199540a"
+      },
+      "current": {
+        "curves": [
+          "实测关节位置 · 索引 0（原生单位）"
+        ],
+        "empty": [],
+        "motion": 1
+      },
+      "cloud949": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    }
+  ],
+  "syntax": [
+    {
+      "source": "current",
+      "block": 0,
+      "passed": true
+    },
+    {
+      "source": "current",
+      "block": 1,
+      "passed": true
+    },
+    {
+      "source": "current",
+      "block": 2,
+      "passed": true
+    },
+    {
+      "source": "949c5057",
+      "block": 0,
+      "passed": true
+    },
+    {
+      "source": "949c5057",
+      "block": 1,
+      "passed": true
+    },
+    {
+      "source": "949c5057",
+      "block": 2,
+      "passed": true
+    }
+  ],
+  "exact_cloud_reader": [
+    {
+      "source": 8182,
+      "joint_mapping": null,
+      "action_mapping": null,
+      "curves": [
+        "control_tick",
+        "bag_lift_m",
+        "held",
+        "joint_positions",
+        "joint_velocities",
+        "action_control_tick",
+        "applied_physical_action"
+      ],
+      "gate": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    },
+    {
+      "source": 8187,
+      "joint_mapping": null,
+      "action_mapping": null,
+      "curves": [
+        "control_tick",
+        "bag_lift_m",
+        "held",
+        "joint_positions",
+        "joint_velocities",
+        "action_control_tick",
+        "applied_physical_action"
+      ],
+      "gate": {
+        "curves": [],
+        "empty": [
+          "该回合的机器人关节名称与控制定义尚未绑定。保留原始数据，不显示无法识别的数字序号。"
+        ],
+        "motion": 0
+      }
+    }
+  ],
+  "test_method": "Read-only Node invocation of unchanged diagBehavior with minimal DOM stubs + real HTTP payloads; cloud Python reader loaded in memory, no candidate HTTP deployment"
+}

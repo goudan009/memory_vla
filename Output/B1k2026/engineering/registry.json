@@ -344,6 +344,19 @@
       "historical_reports": ["Output/B1k2026/engineering/behavior-diagnostics/report-v107.md", "Output/B1k2026/engineering/behavior-diagnostics/report-v108.md"],
       "previous_report": "Output/B1k2026/engineering/behavior-diagnostics/report-v108.md",
       "report": "Output/B1k2026/engineering/behavior-diagnostics/report-v109.md"
+    },
+    {
+      "eng_id": "eng030",
+      "kind": "evaluation_acceptance",
+      "purpose": "验收全程真实视觉与网络诊断绑定",
+      "tested_version": "V0.1",
+      "status": "complete",
+      "device": "local",
+      "source_commit": "4b26e54baf0803dc28fff7919be8947758256c5f",
+      "request_id": "bound-diagnostic-integrated-test-4b26e54-20261208",
+      "job_id": "0a6bbff6ca16",
+      "module_acceptance": "唯一Eval016真实842步有效终局，85独立请求/85 fresh采集、0 TE-only/0 client skip；首请求native动作/chunk/输入/noise及RNG严格一致。CPU131通过，transfer425文件/54941243字节校验；1785图逐HTTP SHA、真实Firefox 0/420/840步L2/L3及3D通过，视频Range206/全片解码通过。工程0/1不入科研分母；自有5585/PID2533705已停止并释放GPU2。原生DiT/目标mask/配对消融不在此采集范围，视频联动为近似。",
+      "report": "Output/B1k2026/engineering/workbench-reliability/bound-diagnostic-v013-report.md"
     }
   ]
 }

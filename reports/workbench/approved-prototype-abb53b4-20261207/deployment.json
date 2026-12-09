@@ -1,0 +1,53 @@
+{
+  "source_commit": "abb53b4b9726ddde588e922b30e715a8d5908dac",
+  "local_git_head": "3b69beb6d853c3fa5dc4d2327db6da033224d503",
+  "git_sync_complete": false,
+  "git_blocker": "Locked git fetch origin main exits 255: .git/FETCH_HEAD read-only filesystem",
+  "local_source_delta": "local-identity-fix.patch",
+  "files": {
+    "benchmarks/b1k2026/evaluation/common_motion.py": {
+      "sha256": "9525c06f688778062392142850be244d52a72ad7045288b1328f4f11af0ab7d0",
+      "matches_cloud": true
+    },
+    "benchmarks/b1k2026/evaluation/evaluator.py": {
+      "sha256": "ff4c162ecba5048b7989eefa053510ede30149b4dcd3d846799878e0c7d1d290",
+      "matches_cloud": true
+    },
+    "benchmarks/b1k2026/evaluation/progress.py": {
+      "sha256": "4b9f5d3691e9e952aaf0ec8d07f9bccbca1109b238480ef4b578b1a05e8802cb",
+      "matches_cloud": true
+    },
+    "reports/workbench/approved-diagnostic-prototype-20261207.md": {
+      "sha256": "fbcf38886595ba5ce76c176ca40293d92dafc009ac6063b9c86e0bb10bf12cba",
+      "matches_cloud": true
+    },
+    "tests/test_workbench_episode_diagnostics.py": {
+      "sha256": "9916c8d86b49f61bd126900456cff23d7e61d9ab2ac65d8363f2acf355edd1b2",
+      "matches_cloud": false
+    },
+    "workbench/artifacts/episode_diagnostics.py": {
+      "sha256": "157a24ea8d5672f070e52d5c137f4281dfc358671e57e05c71bf0b15b98d6fca",
+      "matches_cloud": false
+    },
+    "workbench/ui/result_viewer.html": {
+      "sha256": "4793d810aae20aef0dd5933cafdf283ca08589e439deba2c301ea2499d66ceb6",
+      "matches_cloud": true
+    }
+  },
+  "http_html_sha256": "4793d810aae20aef0dd5933cafdf283ca08589e439deba2c301ea2499d66ceb6",
+  "http_html_matches_disk": true,
+  "service_before": "MainPID=2583900\nKillMode=process\nActiveState=active\n",
+  "service_after": "MainPID=2619992\nKillMode=process\nActiveState=active\n",
+  "job_and_plan_snapshots_unchanged": true,
+  "raw_187_results_and_existing_traces_unchanged_from_prior_acceptance": true,
+  "tests": {
+    "pytest_passed": 23,
+    "node_passed": 35,
+    "inline_js_blocks_checked": 3,
+    "shared_browser": "PASS (3 benchmarks, 5 viewport widths; writes mocked)",
+    "presentation_browser": "PASS (5 viewport widths; writes mocked)",
+    "real_browser_errors": []
+  },
+  "extra_cloud_commits_after_requested": "b5e158d,a2f7a6d,abb53b4",
+  "no_gpu_evaluation_started": true
+}

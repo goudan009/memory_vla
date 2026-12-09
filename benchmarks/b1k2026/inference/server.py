@@ -41,7 +41,7 @@ def _behavior_metadata(behavior):
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None):
     visual_seen = set()
     behavior_metadata = {}
     if behavior is not None:
@@ -54,8 +54,14 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                 session_isolation=SESSION_ISOLATION, max_envs_per_service=MAX_ENVIRONMENTS,
                 **behavior_metadata))
             self._connections = 0
+            if state_drift is not None:
+                from benchmarks.b1k2026.diagnostics.state_drift import run
+                run(policy, state_drift)
 
         async def _handler(self, websocket):
+            if state_drift is not None:
+                await websocket.close(code=1008, reason='State drift diagnostic only; no evaluation connections')
+                return
             if self._connections >= MAX_ENVIRONMENTS:
                 await websocket.close(code=1013, reason='All four evaluation sessions are in use')
                 return
@@ -112,9 +118,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift)
     try:
         yield
     finally:
@@ -136,21 +142,30 @@ def main():
     parser.add_argument('--visual-grounding-output')
     args, upstream_args = parser.parse_known_args()
     visual = None
+    state_drift = None
     if args.visual_grounding is not None:
         import os
         from pathlib import Path
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-        from benchmarks.b1k2026.diagnostics.visual_grounding_service import MODE, CHECKPOINT
-        if (args.visual_grounding != MODE or args.diagnostic_checkpoint_sha != CHECKPOINT or not args.text_prompt
+        from benchmarks.b1k2026.diagnostics.visual_grounding_service import MODE, CHECKPOINT, STATE_DRIFT_MODE
+        if (args.visual_grounding not in (MODE, STATE_DRIFT_MODE) or args.diagnostic_checkpoint_sha != CHECKPOINT or not args.text_prompt
                 or args.residual_diagnostic or args.spatial_diagnostics or args.behavior_seed is not None
                 or args.kinematic_runtime or os.environ.get('CUDA_VISIBLE_DEVICES') != '2'):
             raise ValueError('isolated visual grounding service configuration mismatch')
         visual = Path(args.visual_grounding_output).resolve()
-        expected = Path('/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/visual-grounding-diagnostic/native-pairs').resolve()
+        folder = ('state-drift-diagnostic' if args.visual_grounding == STATE_DRIFT_MODE else 'visual-grounding-diagnostic')
+        expected = (Path('/nvme3/projects/memory_vla/Output/B1k2026/v0/v00') / folder / 'native-pairs').resolve()
         if visual.parent != expected:
             raise ValueError('visual diagnostic output outside registered directory')
         visual.mkdir(parents=True, exist_ok=False)
         visual = str(visual)
+        if args.visual_grounding == STATE_DRIFT_MODE:
+            gate = argparse.ArgumentParser(add_help=False)
+            gate.add_argument('--port', type=int)
+            native, _ = gate.parse_known_args(upstream_args)
+            if native.port != 5588:
+                raise ValueError('state drift diagnostic requires port 5588')
+            state_drift, visual = visual, None
     behavior = None
     if args.behavior_seed is not None:
         import os
@@ -201,7 +216,7 @@ def main():
     sys.argv = [args.official_script, *upstream_args]
     diagnostic = (args.spatial_diagnostics, args.diagnostic_checkpoint_sha) if args.spatial_diagnostics else None
     residual = (args.residual_diagnostic_output, args.diagnostic_checkpoint_sha, args.residual_diagnostic) if args.residual_diagnostic else None
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:

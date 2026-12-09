@@ -1,0 +1,881 @@
+{
+  "checks": [
+    {
+      "name": "Train008 browser binds unchanged real API",
+      "passed": true,
+      "result": {
+        "unit_id": "env01-ep8190-f1267-f1642-r001-a01",
+        "seed": 42,
+        "attempt": 1,
+        "checkpoint_sha256": "9ee7c3409820916d3594422fd1b97ab8fd3e3559e40c60bc1a5e8fdabf744e3c",
+        "attempt_index": 1,
+        "source_episode_id": 8190,
+        "state_ref": "native-state:910d9a7995df93a86a18a13086246ddbb2ea2f92ee183721960128299ac7bdf3",
+        "trace_sha256": "eacb74641ac104d43f70776c6f579fab14aa5f2f0b8ed37a19c1ec8c705d1287"
+      }
+    },
+    {
+      "name": "L1 two entrances, one default chart, grasp lazy folded",
+      "passed": true,
+      "result": {
+        "tabs": [
+          "任务与定位",
+          "动作质量"
+        ],
+        "charts": [
+          {
+            "title": "末端到物体原点的距离（cm）",
+            "svgs": 1,
+            "paths": 1
+          }
+        ],
+        "details": [
+          {
+            "label": "查看抓持状态时间轴",
+            "open": false,
+            "children": 1
+          },
+          {
+            "label": "数据说明",
+            "open": false,
+            "children": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "1440 L1 task layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "body": {
+          "x": 823.1666870117188,
+          "y": 578.5499877929688,
+          "width": 562.8333129882812,
+          "height": 651.7666625976562,
+          "top": 578.5499877929688,
+          "right": 1386,
+          "bottom": 1230.316650390625,
+          "left": 823.1666870117188
+        },
+        "charts": [
+          {
+            "x": 823.1666870117188,
+            "y": 851.1500244140625,
+            "width": 562.8333129882812,
+            "height": 274.066650390625,
+            "top": 851.1500244140625,
+            "right": 1386,
+            "bottom": 1125.2166748046875,
+            "left": 823.1666870117188
+          }
+        ]
+      }
+    },
+    {
+      "name": "1440 XYZ same-axis three lines",
+      "passed": true,
+      "result": {
+        "charts": [
+          {
+            "title": "底盘坐标系 XYZ 相对偏差（cm）",
+            "svgs": 1,
+            "paths": 3
+          }
+        ],
+        "legend": "X -85.8 cmY -26.3 cmZ -44 cm",
+        "ticks": 600
+      }
+    },
+    {
+      "name": "1440 quality position one chart",
+      "passed": true,
+      "result": [
+        {
+          "title": "右臂 · J1（°）",
+          "svgs": 1,
+          "paths": 2
+        }
+      ]
+    },
+    {
+      "name": "1440 quality velocity actual values one chart",
+      "passed": true,
+      "result": {
+        "control": "right_arm_joint1",
+        "index": 11,
+        "peak": 1.8760040899846204,
+        "chart": "右臂 · J1 速度（°/s）-1.88-0.93800.9381.880375750 步实测速度 -0.0704 °/s显示采样 Step 0 · 点击曲线定位 · 对称局部纵轴"
+      }
+    },
+    {
+      "name": "1440 quality layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "body": {
+          "x": 823.1666870117188,
+          "y": 251.5500030517578,
+          "width": 562.8333129882812,
+          "height": 580.6666259765625,
+          "top": 251.5500030517578,
+          "right": 1386,
+          "bottom": 832.2166290283203,
+          "left": 823.1666870117188
+        },
+        "charts": [
+          {
+            "x": 823.1666870117188,
+            "y": 533.1500244140625,
+            "width": 562.8333129882812,
+            "height": 274.066650390625,
+            "top": 533.1500244140625,
+            "right": 1386,
+            "bottom": 807.2166748046875,
+            "left": 823.1666870117188
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 L1 task layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "body": {
+          "x": 1058.8333740234375,
+          "y": 251.5500030517578,
+          "width": 621.1666870117188,
+          "height": 672.5999755859375,
+          "top": 251.5500030517578,
+          "right": 1680.0000610351562,
+          "bottom": 924.1499786376953,
+          "left": 1058.8333740234375
+        },
+        "charts": [
+          {
+            "x": 1058.8333740234375,
+            "y": 524.1500244140625,
+            "width": 621.1666870117188,
+            "height": 294.9000244140625,
+            "top": 524.1500244140625,
+            "right": 1680.0000610351562,
+            "bottom": 819.050048828125,
+            "left": 1058.8333740234375
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 XYZ same-axis three lines",
+      "passed": true,
+      "result": {
+        "charts": [
+          {
+            "title": "底盘坐标系 XYZ 相对偏差（cm）",
+            "svgs": 1,
+            "paths": 3
+          }
+        ],
+        "legend": "X -85.8 cmY -26.3 cmZ -44 cm",
+        "ticks": 600
+      }
+    },
+    {
+      "name": "1920 quality position one chart",
+      "passed": true,
+      "result": [
+        {
+          "title": "右臂 · J1（°）",
+          "svgs": 1,
+          "paths": 2
+        }
+      ]
+    },
+    {
+      "name": "1920 quality velocity actual values one chart",
+      "passed": true,
+      "result": {
+        "control": "right_arm_joint1",
+        "index": 11,
+        "peak": 1.8760040899846204,
+        "chart": "右臂 · J1 速度（°/s）-1.88-0.93800.9381.880375750 步实测速度 -0.0704 °/s显示采样 Step 0 · 点击曲线定位 · 对称局部纵轴"
+      }
+    },
+    {
+      "name": "1920 quality layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "body": {
+          "x": 1058.8333740234375,
+          "y": 210.5500030517578,
+          "width": 621.1666870117188,
+          "height": 601.5,
+          "top": 210.5500030517578,
+          "right": 1680.0000610351562,
+          "bottom": 812.0500030517578,
+          "left": 1058.8333740234375
+        },
+        "charts": [
+          {
+            "x": 1058.8333740234375,
+            "y": 492.1499938964844,
+            "width": 621.1666870117188,
+            "height": 294.9000244140625,
+            "top": 492.1499938964844,
+            "right": 1680.0000610351562,
+            "bottom": 787.0500183105469,
+            "left": 1058.8333740234375
+          }
+        ]
+      }
+    },
+    {
+      "name": "nearest actual left Step440 seeks real video",
+      "passed": true,
+      "result": {
+        "tick": 440,
+        "time": 14.666666666666666,
+        "duration": 25,
+        "end": 750,
+        "ready": true,
+        "facts": "抓持结果\n未抓持\n最近末端距离\n59.54 cm\nStep 440 · 定位\n最大物体抬升\n0.00 cm\n执行步数\n750"
+      }
+    },
+    {
+      "name": "grasp lazy disclosure opens timeline",
+      "passed": true,
+      "result": "opened real held timeline then folded"
+    },
+    {
+      "name": "base/gripper real raw commands plotted without clipping",
+      "passed": true,
+      "result": [
+        {
+          "control": "vx",
+          "index": 0,
+          "minimum": -0.0924336165189743,
+          "maximum": 0.04655173793435097,
+          "outOfRange": 0,
+          "points": 599,
+          "rawMaxError": 0,
+          "facts": "越界采样\n0/599",
+          "title": "底盘 · 前后速度 原始指令"
+        },
+        {
+          "control": "right_gripper",
+          "index": 22,
+          "minimum": 1,
+          "maximum": 1,
+          "outOfRange": 0,
+          "points": 599,
+          "rawMaxError": 0,
+          "facts": "越界采样\n0/599",
+          "title": "右臂 · 夹爪 原始指令"
+        }
+      ]
+    },
+    {
+      "name": "real video playback updates curve cursor, curve keyboard seeks video",
+      "passed": true,
+      "result": {
+        "before": {
+          "tick": 8,
+          "time": 0.282852,
+          "x": "51.861333333333334"
+        },
+        "after": {
+          "tick": 17,
+          "time": 0.606223,
+          "x": "56.205333333333336",
+          "legend": "实测速度 0.298 °/s"
+        },
+        "keyboardFrom": 18,
+        "keyboardTo": 19,
+        "mapping": "approximate duration/control-step proportional mapping"
+      }
+    },
+    {
+      "name": "3D four views, enlarge/fold and selected-joint highlight retained",
+      "passed": true,
+      "result": [
+        {
+          "view": "iso",
+          "orbit": {
+            "yaw": 0.65,
+            "pitch": 0.23,
+            "zoom": 1
+          },
+          "selected": "right_arm_joint1",
+          "pressed": "true",
+          "highlight": [
+            {
+              "style": "#3979c9",
+              "width": 9
+            }
+          ]
+        },
+        {
+          "view": "front",
+          "orbit": {
+            "yaw": 1.5707963267948966,
+            "pitch": 0,
+            "zoom": 1
+          },
+          "selected": "right_arm_joint1",
+          "pressed": "true",
+          "highlight": [
+            {
+              "style": "#3979c9",
+              "width": 9
+            }
+          ]
+        },
+        {
+          "view": "side",
+          "orbit": {
+            "yaw": 0,
+            "pitch": 0,
+            "zoom": 1
+          },
+          "selected": "right_arm_joint1",
+          "pressed": "true",
+          "highlight": [
+            {
+              "style": "#3979c9",
+              "width": 9
+            }
+          ]
+        },
+        {
+          "view": "top",
+          "orbit": {
+            "yaw": 0,
+            "pitch": 1.5707963267948966,
+            "zoom": 1
+          },
+          "selected": "right_arm_joint1",
+          "pressed": "true",
+          "highlight": [
+            {
+              "style": "#3979c9",
+              "width": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Train008 missing visual explicitly explained",
+      "passed": true,
+      "result": "本回合没有已发布的视觉注意力采样。历史录像不包含网络权重；原生模型须另采原生注意力，不能用 V0.1 结构热图代替。\n数据说明"
+    },
+    {
+      "name": "Train008 missing network explicitly explained",
+      "passed": true,
+      "result": "本回合未发布网络内部证据。控制动作日志不等于动作专家输出；须采集与同次观测、同次推理绑定的证据。\n数据说明"
+    },
+    {
+      "name": "Eval017 browser binds unchanged real API",
+      "passed": true,
+      "result": {
+        "unit_id": "ep8187-f1808-f2229-r001-a01",
+        "seed": 43,
+        "attempt": 1,
+        "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+        "attempt_index": 1,
+        "source_episode_id": 8187,
+        "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+        "trace_sha256": "892290447e926c2ec388cae264e20e213cf4eb7926243917eaaa2fc0832d5c71"
+      }
+    },
+    {
+      "name": "L2 compact table verifies all10 real target groups",
+      "passed": true,
+      "result": [
+        {
+          "tick": 0,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.54×",
+            "左腕不可见—",
+            "右腕不可见—"
+          ]
+        },
+        {
+          "tick": 10,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.53×",
+            "左腕不可见—",
+            "右腕不可见—"
+          ]
+        },
+        {
+          "tick": 20,
+          "rows": [
+            "相机目标权重富集度",
+            "头部1.7%0.38×",
+            "左腕不可见—",
+            "右腕不可见—"
+          ]
+        },
+        {
+          "tick": 30,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.54×",
+            "左腕不可见—",
+            "右腕不可见—"
+          ]
+        },
+        {
+          "tick": 40,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.0%0.45×",
+            "左腕不可见—",
+            "右腕9.0%0.57×"
+          ]
+        },
+        {
+          "tick": 50,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.3%0.53×",
+            "左腕不可见—",
+            "右腕8.7%0.69×"
+          ]
+        },
+        {
+          "tick": 60,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.1%0.51×",
+            "左腕不可见—",
+            "右腕9.8%0.82×"
+          ]
+        },
+        {
+          "tick": 70,
+          "rows": [
+            "相机目标权重富集度",
+            "头部3.1%0.68×",
+            "左腕不可见—",
+            "右腕12.4%1.01×"
+          ]
+        },
+        {
+          "tick": 80,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.54×",
+            "左腕不可见—",
+            "右腕10.2%0.80×"
+          ]
+        },
+        {
+          "tick": 90,
+          "rows": [
+            "相机目标权重富集度",
+            "头部2.4%0.54×",
+            "左腕不可见—",
+            "右腕12.3%0.92×"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1440 L2 layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "body": {
+          "x": 823.1666870117188,
+          "y": 578.5499877929688,
+          "width": 562.8333129882812,
+          "height": 721.0833129882812,
+          "top": 578.5499877929688,
+          "right": 1386,
+          "bottom": 1299.63330078125,
+          "left": 823.1666870117188
+        },
+        "charts": [
+          {
+            "x": 823.1666870117188,
+            "y": 989.433349609375,
+            "width": 562.8333129882812,
+            "height": 230.10000610351562,
+            "top": 989.433349609375,
+            "right": 1386,
+            "bottom": 1219.5333557128906,
+            "left": 823.1666870117188
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 L2 layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "body": {
+          "x": 1058.8333740234375,
+          "y": 203.5500030517578,
+          "width": 621.1666870117188,
+          "height": 740.5166625976562,
+          "top": 203.5500030517578,
+          "right": 1680.0000610351562,
+          "bottom": 944.0666656494141,
+          "left": 1058.8333740234375
+        },
+        "charts": [
+          {
+            "x": 1058.8333740234375,
+            "y": 633.86669921875,
+            "width": 621.1666870117188,
+            "height": 230.09999084472656,
+            "top": 633.86669921875,
+            "right": 1680.0000610351562,
+            "bottom": 863.9666900634766,
+            "left": 1058.8333740234375
+          }
+        ]
+      }
+    },
+    {
+      "name": "L2 truth masks folded/lazy, actual224px images",
+      "passed": true,
+      "result": [
+        {
+          "alt": "头部 · 真值掩码",
+          "src": "/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-head-target-mask",
+          "width": 224,
+          "height": 224
+        },
+        {
+          "alt": "左腕 · 真值掩码",
+          "src": "/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-left_wrist-target-mask",
+          "width": 224,
+          "height": 224
+        },
+        {
+          "alt": "右腕 · 真值掩码",
+          "src": "/api/episode-diagnostics/image?run=b1k2026%2F28fe772f8f9d&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=tick000000-right_wrist-target-mask",
+          "width": 224,
+          "height": 224
+        }
+      ]
+    },
+    {
+      "name": "1440 L3 flow layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "body": {
+          "x": 823.1666870117188,
+          "y": 223.5500030517578,
+          "width": 562.8333129882812,
+          "height": 589.7166748046875,
+          "top": 223.5500030517578,
+          "right": 1386,
+          "bottom": 813.2666778564453,
+          "left": 823.1666870117188
+        },
+        "charts": [
+          {
+            "x": 823.1666870117188,
+            "y": 512.5499877929688,
+            "width": 562.8333129882812,
+            "height": 220.61666870117188,
+            "top": 512.5499877929688,
+            "right": 1386,
+            "bottom": 733.1666564941406,
+            "left": 823.1666870117188
+          },
+          {
+            "x": 823.1666870117188,
+            "y": 814.2666625976562,
+            "width": 562.8333129882812,
+            "height": 240,
+            "top": 814.2666625976562,
+            "right": 1386,
+            "bottom": 1054.2666625976562,
+            "left": 823.1666870117188
+          }
+        ]
+      }
+    },
+    {
+      "name": "1440 L3 chunk layout",
+      "passed": true,
+      "result": {
+        "width": 1440,
+        "scroll": 1428,
+        "body": {
+          "x": 823.1666870117188,
+          "y": 223.5500030517578,
+          "width": 562.8333129882812,
+          "height": 576.61669921875,
+          "top": 223.5500030517578,
+          "right": 1386,
+          "bottom": 800.1667022705078,
+          "left": 823.1666870117188
+        },
+        "charts": [
+          {
+            "x": 823.1666870117188,
+            "y": 512.5499877929688,
+            "width": 562.8333129882812,
+            "height": 262.6166687011719,
+            "top": 512.5499877929688,
+            "right": 1386,
+            "bottom": 775.1666564941406,
+            "left": 823.1666870117188
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 L3 flow layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "body": {
+          "x": 1058.8333740234375,
+          "y": 223.5500030517578,
+          "width": 621.1666870117188,
+          "height": 607.7833251953125,
+          "top": 223.5500030517578,
+          "right": 1680.0000610351562,
+          "bottom": 831.3333282470703,
+          "left": 1058.8333740234375
+        },
+        "charts": [
+          {
+            "x": 1058.8333740234375,
+            "y": 512.5499877929688,
+            "width": 621.1666870117188,
+            "height": 238.68333435058594,
+            "top": 512.5499877929688,
+            "right": 1680.0000610351562,
+            "bottom": 751.2333221435547,
+            "left": 1058.8333740234375
+          },
+          {
+            "x": 1058.8333740234375,
+            "y": 832.3333129882812,
+            "width": 621.1666870117188,
+            "height": 260.1500244140625,
+            "top": 832.3333129882812,
+            "right": 1680.0000610351562,
+            "bottom": 1092.4833374023438,
+            "left": 1058.8333740234375
+          }
+        ]
+      }
+    },
+    {
+      "name": "1920 L3 chunk layout",
+      "passed": true,
+      "result": {
+        "width": 1920,
+        "scroll": 1908,
+        "body": {
+          "x": 1058.8333740234375,
+          "y": 182.5500030517578,
+          "width": 621.1666870117188,
+          "height": 594.683349609375,
+          "top": 182.5500030517578,
+          "right": 1680.0000610351562,
+          "bottom": 777.2333526611328,
+          "left": 1058.8333740234375
+        },
+        "charts": [
+          {
+            "x": 1058.8333740234375,
+            "y": 471.54998779296875,
+            "width": 621.1666870117188,
+            "height": 280.683349609375,
+            "top": 471.54998779296875,
+            "right": 1680.0000610351562,
+            "bottom": 752.2333374023438,
+            "left": 1058.8333740234375
+          }
+        ]
+      }
+    },
+    {
+      "name": "L3 network/chunk exclusive, actual10 decoded16x23 samples",
+      "passed": true,
+      "result": {
+        "flowCharts": [
+          {
+            "title": "右臂 · 当前去噪步配对曲线",
+            "svgs": 1,
+            "paths": 0
+          },
+          {
+            "title": "Flow Matching 步序",
+            "svgs": 1,
+            "paths": 0
+          }
+        ],
+        "chunkCharts": [
+          {
+            "title": "真实解码 Action Chunk · Step 0",
+            "svgs": 1,
+            "paths": 0
+          }
+        ],
+        "samples": [
+          {
+            "tick": 0,
+            "points": 16,
+            "first": -11.611950820198965,
+            "last": -11.383960813251232,
+            "maxError": 5.5067062021407764e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 0J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 10,
+            "points": 16,
+            "first": -10.833720773715005,
+            "last": -11.577845978125797,
+            "maxError": 5.3290705182007514e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 10J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 20,
+            "points": 16,
+            "first": -10.30753239156733,
+            "last": -31.173072164397407,
+            "maxError": 6.394884621840902e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 20J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 30,
+            "points": 16,
+            "first": -13.91174296186031,
+            "last": -31.04302194750578,
+            "maxError": 6.927791673660977e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 30J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 40,
+            "points": 16,
+            "first": -21.984538202289727,
+            "last": -53.73635620072441,
+            "maxError": 3.552713678800501e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 40J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 50,
+            "points": 16,
+            "first": -30.70154663995099,
+            "last": -46.140499409658645,
+            "maxError": 4.263256414560601e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 50J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 60,
+            "points": 16,
+            "first": -38.13516936275603,
+            "last": -40.86794512515105,
+            "maxError": 4.263256414560601e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 60J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 70,
+            "points": 16,
+            "first": -40.59681393585823,
+            "last": -41.639681369281625,
+            "maxError": 3.552713678800501e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 70J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 80,
+            "points": 16,
+            "first": -40.00215376105482,
+            "last": -42.10029908162353,
+            "maxError": 3.552713678800501e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 80J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          },
+          {
+            "tick": 90,
+            "points": 16,
+            "first": -42.126096706118666,
+            "last": -41.25944132309243,
+            "maxError": 3.552713678800501e-14,
+            "clipped": 0,
+            "markers": 0,
+            "provenance": "真实解码 Action Chunk · Step 90J1J2J3J4J5J6J7夹爪-255-172.5-90-7.5750815角度（°） · 横轴为 Chunk 内动作索引，不是仿真控制步；边界点保留原值。同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。"
+          }
+        ]
+      }
+    }
+  ],
+  "screenshots": [
+    "Train008-1440-L1-task.png",
+    "Train008-1440-L1-xyz.png",
+    "Train008-1440-quality-position.png",
+    "Train008-1440-quality-velocity.png",
+    "Train008-1920-L1-task.png",
+    "Train008-1920-L1-xyz.png",
+    "Train008-1920-quality-position.png",
+    "Train008-1920-quality-velocity.png",
+    "Train008-1440-quality-raw-base.png",
+    "Train008-1920-quality-raw-base.png",
+    "Train008-1440-quality-raw-right_arm.png",
+    "Train008-1920-quality-raw-right_arm.png",
+    "Train008-1440-3D-iso.png",
+    "Train008-1440-3D-large.png",
+    "Train008-1440-3D-folded.png",
+    "Train008-1920-3D-iso.png",
+    "Train008-1920-3D-large.png",
+    "Train008-1920-3D-folded.png",
+    "Eval017-1440-L2-compact.png",
+    "Eval017-1920-L2-compact.png",
+    "Eval017-1440-L2-masks.png",
+    "Eval017-1920-L2-masks.png",
+    "Eval017-1440-L3-network.png",
+    "Eval017-1440-L3-chunk.png",
+    "Eval017-1920-L3-network.png",
+    "Eval017-1920-L3-chunk.png"
+  ],
+  "errors": [],
+  "writes": [],
+  "passed": true,
+  "scope_limits": [
+    "Train008 and Eval017 have no base/gripper applied physical commands outside [-1,1]; real out-of-range rendering is not established by these samples.",
+    "Video/control step mapping uses actual duration proportionally; it is not frame-certified.",
+    "JS error/unhandled rejection listeners were attached after the initial page-load readiness check."
+  ]
+}

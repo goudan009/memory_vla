@@ -1,5 +1,9 @@
 # V0.1 execution progress
 
+## 2026-12-08 v098 / strict-recovery-preflight — BLOCKED
+
+实际A100空间71.77GiB、GPU2/3为32/36MiB后，按保存的正式工程request仅提交一次start；HTTP400返回`use next unique Workbench V0.1 training identity`。未重复CPU验收。已实证start先写submission_pending并同步metadata，allocator将当前Train002回执计为占号返回3，进而拒绝自身身份；A100无train002目录，jobs无该作业，无真实PID/step。需要云端修复pending预留与身份门禁的接线；未改号、删回执、绕过入口或改业务代码。正式20k尚未启动，GPU0/1及其他作业未动。完整证据：workflow/launch-v098-blocker-20261208.md。
+
 ## 2026-12-06 v097 / 6k-paired-tenstate — COMPLETE
 
 04:01收尾：六job complete、10不同认证held-out起点、10有效0成功10失败0 invalid，均stage_timeout；原seed/state_ref/预算/语言/TE on RTC off及官方在线FOV不变。10个MP4真实Range206/1024bytes且FFmpeg全片decode exit0；现有前端通过真实API聚合为1逻辑组、10回合/10视频/complete，无浏览器验收。6k/12k/20k均0/10，成功数未显示早期优势，不能据此证明动作退化；待用户人工视频核查。完整逐回合入口见workflow/paired-tenstate-v097-report.md、结构化train001-6k-summary-v097.json。
@@ -102,3 +106,19 @@ FinalGPU2/3free81120/81117MiB;noownactiveGPUjobs/noformaljob. OtheruserGPU0PID24
 16:25:37/39实际正式start均HTTP202：4090 GPU0 job9041e60adb9f，launcher707355、子runner707357/707358，8182/8188；GPU1 job2f4bb0761d8b，launcher707490、子runner707491/707492，8181/8186，每卡双环境。启动前两卡空余均>32GiB；所有state/seed/预算/语言沿v085原12k配对，TE on RTC off。16:29四条原生unit_start已存在，场景恢复中，尚无有效终局；不能以未返回指标记0%失败。十态统一清单workflow/train001-12k-tenstate-v092.json，剩余6态未提交亦未排队（现有该原生协议无等待队列，活跃GPU会明确拒绝）；不得重复前4。全部消费者结束后通过正式入口关闭5585。
 
 16:27训练13912/20000、GPU2/3、worker/supervisor alive。独立新V0.0匹配基线未启动、未占编号：A100 GPU0 PID2438073/8702MiB是其他用户RobotWin serve8132，未有共享授权；GPU1本轮推理、2/3原训练，无可用合法两卡。未停止他人进程。Git只读，status还触发LFS只读错误，未改权限/提交。详见workflow/serving-v092-report.md、cloud-v092-diff.json和local-v092-serving.diff；待首次真实动作及视频客观验收。
+## 2026-12-08 v098 / formal-training — running
+
+用户request_id=train002-formal-start-now-20261208-0918正式交接启动。
+科研主题rg-v01-localization、方案rg-v01-stage-random-sampling；沿原plan-v098
+formal-training节点和request-v098-formal.json，仅global_random采样变量。
+复用已归档严格4步验收及Train002标定沿用凭证，不再预检/清理/备份。
+8765 preview HTTP200后start仅提交一次、HTTP202；实际job
+b1k2026__v0__v01__train002，launcher3182989、GPU2/3 rank3183040/3183041。
+09:25:14+08实测running step33/20000，两rank存活，显存各43019MiB；
+原GPU0/1 PID2125743保留。step30 loss1.0406、LR1e-5；第2–33步均值
+2.18869秒/步、29.2412样本/秒，早期剩余ETA12.14小时（未计未来保存开销）。
+原20k、seed42、2×8×4=64、constant1e-5、4/6/12/20k完整保存不变，冻结源码
+f90ba55579cfcb585d99c3a4b3e509eb0df55429533942128ddaa3bcdb02f3be。
+既有queue supervisor已确认alive/status=training；未新增Agent或调度器。
+完整回执workflow/formal-start-v098-20261208.md，未提交Git或改正式源码。
+

@@ -1,0 +1,1863 @@
+{
+  "datasets": [
+    {
+      "observation_stride": 1,
+      "sampling_phase": 0,
+      "sampling_mode": "global_random",
+      "raw_frames": 583195,
+      "stride1_anchors": 580495,
+      "effective_anchors": 580495,
+      "episodes": [
+        {
+          "episode": 0,
+          "source_episode_id": 8000,
+          "raw_frames": 3879,
+          "valid_length": 3864,
+          "anchors": 3864
+        },
+        {
+          "episode": 1,
+          "source_episode_id": 8001,
+          "raw_frames": 4398,
+          "valid_length": 4383,
+          "anchors": 4383
+        },
+        {
+          "episode": 2,
+          "source_episode_id": 8002,
+          "raw_frames": 3464,
+          "valid_length": 3449,
+          "anchors": 3449
+        },
+        {
+          "episode": 3,
+          "source_episode_id": 8003,
+          "raw_frames": 3541,
+          "valid_length": 3526,
+          "anchors": 3526
+        },
+        {
+          "episode": 4,
+          "source_episode_id": 8004,
+          "raw_frames": 3822,
+          "valid_length": 3807,
+          "anchors": 3807
+        },
+        {
+          "episode": 5,
+          "source_episode_id": 8005,
+          "raw_frames": 3340,
+          "valid_length": 3325,
+          "anchors": 3325
+        },
+        {
+          "episode": 6,
+          "source_episode_id": 8006,
+          "raw_frames": 2937,
+          "valid_length": 2922,
+          "anchors": 2922
+        },
+        {
+          "episode": 7,
+          "source_episode_id": 8007,
+          "raw_frames": 3785,
+          "valid_length": 3770,
+          "anchors": 3770
+        },
+        {
+          "episode": 8,
+          "source_episode_id": 8008,
+          "raw_frames": 2976,
+          "valid_length": 2961,
+          "anchors": 2961
+        },
+        {
+          "episode": 9,
+          "source_episode_id": 8009,
+          "raw_frames": 4853,
+          "valid_length": 4838,
+          "anchors": 4838
+        },
+        {
+          "episode": 10,
+          "source_episode_id": 8010,
+          "raw_frames": 3731,
+          "valid_length": 3716,
+          "anchors": 3716
+        },
+        {
+          "episode": 11,
+          "source_episode_id": 8011,
+          "raw_frames": 3391,
+          "valid_length": 3376,
+          "anchors": 3376
+        },
+        {
+          "episode": 12,
+          "source_episode_id": 8012,
+          "raw_frames": 3285,
+          "valid_length": 3270,
+          "anchors": 3270
+        },
+        {
+          "episode": 13,
+          "source_episode_id": 8013,
+          "raw_frames": 4050,
+          "valid_length": 4035,
+          "anchors": 4035
+        },
+        {
+          "episode": 14,
+          "source_episode_id": 8014,
+          "raw_frames": 3456,
+          "valid_length": 3441,
+          "anchors": 3441
+        },
+        {
+          "episode": 15,
+          "source_episode_id": 8015,
+          "raw_frames": 2810,
+          "valid_length": 2795,
+          "anchors": 2795
+        },
+        {
+          "episode": 16,
+          "source_episode_id": 8016,
+          "raw_frames": 3262,
+          "valid_length": 3247,
+          "anchors": 3247
+        },
+        {
+          "episode": 17,
+          "source_episode_id": 8017,
+          "raw_frames": 3135,
+          "valid_length": 3120,
+          "anchors": 3120
+        },
+        {
+          "episode": 18,
+          "source_episode_id": 8018,
+          "raw_frames": 3625,
+          "valid_length": 3610,
+          "anchors": 3610
+        },
+        {
+          "episode": 19,
+          "source_episode_id": 8019,
+          "raw_frames": 2727,
+          "valid_length": 2712,
+          "anchors": 2712
+        },
+        {
+          "episode": 20,
+          "source_episode_id": 8020,
+          "raw_frames": 3670,
+          "valid_length": 3655,
+          "anchors": 3655
+        },
+        {
+          "episode": 21,
+          "source_episode_id": 8021,
+          "raw_frames": 3200,
+          "valid_length": 3185,
+          "anchors": 3185
+        },
+        {
+          "episode": 22,
+          "source_episode_id": 8022,
+          "raw_frames": 3051,
+          "valid_length": 3036,
+          "anchors": 3036
+        },
+        {
+          "episode": 23,
+          "source_episode_id": 8023,
+          "raw_frames": 2879,
+          "valid_length": 2864,
+          "anchors": 2864
+        },
+        {
+          "episode": 24,
+          "source_episode_id": 8024,
+          "raw_frames": 3979,
+          "valid_length": 3964,
+          "anchors": 3964
+        },
+        {
+          "episode": 25,
+          "source_episode_id": 8025,
+          "raw_frames": 3425,
+          "valid_length": 3410,
+          "anchors": 3410
+        },
+        {
+          "episode": 26,
+          "source_episode_id": 8026,
+          "raw_frames": 2737,
+          "valid_length": 2722,
+          "anchors": 2722
+        },
+        {
+          "episode": 27,
+          "source_episode_id": 8027,
+          "raw_frames": 2917,
+          "valid_length": 2902,
+          "anchors": 2902
+        },
+        {
+          "episode": 28,
+          "source_episode_id": 8028,
+          "raw_frames": 3775,
+          "valid_length": 3760,
+          "anchors": 3760
+        },
+        {
+          "episode": 29,
+          "source_episode_id": 8029,
+          "raw_frames": 3370,
+          "valid_length": 3355,
+          "anchors": 3355
+        },
+        {
+          "episode": 30,
+          "source_episode_id": 8030,
+          "raw_frames": 4314,
+          "valid_length": 4299,
+          "anchors": 4299
+        },
+        {
+          "episode": 31,
+          "source_episode_id": 8031,
+          "raw_frames": 3175,
+          "valid_length": 3160,
+          "anchors": 3160
+        },
+        {
+          "episode": 32,
+          "source_episode_id": 8032,
+          "raw_frames": 3808,
+          "valid_length": 3793,
+          "anchors": 3793
+        },
+        {
+          "episode": 33,
+          "source_episode_id": 8033,
+          "raw_frames": 2990,
+          "valid_length": 2975,
+          "anchors": 2975
+        },
+        {
+          "episode": 34,
+          "source_episode_id": 8034,
+          "raw_frames": 3480,
+          "valid_length": 3465,
+          "anchors": 3465
+        },
+        {
+          "episode": 35,
+          "source_episode_id": 8035,
+          "raw_frames": 2935,
+          "valid_length": 2920,
+          "anchors": 2920
+        },
+        {
+          "episode": 36,
+          "source_episode_id": 8036,
+          "raw_frames": 3140,
+          "valid_length": 3125,
+          "anchors": 3125
+        },
+        {
+          "episode": 37,
+          "source_episode_id": 8037,
+          "raw_frames": 3896,
+          "valid_length": 3881,
+          "anchors": 3881
+        },
+        {
+          "episode": 38,
+          "source_episode_id": 8038,
+          "raw_frames": 4129,
+          "valid_length": 4114,
+          "anchors": 4114
+        },
+        {
+          "episode": 39,
+          "source_episode_id": 8039,
+          "raw_frames": 3632,
+          "valid_length": 3617,
+          "anchors": 3617
+        },
+        {
+          "episode": 40,
+          "source_episode_id": 8040,
+          "raw_frames": 2713,
+          "valid_length": 2698,
+          "anchors": 2698
+        },
+        {
+          "episode": 41,
+          "source_episode_id": 8041,
+          "raw_frames": 3895,
+          "valid_length": 3880,
+          "anchors": 3880
+        },
+        {
+          "episode": 42,
+          "source_episode_id": 8042,
+          "raw_frames": 2929,
+          "valid_length": 2914,
+          "anchors": 2914
+        },
+        {
+          "episode": 43,
+          "source_episode_id": 8043,
+          "raw_frames": 2378,
+          "valid_length": 2363,
+          "anchors": 2363
+        },
+        {
+          "episode": 44,
+          "source_episode_id": 8044,
+          "raw_frames": 3537,
+          "valid_length": 3522,
+          "anchors": 3522
+        },
+        {
+          "episode": 45,
+          "source_episode_id": 8045,
+          "raw_frames": 3384,
+          "valid_length": 3369,
+          "anchors": 3369
+        },
+        {
+          "episode": 46,
+          "source_episode_id": 8046,
+          "raw_frames": 3083,
+          "valid_length": 3068,
+          "anchors": 3068
+        },
+        {
+          "episode": 47,
+          "source_episode_id": 8047,
+          "raw_frames": 3467,
+          "valid_length": 3452,
+          "anchors": 3452
+        },
+        {
+          "episode": 48,
+          "source_episode_id": 8048,
+          "raw_frames": 3177,
+          "valid_length": 3162,
+          "anchors": 3162
+        },
+        {
+          "episode": 49,
+          "source_episode_id": 8049,
+          "raw_frames": 3027,
+          "valid_length": 3012,
+          "anchors": 3012
+        },
+        {
+          "episode": 50,
+          "source_episode_id": 8050,
+          "raw_frames": 3295,
+          "valid_length": 3280,
+          "anchors": 3280
+        },
+        {
+          "episode": 51,
+          "source_episode_id": 8051,
+          "raw_frames": 4221,
+          "valid_length": 4206,
+          "anchors": 4206
+        },
+        {
+          "episode": 52,
+          "source_episode_id": 8052,
+          "raw_frames": 3547,
+          "valid_length": 3532,
+          "anchors": 3532
+        },
+        {
+          "episode": 53,
+          "source_episode_id": 8053,
+          "raw_frames": 3086,
+          "valid_length": 3071,
+          "anchors": 3071
+        },
+        {
+          "episode": 54,
+          "source_episode_id": 8054,
+          "raw_frames": 3488,
+          "valid_length": 3473,
+          "anchors": 3473
+        },
+        {
+          "episode": 55,
+          "source_episode_id": 8055,
+          "raw_frames": 3264,
+          "valid_length": 3249,
+          "anchors": 3249
+        },
+        {
+          "episode": 56,
+          "source_episode_id": 8056,
+          "raw_frames": 3149,
+          "valid_length": 3134,
+          "anchors": 3134
+        },
+        {
+          "episode": 57,
+          "source_episode_id": 8057,
+          "raw_frames": 3259,
+          "valid_length": 3244,
+          "anchors": 3244
+        },
+        {
+          "episode": 58,
+          "source_episode_id": 8058,
+          "raw_frames": 3158,
+          "valid_length": 3143,
+          "anchors": 3143
+        },
+        {
+          "episode": 59,
+          "source_episode_id": 8059,
+          "raw_frames": 2171,
+          "valid_length": 2156,
+          "anchors": 2156
+        },
+        {
+          "episode": 60,
+          "source_episode_id": 8060,
+          "raw_frames": 3080,
+          "valid_length": 3065,
+          "anchors": 3065
+        },
+        {
+          "episode": 61,
+          "source_episode_id": 8061,
+          "raw_frames": 3466,
+          "valid_length": 3451,
+          "anchors": 3451
+        },
+        {
+          "episode": 62,
+          "source_episode_id": 8062,
+          "raw_frames": 3378,
+          "valid_length": 3363,
+          "anchors": 3363
+        },
+        {
+          "episode": 63,
+          "source_episode_id": 8063,
+          "raw_frames": 2932,
+          "valid_length": 2917,
+          "anchors": 2917
+        },
+        {
+          "episode": 64,
+          "source_episode_id": 8064,
+          "raw_frames": 3089,
+          "valid_length": 3074,
+          "anchors": 3074
+        },
+        {
+          "episode": 65,
+          "source_episode_id": 8065,
+          "raw_frames": 3553,
+          "valid_length": 3538,
+          "anchors": 3538
+        },
+        {
+          "episode": 66,
+          "source_episode_id": 8066,
+          "raw_frames": 3020,
+          "valid_length": 3005,
+          "anchors": 3005
+        },
+        {
+          "episode": 67,
+          "source_episode_id": 8067,
+          "raw_frames": 3710,
+          "valid_length": 3695,
+          "anchors": 3695
+        },
+        {
+          "episode": 68,
+          "source_episode_id": 8068,
+          "raw_frames": 3194,
+          "valid_length": 3179,
+          "anchors": 3179
+        },
+        {
+          "episode": 69,
+          "source_episode_id": 8069,
+          "raw_frames": 4036,
+          "valid_length": 4021,
+          "anchors": 4021
+        },
+        {
+          "episode": 70,
+          "source_episode_id": 8070,
+          "raw_frames": 3112,
+          "valid_length": 3097,
+          "anchors": 3097
+        },
+        {
+          "episode": 71,
+          "source_episode_id": 8071,
+          "raw_frames": 2901,
+          "valid_length": 2886,
+          "anchors": 2886
+        },
+        {
+          "episode": 72,
+          "source_episode_id": 8072,
+          "raw_frames": 2692,
+          "valid_length": 2677,
+          "anchors": 2677
+        },
+        {
+          "episode": 73,
+          "source_episode_id": 8073,
+          "raw_frames": 2787,
+          "valid_length": 2772,
+          "anchors": 2772
+        },
+        {
+          "episode": 74,
+          "source_episode_id": 8074,
+          "raw_frames": 2647,
+          "valid_length": 2632,
+          "anchors": 2632
+        },
+        {
+          "episode": 75,
+          "source_episode_id": 8075,
+          "raw_frames": 2970,
+          "valid_length": 2955,
+          "anchors": 2955
+        },
+        {
+          "episode": 76,
+          "source_episode_id": 8076,
+          "raw_frames": 3092,
+          "valid_length": 3077,
+          "anchors": 3077
+        },
+        {
+          "episode": 77,
+          "source_episode_id": 8077,
+          "raw_frames": 2937,
+          "valid_length": 2922,
+          "anchors": 2922
+        },
+        {
+          "episode": 78,
+          "source_episode_id": 8078,
+          "raw_frames": 3330,
+          "valid_length": 3315,
+          "anchors": 3315
+        },
+        {
+          "episode": 79,
+          "source_episode_id": 8079,
+          "raw_frames": 2992,
+          "valid_length": 2977,
+          "anchors": 2977
+        },
+        {
+          "episode": 80,
+          "source_episode_id": 8080,
+          "raw_frames": 2716,
+          "valid_length": 2701,
+          "anchors": 2701
+        },
+        {
+          "episode": 81,
+          "source_episode_id": 8081,
+          "raw_frames": 4069,
+          "valid_length": 4054,
+          "anchors": 4054
+        },
+        {
+          "episode": 82,
+          "source_episode_id": 8082,
+          "raw_frames": 2937,
+          "valid_length": 2922,
+          "anchors": 2922
+        },
+        {
+          "episode": 83,
+          "source_episode_id": 8083,
+          "raw_frames": 2815,
+          "valid_length": 2800,
+          "anchors": 2800
+        },
+        {
+          "episode": 84,
+          "source_episode_id": 8084,
+          "raw_frames": 2701,
+          "valid_length": 2686,
+          "anchors": 2686
+        },
+        {
+          "episode": 85,
+          "source_episode_id": 8085,
+          "raw_frames": 2891,
+          "valid_length": 2876,
+          "anchors": 2876
+        },
+        {
+          "episode": 86,
+          "source_episode_id": 8086,
+          "raw_frames": 2614,
+          "valid_length": 2599,
+          "anchors": 2599
+        },
+        {
+          "episode": 87,
+          "source_episode_id": 8087,
+          "raw_frames": 2436,
+          "valid_length": 2421,
+          "anchors": 2421
+        },
+        {
+          "episode": 88,
+          "source_episode_id": 8088,
+          "raw_frames": 2436,
+          "valid_length": 2421,
+          "anchors": 2421
+        },
+        {
+          "episode": 89,
+          "source_episode_id": 8089,
+          "raw_frames": 3191,
+          "valid_length": 3176,
+          "anchors": 3176
+        },
+        {
+          "episode": 90,
+          "source_episode_id": 8090,
+          "raw_frames": 3042,
+          "valid_length": 3027,
+          "anchors": 3027
+        },
+        {
+          "episode": 91,
+          "source_episode_id": 8091,
+          "raw_frames": 3019,
+          "valid_length": 3004,
+          "anchors": 3004
+        },
+        {
+          "episode": 92,
+          "source_episode_id": 8092,
+          "raw_frames": 3442,
+          "valid_length": 3427,
+          "anchors": 3427
+        },
+        {
+          "episode": 93,
+          "source_episode_id": 8093,
+          "raw_frames": 4458,
+          "valid_length": 4443,
+          "anchors": 4443
+        },
+        {
+          "episode": 94,
+          "source_episode_id": 8094,
+          "raw_frames": 3160,
+          "valid_length": 3145,
+          "anchors": 3145
+        },
+        {
+          "episode": 95,
+          "source_episode_id": 8095,
+          "raw_frames": 2890,
+          "valid_length": 2875,
+          "anchors": 2875
+        },
+        {
+          "episode": 96,
+          "source_episode_id": 8096,
+          "raw_frames": 2988,
+          "valid_length": 2973,
+          "anchors": 2973
+        },
+        {
+          "episode": 97,
+          "source_episode_id": 8097,
+          "raw_frames": 3117,
+          "valid_length": 3102,
+          "anchors": 3102
+        },
+        {
+          "episode": 98,
+          "source_episode_id": 8098,
+          "raw_frames": 3145,
+          "valid_length": 3130,
+          "anchors": 3130
+        },
+        {
+          "episode": 99,
+          "source_episode_id": 8099,
+          "raw_frames": 2692,
+          "valid_length": 2677,
+          "anchors": 2677
+        },
+        {
+          "episode": 100,
+          "source_episode_id": 8100,
+          "raw_frames": 3307,
+          "valid_length": 3292,
+          "anchors": 3292
+        },
+        {
+          "episode": 101,
+          "source_episode_id": 8101,
+          "raw_frames": 3140,
+          "valid_length": 3125,
+          "anchors": 3125
+        },
+        {
+          "episode": 102,
+          "source_episode_id": 8102,
+          "raw_frames": 2880,
+          "valid_length": 2865,
+          "anchors": 2865
+        },
+        {
+          "episode": 103,
+          "source_episode_id": 8103,
+          "raw_frames": 3549,
+          "valid_length": 3534,
+          "anchors": 3534
+        },
+        {
+          "episode": 104,
+          "source_episode_id": 8104,
+          "raw_frames": 2937,
+          "valid_length": 2922,
+          "anchors": 2922
+        },
+        {
+          "episode": 105,
+          "source_episode_id": 8105,
+          "raw_frames": 3276,
+          "valid_length": 3261,
+          "anchors": 3261
+        },
+        {
+          "episode": 106,
+          "source_episode_id": 8106,
+          "raw_frames": 2571,
+          "valid_length": 2556,
+          "anchors": 2556
+        },
+        {
+          "episode": 107,
+          "source_episode_id": 8107,
+          "raw_frames": 2921,
+          "valid_length": 2906,
+          "anchors": 2906
+        },
+        {
+          "episode": 108,
+          "source_episode_id": 8108,
+          "raw_frames": 3482,
+          "valid_length": 3467,
+          "anchors": 3467
+        },
+        {
+          "episode": 109,
+          "source_episode_id": 8109,
+          "raw_frames": 3633,
+          "valid_length": 3618,
+          "anchors": 3618
+        },
+        {
+          "episode": 110,
+          "source_episode_id": 8110,
+          "raw_frames": 3280,
+          "valid_length": 3265,
+          "anchors": 3265
+        },
+        {
+          "episode": 111,
+          "source_episode_id": 8111,
+          "raw_frames": 2926,
+          "valid_length": 2911,
+          "anchors": 2911
+        },
+        {
+          "episode": 112,
+          "source_episode_id": 8112,
+          "raw_frames": 3787,
+          "valid_length": 3772,
+          "anchors": 3772
+        },
+        {
+          "episode": 113,
+          "source_episode_id": 8113,
+          "raw_frames": 4145,
+          "valid_length": 4130,
+          "anchors": 4130
+        },
+        {
+          "episode": 114,
+          "source_episode_id": 8114,
+          "raw_frames": 2169,
+          "valid_length": 2154,
+          "anchors": 2154
+        },
+        {
+          "episode": 115,
+          "source_episode_id": 8115,
+          "raw_frames": 3105,
+          "valid_length": 3090,
+          "anchors": 3090
+        },
+        {
+          "episode": 116,
+          "source_episode_id": 8116,
+          "raw_frames": 3397,
+          "valid_length": 3382,
+          "anchors": 3382
+        },
+        {
+          "episode": 117,
+          "source_episode_id": 8117,
+          "raw_frames": 2843,
+          "valid_length": 2828,
+          "anchors": 2828
+        },
+        {
+          "episode": 118,
+          "source_episode_id": 8118,
+          "raw_frames": 3201,
+          "valid_length": 3186,
+          "anchors": 3186
+        },
+        {
+          "episode": 119,
+          "source_episode_id": 8119,
+          "raw_frames": 3321,
+          "valid_length": 3306,
+          "anchors": 3306
+        },
+        {
+          "episode": 120,
+          "source_episode_id": 8120,
+          "raw_frames": 3019,
+          "valid_length": 3004,
+          "anchors": 3004
+        },
+        {
+          "episode": 121,
+          "source_episode_id": 8121,
+          "raw_frames": 2726,
+          "valid_length": 2711,
+          "anchors": 2711
+        },
+        {
+          "episode": 122,
+          "source_episode_id": 8122,
+          "raw_frames": 2479,
+          "valid_length": 2464,
+          "anchors": 2464
+        },
+        {
+          "episode": 123,
+          "source_episode_id": 8123,
+          "raw_frames": 2957,
+          "valid_length": 2942,
+          "anchors": 2942
+        },
+        {
+          "episode": 124,
+          "source_episode_id": 8124,
+          "raw_frames": 2592,
+          "valid_length": 2577,
+          "anchors": 2577
+        },
+        {
+          "episode": 125,
+          "source_episode_id": 8125,
+          "raw_frames": 3745,
+          "valid_length": 3730,
+          "anchors": 3730
+        },
+        {
+          "episode": 126,
+          "source_episode_id": 8126,
+          "raw_frames": 3074,
+          "valid_length": 3059,
+          "anchors": 3059
+        },
+        {
+          "episode": 127,
+          "source_episode_id": 8127,
+          "raw_frames": 3548,
+          "valid_length": 3533,
+          "anchors": 3533
+        },
+        {
+          "episode": 128,
+          "source_episode_id": 8128,
+          "raw_frames": 3004,
+          "valid_length": 2989,
+          "anchors": 2989
+        },
+        {
+          "episode": 129,
+          "source_episode_id": 8129,
+          "raw_frames": 3496,
+          "valid_length": 3481,
+          "anchors": 3481
+        },
+        {
+          "episode": 130,
+          "source_episode_id": 8130,
+          "raw_frames": 3039,
+          "valid_length": 3024,
+          "anchors": 3024
+        },
+        {
+          "episode": 131,
+          "source_episode_id": 8131,
+          "raw_frames": 3087,
+          "valid_length": 3072,
+          "anchors": 3072
+        },
+        {
+          "episode": 132,
+          "source_episode_id": 8132,
+          "raw_frames": 3350,
+          "valid_length": 3335,
+          "anchors": 3335
+        },
+        {
+          "episode": 133,
+          "source_episode_id": 8133,
+          "raw_frames": 3368,
+          "valid_length": 3353,
+          "anchors": 3353
+        },
+        {
+          "episode": 134,
+          "source_episode_id": 8134,
+          "raw_frames": 3357,
+          "valid_length": 3342,
+          "anchors": 3342
+        },
+        {
+          "episode": 135,
+          "source_episode_id": 8135,
+          "raw_frames": 3448,
+          "valid_length": 3433,
+          "anchors": 3433
+        },
+        {
+          "episode": 136,
+          "source_episode_id": 8136,
+          "raw_frames": 2827,
+          "valid_length": 2812,
+          "anchors": 2812
+        },
+        {
+          "episode": 137,
+          "source_episode_id": 8137,
+          "raw_frames": 2727,
+          "valid_length": 2712,
+          "anchors": 2712
+        },
+        {
+          "episode": 138,
+          "source_episode_id": 8138,
+          "raw_frames": 3967,
+          "valid_length": 3952,
+          "anchors": 3952
+        },
+        {
+          "episode": 139,
+          "source_episode_id": 8139,
+          "raw_frames": 2999,
+          "valid_length": 2984,
+          "anchors": 2984
+        },
+        {
+          "episode": 140,
+          "source_episode_id": 8140,
+          "raw_frames": 3199,
+          "valid_length": 3184,
+          "anchors": 3184
+        },
+        {
+          "episode": 141,
+          "source_episode_id": 8141,
+          "raw_frames": 2216,
+          "valid_length": 2201,
+          "anchors": 2201
+        },
+        {
+          "episode": 142,
+          "source_episode_id": 8142,
+          "raw_frames": 1888,
+          "valid_length": 1873,
+          "anchors": 1873
+        },
+        {
+          "episode": 143,
+          "source_episode_id": 8143,
+          "raw_frames": 2095,
+          "valid_length": 2080,
+          "anchors": 2080
+        },
+        {
+          "episode": 144,
+          "source_episode_id": 8144,
+          "raw_frames": 2254,
+          "valid_length": 2239,
+          "anchors": 2239
+        },
+        {
+          "episode": 145,
+          "source_episode_id": 8145,
+          "raw_frames": 2089,
+          "valid_length": 2074,
+          "anchors": 2074
+        },
+        {
+          "episode": 146,
+          "source_episode_id": 8146,
+          "raw_frames": 2209,
+          "valid_length": 2194,
+          "anchors": 2194
+        },
+        {
+          "episode": 147,
+          "source_episode_id": 8147,
+          "raw_frames": 2728,
+          "valid_length": 2713,
+          "anchors": 2713
+        },
+        {
+          "episode": 148,
+          "source_episode_id": 8148,
+          "raw_frames": 2091,
+          "valid_length": 2076,
+          "anchors": 2076
+        },
+        {
+          "episode": 149,
+          "source_episode_id": 8149,
+          "raw_frames": 2590,
+          "valid_length": 2575,
+          "anchors": 2575
+        },
+        {
+          "episode": 150,
+          "source_episode_id": 8150,
+          "raw_frames": 1867,
+          "valid_length": 1852,
+          "anchors": 1852
+        },
+        {
+          "episode": 151,
+          "source_episode_id": 8151,
+          "raw_frames": 2353,
+          "valid_length": 2338,
+          "anchors": 2338
+        },
+        {
+          "episode": 152,
+          "source_episode_id": 8152,
+          "raw_frames": 1878,
+          "valid_length": 1863,
+          "anchors": 1863
+        },
+        {
+          "episode": 153,
+          "source_episode_id": 8153,
+          "raw_frames": 2925,
+          "valid_length": 2910,
+          "anchors": 2910
+        },
+        {
+          "episode": 154,
+          "source_episode_id": 8154,
+          "raw_frames": 1584,
+          "valid_length": 1569,
+          "anchors": 1569
+        },
+        {
+          "episode": 155,
+          "source_episode_id": 8155,
+          "raw_frames": 3095,
+          "valid_length": 3080,
+          "anchors": 3080
+        },
+        {
+          "episode": 156,
+          "source_episode_id": 8156,
+          "raw_frames": 4254,
+          "valid_length": 4239,
+          "anchors": 4239
+        },
+        {
+          "episode": 157,
+          "source_episode_id": 8157,
+          "raw_frames": 3631,
+          "valid_length": 3616,
+          "anchors": 3616
+        },
+        {
+          "episode": 158,
+          "source_episode_id": 8158,
+          "raw_frames": 3819,
+          "valid_length": 3804,
+          "anchors": 3804
+        },
+        {
+          "episode": 159,
+          "source_episode_id": 8159,
+          "raw_frames": 4160,
+          "valid_length": 4145,
+          "anchors": 4145
+        },
+        {
+          "episode": 160,
+          "source_episode_id": 8160,
+          "raw_frames": 3582,
+          "valid_length": 3567,
+          "anchors": 3567
+        },
+        {
+          "episode": 161,
+          "source_episode_id": 8161,
+          "raw_frames": 4435,
+          "valid_length": 4420,
+          "anchors": 4420
+        },
+        {
+          "episode": 162,
+          "source_episode_id": 8162,
+          "raw_frames": 3745,
+          "valid_length": 3730,
+          "anchors": 3730
+        },
+        {
+          "episode": 163,
+          "source_episode_id": 8163,
+          "raw_frames": 3383,
+          "valid_length": 3368,
+          "anchors": 3368
+        },
+        {
+          "episode": 164,
+          "source_episode_id": 8164,
+          "raw_frames": 3828,
+          "valid_length": 3813,
+          "anchors": 3813
+        },
+        {
+          "episode": 165,
+          "source_episode_id": 8165,
+          "raw_frames": 4114,
+          "valid_length": 4099,
+          "anchors": 4099
+        },
+        {
+          "episode": 166,
+          "source_episode_id": 8166,
+          "raw_frames": 3482,
+          "valid_length": 3467,
+          "anchors": 3467
+        },
+        {
+          "episode": 167,
+          "source_episode_id": 8167,
+          "raw_frames": 3585,
+          "valid_length": 3570,
+          "anchors": 3570
+        },
+        {
+          "episode": 168,
+          "source_episode_id": 8168,
+          "raw_frames": 3554,
+          "valid_length": 3539,
+          "anchors": 3539
+        },
+        {
+          "episode": 169,
+          "source_episode_id": 8169,
+          "raw_frames": 3869,
+          "valid_length": 3854,
+          "anchors": 3854
+        },
+        {
+          "episode": 170,
+          "source_episode_id": 8170,
+          "raw_frames": 4698,
+          "valid_length": 4683,
+          "anchors": 4683
+        },
+        {
+          "episode": 171,
+          "source_episode_id": 8171,
+          "raw_frames": 4130,
+          "valid_length": 4115,
+          "anchors": 4115
+        },
+        {
+          "episode": 172,
+          "source_episode_id": 8172,
+          "raw_frames": 3319,
+          "valid_length": 3304,
+          "anchors": 3304
+        },
+        {
+          "episode": 173,
+          "source_episode_id": 8173,
+          "raw_frames": 3469,
+          "valid_length": 3454,
+          "anchors": 3454
+        },
+        {
+          "episode": 174,
+          "source_episode_id": 8174,
+          "raw_frames": 3965,
+          "valid_length": 3950,
+          "anchors": 3950
+        },
+        {
+          "episode": 175,
+          "source_episode_id": 8175,
+          "raw_frames": 4000,
+          "valid_length": 3985,
+          "anchors": 3985
+        },
+        {
+          "episode": 176,
+          "source_episode_id": 8176,
+          "raw_frames": 4325,
+          "valid_length": 4310,
+          "anchors": 4310
+        },
+        {
+          "episode": 177,
+          "source_episode_id": 8177,
+          "raw_frames": 4079,
+          "valid_length": 4064,
+          "anchors": 4064
+        },
+        {
+          "episode": 178,
+          "source_episode_id": 8178,
+          "raw_frames": 4070,
+          "valid_length": 4055,
+          "anchors": 4055
+        },
+        {
+          "episode": 179,
+          "source_episode_id": 8179,
+          "raw_frames": 3085,
+          "valid_length": 3070,
+          "anchors": 3070
+        }
+      ],
+      "shard_count": 567,
+      "shard_lengths": [
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1024,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023,
+        1023
+      ],
+      "action_delta_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "effective_anchors": 580495
+}

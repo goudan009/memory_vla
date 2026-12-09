@@ -1,0 +1,47 @@
+ M Output/B1k2026/engineering/registry.json
+ M Output/B1k2026/v0/v01/progress.md
+ M benchmarks/b1k2026/evaluation/common_motion.py
+ M benchmarks/b1k2026/evaluation/progress.py
+ M reports/training/README.md
+ M reports/training/night-20261203/status.json
+ M workbench/artifacts/episode_diagnostics.py
+ M workbench/artifacts/recorded_spatial.py
+ M workbench/ui/result_viewer.html
+?? 9
+?? Output/B1k2026/v0/v01/workflow/calibration-decision-v098.json
+?? Output/B1k2026/v0/v01/workflow/plan-v098.json
+?? Output/B1k2026/v0/v01/workflow/request-v098-engineering.json
+?? Output/B1k2026/v0/v01/workflow/request-v098-formal.json
+?? Output/B1k2026/v0/v02/progress.md
+?? Output/B1k2026/v0/v02/workflow/eval-2152-final-job.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-first-physical-step.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-inference-receipt.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-physical-results.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-preview.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-protocol-comparison.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-release-receipt.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-request.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-start-receipt.json
+?? Output/B1k2026/v0/v02/workflow/eval-2152-video-acceptance.json
+?? Output/B1k2026/v0/v02/workflow/first-step-06e2d16-evidence.json
+?? Output/B1k2026/v0/v02/workflow/formal-train001-request.json
+?? Output/B1k2026/v0/v02/workflow/launch-06e2d16-receipt.json
+?? Output/B1k2026/v0/v02/workflow/launch-41c3f57-receipt.json
+?? Output/B1k2026/v0/v02/workflow/plan-v002.json
+?? Output/B1k2026/v0/v02/workflow/runtime-06e2d16-evidence.json
+?? reports/training/runs/a100/b1k2026__v0__v01__train002/
+?? reports/training/runs/a100/b1k2026__v0__v02__train001/
+?? reports/workbench/approved-prototype-abb53b4-20261207/
+?? reports/workbench/diagnostic-coverage-readonly-20261207/
+?? reports/workbench/full-task-6180e3b1-20261207/
+?? reports/workbench/l2-l3-ux-20261208/
+?? reports/workbench/pose-target-copy-20261208/
+?? reports/workbench/r1pro-formal-20261207/
+?? reports/workbench/r1pro-shared-ce067485-20261208/
+?? reports/workbench/results-4631d31-20261207/
+?? reports/workbench/results-diagnostics-v2-20261208/
+?? reports/workbench/results-focus-ui-20261208/
+?? reports/workbench/results-l1-l4-dd463620-20261207/after-reload.json
+?? reports/workbench/results-l1-l4-dd463620-20261207/before-reload.json
+?? reports/workbench/results-ux-polish-20261208/
+?? reports/workbench/target-attention-ui-20261208/

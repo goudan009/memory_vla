@@ -1,0 +1,185 @@
+{
+  "time": "2026-12-08T18:54:07.730181+08:00",
+  "status.json": {
+    "state": "running",
+    "step": 16,
+    "pid": 4139830
+  },
+  "worker.json": {
+    "pid": 4139830,
+    "process_start": "1506648857"
+  },
+  "v02_fk_calibration.json": {
+    "weight": 1.714586107630376,
+    "target_ratio": 0.075,
+    "fm_output_grad_norm": 0.00376700796186924,
+    "fk_output_grad_norm": 0.00016477772442158312,
+    "parent_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+    "scope": "first_real_microbatch_all_ranks"
+  },
+  "metrics.jsonl": [
+    {
+      "step": 14,
+      "lr_used": 0.00001,
+      "lr": 0.00001,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.007597023155540228,
+        "action_head.state_encoder.layer1.W": 0.04132578521966934,
+        "action_head.action_encoder.W1.W": 0.014947977848351002,
+        "action_head.action_decoder.layer1.W": 0.043833255767822266,
+        "action_head.vlln.weight": 0.0017264151247218251,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0005880498210899532,
+        "action_head.position_embedding.weight": 0.000315235200105235
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.0000014789402484893799,
+        "action_head.state_encoder.layer1.W": 0.0000021309824660420418,
+        "action_head.action_encoder.W1.W": 0.000002576969563961029,
+        "action_head.action_decoder.layer1.W": 0.0000015158439055085182,
+        "action_head.vlln.weight": 0,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0000030994415283203125,
+        "action_head.position_embedding.weight": 0.000004202127456665039
+      },
+      "samples": 896,
+      "step_seconds": 2.4708337783813477,
+      "samples_per_second": 25.90218757731515,
+      "cuda_peak_bytes": 36937123328,
+      "global_gradient_norm": 0.2193024903535843,
+      "flow_loss": {
+        "total": 0.01848193873529849,
+        "base": 0.06674420336882274,
+        "torso": 0.01968187652528286,
+        "left_arm": 0.002104963974228927,
+        "left_gripper": 0.0009283687686547637,
+        "right_arm": 0.010501588029520852,
+        "right_gripper": 0.05695025622844696
+      }
+    },
+    {
+      "step": 15,
+      "lr_used": 0.00001,
+      "lr": 0.00001,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.010433266870677471,
+        "action_head.state_encoder.layer1.W": 0.019750509411096573,
+        "action_head.action_encoder.W1.W": 0.020908670499920845,
+        "action_head.action_decoder.layer1.W": 0.03818655386567116,
+        "action_head.vlln.weight": 0.000991922221146524,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0012689365539699793,
+        "action_head.position_embedding.weight": 0.0006640751962549984
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.0000027497299015522003,
+        "action_head.state_encoder.layer1.W": 0.000003769993782043457,
+        "action_head.action_encoder.W1.W": 0.000003343448042869568,
+        "action_head.action_decoder.layer1.W": 0.000004200031980872154,
+        "action_head.vlln.weight": 0.0000012218952178955078,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.000004589557647705078,
+        "action_head.position_embedding.weight": 0.000006496906280517578
+      },
+      "samples": 960,
+      "step_seconds": 2.7424795627593994,
+      "samples_per_second": 23.336545828478354,
+      "cuda_peak_bytes": 36937123328,
+      "global_gradient_norm": 0.1725614368915558,
+      "flow_loss": {
+        "total": 0.019113856813182003,
+        "base": 0.07518041630585988,
+        "torso": 0.012270101346075535,
+        "left_arm": 0.010795052562441145,
+        "left_gripper": 0.0028091848362237215,
+        "right_arm": 0.00879726026739393,
+        "right_gripper": 0.025041641667485237
+      }
+    },
+    {
+      "step": 16,
+      "lr_used": 0.00001,
+      "lr": 0.00001,
+      "gradient_norms": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 0.004132620990276337,
+        "action_head.state_encoder.layer1.W": 0.019255589693784714,
+        "action_head.action_encoder.W1.W": 0.012360350228846073,
+        "action_head.action_decoder.layer1.W": 0.034501709043979645,
+        "action_head.vlln.weight": 0.0006505548371933401,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0004941995721310377,
+        "action_head.position_embedding.weight": 0.0002969637862406671
+      },
+      "parameter_delta": {
+        "action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": 6.444752216339111e-7,
+        "action_head.state_encoder.layer1.W": 0.000004975125193595886,
+        "action_head.action_encoder.W1.W": 0.000004993751645088196,
+        "action_head.action_decoder.layer1.W": 8.307397365570068e-7,
+        "action_head.vlln.weight": 3.5762786865234375e-7,
+        "action_head.vl_self_attention.transformer_blocks.0.norm1.weight": 0.0000033974647521972656,
+        "action_head.position_embedding.weight": 0.0000036507844924926758
+      },
+      "samples": 1024,
+      "step_seconds": 2.622377395629883,
+      "samples_per_second": 24.405335443576572,
+      "cuda_peak_bytes": 36937123328,
+      "global_gradient_norm": 0.1560247391462326,
+      "flow_loss": {
+        "total": 0.01438272906386334,
+        "base": 0.05824856956799825,
+        "torso": 0.010283124633133411,
+        "left_arm": 0.0016012218381677354,
+        "left_gripper": 0.0013236838858574629,
+        "right_arm": 0.008003979389156615,
+        "right_gripper": 0.0463644415140152
+      }
+    }
+  ],
+  "v02_fk_rank0.jsonl": [
+    {
+      "microbatch": 6,
+      "rank": 0,
+      "fm": 0.016023552045226097,
+      "fk": 0.000027398538804845884,
+      "weighted_fk": 0.00004697715400416052,
+      "total": 0.01607052981853485,
+      "weight": 1.714586107630376,
+      "valid_prefix_steps": 64
+    },
+    {
+      "microbatch": 7,
+      "rank": 0,
+      "fm": 0.01726965233683586,
+      "fk": 0.00009365478763356805,
+      "weighted_fk": 0.00016057919778958893,
+      "total": 0.017430230975151062,
+      "weight": 1.714586107630376,
+      "valid_prefix_steps": 64
+    },
+    {
+      "microbatch": 8,
+      "rank": 0,
+      "fm": 0.01473857183009386,
+      "fk": 0.00008709067333256826,
+      "weighted_fk": 0.0001493244586001968,
+      "total": 0.014887896366417408,
+      "weight": 1.714586107630376,
+      "valid_prefix_steps": 64
+    },
+    {
+      "microbatch": 100,
+      "rank": 0,
+      "fm": 0.02976328320801258,
+      "fk": 0.000053746214689454064,
+      "weighted_fk": 0.00009215251304425758,
+      "total": 0.029855435714125633,
+      "weight": 1.714586107630376,
+      "valid_prefix_steps": 64
+    }
+  ],
+  "loss.jsonl": [
+    {
+      "step": 10,
+      "loss": 0.0152,
+      "grad_norm": 0.147256538271904,
+      "learning_rate": 0.00001
+    }
+  ],
+  "gpu3": "3, GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82, 36283 MiB, 0 %",
+  "worker_process": "    PID    PPID     ELAPSED %CPU %MEM COMMAND\n4139830       1       02:55 63.6  1.0 /nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python -u /nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c77517465c9831a699ee803ce34036a21304444803af59df7686e0fbfe027fc0/benchmarks/b1k2026/training/worker.py --job /nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001\n"
+}

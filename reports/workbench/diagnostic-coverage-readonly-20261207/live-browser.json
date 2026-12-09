@@ -1,0 +1,110 @@
+{
+  "episode_options": [
+    {
+      "key": "2dddb45f6bd5:env01-ep8182-f1712-f2189-r001-a01",
+      "diagnostic_key": "native:env01-ep8182-f1712-f2189-r001-a01",
+      "source": 8182,
+      "origin": "b1k2026/2dddb45f6bd5"
+    },
+    {
+      "key": "2dddb45f6bd5:env02-ep8188-f891-f1133-r001-a01",
+      "diagnostic_key": "native:env02-ep8188-f891-f1133-r001-a01",
+      "source": 8188,
+      "origin": "b1k2026/2dddb45f6bd5"
+    },
+    {
+      "key": "8da3174da770:ep8187-f1808-f2229-r001-a01",
+      "diagnostic_key": "native:ep8187-f1808-f2229-r001-a01",
+      "source": 8187,
+      "origin": "b1k2026/8da3174da770"
+    },
+    {
+      "key": "114749c1dc03:env01-ep8181-f1506-f1849-r001-a01",
+      "diagnostic_key": "native:env01-ep8181-f1506-f1849-r001-a01",
+      "source": 8181,
+      "origin": "b1k2026/114749c1dc03"
+    },
+    {
+      "key": "114749c1dc03:env02-ep8186-f1608-f2093-r001-a01",
+      "diagnostic_key": "native:env02-ep8186-f1608-f2093-r001-a01",
+      "source": 8186,
+      "origin": "b1k2026/114749c1dc03"
+    },
+    {
+      "key": "ea9d153f9261:ep8190-f1267-f1642-r001-a01",
+      "diagnostic_key": "native:ep8190-f1267-f1642-r001-a01",
+      "source": 8190,
+      "origin": "b1k2026/ea9d153f9261"
+    },
+    {
+      "key": "7900866c3b9f:env01-ep8191-f1332-f1761-r001-a01",
+      "diagnostic_key": "native:env01-ep8191-f1332-f1761-r001-a01",
+      "source": 8191,
+      "origin": "b1k2026/7900866c3b9f"
+    },
+    {
+      "key": "7900866c3b9f:env02-ep8192-f1207-f1515-r001-a01",
+      "diagnostic_key": "native:env02-ep8192-f1207-f1515-r001-a01",
+      "source": 8192,
+      "origin": "b1k2026/7900866c3b9f"
+    },
+    {
+      "key": "6b545287738e:ep8183-f1182-f1483-r001-a01",
+      "diagnostic_key": "native:ep8183-f1182-f1483-r001-a01",
+      "source": 8183,
+      "origin": "b1k2026/6b545287738e"
+    },
+    {
+      "key": "e4042735121f:ep8185-f1622-f2173-r001-a01",
+      "diagnostic_key": "native:ep8185-f1622-f2173-r001-a01",
+      "source": 8185,
+      "origin": "b1k2026/e4042735121f"
+    }
+  ],
+  "identity": {
+    "target": {
+      "run": "b1k2026/8da3174da770",
+      "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+    },
+    "identity": {
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "seed": 43,
+      "attempt": 1,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 1,
+      "source_episode_id": 8187,
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+    }
+  },
+  "spatial": {
+    "paths": 0,
+    "text": "任务执行空间定位动作质量本回合缺少经验证的操作对象与参考位姿绑定；不能计算定位误差或纠错趋势。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+    "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostic-coverage-readonly-20261207/01-live-8187-spatial-gap.png"
+  },
+  "visual": {
+    "text": "‹采集 Step 0 · 1/1 · 当前采集帧›右臂左臂全局图 1图 2λ0实际首观测·右臂attention（非TCP；未施加残差）数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+    "images": [
+      {
+        "src": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=lambda0-right-arm-tick0",
+        "width": 1210,
+        "height": 1320
+      }
+    ],
+    "presentation": [],
+    "overflow": false,
+    "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostic-coverage-readonly-20261207/02-live-8187-L2-real-heatmap.png"
+  },
+  "network": {
+    "text": "本回合没有已绑定的模块诊断或物理动作配对证据数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+    "paths": 0,
+    "advanced": [],
+    "screenshot": "/nvme3/projects/memory_vla/reports/workbench/diagnostic-coverage-readonly-20261207/03-live-8187-L3-unbound.png"
+  },
+  "quality": {
+    "text": "任务执行\n空间定位\n动作质量\n执行动作\n关节位置\n关节速度\n底盘\n升降\n左臂\n左夹爪\n右臂\n右夹爪\n通道 1\n通道 2\n通道 3\n通道 4\n通道 5\n通道 6\n通道 7\n右臂 · 执行通道 1（原生控制单位）\n-3.96-1.580.7920421842 步\n记录为执行后控制步对应的控制指令；已过 TE，不是原始 Chunk 或实测关节角。\n实测关节加速度幅值 · 逐通道峰值\n索引 0–13\n索引 14–27\n索引 0索引 1索引 2索引 3索引 4索引 5索引 6索引 7索引 8索引 9索引 10索引 11索引 12索引 130421842\n按已验证频率计算加速度。 每行独立色标；深色代表该关节相对高变化，不等于抖动异常。点击格子查看原始关节速度与录像。\n尚未绑定的原始预测、解码 Chunk、TE 前后、示教阈值及越限证据不作推断。\n数据说明",
+    "paths": 1,
+    "jointMapping": null,
+    "actionMapping": null
+  }
+}

@@ -1,0 +1,452 @@
+"""Read-only, lazy episode diagnostics for the existing result inspector.
+
+Only a registered, validated terminal stage record can select a trace.
+Optional richer artifacts are published beside that same trace, never by
+episode ordinal, source demonstration number alone, or an arbitrary path.
+"""
+import hashlib
+import json
+import math
+import re
+from pathlib import Path
+
+SCHEMA = "workbench-episode-diagnostics-v1"
+SAFE = re.compile(r"[A-Za-z0-9_.-]{1,220}\Z")
+SHA = re.compile(r"[0-9a-f]{64}\Z")
+MAX_TRACE = 32 * 1024 * 1024
+MAX_MANIFEST = 1024 * 1024
+MAX_PNG = 8 * 1024 * 1024
+MAX_POINTS = 600
+MAX_FRAMES = 96
+
+
+def _safe_name(name):
+    if not isinstance(name,str) or not SAFE.fullmatch(name) or name in (".",".."):
+        raise ValueError("invalid diagnostic artifact identity")
+    return name
+
+
+def _file(root, relative, limit, *, optional=False):
+    root=Path(root).resolve(strict=True)
+    parts=Path(relative).parts
+    if not parts or Path(relative).is_absolute() or any(p in (".","..") for p in parts):
+        raise ValueError("invalid diagnostic relative path")
+    path=root
+    for part in parts:
+        path=path/_safe_name(part)
+        if path.is_symlink():
+            raise ValueError("diagnostic symlink is forbidden")
+    if not path.exists() and optional:
+        return None
+    if not path.is_file() or not path.resolve().is_relative_to(root) or path.stat().st_size>limit:
+        raise ValueError("missing or oversized diagnostic file")
+    return path
+
+
+def _json(path):
+    return json.loads(path.read_text(encoding="utf-8"),
+                      parse_constant=lambda v: (_ for _ in ()).throw(ValueError("nonfinite JSON")))
+
+
+def _sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _terminal(directory, row):
+    """Native stage rows are validated by episode_artifacts.resolve upstream."""
+    if row.get("valid") is not True or not row.get("unit_id"):
+        return None
+    unit=_safe_name(row["unit_id"])
+    attempt_index=row.get("attempt_index",1)
+    if type(attempt_index) is not int or not 1<=attempt_index<=1000:
+        raise ValueError("invalid diagnostic attempt index")
+    stem=unit+(f"-retry{attempt_index:03d}" if attempt_index>1 else "")
+    root=Path(directory).resolve(strict=True)
+    # For parallel jobs, the validated terminal video path carries the env
+    # scope. Without that evidence, accept only a single unambiguous trace.
+    video=row.get("video_ref")
+    candidates=[]
+    if isinstance(video,str):
+        parts=Path(video).parts
+        if len(parts)==3 and parts[0].startswith("env") and parts[1]=="videos":
+            candidates=[Path(_safe_name(parts[0]))/"progress"/(stem+".jsonl")]
+        elif len(parts)==2 and parts[0]=="videos":
+            candidates=[Path("progress")/(stem+".jsonl")]
+        else:
+            raise ValueError("invalid native terminal video scope")
+    else:
+        candidates=[Path("progress")/(stem+".jsonl")]
+        candidates.extend(p.relative_to(root)/"progress"/(stem+".jsonl")
+                          for p in sorted(root.glob("env*")) if p.is_dir() and not p.is_symlink())
+    traces=[p for rel in candidates if (p:=_file(root,rel,MAX_TRACE,optional=True)) is not None]
+    if not traces:
+        return None
+    if len(traces)!=1:
+        raise ValueError("ambiguous diagnostic trace")
+    path=traces[0]
+    job=_json(_file(root,"job.json",MAX_MANIFEST))
+    checkpoint=job.get("checkpoint_sha256")
+    if not isinstance(checkpoint,str) or not SHA.fullmatch(checkpoint):
+        raise ValueError("missing validated checkpoint hash")
+    expected={"unit_id":unit,"seed":row.get("seed"),"attempt":row.get("attempt"),
+              "checkpoint_sha256":checkpoint}
+    # First and last event + physics ticks are verified by analyze().
+    with path.open(encoding="utf-8") as f:
+        start=json.loads(f.readline())
+    if any(start.get(k)!=v or v is None for k,v in expected.items()):
+        raise ValueError("diagnostic trace identity differs from terminal record")
+    identity=dict(expected,attempt_index=attempt_index,source_episode_id=row.get("source_episode_id"),
+                  state_ref=row.get("state_ref"),trace_sha256=_sha(path))
+    return path,stem,identity
+
+
+def _finite(value):
+    if value is None:
+        return None
+    if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value):
+        raise ValueError("expected finite measured number or null")
+    return value
+
+
+def _manifest(trace,stem,identity):
+    path=_file(trace.parent.parent,Path("diagnostics")/stem/"manifest.json",
+               MAX_MANIFEST,optional=True)
+    if path is None:
+        return None,None
+    data=_json(path)
+    if data.get("schema")!=SCHEMA or data.get("identity")!=identity:
+        raise ValueError("diagnostic manifest identity mismatch")
+    hz=_finite(data.get("control_hz"))
+    if hz is not None and (hz<=0 or not data.get("control_hz_evidence")):
+        raise ValueError("missing verified control frequency evidence")
+    frames=data.get("frames",[])
+    if not isinstance(frames,list) or len(frames)>MAX_FRAMES:
+        raise ValueError("invalid diagnostic frame count")
+    ids=set()
+    for frame in frames:
+        ident=_safe_name(frame["id"])
+        if ident in ids or type(frame["control_tick"]) is not int or frame["control_tick"]<0:
+            raise ValueError("invalid diagnostic frame identity")
+        ids.add(ident)
+        file=_safe_name(frame["file"])
+        if not file.endswith(".png") or not SHA.fullmatch(frame.get("sha256","")):
+            raise ValueError("invalid published diagnostic PNG")
+        if frame.get("kind") not in ("attention","residual"):
+            raise ValueError("invalid diagnostic image kind")
+        if not isinstance(frame.get("label"),str) or len(frame["label"])>100:
+            raise ValueError("invalid diagnostic image label")
+    return path.parent,data
+
+
+def _presentation(manifest, frames, last_tick):
+    """Optional structured visualization. Older composite PNGs remain valid.
+    IDs refer exclusively to the already validated episode frame registry.
+    """
+    entries=(manifest or {}).get("presentation",[])
+    if not isinstance(entries,list) or len(entries)>32:
+        raise ValueError("invalid diagnostic presentation")
+    by_id={f["id"]:f for f in frames}
+    groups=("base","torso","left_arm","left_gripper","right_arm","right_gripper")
+    cameras=("head","left_wrist","right_wrist")
+    seen=set()
+    def image_id(value,tick):
+        if value not in by_id or by_id[value]["control_tick"]!=tick:
+            raise ValueError("presentation image is not bound to this decision")
+        return value
+    result=[]
+    for item in entries:
+        tick=item["control_tick"]
+        if type(tick) is not int or not 0<=tick<last_tick or tick in seen:
+            raise ValueError("invalid presentation tick")
+        seen.add(tick)
+        raw=item["original"]
+        if set(raw)!=set(cameras):
+            raise ValueError("expected three measured cameras")
+        original={k:image_id(raw[k],tick) for k in cameras}
+        queries={}
+        for query,views in item["queries"].items():
+            if query not in ("global","left_arm","right_arm","left_gripper","right_gripper"):
+                raise ValueError("unknown diagnostic query")
+            queries[query]={}
+            for mode,value in views.items():
+                if mode not in ("semantic","fused") or set(value["images"])!=set(cameras) or set(value["camera_mass"])!=set(cameras):
+                    raise ValueError("invalid camera view")
+                mass={k:_finite(value["camera_mass"][k]) for k in cameras}
+                if any(v is None or not 0<=v<=1.01 for v in mass.values()) or sum(mass.values())>1.01:
+                    raise ValueError("invalid measured attention mass")
+                scale=_finite(value["scale_max"])
+                if scale is None or scale<=0:
+                    raise ValueError("invalid attention scale")
+                queries[query][mode]=dict(images={k:image_id(value["images"][k],tick) for k in cameras},
+                                          camera_mass=mass,scale_max=scale)
+        net=item.get("network")
+        network=None
+        if net is not None:
+            network={}
+            for kind in ("raw_delta","effective_delta","native_velocity"):
+                rows=net[kind]
+                if set(rows)!=set(groups):
+                    raise ValueError("invalid flow group set")
+                result_rows={k:[_finite(v) for v in rows[k]] for k in groups}
+                lengths={len(v) for v in result_rows.values()}
+                if len(lengths)!=1 or not 1<=next(iter(lengths))<=256 or any(v is None or v<0 for r in result_rows.values() for v in r):
+                    raise ValueError("invalid flow RMS matrix")
+                network[kind]=result_rows
+            if len({len(v["base"]) for v in network.values()})!=1:
+                raise ValueError("flow matrix step count mismatch")
+        result.append(dict(control_tick=tick,original=original,queries=queries,network=network))
+    return sorted(result,key=lambda x:x["control_tick"])
+
+
+def _downsample(values, indices):
+    return [values[i] for i in indices]
+
+
+def motion_variation(velocities, ticks, control_hz=None, max_bins=100):
+    """Peak absolute change of measured joint velocity, per channel, per bin.
+
+    Computed before display downsampling. Not an anomaly score or a jitter
+    classifier: intentional acceleration can also cause a large variation.
+    Without verified frequency use native velocity change per step.
+    """
+    if len(velocities)!=len(ticks) or len(ticks)<2:
+        return None
+    count=len(velocities[0])
+    if count<1 or any(len(v)!=count for v in velocities):
+        raise ValueError("inconsistent joint velocity shape")
+    hz=control_hz if control_hz is not None else 1
+    if not math.isfinite(hz) or hz<=0:
+        raise ValueError("invalid motion sampling frequency")
+    n=len(ticks)-1
+    width=max(1,math.ceil(n/max_bins))
+    bins=[]
+    for start in range(1,len(ticks),width):
+        stop=min(start+width,len(ticks))
+        if any(ticks[i]-ticks[i-1]!=1 for i in range(start,stop)):
+            raise ValueError("motion variation requires consecutive control samples")
+        peak_indices=[max(range(start,stop),key=lambda i:abs(velocities[i][j]-velocities[i-1][j])) for j in range(count)]
+        peaks=[abs(velocities[i][j]-velocities[i-1][j])*hz for j,i in enumerate(peak_indices)]
+        bins.append(dict(start_tick=ticks[start],end_tick=ticks[stop-1],values=peaks,peak_ticks=[ticks[i] for i in peak_indices]))
+    return dict(kind="peak_abs_measured_acceleration" if control_hz else "peak_abs_measured_velocity_change",
+                unit="native_velocity_per_second" if control_hz else "native_velocity_per_control_step",
+                channel_count=count,bins=bins,thresholds=None)
+
+
+def _read_common_motion(parent, native, receipt):
+    """Trust only a hash-bound artifact referenced by this native terminal result."""
+    from benchmarks.b1k2026.evaluation.common_motion import SCHEMA as MOTION_SCHEMA
+    if not isinstance(receipt,dict) or receipt.get("schema")!=MOTION_SCHEMA:
+        raise ValueError("invalid common motion receipt")
+    identity=dict(instance_id=native.get("instance_id"),rollout_id=native.get("rollout_id"))
+    steps=native.get("steps")
+    actual_identity=receipt.get("identity")
+    if (not isinstance(actual_identity,dict) or actual_identity!=identity or
+            any(type(actual_identity.get(k)) is not type(v) for k,v in identity.items()) or
+            type(receipt.get("steps")) is not int or receipt.get("steps")!=steps):
+        raise ValueError("common motion terminal identity mismatch")
+    relative=receipt.get("relative","")
+    if not re.fullmatch(r"diagnostics/common/[0-9a-f]{32}\.jsonl",relative):
+        raise ValueError("invalid common motion artifact path")
+    path=_file(parent,relative,MAX_TRACE)
+    if _sha(path)!=receipt.get("sha256"):
+        raise ValueError("common motion content mismatch")
+    rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if len(rows)!=steps+2 or rows[0]!=dict(event="start",schema=MOTION_SCHEMA,identity=identity) or rows[-1]!=dict(event="stop",steps=steps):
+        raise ValueError("incomplete common motion trace")
+    def finite_vector(v):
+        return isinstance(v,list) and bool(v) and all(type(x) in (float,int) and math.isfinite(x) for x in v)
+    actions=[];q=[];dq=[];layout=None
+    for tick,record in enumerate(rows[1:-1],1):
+        a=record.get("action");p=record.get("joint_positions");v=record.get("joint_velocities")
+        if record.get("event")!="step" or type(record.get("tick")) is not int or record.get("tick")!=tick or not finite_vector(a):
+            raise ValueError("invalid common motion sample")
+        if not ((p is None and v is None) or (finite_vector(p) and finite_vector(v) and len(p)==len(v))):
+            raise ValueError("invalid common joint sample")
+        shape=(len(a),len(p) if p is not None else None)
+        if layout is None:layout=shape
+        if layout!=shape:raise ValueError("common motion layout changed")
+        actions.append(a)
+        if p is not None:q.append(p);dq.append(v)
+    ticks=list(range(1,steps+1))
+    ids=sorted(set(round(i*(steps-1)/max(1,min(steps,MAX_POINTS)-1)) for i in range(min(steps,MAX_POINTS))))
+    curves=dict(action_control_tick=[ticks[i] for i in ids],applied_physical_action=[actions[i] for i in ids])
+    if q:
+        curves.update(control_tick=[ticks[i] for i in ids],joint_positions=[q[i] for i in ids],joint_velocities=[dq[i] for i in ids])
+    return curves,motion_variation(dq,ticks) if dq else None,layout
+
+
+def _full_episode(directory, row):
+    """Resolve official full-task diagnostics from the native result identity.
+
+    Historical condition transitions are observed goal predicates, not inferred
+    semantic stages, causal evidence, or a replacement success score.
+    Never attach a stage trace or sibling environment's artifacts to a result.
+    """
+    key=row.get("key","")
+    if not isinstance(key,str) or not key.startswith("native:"):
+        raise ValueError("missing native result identity")
+    rel=Path(key[len("native:"):])
+    if not ((len(rel.parts)==2 and rel.parts[0]=="json") or
+            (len(rel.parts)==3 and re.fullmatch(r"env[0-9]+",rel.parts[0]) and rel.parts[1]=="json")) or rel.suffix!=".json":
+        raise ValueError("invalid full-task result identity")
+    result_path=_file(directory,rel,MAX_MANIFEST)
+    native=_json(result_path)
+    for k in ("instance_id","rollout_id","steps","success"):
+        if type(native.get(k)) is not type(row.get(k)) or native.get(k)!=row.get(k):
+            raise ValueError("full-task result identity changed")
+    if type(native.get("success")) is not bool or any(type(native.get(k)) is not int or native[k]<0 for k in ("instance_id","rollout_id")):
+        raise ValueError("invalid full-task result identity types")
+    steps=native.get("steps")
+    if type(steps) is not int or steps<1:
+        return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态控制步")
+    extra=native.get("workbench") or {}
+    if "action_steps" in extra and (type(extra["action_steps"]) is not int or extra["action_steps"]!=steps):
+        raise ValueError("full-task terminal control steps differ")
+    summary=dict(control_steps=steps)
+    identity=dict(key=key,instance_id=native.get("instance_id"),rollout_id=native.get("rollout_id"),
+                  result_sha256=_sha(result_path))
+    conditions=extra.get("task_conditions") or []
+    def normalize(items):
+        if not isinstance(items,list):
+            raise ValueError("invalid native condition list")
+        out={}
+        for c in items:
+            i=c["id"]
+            if type(i) is not int or i<0 or i in out or not isinstance(c["label"],str):
+                raise ValueError("invalid native condition identity")
+            if type(c["satisfied"]) is not bool or type(c["ever_satisfied"]) is not bool:
+                raise ValueError("invalid native predicate state")
+            if c["satisfied"] and not c["ever_satisfied"]:
+                raise ValueError("inconsistent native predicate state")
+            out[i]=dict(id=i,label=c["label"],satisfied=c["satisfied"],ever_satisfied=c["ever_satisfied"])
+        return out
+    final=normalize(conditions)
+    timeline=extra.get("progress_timeline")
+    events=[]
+    timeline_status="未记录条件变化时间轴"
+    if timeline:
+        # The producer names this file using the actual instance and rollout;
+        # the result's directory, not the job root or source instance alone,
+        # selects the environment. Fail closed for overwritten/resumed logs.
+        expected=f"progress/{native.get('instance_id')}_{native.get('rollout_id')}.jsonl"
+        if timeline!=expected:
+            timeline_status="条件日志身份不一致"
+        else:
+            parent=result_path.parent.parent
+            trace=_file(parent,timeline,MAX_TRACE,optional=True)
+            if trace is not None:
+                previous=-1
+                prior={}
+                valid=True
+                for line in trace.read_text(encoding="utf-8").splitlines():
+                    if not line.strip():continue
+                    e=json.loads(line)
+                    t=e.get("action_steps")
+                    if type(t) is not int or not previous<t<=steps:
+                        valid=False;break
+                    previous=t
+                    current=normalize(e.get("task_conditions") or [])
+                    if not current:
+                        # Unknown observation is not an unsatisfied predicate.
+                        continue
+                    if set(current)!=set(final) or any(current[i]["label"]!=final[i]["label"] for i in current):
+                        valid=False;break
+                    if any(prior[i]["ever_satisfied"] and not current[i]["ever_satisfied"] for i in prior):
+                        valid=False;break
+                    changes=[dict(id=i,satisfied=c["satisfied"],ever_satisfied=c["ever_satisfied"])
+                             for i,c in current.items() if not prior or any(c[k]!=prior[i][k] for k in ("satisfied","ever_satisfied"))]
+                    if changes:events.append(dict(tick=t,conditions=changes))
+                    prior=current
+                if valid and prior==final and final and previous==steps:
+                    timeline_status="已核对终态的原生条件变化日志"
+                    identity["progress_sha256"]=_sha(trace)
+                else:
+                    events=[]
+                    timeline_status="条件日志与终态不一致或缺少可核对记录"
+    # Native progress is a diagnostic clue only; do not infer temporal order
+    # from BDDL condition ordering or give credit for invalid conditions.
+    curves={};variation=None
+    notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。"]
+    if extra.get("common_motion"):
+        try:
+            curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"])
+            summary["physical_joint_count"]=layout[1]
+            # Generic channel indices only: the raw command and measured joint
+            # layout are separate unless verified metadata is published.
+            summary["physical_action_groups"]={"native":dict(indices=list(range(layout[0])))}
+            identity["motion_sha256"]=extra["common_motion"]["sha256"]
+        except (ValueError,OSError,KeyError,TypeError,OverflowError) as exc:
+            notes.append("动作时序身份未核验："+str(exc))
+    else:notes.append("该回合未记录通用动作时序。")
+    return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,
+                summary=summary,curves=curves,motion_variation=variation,held_events=[],frames=[],presentation=[],video_sync=None,
+                task_conditions=list(final.values()),condition_events=events,
+                condition_timeline_status=timeline_status,notes=notes)
+
+
+def read(directory,row):
+    if not row.get("unit_id") and str(row.get("key","")).startswith("native:"):
+        return _full_episode(directory,row)
+
+    binding=_terminal(directory,row)
+    if binding is None:
+        return {"schema":SCHEMA,"available":False,"reason":"本回合未采集可验证的诊断数据"}
+    trace,stem,identity=binding
+    _,manifest=_manifest(trace,stem,identity)
+    from benchmarks.b1k2026.evaluation.behavior_diagnostics import analyze
+    data=analyze(trace,control_hz=manifest.get("control_hz") if manifest else None)
+    if data["trace_sha256"]!=identity["trace_sha256"] or data["summary"]["control_steps"]!=row.get("steps"):
+        raise ValueError("diagnostic trace changed or terminal tick count differs")
+    curves=data["curves"]; summary=data["summary"]; n=len(curves["control_tick"])
+    indices=sorted(set(round(i*(n-1)/min(n-1,MAX_POINTS-1)) for i in range(min(n,MAX_POINTS)))) if n>1 else [0]
+    # Do not hide brief contact/held events via sampled curve averages:
+    # retain exact event ticks separately. Curves are display-only samples.
+    held=curves["held"]
+    events=[i for i in range(n) if i==0 or held[i]!=held[i-1]]
+    sampled={k:_downsample(curves[k],indices) for k in ("control_tick","bag_lift_m","held")}
+    # State t follows execution of action t-1. Preserve the distinct time
+    # axes instead of assigning state and command samples the same identity.
+    for k in ("joint_positions","joint_velocities"):
+        sampled[k]=_downsample(curves[k],indices)
+    action_indices=sorted(set(min(i,n-2) for i in indices))
+    sampled["action_control_tick"]=[i+1 for i in action_indices]
+    sampled["applied_physical_action"]=_downsample(curves["applied_physical_action"],action_indices)
+    # Joint-state ordering and action-channel ordering are not interchangeable.
+    # Action-group indices are supplied by the existing native action analyzer.
+    # Do not infer joint names, physical limits or a predicted action chunk.
+    geometry=curves.get("grasp_reference")
+    if isinstance(geometry,list) and len(geometry)==n:
+        sampled["grasp_distance_m"]=[geometry[i]["distance_m"] if geometry[i] is not None else None for i in indices]
+        sampled["grasp_angle_deg"]=[geometry[i]["angle_deg"] if geometry[i] is not None else None for i in indices]
+        sampled["grasp_object_frame_error_m"]=[geometry[i]["object_frame_error_m"] if geometry[i] is not None else None for i in indices]
+    frames=[{k:f[k] for k in ("id","kind","control_tick","label")}
+            for f in (manifest or {}).get("frames",[])]
+    if any(f["control_tick"]>n-1 for f in frames):
+        raise ValueError("diagnostic frame outside actual terminal control range")
+    # No guessed TCP or contact value; additional fields are only provided
+    # by a validated publisher with per-episode provenance.
+    return dict(schema=SCHEMA,available=True,identity=identity,
+                motion_variation=motion_variation(curves["joint_velocities"],curves["control_tick"],summary.get("control_hz")),
+                summary=summary,curves=sampled,held_events=[dict(tick=i,held=held[i]) for i in events],
+                frames=frames,presentation=_presentation(manifest,frames,n-1),video_sync=None,
+                notes=data["warnings"]+["显示曲线已按控制步稀疏采样；原始日志保持不变。"])
+
+
+def image(directory,row,frame_id):
+    binding=_terminal(directory,row)
+    if binding is None:
+        raise ValueError("no bound diagnostic trace")
+    trace,stem,identity=binding
+    parent,manifest=_manifest(trace,stem,identity)
+    frame_id=_safe_name(frame_id)
+    frames=[f for f in (manifest or {}).get("frames",[]) if f["id"]==frame_id]
+    if len(frames)!=1:
+        raise ValueError("unknown diagnostic frame")
+    frame=frames[0]
+    if frame["control_tick"]>row.get("steps",-1):
+        raise ValueError("diagnostic image outside terminal control range")
+    path=_file(parent,frame["file"],MAX_PNG)
+    body=path.read_bytes()
+    if not body.startswith(b"\x89PNG\r\n\x1a\n") or hashlib.sha256(body).hexdigest()!=frame["sha256"]:
+        raise ValueError("diagnostic PNG content mismatch")
+    return body

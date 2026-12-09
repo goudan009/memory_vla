@@ -1,0 +1,30 @@
+[
+  {
+    "test": "missing_env",
+    "status": 400,
+    "body": {
+      "error": "找不到唯一的已结束回合"
+    }
+  },
+  {
+    "test": "unknown_rollout",
+    "status": 400,
+    "body": {
+      "error": "找不到唯一的已结束回合"
+    }
+  },
+  {
+    "test": "unknown_env",
+    "status": 400,
+    "body": {
+      "error": "找不到唯一的已结束回合"
+    }
+  },
+  {
+    "test": "other_task",
+    "status": 400,
+    "body": {
+      "error": "找不到唯一的已结束回合"
+    }
+  }
+]

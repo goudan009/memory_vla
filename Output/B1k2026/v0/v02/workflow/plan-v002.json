@@ -1,0 +1,21 @@
+{
+  "version": "v002",
+  "request_id": "20261208-v02-fk-closedloop-eval-2152",
+  "category": "research",
+  "topic_id": "rg-v02-whole-body-fk",
+  "scheme_id": "rg-v02-train009-fk-pilot",
+  "reason": "用户已批准最终2000步权重立即进行匹配父20k的正式抓袋10回合闭环；不新增训练。",
+  "agent_session": "01a23928-9bf7-75d0-9cbf-485ebfccc74c (/root)，沿用现有会话",
+  "run_id": "b1k2026__v0__v02__train001",
+  "checkpoint": "Output/B1k2026/v0/v02/train001/step002000/checkpoint",
+  "checkpoint_sha256": "5442efc9c1943576ae58c74168ddf5c5b5caeeb3ad1bd7e230230a08a55e997f",
+  "mainline": ["identity", "route", "inference", "evaluate", "archive"],
+  "nodes": [
+    {"id":"identity","after":[],"parallel_branches":[],"acceptance":"2000步完整发布；Train009原20k父SHA；LR1e-5、lambda1.714586107630376；无同权重重复评估"},
+    {"id":"route","after":["identity"],"parallel_branches":[],"acceptance":"仅补V0.2已登记版本的推理枚举及原生评估路径映射，保留共享dirty，CPU回归及真实preview通过"},
+    {"id":"inference","after":["route"],"parallel_branches":[],"acceptance":"8765 preview/start；A100 GPU3/5586真实ready PID、start_ticks、最终权重SHA"},
+    {"id":"evaluate","after":["inference"],"parallel_branches":[],"acceptance":"正式非FUR抓袋10回合；匹配父Train00920k eval003的8180/frame1377、seed42–51、原语言、926步、原n_action_steps；单卡双环境各5回合；真实job/PID/首物理步"},
+    {"id":"archive","after":["evaluate"],"parallel_branches":[],"acceptance":"10回合终态、有效分母/成功/无效原因、已有物理指标及视频索引；父基线0/10同协议对比；人工复核待用户；释放本任务推理"}
+  ],
+  "limits": {"new_training":false,"vlm":false,"touch_gpu01":false,"touch_gpu2_port5585":false,"force_sync":false}
+}

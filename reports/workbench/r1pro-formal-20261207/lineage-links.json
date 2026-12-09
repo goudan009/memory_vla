@@ -1,0 +1,29 @@
+[
+  {
+    "job": "3f8f7ed3da3f",
+    "target": {
+      "run": "b1k2026/3f8f7ed3da3f",
+      "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+    },
+    "url": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%223f8f7ed3da3f%22%2C%22episode%22%3A1%2C%22episode_key%22%3A%22ep8187-f1808-f2229-r001-a01%22%7D",
+    "direct_navigation_verified": true
+  },
+  {
+    "job": "e4042735121f",
+    "target": {
+      "run": "b1k2026/e4042735121f",
+      "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+    },
+    "url": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%22e4042735121f%22%2C%22episode%22%3A1%2C%22episode_key%22%3A%22e4042735121f%3Aep8185-f1622-f2173-r001-a01%22%7D",
+    "direct_navigation_verified": true
+  },
+  {
+    "job": "8da3174da770",
+    "target": {
+      "run": "b1k2026/8da3174da770",
+      "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+    },
+    "url": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%228da3174da770%22%2C%22episode%22%3A1%2C%22episode_key%22%3A%228da3174da770%3Aep8187-f1808-f2229-r001-a01%22%7D",
+    "direct_navigation_verified": true
+  }
+]

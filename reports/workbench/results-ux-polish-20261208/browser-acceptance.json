@@ -1,0 +1,101 @@
+{
+  "job_id": "0a6bbff6ca16",
+  "checks": [
+    {
+      "name": "L2_1440",
+      "value": {
+        "count": 3,
+        "imgs": 3,
+        "query": "right_arm",
+        "mode": "fused",
+        "tick": 420,
+        "overflow": false,
+        "text": "‹\n采集 Step 420 · 43/85 · 当前采集帧\n›\n关注部件\n全局\n左末端\n右末端\n显示内容\n原图\n语义\n融合\n结构检索注意力 · 非原生 DiT\n头部\n44.1%\n左腕\n29.7%\n右腕\n26.2%\n0\n0.0535 · 同时刻共用色标\n如何理解这些图\n数据说明"
+      }
+    },
+    {
+      "name": "global_deduplicated_1440",
+      "value": {
+        "tick": 420,
+        "modes": "原图注意力",
+        "cameras": 3
+      }
+    },
+    {
+      "name": "preserved_media_pose_1440",
+      "value": {
+        "tick": 420,
+        "time": 0,
+        "src": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval016&path=videos%2Fep8187-f1808-f2229-r001-a01.mp4",
+        "orbit": "{\"yaw\":0.9,\"pitch\":0.3,\"zoom\":1.2}"
+      }
+    },
+    {
+      "name": "L3_1440",
+      "value": {
+        "summary": true,
+        "curves": 2,
+        "advanced": false,
+        "tick": 420,
+        "overflow": false,
+        "text": "‹\n采集 Step 420 · 43/85 · 当前采集帧\n›\n结构模块实际修正了多少\n底盘\n1.82×\n升降\n2.62×\n左臂\n2.26×\n左夹爪\n2.30×\n右臂\n2.76×\n右夹爪\n0.77×\n实际残差 / 原生flow · 跨去噪步平方和开根比值；归一化流速度，非实际关节速度，不代表好坏。\n右臂 · 当前去噪步配对曲线\n00.4940.9881234\n实际施加残差\n原生flow\n高级诊断 · 去噪残差矩阵（归一化空间）\n数据说明"
+      }
+    },
+    {
+      "name": "L2_1920",
+      "value": {
+        "count": 3,
+        "imgs": 3,
+        "query": "right_arm",
+        "mode": "fused",
+        "tick": 420,
+        "overflow": false,
+        "text": "‹\n采集 Step 420 · 43/85 · 当前采集帧\n›\n关注部件\n全局\n左末端\n右末端\n显示内容\n原图\n语义\n融合\n结构检索注意力 · 非原生 DiT\n头部\n44.1%\n左腕\n29.7%\n右腕\n26.2%\n0\n0.0535 · 同时刻共用色标\n如何理解这些图\n数据说明"
+      }
+    },
+    {
+      "name": "global_deduplicated_1920",
+      "value": {
+        "tick": 420,
+        "modes": "原图注意力",
+        "cameras": 3
+      }
+    },
+    {
+      "name": "preserved_media_pose_1920",
+      "value": {
+        "tick": 420,
+        "time": 0,
+        "src": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv01%2Ftrain001%2Fstep020000%2Feval%2Ftask040%2Feval016&path=videos%2Fep8187-f1808-f2229-r001-a01.mp4",
+        "orbit": "{\"yaw\":0.9,\"pitch\":0.3,\"zoom\":1.2}"
+      }
+    },
+    {
+      "name": "L3_1920",
+      "value": {
+        "summary": true,
+        "curves": 2,
+        "advanced": false,
+        "tick": 420,
+        "overflow": false,
+        "text": "‹\n采集 Step 420 · 43/85 · 当前采集帧\n›\n结构模块实际修正了多少\n底盘\n1.82×\n升降\n2.62×\n左臂\n2.26×\n左夹爪\n2.30×\n右臂\n2.76×\n右夹爪\n0.77×\n实际残差 / 原生flow · 跨去噪步平方和开根比值；归一化流速度，非实际关节速度，不代表好坏。\n右夹爪 · 当前去噪步配对曲线\n01.042.071234\n实际施加残差\n原生flow\n高级诊断 · 去噪残差矩阵（归一化空间）\n数据说明"
+      }
+    },
+    {
+      "name": "edge_cases",
+      "value": true
+    }
+  ],
+  "screenshots": [
+    "reports/workbench/results-ux-polish-20261208/L2-1440-right-end-fused.png",
+    "reports/workbench/results-ux-polish-20261208/L2-1440-global-deduplicated.png",
+    "reports/workbench/results-ux-polish-20261208/L3-1440-default.png",
+    "reports/workbench/results-ux-polish-20261208/L3-1440-advanced.png",
+    "reports/workbench/results-ux-polish-20261208/L2-1920-right-end-fused.png",
+    "reports/workbench/results-ux-polish-20261208/L2-1920-global-deduplicated.png",
+    "reports/workbench/results-ux-polish-20261208/L3-1920-default.png",
+    "reports/workbench/results-ux-polish-20261208/L3-1920-advanced.png"
+  ],
+  "errors": [],
+  "passed": true
+}

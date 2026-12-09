@@ -1,0 +1,1934 @@
+{
+  "training": [
+    {
+      "id": "b1k2026__v0__v00__train001",
+      "run": "b1k2026__v0__v00__train001",
+      "state": "complete",
+      "status": null,
+      "pid": 3695809,
+      "folder": null,
+      "step": 6000
+    },
+    {
+      "id": "b1k2026__v0__v00__train002",
+      "run": "b1k2026__v0__v00__train002",
+      "state": "complete",
+      "status": null,
+      "pid": 3745128,
+      "folder": null,
+      "step": 6000
+    },
+    {
+      "id": "b1k2026__v0__v00__train004",
+      "run": "b1k2026__v0__v00__train004",
+      "state": "complete",
+      "status": null,
+      "pid": 822490,
+      "folder": null,
+      "step": 6000
+    },
+    {
+      "id": "b1k2026__v0__v00__train005",
+      "run": "b1k2026__v0__v00__train005",
+      "state": "complete",
+      "status": null,
+      "pid": 2313015,
+      "folder": null,
+      "step": 6000
+    },
+    {
+      "id": "b1k2026__v0__v00__train006__correction001",
+      "run": "b1k2026__v0__v00__train006__correction001",
+      "state": "complete",
+      "status": null,
+      "pid": 3697969,
+      "folder": null,
+      "step": 12000
+    },
+    {
+      "id": "b1k2026__v0__v00__train006",
+      "run": "b1k2026__v0__v00__train006",
+      "state": "paused",
+      "status": null,
+      "pid": 2542217,
+      "folder": null,
+      "step": 12000
+    },
+    {
+      "id": "b1k2026__v0__v00__train006__preflight002",
+      "run": "b1k2026__v0__v00__train006__preflight002",
+      "state": "complete",
+      "status": null,
+      "pid": 728315,
+      "folder": null,
+      "step": 4
+    },
+    {
+      "id": "b1k2026__v0__v00__train007",
+      "run": "b1k2026__v0__v00__train007",
+      "state": "complete",
+      "status": null,
+      "pid": 2345591,
+      "folder": null,
+      "step": 12000
+    },
+    {
+      "id": "b1k2026__v0__v00__train008",
+      "run": "b1k2026__v0__v00__train008",
+      "state": "paused",
+      "status": null,
+      "pid": 2070782,
+      "folder": null,
+      "step": 20000
+    },
+    {
+      "id": "b1k2026__v0__v00__train009__append001",
+      "run": "b1k2026__v0__v00__train009__append001",
+      "state": "paused",
+      "status": null,
+      "pid": 2035639,
+      "folder": null,
+      "step": 33766
+    },
+    {
+      "id": "b1k2026__v0__v00__train009__correction001",
+      "run": "b1k2026__v0__v00__train009__correction001",
+      "state": "complete",
+      "status": null,
+      "pid": 3909103,
+      "folder": null,
+      "step": 40000
+    },
+    {
+      "id": "b1k2026__v0__v00__train009",
+      "run": "b1k2026__v0__v00__train009",
+      "state": "complete",
+      "status": null,
+      "pid": 19816,
+      "folder": null,
+      "step": 20000
+    },
+    {
+      "id": "b1k2026__v0__v00__train009__preflight001",
+      "run": "b1k2026__v0__v00__train009__preflight001",
+      "state": "complete",
+      "status": null,
+      "pid": 4158855,
+      "folder": null,
+      "step": 100
+    },
+    {
+      "id": "b1k2026__v0__v00__train021",
+      "run": "b1k2026__v0__v00__train021",
+      "state": "complete",
+      "status": null,
+      "pid": 2110054,
+      "folder": null,
+      "step": 20000
+    },
+    {
+      "id": "b1k2026__v0__v00__train021__preflight001",
+      "run": "b1k2026__v0__v00__train021__preflight001",
+      "state": "complete",
+      "status": null,
+      "pid": 2078504,
+      "folder": null,
+      "step": 4
+    },
+    {
+      "id": "b1k2026__v0__v01__train001",
+      "run": "b1k2026__v0__v01__train001",
+      "state": "complete",
+      "status": null,
+      "pid": 259039,
+      "folder": null,
+      "step": 20000
+    },
+    {
+      "id": "b1k2026__v0__v02__train001",
+      "run": "b1k2026__v0__v02__train001",
+      "state": "running",
+      "status": null,
+      "pid": 4139830,
+      "folder": null,
+      "step": 1479
+    }
+  ],
+  "evaluations": [
+    {
+      "id": "28fe772f8f9d",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 3880706,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval017",
+      "step": null
+    },
+    {
+      "id": "0a6bbff6ca16",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval016",
+      "step": null
+    },
+    {
+      "id": "3f8f7ed3da3f",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval015",
+      "step": null
+    },
+    {
+      "id": "e4042735121f",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval014",
+      "step": null
+    },
+    {
+      "id": "6b545287738e",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval013",
+      "step": null
+    },
+    {
+      "id": "2978a76a4f85",
+      "run": null,
+      "state": "paused",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval012",
+      "step": null
+    },
+    {
+      "id": "7900866c3b9f",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval011",
+      "step": null
+    },
+    {
+      "id": "ea9d153f9261",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval010",
+      "step": null
+    },
+    {
+      "id": "114749c1dc03",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval009",
+      "step": null
+    },
+    {
+      "id": "8da3174da770",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval008",
+      "step": null
+    },
+    {
+      "id": "2dddb45f6bd5",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval007",
+      "step": null
+    },
+    {
+      "id": "0013e37dc3b9",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "5e5c0689764d",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "1552251ecb20",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "3084639af005",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "91a083f57a2f",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "2cdc6059abce",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step020000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "fa320136ad70",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "db6c5e31e069",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "8906ac893461",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "2bc9dbd9b2e6",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "2f4bb0761d8b",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "9041e60adb9f",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step012000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "54dbe1f8ad10",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step006000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "27326e14a837",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step006000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "0ed20598304d",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step006000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "0d559ddc756b",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step006000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "70ad7bded531",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step006000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "afef9e474938",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v01/train001/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "0f40e7c54a44",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step020000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "960ac0f3bf30",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step020000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "0c72f5b1d3a9",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step020000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "49eb38a3dafb",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step020000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "84e506b285ef",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step020000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "c6ca0e819d1c",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step020000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "b08db58f5e2a",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "c57928a401d2",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "f20545c6ae9b",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "a9399de20689",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "0e58931c9f62",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "e5310f5ae0d7",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step012000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "e4bf43139c2b",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step006000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "141ed0b14dee",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step006000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "f7dba694c555",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step006000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "f0eb1c3ae46f",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step006000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "5efb9088ddcf",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step006000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "0c9dfc38c288",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "04e20fa24b72",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step004000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "8a005491bf76",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step004000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "c6e56825cd9b",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step004000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "a3dd4b29c602",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step004000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "ac5d67d94cf6",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step004000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "8d0658d9f084",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train021/step004000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "c24833597ad6",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/continuations/correction001/step030000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "4de9b644b63b",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "0237c8ce6d67",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "4ce307fa2515",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "75dd8e6f6771",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "7a570e163462",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "18c95e25cc3e",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step020000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "0b59d83ecee1",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval008",
+      "step": null
+    },
+    {
+      "id": "6c6ce242ee38",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval007",
+      "step": null
+    },
+    {
+      "id": "dc1ec465e57c",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "c739d2d9eec0",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "9f72e33fe849",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "814293ae6092",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "64e940f381e3",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "9fa746a2d250",
+      "run": null,
+      "state": "failed",
+      "status": null,
+      "pid": 263853,
+      "folder": "Output/B1k2026/v0/v00/train009/continuations/correction001/step025000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "6c6e74ee73ef",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 241241,
+      "folder": "Output/B1k2026/v0/v00/train_official/step150000/eval/task000/eval003",
+      "step": null
+    },
+    {
+      "id": "eaebd419d542",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 213353,
+      "folder": "Output/B1k2026/v0/v00/train006/continuations/correction001/step012000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "3c3f2993f3df",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 121579,
+      "folder": "Output/B1k2026/v0/v00/train_official/step150000/eval/task000/eval002",
+      "step": null
+    },
+    {
+      "id": "8aded4481097",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 4146868,
+      "folder": "Output/B1k2026/v0/v00/train008/step012000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "90cd38c19337",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train_official/step150000/eval/task000/eval001",
+      "step": null
+    },
+    {
+      "id": "4f069ed91379",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "7e25517e0311",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "ce825e6e0099",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "b0ded3c75cd8",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval003",
+      "step": null
+    },
+    {
+      "id": "719827d55006",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "92da5a9da8d5",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/step020000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "cc8ffcfea040",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/step015000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "8598f100e5ef",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/step005000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "f16ea76cebe4",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/continuations/append001/step030000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "909d51312231",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train009/continuations/append001/step025000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "7001c486b01e",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train008/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "3b7369b388c5",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train007/step012000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "571fe58ece30",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train007/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "c6dc097b96ff",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train007/step004000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "52439c7ad5af",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train006/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "da7c36740382",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval006",
+      "step": null
+    },
+    {
+      "id": "2d6edd39bc03",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval005",
+      "step": null
+    },
+    {
+      "id": "37f2a230b455",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval004",
+      "step": null
+    },
+    {
+      "id": "77823d6fe972",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train005/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "057f2aa69d70",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train005/step004000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "a1eadc3edb32",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train005/step002000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "aa3048f2f69f",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train004/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "9b74a2809c8f",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train002/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "9f7a14a5b521",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train002/step004000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "a3cd77aba2bb",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train002/step002000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "35dd9da32a61",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval002",
+      "step": null
+    },
+    {
+      "id": "56ac5af61a60",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train001/step006000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "f7518606c5f6",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train001/step004000/eval/task040/eval001",
+      "step": null
+    },
+    {
+      "id": "90aaff8721b3",
+      "run": null,
+      "state": "complete",
+      "status": null,
+      "pid": 0,
+      "folder": "Output/B1k2026/v0/v00/train001/step002000/eval/task040/eval001",
+      "step": null
+    }
+  ],
+  "inference": [
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 4153752,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 4003242,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2533705,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2335294,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 532201,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 506139,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 365543,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 4191264,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 4161640,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 4153295,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 4128451,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 4117347,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3747422,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3738523,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3729217,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3706201,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3216525,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2788024,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2454060,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2359513,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2150917,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2003975,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 987491,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2794148,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 546266,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 206403,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 157843,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 133395,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 82063,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 28242,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3693457,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2661336,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2620795,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2420270,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2374129,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2360298,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 1648797,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 1462807,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 1268351,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 1111175,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 1091925,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 800887,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 45023,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2732049,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 1814607,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 666697,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2111026,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 904962,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 645203,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3433784,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3170502,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2834714,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2310512,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2295941,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2944681,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2740081,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 603559,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 591320,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 4192226,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3662412,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3659663,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3656723,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3653979,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3650837,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3523815,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3387669,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 3381003,
+      "folder": null,
+      "step": null
+    }
+  ],
+  "inference-local": [
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 121089,
+      "folder": null,
+      "step": null
+    },
+    {
+      "id": null,
+      "run": null,
+      "state": "stopped",
+      "status": null,
+      "pid": 2896299,
+      "folder": null,
+      "step": null
+    }
+  ],
+  "auto": {
+    "available": true,
+    "last_error": null,
+    "plans": [
+      {
+        "id": "a26530feda318aa7ba7148c4",
+        "run": "b1k2026__v0__v00__train006__correction001",
+        "config": {
+          "steps": [
+            12000
+          ],
+          "episodes": 10,
+          "scope": "stage",
+          "seed": 42,
+          "stage_selection": {
+            "stage_ids": [
+              "task040_8f4e844fcf43"
+            ],
+            "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+            "language": "task",
+            "execution": "independent"
+          },
+          "inference_gpu": 2
+        },
+        "created_at": 1796272335.6075068,
+        "items": {
+          "12000": {
+            "step": 12000,
+            "state": "complete",
+            "pipeline_id": "auto-cb25792ec7d880d457c70ce634bb2594",
+            "checkpoint_sha256": "3ae44d61181915d50472a6c263509d3041bc8fc1cac12d3df61c43557ed39967",
+            "updated_at": 1796286948.5977147,
+            "evaluation_id": "eaebd419d542",
+            "message": "评估进程已结束，查看原始结果"
+          }
+        }
+      },
+      {
+        "id": "b12f4dfc81796727de622570",
+        "run": "b1k2026__v0__v00__train009__correction001",
+        "config": {
+          "steps": [
+            25000,
+            30000,
+            40000
+          ],
+          "episodes": 10,
+          "scope": "full",
+          "seed": 42,
+          "inference_gpus": [
+            2,
+            3
+          ],
+          "require_dual_environment": true
+        },
+        "created_at": 1796272546.430357,
+        "items": {
+          "25000": {
+            "step": 25000,
+            "state": "complete",
+            "message": "评估进程已结束，查看原始结果",
+            "updated_at": 1796294223.9850132,
+            "pipeline_id": "auto-030820f1923a242d6c5846350e0269a5",
+            "checkpoint_sha256": "d9e346a0ee5b7acad9eb75be4b1d717adf57a15d511bac963bb53431ad4816ad",
+            "evaluation_id": "9fa746a2d250",
+            "cleanup_error": "推理进程身份已变化，请刷新列表"
+          },
+          "30000": {
+            "step": 30000,
+            "state": "complete",
+            "message": "评估进程已结束，查看原始结果",
+            "updated_at": 1796307381.5785475,
+            "pipeline_id": "auto-3b841601b1851162f0744aadf93638ee",
+            "checkpoint_sha256": "2b2b19e095068c1c484e3459a7773b4197fb924d0ff76f29db3850f44f33291d",
+            "evaluation_id": "c24833597ad6"
+          },
+          "40000": {
+            "step": 40000,
+            "state": "review",
+            "message": "等待较早评估结果及人工决策；不会自动启动",
+            "updated_at": 1796286425.8696272,
+            "manual_gate": true
+          }
+        },
+        "training_identity": {
+          "parent_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+          "parent_checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+          "parent_step": 20000,
+          "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+          "recipe_sha256": "b1c42fe230058557f363676469655f2ec69a02fc6db636adb7f6eefdac170110"
+        },
+        "recovery_history": [
+          {
+            "request_id": "train009-reviewed-recovery-20261203-v066",
+            "request_sha256": "960050a3517b4e5e21a90a6ff9b0d6308c515967de8144959991b17acf1638b3",
+            "reason": "用户已明确审核：首次初始化失败发生在首步前，原20k低LR correction001已修复并持续正常运行；恢复同一25k依赖，增加30k，40k等待25/30k结果人工决策，不变更训练、不重复评估。",
+            "reviewed_at": 1796286425.8696918,
+            "worker_pid": 3909103,
+            "training_identity": {
+              "parent_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+              "parent_checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+              "parent_step": 20000,
+              "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+              "recipe_sha256": "b1c42fe230058557f363676469655f2ec69a02fc6db636adb7f6eefdac170110"
+            },
+            "previous_config": {
+              "steps": [
+                25000
+              ],
+              "episodes": 10,
+              "scope": "full",
+              "seed": 42,
+              "inference_gpu": 3
+            },
+            "previous_items": {
+              "25000": {
+                "step": 25000,
+                "state": "review",
+                "message": "训练已结束，但未发现完整发布的该步权重",
+                "updated_at": 1796272624.1368124
+              }
+            },
+            "retry_steps": [
+              25000
+            ],
+            "add_steps": [
+              30000,
+              40000
+            ],
+            "hold_steps": [
+              40000
+            ],
+            "allocation": {
+              "inference_gpus": [
+                2,
+                3
+              ],
+              "require_dual_environment": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "8b983ec10e76785cd9e58aab",
+        "run": "b1k2026__v0__v00__train009",
+        "config": {
+          "steps": [
+            5000,
+            10000,
+            15000,
+            20000
+          ],
+          "episodes": 10,
+          "scope": "full",
+          "seed": 42
+        },
+        "created_at": 1796151924.5077996,
+        "items": {
+          "5000": {
+            "step": 5000,
+            "state": "review",
+            "pipeline_id": "auto-64f6dcc0e4484a995af4a8555d14438c",
+            "checkpoint_sha256": "b3b74b8c5e70bd8fa2e4e6a3bdac8476abbacee4b77b16a3efda4a33d8254f7c",
+            "updated_at": 1796179501.7099388,
+            "evaluation_id": "8598f100e5ef",
+            "message": "评估已暂停或收据暂不可见，请核对；不阻塞其他作业"
+          },
+          "10000": {
+            "step": 10000,
+            "state": "review",
+            "message": "评估已暂停或收据暂不可见，请核对；不阻塞其他作业",
+            "updated_at": 1796180098.7145705,
+            "pipeline_id": "auto-d8dd397e50f80e14ba69b5bb4370fac7",
+            "checkpoint_sha256": "35d91f4701a3edc20a399828d492a7af10ae8d4cddcaa7c958961ddf3a054c94",
+            "evaluation_id": "292e45aef146"
+          },
+          "15000": {
+            "step": 15000,
+            "state": "review",
+            "pipeline_id": "auto-dfcf2f2b20a2866524c13d41f50f24b0",
+            "checkpoint_sha256": "8ee87d1ad4c0a1f9d5c23a96bf2ac8550a3726010c751397a7acae0df6eb60d5",
+            "updated_at": 1796189279.164739,
+            "evaluation_id": "0ddde8cb47b9",
+            "message": "评估已暂停或收据暂不可见，请核对；不阻塞其他作业"
+          },
+          "20000": {
+            "step": 20000,
+            "state": "complete",
+            "pipeline_id": "auto-b68b4b02d6c554a8dfa8d764e71291e5",
+            "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+            "updated_at": 1796204646.7718685,
+            "evaluation_id": "92da5a9da8d5",
+            "message": "评估进程已结束，查看原始结果",
+            "cleanup_error": "该推理服务仍被评估使用，请先停止对应评估"
+          }
+        }
+      },
+      {
+        "id": "52da10820b9e20f325f60ba2",
+        "run": "b1k2026__v0__v00__train007__append001",
+        "config": {
+          "steps": [
+            12000
+          ],
+          "episodes": 10,
+          "scope": "stage",
+          "seed": 42,
+          "stage_selection": {
+            "stage_ids": [
+              "task040_b57d225aa65a"
+            ],
+            "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0",
+            "language": "task",
+            "execution": "independent"
+          },
+          "inference_gpu": 2
+        },
+        "created_at": 1796152059.323416,
+        "items": {
+          "12000": {
+            "step": 12000,
+            "state": "existing",
+            "message": "已回挂同范围、协议及回合数的完成评估",
+            "updated_at": 1796176376.6557167,
+            "evaluation_id": "3b7369b388c5",
+            "checkpoint_sha256": "8f7fd3b27c7df4683a2f9a3903b1106188c66f6a7f38cc2a4a62a670e99ae975"
+          }
+        }
+      }
+    ]
+  },
+  "service": "MainPID=3871927\nKillMode=process\nActiveState=active\n"
+}

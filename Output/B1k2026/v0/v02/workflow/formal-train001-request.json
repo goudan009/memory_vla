@@ -1,0 +1,73 @@
+{
+  "benchmark": "b1k2026",
+  "device": "a100",
+  "version": "V_0_2",
+  "run_id": "b1k2026__v0__v02__train001",
+  "formal_training_number": 1,
+  "initiator": "agent",
+  "notes": "V0.2 Train009原20k权重初始化FK短续训；fresh optimizer，额外2000步，无额外对照。",
+  "agent_plan": {
+    "version": "v001",
+    "node": "train"
+  },
+  "engineering_only": false,
+  "base_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+  "base_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+  "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+  "gpus": [
+    3
+  ],
+  "microbatch": 8,
+  "effective_batch": 64,
+  "video_backend": "torchcodec",
+  "decode_only_used_frames": true,
+  "seed": 42,
+  "gradient_checkpointing": true,
+  "minimum_free_mib": 44000,
+  "observation_stride": 1,
+  "sampling_phase": 0,
+  "sampling_mode": "global_random",
+  "checkpoint_steps": [
+    500,
+    1000,
+    2000
+  ],
+  "whole_body_fk": {
+    "geometry_reference": {
+      "path": "/nvme3/projects/memory_vla/outputs/artifact-93a57250ac2dff277e971e07/geometry-manifest.json",
+      "sha256": "d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e"
+    },
+    "target_ratio": 0.075
+  },
+  "finetune": {
+    "tune_llm": false,
+    "tune_visual": false,
+    "tune_projector": true,
+    "tune_diffusion_model": true,
+    "state_dropout_prob": 0.2,
+    "global_batch_size": 8,
+    "gradient_accumulation_steps": 8,
+    "dataloader_num_workers": 0,
+    "learning_rate": 0.00001,
+    "weight_decay": 0.00001,
+    "warmup_ratio": 0,
+    "max_steps": 2000,
+    "save_steps": 500,
+    "shard_size": 1024,
+    "episode_sampling_rate": 0.1,
+    "num_shards_per_epoch": 100000
+  },
+  "training": {
+    "optim": "adamw_torch_fused",
+    "lr_scheduler_type": "constant",
+    "max_grad_norm": 1,
+    "bf16": true,
+    "tf32": true,
+    "fp16": false,
+    "logging_steps": 10,
+    "save_total_limit": 5,
+    "save_only_model": false,
+    "eval_strategy": "no",
+    "use_ddp": false
+  }
+}

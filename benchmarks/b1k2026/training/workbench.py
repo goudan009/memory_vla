@@ -304,7 +304,7 @@ class V12TrainingManager:
                    'auto_resume_preflight','cleanup_preflight','observation_stride','sampling_phase',
                    'data_preparation_workers','data_prefetch_shards','video_decode_threads','stage_selection',
                    'gpu_sharing_group','performance_only','sampling_mode'}
-        allowed |= {'kinematic_geometry','geometry_acceptance','checkpoint_steps','calibration_decision','paired_baseline','whole_body_fk'}
+        allowed |= {'kinematic_geometry','geometry_acceptance','checkpoint_steps','calibration_decision','paired_baseline','whole_body_fk','action_representation'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('unsupported B1K-2026 training fields')
         from benchmarks.b1k2026.training.resume import preparation_options
@@ -352,6 +352,12 @@ class V12TrainingManager:
                               or ('checkpoint_steps' in request and not paired and not fk_candidate)):
             raise ValueError('geometry/save policy is restricted to distinct V0.1 identity')
         formal = request['engineering_only'] is False
+        absolute_joint = 'action_representation' in request
+        if absolute_joint:
+            from .absolute_joint import validate_recipe
+            if self.device_id != 'a100':
+                raise ValueError('absolute joint screening requires A100')
+            validate_recipe(dict(request,version=identity['model_version']), len(self._gpus(request)))
         self._validate_gpu_sharing(request)
         gpus = self._gpus(request)
         distributed = len(gpus) > 1
@@ -477,6 +483,10 @@ class V12TrainingManager:
             'import sys;from benchmarks.b1k2026.data.manifest import verify_manifest;verify_manifest(sys.argv[1])',
             str(manifest_path)], env={**os.environ,'PYTHONPATH':os.pathsep.join(
                 (str(self.root), str(self.root / 'src')))}, timeout=120)
+        if absolute_joint:
+            from .absolute_joint import DATA_SHA
+            if digest(manifest_path) != DATA_SHA:
+                raise ValueError('absolute-joint screen must retain original Train009 manifest')
         stage_binding = None
         if candidate:
             from .geometry_submission import read_verified
@@ -513,6 +523,10 @@ class V12TrainingManager:
                        effective=ft['global_batch_size'] * ft['gradient_accumulation_steps']),
             training_verified=False, formal_training=formal, stop_control='optimizer-step-v1',
             formal_training_number=request.get('formal_training_number') if formal else None)
+        if absolute_joint:
+            from .absolute_joint import SOURCE, MODE
+            plan['adapter_source_sha256'][SOURCE] = digest(self.root/SOURCE)
+            plan['action_representation'] = MODE
         if stage_binding is not None:
             from benchmarks.b1k2026.training.stage_submission import STAGE_SOURCE_FILES, STAGE_TRAINING_PROTOCOL
             plan.update(training_protocol=STAGE_TRAINING_PROTOCOL, stage_binding=stage_binding)

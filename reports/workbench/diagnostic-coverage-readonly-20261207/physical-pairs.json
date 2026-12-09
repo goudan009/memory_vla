@@ -1,0 +1,455 @@
+[
+  {
+    "request": "v102p0b-ep8182-seed42",
+    "path": "outputs/eng028-lambda-native-pairs-20261206/v102p0b-ep8182-seed42",
+    "identity": {
+      "source_episode_id": 8182,
+      "seed": 42,
+      "request_id": "v102p0b-ep8182-seed42",
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "decision_id": "restore-first",
+      "observation_source_job": "20261206-184036-bd1d6f7f",
+      "observation_source_sha256": "bd1a255da2dcd7d025f13d382e23af758e13bb8201bad32f76f0b0d9b53bb8d0",
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "observation_sha256": "bd1a255da2dcd7d025f13d382e23af758e13bb8201bad32f76f0b0d9b53bb8d0",
+      "protocol": "v102-residual-paired-v1",
+      "kind": "direct_websocket_diagnostic_request"
+    },
+    "channel_order": [
+      "base[0]",
+      "base[1]",
+      "base[2]",
+      "torso[0]",
+      "torso[1]",
+      "torso[2]",
+      "torso[3]",
+      "left_arm[0]",
+      "left_arm[1]",
+      "left_arm[2]",
+      "left_arm[3]",
+      "left_arm[4]",
+      "left_arm[5]",
+      "left_arm[6]",
+      "left_gripper[0]",
+      "right_arm[0]",
+      "right_arm[1]",
+      "right_arm[2]",
+      "right_arm[3]",
+      "right_arm[4]",
+      "right_arm[5]",
+      "right_arm[6]",
+      "right_gripper[0]"
+    ],
+    "gates": {
+      "native_lambda1_bitwise_equal": true,
+      "actual_native_inputs_identical": true,
+      "actual_initial_noises_identical": true,
+      "torch_cuda_post_rng_equal": true
+    },
+    "hashes": {
+      "receipt.json": "a13503a86fcc3df262f6dd546a447b4773b51b5acf3faacb9135cff9e2597d0b",
+      "physical_chunks.npz": "a54a54e637b9ef27167518c12711ca8a14346adc407d67a740d8525e29e87e91",
+      "raw_observation.npz": "9a1f36ef1576ad4b35c033f3181f5513932869acaa4f9ec659f5317c401fd517",
+      "lambda1-call0.npz": "f056e90f255eafa0d5c8e228b4bcdcfe33c55f3b134370ffbdf4e98ae37d06ac",
+      "lambda0-call0.npz": "064c41e1824260770342f159e3804536b43e6401699ee7224e9d8167663d054a"
+    },
+    "arrays": {
+      "native_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "native_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "native_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      },
+      "lambda1_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "lambda1_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "lambda1_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      },
+      "lambda0_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "lambda0_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "lambda0_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      }
+    },
+    "differences": {
+      "chunk_max_abs": 1.3200169801712036,
+      "first_action_max_abs": 0.9729965552687645
+    },
+    "closed_loop_target": {
+      "run": "b1k2026/2dddb45f6bd5",
+      "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+    },
+    "closed_loop_identity": {
+      "unit_id": "env01-ep8182-f1712-f2189-r001-a01",
+      "seed": 42,
+      "attempt": 2,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 2,
+      "source_episode_id": 8182,
+      "state_ref": "native-state:443bf38efea7b66f65eab17cfd5ebd2b5ca7f1d112054dfbea5a90e595c48b4f",
+      "trace_sha256": "89f6f38bd81051f83d77c3988b551ee5a8001ba1e218c513579b4f89a636efed"
+    },
+    "matches_closed_loop_observation": false,
+    "same_seed_as_closed_loop": true,
+    "absent_binding_fields": [
+      "job_id",
+      "attempt",
+      "attempt_index",
+      "trace_sha256",
+      "control_tick",
+      "terminal_sha256"
+    ]
+  },
+  {
+    "request": "v102p0b-ep8187-seed43",
+    "path": "outputs/eng028-lambda-native-pairs-20261206/v102p0b-ep8187-seed43",
+    "identity": {
+      "source_episode_id": 8187,
+      "seed": 43,
+      "request_id": "v102p0b-ep8187-seed43",
+      "unit_id": "env02-ep8187-f1808-f2229-r001-a01",
+      "decision_id": "restore-first",
+      "observation_source_job": "20261206-182653-f2acdf57",
+      "observation_source_sha256": "7f4f86bcb4a1f832764d13796ea7f80464e533c84d57db762339c84e67e9c2ba",
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "observation_sha256": "7f4f86bcb4a1f832764d13796ea7f80464e533c84d57db762339c84e67e9c2ba",
+      "protocol": "v102-residual-paired-v1",
+      "kind": "direct_websocket_diagnostic_request"
+    },
+    "channel_order": [
+      "base[0]",
+      "base[1]",
+      "base[2]",
+      "torso[0]",
+      "torso[1]",
+      "torso[2]",
+      "torso[3]",
+      "left_arm[0]",
+      "left_arm[1]",
+      "left_arm[2]",
+      "left_arm[3]",
+      "left_arm[4]",
+      "left_arm[5]",
+      "left_arm[6]",
+      "left_gripper[0]",
+      "right_arm[0]",
+      "right_arm[1]",
+      "right_arm[2]",
+      "right_arm[3]",
+      "right_arm[4]",
+      "right_arm[5]",
+      "right_arm[6]",
+      "right_gripper[0]"
+    ],
+    "gates": {
+      "native_lambda1_bitwise_equal": true,
+      "actual_native_inputs_identical": true,
+      "actual_initial_noises_identical": true,
+      "torch_cuda_post_rng_equal": true
+    },
+    "hashes": {
+      "receipt.json": "131c096e9071cc854073b5b4a8b6c709e0b2427c6c8d86933adce0b5355d5a8c",
+      "physical_chunks.npz": "57f9f908c2119a64395de1c34537bda40af684a759071cb952eed0b14fcad499",
+      "raw_observation.npz": "bf7c2013d5a83c7dcc371bece16aeab675a284b690cc5f2dde28e40414fcb7ff",
+      "lambda1-call0.npz": "2f721ee6d6b4ba859f7d6c17458e45606280d20ad830dfac8cadd1e490055d70",
+      "lambda0-call0.npz": "a5f92f8b2700013719ced6a26573ac315e2ad9bc1a6df0cd47a58c12e92adf4c"
+    },
+    "arrays": {
+      "native_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "native_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "native_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      },
+      "lambda1_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "lambda1_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "lambda1_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      },
+      "lambda0_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "lambda0_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "lambda0_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      }
+    },
+    "differences": {
+      "chunk_max_abs": 1.5859375,
+      "first_action_max_abs": 1.2449520528316498
+    },
+    "closed_loop_target": {
+      "run": "b1k2026/8da3174da770",
+      "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+    },
+    "closed_loop_identity": {
+      "unit_id": "ep8187-f1808-f2229-r001-a01",
+      "seed": 43,
+      "attempt": 1,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 1,
+      "source_episode_id": 8187,
+      "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+      "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+    },
+    "matches_closed_loop_observation": false,
+    "same_seed_as_closed_loop": true,
+    "absent_binding_fields": [
+      "job_id",
+      "attempt",
+      "attempt_index",
+      "trace_sha256",
+      "control_tick",
+      "terminal_sha256"
+    ]
+  },
+  {
+    "request": "v102p0b-ep8188-seed44",
+    "path": "outputs/eng028-lambda-native-pairs-20261206/v102p0b-ep8188-seed44",
+    "identity": {
+      "source_episode_id": 8188,
+      "seed": 44,
+      "request_id": "v102p0b-ep8188-seed44",
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "decision_id": "restore-first",
+      "observation_source_job": "20261206-184915-92162cf5",
+      "observation_source_sha256": "1ab0f0f67c4f6e650eaa17a3bd7578ec22d27d42db4b863b118cc6cced370b96",
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "observation_sha256": "1ab0f0f67c4f6e650eaa17a3bd7578ec22d27d42db4b863b118cc6cced370b96",
+      "protocol": "v102-residual-paired-v1",
+      "kind": "direct_websocket_diagnostic_request"
+    },
+    "channel_order": [
+      "base[0]",
+      "base[1]",
+      "base[2]",
+      "torso[0]",
+      "torso[1]",
+      "torso[2]",
+      "torso[3]",
+      "left_arm[0]",
+      "left_arm[1]",
+      "left_arm[2]",
+      "left_arm[3]",
+      "left_arm[4]",
+      "left_arm[5]",
+      "left_arm[6]",
+      "left_gripper[0]",
+      "right_arm[0]",
+      "right_arm[1]",
+      "right_arm[2]",
+      "right_arm[3]",
+      "right_arm[4]",
+      "right_arm[5]",
+      "right_arm[6]",
+      "right_gripper[0]"
+    ],
+    "gates": {
+      "native_lambda1_bitwise_equal": true,
+      "actual_native_inputs_identical": true,
+      "actual_initial_noises_identical": true,
+      "torch_cuda_post_rng_equal": true
+    },
+    "hashes": {
+      "receipt.json": "35e3cbc3b2be54037c3f1284d4be874cc68daa6f8bdbeb6b10aa03c6dbfb0410",
+      "physical_chunks.npz": "d1fb5327e57f8737030a6ea087dc836bea34320bb196e44acdc6fba644ffa914",
+      "raw_observation.npz": "15b654a77ab39e314813ee3a653e7401df370e6ff4ea4722bf99ba77d868eced",
+      "lambda1-call0.npz": "6b3e1775784131f1deebd571f13c168fbdf4fb57a2e9cab5e0ac5724d2f4c1c7",
+      "lambda0-call0.npz": "322ff390dad25fe9264c0d5dec61bc60d6c911251c8c9fa4293c430aff55f06a"
+    },
+    "arrays": {
+      "native_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "native_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "native_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      },
+      "lambda1_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "lambda1_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "lambda1_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      },
+      "lambda0_first_action": {
+        "shape": [
+          23
+        ],
+        "dtype": "float64"
+      },
+      "lambda0_physical_chunk0": {
+        "shape": [
+          1,
+          16,
+          23
+        ],
+        "dtype": "float32"
+      },
+      "lambda0_initial_noise0": {
+        "shape": [
+          1,
+          40,
+          132
+        ],
+        "dtype": "float32"
+      }
+    },
+    "differences": {
+      "chunk_max_abs": 1.347662091255188,
+      "first_action_max_abs": 0.44372008834034204
+    },
+    "closed_loop_target": {
+      "run": "b1k2026/2dddb45f6bd5",
+      "episode_key": "native:env02-ep8188-f891-f1133-r001-a01"
+    },
+    "closed_loop_identity": {
+      "unit_id": "env02-ep8188-f891-f1133-r001-a01",
+      "seed": 43,
+      "attempt": 2,
+      "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+      "attempt_index": 2,
+      "source_episode_id": 8188,
+      "state_ref": "native-state:ae7a366e288132d10f92ce6a055d070451685e997d4a02dafc9a1332fea32228",
+      "trace_sha256": "45e6429d2c3a7159a543741bfcad3cccb482ef183a7b23b9de969c7ebe873449"
+    },
+    "matches_closed_loop_observation": false,
+    "same_seed_as_closed_loop": false,
+    "absent_binding_fields": [
+      "job_id",
+      "attempt",
+      "attempt_index",
+      "trace_sha256",
+      "control_tick",
+      "terminal_sha256"
+    ]
+  }
+]

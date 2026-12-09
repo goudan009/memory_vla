@@ -1,0 +1,1553 @@
+{
+  "datasets": [
+    {
+      "observation_stride": 1,
+      "sampling_phase": 0,
+      "raw_frames": 583195,
+      "stride1_anchors": 68665,
+      "effective_anchors": 68665,
+      "episodes": [
+        {
+          "episode": 0,
+          "source_episode_id": 8000,
+          "raw_frames": 3879,
+          "valid_length": 3864,
+          "stage_stride1_anchors": 391,
+          "anchors": 391
+        },
+        {
+          "episode": 1,
+          "source_episode_id": 8001,
+          "raw_frames": 4398,
+          "valid_length": 4383,
+          "stage_stride1_anchors": 284,
+          "anchors": 284
+        },
+        {
+          "episode": 2,
+          "source_episode_id": 8002,
+          "raw_frames": 3464,
+          "valid_length": 3449,
+          "stage_stride1_anchors": 275,
+          "anchors": 275
+        },
+        {
+          "episode": 3,
+          "source_episode_id": 8003,
+          "raw_frames": 3541,
+          "valid_length": 3526,
+          "stage_stride1_anchors": 407,
+          "anchors": 407
+        },
+        {
+          "episode": 4,
+          "source_episode_id": 8004,
+          "raw_frames": 3822,
+          "valid_length": 3807,
+          "stage_stride1_anchors": 307,
+          "anchors": 307
+        },
+        {
+          "episode": 5,
+          "source_episode_id": 8005,
+          "raw_frames": 3340,
+          "valid_length": 3325,
+          "stage_stride1_anchors": 372,
+          "anchors": 372
+        },
+        {
+          "episode": 6,
+          "source_episode_id": 8006,
+          "raw_frames": 2937,
+          "valid_length": 2922,
+          "stage_stride1_anchors": 407,
+          "anchors": 407
+        },
+        {
+          "episode": 7,
+          "source_episode_id": 8007,
+          "raw_frames": 3785,
+          "valid_length": 3770,
+          "stage_stride1_anchors": 375,
+          "anchors": 375
+        },
+        {
+          "episode": 8,
+          "source_episode_id": 8008,
+          "raw_frames": 2976,
+          "valid_length": 2961,
+          "stage_stride1_anchors": 405,
+          "anchors": 405
+        },
+        {
+          "episode": 9,
+          "source_episode_id": 8009,
+          "raw_frames": 4853,
+          "valid_length": 4838,
+          "stage_stride1_anchors": 481,
+          "anchors": 481
+        },
+        {
+          "episode": 10,
+          "source_episode_id": 8010,
+          "raw_frames": 3731,
+          "valid_length": 3716,
+          "stage_stride1_anchors": 236,
+          "anchors": 236
+        },
+        {
+          "episode": 11,
+          "source_episode_id": 8011,
+          "raw_frames": 3391,
+          "valid_length": 3376,
+          "stage_stride1_anchors": 360,
+          "anchors": 360
+        },
+        {
+          "episode": 12,
+          "source_episode_id": 8012,
+          "raw_frames": 3285,
+          "valid_length": 3270,
+          "stage_stride1_anchors": 374,
+          "anchors": 374
+        },
+        {
+          "episode": 13,
+          "source_episode_id": 8013,
+          "raw_frames": 4050,
+          "valid_length": 4035,
+          "stage_stride1_anchors": 310,
+          "anchors": 310
+        },
+        {
+          "episode": 14,
+          "source_episode_id": 8014,
+          "raw_frames": 3456,
+          "valid_length": 3441,
+          "stage_stride1_anchors": 472,
+          "anchors": 472
+        },
+        {
+          "episode": 15,
+          "source_episode_id": 8015,
+          "raw_frames": 2810,
+          "valid_length": 2795,
+          "stage_stride1_anchors": 310,
+          "anchors": 310
+        },
+        {
+          "episode": 16,
+          "source_episode_id": 8016,
+          "raw_frames": 3262,
+          "valid_length": 3247,
+          "stage_stride1_anchors": 322,
+          "anchors": 322
+        },
+        {
+          "episode": 17,
+          "source_episode_id": 8017,
+          "raw_frames": 3135,
+          "valid_length": 3120,
+          "stage_stride1_anchors": 327,
+          "anchors": 327
+        },
+        {
+          "episode": 18,
+          "source_episode_id": 8018,
+          "raw_frames": 3625,
+          "valid_length": 3610,
+          "stage_stride1_anchors": 596,
+          "anchors": 596
+        },
+        {
+          "episode": 19,
+          "source_episode_id": 8019,
+          "raw_frames": 2727,
+          "valid_length": 2712,
+          "stage_stride1_anchors": 316,
+          "anchors": 316
+        },
+        {
+          "episode": 20,
+          "source_episode_id": 8020,
+          "raw_frames": 3670,
+          "valid_length": 3655,
+          "stage_stride1_anchors": 372,
+          "anchors": 372
+        },
+        {
+          "episode": 21,
+          "source_episode_id": 8021,
+          "raw_frames": 3200,
+          "valid_length": 3185,
+          "stage_stride1_anchors": 323,
+          "anchors": 323
+        },
+        {
+          "episode": 22,
+          "source_episode_id": 8022,
+          "raw_frames": 3051,
+          "valid_length": 3036,
+          "stage_stride1_anchors": 352,
+          "anchors": 352
+        },
+        {
+          "episode": 23,
+          "source_episode_id": 8023,
+          "raw_frames": 2879,
+          "valid_length": 2864,
+          "stage_stride1_anchors": 396,
+          "anchors": 396
+        },
+        {
+          "episode": 24,
+          "source_episode_id": 8024,
+          "raw_frames": 3979,
+          "valid_length": 3964,
+          "stage_stride1_anchors": 410,
+          "anchors": 410
+        },
+        {
+          "episode": 25,
+          "source_episode_id": 8025,
+          "raw_frames": 3425,
+          "valid_length": 3410,
+          "stage_stride1_anchors": 412,
+          "anchors": 412
+        },
+        {
+          "episode": 26,
+          "source_episode_id": 8026,
+          "raw_frames": 2737,
+          "valid_length": 2722,
+          "stage_stride1_anchors": 271,
+          "anchors": 271
+        },
+        {
+          "episode": 27,
+          "source_episode_id": 8027,
+          "raw_frames": 2917,
+          "valid_length": 2902,
+          "stage_stride1_anchors": 255,
+          "anchors": 255
+        },
+        {
+          "episode": 28,
+          "source_episode_id": 8028,
+          "raw_frames": 3775,
+          "valid_length": 3760,
+          "stage_stride1_anchors": 507,
+          "anchors": 507
+        },
+        {
+          "episode": 29,
+          "source_episode_id": 8029,
+          "raw_frames": 3370,
+          "valid_length": 3355,
+          "stage_stride1_anchors": 339,
+          "anchors": 339
+        },
+        {
+          "episode": 30,
+          "source_episode_id": 8030,
+          "raw_frames": 4314,
+          "valid_length": 4299,
+          "stage_stride1_anchors": 423,
+          "anchors": 423
+        },
+        {
+          "episode": 31,
+          "source_episode_id": 8031,
+          "raw_frames": 3175,
+          "valid_length": 3160,
+          "stage_stride1_anchors": 428,
+          "anchors": 428
+        },
+        {
+          "episode": 32,
+          "source_episode_id": 8032,
+          "raw_frames": 3808,
+          "valid_length": 3793,
+          "stage_stride1_anchors": 462,
+          "anchors": 462
+        },
+        {
+          "episode": 33,
+          "source_episode_id": 8033,
+          "raw_frames": 2990,
+          "valid_length": 2975,
+          "stage_stride1_anchors": 300,
+          "anchors": 300
+        },
+        {
+          "episode": 34,
+          "source_episode_id": 8034,
+          "raw_frames": 3480,
+          "valid_length": 3465,
+          "stage_stride1_anchors": 526,
+          "anchors": 526
+        },
+        {
+          "episode": 35,
+          "source_episode_id": 8035,
+          "raw_frames": 2935,
+          "valid_length": 2920,
+          "stage_stride1_anchors": 284,
+          "anchors": 284
+        },
+        {
+          "episode": 36,
+          "source_episode_id": 8036,
+          "raw_frames": 3140,
+          "valid_length": 3125,
+          "stage_stride1_anchors": 267,
+          "anchors": 267
+        },
+        {
+          "episode": 37,
+          "source_episode_id": 8037,
+          "raw_frames": 3896,
+          "valid_length": 3881,
+          "stage_stride1_anchors": 490,
+          "anchors": 490
+        },
+        {
+          "episode": 38,
+          "source_episode_id": 8038,
+          "raw_frames": 4129,
+          "valid_length": 4114,
+          "stage_stride1_anchors": 482,
+          "anchors": 482
+        },
+        {
+          "episode": 39,
+          "source_episode_id": 8039,
+          "raw_frames": 3632,
+          "valid_length": 3617,
+          "stage_stride1_anchors": 477,
+          "anchors": 477
+        },
+        {
+          "episode": 40,
+          "source_episode_id": 8040,
+          "raw_frames": 2713,
+          "valid_length": 2698,
+          "stage_stride1_anchors": 255,
+          "anchors": 255
+        },
+        {
+          "episode": 41,
+          "source_episode_id": 8041,
+          "raw_frames": 3895,
+          "valid_length": 3880,
+          "stage_stride1_anchors": 421,
+          "anchors": 421
+        },
+        {
+          "episode": 42,
+          "source_episode_id": 8042,
+          "raw_frames": 2929,
+          "valid_length": 2914,
+          "stage_stride1_anchors": 365,
+          "anchors": 365
+        },
+        {
+          "episode": 43,
+          "source_episode_id": 8043,
+          "raw_frames": 2378,
+          "valid_length": 2363,
+          "stage_stride1_anchors": 443,
+          "anchors": 443
+        },
+        {
+          "episode": 44,
+          "source_episode_id": 8044,
+          "raw_frames": 3537,
+          "valid_length": 3522,
+          "stage_stride1_anchors": 393,
+          "anchors": 393
+        },
+        {
+          "episode": 45,
+          "source_episode_id": 8045,
+          "raw_frames": 3384,
+          "valid_length": 3369,
+          "stage_stride1_anchors": 275,
+          "anchors": 275
+        },
+        {
+          "episode": 46,
+          "source_episode_id": 8046,
+          "raw_frames": 3083,
+          "valid_length": 3068,
+          "stage_stride1_anchors": 555,
+          "anchors": 555
+        },
+        {
+          "episode": 47,
+          "source_episode_id": 8047,
+          "raw_frames": 3467,
+          "valid_length": 3452,
+          "stage_stride1_anchors": 334,
+          "anchors": 334
+        },
+        {
+          "episode": 48,
+          "source_episode_id": 8048,
+          "raw_frames": 3177,
+          "valid_length": 3162,
+          "stage_stride1_anchors": 442,
+          "anchors": 442
+        },
+        {
+          "episode": 49,
+          "source_episode_id": 8049,
+          "raw_frames": 3027,
+          "valid_length": 3012,
+          "stage_stride1_anchors": 245,
+          "anchors": 245
+        },
+        {
+          "episode": 50,
+          "source_episode_id": 8050,
+          "raw_frames": 3295,
+          "valid_length": 3280,
+          "stage_stride1_anchors": 474,
+          "anchors": 474
+        },
+        {
+          "episode": 51,
+          "source_episode_id": 8051,
+          "raw_frames": 4221,
+          "valid_length": 4206,
+          "stage_stride1_anchors": 588,
+          "anchors": 588
+        },
+        {
+          "episode": 52,
+          "source_episode_id": 8052,
+          "raw_frames": 3547,
+          "valid_length": 3532,
+          "stage_stride1_anchors": 467,
+          "anchors": 467
+        },
+        {
+          "episode": 53,
+          "source_episode_id": 8053,
+          "raw_frames": 3086,
+          "valid_length": 3071,
+          "stage_stride1_anchors": 329,
+          "anchors": 329
+        },
+        {
+          "episode": 54,
+          "source_episode_id": 8054,
+          "raw_frames": 3488,
+          "valid_length": 3473,
+          "stage_stride1_anchors": 484,
+          "anchors": 484
+        },
+        {
+          "episode": 55,
+          "source_episode_id": 8055,
+          "raw_frames": 3264,
+          "valid_length": 3249,
+          "stage_stride1_anchors": 407,
+          "anchors": 407
+        },
+        {
+          "episode": 56,
+          "source_episode_id": 8056,
+          "raw_frames": 3149,
+          "valid_length": 3134,
+          "stage_stride1_anchors": 461,
+          "anchors": 461
+        },
+        {
+          "episode": 57,
+          "source_episode_id": 8057,
+          "raw_frames": 3259,
+          "valid_length": 3244,
+          "stage_stride1_anchors": 413,
+          "anchors": 413
+        },
+        {
+          "episode": 58,
+          "source_episode_id": 8058,
+          "raw_frames": 3158,
+          "valid_length": 3143,
+          "stage_stride1_anchors": 388,
+          "anchors": 388
+        },
+        {
+          "episode": 59,
+          "source_episode_id": 8059,
+          "raw_frames": 2171,
+          "valid_length": 2156,
+          "stage_stride1_anchors": 253,
+          "anchors": 253
+        },
+        {
+          "episode": 60,
+          "source_episode_id": 8060,
+          "raw_frames": 3080,
+          "valid_length": 3065,
+          "stage_stride1_anchors": 324,
+          "anchors": 324
+        },
+        {
+          "episode": 61,
+          "source_episode_id": 8061,
+          "raw_frames": 3466,
+          "valid_length": 3451,
+          "stage_stride1_anchors": 382,
+          "anchors": 382
+        },
+        {
+          "episode": 62,
+          "source_episode_id": 8062,
+          "raw_frames": 3378,
+          "valid_length": 3363,
+          "stage_stride1_anchors": 302,
+          "anchors": 302
+        },
+        {
+          "episode": 63,
+          "source_episode_id": 8063,
+          "raw_frames": 2932,
+          "valid_length": 2917,
+          "stage_stride1_anchors": 444,
+          "anchors": 444
+        },
+        {
+          "episode": 64,
+          "source_episode_id": 8064,
+          "raw_frames": 3089,
+          "valid_length": 3074,
+          "stage_stride1_anchors": 532,
+          "anchors": 532
+        },
+        {
+          "episode": 65,
+          "source_episode_id": 8065,
+          "raw_frames": 3553,
+          "valid_length": 3538,
+          "stage_stride1_anchors": 330,
+          "anchors": 330
+        },
+        {
+          "episode": 66,
+          "source_episode_id": 8066,
+          "raw_frames": 3020,
+          "valid_length": 3005,
+          "stage_stride1_anchors": 184,
+          "anchors": 184
+        },
+        {
+          "episode": 67,
+          "source_episode_id": 8067,
+          "raw_frames": 3710,
+          "valid_length": 3695,
+          "stage_stride1_anchors": 498,
+          "anchors": 498
+        },
+        {
+          "episode": 68,
+          "source_episode_id": 8068,
+          "raw_frames": 3194,
+          "valid_length": 3179,
+          "stage_stride1_anchors": 499,
+          "anchors": 499
+        },
+        {
+          "episode": 69,
+          "source_episode_id": 8069,
+          "raw_frames": 4036,
+          "valid_length": 4021,
+          "stage_stride1_anchors": 399,
+          "anchors": 399
+        },
+        {
+          "episode": 70,
+          "source_episode_id": 8070,
+          "raw_frames": 3112,
+          "valid_length": 3097,
+          "stage_stride1_anchors": 374,
+          "anchors": 374
+        },
+        {
+          "episode": 71,
+          "source_episode_id": 8071,
+          "raw_frames": 2901,
+          "valid_length": 2886,
+          "stage_stride1_anchors": 399,
+          "anchors": 399
+        },
+        {
+          "episode": 72,
+          "source_episode_id": 8072,
+          "raw_frames": 2692,
+          "valid_length": 2677,
+          "stage_stride1_anchors": 391,
+          "anchors": 391
+        },
+        {
+          "episode": 73,
+          "source_episode_id": 8073,
+          "raw_frames": 2787,
+          "valid_length": 2772,
+          "stage_stride1_anchors": 189,
+          "anchors": 189
+        },
+        {
+          "episode": 74,
+          "source_episode_id": 8074,
+          "raw_frames": 2647,
+          "valid_length": 2632,
+          "stage_stride1_anchors": 330,
+          "anchors": 330
+        },
+        {
+          "episode": 75,
+          "source_episode_id": 8075,
+          "raw_frames": 2970,
+          "valid_length": 2955,
+          "stage_stride1_anchors": 253,
+          "anchors": 253
+        },
+        {
+          "episode": 76,
+          "source_episode_id": 8076,
+          "raw_frames": 3092,
+          "valid_length": 3077,
+          "stage_stride1_anchors": 278,
+          "anchors": 278
+        },
+        {
+          "episode": 77,
+          "source_episode_id": 8077,
+          "raw_frames": 2937,
+          "valid_length": 2922,
+          "stage_stride1_anchors": 385,
+          "anchors": 385
+        },
+        {
+          "episode": 78,
+          "source_episode_id": 8078,
+          "raw_frames": 3330,
+          "valid_length": 3315,
+          "stage_stride1_anchors": 304,
+          "anchors": 304
+        },
+        {
+          "episode": 79,
+          "source_episode_id": 8079,
+          "raw_frames": 2992,
+          "valid_length": 2977,
+          "stage_stride1_anchors": 375,
+          "anchors": 375
+        },
+        {
+          "episode": 80,
+          "source_episode_id": 8080,
+          "raw_frames": 2716,
+          "valid_length": 2701,
+          "stage_stride1_anchors": 339,
+          "anchors": 339
+        },
+        {
+          "episode": 81,
+          "source_episode_id": 8081,
+          "raw_frames": 4069,
+          "valid_length": 4054,
+          "stage_stride1_anchors": 423,
+          "anchors": 423
+        },
+        {
+          "episode": 82,
+          "source_episode_id": 8082,
+          "raw_frames": 2937,
+          "valid_length": 2922,
+          "stage_stride1_anchors": 409,
+          "anchors": 409
+        },
+        {
+          "episode": 83,
+          "source_episode_id": 8083,
+          "raw_frames": 2815,
+          "valid_length": 2800,
+          "stage_stride1_anchors": 212,
+          "anchors": 212
+        },
+        {
+          "episode": 84,
+          "source_episode_id": 8084,
+          "raw_frames": 2701,
+          "valid_length": 2686,
+          "stage_stride1_anchors": 391,
+          "anchors": 391
+        },
+        {
+          "episode": 85,
+          "source_episode_id": 8085,
+          "raw_frames": 2891,
+          "valid_length": 2876,
+          "stage_stride1_anchors": 365,
+          "anchors": 365
+        },
+        {
+          "episode": 86,
+          "source_episode_id": 8086,
+          "raw_frames": 2614,
+          "valid_length": 2599,
+          "stage_stride1_anchors": 380,
+          "anchors": 380
+        },
+        {
+          "episode": 87,
+          "source_episode_id": 8087,
+          "raw_frames": 2436,
+          "valid_length": 2421,
+          "stage_stride1_anchors": 284,
+          "anchors": 284
+        },
+        {
+          "episode": 88,
+          "source_episode_id": 8088,
+          "raw_frames": 2436,
+          "valid_length": 2421,
+          "stage_stride1_anchors": 271,
+          "anchors": 271
+        },
+        {
+          "episode": 89,
+          "source_episode_id": 8089,
+          "raw_frames": 3191,
+          "valid_length": 3176,
+          "stage_stride1_anchors": 220,
+          "anchors": 220
+        },
+        {
+          "episode": 90,
+          "source_episode_id": 8090,
+          "raw_frames": 3042,
+          "valid_length": 3027,
+          "stage_stride1_anchors": 231,
+          "anchors": 231
+        },
+        {
+          "episode": 91,
+          "source_episode_id": 8091,
+          "raw_frames": 3019,
+          "valid_length": 3004,
+          "stage_stride1_anchors": 204,
+          "anchors": 204
+        },
+        {
+          "episode": 92,
+          "source_episode_id": 8092,
+          "raw_frames": 3442,
+          "valid_length": 3427,
+          "stage_stride1_anchors": 367,
+          "anchors": 367
+        },
+        {
+          "episode": 93,
+          "source_episode_id": 8093,
+          "raw_frames": 4458,
+          "valid_length": 4443,
+          "stage_stride1_anchors": 372,
+          "anchors": 372
+        },
+        {
+          "episode": 94,
+          "source_episode_id": 8094,
+          "raw_frames": 3160,
+          "valid_length": 3145,
+          "stage_stride1_anchors": 306,
+          "anchors": 306
+        },
+        {
+          "episode": 95,
+          "source_episode_id": 8095,
+          "raw_frames": 2890,
+          "valid_length": 2875,
+          "stage_stride1_anchors": 275,
+          "anchors": 275
+        },
+        {
+          "episode": 96,
+          "source_episode_id": 8096,
+          "raw_frames": 2988,
+          "valid_length": 2973,
+          "stage_stride1_anchors": 538,
+          "anchors": 538
+        },
+        {
+          "episode": 97,
+          "source_episode_id": 8097,
+          "raw_frames": 3117,
+          "valid_length": 3102,
+          "stage_stride1_anchors": 318,
+          "anchors": 318
+        },
+        {
+          "episode": 98,
+          "source_episode_id": 8098,
+          "raw_frames": 3145,
+          "valid_length": 3130,
+          "stage_stride1_anchors": 323,
+          "anchors": 323
+        },
+        {
+          "episode": 99,
+          "source_episode_id": 8099,
+          "raw_frames": 2692,
+          "valid_length": 2677,
+          "stage_stride1_anchors": 519,
+          "anchors": 519
+        },
+        {
+          "episode": 100,
+          "source_episode_id": 8100,
+          "raw_frames": 3307,
+          "valid_length": 3292,
+          "stage_stride1_anchors": 367,
+          "anchors": 367
+        },
+        {
+          "episode": 101,
+          "source_episode_id": 8101,
+          "raw_frames": 3140,
+          "valid_length": 3125,
+          "stage_stride1_anchors": 341,
+          "anchors": 341
+        },
+        {
+          "episode": 102,
+          "source_episode_id": 8102,
+          "raw_frames": 2880,
+          "valid_length": 2865,
+          "stage_stride1_anchors": 366,
+          "anchors": 366
+        },
+        {
+          "episode": 103,
+          "source_episode_id": 8103,
+          "raw_frames": 3549,
+          "valid_length": 3534,
+          "stage_stride1_anchors": 678,
+          "anchors": 678
+        },
+        {
+          "episode": 104,
+          "source_episode_id": 8104,
+          "raw_frames": 2937,
+          "valid_length": 2922,
+          "stage_stride1_anchors": 365,
+          "anchors": 365
+        },
+        {
+          "episode": 105,
+          "source_episode_id": 8105,
+          "raw_frames": 3276,
+          "valid_length": 3261,
+          "stage_stride1_anchors": 558,
+          "anchors": 558
+        },
+        {
+          "episode": 106,
+          "source_episode_id": 8106,
+          "raw_frames": 2571,
+          "valid_length": 2556,
+          "stage_stride1_anchors": 495,
+          "anchors": 495
+        },
+        {
+          "episode": 107,
+          "source_episode_id": 8107,
+          "raw_frames": 2921,
+          "valid_length": 2906,
+          "stage_stride1_anchors": 431,
+          "anchors": 431
+        },
+        {
+          "episode": 108,
+          "source_episode_id": 8108,
+          "raw_frames": 3482,
+          "valid_length": 3467,
+          "stage_stride1_anchors": 132,
+          "anchors": 132
+        },
+        {
+          "episode": 109,
+          "source_episode_id": 8109,
+          "raw_frames": 3633,
+          "valid_length": 3618,
+          "stage_stride1_anchors": 394,
+          "anchors": 394
+        },
+        {
+          "episode": 110,
+          "source_episode_id": 8110,
+          "raw_frames": 3280,
+          "valid_length": 3265,
+          "stage_stride1_anchors": 390,
+          "anchors": 390
+        },
+        {
+          "episode": 111,
+          "source_episode_id": 8111,
+          "raw_frames": 2926,
+          "valid_length": 2911,
+          "stage_stride1_anchors": 408,
+          "anchors": 408
+        },
+        {
+          "episode": 112,
+          "source_episode_id": 8112,
+          "raw_frames": 3787,
+          "valid_length": 3772,
+          "stage_stride1_anchors": 504,
+          "anchors": 504
+        },
+        {
+          "episode": 113,
+          "source_episode_id": 8113,
+          "raw_frames": 4145,
+          "valid_length": 4130,
+          "stage_stride1_anchors": 487,
+          "anchors": 487
+        },
+        {
+          "episode": 114,
+          "source_episode_id": 8114,
+          "raw_frames": 2169,
+          "valid_length": 2154,
+          "stage_stride1_anchors": 204,
+          "anchors": 204
+        },
+        {
+          "episode": 115,
+          "source_episode_id": 8115,
+          "raw_frames": 3105,
+          "valid_length": 3090,
+          "stage_stride1_anchors": 421,
+          "anchors": 421
+        },
+        {
+          "episode": 116,
+          "source_episode_id": 8116,
+          "raw_frames": 3397,
+          "valid_length": 3382,
+          "stage_stride1_anchors": 409,
+          "anchors": 409
+        },
+        {
+          "episode": 117,
+          "source_episode_id": 8117,
+          "raw_frames": 2843,
+          "valid_length": 2828,
+          "stage_stride1_anchors": 347,
+          "anchors": 347
+        },
+        {
+          "episode": 118,
+          "source_episode_id": 8118,
+          "raw_frames": 3201,
+          "valid_length": 3186,
+          "stage_stride1_anchors": 368,
+          "anchors": 368
+        },
+        {
+          "episode": 119,
+          "source_episode_id": 8119,
+          "raw_frames": 3321,
+          "valid_length": 3306,
+          "stage_stride1_anchors": 472,
+          "anchors": 472
+        },
+        {
+          "episode": 120,
+          "source_episode_id": 8120,
+          "raw_frames": 3019,
+          "valid_length": 3004,
+          "stage_stride1_anchors": 497,
+          "anchors": 497
+        },
+        {
+          "episode": 121,
+          "source_episode_id": 8121,
+          "raw_frames": 2726,
+          "valid_length": 2711,
+          "stage_stride1_anchors": 313,
+          "anchors": 313
+        },
+        {
+          "episode": 122,
+          "source_episode_id": 8122,
+          "raw_frames": 2479,
+          "valid_length": 2464,
+          "stage_stride1_anchors": 252,
+          "anchors": 252
+        },
+        {
+          "episode": 123,
+          "source_episode_id": 8123,
+          "raw_frames": 2957,
+          "valid_length": 2942,
+          "stage_stride1_anchors": 329,
+          "anchors": 329
+        },
+        {
+          "episode": 124,
+          "source_episode_id": 8124,
+          "raw_frames": 2592,
+          "valid_length": 2577,
+          "stage_stride1_anchors": 278,
+          "anchors": 278
+        },
+        {
+          "episode": 125,
+          "source_episode_id": 8125,
+          "raw_frames": 3745,
+          "valid_length": 3730,
+          "stage_stride1_anchors": 314,
+          "anchors": 314
+        },
+        {
+          "episode": 126,
+          "source_episode_id": 8126,
+          "raw_frames": 3074,
+          "valid_length": 3059,
+          "stage_stride1_anchors": 461,
+          "anchors": 461
+        },
+        {
+          "episode": 127,
+          "source_episode_id": 8127,
+          "raw_frames": 3548,
+          "valid_length": 3533,
+          "stage_stride1_anchors": 501,
+          "anchors": 501
+        },
+        {
+          "episode": 128,
+          "source_episode_id": 8128,
+          "raw_frames": 3004,
+          "valid_length": 2989,
+          "stage_stride1_anchors": 543,
+          "anchors": 543
+        },
+        {
+          "episode": 129,
+          "source_episode_id": 8129,
+          "raw_frames": 3496,
+          "valid_length": 3481,
+          "stage_stride1_anchors": 539,
+          "anchors": 539
+        },
+        {
+          "episode": 130,
+          "source_episode_id": 8130,
+          "raw_frames": 3039,
+          "valid_length": 3024,
+          "stage_stride1_anchors": 452,
+          "anchors": 452
+        },
+        {
+          "episode": 131,
+          "source_episode_id": 8131,
+          "raw_frames": 3087,
+          "valid_length": 3072,
+          "stage_stride1_anchors": 582,
+          "anchors": 582
+        },
+        {
+          "episode": 132,
+          "source_episode_id": 8132,
+          "raw_frames": 3350,
+          "valid_length": 3335,
+          "stage_stride1_anchors": 586,
+          "anchors": 586
+        },
+        {
+          "episode": 133,
+          "source_episode_id": 8133,
+          "raw_frames": 3368,
+          "valid_length": 3353,
+          "stage_stride1_anchors": 602,
+          "anchors": 602
+        },
+        {
+          "episode": 134,
+          "source_episode_id": 8134,
+          "raw_frames": 3357,
+          "valid_length": 3342,
+          "stage_stride1_anchors": 659,
+          "anchors": 659
+        },
+        {
+          "episode": 135,
+          "source_episode_id": 8135,
+          "raw_frames": 3448,
+          "valid_length": 3433,
+          "stage_stride1_anchors": 549,
+          "anchors": 549
+        },
+        {
+          "episode": 136,
+          "source_episode_id": 8136,
+          "raw_frames": 2827,
+          "valid_length": 2812,
+          "stage_stride1_anchors": 336,
+          "anchors": 336
+        },
+        {
+          "episode": 137,
+          "source_episode_id": 8137,
+          "raw_frames": 2727,
+          "valid_length": 2712,
+          "stage_stride1_anchors": 292,
+          "anchors": 292
+        },
+        {
+          "episode": 138,
+          "source_episode_id": 8138,
+          "raw_frames": 3967,
+          "valid_length": 3952,
+          "stage_stride1_anchors": 270,
+          "anchors": 270
+        },
+        {
+          "episode": 139,
+          "source_episode_id": 8139,
+          "raw_frames": 2999,
+          "valid_length": 2984,
+          "stage_stride1_anchors": 405,
+          "anchors": 405
+        },
+        {
+          "episode": 140,
+          "source_episode_id": 8140,
+          "raw_frames": 3199,
+          "valid_length": 3184,
+          "stage_stride1_anchors": 366,
+          "anchors": 366
+        },
+        {
+          "episode": 141,
+          "source_episode_id": 8141,
+          "raw_frames": 2216,
+          "valid_length": 2201,
+          "stage_stride1_anchors": 257,
+          "anchors": 257
+        },
+        {
+          "episode": 142,
+          "source_episode_id": 8142,
+          "raw_frames": 1888,
+          "valid_length": 1873,
+          "stage_stride1_anchors": 349,
+          "anchors": 349
+        },
+        {
+          "episode": 143,
+          "source_episode_id": 8143,
+          "raw_frames": 2095,
+          "valid_length": 2080,
+          "stage_stride1_anchors": 90,
+          "anchors": 90
+        },
+        {
+          "episode": 144,
+          "source_episode_id": 8144,
+          "raw_frames": 2254,
+          "valid_length": 2239,
+          "stage_stride1_anchors": 75,
+          "anchors": 75
+        },
+        {
+          "episode": 145,
+          "source_episode_id": 8145,
+          "raw_frames": 2089,
+          "valid_length": 2074,
+          "stage_stride1_anchors": 209,
+          "anchors": 209
+        },
+        {
+          "episode": 146,
+          "source_episode_id": 8146,
+          "raw_frames": 2209,
+          "valid_length": 2194,
+          "stage_stride1_anchors": 303,
+          "anchors": 303
+        },
+        {
+          "episode": 147,
+          "source_episode_id": 8147,
+          "raw_frames": 2728,
+          "valid_length": 2713,
+          "stage_stride1_anchors": 529,
+          "anchors": 529
+        },
+        {
+          "episode": 148,
+          "source_episode_id": 8148,
+          "raw_frames": 2091,
+          "valid_length": 2076,
+          "stage_stride1_anchors": 213,
+          "anchors": 213
+        },
+        {
+          "episode": 149,
+          "source_episode_id": 8149,
+          "raw_frames": 2590,
+          "valid_length": 2575,
+          "stage_stride1_anchors": 273,
+          "anchors": 273
+        },
+        {
+          "episode": 150,
+          "source_episode_id": 8150,
+          "raw_frames": 1867,
+          "valid_length": 1852,
+          "stage_stride1_anchors": 230,
+          "anchors": 230
+        },
+        {
+          "episode": 151,
+          "source_episode_id": 8151,
+          "raw_frames": 2353,
+          "valid_length": 2338,
+          "stage_stride1_anchors": 202,
+          "anchors": 202
+        },
+        {
+          "episode": 152,
+          "source_episode_id": 8152,
+          "raw_frames": 1878,
+          "valid_length": 1863,
+          "stage_stride1_anchors": 260,
+          "anchors": 260
+        },
+        {
+          "episode": 153,
+          "source_episode_id": 8153,
+          "raw_frames": 2925,
+          "valid_length": 2910,
+          "stage_stride1_anchors": 242,
+          "anchors": 242
+        },
+        {
+          "episode": 154,
+          "source_episode_id": 8154,
+          "raw_frames": 1584,
+          "valid_length": 1569,
+          "stage_stride1_anchors": 182,
+          "anchors": 182
+        },
+        {
+          "episode": 155,
+          "source_episode_id": 8155,
+          "raw_frames": 3095,
+          "valid_length": 3080,
+          "stage_stride1_anchors": 207,
+          "anchors": 207
+        },
+        {
+          "episode": 156,
+          "source_episode_id": 8156,
+          "raw_frames": 4254,
+          "valid_length": 4239,
+          "stage_stride1_anchors": 528,
+          "anchors": 528
+        },
+        {
+          "episode": 157,
+          "source_episode_id": 8157,
+          "raw_frames": 3631,
+          "valid_length": 3616,
+          "stage_stride1_anchors": 392,
+          "anchors": 392
+        },
+        {
+          "episode": 158,
+          "source_episode_id": 8158,
+          "raw_frames": 3819,
+          "valid_length": 3804,
+          "stage_stride1_anchors": 298,
+          "anchors": 298
+        },
+        {
+          "episode": 159,
+          "source_episode_id": 8159,
+          "raw_frames": 4160,
+          "valid_length": 4145,
+          "stage_stride1_anchors": 415,
+          "anchors": 415
+        },
+        {
+          "episode": 160,
+          "source_episode_id": 8160,
+          "raw_frames": 3582,
+          "valid_length": 3567,
+          "stage_stride1_anchors": 300,
+          "anchors": 300
+        },
+        {
+          "episode": 161,
+          "source_episode_id": 8161,
+          "raw_frames": 4435,
+          "valid_length": 4420,
+          "stage_stride1_anchors": 487,
+          "anchors": 487
+        },
+        {
+          "episode": 162,
+          "source_episode_id": 8162,
+          "raw_frames": 3745,
+          "valid_length": 3730,
+          "stage_stride1_anchors": 419,
+          "anchors": 419
+        },
+        {
+          "episode": 163,
+          "source_episode_id": 8163,
+          "raw_frames": 3383,
+          "valid_length": 3368,
+          "stage_stride1_anchors": 312,
+          "anchors": 312
+        },
+        {
+          "episode": 164,
+          "source_episode_id": 8164,
+          "raw_frames": 3828,
+          "valid_length": 3813,
+          "stage_stride1_anchors": 411,
+          "anchors": 411
+        },
+        {
+          "episode": 165,
+          "source_episode_id": 8165,
+          "raw_frames": 4114,
+          "valid_length": 4099,
+          "stage_stride1_anchors": 236,
+          "anchors": 236
+        },
+        {
+          "episode": 166,
+          "source_episode_id": 8166,
+          "raw_frames": 3482,
+          "valid_length": 3467,
+          "stage_stride1_anchors": 381,
+          "anchors": 381
+        },
+        {
+          "episode": 167,
+          "source_episode_id": 8167,
+          "raw_frames": 3585,
+          "valid_length": 3570,
+          "stage_stride1_anchors": 476,
+          "anchors": 476
+        },
+        {
+          "episode": 168,
+          "source_episode_id": 8168,
+          "raw_frames": 3554,
+          "valid_length": 3539,
+          "stage_stride1_anchors": 541,
+          "anchors": 541
+        },
+        {
+          "episode": 169,
+          "source_episode_id": 8169,
+          "raw_frames": 3869,
+          "valid_length": 3854,
+          "stage_stride1_anchors": 286,
+          "anchors": 286
+        },
+        {
+          "episode": 170,
+          "source_episode_id": 8170,
+          "raw_frames": 4698,
+          "valid_length": 4683,
+          "stage_stride1_anchors": 737,
+          "anchors": 737
+        },
+        {
+          "episode": 171,
+          "source_episode_id": 8171,
+          "raw_frames": 4130,
+          "valid_length": 4115,
+          "stage_stride1_anchors": 374,
+          "anchors": 374
+        },
+        {
+          "episode": 172,
+          "source_episode_id": 8172,
+          "raw_frames": 3319,
+          "valid_length": 3304,
+          "stage_stride1_anchors": 445,
+          "anchors": 445
+        },
+        {
+          "episode": 173,
+          "source_episode_id": 8173,
+          "raw_frames": 3469,
+          "valid_length": 3454,
+          "stage_stride1_anchors": 324,
+          "anchors": 324
+        },
+        {
+          "episode": 174,
+          "source_episode_id": 8174,
+          "raw_frames": 3965,
+          "valid_length": 3950,
+          "stage_stride1_anchors": 555,
+          "anchors": 555
+        },
+        {
+          "episode": 175,
+          "source_episode_id": 8175,
+          "raw_frames": 4000,
+          "valid_length": 3985,
+          "stage_stride1_anchors": 655,
+          "anchors": 655
+        },
+        {
+          "episode": 176,
+          "source_episode_id": 8176,
+          "raw_frames": 4325,
+          "valid_length": 4310,
+          "stage_stride1_anchors": 646,
+          "anchors": 646
+        },
+        {
+          "episode": 177,
+          "source_episode_id": 8177,
+          "raw_frames": 4079,
+          "valid_length": 4064,
+          "stage_stride1_anchors": 544,
+          "anchors": 544
+        },
+        {
+          "episode": 178,
+          "source_episode_id": 8178,
+          "raw_frames": 4070,
+          "valid_length": 4055,
+          "stage_stride1_anchors": 548,
+          "anchors": 548
+        },
+        {
+          "episode": 179,
+          "source_episode_id": 8179,
+          "raw_frames": 3085,
+          "valid_length": 3070,
+          "stage_stride1_anchors": 457,
+          "anchors": 457
+        }
+      ],
+      "shard_count": 68,
+      "shard_lengths": [
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1010,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009,
+        1009
+      ],
+      "action_delta_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "stage_selection": {
+        "stage_ids": [
+          "task040_1967bff4ce71"
+        ],
+        "execution": "continuous",
+        "language": "task",
+        "registry_sha256": "ec1889eff59196f4f94e28e3511ec864f1ffc49fbfc88b0e1bd3db4d9a6879f0"
+      },
+      "stage_anchor_sha256": "b63b40990c14abe7e52279bdc767165fc9f96abda40588c2c53200331ad90050",
+      "sampling_mode": "global_random"
+    }
+  ],
+  "effective_anchors": 68665
+}

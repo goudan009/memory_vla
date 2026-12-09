@@ -1,0 +1,33 @@
+{
+  "requested": 2,
+  "exact": {
+    "indices": [],
+    "hasState": false,
+    "hasAction": true
+  },
+  "sample1": {
+    "indices": [
+      24
+    ],
+    "measured": [
+      "left_gripper"
+    ]
+  },
+  "canvas": {
+    "limitIndices": "24",
+    "limitGroups": "left_arm",
+    "targetRegion": "recorded-origin-approximation"
+  },
+  "warning": "实测位置越界：左臂 夹爪",
+  "redButtons": [],
+  "sample1GripperMm": [
+    50.00000074505806,
+    49.999698996543884
+  ],
+  "gripperUpperMm": 50,
+  "exact_step_requirement_passed": false,
+  "screenshots": [
+    "Train008-1440-sparse-step2-warning.png",
+    "Train008-1920-sparse-step2-warning.png"
+  ]
+}

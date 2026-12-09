@@ -187,6 +187,10 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
     config.model.reproject_vision = False
     config.model.backbone_trainable_params_fp32 = True
     config.model.use_relative_action = True
+    if 'action_representation' in request:
+        from benchmarks.b1k2026.training.absolute_joint import configure, validate_recipe
+        validate_recipe(request, len(request['gpus']))
+        configure(config.data)
     if geometry is not None:
         config.model.kinematic_spatial_config = geometry.model_spec()
         config.model.kinematic_geometry_spec = request['kinematic_geometry']['reference']
@@ -318,6 +322,11 @@ def train(job, resume_checkpoint=None):
 
     class Observer(TrainerCallback):
         def on_train_begin(self, args, state, control, model=None, optimizer=None, **kwargs):
+            if request.get('action_representation'):
+                from benchmarks.b1k2026.training.absolute_joint import verify_processor
+                evidence = verify_processor(holder['trainer'].train_dataset.processor)
+                if rank == 0:
+                    write_json(job / 'absolute_joint_processor.json', evidence)
             sampling = [d.sampling_summary() for d in holder['trainer'].train_dataset.datasets]
             holder['effective_anchors'] = sum(d['effective_anchors'] for d in sampling)
             if rank == 0:
@@ -595,6 +604,10 @@ def train(job, resume_checkpoint=None):
                 checkpoint_sha256=checkpoint_digest(checkpoint), complete=True,
                 world_size=world, batch=plan['batch'], rank_update_verified=[r for r,v in enumerate(updates) if v],
                 parameter_update_verified=all(updates))
+            if request.get('action_representation'):
+                from benchmarks.b1k2026.training.absolute_joint import verify_saved_processor
+                verify_saved_processor(json.loads((checkpoint/'processor_config.json').read_text())['processor_kwargs'])
+                identity['action_representation'] = request['action_representation']
             if plan.get('continuation'):
                 identity['continuation'] = plan['continuation']
             if plan.get('version') == 'V_0_2':

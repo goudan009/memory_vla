@@ -1,0 +1,17 @@
+{
+  "request_id": "20261208-v02-fk-closedloop-eval-2152",
+  "evaluation_job_id": "d8829542a518",
+  "evaluation_state": "complete",
+  "evaluation_returncode": 0,
+  "inference_stop_via": "8765 /api/inference/stop",
+  "inference_pid": 371830,
+  "inference_start_ticks": 1507805261,
+  "port": 5586,
+  "inference_state_reread": "stopped",
+  "checkpoint_sha256": "5442efc9c1943576ae58c74168ddf5c5b5caeeb3ad1bd7e230230a08a55e997f",
+  "post_release_a100_gpu3_mib": 36,
+  "post_release_4090_gpu0_mib": 1042,
+  "research_graph_revision_reread": 88,
+  "manual_video_content_review": "pending user",
+  "task_execution_and_objective_archive": "DONE"
+}

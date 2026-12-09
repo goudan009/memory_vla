@@ -1,0 +1,60 @@
+--- a/tests/test_workbench_episode_diagnostics.py
++++ b/tests/test_workbench_episode_diagnostics.py
+@@ -181,3 +181,37 @@
+     b.record(2,[1,2])
+     assert b.finish(2) is None and b.error
+     assert a.path!=b.path
++
++
++def test_full_task_identity_types_and_terminal_control_step(tmp_path):
++    directory=tmp_path/"env02"
++    (directory/"json").mkdir(parents=True)
++    (directory/"progress").mkdir()
++    conditions=[dict(id=0,label="switch on",satisfied=False,ever_satisfied=False)]
++    native=dict(instance_id=301,rollout_id=0,steps=12,success=False,
++                workbench=dict(action_steps=12,task_conditions=conditions,
++                               progress_timeline="progress/301_0.jsonl"))
++    result=directory/"json"/"301_0.json"
++    result.write_text(json.dumps(native))
++    trace=directory/"progress"/"301_0.jsonl"
++    def log(ticks):
++        trace.write_text("\n".join(json.dumps(dict(action_steps=t,task_conditions=conditions)) for t in ticks))
++    log([1,12])
++    row=dict(key="native:env02/json/301_0.json",instance_id=301,rollout_id=0,steps=12,success=False)
++    assert read(tmp_path,row)["condition_events"]
++    # Python considers False==0 and True==1; neither may substitute identity types.
++    with pytest.raises(ValueError,match="identity"):
++        read(tmp_path,dict(row,success=0))
++    malformed=dict(native,success=0)
++    result.write_text(json.dumps(malformed))
++    with pytest.raises(ValueError,match="identity"):
++        read(tmp_path,dict(row,success=0))
++    result.write_text(json.dumps(native))
++    # Matching predicate values alone do not certify a truncated log's terminal tick.
++    log([1])
++    assert read(tmp_path,row)["condition_events"]==[]
++    log([1,12])
++    native["workbench"]["action_steps"]=11
++    result.write_text(json.dumps(native))
++    with pytest.raises(ValueError,match="control"):
++        read(tmp_path,row)
+--- a/workbench/artifacts/episode_diagnostics.py
++++ b/workbench/artifacts/episode_diagnostics.py
+@@ -294,12 +294,14 @@
+     for k in ("instance_id","rollout_id","steps","success"):
+         if type(native.get(k)) is not type(row.get(k)) or native.get(k)!=row.get(k):
+             raise ValueError("full-task result identity changed")
+-    if type(native.get("success")) is not bool:
+-        return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态结果")
++    if type(native.get("success")) is not bool or any(type(native.get(k)) is not int or native[k]<0 for k in ("instance_id","rollout_id")):
++        raise ValueError("invalid full-task result identity types")
+     steps=native.get("steps")
+     if type(steps) is not int or steps<1:
+         return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态控制步")
+     extra=native.get("workbench") or {}
++    if "action_steps" in extra and (type(extra["action_steps"]) is not int or extra["action_steps"]!=steps):
++        raise ValueError("full-task terminal control steps differ")
+     summary=dict(control_steps=steps)
+     identity=dict(key=key,instance_id=native.get("instance_id"),rollout_id=native.get("rollout_id"),
+                   result_sha256=_sha(result_path))
+

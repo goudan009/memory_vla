@@ -1,0 +1,29 @@
+{
+  "pids": {
+    "memory-vla-web-8765.service": "2741380",
+    "memory-vla-mcp.service": "2710118"
+  },
+  "head_index_unchanged": true,
+  "source_hashes_unchanged": true,
+  "http_html_equals_file": true,
+  "jobs": {
+    "/api/launch/jobs?benchmark=b1k2026&device=local": {
+      "count": 100,
+      "active": []
+    },
+    "/api/training/jobs?benchmark=b1k2026&device=a100": {
+      "count": 16,
+      "active": []
+    },
+    "/api/inference/jobs?benchmark=b1k2026&device=local": {
+      "count": 2,
+      "active": []
+    },
+    "/api/inference/jobs?benchmark=b1k2026&device=a100": {
+      "count": 64,
+      "active": []
+    }
+  },
+  "unrelated_changed": [],
+  "cpu_regression": "18 passed, 2 skipped; system python3; MCP venv has no pytest"
+}

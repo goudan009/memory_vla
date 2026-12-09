@@ -1,0 +1,746 @@
+{
+  "status": "DONE",
+  "observed_at": "2026-12-08T22:55:52+0800",
+  "job_id": "d8829542a518",
+  "checkpoint_sha256": "5442efc9c1943576ae58c74168ddf5c5b5caeeb3ad1bd7e230230a08a55e997f",
+  "valid": 10,
+  "successes": 0,
+  "invalid_attempts": 0,
+  "success_rate": 0,
+  "wilson_95": [
+    0,
+    0.2775327998628892
+  ],
+  "actual_physical_steps": 9260,
+  "held_episodes": 0,
+  "held_steps": 0,
+  "unknown_grasp_steps": 0,
+  "min_distance_definition": "minimum over actual post-action control ticks, EEF to bag object origin; not contact-target localization error",
+  "direct_contact": "not recorded",
+  "closest_right_cm": 20.03810422681434,
+  "farthest_episode_minimum_right_cm": 43.17103489348764,
+  "rows": [
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r001-a01",
+      "seed": 42,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.19419845292131,
+          "control_tick": 14,
+          "eef_minus_bag_robot_cm": [
+            -72.42627561058396,
+            16.233997403083965,
+            -52.98372124638495
+          ]
+        },
+        "right": {
+          "distance_cm": 23.823473581705656,
+          "control_tick": 210,
+          "eef_minus_bag_robot_cm": [
+            -9.514717672880861,
+            -18.73361379873896,
+            11.228526240177901
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {}
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env01/progress/env01-ep8180-f1377-f1840-r001-a01.jsonl",
+      "video": "env01/videos/env01-ep8180-f1377-f1840-r001-a01.mp4",
+      "video_bytes": 1660466
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r001-a01",
+      "seed": 43,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.64541121756488,
+          "control_tick": 3,
+          "eef_minus_bag_robot_cm": [
+            -72.89881808098329,
+            15.924330303464105,
+            -53.207711064531125
+          ]
+        },
+        "right": {
+          "distance_cm": 22.160316498532353,
+          "control_tick": 244,
+          "eef_minus_bag_robot_cm": [
+            -10.811429804343984,
+            -17.602158175278294,
+            8.022263139269695
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {
+          "first_observed_closing": {
+            "control_tick": 388,
+            "eef_world_m": [
+              7.337032318115234,
+              -0.524210512638092,
+              1.150017261505127
+            ],
+            "eef_minus_bag_world_m": [
+              -0.21654272079467773,
+              -0.04259863495826721,
+              0.17391127347946167
+            ],
+            "eef_minus_bag_robot_m": [
+              -0.10885396425914033,
+              -0.19199803223460832,
+              0.17389105176932113
+            ],
+            "distance_to_bag_origin_m": 0.28098136000937424,
+            "gripper_joint_positions": [
+              0.04981161653995514,
+              0.04981200024485588
+            ]
+          }
+        }
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env02/progress/env02-ep8180-f1377-f1840-r001-a01.jsonl",
+      "video": "env02/videos/env02-ep8180-f1377-f1840-r001-a01.mp4",
+      "video_bytes": 1616324
+    },
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r002-a01",
+      "seed": 44,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.8181980470638,
+          "control_tick": 1,
+          "eef_minus_bag_robot_cm": [
+            -73.15051672862242,
+            15.829320389023568,
+            -53.18850304827676
+          ]
+        },
+        "right": {
+          "distance_cm": 26.26702084002806,
+          "control_tick": 704,
+          "eef_minus_bag_robot_cm": [
+            -5.392524724777084,
+            -17.63458440200056,
+            18.705573926005204
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {
+          "first_observed_closing": {
+            "control_tick": 64,
+            "eef_world_m": [
+              7.016245365142822,
+              -0.236459881067276,
+              0.5628656148910522
+            ],
+            "eef_minus_bag_world_m": [
+              -0.5373315811157227,
+              0.24515032768249512,
+              -0.41324031352996826
+            ],
+            "eef_minus_bag_robot_m": [
+              -0.5249653024717139,
+              -0.2705085163476497,
+              -0.41331356724696694
+            ],
+            "distance_to_bag_origin_m": 0.7208269334268134,
+            "gripper_joint_positions": [
+              0.04700043052434921,
+              0.04699919372797012
+            ]
+          }
+        }
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env01/progress/env01-ep8180-f1377-f1840-r002-a01.jsonl",
+      "video": "env01/videos/env01-ep8180-f1377-f1840-r002-a01.mp4",
+      "video_bytes": 1788244
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r002-a01",
+      "seed": 45,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.58165817812079,
+          "control_tick": 2,
+          "eef_minus_bag_robot_cm": [
+            -72.81843575335117,
+            15.981574546315738,
+            -53.19083969819298
+          ]
+        },
+        "right": {
+          "distance_cm": 20.03810422681434,
+          "control_tick": 499,
+          "eef_minus_bag_robot_cm": [
+            -2.9796642972215084,
+            -13.584558274611702,
+            14.425913975039823
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {
+          "first_observed_closing": {
+            "control_tick": 417,
+            "eef_world_m": [
+              7.422322750091553,
+              -0.5477246642112732,
+              1.1236457824707031
+            ],
+            "eef_minus_bag_world_m": [
+              -0.13125276565551758,
+              -0.06611272692680359,
+              0.14753985404968262
+            ],
+            "eef_minus_bag_robot_m": [
+              -0.04506838582170234,
+              -0.1398919346957497,
+              0.14753060544175786
+            ],
+            "distance_to_bag_origin_m": 0.20824550340144674,
+            "gripper_joint_positions": [
+              0.04877777397632599,
+              0.04877779632806778
+            ]
+          }
+        }
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env02/progress/env02-ep8180-f1377-f1840-r002-a01.jsonl",
+      "video": "env02/videos/env02-ep8180-f1377-f1840-r002-a01.mp4",
+      "video_bytes": 1661035
+    },
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r003-a01",
+      "seed": 46,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.40944781803904,
+          "control_tick": 1,
+          "eef_minus_bag_robot_cm": [
+            -72.69504796450305,
+            15.704863131357177,
+            -53.14579786106008
+          ]
+        },
+        "right": {
+          "distance_cm": 43.17103489348764,
+          "control_tick": 52,
+          "eef_minus_bag_robot_cm": [
+            -42.4737468668041,
+            -3.341356383314319,
+            -6.968114989506382
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {
+          "first_observed_closing": {
+            "control_tick": 380,
+            "eef_world_m": [
+              6.935703277587891,
+              0.34760263562202454,
+              1.4303553104400635
+            ],
+            "eef_minus_bag_world_m": [
+              -0.6178722381591797,
+              0.8292143940925598,
+              0.45424944162368774
+            ],
+            "eef_minus_bag_robot_m": [
+              -1.0333237902731272,
+              0.041900208469939304,
+              0.45408311095203063
+            ],
+            "distance_to_bag_origin_m": 1.1294711901033851,
+            "gripper_joint_positions": [
+              0.041051726788282394,
+              0.04100501164793968
+            ]
+          }
+        }
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env01/progress/env01-ep8180-f1377-f1840-r003-a01.jsonl",
+      "video": "env01/videos/env01-ep8180-f1377-f1840-r003-a01.mp4",
+      "video_bytes": 1687582
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r003-a01",
+      "seed": 47,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.67961327069274,
+          "control_tick": 1,
+          "eef_minus_bag_robot_cm": [
+            -72.98531497233573,
+            15.84015772998606,
+            -53.173167511445676
+          ]
+        },
+        "right": {
+          "distance_cm": 20.708301560697855,
+          "control_tick": 290,
+          "eef_minus_bag_robot_cm": [
+            -9.383593125149686,
+            -16.182341595675705,
+            8.88334270781044
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {}
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env02/progress/env02-ep8180-f1377-f1840-r003-a01.jsonl",
+      "video": "env02/videos/env02-ep8180-f1377-f1840-r003-a01.mp4",
+      "video_bytes": 1631530
+    },
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r004-a01",
+      "seed": 48,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.26400409581429,
+          "control_tick": 3,
+          "eef_minus_bag_robot_cm": [
+            -72.42022858491298,
+            16.062954610170145,
+            -53.164008138415916
+          ]
+        },
+        "right": {
+          "distance_cm": 23.885315280530925,
+          "control_tick": 268,
+          "eef_minus_bag_robot_cm": [
+            -8.367655750810385,
+            -18.397722783174178,
+            12.728489553633462
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {
+          "first_observed_closing": {
+            "control_tick": 479,
+            "eef_world_m": [
+              7.408341884613037,
+              -0.5816211700439453,
+              1.2013113498687744
+            ],
+            "eef_minus_bag_world_m": [
+              -0.1452336311340332,
+              -0.1000092625617981,
+              0.2252054214477539
+            ],
+            "eef_minus_bag_robot_m": [
+              -0.01775216620852417,
+              -0.17544782841888176,
+              0.22520005591429557
+            ],
+            "distance_to_bag_origin_m": 0.28602821899244757,
+            "gripper_joint_positions": [
+              0.04906011372804642,
+              0.04905988648533821
+            ]
+          }
+        }
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env01/progress/env01-ep8180-f1377-f1840-r004-a01.jsonl",
+      "video": "env01/videos/env01-ep8180-f1377-f1840-r004-a01.mp4",
+      "video_bytes": 1687271
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r004-a01",
+      "seed": 49,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.70692841359934,
+          "control_tick": 18,
+          "eef_minus_bag_robot_cm": [
+            -72.97245240854994,
+            16.53660300169951,
+            -53.02568549192307
+          ]
+        },
+        "right": {
+          "distance_cm": 24.34700784250082,
+          "control_tick": 374,
+          "eef_minus_bag_robot_cm": [
+            -13.527170625598583,
+            -18.17922012354887,
+            8.905529708341996
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {
+          "first_observed_closing": {
+            "control_tick": 610,
+            "eef_world_m": [
+              7.391817569732666,
+              -0.5672540068626404,
+              1.2231955528259277
+            ],
+            "eef_minus_bag_world_m": [
+              -0.1617603302001953,
+              -0.08564487099647522,
+              0.24708962440490723
+            ],
+            "eef_minus_bag_robot_m": [
+              -0.044844377513937855,
+              -0.1774707706588817,
+              0.24707862148661366
+            ],
+            "distance_to_bag_origin_m": 0.30749752981615514,
+            "gripper_joint_positions": [
+              0.0492476150393486,
+              0.04924851283431053
+            ]
+          }
+        }
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env02/progress/env02-ep8180-f1377-f1840-r004-a01.jsonl",
+      "video": "env02/videos/env02-ep8180-f1377-f1840-r004-a01.mp4",
+      "video_bytes": 1639600
+    },
+    {
+      "unit_id": "env01-ep8180-f1377-f1840-r005-a01",
+      "seed": 50,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 91.94278401374977,
+          "control_tick": 5,
+          "eef_minus_bag_robot_cm": [
+            -73.23726689652685,
+            15.972616054107228,
+            -53.24147937737277
+          ]
+        },
+        "right": {
+          "distance_cm": 27.09363013734889,
+          "control_tick": 323,
+          "eef_minus_bag_robot_cm": [
+            -12.127532889901188,
+            -20.16937890988991,
+            13.423265075764096
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {
+          "first_observed_closing": {
+            "control_tick": 914,
+            "eef_world_m": [
+              7.076231479644775,
+              -0.2431170642375946,
+              1.6669238805770874
+            ],
+            "eef_minus_bag_world_m": [
+              -0.47734594345092773,
+              0.2384924292564392,
+              0.6908180117607117
+            ],
+            "eef_minus_bag_robot_m": [
+              -0.4983398242566002,
+              -0.19107443646741779,
+              0.6907353147282658
+            ],
+            "distance_to_bag_origin_m": 0.8729073913736306,
+            "gripper_joint_positions": [
+              0.04981367662549019,
+              0.049812451004981995
+            ]
+          }
+        }
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env01/progress/env01-ep8180-f1377-f1840-r005-a01.jsonl",
+      "video": "env01/videos/env01-ep8180-f1377-f1840-r005-a01.mp4",
+      "video_bytes": 1604118
+    },
+    {
+      "unit_id": "env02-ep8180-f1377-f1840-r005-a01",
+      "seed": 51,
+      "valid": true,
+      "success": false,
+      "physical_steps": 926,
+      "stages": [
+        {
+          "stage_id": "task040_1967bff4ce71",
+          "occurrence_id": "skill_3",
+          "status": "failed",
+          "steps": 926,
+          "reason": "stage_timeout"
+        }
+      ],
+      "held_steps": 0,
+      "unknown_steps": 0,
+      "closest_by_arm": {
+        "left": {
+          "distance_cm": 92.04344827745547,
+          "control_tick": 2,
+          "eef_minus_bag_robot_cm": [
+            -73.37300641297529,
+            15.989473580119304,
+            -53.22345548120661
+          ]
+        },
+        "right": {
+          "distance_cm": 30.112577461840733,
+          "control_tick": 837,
+          "eef_minus_bag_robot_cm": [
+            -8.042656140545276,
+            -18.623833408548894,
+            22.25389552671409
+          ]
+        }
+      },
+      "operational_gripper_events": {
+        "left": {},
+        "right": {
+          "first_observed_closing": {
+            "control_tick": 359,
+            "eef_world_m": [
+              6.969172477722168,
+              -0.3704133927822113,
+              1.1879042387008667
+            ],
+            "eef_minus_bag_world_m": [
+              -0.5844035148620605,
+              0.11119779944419861,
+              0.21179825067520142
+            ],
+            "eef_minus_bag_robot_m": [
+              -0.46374782118739033,
+              -0.37264494226261985,
+              0.21171827236831794
+            ],
+            "distance_to_bag_origin_m": 0.6314672737153038,
+            "gripper_joint_positions": [
+              0.04981158301234245,
+              0.04981189966201782
+            ]
+          }
+        }
+      },
+      "final_truth": {
+        "open": true,
+        "inside": false,
+        "on_bar": true,
+        "toggled_on": false,
+        "held": false,
+        "grasp_unknown": false
+      },
+      "trace": "env02/progress/env02-ep8180-f1377-f1840-r005-a01.jsonl",
+      "video": "env02/videos/env02-ep8180-f1377-f1840-r005-a01.mp4",
+      "video_bytes": 1758748
+    }
+  ]
+}

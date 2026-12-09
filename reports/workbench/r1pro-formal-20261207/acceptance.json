@@ -1,0 +1,516 @@
+{
+  "candidate": "/nvme3/projects/memory_vla",
+  "deployed": true,
+  "checks": [
+    {
+      "width": 1440,
+      "job": "3f8f7ed3da3f",
+      "target": {
+        "run": "b1k2026/3f8f7ed3da3f",
+        "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      },
+      "api": {
+        "status": 200,
+        "target": {
+          "run": "b1k2026/3f8f7ed3da3f",
+          "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+        },
+        "available": true,
+        "identity": {
+          "unit_id": "ep8187-f1808-f2229-r001-a01",
+          "seed": 43,
+          "attempt": 1,
+          "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+          "attempt_index": 1,
+          "source_episode_id": 8187,
+          "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+          "trace_sha256": "3552bbc19e1a7fc82f2c09e1abbacb47ac64b16906aae8d4d25a58b02f09705c"
+        },
+        "qDimensions": [
+          28
+        ],
+        "actionDimensions": [
+          23
+        ],
+        "controls": 23,
+        "urdf": "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+      },
+      "axis": [
+        "-175",
+        "-87.5",
+        "0",
+        "87.5",
+        "175"
+      ],
+      "controls": {
+        "count": 23,
+        "groups": [
+          "base",
+          "torso",
+          "left_arm",
+          "right_arm"
+        ],
+        "J4": {
+          "index": 6,
+          "id": "torso_joint4",
+          "group": "torso",
+          "label": "J4",
+          "unit": "°",
+          "state_indices": [
+            9
+          ],
+          "lower": -174.99849936680735,
+          "upper": 174.99849936680735,
+          "kind": "angle"
+        },
+        "highlight": "torso_joint4"
+      },
+      "visible_group_counts": {
+        "底盘": 3,
+        "躯干": 4,
+        "左臂": 8,
+        "右臂": 8
+      },
+      "highlight_draw": [
+        {
+          "text": "torso_joint4",
+          "color": "#3979c9"
+        }
+      ],
+      "default_open": true,
+      "timeline_pose_changed": true,
+      "wheel_zoom_changed": true,
+      "pointer_rotation_changed": true,
+      "two_fingers_mm": true,
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/r1pro-formal-20261207/3f8f7ed3da3f-1440.png",
+      "lineage_link": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%223f8f7ed3da3f%22%2C%22episode_key%22%3A%22native%3Aep8187-f1808-f2229-r001-a01%22%7D"
+    },
+    {
+      "width": 1440,
+      "job": "e4042735121f",
+      "target": {
+        "run": "b1k2026/e4042735121f",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "api": {
+        "status": 200,
+        "target": {
+          "run": "b1k2026/e4042735121f",
+          "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+        },
+        "available": true,
+        "identity": {
+          "unit_id": "ep8185-f1622-f2173-r001-a01",
+          "seed": 42,
+          "attempt": 1,
+          "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+          "attempt_index": 1,
+          "source_episode_id": 8185,
+          "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+          "trace_sha256": "6b32b7b16c50965658a555fc79c6f88dc752c6b6ac01b678267b4406c199540a"
+        },
+        "qDimensions": [
+          28
+        ],
+        "actionDimensions": [
+          23
+        ],
+        "controls": 23,
+        "urdf": "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+      },
+      "axis": [
+        "-175",
+        "-87.5",
+        "0",
+        "87.5",
+        "175"
+      ],
+      "controls": {
+        "count": 23,
+        "groups": [
+          "base",
+          "torso",
+          "left_arm",
+          "right_arm"
+        ],
+        "J4": {
+          "index": 6,
+          "id": "torso_joint4",
+          "group": "torso",
+          "label": "J4",
+          "unit": "°",
+          "state_indices": [
+            9
+          ],
+          "lower": -174.99849936680735,
+          "upper": 174.99849936680735,
+          "kind": "angle"
+        },
+        "highlight": "torso_joint4"
+      },
+      "visible_group_counts": {
+        "底盘": 3,
+        "躯干": 4,
+        "左臂": 8,
+        "右臂": 8
+      },
+      "highlight_draw": [
+        {
+          "text": "torso_joint4",
+          "color": "#3979c9"
+        }
+      ],
+      "default_open": true,
+      "timeline_pose_changed": true,
+      "wheel_zoom_changed": true,
+      "pointer_rotation_changed": true,
+      "two_fingers_mm": true,
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/r1pro-formal-20261207/e4042735121f-1440.png",
+      "lineage_link": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%22e4042735121f%22%2C%22episode_key%22%3A%22native%3Aep8185-f1622-f2173-r001-a01%22%7D"
+    },
+    {
+      "width": 1440,
+      "job": "8da3174da770",
+      "target": {
+        "run": "b1k2026/8da3174da770",
+        "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      },
+      "api": {
+        "status": 200,
+        "target": {
+          "run": "b1k2026/8da3174da770",
+          "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+        },
+        "available": true,
+        "identity": {
+          "unit_id": "ep8187-f1808-f2229-r001-a01",
+          "seed": 43,
+          "attempt": 1,
+          "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+          "attempt_index": 1,
+          "source_episode_id": 8187,
+          "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+          "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+        },
+        "qDimensions": [
+          28
+        ],
+        "actionDimensions": [
+          23
+        ],
+        "controls": 23,
+        "urdf": "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+      },
+      "axis": [
+        "-175",
+        "-87.5",
+        "0",
+        "87.5",
+        "175"
+      ],
+      "controls": {
+        "count": 23,
+        "groups": [
+          "base",
+          "torso",
+          "left_arm",
+          "right_arm"
+        ],
+        "J4": {
+          "index": 6,
+          "id": "torso_joint4",
+          "group": "torso",
+          "label": "J4",
+          "unit": "°",
+          "state_indices": [
+            9
+          ],
+          "lower": -174.99849936680735,
+          "upper": 174.99849936680735,
+          "kind": "angle"
+        },
+        "highlight": "torso_joint4"
+      },
+      "visible_group_counts": {
+        "底盘": 3,
+        "躯干": 4,
+        "左臂": 8,
+        "右臂": 8
+      },
+      "highlight_draw": [
+        {
+          "text": "torso_joint4",
+          "color": "#3979c9"
+        }
+      ],
+      "default_open": true,
+      "timeline_pose_changed": true,
+      "wheel_zoom_changed": true,
+      "pointer_rotation_changed": true,
+      "two_fingers_mm": true,
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/r1pro-formal-20261207/8da3174da770-1440.png",
+      "lineage_link": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%228da3174da770%22%2C%22episode_key%22%3A%22native%3Aep8187-f1808-f2229-r001-a01%22%7D",
+      "legacy_L2": {
+        "sha256": "9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740",
+        "screenshot": "/nvme3/projects/memory_vla/reports/workbench/r1pro-formal-20261207/8da3174da770-1440-L2.png",
+        "image_url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=lambda0-right-arm-tick0",
+        "decoded": true
+      }
+    },
+    {
+      "width": 1920,
+      "job": "3f8f7ed3da3f",
+      "target": {
+        "run": "b1k2026/3f8f7ed3da3f",
+        "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      },
+      "api": {
+        "status": 200,
+        "target": {
+          "run": "b1k2026/3f8f7ed3da3f",
+          "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+        },
+        "available": true,
+        "identity": {
+          "unit_id": "ep8187-f1808-f2229-r001-a01",
+          "seed": 43,
+          "attempt": 1,
+          "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+          "attempt_index": 1,
+          "source_episode_id": 8187,
+          "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+          "trace_sha256": "3552bbc19e1a7fc82f2c09e1abbacb47ac64b16906aae8d4d25a58b02f09705c"
+        },
+        "qDimensions": [
+          28
+        ],
+        "actionDimensions": [
+          23
+        ],
+        "controls": 23,
+        "urdf": "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+      },
+      "axis": [
+        "-175",
+        "-87.5",
+        "0",
+        "87.5",
+        "175"
+      ],
+      "controls": {
+        "count": 23,
+        "groups": [
+          "base",
+          "torso",
+          "left_arm",
+          "right_arm"
+        ],
+        "J4": {
+          "index": 6,
+          "id": "torso_joint4",
+          "group": "torso",
+          "label": "J4",
+          "unit": "°",
+          "state_indices": [
+            9
+          ],
+          "lower": -174.99849936680735,
+          "upper": 174.99849936680735,
+          "kind": "angle"
+        },
+        "highlight": "torso_joint4"
+      },
+      "visible_group_counts": {
+        "底盘": 3,
+        "躯干": 4,
+        "左臂": 8,
+        "右臂": 8
+      },
+      "highlight_draw": [
+        {
+          "text": "torso_joint4",
+          "color": "#3979c9"
+        }
+      ],
+      "default_open": true,
+      "timeline_pose_changed": true,
+      "wheel_zoom_changed": true,
+      "pointer_rotation_changed": true,
+      "two_fingers_mm": true,
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/r1pro-formal-20261207/3f8f7ed3da3f-1920.png",
+      "lineage_link": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%223f8f7ed3da3f%22%2C%22episode_key%22%3A%22native%3Aep8187-f1808-f2229-r001-a01%22%7D"
+    },
+    {
+      "width": 1920,
+      "job": "e4042735121f",
+      "target": {
+        "run": "b1k2026/e4042735121f",
+        "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+      },
+      "api": {
+        "status": 200,
+        "target": {
+          "run": "b1k2026/e4042735121f",
+          "episode_key": "native:ep8185-f1622-f2173-r001-a01"
+        },
+        "available": true,
+        "identity": {
+          "unit_id": "ep8185-f1622-f2173-r001-a01",
+          "seed": 42,
+          "attempt": 1,
+          "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+          "attempt_index": 1,
+          "source_episode_id": 8185,
+          "state_ref": "native-state:a0f56877812cfc5c61b3ae1710548104d24fc47f2e9f3c40edc395f676192278",
+          "trace_sha256": "6b32b7b16c50965658a555fc79c6f88dc752c6b6ac01b678267b4406c199540a"
+        },
+        "qDimensions": [
+          28
+        ],
+        "actionDimensions": [
+          23
+        ],
+        "controls": 23,
+        "urdf": "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+      },
+      "axis": [
+        "-175",
+        "-87.5",
+        "0",
+        "87.5",
+        "175"
+      ],
+      "controls": {
+        "count": 23,
+        "groups": [
+          "base",
+          "torso",
+          "left_arm",
+          "right_arm"
+        ],
+        "J4": {
+          "index": 6,
+          "id": "torso_joint4",
+          "group": "torso",
+          "label": "J4",
+          "unit": "°",
+          "state_indices": [
+            9
+          ],
+          "lower": -174.99849936680735,
+          "upper": 174.99849936680735,
+          "kind": "angle"
+        },
+        "highlight": "torso_joint4"
+      },
+      "visible_group_counts": {
+        "底盘": 3,
+        "躯干": 4,
+        "左臂": 8,
+        "右臂": 8
+      },
+      "highlight_draw": [
+        {
+          "text": "torso_joint4",
+          "color": "#3979c9"
+        }
+      ],
+      "default_open": true,
+      "timeline_pose_changed": true,
+      "wheel_zoom_changed": true,
+      "pointer_rotation_changed": true,
+      "two_fingers_mm": true,
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/r1pro-formal-20261207/e4042735121f-1920.png",
+      "lineage_link": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%22e4042735121f%22%2C%22episode_key%22%3A%22native%3Aep8185-f1622-f2173-r001-a01%22%7D"
+    },
+    {
+      "width": 1920,
+      "job": "8da3174da770",
+      "target": {
+        "run": "b1k2026/8da3174da770",
+        "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+      },
+      "api": {
+        "status": 200,
+        "target": {
+          "run": "b1k2026/8da3174da770",
+          "episode_key": "native:ep8187-f1808-f2229-r001-a01"
+        },
+        "available": true,
+        "identity": {
+          "unit_id": "ep8187-f1808-f2229-r001-a01",
+          "seed": 43,
+          "attempt": 1,
+          "checkpoint_sha256": "925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da",
+          "attempt_index": 1,
+          "source_episode_id": 8187,
+          "state_ref": "native-state:167b0fdc2d4de23578af4ac4599a11cfd81a7e6bd029cccb00e6cf541aea9429",
+          "trace_sha256": "c7c3ed55d98b1acee1b21e293328eaf4a8d18afcc92d756ae350ca277e5834ff"
+        },
+        "qDimensions": [
+          28
+        ],
+        "actionDimensions": [
+          23
+        ],
+        "controls": 23,
+        "urdf": "b0d76760cbedfbcbe1ddc280380dd5f497bbca380313bc096d7239a2c50dae61"
+      },
+      "axis": [
+        "-175",
+        "-87.5",
+        "0",
+        "87.5",
+        "175"
+      ],
+      "controls": {
+        "count": 23,
+        "groups": [
+          "base",
+          "torso",
+          "left_arm",
+          "right_arm"
+        ],
+        "J4": {
+          "index": 6,
+          "id": "torso_joint4",
+          "group": "torso",
+          "label": "J4",
+          "unit": "°",
+          "state_indices": [
+            9
+          ],
+          "lower": -174.99849936680735,
+          "upper": 174.99849936680735,
+          "kind": "angle"
+        },
+        "highlight": "torso_joint4"
+      },
+      "visible_group_counts": {
+        "底盘": 3,
+        "躯干": 4,
+        "左臂": 8,
+        "右臂": 8
+      },
+      "highlight_draw": [
+        {
+          "text": "torso_joint4",
+          "color": "#3979c9"
+        }
+      ],
+      "default_open": true,
+      "timeline_pose_changed": true,
+      "wheel_zoom_changed": true,
+      "pointer_rotation_changed": true,
+      "two_fingers_mm": true,
+      "screenshot": "/nvme3/projects/memory_vla/reports/workbench/r1pro-formal-20261207/8da3174da770-1920.png",
+      "lineage_link": "http://127.0.0.1:8765/?benchmark=b1k2026&page=results&lineage_target=%7B%22type%22%3A%22eval%22%2C%22benchmark%22%3A%22b1k2026%22%2C%22run%22%3A%228da3174da770%22%2C%22episode_key%22%3A%22native%3Aep8187-f1808-f2229-r001-a01%22%7D",
+      "legacy_L2": {
+        "sha256": "9adf24a884b6e0bd927538d3f1b3267dd0c5193d79271c6a1ce260de97b64740",
+        "screenshot": "/nvme3/projects/memory_vla/reports/workbench/r1pro-formal-20261207/8da3174da770-1920-L2.png",
+        "image_url": "http://127.0.0.1:8765/api/episode-diagnostics/image?run=b1k2026%2F8da3174da770&episode_key=native%3Aep8187-f1808-f2229-r001-a01&frame=lambda0-right-arm-tick0",
+        "decoded": true
+      }
+    }
+  ]
+}

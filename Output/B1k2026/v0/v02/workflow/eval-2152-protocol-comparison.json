@@ -1,0 +1,12 @@
+{
+  "parent_baseline_job": "b0ded3c75cd8",
+  "evaluation_job": "d8829542a518",
+  "stage_fields_exactly_equal": ["scene_protocol", "source_episode_id", "registry_sha256", "bundle_job", "bundle_sha256", "task_prompt", "selection", "valid_unit_budget"],
+  "all_10_unit_definitions_exactly_equal": true,
+  "policy_fields_exactly_equal": ["control_mode", "rtc", "language", "session_isolation"],
+  "valid_action_steps": {"parent": 16, "v02": 16},
+  "evaluator_fields_exactly_equal": ["n_action_steps", "max_steps", "video_steps_per_render", "seed_stride", "env"],
+  "different_recorded_execution_source_files": ["benchmarks/b1k2026/evaluation/stage_bundle.py", "benchmarks/b1k2026/evaluation/stage_native.py", "benchmarks/b1k2026/evaluation/runner.py", "benchmarks/b1k2026/evaluation/evaluator.py"],
+  "same_recorded_physics_backend_and_stage_success_predicates": true,
+  "interpretation": "Matched existing native grasp stage protocol and units; execution source hashes are retained in each job, not claimed byte-identical. Exploratory parent comparison; no no-FK 2000-step continuation control was trained."
+}

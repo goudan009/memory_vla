@@ -1,0 +1,265 @@
+{
+  "source": "6180e3b1",
+  "checks": {
+    "task40_default": {
+      "scope": "full_task",
+      "target": {
+        "run": "b1k2026/c24833597ad6",
+        "episode_key": "native:env01/json/make_microwave_popcorn_301_0.json"
+      },
+      "identity": {
+        "key": "native:env01/json/make_microwave_popcorn_301_0.json",
+        "instance_id": 301,
+        "rollout_id": 0,
+        "result_sha256": "6c8ae5915945ad0d267ab816d21cbc944a43bf7192b519d33a28c95c691024fe",
+        "progress_sha256": "cb8245e26deaf658b79c5367381995ee431b190c87162e015677590359831250"
+      },
+      "summary": {
+        "control_steps": 4857
+      },
+      "view": "conditions",
+      "conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "events": [
+        {
+          "tick": 1,
+          "conditions": [
+            {
+              "id": 0,
+              "satisfied": false,
+              "ever_satisfied": false
+            },
+            {
+              "id": 1,
+              "satisfied": false,
+              "ever_satisfied": false
+            }
+          ]
+        }
+      ],
+      "status": "已核对终态的原生条件变化日志",
+      "text": "任务条件动作质量空间定位物理交互闭环纠错任务条件变化 · 不是语义阶段或综合评分原生条件时间轴 · 点击事件查看录像1Step 1 · 未满足2Step 1 · 未满足04857 步蓝色：条件满足；灰色：未确认或未满足。标记为真实日志变化，不代表阶段顺序。1. 未观察到满足cooked__popcorn1 is real2. 未观察到满足popcorn__bag1 is contains cooked__popcorn1数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "rows": 2,
+      "stripCount": 1,
+      "buttons": 10,
+      "treeEpisodes": 0,
+      "overflow": false
+    },
+    "condition_event_click": {
+      "tick": 1,
+      "time": 0,
+      "label": "控制时间轴Step 1 / 4857录像与控制步按进度近似联动 · 非逐帧标定；热图取最近采集帧。"
+    },
+    "condition_timeline_to_video": {
+      "tick": 1000,
+      "time": 2.0897673460984145,
+      "duration": 10.15,
+      "end": 4857
+    },
+    "condition_video_to_timeline_and_tabs": {
+      "tick": 2429,
+      "range": "2429"
+    },
+    "full_other_l1_missing": {
+      "动作质量": {
+        "text": "任务条件动作质量空间定位物理交互闭环纠错历史完整任务未采集动作或关节时序，不能从录像反推。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+        "paths": 0
+      },
+      "空间定位": {
+        "text": "任务条件动作质量空间定位物理交互闭环纠错该完整任务尚未绑定此类任务对象、物理状态或参考位姿数据。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+        "paths": 0
+      },
+      "物理交互": {
+        "text": "任务条件动作质量空间定位物理交互闭环纠错该完整任务尚未绑定此类任务对象、物理状态或参考位姿数据。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+        "paths": 0
+      },
+      "闭环纠错": {
+        "text": "任务条件动作质量空间定位物理交互闭环纠错该完整任务尚未绑定此类任务对象、物理状态或参考位姿数据。数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+        "paths": 0
+      }
+    },
+    "rapid_full_identity": {
+      "index": 9,
+      "identity": {
+        "key": "native:env02/json/make_microwave_popcorn_302_3.json",
+        "instance_id": 302,
+        "rollout_id": 3,
+        "result_sha256": "a1c1a71f9f5bf330386cf9251532292f3176235de3d243f39078a4324be8de8e",
+        "progress_sha256": "6cdb1b39520b188585d760adc6daf3751bd1b3eaf3787f38dd58e091997dd65e"
+      },
+      "target": {
+        "run": "b1k2026/c24833597ad6",
+        "episode_key": "native:env02/json/make_microwave_popcorn_302_3.json"
+      },
+      "conditions": [
+        {
+          "id": 0,
+          "label": "cooked__popcorn1 is real",
+          "satisfied": false,
+          "ever_satisfied": false
+        },
+        {
+          "id": 1,
+          "label": "popcorn__bag1 is contains cooked__popcorn1",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ]
+    },
+    "rapid_full_sequence": [
+      {
+        "index": 2,
+        "key": "env01/json/make_microwave_popcorn_301_1.json",
+        "video": "env01/videos/make_microwave_popcorn_301_1.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_1.mp4"
+      },
+      {
+        "index": 6,
+        "key": "env02/json/make_microwave_popcorn_302_0.json",
+        "video": "env02/videos/make_microwave_popcorn_302_0.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_0.mp4"
+      },
+      {
+        "index": 3,
+        "key": "env01/json/make_microwave_popcorn_301_2.json",
+        "video": "env01/videos/make_microwave_popcorn_301_2.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_2.mp4"
+      },
+      {
+        "index": 10,
+        "key": "env02/json/make_microwave_popcorn_302_4.json",
+        "video": "env02/videos/make_microwave_popcorn_302_4.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_4.mp4"
+      },
+      {
+        "index": 1,
+        "key": "env01/json/make_microwave_popcorn_301_0.json",
+        "video": "env01/videos/make_microwave_popcorn_301_0.mp4",
+        "expected": "env01/videos/make_microwave_popcorn_301_0.mp4"
+      },
+      {
+        "index": 9,
+        "key": "env02/json/make_microwave_popcorn_302_3.json",
+        "video": "env02/videos/make_microwave_popcorn_302_3.mp4",
+        "expected": "env02/videos/make_microwave_popcorn_302_3.mp4"
+      }
+    ],
+    "task0_default": {
+      "scope": "full_task",
+      "target": {
+        "run": "b1k2026/6c6e74ee73ef",
+        "episode_key": "native:env01/json/turning_on_radio_301_0.json"
+      },
+      "identity": {
+        "key": "native:env01/json/turning_on_radio_301_0.json",
+        "instance_id": 301,
+        "rollout_id": 0,
+        "result_sha256": "45893cc61c161ea311a3d68ad53a5c7ac09a4a813f7d38320bdebdd88b786ae2",
+        "progress_sha256": "d03d84e686c93159033704b0f45114e3c56e9e0d0e7cd6eecdd7ac8d3d124b9e"
+      },
+      "summary": {
+        "control_steps": 3225
+      },
+      "view": "conditions",
+      "conditions": [
+        {
+          "id": 0,
+          "label": "radio_receiver1 is toggled_on",
+          "satisfied": false,
+          "ever_satisfied": false
+        }
+      ],
+      "events": [
+        {
+          "tick": 1,
+          "conditions": [
+            {
+              "id": 0,
+              "satisfied": false,
+              "ever_satisfied": false
+            }
+          ]
+        }
+      ],
+      "text": "任务条件动作质量空间定位物理交互闭环纠错任务条件变化 · 不是语义阶段或综合评分原生条件时间轴 · 点击事件查看录像1Step 1 · 未满足03225 步蓝色：条件满足；灰色：未确认或未满足。标记为真实日志变化，不代表阶段顺序。1. 未观察到满足radio_receiver1 is toggled_on数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "rows": 1,
+      "buttons": 2
+    },
+    "task0_second_env": {
+      "index": 2,
+      "identity": {
+        "key": "native:env02/json/turning_on_radio_302_0.json",
+        "instance_id": 302,
+        "rollout_id": 0,
+        "result_sha256": "3a7f8e0a557f479c2fd6b1b02ee4db4f5370fab797a55cee31196e8055eef381",
+        "progress_sha256": "6aa9c58be886870b7f27529f68a18e90eb9233542a715f7e6dab7f9b2af47762"
+      },
+      "video": "http://127.0.0.1:8765/api/launch/artifact?run=Output%2FB1k2026%2Fv0%2Fv00%2Ftrain_official%2Fstep150000%2Feval%2Ftask000%2Feval003&path=env02%2Fvideos%2Fturning_on_radio_302_0.mp4"
+    },
+    "old_uncollected": {
+      "key": "native:env01/json/make_microwave_popcorn_301_0.json",
+      "conditions": [],
+      "events": [],
+      "text": "任务条件动作质量空间定位物理交互闭环纠错该完整任务没有保存可核验的原生任务条件数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。",
+      "charts": 0
+    },
+    "old_unknown_predicates": {
+      "conditions": [],
+      "events": [],
+      "text": "任务条件动作质量空间定位物理交互闭环纠错该完整任务没有保存可核验的原生任务条件数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+    },
+    "stage_default": {
+      "stage": true,
+      "target": {
+        "run": "b1k2026/2dddb45f6bd5",
+        "episode_key": "native:env01-ep8182-f1712-f2189-r001-a01"
+      },
+      "scope": null,
+      "view": "spatial",
+      "tabs": [
+        "L1 行为",
+        "L2 视觉",
+        "L3 网络",
+        "L4 因果"
+      ],
+      "l1": [
+        "空间定位",
+        "动作质量",
+        "物理交互",
+        "闭环纠错"
+      ]
+    },
+    "stage_heatmap": {
+      "frames": 3,
+      "images": [
+        {
+          "width": 1210,
+          "height": 1320
+        }
+      ],
+      "caption": "‹采集 Step 0 · 1/1 · 当前采集帧›右臂左臂全局λ0真实右臂Query（有效残差关闭；非TCP）数据说明按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。"
+    },
+    "browser_errors": []
+  },
+  "screenshots": [
+    "/nvme3/projects/memory_vla/reports/workbench/full-task-6180e3b1-20261207/01-1440-task40-conditions.png",
+    "/nvme3/projects/memory_vla/reports/workbench/full-task-6180e3b1-20261207/02-1440-task40-controls.png",
+    "/nvme3/projects/memory_vla/reports/workbench/full-task-6180e3b1-20261207/03-1920-task0-conditions.png",
+    "/nvme3/projects/memory_vla/reports/workbench/full-task-6180e3b1-20261207/04-1920-task0-controls.png",
+    "/nvme3/projects/memory_vla/reports/workbench/full-task-6180e3b1-20261207/05-1440-historical-uncollected.png",
+    "/nvme3/projects/memory_vla/reports/workbench/full-task-6180e3b1-20261207/06-1440-stage-action-regression.png",
+    "/nvme3/projects/memory_vla/reports/workbench/full-task-6180e3b1-20261207/07-1440-stage-heatmap-regression.png"
+  ]
+}

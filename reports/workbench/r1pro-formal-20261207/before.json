@@ -1,0 +1,13 @@
+{
+  "head": "3b69beb6d853c3fa5dc4d2327db6da033224d503",
+  "index_sha256": "b11df41db6a78749f655cb035cbf4535c94e4ad48af8e70804f36fa6d5b9cb9b",
+  "unrelated": {
+    "AGENTS.md": "0e9c2a0e1941d498a5ff979c50922d99b757cf95e1e2d0bc3524f5a6ea58fa4a",
+    "benchmarks/b1k2026/evaluation/evaluator.py": "ff4c162ecba5048b7989eefa053510ede30149b4dcd3d846799878e0c7d1d290",
+    "benchmarks/b1k2026/evaluation/progress.py": "4b9f5d3691e9e952aaf0ec8d07f9bccbca1109b238480ef4b578b1a05e8802cb",
+    "reports/training/night-20261203/status.json": "526144282a9c21ec6d43bdc10223fe6962e8f61cc5c191a68e656593ca4eb73d",
+    "tests/test_workbench_episode_diagnostics.py": "9916c8d86b49f61bd126900456cff23d7e61d9ab2ac65d8363f2acf355edd1b2",
+    "workbench/mcp/README.md": "40472ded52c39d6a8e9e051de9092fba8f01119ea662d33cea6c851ea0599c0d",
+    "workbench/mcp/server.py": "e5cd797c0640f40c44f1bb5351e2f622fcf634bc039561bd5d852c3bcd7d7307"
+  }
+}

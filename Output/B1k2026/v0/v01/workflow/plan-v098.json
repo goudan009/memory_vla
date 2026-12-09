@@ -1,0 +1,48 @@
+{
+  "version": "v098",
+  "reason": "用户新批准阶段随机采样单变量对照，新增CPU与四步严格恢复节点",
+  "created_at": "2026-12-08",
+  "author": "local-deployment-session",
+  "continues": "v097",
+  "category": "research",
+  "topic": "rg-v01-localization",
+  "scheme": "rg-v01-stage-random-sampling",
+  "goal": "仅切换阶段内采样为 global_random，比较阶段随机顺序对抓袋训练的影响",
+  "approval": "用户 2026-12-08 request_id=v01-stage-random-preflight-2c935618-20261208 明确批准",
+  "run_id": "b1k2026__v0__v01__train002",
+  "parent_reference": "b1k2026__v0__v01__train001 recipe comparator only; independent generic-base initialization",
+  "mainline": [
+    "cpu-stage-sharding",
+    "strict-recovery-preflight",
+    "formal-training"
+  ],
+  "nodes": [
+    {
+      "id": "cpu-stage-sharding",
+      "title": "真实阶段随机采样CPU验收",
+      "after": [],
+      "acceptance": "真实180/20阶段anchor；global_random双rank不重叠且全覆盖；epoch顺序变化；native_shards不回归；factory传递sampling_mode"
+    },
+    {
+      "id": "strict-recovery-preflight",
+      "title": "四步工程严格暂停恢复验收",
+      "after": ["cpu-stage-sharding"],
+      "acceptance": "V0.1真实geometry凭证复用、4步/2步暂停、严格resume重建rank schedule并保留全部训练状态"
+    },
+    {
+      "id": "formal-training",
+      "title": "阶段随机采样20k正式训练",
+      "after": ["strict-recovery-preflight"],
+      "acceptance": "同base独立20k正式训练，GPU2/3、effective batch64、保存4/6/12/20k；首步与PID可核对"
+    }
+  ],
+  "limits": {
+    "new_agents": 0,
+    "gpus": [2, 3],
+    "changed_variable": "sampling_mode=global_random",
+    "new_training": 1,
+    "modify_training": false,
+    "gpu0_1_untouched": true
+  },
+  "git": "cloud commit 2c935618bb7b6d7e4cd625f97507391e82871c99; local plan record only"
+}

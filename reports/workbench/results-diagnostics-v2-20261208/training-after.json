@@ -1,0 +1,66 @@
+{
+  "id": "b1k2026__v0__v02__train001",
+  "run": "b1k2026__v0__v02__train001",
+  "training_run_id": "b1k2026__v0__v02__train001",
+  "benchmark": "b1k2026",
+  "version": "V_0_2",
+  "display_version": "V0_2",
+  "method_family": "V0",
+  "arm": "baseline",
+  "tasks": [
+    40
+  ],
+  "max_steps": 2000,
+  "training_scope": {
+    "kind": "full",
+    "label": "完整任务"
+  },
+  "initiator": "agent",
+  "parameter_summary": {
+    "learning_rate": 1e-05,
+    "global_decisions": 64,
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+  },
+  "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001",
+  "gpu_index": null,
+  "gpus": [
+    3
+  ],
+  "notes": "V0.2 Train009原20k权重初始化FK短续训；fresh optimizer，额外2000步，无额外对照。",
+  "validation_revision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "worker_alive": true,
+  "category": "formal_training",
+  "formal_training_number": 1,
+  "experiment_continuation": null,
+  "additional_training_step": null,
+  "can_stop": true,
+  "can_cancel": false,
+  "queue": {
+    "status": "training",
+    "created_at": "2026-12-08T18:51:13.148163",
+    "previous_state": {},
+    "jobs": [
+      {
+        "run": "b1k2026__v0__v02__train001",
+        "arm": "baseline"
+      }
+    ],
+    "checked_at": 1796733581.2949727,
+    "affected_runs": [
+      "b1k2026__v0__v02__train001"
+    ],
+    "supervisor_alive": true
+  },
+  "stop_step_editable": true,
+  "stop_boundary": "checkpoint",
+  "stop_after_step": null,
+  "can_delete_files": true,
+  "can_delete_checkpoint": true,
+  "delete_requires_preview": true,
+  "checkpoint_interval": 500,
+  "can_delete": false,
+  "state": "running",
+  "step": 1491,
+  "pid": 4139830,
+  "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step001000/checkpoint"
+}

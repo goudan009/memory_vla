@@ -1,0 +1,17 @@
+{
+  "job_id": "d8829542a518",
+  "video_count": 10,
+  "all_videos_passed_ffprobe": true,
+  "all_videos_artifact_range_status": 206,
+  "all_videos_range_read_bytes": 64,
+  "codec": "h264",
+  "width": 672,
+  "height": 448,
+  "frames_each": 926,
+  "fps": "30/1",
+  "duration_s_each": 30.867,
+  "paths_and_sizes": "workflow/eval-2152-physical-results.json rows[].video / video_bytes",
+  "manual_content_reviews": 0,
+  "vlm_used": false,
+  "note": "Container/stream metadata and HTTP readability checked; no video content interpretation."
+}

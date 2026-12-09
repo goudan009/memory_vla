@@ -1,0 +1,21 @@
+{
+  "head": "3b69beb6d853c3fa5dc4d2327db6da033224d503",
+  "index_sha256": "b11df41db6a78749f655cb035cbf4535c94e4ad48af8e70804f36fa6d5b9cb9b",
+  "unrelated": {
+    "AGENTS.md": "0e9c2a0e1941d498a5ff979c50922d99b757cf95e1e2d0bc3524f5a6ea58fa4a",
+    "benchmarks/b1k2026/evaluation/evaluator.py": "ff4c162ecba5048b7989eefa053510ede30149b4dcd3d846799878e0c7d1d290",
+    "benchmarks/b1k2026/evaluation/progress.py": "4b9f5d3691e9e952aaf0ec8d07f9bccbca1109b238480ef4b578b1a05e8802cb",
+    "reports/training/night-20261203/status.json": "526144282a9c21ec6d43bdc10223fe6962e8f61cc5c191a68e656593ca4eb73d",
+    "tests/test_workbench_episode_diagnostics.py": "9916c8d86b49f61bd126900456cff23d7e61d9ab2ac65d8363f2acf355edd1b2",
+    "workbench/mcp/README.md": "40472ded52c39d6a8e9e051de9092fba8f01119ea662d33cea6c851ea0599c0d",
+    "workbench/mcp/server.py": "e5cd797c0640f40c44f1bb5351e2f622fcf634bc039561bd5d852c3bcd7d7307"
+  },
+  "files": {
+    "workbench/artifacts/episode_diagnostics.py": "9ae23b86932a8d75684151bd562c7d9f8d89c7bcee5f556915af279d2b5304a6",
+    "workbench/ui/result_viewer.html": "30bd8dfd8d1ff5cc77f45608e668187ee0615cf72de2d43838d811489dd23681",
+    "workbench/artifacts/r1pro_control_pose.py": "b6112caced58dc6ebd32d065ed48fafd2871afb59691766c6b068504644c99f8"
+  },
+  "script_sha256": "248e70e0561bf1cbeaa58fbe26f793feb04d9dc2bb63504f87afbc0f81440d15",
+  "pid_8765": "2741380",
+  "pid_8767_unchanged": "2710118"
+}

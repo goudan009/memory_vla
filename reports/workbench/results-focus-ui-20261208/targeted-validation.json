@@ -1,0 +1,80 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "real XYZ path coordinates invert to API values",
+      "result": [
+        {
+          "axis": "X",
+          "points": 600,
+          "maxError": 1.4210854715202004e-14,
+          "first": -85.82528519514311,
+          "last": -111.66480233044386
+        },
+        {
+          "axis": "Y",
+          "points": 600,
+          "maxError": 3.552713678800501e-14,
+          "first": -26.33275268937699,
+          "last": -40.49188460684851
+        },
+        {
+          "axis": "Z",
+          "points": 600,
+          "maxError": 3.552713678800501e-14,
+          "first": -44.01172905643083,
+          "last": -19.807655649718072
+        }
+      ]
+    },
+    {
+      "name": "real chart pointer click seeks real video",
+      "result": {
+        "tick": 449,
+        "time": 14.966666666666667,
+        "duration": 25,
+        "end": 750
+      }
+    },
+    {
+      "name": "synthetic isolated base/gripper boundary rendering",
+      "evidence_type": "synthetic component test; not real episode values",
+      "result": [
+        {
+          "control": "vx",
+          "injected": [
+            -2.5,
+            2.25
+          ],
+          "plotted": [
+            -2.5,
+            2.25
+          ],
+          "facts": "越界采样2/599最大绝对越界原值-2.5000Step 1 · 定位"
+        },
+        {
+          "control": "right_gripper",
+          "injected": [
+            -2.5,
+            2.25
+          ],
+          "plotted": [
+            -2.5,
+            2.25
+          ],
+          "facts": "越界采样2/599最大绝对越界原值-2.5000Step 1 · 定位"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    "Train008-1440-3D-front.png",
+    "Train008-1440-3D-side.png",
+    "Train008-1440-3D-top.png",
+    "Train008-1920-3D-front.png",
+    "Train008-1920-3D-side.png",
+    "Train008-1920-3D-top.png"
+  ],
+  "errors": [],
+  "writes": []
+}

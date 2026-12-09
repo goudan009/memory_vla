@@ -1,0 +1,2644 @@
+{
+  "detail": {
+    "checkpoint_index": {
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/artifact_paths.py": "aaeacbd2d27b58b344ff81d44a7c3a57e862bc87c55b4f8530333ae4b47dbcfc",
+        "benchmarks/b1k2026/capabilities.py": "89fbe2836de9d1dc17f1dd991f69e8d3c23f93de74e50ae2ebb1ab63dd7f79a5",
+        "benchmarks/b1k2026/contracts.py": "cd7041d0d9dc2c5712af64de3451dfc0d490f9904a74d768371e27f2247d7daf",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/identity.py": "308878b1abdcd6036f8b9aeb8f1066b80841bb5c8ba4f06020094695ab97dcb6",
+        "benchmarks/b1k2026/kinematic_camera_geometry.py": "347ece35dbf031443e4ccfba033656be988df53c551e1629c1e07b35f784358d",
+        "benchmarks/b1k2026/kinematic_geometry_inputs.py": "977e9ee71dd13457bf3d0d6c303ca5d1579039306d11e233005f610db8f8331c",
+        "benchmarks/b1k2026/kinematic_geometry_overlay.py": "6aeb60723025399043b8749695d0caf6eccba44b3163d2db940207f8baee0471",
+        "benchmarks/b1k2026/kinematic_spatial_overlay.py": "ef469fba4260e3029104f9f8c70e70be5719b482f11877d370ca168ea77e741a",
+        "benchmarks/b1k2026/offline_processor.py": "452009e5845e031d3fe2fe658e83fc615d14754f68a2438984908ccafa35307a",
+        "benchmarks/b1k2026/r1pro_fk_action_decode.py": "14bb2e02a7e719e1b2368fb0bba438d45ba9e306f458b6d53075432b6f202de7",
+        "benchmarks/b1k2026/training/config.py": "ffef9bb6462e33e8d792b3ad1e6b16f41aa9387ae84668b23c157e3d0d661fc0",
+        "benchmarks/b1k2026/training/continuation.py": "66b5fc232a347460aa477ef4b82bccd9271a091a7cb21e0271f1eb76df7ae40d",
+        "benchmarks/b1k2026/training/global_sampling.py": "0a51febd93636f9eaf7319880ada1710f6dca55514a403f5e96c285721439ed1",
+        "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+        "benchmarks/b1k2026/training/remote_workbench.py": "a1b7ccc2411550c4e4ca94141c279431acffdd97d52381e50e40b8264495ad36",
+        "benchmarks/b1k2026/training/resume.py": "a589b884ef33d60f46afdbf56311e060412f418f6c94be5c6f73d7ddbb2d2708",
+        "benchmarks/b1k2026/training/sampling.py": "22b2aab27822d353f08602d94d0e4f799f8a02c340ccc8f3ef1e01d9eb4f3837",
+        "benchmarks/b1k2026/training/v02_fk_submission.py": "0e140cd9a1e2631cdf38d9cd31241c3ccf403a1219a262dc9592316d68ae03b7",
+        "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+        "benchmarks/b1k2026/training/workbench.py": "bb1742a59d14da56acf4905ad7f218be43879f7c3fee0800f46a993360a5a058",
+        "benchmarks/b1k2026/training/worker.py": "fffc0e4d1cd03a82c12fca1641d99f012861c4941b0ad21c45f0b0096a090921",
+        "benchmarks/b1k2026/v02_fk_overlay.py": "1c923b37304b2ae6e4d285db4b35ac905f899906c94cc159d8e8f09eeab900eb",
+        "benchmarks/b1k2026/v02_fk_runtime.py": "825554f9aa5b2cc6f13afb02a686cf413518f9207a9c09ab28ef9fd9292b1ace",
+        "benchmarks/b1k2026/whole_body_fk_loss.py": "65fc95160e1685429f4b07b70e21b1c07eea64bf99a151efdb4a9d7f4b4197b5",
+        "train/run_identity.py": "3787b815f045ea7059f3ffb28894c6a53a75863927dea9b617722c14f799f81d",
+        "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "artifact_path": "Output/B1k2026/v0/v02/train001",
+      "base_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+      "batch": {
+        "accumulation": 8,
+        "effective": 64,
+        "microbatch": 8,
+        "world_size": 1
+      },
+      "benchmark": "b1k2026",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step002000/checkpoint",
+      "checkpoint_sha256": "5442efc9c1943576ae58c74168ddf5c5b5caeeb3ad1bd7e230230a08a55e997f",
+      "complete": true,
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "display_version": "V0_2",
+      "experiment_id": null,
+      "language_mode": "task_description",
+      "method_family": "V0",
+      "optimizer_step": 2000,
+      "parameter_update_verified": true,
+      "rank_update_verified": [
+        0
+      ],
+      "recipe_sha256": "6bd6d01efe998bcd4b3e244363dd7657854fc6c0ac2474ba2724c1dad271aaed",
+      "run_id": "b1k2026__v0__v02__train001",
+      "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+      "task_prompts": {
+        "40": "In the kitchen, take the popcorn bag from the countertop, put it into the microwave, and heat it until the popcorn is cooked so the cooked popcorn ends up inside the bag."
+      },
+      "tasks": [
+        40
+      ],
+      "test_id": null,
+      "training_state_sha256": {
+        "dataset_state.json": "19e6cecc4e6020f470079bc8b3a222f557de4d43b692ac4d9e44c576399f011e",
+        "optimizer.pt": "c343b860e45a7a84c63bec6d404ab221361ca8d9aaf3f3839cce6b3a82889650",
+        "rng_state.pth": "8f00f2434e30c360a71d04fc5aa13e69e7aec1956ce9f3d94881a57c3d1ad774",
+        "scheduler.pt": "973cab0933ff7369756666385b7db928d565761f2703f293883d905fd449dcdc",
+        "trainer_state.json": "1166ba71a65da827912c838e5965bba9755a33aabda51a47d11f84dcc84607c4"
+      },
+      "version": "V_0_2",
+      "weight_initialization": {
+        "fk_calibration": {
+          "fk_output_grad_norm": 0.00016477772442158312,
+          "fm_output_grad_norm": 0.00376700796186924,
+          "parent_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+          "scope": "first_real_microbatch_all_ranks",
+          "target_ratio": 0.075,
+          "weight": 1.714586107630376
+        },
+        "fresh_optimizer": true,
+        "parent_run": "b1k2026__v0__v00__train009",
+        "parent_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "parent_step": 20000
+      },
+      "world_size": 1
+    },
+    "checkpoints": [
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step002000/checkpoint",
+        "sha": "5442efc9c1943576ae58c74168ddf5c5b5caeeb3ad1bd7e230230a08a55e997f",
+        "step": 2000,
+        "tasks": [
+          40
+        ],
+        "training_scope": {
+          "kind": "full",
+          "label": "完整任务"
+        }
+      },
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step001000/checkpoint",
+        "sha": "a3bfd562d4febc8338d9ee00a2a46141ee593ea7e8157d46f19075c6b377167e",
+        "step": 1000,
+        "tasks": [
+          40
+        ],
+        "training_scope": {
+          "kind": "full",
+          "label": "完整任务"
+        }
+      },
+      {
+        "language_mode": "task_description",
+        "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step000500/checkpoint",
+        "sha": "1dc9cfa42f3f19759d75b71a818aee2a3b462b2c5f4705c802f34ccb96e6598f",
+        "step": 500,
+        "tasks": [
+          40
+        ],
+        "training_scope": {
+          "kind": "full",
+          "label": "完整任务"
+        }
+      }
+    ],
+    "configuration": {
+      "adapter_root": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c77517465c9831a699ee803ce34036a21304444803af59df7686e0fbfe027fc0",
+      "adapter_source_sha256": {
+        "benchmarks/b1k2026/artifact_paths.py": "aaeacbd2d27b58b344ff81d44a7c3a57e862bc87c55b4f8530333ae4b47dbcfc",
+        "benchmarks/b1k2026/capabilities.py": "89fbe2836de9d1dc17f1dd991f69e8d3c23f93de74e50ae2ebb1ab63dd7f79a5",
+        "benchmarks/b1k2026/contracts.py": "cd7041d0d9dc2c5712af64de3451dfc0d490f9904a74d768371e27f2247d7daf",
+        "benchmarks/b1k2026/data/audit.py": "f2644ed2b902735ca210e57eb3bb7257bd29056fe5597fa7eb34b6b4ff61c073",
+        "benchmarks/b1k2026/data/manifest.py": "25e3ed642ee19f82853384a5159789f599363a7a430d0670c0e2911b6d1ebc1b",
+        "benchmarks/b1k2026/data/prepare.py": "29c5a82be2dd215a560e681693926d95bcbad434c7115d5556fe47c3c3bf5923",
+        "benchmarks/b1k2026/identity.py": "308878b1abdcd6036f8b9aeb8f1066b80841bb5c8ba4f06020094695ab97dcb6",
+        "benchmarks/b1k2026/kinematic_camera_geometry.py": "347ece35dbf031443e4ccfba033656be988df53c551e1629c1e07b35f784358d",
+        "benchmarks/b1k2026/kinematic_geometry_inputs.py": "977e9ee71dd13457bf3d0d6c303ca5d1579039306d11e233005f610db8f8331c",
+        "benchmarks/b1k2026/kinematic_geometry_overlay.py": "6aeb60723025399043b8749695d0caf6eccba44b3163d2db940207f8baee0471",
+        "benchmarks/b1k2026/kinematic_spatial_overlay.py": "ef469fba4260e3029104f9f8c70e70be5719b482f11877d370ca168ea77e741a",
+        "benchmarks/b1k2026/offline_processor.py": "452009e5845e031d3fe2fe658e83fc615d14754f68a2438984908ccafa35307a",
+        "benchmarks/b1k2026/r1pro_fk_action_decode.py": "14bb2e02a7e719e1b2368fb0bba438d45ba9e306f458b6d53075432b6f202de7",
+        "benchmarks/b1k2026/training/config.py": "ffef9bb6462e33e8d792b3ad1e6b16f41aa9387ae84668b23c157e3d0d661fc0",
+        "benchmarks/b1k2026/training/continuation.py": "66b5fc232a347460aa477ef4b82bccd9271a091a7cb21e0271f1eb76df7ae40d",
+        "benchmarks/b1k2026/training/global_sampling.py": "0a51febd93636f9eaf7319880ada1710f6dca55514a403f5e96c285721439ed1",
+        "benchmarks/b1k2026/training/performance.py": "45570c14377af1e4b71917380290496c496e46187dec108056aa8cc86276f18d",
+        "benchmarks/b1k2026/training/remote_workbench.py": "a1b7ccc2411550c4e4ca94141c279431acffdd97d52381e50e40b8264495ad36",
+        "benchmarks/b1k2026/training/resume.py": "a589b884ef33d60f46afdbf56311e060412f418f6c94be5c6f73d7ddbb2d2708",
+        "benchmarks/b1k2026/training/sampling.py": "22b2aab27822d353f08602d94d0e4f799f8a02c340ccc8f3ef1e01d9eb4f3837",
+        "benchmarks/b1k2026/training/v02_fk_submission.py": "0e140cd9a1e2631cdf38d9cd31241c3ccf403a1219a262dc9592316d68ae03b7",
+        "benchmarks/b1k2026/training/video.py": "ff12ba142c59505d47da44848edd71bfb06632b92c5f1b1077a04a4e20384320",
+        "benchmarks/b1k2026/training/workbench.py": "bb1742a59d14da56acf4905ad7f218be43879f7c3fee0800f46a993360a5a058",
+        "benchmarks/b1k2026/training/worker.py": "fffc0e4d1cd03a82c12fca1641d99f012861c4941b0ad21c45f0b0096a090921",
+        "benchmarks/b1k2026/v02_fk_overlay.py": "1c923b37304b2ae6e4d285db4b35ac905f899906c94cc159d8e8f09eeab900eb",
+        "benchmarks/b1k2026/v02_fk_runtime.py": "825554f9aa5b2cc6f13afb02a686cf413518f9207a9c09ab28ef9fd9292b1ace",
+        "benchmarks/b1k2026/whole_body_fk_loss.py": "65fc95160e1685429f4b07b70e21b1c07eea64bf99a151efdb4a9d7f4b4197b5",
+        "train/run_identity.py": "3787b815f045ea7059f3ffb28894c6a53a75863927dea9b617722c14f799f81d",
+        "workbench/jobs/training_queue.py": "596cad6b64741cb8cfe2be23efe485c638512719c2c4c25d71d49d05ea26e452"
+      },
+      "artifact_path": "Output/B1k2026/v0/v02/train001",
+      "batch": {
+        "accumulation": 8,
+        "effective": 64,
+        "microbatch": 8,
+        "world_size": 1
+      },
+      "benchmark": "b1k2026",
+      "data_manifest_sha256": "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786",
+      "display_version": "V0_2",
+      "experiment_id": null,
+      "formal_training": true,
+      "formal_training_number": 1,
+      "gpu": {
+        "index": 3,
+        "total_mb": 81920,
+        "used_mb": 36,
+        "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82"
+      },
+      "gpus": [
+        {
+          "index": 3,
+          "total_mb": 81920,
+          "used_mb": 36,
+          "uuid": "GPU-1bf501ca-0d49-a508-ea75-17e5c5a35e82"
+        }
+      ],
+      "method_family": "V0",
+      "optimizer_steps": 2000,
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001",
+      "python": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv/bin/python",
+      "recipe_sha256": "6bd6d01efe998bcd4b3e244363dd7657854fc6c0ac2474ba2724c1dad271aaed",
+      "request": {
+        "base_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+        "base_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "benchmark": "b1k2026",
+        "checkpoint_steps": [
+          500,
+          1000,
+          2000
+        ],
+        "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+        "decode_only_used_frames": true,
+        "effective_batch": 64,
+        "engineering_only": false,
+        "finetune": {
+          "dataloader_num_workers": 0,
+          "episode_sampling_rate": 0.1,
+          "global_batch_size": 8,
+          "gradient_accumulation_steps": 8,
+          "learning_rate": 1e-05,
+          "max_steps": 2000,
+          "num_shards_per_epoch": 100000,
+          "save_steps": 500,
+          "shard_size": 1024,
+          "state_dropout_prob": 0.2,
+          "tune_diffusion_model": true,
+          "tune_llm": false,
+          "tune_projector": true,
+          "tune_visual": false,
+          "warmup_ratio": 0,
+          "weight_decay": 1e-05
+        },
+        "formal_training_number": 1,
+        "gpus": [
+          3
+        ],
+        "gradient_checkpointing": true,
+        "initiator": "agent",
+        "microbatch": 8,
+        "minimum_free_mib": 44000,
+        "notes": "V0.2 Train009原20k权重初始化FK短续训；fresh optimizer，额外2000步，无额外对照。",
+        "observation_stride": 1,
+        "run_id": "b1k2026__v0__v02__train001",
+        "sampling_mode": "global_random",
+        "sampling_phase": 0,
+        "seed": 42,
+        "training": {
+          "bf16": true,
+          "eval_strategy": "no",
+          "fp16": false,
+          "logging_steps": 10,
+          "lr_scheduler_type": "constant",
+          "max_grad_norm": 1.0,
+          "optim": "adamw_torch_fused",
+          "save_only_model": false,
+          "save_total_limit": 5,
+          "tf32": true,
+          "use_ddp": false
+        },
+        "version": "V_0_2",
+        "video_backend": "torchcodec",
+        "whole_body_fk": {
+          "geometry_reference": {
+            "path": "/nvme3/projects/memory_vla/outputs/artifact-93a57250ac2dff277e971e07/geometry-manifest.json",
+            "sha256": "d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e"
+          },
+          "target_ratio": 0.075
+        }
+      },
+      "run_id": "b1k2026__v0__v02__train001",
+      "source_revision": "ace36d935b376fbf25cd56371e23877b95407c40",
+      "stop_control": "optimizer-step-v1",
+      "tasks": [
+        40
+      ],
+      "test_id": null,
+      "training_verified": false,
+      "upstream": "/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9",
+      "version": "V_0_2",
+      "weight_initialization": {
+        "fresh_optimizer": true,
+        "parent_run": "b1k2026__v0__v00__train009",
+        "parent_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "parent_step": 20000
+      }
+    },
+    "epoch_progress": {
+      "completed": null,
+      "current": null,
+      "definition": "全部训练卡实际消费完训练集每个分片一次才完成一个 Epoch；不按样本量或训练预算换算。Epoch Loss 为该轮已记录训练 Loss 均值，跨轮更新不混入均值。",
+      "epochs": [],
+      "reason": "缺少唯一训练集的实际分片记录，无法核对完整遍历边界"
+    },
+    "epochs": [],
+    "initial_weights": {
+      "initialization": "independent generic base; optimizer/scheduler reset",
+      "path": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+      "sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
+    },
+    "job": {
+      "additional_training": {
+        "available": true,
+        "batch": {
+          "accumulation": 8,
+          "effective": 64,
+          "microbatch": 8,
+          "world_size": 1
+        },
+        "batch_editable": true,
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step002000/checkpoint",
+        "checkpoint_interval": 500,
+        "checkpoint_policies": [
+          "interval",
+          "steps"
+        ],
+        "default_additional_steps": 9000,
+        "gpu_selection": "phase-topology",
+        "gpus": [
+          3
+        ],
+        "learning_rate": null,
+        "parent_step": 2000,
+        "reason": "追加阶段保留模型、Optimizer、RNG及采样游标；必须显式选择新阶段学习率与调度器",
+        "scheduler": null,
+        "world_sizes": [
+          1,
+          2,
+          4
+        ]
+      },
+      "additional_training_step": null,
+      "arm": "baseline",
+      "benchmark": "b1k2026",
+      "can_cancel": false,
+      "can_delete": true,
+      "can_delete_checkpoint": true,
+      "can_delete_files": true,
+      "can_stop": false,
+      "category": "formal_training",
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step002000/checkpoint",
+      "checkpoint_interval": 500,
+      "delete_requires_preview": true,
+      "display_version": "V0_2",
+      "experiment_continuation": null,
+      "formal_training_number": 1,
+      "gpu_index": null,
+      "gpus": [
+        3
+      ],
+      "id": "b1k2026__v0__v02__train001",
+      "initiator": "agent",
+      "max_steps": 2000,
+      "method_family": "V0",
+      "notes": "V0.2 Train009原20k权重初始化FK短续训；fresh optimizer，额外2000步，无额外对照。",
+      "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001",
+      "parameter_summary": {
+        "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+        "global_decisions": 64,
+        "learning_rate": 1e-05
+      },
+      "pid": 4139830,
+      "queue": {
+        "affected_runs": [
+          "b1k2026__v0__v02__train001"
+        ],
+        "checked_at": 1796735832.3603556,
+        "created_at": "2026-12-08T18:51:13.148163",
+        "jobs": [
+          {
+            "arm": "baseline",
+            "run": "b1k2026__v0__v02__train001"
+          }
+        ],
+        "previous_state": {},
+        "status": "completed",
+        "supervisor_alive": false
+      },
+      "resume": {
+        "available": false,
+        "reason": "只从已退出的暂停作业及其最新完整断点严格恢复"
+      },
+      "run": "b1k2026__v0__v02__train001",
+      "state": "complete",
+      "step": 2000,
+      "stop_after_step": null,
+      "stop_boundary": "checkpoint",
+      "stop_step_editable": true,
+      "tasks": [
+        40
+      ],
+      "training_run_id": "b1k2026__v0__v02__train001",
+      "training_scope": {
+        "kind": "full",
+        "label": "完整任务"
+      },
+      "validation_revision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "version": "V_0_2",
+      "worker_alive": false
+    },
+    "log_tail": "%|████████▉ | 1793/2000 [2:09:40<36:36, 10.61s/it]\n 90%|████████▉ | 1794/2000 [2:09:42<28:14,  8.23s/it]\n 90%|████████▉ | 1795/2000 [2:09:45<22:21,  6.54s/it]\n 90%|████████▉ | 1796/2000 [2:09:48<18:13,  5.36s/it]\n 90%|████████▉ | 1797/2000 [2:09:50<15:17,  4.52s/it]\n 90%|████████▉ | 1798/2000 [2:09:53<13:15,  3.94s/it]\n 90%|████████▉ | 1799/2000 [2:09:55<11:48,  3.52s/it]\n 90%|█████████ | 1800/2000 [2:09:58<10:48,  3.24s/it]\n                                                     \n{'loss': 0.0156, 'grad_norm': 0.16698719561100006, 'learning_rate': 1e-05}\n\n 90%|█████████ | 1800/2000 [2:09:58<10:48,  3.24s/it]\n 90%|█████████ | 1801/2000 [2:10:00<10:05,  3.04s/it]\n 90%|█████████ | 1802/2000 [2:10:03<09:39,  2.92s/it]\n 90%|█████████ | 1803/2000 [2:10:06<09:14,  2.81s/it]\n 90%|█████████ | 1804/2000 [2:10:08<09:01,  2.76s/it]\n 90%|█████████ | 1805/2000 [2:10:11<08:47,  2.70s/it]\n 90%|█████████ | 1806/2000 [2:10:13<08:38,  2.67s/it]\n 90%|█████████ | 1807/2000 [2:10:16<08:31,  2.65s/it]\n 90%|█████████ | 1808/2000 [2:10:19<08:26,  2.64s/it]\n 90%|█████████ | 1809/2000 [2:10:50<35:50, 11.26s/it]\n 90%|█████████ | 1810/2000 [2:10:53<27:28,  8.67s/it]\n                                                     \n{'loss': 0.0144, 'grad_norm': 0.12654007971286774, 'learning_rate': 1e-05}\n\n 90%|█████████ | 1810/2000 [2:10:53<27:28,  8.67s/it]\n 91%|█████████ | 1811/2000 [2:10:55<21:34,  6.85s/it]\n 91%|█████████ | 1812/2000 [2:10:58<17:28,  5.58s/it]\n 91%|█████████ | 1813/2000 [2:11:00<14:37,  4.69s/it]\n 91%|█████████ | 1814/2000 [2:11:03<12:40,  4.09s/it]\n 91%|█████████ | 1815/2000 [2:11:06<11:30,  3.73s/it]\n 91%|█████████ | 1816/2000 [2:11:09<10:24,  3.40s/it]\n 91%|█████████ | 1817/2000 [2:11:11<09:39,  3.17s/it]\n 91%|█████████ | 1818/2000 [2:11:14<09:06,  3.01s/it]\n 91%|█████████ | 1819/2000 [2:11:17<08:43,  2.89s/it]\n 91%|█████████ | 1820/2000 [2:11:19<08:27,  2.82s/it]\n                                                     \n{'loss': 0.0155, 'grad_norm': 0.12976296246051788, 'learning_rate': 1e-05}\n\n 91%|█████████ | 1820/2000 [2:11:19<08:27,  2.82s/it]\n 91%|█████████ | 1821/2000 [2:11:22<08:13,  2.75s/it]\n 91%|█████████ | 1822/2000 [2:11:25<08:12,  2.77s/it]\n 91%|█████████ | 1823/2000 [2:11:27<08:01,  2.72s/it]\n 91%|█████████ | 1824/2000 [2:11:30<07:57,  2.71s/it]\n 91%|█████████▏| 1825/2000 [2:12:01<32:46, 11.23s/it]\n 91%|█████████▏| 1826/2000 [2:12:04<25:07,  8.67s/it]\n 91%|█████████▏| 1827/2000 [2:12:06<19:41,  6.83s/it]\n 91%|█████████▏| 1828/2000 [2:12:09<15:56,  5.56s/it]\n 91%|█████████▏| 1829/2000 [2:12:11<13:16,  4.66s/it]\n 92%|█████████▏| 1830/2000 [2:12:14<11:34,  4.09s/it]\n                                                     \n{'loss': 0.0146, 'grad_norm': 0.17806226015090942, 'learning_rate': 1e-05}\n\n 92%|█████████▏| 1830/2000 [2:12:14<11:34,  4.09s/it]\n 92%|█████████▏| 1831/2000 [2:12:17<10:13,  3.63s/it]\n 92%|█████████▏| 1832/2000 [2:12:19<09:18,  3.33s/it]\n 92%|█████████▏| 1833/2000 [2:12:22<08:37,  3.10s/it]\n 92%|█████████▏| 1834/2000 [2:12:25<08:14,  2.98s/it]\n 92%|█████████▏| 1835/2000 [2:12:27<07:53,  2.87s/it]\n 92%|█████████▏| 1836/2000 [2:12:30<07:38,  2.80s/it]\n 92%|█████████▏| 1837/2000 [2:12:33<07:30,  2.77s/it]\n 92%|█████████▏| 1838/2000 [2:12:35<07:23,  2.73s/it]\n 92%|█████████▏| 1839/2000 [2:12:38<07:14,  2.70s/it]\n 92%|█████████▏| 1840/2000 [2:12:40<07:08,  2.68s/it]\n                                                     \n{'loss': 0.0156, 'grad_norm': 0.14414268732070923, 'learning_rate': 1e-05}\n\n 92%|█████████▏| 1840/2000 [2:12:41<07:08,  2.68s/it]\n 92%|█████████▏| 1841/2000 [2:13:11<29:15, 11.04s/it]\n 92%|█████████▏| 1842/2000 [2:13:14<22:27,  8.53s/it]\n 92%|█████████▏| 1843/2000 [2:13:16<17:37,  6.74s/it]\n 92%|█████████▏| 1844/2000 [2:13:19<14:17,  5.50s/it]\n 92%|█████████▏| 1845/2000 [2:13:21<11:57,  4.63s/it]\n 92%|█████████▏| 1846/2000 [2:13:24<10:18,  4.02s/it]\n 92%|█████████▏| 1847/2000 [2:13:27<09:08,  3.58s/it]\n 92%|█████████▏| 1848/2000 [2:13:29<08:20,  3.30s/it]\n 92%|█████████▏| 1849/2000 [2:13:32<07:46,  3.09s/it]\n 92%|█████████▎| 1850/2000 [2:13:34<07:21,  2.94s/it]\n                                                     \n{'loss': 0.0142, 'grad_norm': 0.19385191798210144, 'learning_rate': 1e-05}\n\n 92%|█████████▎| 1850/2000 [2:13:34<07:21,  2.94s/it]\n 93%|█████████▎| 1851/2000 [2:13:37<07:04,  2.85s/it]\n 93%|█████████▎| 1852/2000 [2:13:40<06:51,  2.78s/it]\n 93%|█████████▎| 1853/2000 [2:13:42<06:40,  2.73s/it]\n 93%|█████████▎| 1854/2000 [2:13:45<06:32,  2.69s/it]\n 93%|█████████▎| 1855/2000 [2:13:48<06:32,  2.71s/it]\n 93%|█████████▎| 1856/2000 [2:13:50<06:24,  2.67s/it]\n 93%|█████████▎| 1857/2000 [2:14:21<26:38, 11.18s/it]\n 93%|█████████▎| 1858/2000 [2:14:24<20:24,  8.62s/it]\n 93%|█████████▎| 1859/2000 [2:14:26<15:58,  6.80s/it]\n 93%|█████████▎| 1860/2000 [2:14:29<12:55,  5.54s/it]\n                                                     \n{'loss': 0.0158, 'grad_norm': 0.16838999092578888, 'learning_rate': 1e-05}\n\n 93%|█████████▎| 1860/2000 [2:14:29<12:55,  5.54s/it]\n 93%|█████████▎| 1861/2000 [2:14:32<10:46,  4.65s/it]\n 93%|█████████▎| 1862/2000 [2:14:34<09:15,  4.03s/it]\n 93%|█████████▎| 1863/2000 [2:14:37<08:10,  3.58s/it]\n 93%|█████████▎| 1864/2000 [2:14:39<07:23,  3.26s/it]\n 93%|█████████▎| 1865/2000 [2:14:42<06:52,  3.06s/it]\n 93%|█████████▎| 1866/2000 [2:14:44<06:32,  2.93s/it]\n 93%|█████████▎| 1867/2000 [2:14:47<06:15,  2.82s/it]\n 93%|█████████▎| 1868/2000 [2:14:50<06:03,  2.75s/it]\n 93%|█████████▎| 1869/2000 [2:14:52<05:54,  2.70s/it]\n 94%|█████████▎| 1870/2000 [2:14:55<05:46,  2.66s/it]\n                                                     \n{'loss': 0.0156, 'grad_norm': 0.1489446461200714, 'learning_rate': 1e-05}\n\n 94%|█████████▎| 1870/2000 [2:14:55<05:46,  2.66s/it]\n 94%|█████████▎| 1871/2000 [2:14:57<05:41,  2.65s/it]\n 94%|█████████▎| 1872/2000 [2:15:00<05:37,  2.64s/it]\n 94%|█████████▎| 1873/2000 [2:15:27<20:58,  9.91s/it]\n 94%|█████████▎| 1874/2000 [2:15:30<16:12,  7.72s/it]\n 94%|█████████▍| 1875/2000 [2:15:32<12:52,  6.18s/it]\n 94%|█████████▍| 1876/2000 [2:15:35<10:31,  5.10s/it]\n 94%|█████████▍| 1877/2000 [2:15:37<08:57,  4.37s/it]\n 94%|█████████▍| 1878/2000 [2:15:40<07:50,  3.85s/it]\n 94%|█████████▍| 1879/2000 [2:15:43<06:59,  3.47s/it]\n 94%|█████████▍| 1880/2000 [2:15:45<06:27,  3.23s/it]\n                                                     \n{'loss': 0.0163, 'grad_norm': 0.20803192257881165, 'learning_rate': 1e-05}\n\n 94%|█████████▍| 1880/2000 [2:15:45<06:27,  3.23s/it]\n 94%|█████████▍| 1881/2000 [2:15:48<06:02,  3.05s/it]\n 94%|█████████▍| 1882/2000 [2:15:50<05:44,  2.92s/it]\n 94%|█████████▍| 1883/2000 [2:15:53<05:32,  2.84s/it]\n 94%|█████████▍| 1884/2000 [2:15:56<05:31,  2.86s/it]\n 94%|█████████▍| 1885/2000 [2:15:59<05:20,  2.79s/it]\n 94%|█████████▍| 1886/2000 [2:16:01<05:12,  2.75s/it]\n 94%|█████████▍| 1887/2000 [2:16:04<05:07,  2.72s/it]\n 94%|█████████▍| 1888/2000 [2:16:07<05:01,  2.70s/it]\n 94%|█████████▍| 1889/2000 [2:16:36<19:45, 10.68s/it]\n 94%|█████████▍| 1890/2000 [2:16:39<15:11,  8.28s/it]\n                                                     \n{'loss': 0.0165, 'grad_norm': 0.13943199813365936, 'learning_rate': 1e-05}\n\n 94%|█████████▍| 1890/2000 [2:16:39<15:11,  8.28s/it]\n 95%|█████████▍| 1891/2000 [2:16:41<11:56,  6.57s/it]\n 95%|█████████▍| 1892/2000 [2:16:44<09:40,  5.38s/it]\n 95%|█████████▍| 1893/2000 [2:16:46<08:05,  4.54s/it]\n 95%|█████████▍| 1894/2000 [2:16:49<07:00,  3.96s/it]\n 95%|█████████▍| 1895/2000 [2:16:52<06:14,  3.56s/it]\n 95%|█████████▍| 1896/2000 [2:16:54<05:40,  3.27s/it]\n 95%|█████████▍| 1897/2000 [2:16:57<05:16,  3.07s/it]\n 95%|█████████▍| 1898/2000 [2:16:59<04:58,  2.92s/it]\n 95%|█████████▍| 1899/2000 [2:17:02<04:44,  2.82s/it]\n 95%|█████████▌| 1900/2000 [2:17:05<04:35,  2.75s/it]\n                                                     \n{'loss': 0.0159, 'grad_norm': 0.15067479014396667, 'learning_rate': 1e-05}\n\n 95%|█████████▌| 1900/2000 [2:17:05<04:35,  2.75s/it]\n 95%|█████████▌| 1901/2000 [2:17:07<04:27,  2.70s/it]\n 95%|█████████▌| 1902/2000 [2:17:10<04:21,  2.67s/it]\n 95%|█████████▌| 1903/2000 [2:17:12<04:17,  2.65s/it]\n 95%|█████████▌| 1904/2000 [2:17:15<04:13,  2.64s/it]\n 95%|█████████▌| 1905/2000 [2:17:45<17:07, 10.82s/it]\n 95%|█████████▌| 1906/2000 [2:17:48<13:09,  8.39s/it]\n 95%|█████████▌| 1907/2000 [2:17:50<10:19,  6.66s/it]\n 95%|█████████▌| 1908/2000 [2:17:53<08:20,  5.44s/it]\n 95%|█████████▌| 1909/2000 [2:17:55<06:58,  4.60s/it]\n 96%|█████████▌| 1910/2000 [2:17:58<06:01,  4.02s/it]\n                                                     \n{'loss': 0.0158, 'grad_norm': 0.13122336566448212, 'learning_rate': 1e-05}\n\n 96%|█████████▌| 1910/2000 [2:17:58<06:01,  4.02s/it]\n 96%|█████████▌| 1911/2000 [2:18:01<05:31,  3.73s/it]\n 96%|█████████▌| 1912/2000 [2:18:04<04:58,  3.39s/it]\n 96%|█████████▌| 1913/2000 [2:18:07<04:40,  3.22s/it]\n 96%|█████████▌| 1914/2000 [2:18:09<04:21,  3.04s/it]\n 96%|█████████▌| 1915/2000 [2:18:12<04:06,  2.90s/it]\n 96%|█████████▌| 1916/2000 [2:18:14<03:55,  2.81s/it]\n 96%|█████████▌| 1917/2000 [2:18:17<03:48,  2.75s/it]\n 96%|█████████▌| 1918/2000 [2:18:20<03:42,  2.71s/it]\n 96%|█████████▌| 1919/2000 [2:18:22<03:37,  2.69s/it]\n 96%|█████████▌| 1920/2000 [2:18:25<03:33,  2.67s/it]\n                                                     \n{'loss': 0.0162, 'grad_norm': 0.16650642454624176, 'learning_rate': 1e-05}\n\n 96%|█████████▌| 1920/2000 [2:18:25<03:33,  2.67s/it]\n 96%|█████████▌| 1921/2000 [2:18:54<14:00, 10.64s/it]\n 96%|█████████▌| 1922/2000 [2:18:57<10:42,  8.24s/it]\n 96%|█████████▌| 1923/2000 [2:18:59<08:23,  6.53s/it]\n 96%|█████████▌| 1924/2000 [2:19:02<06:49,  5.38s/it]\n 96%|█████████▋| 1925/2000 [2:19:05<05:46,  4.62s/it]\n 96%|█████████▋| 1926/2000 [2:19:07<04:58,  4.04s/it]\n 96%|█████████▋| 1927/2000 [2:19:10<04:24,  3.62s/it]\n 96%|█████████▋| 1928/2000 [2:19:13<03:59,  3.33s/it]\n 96%|█████████▋| 1929/2000 [2:19:15<03:41,  3.12s/it]\n 96%|█████████▋| 1930/2000 [2:19:18<03:29,  2.99s/it]\n                                                     \n{'loss': 0.0162, 'grad_norm': 0.1790827512741089, 'learning_rate': 1e-05}\n\n 96%|█████████▋| 1930/2000 [2:19:18<03:29,  2.99s/it]\n 97%|█████████▋| 1931/2000 [2:19:21<03:18,  2.87s/it]\n 97%|█████████▋| 1932/2000 [2:19:23<03:10,  2.80s/it]\n 97%|█████████▋| 1933/2000 [2:19:26<03:03,  2.74s/it]\n 97%|█████████▋| 1934/2000 [2:19:29<02:58,  2.70s/it]\n 97%|█████████▋| 1935/2000 [2:19:31<02:53,  2.67s/it]\n 97%|█████████▋| 1936/2000 [2:19:34<02:50,  2.67s/it]\n 97%|█████████▋| 1937/2000 [2:20:04<11:32, 10.99s/it]\n 97%|█████████▋| 1938/2000 [2:20:07<08:49,  8.54s/it]\n 97%|█████████▋| 1939/2000 [2:20:10<06:51,  6.74s/it]\n 97%|█████████▋| 1940/2000 [2:20:12<05:30,  5.50s/it]\n                                                     \n{'loss': 0.0148, 'grad_norm': 0.10970940440893173, 'learning_rate': 1e-05}\n\n 97%|█████████▋| 1940/2000 [2:20:12<05:30,  5.50s/it]\n 97%|█████████▋| 1941/2000 [2:20:15<04:32,  4.63s/it]\n 97%|█████████▋| 1942/2000 [2:20:17<03:52,  4.01s/it]\n 97%|█████████▋| 1943/2000 [2:20:20<03:24,  3.59s/it]\n 97%|█████████▋| 1944/2000 [2:20:23<03:05,  3.31s/it]\n 97%|█████████▋| 1945/2000 [2:20:25<02:50,  3.09s/it]\n 97%|█████████▋| 1946/2000 [2:20:28<02:38,  2.94s/it]\n 97%|█████████▋| 1947/2000 [2:20:30<02:30,  2.84s/it]\n 97%|█████████▋| 1948/2000 [2:20:33<02:23,  2.76s/it]\n 97%|█████████▋| 1949/2000 [2:20:36<02:18,  2.71s/it]\n 98%|█████████▊| 1950/2000 [2:20:38<02:13,  2.67s/it]\n                                                     \n{'loss': 0.016, 'grad_norm': 0.1544981449842453, 'learning_rate': 1e-05}\n\n 98%|█████████▊| 1950/2000 [2:20:38<02:13,  2.67s/it]\n 98%|█████████▊| 1951/2000 [2:20:41<02:09,  2.65s/it]\n 98%|█████████▊| 1952/2000 [2:20:43<02:07,  2.65s/it]\n 98%|█████████▊| 1953/2000 [2:21:14<08:42, 11.12s/it]\n 98%|█████████▊| 1954/2000 [2:21:17<06:35,  8.59s/it]\n 98%|█████████▊| 1955/2000 [2:21:20<05:09,  6.87s/it]\n 98%|█████████▊| 1956/2000 [2:21:22<04:06,  5.60s/it]\n 98%|█████████▊| 1957/2000 [2:21:25<03:23,  4.73s/it]\n 98%|█████████▊| 1958/2000 [2:21:28<02:52,  4.10s/it]\n 98%|█████████▊| 1959/2000 [2:21:31<02:32,  3.71s/it]\n 98%|█████████▊| 1960/2000 [2:21:33<02:14,  3.37s/it]\n                                                     \n{'loss': 0.0152, 'grad_norm': 0.11927037686109543, 'learning_rate': 1e-05}\n\n 98%|█████████▊| 1960/2000 [2:21:33<02:14,  3.37s/it]\n 98%|█████████▊| 1961/2000 [2:21:36<02:02,  3.14s/it]\n 98%|█████████▊| 1962/2000 [2:21:38<01:53,  2.99s/it]\n 98%|█████████▊| 1963/2000 [2:21:41<01:46,  2.88s/it]\n 98%|█████████▊| 1964/2000 [2:21:44<01:40,  2.80s/it]\n 98%|█████████▊| 1965/2000 [2:21:46<01:36,  2.74s/it]\n 98%|█████████▊| 1966/2000 [2:21:49<01:32,  2.73s/it]\n 98%|█████████▊| 1967/2000 [2:21:52<01:29,  2.71s/it]\n 98%|█████████▊| 1968/2000 [2:21:54<01:26,  2.70s/it]\n 98%|█████████▊| 1969/2000 [2:22:25<05:42, 11.06s/it]\n 98%|█████████▊| 1970/2000 [2:22:28<04:16,  8.55s/it]\n                                                     \n{'loss': 0.0168, 'grad_norm': 0.14562246203422546, 'learning_rate': 1e-05}\n\n 98%|█████████▊| 1970/2000 [2:22:28<04:16,  8.55s/it]\n 99%|█████████▊| 1971/2000 [2:22:30<03:15,  6.75s/it]\n 99%|█████████▊| 1972/2000 [2:22:33<02:34,  5.51s/it]\n 99%|█████████▊| 1973/2000 [2:22:35<02:05,  4.63s/it]\n 99%|█████████▊| 1974/2000 [2:22:38<01:45,  4.04s/it]\n 99%|█████████▉| 1975/2000 [2:22:41<01:30,  3.62s/it]\n 99%|█████████▉| 1976/2000 [2:22:43<01:19,  3.32s/it]\n 99%|█████████▉| 1977/2000 [2:22:46<01:11,  3.11s/it]\n 99%|█████████▉| 1978/2000 [2:22:49<01:05,  2.98s/it]\n 99%|█████████▉| 1979/2000 [2:22:51<01:00,  2.87s/it]\n 99%|█████████▉| 1980/2000 [2:22:54<00:56,  2.82s/it]\n                                                     \n{'loss': 0.016, 'grad_norm': 0.13419146835803986, 'learning_rate': 1e-05}\n\n 99%|█████████▉| 1980/2000 [2:22:54<00:56,  2.82s/it]\n 99%|█████████▉| 1981/2000 [2:22:56<00:52,  2.76s/it]\n 99%|█████████▉| 1982/2000 [2:22:59<00:49,  2.72s/it]\n 99%|█████████▉| 1983/2000 [2:23:02<00:45,  2.69s/it]\n 99%|█████████▉| 1984/2000 [2:23:04<00:42,  2.68s/it]\n 99%|█████████▉| 1985/2000 [2:23:35<02:47, 11.16s/it]\n 99%|█████████▉| 1986/2000 [2:23:38<02:00,  8.60s/it]\n 99%|█████████▉| 1987/2000 [2:23:41<01:28,  6.79s/it]\n 99%|█████████▉| 1988/2000 [2:23:43<01:06,  5.55s/it]\n 99%|█████████▉| 1989/2000 [2:23:46<00:51,  4.66s/it]\n100%|█████████▉| 1990/2000 [2:23:48<00:40,  4.06s/it]\n                                                     \n{'loss': 0.0156, 'grad_norm': 0.15899069607257843, 'learning_rate': 1e-05}\n\n100%|█████████▉| 1990/2000 [2:23:48<00:40,  4.06s/it]\n100%|█████████▉| 1991/2000 [2:23:51<00:32,  3.61s/it]\n100%|█████████▉| 1992/2000 [2:23:54<00:26,  3.30s/it]\n100%|█████████▉| 1993/2000 [2:23:56<00:21,  3.08s/it]\n100%|█████████▉| 1994/2000 [2:23:59<00:17,  2.94s/it]\n100%|█████████▉| 1995/2000 [2:24:01<00:14,  2.84s/it]\n100%|█████████▉| 1996/2000 [2:24:04<00:11,  2.77s/it]\n100%|█████████▉| 1997/2000 [2:24:07<00:08,  2.72s/it]\n100%|█████████▉| 1998/2000 [2:24:09<00:05,  2.74s/it]\n100%|█████████▉| 1999/2000 [2:24:12<00:02,  2.71s/it]\n100%|██████████| 2000/2000 [2:24:15<00:00,  2.70s/it]\n                                                     \n{'loss': 0.014, 'grad_norm': 0.15000754594802856, 'learning_rate': 1e-05}\n\n100%|██████████| 2000/2000 [2:24:15<00:00,  2.70s/it]Copying experiment config directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/native/experiment_cfg to /nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/native/checkpoint-2000/experiment_cfg\nCopying processor directory /nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/native/processor to /nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/native/checkpoint-2000\nCopying wandb_config.json from /nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/native/wandb_config.json to /nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/native/checkpoint-2000/wandb_config.json\n\n                                                     \n{'train_runtime': 8708.3432, 'train_samples_per_second': 14.699, 'train_steps_per_second': 0.23, 'train_loss': 0.01543465295433998}\n\n100%|██████████| 2000/2000 [2:25:08<00:00,  2.70s/it]\n100%|██████████| 2000/2000 [2:25:08<00:00,  4.35s/it]\n",
+    "sampling": {
+      "consumed_decisions": 128000,
+      "datasets": [
+        {
+          "action_delta_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "effective_anchors": 580495,
+          "episodes": [
+            {
+              "anchors": 3864,
+              "episode": 0,
+              "raw_frames": 3879,
+              "source_episode_id": 8000,
+              "valid_length": 3864
+            },
+            {
+              "anchors": 4383,
+              "episode": 1,
+              "raw_frames": 4398,
+              "source_episode_id": 8001,
+              "valid_length": 4383
+            },
+            {
+              "anchors": 3449,
+              "episode": 2,
+              "raw_frames": 3464,
+              "source_episode_id": 8002,
+              "valid_length": 3449
+            },
+            {
+              "anchors": 3526,
+              "episode": 3,
+              "raw_frames": 3541,
+              "source_episode_id": 8003,
+              "valid_length": 3526
+            },
+            {
+              "anchors": 3807,
+              "episode": 4,
+              "raw_frames": 3822,
+              "source_episode_id": 8004,
+              "valid_length": 3807
+            },
+            {
+              "anchors": 3325,
+              "episode": 5,
+              "raw_frames": 3340,
+              "source_episode_id": 8005,
+              "valid_length": 3325
+            },
+            {
+              "anchors": 2922,
+              "episode": 6,
+              "raw_frames": 2937,
+              "source_episode_id": 8006,
+              "valid_length": 2922
+            },
+            {
+              "anchors": 3770,
+              "episode": 7,
+              "raw_frames": 3785,
+              "source_episode_id": 8007,
+              "valid_length": 3770
+            },
+            {
+              "anchors": 2961,
+              "episode": 8,
+              "raw_frames": 2976,
+              "source_episode_id": 8008,
+              "valid_length": 2961
+            },
+            {
+              "anchors": 4838,
+              "episode": 9,
+              "raw_frames": 4853,
+              "source_episode_id": 8009,
+              "valid_length": 4838
+            },
+            {
+              "anchors": 3716,
+              "episode": 10,
+              "raw_frames": 3731,
+              "source_episode_id": 8010,
+              "valid_length": 3716
+            },
+            {
+              "anchors": 3376,
+              "episode": 11,
+              "raw_frames": 3391,
+              "source_episode_id": 8011,
+              "valid_length": 3376
+            },
+            {
+              "anchors": 3270,
+              "episode": 12,
+              "raw_frames": 3285,
+              "source_episode_id": 8012,
+              "valid_length": 3270
+            },
+            {
+              "anchors": 4035,
+              "episode": 13,
+              "raw_frames": 4050,
+              "source_episode_id": 8013,
+              "valid_length": 4035
+            },
+            {
+              "anchors": 3441,
+              "episode": 14,
+              "raw_frames": 3456,
+              "source_episode_id": 8014,
+              "valid_length": 3441
+            },
+            {
+              "anchors": 2795,
+              "episode": 15,
+              "raw_frames": 2810,
+              "source_episode_id": 8015,
+              "valid_length": 2795
+            },
+            {
+              "anchors": 3247,
+              "episode": 16,
+              "raw_frames": 3262,
+              "source_episode_id": 8016,
+              "valid_length": 3247
+            },
+            {
+              "anchors": 3120,
+              "episode": 17,
+              "raw_frames": 3135,
+              "source_episode_id": 8017,
+              "valid_length": 3120
+            },
+            {
+              "anchors": 3610,
+              "episode": 18,
+              "raw_frames": 3625,
+              "source_episode_id": 8018,
+              "valid_length": 3610
+            },
+            {
+              "anchors": 2712,
+              "episode": 19,
+              "raw_frames": 2727,
+              "source_episode_id": 8019,
+              "valid_length": 2712
+            },
+            {
+              "anchors": 3655,
+              "episode": 20,
+              "raw_frames": 3670,
+              "source_episode_id": 8020,
+              "valid_length": 3655
+            },
+            {
+              "anchors": 3185,
+              "episode": 21,
+              "raw_frames": 3200,
+              "source_episode_id": 8021,
+              "valid_length": 3185
+            },
+            {
+              "anchors": 3036,
+              "episode": 22,
+              "raw_frames": 3051,
+              "source_episode_id": 8022,
+              "valid_length": 3036
+            },
+            {
+              "anchors": 2864,
+              "episode": 23,
+              "raw_frames": 2879,
+              "source_episode_id": 8023,
+              "valid_length": 2864
+            },
+            {
+              "anchors": 3964,
+              "episode": 24,
+              "raw_frames": 3979,
+              "source_episode_id": 8024,
+              "valid_length": 3964
+            },
+            {
+              "anchors": 3410,
+              "episode": 25,
+              "raw_frames": 3425,
+              "source_episode_id": 8025,
+              "valid_length": 3410
+            },
+            {
+              "anchors": 2722,
+              "episode": 26,
+              "raw_frames": 2737,
+              "source_episode_id": 8026,
+              "valid_length": 2722
+            },
+            {
+              "anchors": 2902,
+              "episode": 27,
+              "raw_frames": 2917,
+              "source_episode_id": 8027,
+              "valid_length": 2902
+            },
+            {
+              "anchors": 3760,
+              "episode": 28,
+              "raw_frames": 3775,
+              "source_episode_id": 8028,
+              "valid_length": 3760
+            },
+            {
+              "anchors": 3355,
+              "episode": 29,
+              "raw_frames": 3370,
+              "source_episode_id": 8029,
+              "valid_length": 3355
+            },
+            {
+              "anchors": 4299,
+              "episode": 30,
+              "raw_frames": 4314,
+              "source_episode_id": 8030,
+              "valid_length": 4299
+            },
+            {
+              "anchors": 3160,
+              "episode": 31,
+              "raw_frames": 3175,
+              "source_episode_id": 8031,
+              "valid_length": 3160
+            },
+            {
+              "anchors": 3793,
+              "episode": 32,
+              "raw_frames": 3808,
+              "source_episode_id": 8032,
+              "valid_length": 3793
+            },
+            {
+              "anchors": 2975,
+              "episode": 33,
+              "raw_frames": 2990,
+              "source_episode_id": 8033,
+              "valid_length": 2975
+            },
+            {
+              "anchors": 3465,
+              "episode": 34,
+              "raw_frames": 3480,
+              "source_episode_id": 8034,
+              "valid_length": 3465
+            },
+            {
+              "anchors": 2920,
+              "episode": 35,
+              "raw_frames": 2935,
+              "source_episode_id": 8035,
+              "valid_length": 2920
+            },
+            {
+              "anchors": 3125,
+              "episode": 36,
+              "raw_frames": 3140,
+              "source_episode_id": 8036,
+              "valid_length": 3125
+            },
+            {
+              "anchors": 3881,
+              "episode": 37,
+              "raw_frames": 3896,
+              "source_episode_id": 8037,
+              "valid_length": 3881
+            },
+            {
+              "anchors": 4114,
+              "episode": 38,
+              "raw_frames": 4129,
+              "source_episode_id": 8038,
+              "valid_length": 4114
+            },
+            {
+              "anchors": 3617,
+              "episode": 39,
+              "raw_frames": 3632,
+              "source_episode_id": 8039,
+              "valid_length": 3617
+            },
+            {
+              "anchors": 2698,
+              "episode": 40,
+              "raw_frames": 2713,
+              "source_episode_id": 8040,
+              "valid_length": 2698
+            },
+            {
+              "anchors": 3880,
+              "episode": 41,
+              "raw_frames": 3895,
+              "source_episode_id": 8041,
+              "valid_length": 3880
+            },
+            {
+              "anchors": 2914,
+              "episode": 42,
+              "raw_frames": 2929,
+              "source_episode_id": 8042,
+              "valid_length": 2914
+            },
+            {
+              "anchors": 2363,
+              "episode": 43,
+              "raw_frames": 2378,
+              "source_episode_id": 8043,
+              "valid_length": 2363
+            },
+            {
+              "anchors": 3522,
+              "episode": 44,
+              "raw_frames": 3537,
+              "source_episode_id": 8044,
+              "valid_length": 3522
+            },
+            {
+              "anchors": 3369,
+              "episode": 45,
+              "raw_frames": 3384,
+              "source_episode_id": 8045,
+              "valid_length": 3369
+            },
+            {
+              "anchors": 3068,
+              "episode": 46,
+              "raw_frames": 3083,
+              "source_episode_id": 8046,
+              "valid_length": 3068
+            },
+            {
+              "anchors": 3452,
+              "episode": 47,
+              "raw_frames": 3467,
+              "source_episode_id": 8047,
+              "valid_length": 3452
+            },
+            {
+              "anchors": 3162,
+              "episode": 48,
+              "raw_frames": 3177,
+              "source_episode_id": 8048,
+              "valid_length": 3162
+            },
+            {
+              "anchors": 3012,
+              "episode": 49,
+              "raw_frames": 3027,
+              "source_episode_id": 8049,
+              "valid_length": 3012
+            },
+            {
+              "anchors": 3280,
+              "episode": 50,
+              "raw_frames": 3295,
+              "source_episode_id": 8050,
+              "valid_length": 3280
+            },
+            {
+              "anchors": 4206,
+              "episode": 51,
+              "raw_frames": 4221,
+              "source_episode_id": 8051,
+              "valid_length": 4206
+            },
+            {
+              "anchors": 3532,
+              "episode": 52,
+              "raw_frames": 3547,
+              "source_episode_id": 8052,
+              "valid_length": 3532
+            },
+            {
+              "anchors": 3071,
+              "episode": 53,
+              "raw_frames": 3086,
+              "source_episode_id": 8053,
+              "valid_length": 3071
+            },
+            {
+              "anchors": 3473,
+              "episode": 54,
+              "raw_frames": 3488,
+              "source_episode_id": 8054,
+              "valid_length": 3473
+            },
+            {
+              "anchors": 3249,
+              "episode": 55,
+              "raw_frames": 3264,
+              "source_episode_id": 8055,
+              "valid_length": 3249
+            },
+            {
+              "anchors": 3134,
+              "episode": 56,
+              "raw_frames": 3149,
+              "source_episode_id": 8056,
+              "valid_length": 3134
+            },
+            {
+              "anchors": 3244,
+              "episode": 57,
+              "raw_frames": 3259,
+              "source_episode_id": 8057,
+              "valid_length": 3244
+            },
+            {
+              "anchors": 3143,
+              "episode": 58,
+              "raw_frames": 3158,
+              "source_episode_id": 8058,
+              "valid_length": 3143
+            },
+            {
+              "anchors": 2156,
+              "episode": 59,
+              "raw_frames": 2171,
+              "source_episode_id": 8059,
+              "valid_length": 2156
+            },
+            {
+              "anchors": 3065,
+              "episode": 60,
+              "raw_frames": 3080,
+              "source_episode_id": 8060,
+              "valid_length": 3065
+            },
+            {
+              "anchors": 3451,
+              "episode": 61,
+              "raw_frames": 3466,
+              "source_episode_id": 8061,
+              "valid_length": 3451
+            },
+            {
+              "anchors": 3363,
+              "episode": 62,
+              "raw_frames": 3378,
+              "source_episode_id": 8062,
+              "valid_length": 3363
+            },
+            {
+              "anchors": 2917,
+              "episode": 63,
+              "raw_frames": 2932,
+              "source_episode_id": 8063,
+              "valid_length": 2917
+            },
+            {
+              "anchors": 3074,
+              "episode": 64,
+              "raw_frames": 3089,
+              "source_episode_id": 8064,
+              "valid_length": 3074
+            },
+            {
+              "anchors": 3538,
+              "episode": 65,
+              "raw_frames": 3553,
+              "source_episode_id": 8065,
+              "valid_length": 3538
+            },
+            {
+              "anchors": 3005,
+              "episode": 66,
+              "raw_frames": 3020,
+              "source_episode_id": 8066,
+              "valid_length": 3005
+            },
+            {
+              "anchors": 3695,
+              "episode": 67,
+              "raw_frames": 3710,
+              "source_episode_id": 8067,
+              "valid_length": 3695
+            },
+            {
+              "anchors": 3179,
+              "episode": 68,
+              "raw_frames": 3194,
+              "source_episode_id": 8068,
+              "valid_length": 3179
+            },
+            {
+              "anchors": 4021,
+              "episode": 69,
+              "raw_frames": 4036,
+              "source_episode_id": 8069,
+              "valid_length": 4021
+            },
+            {
+              "anchors": 3097,
+              "episode": 70,
+              "raw_frames": 3112,
+              "source_episode_id": 8070,
+              "valid_length": 3097
+            },
+            {
+              "anchors": 2886,
+              "episode": 71,
+              "raw_frames": 2901,
+              "source_episode_id": 8071,
+              "valid_length": 2886
+            },
+            {
+              "anchors": 2677,
+              "episode": 72,
+              "raw_frames": 2692,
+              "source_episode_id": 8072,
+              "valid_length": 2677
+            },
+            {
+              "anchors": 2772,
+              "episode": 73,
+              "raw_frames": 2787,
+              "source_episode_id": 8073,
+              "valid_length": 2772
+            },
+            {
+              "anchors": 2632,
+              "episode": 74,
+              "raw_frames": 2647,
+              "source_episode_id": 8074,
+              "valid_length": 2632
+            },
+            {
+              "anchors": 2955,
+              "episode": 75,
+              "raw_frames": 2970,
+              "source_episode_id": 8075,
+              "valid_length": 2955
+            },
+            {
+              "anchors": 3077,
+              "episode": 76,
+              "raw_frames": 3092,
+              "source_episode_id": 8076,
+              "valid_length": 3077
+            },
+            {
+              "anchors": 2922,
+              "episode": 77,
+              "raw_frames": 2937,
+              "source_episode_id": 8077,
+              "valid_length": 2922
+            },
+            {
+              "anchors": 3315,
+              "episode": 78,
+              "raw_frames": 3330,
+              "source_episode_id": 8078,
+              "valid_length": 3315
+            },
+            {
+              "anchors": 2977,
+              "episode": 79,
+              "raw_frames": 2992,
+              "source_episode_id": 8079,
+              "valid_length": 2977
+            },
+            {
+              "anchors": 2701,
+              "episode": 80,
+              "raw_frames": 2716,
+              "source_episode_id": 8080,
+              "valid_length": 2701
+            },
+            {
+              "anchors": 4054,
+              "episode": 81,
+              "raw_frames": 4069,
+              "source_episode_id": 8081,
+              "valid_length": 4054
+            },
+            {
+              "anchors": 2922,
+              "episode": 82,
+              "raw_frames": 2937,
+              "source_episode_id": 8082,
+              "valid_length": 2922
+            },
+            {
+              "anchors": 2800,
+              "episode": 83,
+              "raw_frames": 2815,
+              "source_episode_id": 8083,
+              "valid_length": 2800
+            },
+            {
+              "anchors": 2686,
+              "episode": 84,
+              "raw_frames": 2701,
+              "source_episode_id": 8084,
+              "valid_length": 2686
+            },
+            {
+              "anchors": 2876,
+              "episode": 85,
+              "raw_frames": 2891,
+              "source_episode_id": 8085,
+              "valid_length": 2876
+            },
+            {
+              "anchors": 2599,
+              "episode": 86,
+              "raw_frames": 2614,
+              "source_episode_id": 8086,
+              "valid_length": 2599
+            },
+            {
+              "anchors": 2421,
+              "episode": 87,
+              "raw_frames": 2436,
+              "source_episode_id": 8087,
+              "valid_length": 2421
+            },
+            {
+              "anchors": 2421,
+              "episode": 88,
+              "raw_frames": 2436,
+              "source_episode_id": 8088,
+              "valid_length": 2421
+            },
+            {
+              "anchors": 3176,
+              "episode": 89,
+              "raw_frames": 3191,
+              "source_episode_id": 8089,
+              "valid_length": 3176
+            },
+            {
+              "anchors": 3027,
+              "episode": 90,
+              "raw_frames": 3042,
+              "source_episode_id": 8090,
+              "valid_length": 3027
+            },
+            {
+              "anchors": 3004,
+              "episode": 91,
+              "raw_frames": 3019,
+              "source_episode_id": 8091,
+              "valid_length": 3004
+            },
+            {
+              "anchors": 3427,
+              "episode": 92,
+              "raw_frames": 3442,
+              "source_episode_id": 8092,
+              "valid_length": 3427
+            },
+            {
+              "anchors": 4443,
+              "episode": 93,
+              "raw_frames": 4458,
+              "source_episode_id": 8093,
+              "valid_length": 4443
+            },
+            {
+              "anchors": 3145,
+              "episode": 94,
+              "raw_frames": 3160,
+              "source_episode_id": 8094,
+              "valid_length": 3145
+            },
+            {
+              "anchors": 2875,
+              "episode": 95,
+              "raw_frames": 2890,
+              "source_episode_id": 8095,
+              "valid_length": 2875
+            },
+            {
+              "anchors": 2973,
+              "episode": 96,
+              "raw_frames": 2988,
+              "source_episode_id": 8096,
+              "valid_length": 2973
+            },
+            {
+              "anchors": 3102,
+              "episode": 97,
+              "raw_frames": 3117,
+              "source_episode_id": 8097,
+              "valid_length": 3102
+            },
+            {
+              "anchors": 3130,
+              "episode": 98,
+              "raw_frames": 3145,
+              "source_episode_id": 8098,
+              "valid_length": 3130
+            },
+            {
+              "anchors": 2677,
+              "episode": 99,
+              "raw_frames": 2692,
+              "source_episode_id": 8099,
+              "valid_length": 2677
+            },
+            {
+              "anchors": 3292,
+              "episode": 100,
+              "raw_frames": 3307,
+              "source_episode_id": 8100,
+              "valid_length": 3292
+            },
+            {
+              "anchors": 3125,
+              "episode": 101,
+              "raw_frames": 3140,
+              "source_episode_id": 8101,
+              "valid_length": 3125
+            },
+            {
+              "anchors": 2865,
+              "episode": 102,
+              "raw_frames": 2880,
+              "source_episode_id": 8102,
+              "valid_length": 2865
+            },
+            {
+              "anchors": 3534,
+              "episode": 103,
+              "raw_frames": 3549,
+              "source_episode_id": 8103,
+              "valid_length": 3534
+            },
+            {
+              "anchors": 2922,
+              "episode": 104,
+              "raw_frames": 2937,
+              "source_episode_id": 8104,
+              "valid_length": 2922
+            },
+            {
+              "anchors": 3261,
+              "episode": 105,
+              "raw_frames": 3276,
+              "source_episode_id": 8105,
+              "valid_length": 3261
+            },
+            {
+              "anchors": 2556,
+              "episode": 106,
+              "raw_frames": 2571,
+              "source_episode_id": 8106,
+              "valid_length": 2556
+            },
+            {
+              "anchors": 2906,
+              "episode": 107,
+              "raw_frames": 2921,
+              "source_episode_id": 8107,
+              "valid_length": 2906
+            },
+            {
+              "anchors": 3467,
+              "episode": 108,
+              "raw_frames": 3482,
+              "source_episode_id": 8108,
+              "valid_length": 3467
+            },
+            {
+              "anchors": 3618,
+              "episode": 109,
+              "raw_frames": 3633,
+              "source_episode_id": 8109,
+              "valid_length": 3618
+            },
+            {
+              "anchors": 3265,
+              "episode": 110,
+              "raw_frames": 3280,
+              "source_episode_id": 8110,
+              "valid_length": 3265
+            },
+            {
+              "anchors": 2911,
+              "episode": 111,
+              "raw_frames": 2926,
+              "source_episode_id": 8111,
+              "valid_length": 2911
+            },
+            {
+              "anchors": 3772,
+              "episode": 112,
+              "raw_frames": 3787,
+              "source_episode_id": 8112,
+              "valid_length": 3772
+            },
+            {
+              "anchors": 4130,
+              "episode": 113,
+              "raw_frames": 4145,
+              "source_episode_id": 8113,
+              "valid_length": 4130
+            },
+            {
+              "anchors": 2154,
+              "episode": 114,
+              "raw_frames": 2169,
+              "source_episode_id": 8114,
+              "valid_length": 2154
+            },
+            {
+              "anchors": 3090,
+              "episode": 115,
+              "raw_frames": 3105,
+              "source_episode_id": 8115,
+              "valid_length": 3090
+            },
+            {
+              "anchors": 3382,
+              "episode": 116,
+              "raw_frames": 3397,
+              "source_episode_id": 8116,
+              "valid_length": 3382
+            },
+            {
+              "anchors": 2828,
+              "episode": 117,
+              "raw_frames": 2843,
+              "source_episode_id": 8117,
+              "valid_length": 2828
+            },
+            {
+              "anchors": 3186,
+              "episode": 118,
+              "raw_frames": 3201,
+              "source_episode_id": 8118,
+              "valid_length": 3186
+            },
+            {
+              "anchors": 3306,
+              "episode": 119,
+              "raw_frames": 3321,
+              "source_episode_id": 8119,
+              "valid_length": 3306
+            },
+            {
+              "anchors": 3004,
+              "episode": 120,
+              "raw_frames": 3019,
+              "source_episode_id": 8120,
+              "valid_length": 3004
+            },
+            {
+              "anchors": 2711,
+              "episode": 121,
+              "raw_frames": 2726,
+              "source_episode_id": 8121,
+              "valid_length": 2711
+            },
+            {
+              "anchors": 2464,
+              "episode": 122,
+              "raw_frames": 2479,
+              "source_episode_id": 8122,
+              "valid_length": 2464
+            },
+            {
+              "anchors": 2942,
+              "episode": 123,
+              "raw_frames": 2957,
+              "source_episode_id": 8123,
+              "valid_length": 2942
+            },
+            {
+              "anchors": 2577,
+              "episode": 124,
+              "raw_frames": 2592,
+              "source_episode_id": 8124,
+              "valid_length": 2577
+            },
+            {
+              "anchors": 3730,
+              "episode": 125,
+              "raw_frames": 3745,
+              "source_episode_id": 8125,
+              "valid_length": 3730
+            },
+            {
+              "anchors": 3059,
+              "episode": 126,
+              "raw_frames": 3074,
+              "source_episode_id": 8126,
+              "valid_length": 3059
+            },
+            {
+              "anchors": 3533,
+              "episode": 127,
+              "raw_frames": 3548,
+              "source_episode_id": 8127,
+              "valid_length": 3533
+            },
+            {
+              "anchors": 2989,
+              "episode": 128,
+              "raw_frames": 3004,
+              "source_episode_id": 8128,
+              "valid_length": 2989
+            },
+            {
+              "anchors": 3481,
+              "episode": 129,
+              "raw_frames": 3496,
+              "source_episode_id": 8129,
+              "valid_length": 3481
+            },
+            {
+              "anchors": 3024,
+              "episode": 130,
+              "raw_frames": 3039,
+              "source_episode_id": 8130,
+              "valid_length": 3024
+            },
+            {
+              "anchors": 3072,
+              "episode": 131,
+              "raw_frames": 3087,
+              "source_episode_id": 8131,
+              "valid_length": 3072
+            },
+            {
+              "anchors": 3335,
+              "episode": 132,
+              "raw_frames": 3350,
+              "source_episode_id": 8132,
+              "valid_length": 3335
+            },
+            {
+              "anchors": 3353,
+              "episode": 133,
+              "raw_frames": 3368,
+              "source_episode_id": 8133,
+              "valid_length": 3353
+            },
+            {
+              "anchors": 3342,
+              "episode": 134,
+              "raw_frames": 3357,
+              "source_episode_id": 8134,
+              "valid_length": 3342
+            },
+            {
+              "anchors": 3433,
+              "episode": 135,
+              "raw_frames": 3448,
+              "source_episode_id": 8135,
+              "valid_length": 3433
+            },
+            {
+              "anchors": 2812,
+              "episode": 136,
+              "raw_frames": 2827,
+              "source_episode_id": 8136,
+              "valid_length": 2812
+            },
+            {
+              "anchors": 2712,
+              "episode": 137,
+              "raw_frames": 2727,
+              "source_episode_id": 8137,
+              "valid_length": 2712
+            },
+            {
+              "anchors": 3952,
+              "episode": 138,
+              "raw_frames": 3967,
+              "source_episode_id": 8138,
+              "valid_length": 3952
+            },
+            {
+              "anchors": 2984,
+              "episode": 139,
+              "raw_frames": 2999,
+              "source_episode_id": 8139,
+              "valid_length": 2984
+            },
+            {
+              "anchors": 3184,
+              "episode": 140,
+              "raw_frames": 3199,
+              "source_episode_id": 8140,
+              "valid_length": 3184
+            },
+            {
+              "anchors": 2201,
+              "episode": 141,
+              "raw_frames": 2216,
+              "source_episode_id": 8141,
+              "valid_length": 2201
+            },
+            {
+              "anchors": 1873,
+              "episode": 142,
+              "raw_frames": 1888,
+              "source_episode_id": 8142,
+              "valid_length": 1873
+            },
+            {
+              "anchors": 2080,
+              "episode": 143,
+              "raw_frames": 2095,
+              "source_episode_id": 8143,
+              "valid_length": 2080
+            },
+            {
+              "anchors": 2239,
+              "episode": 144,
+              "raw_frames": 2254,
+              "source_episode_id": 8144,
+              "valid_length": 2239
+            },
+            {
+              "anchors": 2074,
+              "episode": 145,
+              "raw_frames": 2089,
+              "source_episode_id": 8145,
+              "valid_length": 2074
+            },
+            {
+              "anchors": 2194,
+              "episode": 146,
+              "raw_frames": 2209,
+              "source_episode_id": 8146,
+              "valid_length": 2194
+            },
+            {
+              "anchors": 2713,
+              "episode": 147,
+              "raw_frames": 2728,
+              "source_episode_id": 8147,
+              "valid_length": 2713
+            },
+            {
+              "anchors": 2076,
+              "episode": 148,
+              "raw_frames": 2091,
+              "source_episode_id": 8148,
+              "valid_length": 2076
+            },
+            {
+              "anchors": 2575,
+              "episode": 149,
+              "raw_frames": 2590,
+              "source_episode_id": 8149,
+              "valid_length": 2575
+            },
+            {
+              "anchors": 1852,
+              "episode": 150,
+              "raw_frames": 1867,
+              "source_episode_id": 8150,
+              "valid_length": 1852
+            },
+            {
+              "anchors": 2338,
+              "episode": 151,
+              "raw_frames": 2353,
+              "source_episode_id": 8151,
+              "valid_length": 2338
+            },
+            {
+              "anchors": 1863,
+              "episode": 152,
+              "raw_frames": 1878,
+              "source_episode_id": 8152,
+              "valid_length": 1863
+            },
+            {
+              "anchors": 2910,
+              "episode": 153,
+              "raw_frames": 2925,
+              "source_episode_id": 8153,
+              "valid_length": 2910
+            },
+            {
+              "anchors": 1569,
+              "episode": 154,
+              "raw_frames": 1584,
+              "source_episode_id": 8154,
+              "valid_length": 1569
+            },
+            {
+              "anchors": 3080,
+              "episode": 155,
+              "raw_frames": 3095,
+              "source_episode_id": 8155,
+              "valid_length": 3080
+            },
+            {
+              "anchors": 4239,
+              "episode": 156,
+              "raw_frames": 4254,
+              "source_episode_id": 8156,
+              "valid_length": 4239
+            },
+            {
+              "anchors": 3616,
+              "episode": 157,
+              "raw_frames": 3631,
+              "source_episode_id": 8157,
+              "valid_length": 3616
+            },
+            {
+              "anchors": 3804,
+              "episode": 158,
+              "raw_frames": 3819,
+              "source_episode_id": 8158,
+              "valid_length": 3804
+            },
+            {
+              "anchors": 4145,
+              "episode": 159,
+              "raw_frames": 4160,
+              "source_episode_id": 8159,
+              "valid_length": 4145
+            },
+            {
+              "anchors": 3567,
+              "episode": 160,
+              "raw_frames": 3582,
+              "source_episode_id": 8160,
+              "valid_length": 3567
+            },
+            {
+              "anchors": 4420,
+              "episode": 161,
+              "raw_frames": 4435,
+              "source_episode_id": 8161,
+              "valid_length": 4420
+            },
+            {
+              "anchors": 3730,
+              "episode": 162,
+              "raw_frames": 3745,
+              "source_episode_id": 8162,
+              "valid_length": 3730
+            },
+            {
+              "anchors": 3368,
+              "episode": 163,
+              "raw_frames": 3383,
+              "source_episode_id": 8163,
+              "valid_length": 3368
+            },
+            {
+              "anchors": 3813,
+              "episode": 164,
+              "raw_frames": 3828,
+              "source_episode_id": 8164,
+              "valid_length": 3813
+            },
+            {
+              "anchors": 4099,
+              "episode": 165,
+              "raw_frames": 4114,
+              "source_episode_id": 8165,
+              "valid_length": 4099
+            },
+            {
+              "anchors": 3467,
+              "episode": 166,
+              "raw_frames": 3482,
+              "source_episode_id": 8166,
+              "valid_length": 3467
+            },
+            {
+              "anchors": 3570,
+              "episode": 167,
+              "raw_frames": 3585,
+              "source_episode_id": 8167,
+              "valid_length": 3570
+            },
+            {
+              "anchors": 3539,
+              "episode": 168,
+              "raw_frames": 3554,
+              "source_episode_id": 8168,
+              "valid_length": 3539
+            },
+            {
+              "anchors": 3854,
+              "episode": 169,
+              "raw_frames": 3869,
+              "source_episode_id": 8169,
+              "valid_length": 3854
+            },
+            {
+              "anchors": 4683,
+              "episode": 170,
+              "raw_frames": 4698,
+              "source_episode_id": 8170,
+              "valid_length": 4683
+            },
+            {
+              "anchors": 4115,
+              "episode": 171,
+              "raw_frames": 4130,
+              "source_episode_id": 8171,
+              "valid_length": 4115
+            },
+            {
+              "anchors": 3304,
+              "episode": 172,
+              "raw_frames": 3319,
+              "source_episode_id": 8172,
+              "valid_length": 3304
+            },
+            {
+              "anchors": 3454,
+              "episode": 173,
+              "raw_frames": 3469,
+              "source_episode_id": 8173,
+              "valid_length": 3454
+            },
+            {
+              "anchors": 3950,
+              "episode": 174,
+              "raw_frames": 3965,
+              "source_episode_id": 8174,
+              "valid_length": 3950
+            },
+            {
+              "anchors": 3985,
+              "episode": 175,
+              "raw_frames": 4000,
+              "source_episode_id": 8175,
+              "valid_length": 3985
+            },
+            {
+              "anchors": 4310,
+              "episode": 176,
+              "raw_frames": 4325,
+              "source_episode_id": 8176,
+              "valid_length": 4310
+            },
+            {
+              "anchors": 4064,
+              "episode": 177,
+              "raw_frames": 4079,
+              "source_episode_id": 8177,
+              "valid_length": 4064
+            },
+            {
+              "anchors": 4055,
+              "episode": 178,
+              "raw_frames": 4070,
+              "source_episode_id": 8178,
+              "valid_length": 4055
+            },
+            {
+              "anchors": 3070,
+              "episode": 179,
+              "raw_frames": 3085,
+              "source_episode_id": 8179,
+              "valid_length": 3070
+            }
+          ],
+          "observation_stride": 1,
+          "raw_frames": 583195,
+          "sampling_mode": "global_random",
+          "sampling_phase": 0,
+          "shard_count": 567,
+          "shard_lengths": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1024,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023,
+            1023
+          ],
+          "stride1_anchors": 580495
+        }
+      ],
+      "definition": "Consumed training decisions / actual selected observation anchors; distinct from full shard traversals.",
+      "effective_anchors": 580495,
+      "raw_frames": 583195,
+      "sampling_equivalent_epoch": 0.22050146857423406,
+      "stride1_anchors": 580495
+    },
+    "trainer_loss": {
+      "windows": [
+        {
+          "complete": true,
+          "mean_loss": 0.015617000000000002,
+          "range": "1–1000",
+          "records": 100
+        },
+        {
+          "complete": true,
+          "mean_loss": 0.01525,
+          "range": "1001–2000",
+          "records": 100
+        }
+      ]
+    },
+    "training_parameters": {
+      "sources": [
+        "job.json",
+        "effective_config.yaml"
+      ],
+      "values": {
+        "base_checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+        "base_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+        "benchmark": "b1k2026",
+        "checkpoint_steps": [
+          500,
+          1000,
+          2000
+        ],
+        "data_manifest": "/nvme3/datasets/b1k2026-v0_0-task40-a100/data_manifest.json",
+        "dataloader_num_workers": 0,
+        "decode_only_used_frames": true,
+        "effective_batch": 64,
+        "engineering_only": false,
+        "episode_sampling_rate": 0.1,
+        "finetune": {
+          "dataloader_num_workers": 0,
+          "episode_sampling_rate": 0.1,
+          "global_batch_size": 8,
+          "gradient_accumulation_steps": 8,
+          "learning_rate": 1e-05,
+          "max_steps": 2000,
+          "num_shards_per_epoch": 100000,
+          "save_steps": 500,
+          "shard_size": 1024,
+          "state_dropout_prob": 0.2,
+          "tune_diffusion_model": true,
+          "tune_llm": false,
+          "tune_projector": true,
+          "tune_visual": false,
+          "warmup_ratio": 0,
+          "weight_decay": 1e-05
+        },
+        "formal_training_number": 1,
+        "global_batch_size": 8,
+        "gpus": [
+          3
+        ],
+        "gradient_accumulation_steps": 8,
+        "gradient_checkpointing": true,
+        "initiator": "agent",
+        "learning_rate": 1e-05,
+        "max_steps": 2000,
+        "microbatch": 8,
+        "minimum_free_mib": 44000,
+        "notes": "V0.2 Train009原20k权重初始化FK短续训；fresh optimizer，额外2000步，无额外对照。",
+        "num_shards_per_epoch": 100000,
+        "observation_stride": 1,
+        "run_id": "b1k2026__v0__v02__train001",
+        "sampling_mode": "global_random",
+        "sampling_phase": 0,
+        "save_steps": 500,
+        "seed": 42,
+        "shard_size": 1024,
+        "state_dropout_prob": 0.2,
+        "training": {
+          "bf16": true,
+          "eval_strategy": "no",
+          "fp16": false,
+          "logging_steps": 10,
+          "lr_scheduler_type": "constant",
+          "max_grad_norm": 1.0,
+          "optim": "adamw_torch_fused",
+          "save_only_model": false,
+          "save_total_limit": 5,
+          "tf32": true,
+          "use_ddp": false
+        },
+        "training.bf16": true,
+        "training.eval_strategy": "no",
+        "training.fp16": false,
+        "training.logging_steps": 10,
+        "training.lr_scheduler_type": "constant",
+        "training.max_grad_norm": 1.0,
+        "training.optim": "adamw_torch_fused",
+        "training.save_only_model": false,
+        "training.save_total_limit": 5,
+        "training.tf32": true,
+        "training.use_ddp": false,
+        "tune_diffusion_model": true,
+        "tune_llm": false,
+        "tune_projector": true,
+        "tune_visual": false,
+        "version": "V_0_2",
+        "video_backend": "torchcodec",
+        "warmup_ratio": 0,
+        "weight_decay": 1e-05,
+        "whole_body_fk": {
+          "geometry_reference": {
+            "path": "/nvme3/projects/memory_vla/outputs/artifact-93a57250ac2dff277e971e07/geometry-manifest.json",
+            "sha256": "d5e06dfcf29bfb7c0adf7ef966710375354b3ac9c62ef320b13ca33610b72f5e"
+          },
+          "target_ratio": 0.075
+        }
+      }
+    },
+    "validation": [],
+    "validation_capabilities": {
+      "anchors_per_episode": 5,
+      "available": true,
+      "episodes": 20,
+      "minimum_free_mib": 20000,
+      "protocol": "n17-heldout-five-anchors-v1",
+      "seed": 42
+    },
+    "validation_jobs": [],
+    "validation_log_tail": ""
+  },
+  "job": {
+    "additional_training_step": null,
+    "arm": "baseline",
+    "benchmark": "b1k2026",
+    "can_cancel": false,
+    "can_delete": true,
+    "can_delete_checkpoint": true,
+    "can_delete_files": true,
+    "can_stop": false,
+    "category": "formal_training",
+    "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001/step002000/checkpoint",
+    "checkpoint_interval": 500,
+    "delete_requires_preview": true,
+    "display_version": "V0_2",
+    "experiment_continuation": null,
+    "formal_training_number": 1,
+    "gpu_index": null,
+    "gpus": [
+      3
+    ],
+    "id": "b1k2026__v0__v02__train001",
+    "initiator": "agent",
+    "max_steps": 2000,
+    "method_family": "V0",
+    "notes": "V0.2 Train009原20k权重初始化FK短续训；fresh optimizer，额外2000步，无额外对照。",
+    "output": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v02/train001",
+    "parameter_summary": {
+      "checkpoint": "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint",
+      "global_decisions": 64,
+      "learning_rate": 1e-05
+    },
+    "pid": 4139830,
+    "queue": {
+      "affected_runs": [
+        "b1k2026__v0__v02__train001"
+      ],
+      "checked_at": 1796735832.3603556,
+      "created_at": "2026-12-08T18:51:13.148163",
+      "jobs": [
+        {
+          "arm": "baseline",
+          "run": "b1k2026__v0__v02__train001"
+        }
+      ],
+      "previous_state": {},
+      "status": "completed",
+      "supervisor_alive": false
+    },
+    "run": "b1k2026__v0__v02__train001",
+    "source": "/nvme3/projects/memory_vla/deployments/b1k2026_snapshots/c77517465c9831a699ee803ce34036a21304444803af59df7686e0fbfe027fc0",
+    "source_digest": "c77517465c9831a699ee803ce34036a21304444803af59df7686e0fbfe027fc0",
+    "state": "complete",
+    "status": "complete",
+    "step": 2000,
+    "stop_after_step": null,
+    "stop_boundary": "checkpoint",
+    "stop_step_editable": true,
+    "tasks": [
+      40
+    ],
+    "training_run_id": "b1k2026__v0__v02__train001",
+    "training_scope": {
+      "kind": "full",
+      "label": "完整任务"
+    },
+    "validation_revision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "version": "V_0_2",
+    "worker_alive": false
+  },
+  "statistics": {
+    "duplicate_steps": 0,
+    "epochs": {
+      "unrecorded": {
+        "mean_loss": 0.015317287346267196,
+        "records": 2000
+      }
+    },
+    "fields": {
+      "cuda_peak_bytes": {
+        "finite": 2000,
+        "maximum": 36937123328,
+        "mean": 36934679548.16,
+        "minimum": 32050418688,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.base": {
+        "finite": 2000,
+        "maximum": 0.12337841590245564,
+        "mean": 0.06555860437949514,
+        "minimum": 0.03716310113668442,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.left_arm": {
+        "finite": 2000,
+        "maximum": 0.02290429174900055,
+        "mean": 0.004401457894726523,
+        "minimum": 0.0010666173350598132,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.left_gripper": {
+        "finite": 2000,
+        "maximum": 0.01626640185713768,
+        "mean": 0.0013008753496978897,
+        "minimum": 0.0005435340572148561,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.right_arm": {
+        "finite": 2000,
+        "maximum": 0.03013208508491516,
+        "mean": 0.008269727756136222,
+        "minimum": 0.002458985096641949,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.right_gripper": {
+        "finite": 2000,
+        "maximum": 0.173958420753479,
+        "mean": 0.02857288827036973,
+        "minimum": 0.0016612029867246747,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.torso": {
+        "finite": 2000,
+        "maximum": 0.06326120346784592,
+        "mean": 0.009262433370342478,
+        "minimum": 0.0024657268077135086,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "flow_loss.total": {
+        "finite": 2000,
+        "maximum": 0.035841897777889084,
+        "mean": 0.015317287346267196,
+        "minimum": 0.008734029920204826,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "global_gradient_norm": {
+        "finite": 2000,
+        "maximum": 0.295761376619339,
+        "mean": 0.16018041760474444,
+        "minimum": 0.0883546695113182,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.action_decoder.layer1.W": {
+        "finite": 2000,
+        "maximum": 0.06329190731048584,
+        "mean": 0.03513113396987319,
+        "minimum": 0.019585542380809784,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.action_encoder.W1.W": {
+        "finite": 2000,
+        "maximum": 0.045562222599983215,
+        "mean": 0.014313430600101129,
+        "minimum": 0.006403553765267134,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.model.timestep_encoder.timestep_embedder.linear_1.weight": {
+        "finite": 2000,
+        "maximum": 0.018405446782708168,
+        "mean": 0.005327953246887773,
+        "minimum": 0.002429693704470992,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.position_embedding.weight": {
+        "finite": 2000,
+        "maximum": 0.006657095160335302,
+        "mean": 0.0005236393353370658,
+        "minimum": 0.00010653633216861635,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.state_encoder.layer1.W": {
+        "finite": 2000,
+        "maximum": 0.1684592366218567,
+        "mean": 0.016352300932165234,
+        "minimum": 0.005269407294690609,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.vl_self_attention.transformer_blocks.0.norm1.weight": {
+        "finite": 2000,
+        "maximum": 0.003529420355334878,
+        "mean": 0.000536295880686339,
+        "minimum": 2.8770458811777644e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "gradient_norms.action_head.vlln.weight": {
+        "finite": 2000,
+        "maximum": 0.0034010957460850477,
+        "mean": 0.0008216422591649462,
+        "minimum": 0.00033948090276680887,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "lr": {
+        "finite": 2000,
+        "maximum": 1e-05,
+        "mean": 9.999999999999677e-06,
+        "minimum": 1e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "lr_used": {
+        "finite": 2000,
+        "maximum": 1e-05,
+        "mean": 9.999999999999677e-06,
+        "minimum": 1e-05,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "samples_per_second": {
+        "finite": 2000,
+        "maximum": 26.538134137096637,
+        "mean": 23.378093286991273,
+        "minimum": 0.6754413750329005,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      },
+      "step_seconds": {
+        "finite": 2000,
+        "maximum": 94.75285696983337,
+        "mean": 4.333310926556587,
+        "minimum": 2.411623954772949,
+        "missing_or_nonfinite": 0,
+        "zero": 0
+      }
+    },
+    "finite_loss": 2000,
+    "first_step": 1,
+    "incomplete_tail_records": 0,
+    "interior_missing_steps": 0,
+    "last_step": 2000,
+    "loss_first100": 0.015376099548909974,
+    "loss_last100": 0.015536696548047273,
+    "loss_min": 0.008734029920204826,
+    "nonincreasing_transitions": 0,
+    "records": 2000,
+    "unique_steps": 2000
+  }
+}

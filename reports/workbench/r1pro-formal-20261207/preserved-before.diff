@@ -1,0 +1,495 @@
+diff --git a/workbench/artifacts/episode_diagnostics.py b/workbench/artifacts/episode_diagnostics.py
+index 2820c62..ab59ef5 100644
+--- a/workbench/artifacts/episode_diagnostics.py
++++ b/workbench/artifacts/episode_diagnostics.py
+@@ -202,7 +202,192 @@ def _downsample(values, indices):
+     return [values[i] for i in indices]
+ 
+ 
++def motion_variation(velocities, ticks, control_hz=None, max_bins=100):
++    """Peak absolute change of measured joint velocity, per channel, per bin.
++
++    Computed before display downsampling. Not an anomaly score or a jitter
++    classifier: intentional acceleration can also cause a large variation.
++    Without verified frequency use native velocity change per step.
++    """
++    if len(velocities)!=len(ticks) or len(ticks)<2:
++        return None
++    count=len(velocities[0])
++    if count<1 or any(len(v)!=count for v in velocities):
++        raise ValueError("inconsistent joint velocity shape")
++    hz=control_hz if control_hz is not None else 1
++    if not math.isfinite(hz) or hz<=0:
++        raise ValueError("invalid motion sampling frequency")
++    n=len(ticks)-1
++    width=max(1,math.ceil(n/max_bins))
++    bins=[]
++    for start in range(1,len(ticks),width):
++        stop=min(start+width,len(ticks))
++        if any(ticks[i]-ticks[i-1]!=1 for i in range(start,stop)):
++            raise ValueError("motion variation requires consecutive control samples")
++        peak_indices=[max(range(start,stop),key=lambda i:abs(velocities[i][j]-velocities[i-1][j])) for j in range(count)]
++        peaks=[abs(velocities[i][j]-velocities[i-1][j])*hz for j,i in enumerate(peak_indices)]
++        bins.append(dict(start_tick=ticks[start],end_tick=ticks[stop-1],values=peaks,peak_ticks=[ticks[i] for i in peak_indices]))
++    return dict(kind="peak_abs_measured_acceleration" if control_hz else "peak_abs_measured_velocity_change",
++                unit="native_velocity_per_second" if control_hz else "native_velocity_per_control_step",
++                channel_count=count,bins=bins,thresholds=None)
++
++
++def _read_common_motion(parent, native, receipt):
++    """Trust only a hash-bound artifact referenced by this native terminal result."""
++    from benchmarks.b1k2026.evaluation.common_motion import SCHEMA as MOTION_SCHEMA
++    if not isinstance(receipt,dict) or receipt.get("schema")!=MOTION_SCHEMA:
++        raise ValueError("invalid common motion receipt")
++    identity=dict(instance_id=native.get("instance_id"),rollout_id=native.get("rollout_id"))
++    steps=native.get("steps")
++    actual_identity=receipt.get("identity")
++    if (not isinstance(actual_identity,dict) or actual_identity!=identity or
++            any(type(actual_identity.get(k)) is not type(v) for k,v in identity.items()) or
++            type(receipt.get("steps")) is not int or receipt.get("steps")!=steps):
++        raise ValueError("common motion terminal identity mismatch")
++    relative=receipt.get("relative","")
++    if not re.fullmatch(r"diagnostics/common/[0-9a-f]{32}\.jsonl",relative):
++        raise ValueError("invalid common motion artifact path")
++    path=_file(parent,relative,MAX_TRACE)
++    if _sha(path)!=receipt.get("sha256"):
++        raise ValueError("common motion content mismatch")
++    rows=[json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
++    if len(rows)!=steps+2 or rows[0]!=dict(event="start",schema=MOTION_SCHEMA,identity=identity) or rows[-1]!=dict(event="stop",steps=steps):
++        raise ValueError("incomplete common motion trace")
++    def finite_vector(v):
++        return isinstance(v,list) and bool(v) and all(type(x) in (float,int) and math.isfinite(x) for x in v)
++    actions=[];q=[];dq=[];layout=None
++    for tick,record in enumerate(rows[1:-1],1):
++        a=record.get("action");p=record.get("joint_positions");v=record.get("joint_velocities")
++        if record.get("event")!="step" or type(record.get("tick")) is not int or record.get("tick")!=tick or not finite_vector(a):
++            raise ValueError("invalid common motion sample")
++        if not ((p is None and v is None) or (finite_vector(p) and finite_vector(v) and len(p)==len(v))):
++            raise ValueError("invalid common joint sample")
++        shape=(len(a),len(p) if p is not None else None)
++        if layout is None:layout=shape
++        if layout!=shape:raise ValueError("common motion layout changed")
++        actions.append(a)
++        if p is not None:q.append(p);dq.append(v)
++    ticks=list(range(1,steps+1))
++    ids=sorted(set(round(i*(steps-1)/max(1,min(steps,MAX_POINTS)-1)) for i in range(min(steps,MAX_POINTS))))
++    curves=dict(action_control_tick=[ticks[i] for i in ids],applied_physical_action=[actions[i] for i in ids])
++    if q:
++        curves.update(control_tick=[ticks[i] for i in ids],joint_positions=[q[i] for i in ids],joint_velocities=[dq[i] for i in ids])
++    return curves,motion_variation(dq,ticks) if dq else None,layout
++
++
++def _full_episode(directory, row):
++    """Resolve official full-task diagnostics from the native result identity.
++
++    Historical condition transitions are observed goal predicates, not inferred
++    semantic stages, causal evidence, or a replacement success score.
++    Never attach a stage trace or sibling environment's artifacts to a result.
++    """
++    key=row.get("key","")
++    if not isinstance(key,str) or not key.startswith("native:"):
++        raise ValueError("missing native result identity")
++    rel=Path(key[len("native:"):])
++    if not ((len(rel.parts)==2 and rel.parts[0]=="json") or
++            (len(rel.parts)==3 and re.fullmatch(r"env[0-9]+",rel.parts[0]) and rel.parts[1]=="json")) or rel.suffix!=".json":
++        raise ValueError("invalid full-task result identity")
++    result_path=_file(directory,rel,MAX_MANIFEST)
++    native=_json(result_path)
++    for k in ("instance_id","rollout_id","steps","success"):
++        if type(native.get(k)) is not type(row.get(k)) or native.get(k)!=row.get(k):
++            raise ValueError("full-task result identity changed")
++    if type(native.get("success")) is not bool or any(type(native.get(k)) is not int or native[k]<0 for k in ("instance_id","rollout_id")):
++        raise ValueError("invalid full-task result identity types")
++    steps=native.get("steps")
++    if type(steps) is not int or steps<1:
++        return dict(schema=SCHEMA,available=False,reason="完整任务缺少有效终态控制步")
++    extra=native.get("workbench") or {}
++    if "action_steps" in extra and (type(extra["action_steps"]) is not int or extra["action_steps"]!=steps):
++        raise ValueError("full-task terminal control steps differ")
++    summary=dict(control_steps=steps)
++    identity=dict(key=key,instance_id=native.get("instance_id"),rollout_id=native.get("rollout_id"),
++                  result_sha256=_sha(result_path))
++    conditions=extra.get("task_conditions") or []
++    def normalize(items):
++        if not isinstance(items,list):
++            raise ValueError("invalid native condition list")
++        out={}
++        for c in items:
++            i=c["id"]
++            if type(i) is not int or i<0 or i in out or not isinstance(c["label"],str):
++                raise ValueError("invalid native condition identity")
++            if type(c["satisfied"]) is not bool or type(c["ever_satisfied"]) is not bool:
++                raise ValueError("invalid native predicate state")
++            if c["satisfied"] and not c["ever_satisfied"]:
++                raise ValueError("inconsistent native predicate state")
++            out[i]=dict(id=i,label=c["label"],satisfied=c["satisfied"],ever_satisfied=c["ever_satisfied"])
++        return out
++    final=normalize(conditions)
++    timeline=extra.get("progress_timeline")
++    events=[]
++    timeline_status="未记录条件变化时间轴"
++    if timeline:
++        # The producer names this file using the actual instance and rollout;
++        # the result's directory, not the job root or source instance alone,
++        # selects the environment. Fail closed for overwritten/resumed logs.
++        expected=f"progress/{native.get('instance_id')}_{native.get('rollout_id')}.jsonl"
++        if timeline!=expected:
++            timeline_status="条件日志身份不一致"
++        else:
++            parent=result_path.parent.parent
++            trace=_file(parent,timeline,MAX_TRACE,optional=True)
++            if trace is not None:
++                previous=-1
++                prior={}
++                valid=True
++                for line in trace.read_text(encoding="utf-8").splitlines():
++                    if not line.strip():continue
++                    e=json.loads(line)
++                    t=e.get("action_steps")
++                    if type(t) is not int or not previous<t<=steps:
++                        valid=False;break
++                    previous=t
++                    current=normalize(e.get("task_conditions") or [])
++                    if not current:
++                        # Unknown observation is not an unsatisfied predicate.
++                        continue
++                    if set(current)!=set(final) or any(current[i]["label"]!=final[i]["label"] for i in current):
++                        valid=False;break
++                    if any(prior[i]["ever_satisfied"] and not current[i]["ever_satisfied"] for i in prior):
++                        valid=False;break
++                    changes=[dict(id=i,satisfied=c["satisfied"],ever_satisfied=c["ever_satisfied"])
++                             for i,c in current.items() if not prior or any(c[k]!=prior[i][k] for k in ("satisfied","ever_satisfied"))]
++                    if changes:events.append(dict(tick=t,conditions=changes))
++                    prior=current
++                if valid and prior==final and final and previous==steps:
++                    timeline_status="已核对终态的原生条件变化日志"
++                    identity["progress_sha256"]=_sha(trace)
++                else:
++                    events=[]
++                    timeline_status="条件日志与终态不一致或缺少可核对记录"
++    # Native progress is a diagnostic clue only; do not infer temporal order
++    # from BDDL condition ordering or give credit for invalid conditions.
++    curves={};variation=None
++    notes=["原生任务条件不等同于任务阶段；条件变化不证明错误原因。"]
++    if extra.get("common_motion"):
++        try:
++            curves,variation,layout=_read_common_motion(result_path.parent.parent,native,extra["common_motion"])
++            summary["physical_joint_count"]=layout[1]
++            # Generic channel indices only: the raw command and measured joint
++            # layout are separate unless verified metadata is published.
++            summary["physical_action_groups"]={"native":dict(indices=list(range(layout[0])))}
++            identity["motion_sha256"]=extra["common_motion"]["sha256"]
++        except (ValueError,OSError,KeyError,TypeError,OverflowError) as exc:
++            notes.append("动作时序身份未核验："+str(exc))
++    else:notes.append("该回合未记录通用动作时序。")
++    return dict(schema=SCHEMA,available=True,scope="full_task",identity=identity,
++                summary=summary,curves=curves,motion_variation=variation,held_events=[],frames=[],presentation=[],video_sync=None,
++                task_conditions=list(final.values()),condition_events=events,
++                condition_timeline_status=timeline_status,notes=notes)
++
++
+ def read(directory,row):
++    if not row.get("unit_id") and str(row.get("key","")).startswith("native:"):
++        return _full_episode(directory,row)
++
+     binding=_terminal(directory,row)
+     if binding is None:
+         return {"schema":SCHEMA,"available":False,"reason":"本回合未采集可验证的诊断数据"}
+@@ -241,6 +426,7 @@ def read(directory,row):
+     # No guessed TCP or contact value; additional fields are only provided
+     # by a validated publisher with per-episode provenance.
+     return dict(schema=SCHEMA,available=True,identity=identity,
++                motion_variation=motion_variation(curves["joint_velocities"],curves["control_tick"],summary.get("control_hz")),
+                 summary=summary,curves=sampled,held_events=[dict(tick=i,held=held[i]) for i in events],
+                 frames=frames,presentation=_presentation(manifest,frames,n-1),video_sync=None,
+                 notes=data["warnings"]+["显示曲线已按控制步稀疏采样；原始日志保持不变。"])
+diff --git a/workbench/ui/result_viewer.html b/workbench/ui/result_viewer.html
+index 575caa3..143a863 100644
+--- a/workbench/ui/result_viewer.html
++++ b/workbench/ui/result_viewer.html
+@@ -1279,9 +1279,21 @@
+     #page-results #episode-analysis-grid:has(#episode-diagnostic-panel:not([hidden])){grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:14px;align-items:start}
+     #page-results #episode-analysis-grid>.media-grid{background:transparent;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start;min-width:0}
+     #page-results #episode-analysis-grid>.media-grid>*{min-width:0;max-width:100%}
+-    #page-results .diag-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%}
++    #page-results #episode-diagnostic-panel .diag-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%}
++    #page-results .diag-motion-grid{display:block;width:100%;height:auto}
++    #page-results .diag-motion-caption{font-size:10px;color:var(--muted);line-height:1.5;margin:3px 0 8px}
++    #page-results .diag-chart svg[role="img"]{max-width:100%}
++    #page-results .diag-motion-grid rect[role="button"]{cursor:pointer}
++    #page-results .diag-motion-grid rect[role="button"]:focus{stroke:var(--wb-accent);stroke-width:2px}
++    #page-results .diag-layer-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
++    #page-results #episode-diagnostic-panel .diag-switches{gap:4px}
++    #page-results .diag-layer-choices button{min-width:0;white-space:normal;font-size:11px;min-height:28px;padding:4px;background:var(--wb-subtle);border:1px solid var(--wb-border,var(--line));border-radius:4px}
++    #page-results .diag-layer-choices button[aria-pressed=true]{color:var(--wb-accent);background:var(--wb-selected,var(--soft));border-color:var(--wb-accent)}
+     #page-results .diag-tabs button{padding:7px 4px;white-space:normal}
+     #page-results .diag-subheading{font-size:12px;font-weight:600;color:var(--ink);margin:6px 0}
++    #page-results .diag-condition-list{display:grid;gap:5px;margin-top:6px}
++    #page-results .diag-condition-row{display:grid;gap:3px;padding:7px 8px;background:var(--wb-subtle);border-radius:4px;font-size:11px;overflow-wrap:anywhere}
++    #page-results .diag-condition-row small{color:var(--muted);font-size:10px}
+     #page-results .diag-question{font-size:11px;color:var(--muted);margin:4px 0 8px}
+     #page-results .diag-inline-facts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+     #page-results .diag-inline-facts span{font-size:11px;padding:5px 8px;border-radius:4px;background:var(--wb-subtle)}
+@@ -1852,10 +1864,9 @@
+         </div>
+         <section id="episode-diagnostic-panel" aria-label="回合诊断" hidden>
+           <div class="diag-heading"><div class="diag-tabs" role="group" aria-label="诊断视图">
+-            <button type="button" data-diag-tab="behavior" aria-pressed="true">L1 行为</button>
+-            <button type="button" data-diag-tab="visual" aria-pressed="false">L2 视觉</button>
+-            <button type="button" data-diag-tab="network" aria-pressed="false">L3 网络</button>
+-            <button type="button" data-diag-tab="intervention" aria-pressed="false">L4 因果</button>
++            <button type="button" data-diag-tab="behavior" aria-pressed="true">L1 行为执行</button>
++            <button type="button" data-diag-tab="visual" aria-pressed="false">L2 视觉感知</button>
++            <button type="button" data-diag-tab="network" aria-pressed="false">L3 网络分析</button>
+           </div><span class="subtle" id="episode-diagnostic-status" role="status"></span></div>
+           <div id="episode-diagnostic-body"></div>
+         </section>
+@@ -4308,11 +4319,14 @@
+     return node;
+   }
+   function diagnosticTarget(r,episode){
+-    if(!r||!episode||r._benchmark!=='b1k2026'||episode.valid!==true||!episode._annotation_key)return null;
++    if(!r||!episode||r._benchmark!=='b1k2026'||!episode._annotation_key)return null;
++    if(resultIsStage(r)?episode.valid!==true:episode.valid===false||typeof episode.success!=='boolean')return null;
+     const run=episode._diagnostic_run||r._folder;
+     if(typeof run!=='string'||!/^b1k2026\/[^/]+$/.test(run))return null;
+     const raw=episode._diagnostic_episode_key||episode._annotation_key;
+-    return {run,episode_key:raw.startsWith('native:')?raw:'native:'+raw};
++    const key=raw.startsWith('native:')?raw:'native:'+raw;
++    if(!resultIsStage(r)&&!/^native:(?:env[0-9]+\/)?json\/[^/]+\.json$/.test(key))return null;
++    return {run,episode_key:key};
+   }
+   function renderDiagnosticEpisodeStrip(r,episode,enabled){
+     const strip=$('diagnostic-episode-strip'),fold=$('result-episode-table-fold');
+@@ -4341,7 +4355,7 @@
+     if(diagnosticSelection?.key===key&&key!==null)return;
+     if(diagnosticAbort)diagnosticAbort.abort();
+     diagnosticGeneration++;
+-    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'spatial',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta'}:null;
++    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'task',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta'}:null;
+     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();
+     $('episode-video-events').hidden=true;$('episode-video-events').replaceChildren();
+     $('episode-shared-timeline').hidden=true;$('episode-shared-timeline').replaceChildren();
+@@ -4386,7 +4400,7 @@
+       const min=Math.min(...valid),i=values.findIndex(v=>diagFinite(v)&&v*scale===min);
+       if(i>=0)add('circle',{cx:x(ticks[i]),cy:y(values[i]),r:3,fill:diagColor,stroke:'white','stroke-width':.8});
+     }
+-    if(diagFinite(selectedTick))add('line',{x1:x(selectedTick),x2:x(selectedTick),y1:top,y2:bottom,stroke:'currentColor','stroke-opacity':.4,'stroke-dasharray':'3 3'});
++    if(diagFinite(selectedTick))add('line',{x1:x(selectedTick),x2:x(selectedTick),y1:top,y2:bottom,stroke:'currentColor','stroke-opacity':.4,'stroke-dasharray':'3 3','data-curve-cursor':'true','data-curve-end':last});
+     for(const t of [...new Set([0,Math.round(last/2),last])])add('text',{x:x(t),y:101,'text-anchor':t===0?'start':t===last?'end':'middle','font-size':9,fill:'currentColor','fill-opacity':.65},t===last?t+' 步':t);
+     return true;
+   }
+@@ -4501,8 +4515,21 @@
+     // diagnostic images as the player advances.
+     const now=performance.now();
+     if(s.tab==='behavior'){
++      if(s.behaviorView==='quality'&&!p.paused&&!p.seeking){
++        // Moving the cursor should not reconstruct thousands of SVG cells,
++        // erase focused controls, or repeatedly decode the same heatmap.
++        const body=$('episode-diagnostic-body');
++        for(const cursor of body.querySelectorAll('[data-motion-cursor]')){
++          const x=44+Math.max(0,Math.min(1,tick/Number(cursor.dataset.motionEnd)))*368;
++          cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);
++        }
++        for(const cursor of body.querySelectorAll('[data-curve-cursor]')){
++          const x=43+Math.max(0,Math.min(1,tick/Number(cursor.dataset.curveEnd)))*369;
++          cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);
++        }
++        return;
++      }
+       if(!p.paused&&!p.seeking&&now-(s.lastPlaybackDraw||0)<140)return;
+-    }else if(s.tab==='intervention'){return;
+     }else{
+       const frames=s.tab==='visual'?[...(s.data?.presentation||[]),...(s.data?.frames||[]).filter(f=>f.kind==='attention')]:
+         [...(s.data?.presentation||[]).filter(f=>f.network),...(s.data?.frames||[]).filter(f=>f.kind==='residual')];
+@@ -4614,16 +4641,18 @@
+     const frames=(data.presentation||[]).filter(f=>f.network);
+     if(!frames.length){
+       const old=(data.frames||[]).filter(f=>f.kind==='residual');
+-      if(!old.length){diagEmpty(body,'网络残差未采集');return;}
++      if(!old.length){diagEmpty(body,'本回合没有已绑定的模块诊断或物理动作配对证据');return;}
+       diagTimeline(body,[...new Set(old.map(f=>f.control_tick))].sort((a,b)=>a-b),s,draw);
+       const frameTick=nearestDiagnosticTick([...new Set(old.map(f=>f.control_tick))],s.tick);
+-      for(const f of old.filter(f=>f.control_tick===frameTick))diagImage(body,f.id,f.label,s);
++      const advanced=diagnosticNode('details',null,'diag-advanced');advanced.open=s.networkAdvanced===true;advanced.addEventListener('toggle',()=>{s.networkAdvanced=advanced.open;});
++      advanced.append(diagnosticNode('summary','高级诊断 · 已有网络残差图'));body.append(advanced);
++      for(const f of old.filter(f=>f.control_tick===frameTick))diagImage(advanced,f.id,f.label,s);
+       return;
+     }
+     diagTimeline(body,frames.map(f=>f.control_tick).sort((a,b)=>a-b),s,draw);
+     const p=frames.find(f=>f.control_tick===nearestDiagnosticTick(frames.map(f=>f.control_tick),s.tick));
+-    body.append(diagnosticNode('div','模块开启 / 关闭后的物理 Action Chunk','diag-subheading'));
+-    diagEmpty(body,'当前回合未绑定同观测、同初始噪声的物理动作配对产物');
++    body.append(diagnosticNode('div','已采集模块 · 运动学结构残差','diag-subheading'));
++    body.append(diagnosticNode('div','当前只有去噪残差证据；同观测、同噪声物理动作配对未绑定，不推断动作改善。','diag-question'));
+     const advanced=diagnosticNode('details',null,'diag-advanced');advanced.open=s.networkAdvanced===true;
+     advanced.addEventListener('toggle',()=>{s.networkAdvanced=advanced.open;});
+     advanced.append(diagnosticNode('summary','高级诊断 · 去噪残差矩阵（归一化空间）'));body.append(advanced);
+@@ -4647,37 +4676,120 @@
+     for(const [label,value] of items)if(value!=null&&value!=='—')row.append(diagnosticNode('span',label+' '+value));
+     if(row.children.length)body.append(row);
+   }
++  function diagFullConditions(body,data,s,draw){
++    const conditions=data.task_conditions||[],events=data.condition_events||[],end=data.summary?.control_steps;
++    if(!conditions.length){diagEmpty(body,'该完整任务没有保存可核验的原生任务条件');return;}
++    body.append(diagnosticNode('div','任务条件变化 · 不是语义阶段或综合评分','diag-subheading'));
++    if(events.length&&diagFinite(end)&&end>0){
++      const el=diagChart(body,'原生条件时间轴 · 点击事件查看录像');
++      // Numeric labels keep the chart compact; full labels appear below.
++      const h=conditions.length*23+31,{add}=diagSvg(el,'任务条件首次达成与失效时刻',420,h),left=36,right=412;
++      const x=t=>left+Math.max(0,Math.min(end,t))/end*(right-left);
++      conditions.forEach((c,i)=>{
++        const y=7+i*23;
++        add('text',{x:29,y:y+10,'text-anchor':'end','font-size':10,fill:'currentColor'},i+1);
++        add('rect',{x:left,y,width:right-left,height:12,rx:2,fill:'#e1e7ef'});
++        const series=events.flatMap(e=>e.conditions.filter(v=>v.id===c.id).map(v=>({tick:e.tick,...v})));
++        series.forEach((v,j)=>{
++          const stop=series[j+1]?.tick??end;
++          if(v.satisfied)add('rect',{x:x(v.tick),y,width:Math.max(1,x(stop)-x(v.tick)),height:12,rx:1,fill:'#668dbd'});
++          const circle=add('circle',{cx:x(v.tick),cy:y+6,r:3.5,fill:v.satisfied?'#365f95':'#9b7881',tabindex:0,role:'button','aria-label':c.label+' · Step '+v.tick});
++          const title=document.createElementNS('http://www.w3.org/2000/svg','title');title.textContent='Step '+v.tick+' · '+(v.satisfied?'满足':'未满足');circle.append(title);
++          const seek=()=>{s.tick=v.tick;diagnosticSeekVideo(s,s.tick);draw();};
++          circle.style.cursor='pointer';circle.addEventListener('click',seek);circle.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek();}});
++        });
++      });
++      add('line',{x1:x(s.tick),x2:x(s.tick),y1:2,y2:h-22,stroke:'#6b829f','stroke-dasharray':'3 3'});
++      add('text',{x:left,y:h-7,'font-size':9,fill:'currentColor'},'0');add('text',{x:right,y:h-7,'text-anchor':'end','font-size':9,fill:'currentColor'},end+' 步');
++      body.append(diagnosticNode('div','蓝色：条件满足；灰色：未确认或未满足。标记为真实日志变化，不代表阶段顺序。','diag-question'));
++    }else body.append(diagnosticNode('div',data.condition_timeline_status||'未采集条件时间轴，仅显示终态','diag-question'));
++    const list=diagnosticNode('div',null,'diag-condition-list');
++    conditions.forEach((c,i)=>{
++      const row=diagnosticNode('div',null,'diag-condition-row');
++      const status=c.satisfied?'终态满足':c.ever_satisfied?'曾满足、终态失效':'未观察到满足';
++      row.append(diagnosticNode('strong',String(i+1)+'. '+status),diagnosticNode('span',c.label));
++      const series=events.flatMap(e=>e.conditions.filter(v=>v.id===c.id).map(v=>({tick:e.tick,...v})));
++      const first=series.find(v=>v.satisfied),lost=series.find((v,j)=>j>0&&!v.satisfied&&series[j-1].satisfied);
++      if(first||lost)row.append(diagnosticNode('small',[first?'首次满足 Step '+first.tick:'',lost?'首次失效 Step '+lost.tick:''].filter(Boolean).join(' · ')));
++      list.append(row);
++    });body.append(list);
++  }
++  function diagMotionVariation(body,data,s,draw){
++    const m=data.motion_variation, bins=m?.bins;
++    if(!Array.isArray(bins)||!bins.length||!Number.isInteger(m.channel_count)||m.channel_count<1)return;
++    const count=m.channel_count,end=data.summary?.control_steps;
++    if(!diagFinite(end)||end<=0||bins.some(b=>!Array.isArray(b.values)||b.values.length!==count||b.values.some(v=>!diagFinite(v)||v<0)))return;
++    const label=m.kind==='peak_abs_measured_acceleration'?'实测关节加速度幅值':'实测关节速度变化量';
++    const el=diagChart(body,label+' · 逐通道峰值');
++    // State indices are not guessed to equal command indices; each row uses
++    // its own scale, so this identifies time-local peaks, not cross-joint ranks.
++    const pageSize=14, maxPage=Math.ceil(count/pageSize)-1;
++    const page=Math.max(0,Math.min(maxPage,s.motionPage||0));
++    if(maxPage>0)diagSwitch(el,Array.from({length:maxPage+1},(_,i)=>[String(i),'索引 '+i*pageSize+'–'+Math.min(count-1,(i+1)*pageSize-1)]),String(page),v=>{s.motionPage=Number(v);draw();},'关节索引范围');
++    const start=page*pageSize,rows=Math.min(pageSize,count-start),left=44,right=412,top=6,rowH=15,height=top+rows*rowH+23;
++    const {add,svg}=diagSvg(el,label,420,height);
++    svg.classList.add('diag-motion-grid');
++    const x=t=>left+t/end*(right-left);
++    for(let k=0;k<rows;k++){
++      const j=start+k,y=top+k*rowH,peak=Math.max(...bins.map(b=>b.values[j]),0);
++      add('text',{x:38,y:y+10,'font-size':9,'text-anchor':'end',fill:'currentColor'},'索引 '+j);
++      for(const b of bins){
++        const v=b.values[j],ratio=peak?v/peak:0;
++        const peakTick=Number.isInteger(b.peak_ticks?.[j])&&b.peak_ticks[j]>=b.start_tick&&b.peak_ticks[j]<=b.end_tick?b.peak_ticks[j]:null;
++        const cell=add('rect',{x:x(b.start_tick-1),y,width:Math.max(.6,x(b.end_tick)-x(b.start_tick-1)-.7),height:rowH-2,rx:.5,fill:'#507fb9','fill-opacity':.08+.84*ratio,tabindex:0,role:'button','aria-label':'关节索引 '+j+'，控制步 '+b.start_tick+'–'+b.end_tick+'，峰值 '+v.toPrecision(4)+(peakTick!==null?'，峰值步 '+peakTick:'')});
++        const tip=document.createElementNS('http://www.w3.org/2000/svg','title');tip.textContent='索引 '+j+' · Step '+b.start_tick+'–'+b.end_tick+' · '+v.toPrecision(4)+(peakTick!==null?' · 峰值 Step '+peakTick:'');cell.append(tip);
++        const seek=()=>{s.jointView='velocity';s.jointChannel=j;s.tick=peakTick??b.start_tick;diagnosticSeekVideo(s,s.tick);draw();};
++        cell.addEventListener('click',seek);cell.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek();}});
++      }
++    }
++    add('line',{x1:x(s.tick),x2:x(s.tick),y1:top,y2:height-20,stroke:'currentColor','stroke-opacity':.5,'stroke-dasharray':'3 3','pointer-events':'none','data-motion-cursor':'true','data-motion-end':end});
++    for(const t of [0,Math.round(end/2),end])add('text',{x:x(t),y:height-7,'font-size':9,'text-anchor':t===0?'start':t===end?'end':'middle',fill:'currentColor'},t);
++    el.append(diagnosticNode('div',(m.kind==='peak_abs_measured_acceleration'?'按已验证频率计算加速度。':'频率未验证，仅显示每控制步速度变化。')+' 每行独立色标；深色代表该关节相对高变化，不等于抖动异常。点击格子查看原始关节速度与录像。','diag-motion-caption'));
++  }
+   function diagBehavior(body,data,s,draw){
+     const c=data.curves||{},summary=data.summary||{};
+-    diagSwitch(body,[['spatial','空间定位'],['quality','动作质量'],['physical','物理交互'],['recovery','闭环纠错']],s.behaviorView,v=>{s.behaviorView=v;draw();},'L1 行为诊断');
++    const header=diagnosticNode('div',null,'diag-layer-choices');body.append(header);
++    for(const [key,label] of [['task','任务执行'],['spatial','空间定位'],['quality','动作质量']]){
++      const b=diagnosticNode('button',label);b.type='button';b.setAttribute('aria-pressed',String(s.behaviorView===key));
++      b.onclick=()=>{s.behaviorView=key;draw();};header.append(b);
++    }
++    if(s.behaviorView==='task'){
++      if(data.scope==='full_task'){diagFullConditions(body,data,s,draw);}
++      if(Array.isArray(c.bag_lift_m)&&data.scope!=='full_task'){
++        diagLine(body,'当前物体抬升高度（cm）',c.control_tick,c.bag_lift_m,100,s.tick);
++        diagHeld(body,data.held_events,summary.control_steps);
++      }else if(data.scope!=='full_task')diagEmpty(body,'未采集当前操作对象的物理事件或状态');
++      return;
++    }
+     if(s.behaviorView==='spatial'){
+-      if(diagLine(body,'夹爪到有效抓取参考位姿的距离（cm）',c.control_tick,c.grasp_distance_m,100,s.tick)){
+-        diagFactRow(body,[['最近',diagFinite(summary.min_grasp_distance_m)?diagnosticNumber(summary.min_grasp_distance_m,100)+' cm':null],['最终',diagFinite(summary.final_grasp_distance_m)?diagnosticNumber(summary.final_grasp_distance_m,100)+' cm':null]]);
++      if(diagLine(body,'到有效操作参考位姿的距离（cm）',c.control_tick,c.grasp_distance_m,100,s.tick)){
++        diagFactRow(body,[['最近',diagFinite(summary.min_grasp_distance_m)?diagnosticNumber(summary.min_grasp_distance_m,100)+' cm':null],['最终',diagFinite(summary.final_grasp_distance_m)?diagnosticNumber(summary.final_grasp_distance_m,100)+' cm':null],['首次进入参考区',diagFinite(summary.first_reference_region_tick)?'Step '+summary.first_reference_region_tick:null]]);
+         const xyz=c.grasp_object_frame_error_m;
+         if(Array.isArray(xyz))for(let j=0;j<3;j++)diagLine(body,'物体坐标系 '+['X','Y','Z'][j]+' 偏差（cm）',c.control_tick,xyz.map(v=>Array.isArray(v)?v[j]:null),100,s.tick);
+-        if(c.grasp_angle_deg)diagLine(body,'抓取姿态误差（°）',c.control_tick,c.grasp_angle_deg,1,s.tick);
+-      }else diagEmpty(body,'缺少经验证的抓取参考位姿及夹爪几何绑定，暂无法计算距离或方向误差。');
+-      return;
+-    }
+-    if(s.behaviorView==='physical'){
+-      diagLine(body,'物体抬升高度（cm）',c.control_tick,c.bag_lift_m,100,s.tick);
+-      diagHeld(body,data.held_events,summary.control_steps);return;
+-    }
+-    if(s.behaviorView==='recovery'){
+-      if(!diagLine(body,'目标距离收敛趋势（cm）',c.control_tick,c.grasp_distance_m,100,s.tick))diagEmpty(body,'缺少绑定的目标距离，暂不能判断偏离后的恢复、停滞或误差累积。');
+-      else diagFactRow(body,[['首次进入参考区',diagFinite(summary.first_reference_region_tick)?'Step '+summary.first_reference_region_tick:null]]);
++        if(c.grasp_angle_deg)diagLine(body,'操作姿态误差（°）',c.control_tick,c.grasp_angle_deg,1,s.tick);
++        body.append(diagnosticNode('div','由同一目标参考下的误差变化观察恢复、停滞或累积；不将自然轨迹直接当成纠错能力的因果证明。','diag-question'));
++      }else diagEmpty(body,'本回合缺少经验证的操作对象与参考位姿绑定；不能计算定位误差或纠错趋势。');
+       return;
+     }
+-    diagSwitch(body,[['action','执行动作'],['position','关节位置'],['velocity','关节速度']],s.jointView,v=>{s.jointView=v;draw();},'动作质量数据');
++    if(!Array.isArray(c.applied_physical_action)&&!Array.isArray(c.joint_positions)){diagEmpty(body,'本回合未采集动作或关节时序，不能从录像反推。');return;}
++    const motionChoices=[['action','执行动作'],['position','关节位置'],['velocity','关节速度']].filter(([k])=>k==='action'?Array.isArray(c.applied_physical_action):k==='position'?Array.isArray(c.joint_positions):Array.isArray(c.joint_velocities));
++    if(!motionChoices.some(([k])=>k===s.jointView))s.jointView=motionChoices[0]?.[0];
++    diagSwitch(body,motionChoices,s.jointView,v=>{s.jointView=v;draw();},'动作质量数据');
+     if(s.jointView==='action'){
+-      const groups=summary.physical_action_groups||{},valid=diagGroups.filter(k=>Array.isArray(groups[k]?.indices)&&groups[k].indices.length);
++      const groups=summary.physical_action_groups||{},valid=[...diagGroups,'native'].filter(k=>Array.isArray(groups[k]?.indices)&&groups[k].indices.length);
+       if(!valid.length||!Array.isArray(c.applied_physical_action)){diagEmpty(body,'执行动作曲线未发布');return;}
+       if(!valid.includes(s.actionGroup))s.actionGroup=valid[0];
+-      diagSwitch(body,valid.map(k=>[k,diagNames[k]]),s.actionGroup,v=>{s.actionGroup=v;s.actionChannel=0;draw();},'动作部件');
++      const groupName=k=>diagNames[k]||(k==='native'?'原生执行通道':k);
++      diagSwitch(body,valid.map(k=>[k,groupName(k)]),s.actionGroup,v=>{s.actionGroup=v;s.actionChannel=0;draw();},'动作部件');
+       const ix=groups[s.actionGroup].indices;if(s.actionChannel>=ix.length)s.actionChannel=0;
+-      diagSwitch(body,ix.map((v,i)=>[String(i),'通道 '+(i+1)]),String(s.actionChannel),v=>{s.actionChannel=Number(v);draw();},'部件动作通道');
+-      diagLine(body,diagNames[s.actionGroup]+' · 执行通道 '+(s.actionChannel+1)+'（原生控制单位）',c.action_control_tick,c.applied_physical_action.map(row=>row?.[ix[s.actionChannel]]),1,s.tick);
+-      body.append(diagnosticNode('div','记录为执行后控制步对应的控制指令；已过 TE，不是原始 Chunk 或实测关节角。','diag-question'));
++      if(ix.length<=8)diagSwitch(body,ix.map((v,i)=>[String(i),'通道 '+(i+1)]),String(s.actionChannel),v=>{s.actionChannel=Number(v);draw();},'部件动作通道');
++      else{
++        const select=diagnosticNode('select');select.setAttribute('aria-label','执行动作通道');
++        ix.forEach((v,i)=>{const option=diagnosticNode('option','通道 '+(i+1));option.value=String(i);select.append(option);});
++        select.value=String(s.actionChannel);select.onchange=()=>{s.actionChannel=Number(select.value);draw();};body.append(select);
++      }
++      diagLine(body,groupName(s.actionGroup)+' · 执行通道 '+(s.actionChannel+1)+'（原生控制单位）',c.action_control_tick,c.applied_physical_action.map(row=>row?.[ix[s.actionChannel]]),1,s.tick);
++      body.append(diagnosticNode('div',data.scope==='full_task'?'原生 metric 接收到的实际控制指令；未绑定预测 Chunk 和关节名称。':'记录为执行后控制步对应的控制指令；已过 TE，不是原始 Chunk 或实测关节角。','diag-question'));
+     }else{
+       const values=s.jointView==='position'?c.joint_positions:c.joint_velocities;
+       if(!Array.isArray(values)||!Array.isArray(values[0])||!values[0].length){diagEmpty(body,'实测关节曲线未发布');return;}
+@@ -4688,16 +4800,8 @@
+       diagLine(body,(s.jointView==='position'?'实测关节位置':'实测关节速度')+' · 索引 '+s.jointChannel+'（原生单位）',c.control_tick,values.map(row=>row?.[s.jointChannel]),1,s.tick);
+       body.append(diagnosticNode('div','未绑定可靠的关节名称、类型和物理上下限；不将索引猜成机器人关节编号。','diag-question'));
+     }
+-    const advanced=diagnosticNode('details',null,'diag-advanced');advanced.open=s.actionAdvanced===true;advanced.addEventListener('toggle',()=>{s.actionAdvanced=advanced.open;});
+-    advanced.append(diagnosticNode('summary','高级统计 · 执行动作差分 RMS'));
+-    if(advanced.open)diagChannelCharts(advanced,summary.physical_action_groups);
+-    advanced.addEventListener('toggle',()=>{if(advanced.open&&advanced.children.length===1)diagChannelCharts(advanced,summary.physical_action_groups);});body.append(advanced);
+-    body.append(diagnosticNode('div','原始预测、解码 Chunk、TE 前后及越限证据尚未统一发布。','diag-question'));
+-  }
+-  function diagIntervention(body){
+-    body.append(diagnosticNode('div','受控配对实验','diag-subheading'));
+-    diagEmpty(body,'本回合未绑定通过身份核验的配对干预产物。');
+-    body.append(diagnosticNode('div','模块开关、目标变位、遮挡与阶段接管需核验独立条件记录；不按实例编号猜测配对。','diag-question'));
++    diagMotionVariation(body,data,s,draw);
++    body.append(diagnosticNode('div','尚未绑定的原始预测、解码 Chunk、TE 前后、示教阈值及越限证据不作推断。','diag-question'));
+   }
+   function renderEpisodeDiagnostic(data,selection){
+     if(diagnosticSelection!==selection)return;
+@@ -4711,7 +4815,6 @@
+       if(!data.available){diagEmpty(body,data.reason||'本回合未采集');return;}
+       if(selection.tab==='visual')diagVisual(body,data,selection,draw);
+       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
+-      else if(selection.tab==='intervention')diagIntervention(body);
+       else diagBehavior(body,data,selection,draw);
+       const note=diagnosticNode('details');note.append(diagnosticNode('summary','数据说明','diag-key'),diagnosticNode('div','按实际控制步显示；录像与控制步的精确同步尚未认证。缺失指标不按零计算。','diag-key'));body.append(note);
+     }
