@@ -510,7 +510,7 @@ async function undoCheckpoint(){const target=checkpointUndo;if(!target||mutation
  catch(e){$('operation-result').textContent='恢复失败：'+e.message;}finally{mutationBusy=false;$('undo-checkpoint').disabled=false;$('undo-checkpoint').hidden=!checkpointUndo;}}
 // Engineering status is independent of the experiment catalog and only
 // fetched when opened/refreshed. No new timer, no mutation or GPU precheck.
-let engineeringLoading=false;
+let engineeringLoading=false, engineeringReadAt=0, engineeringData=null;
 const shortSha=v=>typeof v==='string'?v.slice(0,8):'—';
 const engTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(+d)?'—':d.toLocaleString(undefined,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});};
 const engRow=(label,value,tone='')=>'<div class="eng-row"><span>'+esc(label)+'</span><strong class="'+esc(tone)+'">'+esc(value)+'</strong></div>';
@@ -530,23 +530,26 @@ function paintEngineering(d){
  const serviceBody=h?(h.units||[]).map(u=>engRow(u.label,!u.available?'未知':u.state==='active'?'正常':u.state==='inactive'?'未运行':u.state||'未知',u.available&&u.state==='active'?'':'eng-muted')).join('')+
   engRow('MCP 加载版本',shortSha(h.loaded_head))+
   engRow('MCP 源码',h.source_changed===true?'需要重新加载':h.source_changed===false?'一致':'未知',h.source_changed===true?'eng-warn':''):engUnknown();
- const agentBody=a?'<div class="eng-task-head"><h3>本地任务 <span>'+esc(a.running)+'</span></h3><small>'+esc(a.partial||a.truncated?'部分会话未确认':'当前运行中的 Agent')+'</small></div>'+
-  ((a.active||[]).map(v=>'<article class="eng-task"><div class="eng-task-title"><strong>'+esc(v.task||'任务详情暂不可查')+'</strong><span>运行中</span></div><div class="eng-task-agent">'+esc(v.name)+' · '+esc(v.dispatched_at?'派发 '+engTime(v.dispatched_at):'派发时间未知')+'</div>'+(v.purpose?'<p>'+esc(v.purpose)+'</p>':'')+'<small class="eng-task-progress">'+esc(v.progress?'Agent 报告：'+v.progress:'暂无明确进度')+(v.last_activity?' · 最近活动 '+esc(engTime(v.last_activity)):'')+'</small></article>').join('')||'<p class="eng-muted">'+(a.partial||a.truncated?'暂无已确认的运行会话':'当前没有本地 Agent 任务')+'</p>')+
+ const agentBody=a?'<div class="eng-task-head"><h3>本地任务 <span>'+esc(a.running)+'</span></h3>'+(a.partial||a.truncated?'<small>部分未确认</small>':'')+'</div>'+
+  ((a.active||[]).map(v=>'<article class="eng-task"><div class="eng-task-title"><strong>'+esc(v.task||'任务详情暂不可查')+'</strong><span>运行中</span></div><div class="eng-task-agent">'+esc(v.name)+' · '+esc(v.dispatched_at?'派发 '+engTime(v.dispatched_at):'派发时间未知')+'</div>'+(v.purpose?'<p>'+esc(v.purpose)+'</p>':'')+(v.progress?'<small class="eng-task-progress">'+esc(v.progress)+'</small>':'')+'</article>').join('')||'<p class="eng-muted">'+(a.partial||a.truncated?'暂无已确认的运行会话':'当前没有本地 Agent 任务')+'</p>')+
   (a.unknown?'<small>另有 '+esc(a.unknown)+' 个会话状态未知</small>':''):'<h3>本地任务</h3>'+engUnknown();
  const testsBody=r?(r.tests?.length?r.tests.map(t=>'<div class="eng-test">'+engRow(({mcp:'MCP 回归',git:'Git 同步',archive:'归档'})[t.suite]||t.suite,t.passed+'/'+t.total+(t.ok?' 通过':' 未通过'),t.ok?'':'eng-warn')+'<small>'+esc(shortSha(t.source_head)+' · '+engTime(t.updated_at)+(g?.head&&t.source_head!==g.head?' · 历史版本':''))+'</small></div>').join(''):'<small>尚无测试回执</small>'):engUnknown();
  const receipts=r?.recent||[];
  const receiptBody=r?(receipts.length?receipts.map(v=>'<div class="eng-receipt"><div title="'+esc(v.request_id)+'">'+esc(v.request_id)+'</div><small>'+esc(({completed:'回执完成',failed:'请求失败',in_progress:'处理中'})[v.state]||v.state)+' · '+esc(engTime(v.updated_at))+'</small></div>').join(''):'<small>暂无回执</small>'):engUnknown();
- $('engineering-status-content').innerHTML='<section class="eng-task-list">'+agentBody+'</section><details class="eng-system-details"><summary>Git、服务与工程测试</summary><div class="eng-grid">'+engSection('Git',gitBody)+engSection('服务',serviceBody)+engSection('工程测试',testsBody)+'</div></details><details class="eng-receipts"><summary>最近请求回执</summary>'+receiptBody+'</details><div class="eng-foot">采样 '+esc(engTime(d.sampled_at))+' · 仅查看，不执行操作</div>';
+ const host=$('engineering-status-content'), opened=[...host.querySelectorAll('details')].map(v=>v.open);
+ const html='<section class="eng-task-list">'+agentBody+'</section><details class="eng-system-details"><summary>Git、服务与工程测试</summary><div class="eng-grid">'+engSection('Git',gitBody)+engSection('服务',serviceBody)+engSection('工程测试',testsBody)+'</div></details><details class="eng-receipts"><summary>请求回执</summary>'+receiptBody+'</details><div class="eng-foot">'+esc(engTime(d.sampled_at))+'</div>';
+ if(host._rendered!==html){host.innerHTML=html;host._rendered=html;host.querySelectorAll('details').forEach((v,i)=>{v.open=!!opened[i]});}
 }
-async function refreshEngineering(){
- if(engineeringLoading)return;engineeringLoading=true;const button=$('refresh-engineering-status');button.disabled=true;
- try{const response=await fetch('/api/engineering-status',{cache:'no-store',signal:AbortSignal.timeout(30000)});if(response.status===404)throw Error('工作台后端尚未加载工程状态接口（HTTP 404）');if(!response.ok)throw Error('工程状态接口 HTTP '+response.status);const d=await response.json();if($('engineering-status-dialog').open)paintEngineering(d);}
- catch(e){if($('engineering-status-dialog').open)$('engineering-status-content').textContent=e.name==='TimeoutError'||e.name==='AbortError'?'工程状态读取超时，请刷新重试。':e.message||'工程状态连接失败';}
+async function refreshEngineering(force=false){
+ if(engineeringLoading)return;
+ if(!force&&engineeringData&&Date.now()-engineeringReadAt<15000){paintEngineering(engineeringData);return;}engineeringLoading=true;const button=$('refresh-engineering-status');button.disabled=true;
+ try{const response=await fetch('/api/engineering-status',{cache:'no-store',signal:AbortSignal.timeout(30000)});if(response.status===404)throw Error('工作台后端尚未加载工程状态接口（HTTP 404）');if(!response.ok)throw Error('工程状态接口 HTTP '+response.status);const d=await response.json();engineeringData=d;engineeringReadAt=Date.now();if($('engineering-status-dialog').open)paintEngineering(d);}
+ catch(e){if($('engineering-status-dialog').open){const host=$('engineering-status-content');host._rendered=null;host.textContent=e.name==='TimeoutError'||e.name==='AbortError'?'读取超时，请刷新。':e.message||'连接失败';}}
  finally{engineeringLoading=false;button.disabled=false;}
 }
 $('open-engineering-status').onclick=()=>{if(!$('engineering-status-dialog').open)$('engineering-status-dialog').showModal();void refreshEngineering();};
 $('close-engineering-status').onclick=()=>$('engineering-status-dialog').close();
-$('refresh-engineering-status').onclick=()=>void refreshEngineering();
+$('refresh-engineering-status').onclick=()=>void refreshEngineering(true);
 $('open-device-dialog').onclick=()=>{$('device-dialog').showModal();void window.workbenchShell.devices.refresh();};$('close-device-dialog').onclick=()=>$('device-dialog').close();
 $('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&b.dataset.page!=='experiment')navigate(b.dataset.page);};
 $('benchmark-choice').onchange=e=>{invalidateDeletion();benchmark=e.target.value;revealResearch=true;if(selected&&!scope(selected))selected=null;rebuild();if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();void refresh();};
