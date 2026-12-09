@@ -177,6 +177,78 @@ class GitSyncTests(unittest.TestCase):
         self.assertEqual(result['reason'], 'local_development_requires_agent')
         self.assertEqual(self.git(self.origin, 'rev-parse', 'main'), remote)
 
+    def training_fixture(self):
+        (self.local/'configs').mkdir(exist_ok=True)
+        (self.local/'configs/workbench_devices.json').write_text(
+            json.dumps({'a100': {'host': 'a100.example.invalid'}}))
+        self.git(self.local, 'config', 'core.excludesFile', '/dev/null')
+        # Machine-specific configuration is intentionally untracked.
+        (self.local/'.git/info/exclude').write_text('/configs/workbench_devices.json\n')
+
+    def training_api(self, jobs=(), configuration=None, local_jobs=()):
+        def api(base, route):
+            if route == 'training/jobs?device=a100&benchmark=b1k2026':
+                return {'jobs': list(jobs)}
+            if route.startswith('training/detail?'):
+                return {'configuration': configuration}
+            if route.startswith('launch/jobs'):
+                return {'jobs': list(local_jobs)}
+            if route.startswith('inference/jobs?device=local'):
+                return {'jobs': []}
+            raise AssertionError('Unrelated device telemetry must not be used: '+route)
+        return api
+
+    def test_isolated_remote_training_sync_ignores_unrelated_gpu_occupancy(self):
+        self.training_fixture()
+        remote = self.push_peer('benchmarks/b1k2026/training/absolute_joint.py', 'new_policy = True\n')
+        frozen = dict(adapter_root='/remote/deployments/b1k2026_snapshots/'+'a'*64,
+                      adapter_source_sha256={'worker.py':'b'*64})
+        real_run = subprocess.run
+        def run(argv, *args, **kwargs):
+            if argv[0] == 'nvidia-smi':
+                return subprocess.CompletedProcess(argv, 0, '', '')
+            return real_run(argv, *args, **kwargs)
+        with patch.object(sync, 'api', side_effect=self.training_api(
+                jobs=[dict(id='training', state='running', worker_alive=True)], configuration=frozen)), \
+             patch.object(sync.subprocess, 'run', side_effect=run), \
+             patch.object(sync, 'runtime_idle', side_effect=AssertionError('global idle gate used')):
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
+        self.assertEqual(self.status()['status'], 'fast_forwarded')
+
+    def test_unfrozen_training_or_local_live_job_blocks_only_relevant_source(self):
+        self.training_fixture()
+        self.push_peer('benchmarks/b1k2026/training/absolute_joint.py', 'new_policy = True\n')
+        head = self.git(self.local, 'rev-parse', 'HEAD')
+        with patch.object(sync, 'api', side_effect=self.training_api(
+                jobs=[dict(id='training', state='running')], configuration={'adapter_root':'/live'})):
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(self.status()['reason'], 'runtime_update_waiting_for_idle')
+        self.assertEqual(self.status()['paths'], ['benchmarks/b1k2026/training/absolute_joint.py'])
+        self.assertEqual(self.status()['blockers'][0]['job_id'], 'training')
+        with patch.object(sync, 'api', side_effect=self.training_api(
+                local_jobs=[dict(id='eval', state='running', device='local')])):
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(self.status()['blockers'][0]['kind'], 'local_live_job')
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), head)
+
+    def test_isolated_scope_blocks_unknown_local_cuda_inventory(self):
+        self.training_fixture()
+        real_run = subprocess.run
+        def run(argv, *args, **kwargs):
+            if argv[0] == 'nvidia-smi':
+                return subprocess.CompletedProcess(argv, 1, '', 'unavailable')
+            return real_run(argv, *args, **kwargs)
+        with patch.object(sync, 'api', side_effect=self.training_api()), \
+             patch.object(sync.subprocess, 'run', side_effect=run):
+            issues = sync.isolated_training_blockers(self.local, 'unused')
+        self.assertEqual(issues[0]['kind'], 'local_compute_unknown')
+
+    def test_scope_does_not_exempt_shared_inference_or_unknown_paths(self):
+        self.assertTrue(sync.isolated_remote_training_scope(['benchmarks/b1k2026/training/worker.py']))
+        self.assertFalse(sync.isolated_remote_training_scope(['benchmarks/b1k2026/inference/server.py']))
+        self.assertFalse(sync.isolated_remote_training_scope(['benchmarks/b1k2026/training/worker.py','src/model.py']))
+
     def test_idle_requires_complete_telemetry(self):
         with patch.object(sync, 'api', return_value={'local': {'ok': True}}):
             self.assertFalse(sync.runtime_idle('unused'))
