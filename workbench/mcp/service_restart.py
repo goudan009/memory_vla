@@ -91,6 +91,23 @@ def manager_cgroup_pids(name, cg):
     return pids
 
 
+def stop_hooks_clear(name):
+    # systemctl show may omit empty ExecStop arrays even with --all.
+    # Ask the actual user manager for the typed properties.
+    if name not in PORTS:
+        raise ValueError('service not registered')
+    encoded=''.join(c if c.isalnum() else '_'+format(ord(c),'02x') for c in name)
+    for prop in ('ExecStop','ExecStopPost'):
+        result=subprocess.run(['busctl','--user','--json=short','get-property',
+            'org.freedesktop.systemd1','/org/freedesktop/systemd1/unit/'+encoded,
+            'org.freedesktop.systemd1.Service',prop],
+            capture_output=True,text=True,timeout=5,check=True)
+        value=json.loads(result.stdout)
+        if (value.get('type')!='a(sasbttttuii)' or value.get('data')!=[]):
+            return False
+    return True
+
+
 def unit_state(name, *, inspect_children=True):
     if name not in PORTS:
         raise ValueError('service not registered')
@@ -123,7 +140,8 @@ def unit_state(name, *, inspect_children=True):
         children = sorted(pids - {pid})
     return {'unit':name,'pid':pid,'control_group':values.get('ControlGroup'),
             'child_pids':children,'kill_mode':values.get('KillMode'),
-            'stop_hooks_clear':values.get('ExecStop')=='' and values.get('ExecStopPost')==''}
+            'stop_hooks_clear': (values.get('ExecStop')=='' and values.get('ExecStopPost')=='')
+            or (name==TARGETS['workbench'][0] and values.get('KillMode')=='process' and stop_hooks_clear(name))}
 
 
 def restart_identity(unit):

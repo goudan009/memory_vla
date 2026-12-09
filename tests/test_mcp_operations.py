@@ -242,6 +242,17 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn('--all',call.call_args.args[0])
             self.assertTrue(row['stop_hooks_clear'])
 
+    def test_typed_stop_hooks_require_empty_arrays(self):
+        from types import SimpleNamespace
+        name=s.TARGETS['workbench'][0]
+        empty=SimpleNamespace(stdout='{"type":"a(sasbttttuii)","data":[]}')
+        nonempty=SimpleNamespace(stdout='{"type":"a(sasbttttuii)","data":[["/bin/false"]]}')
+        with patch.object(s.subprocess,'run',side_effect=[empty,empty]) as call:
+            self.assertTrue(s.stop_hooks_clear(name))
+            self.assertEqual(call.call_args.args[0][-1],'ExecStopPost')
+        with patch.object(s.subprocess,'run',side_effect=[empty,nonempty]):
+            self.assertFalse(s.stop_hooks_clear(name))
+
     async def test_process_only_web_reload_binds_stop_policy_not_query_pids(self):
         unit={'unit':s.TARGETS['workbench'][0],'pid':1,'child_pids':[2],
               'kill_mode':'process','stop_hooks_clear':True}
