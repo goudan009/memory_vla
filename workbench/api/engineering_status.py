@@ -66,10 +66,27 @@ def _git(root):
 
 
 def _health():
-    data = _call("get_resources", {"view": "health"})
+    try:
+        data = _call("get_resources", {"view": "health"})
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        # When MCP itself is unavailable, still show the actual local unit
+        # states; the loaded version and receipt remain explicitly unknown.
+        units = []
+        for name, label in UNITS.items():
+            try:
+                result = subprocess.run(["systemctl", "--user", "show", name,
+                    "--property=LoadState,ActiveState"], capture_output=True,
+                    text=True, timeout=2, check=False)
+                info = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+                units.append(dict(label=label, state=info.get("ActiveState"),
+                    available=result.returncode == 0 and info.get("LoadState") == "loaded"))
+            except (OSError, subprocess.SubprocessError):
+                units.append(dict(label=label, state=None, available=False))
+        return dict(units=units, loaded_head=None, source_changed=None,
+                    receipt={}, mcp_query_available=False)
     rows = {r.get("unit"): r for r in data.get("units", []) + data.get("tunnel_units", [])
             if isinstance(r, dict)}
-    return dict(units=[dict(label=label, state=rows.get(name, {}).get("ActiveState"),
+    return dict(mcp_query_available=True, units=[dict(label=label, state=rows.get(name, {}).get("ActiveState"),
                             available=rows.get(name, {}).get("query_ok") is True
                             and rows.get(name, {}).get("LoadState") == "loaded")
                        for name, label in UNITS.items()],
