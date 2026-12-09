@@ -28,25 +28,3 @@ button.danger{color:var(--wb-danger);border-color:var(--wb-danger-border);backgr
 .inspector .group-title{border-top:0;padding-top:0;margin:14px 0 7px}.inspector .raw-record{border-top:0;padding-top:0;margin-top:12px}.inspector .node-actions button{flex:1 1 auto}.inspector .node-actions button.primary{background:var(--wb-selected);color:var(--wb-accent);border-color:var(--wb-selected-border)}.inspector .node-actions button.primary:active{background:var(--wb-accent);color:var(--wb-surface)}
 
 
-/* Engineering-specific rows inside the shared operational status component. */
-.eng-open{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:7px;padding:7px 9px;text-align:left;font-size:12px;color:var(--wb-accent);border:0;background:var(--wb-subtle)}.eng-open:hover{background:var(--wb-selected)}
-.wb-status-dialog .eng-body{padding:0;min-height:90px}
-.wb-status-dialog .wb-status-task-summary{display:flex;align-items:baseline;gap:7px;margin:8px 0 12px;padding:10px 12px;border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);background:var(--wb-subtle);color:var(--wb-muted);font-size:12px}
-.wb-status-dialog .wb-status-task-summary strong{font-size:24px;line-height:1.15;font-weight:600;color:var(--wb-ink);font-variant-numeric:tabular-nums}
-.wb-status-dialog .wb-status-task-summary small{margin-left:auto;color:var(--wb-warning);font-size:11px}
-.wb-status-dialog .wb-agent-row{display:flex;gap:10px;align-items:flex-start;padding:12px 0;min-width:0}
-.wb-status-dialog .wb-agent-row+.wb-agent-row{border-top:1px solid var(--wb-border)}
-.wb-status-dialog .wb-agent-row .wb-job-meta{font-size:11px;color:var(--wb-muted);display:block;margin:3px 0}
-.wb-status-dialog .wb-agent-row p{font-size:12px;line-height:1.5;color:var(--wb-secondary);margin:4px 0 0;overflow-wrap:anywhere}
-.wb-status-dialog .wb-agent-progress{display:block;font-size:11px;color:var(--wb-accent);margin-top:5px;overflow-wrap:anywhere}
-.wb-status-dialog .wb-status-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:110px;color:var(--wb-muted);font-size:12px}
-.wb-status-dialog .wb-status-empty svg{width:30px;height:30px;color:var(--wb-muted);opacity:.65}
-.wb-status-dialog .wb-eng-fold{margin:0 0 9px;padding:9px 11px;border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);background:var(--wb-surface)}
-.wb-status-dialog .wb-eng-fold>summary{font-size:12px;font-weight:600;justify-content:flex-start;min-height:23px;padding:0}
-.wb-status-dialog .wb-eng-fold>summary small{font-size:11px;font-weight:400;color:var(--wb-muted);margin-left:auto}
-.wb-status-dialog .wb-eng-fold[open]>summary{margin-bottom:8px}
-.wb-status-dialog .eng-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:baseline;gap:6px;padding:3px 0;line-height:1.5;font-size:11px}
-.wb-status-dialog .eng-row>span{color:var(--wb-muted);min-width:0;overflow-wrap:anywhere}.wb-status-dialog .eng-row>strong{font-weight:500;min-width:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.wb-status-dialog .eng-warn{color:var(--wb-danger)}.wb-status-dialog .eng-muted,.wb-status-dialog .eng-body small{color:var(--wb-muted);font-size:11px}
-.wb-status-dialog .eng-test{padding:5px 0}.wb-status-dialog .eng-test small{display:block;text-align:right}
-.wb-status-dialog .eng-receipt{padding:6px 0;font-size:11px;min-width:0;overflow-wrap:anywhere}.wb-status-dialog .eng-receipt small{display:block;color:var(--wb-muted)}
