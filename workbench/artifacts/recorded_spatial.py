@@ -84,13 +84,21 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
                 targets.append(None);continue
             key,label=b[2:]
             obj=records[t]["physical_state"].get("object_poses",{}).get(key,{})
+            truth=records[t].get("spatial_truth",{}).get("stage_target") or {}
+            actual=truth.get("operation_pose") if truth.get("key")==key and truth.get("operation")=="toggle" and label=="开机" else None
+            if isinstance(actual,dict) and actual.get("reference")=="simulator_toggle_marker":
+                obj=actual
             pos=vector(obj.get("position"),3)
             local=target_in_robot_frame(pos,base[t],quats[t])
             targets.append(dict(key=key,stage=label,world_m=pos,base_m=local,
-                quaternion_xyzw=vector(obj.get("quaternion"),4),reference="object_origin"))
+                quaternion_xyzw=vector(obj.get("quaternion"),4),reference=obj.get("reference","object_origin"),
+                operation_pose_status="simulator_marker" if obj.get("reference")=="simulator_toggle_marker" else "unregistered"))
         out["stage_targets"]=targets
     for arm in ("left","right"):
         samples=[]
+        direct=[(r.get("spatial_truth",{}).get("eef_poses",{}).get(arm) or {}) for r in records]
+        direct_p=[vector(v.get("position"),3) for v in direct]
+        direct_q=[vector(v.get("quaternion"),4) for v in direct]
         for i,r in enumerate(records):
             g=r.get("grasp_kinematics") or {}
             if g.get("reference")!="bag object origin, not a demonstrated grasp contact target" or g.get("robot_axes")!="base frame: +x forward, +y left, +z up":
@@ -105,15 +113,23 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
                 samples.append(None);continue
             samples.append(dict(distance_m=dist,base_error_m=err,eef_world_m=p))
         good=[(i,v) for i,v in enumerate(samples) if v is not None]
-        if not good:continue
+        if not good:
+            if any(v is not None for v in direct_p):
+                out["arms"][arm]=dict(eef_world_m=[direct_p[t] for t in ticks],
+                    eef_quaternion_xyzw=[direct_q[t] for t in ticks],
+                    valid_samples=sum(v is not None for v in direct_p),total_samples=len(records))
+            continue
         nearest=min(good,key=lambda x:x[1]["distance_m"])
         out["arms"][arm]=dict(
             distance_m=[samples[t]["distance_m"] if samples[t] else None for t in ticks],
             base_error_m=[samples[t]["base_error_m"] if samples[t] else None for t in ticks],
-            eef_world_m=[samples[t]["eef_world_m"] if samples[t] else None for t in ticks],
+            eef_world_m=[direct_p[t] if direct_p[t] is not None else samples[t]["eef_world_m"] if samples[t] else None for t in ticks],
+            eef_quaternion_xyzw=[direct_q[t] for t in ticks],
             valid_samples=len(good),total_samples=len(samples),
             nearest_tick=nearest[0],min_distance_m=nearest[1]["distance_m"],
             final_distance_m=samples[-1]["distance_m"] if samples[-1] else None)
+    if any(r.get("spatial_truth",{}).get("targets") for r in records):
+        out["candidate_targets"]=[records[t].get("spatial_truth",{}).get("targets",{}) for t in ticks]
     return out
 
 def attach_spatial(data,directory,row,terminal):
@@ -127,7 +143,8 @@ def attach_spatial(data,directory,row,terminal):
             data["recorded_spatial"]=dict(ticks=ticks,initial_base_world_m=base[0],
                 initial_base_quaternion_xyzw=quat[0],base_world_m=base,base_quaternion_xyzw=quat,
                 reference="first recorded executed control tick; not pre-action reset",
-                arms={arm:dict(eef_world_m=c[arm+"_eef_world_m"]) for arm in ("left","right") if arm+"_eef_world_m" in c})
+                arms={arm:dict(eef_world_m=c[arm+"_eef_world_m"],eef_quaternion_xyzw=c.get(arm+"_eef_quaternion_xyzw")) for arm in ("left","right") if arm+"_eef_world_m" in c},
+                candidate_targets=c.get("candidate_targets",[]))
         return data
     try:
         binding=terminal(directory,row)

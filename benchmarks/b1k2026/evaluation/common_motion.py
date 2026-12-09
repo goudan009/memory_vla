@@ -60,7 +60,7 @@ class MotionRecorder:
         self.error=f"{type(error).__name__}: {error}"
         self.receipt=None
 
-    def record(self,tick,action,positions=None,velocities=None,*,robot_pose=None,eef_world=None):
+    def record(self,tick,action,positions=None,velocities=None,*,robot_pose=None,eef_world=None,spatial_truth=None):
         spatial={}
         try:
             if robot_pose is not None:
@@ -71,6 +71,8 @@ class MotionRecorder:
                 spatial["eef_world_m"]={str(k):p for k,v in eef_world.items() if len(p:=vector(v))==3}
         except (ValueError,TypeError,RuntimeError):
             pass
+        if isinstance(spatial_truth,dict):
+            spatial["spatial_truth"]=spatial_truth
         if self.stream is None:return
         try:
             if tick!=self.steps+1:

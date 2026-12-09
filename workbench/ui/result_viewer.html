@@ -4981,7 +4981,16 @@
     select.value=s.nativeAttentionLayer;select.onchange=()=>{s.nativeAttentionLayer=select.value;draw();};label.append(select);bar.append(label);
     const toggle=diagnosticNode('button',s.nativeOriginal?'显示注意力':'显示处理图像');toggle.type='button';toggle.onclick=()=>{s.nativeOriginal=!s.nativeOriginal;draw();};bar.append(toggle);body.append(bar);
     const layer=layers.find(r=>r.layer===s.nativeAttentionLayer),max=Math.max(1e-12,...layer.maps.flatMap(m=>m.weights));
-    const evidence=(data.native_capture?.samples||[]).find(r=>r.capture===sample)?.target_masks;
+    const targetEvidence=(data.native_capture?.samples||[]).find(r=>r.capture===sample)?.target_masks;
+    let evidence=targetEvidence;
+    if(targetEvidence?.candidates){
+      const keys=Object.keys(targetEvidence.candidates);
+      if(!keys.includes(s.nativeTargetKey))s.nativeTargetKey=keys[0];
+      const choose=diagnosticNode('select');choose.setAttribute('aria-label','候选目标（完整任务阶段未认证）');
+      for(const key of keys){const o=diagnosticNode('option',key==='bag'?'爆米花袋':'微波炉');o.value=key;choose.append(o);}
+      choose.value=s.nativeTargetKey;choose.onchange=()=>{s.nativeTargetKey=choose.value;draw();};bar.append(choose);
+      evidence=targetEvidence.candidates[s.nativeTargetKey];
+    }
     if(evidence?.cameras){
       const m=diagnosticNode('button',s.nativeMask?'返回注意力':'实例真值');m.type='button';m.onclick=()=>{s.nativeMask=!s.nativeMask;draw();};bar.append(m);
     }
@@ -5008,7 +5017,7 @@
           canvas.hidden=true;
           const img=diagnosticNode('img');img.src='data:image/png;base64,'+mask.png;img.alt='原生实例分割 · '+evidence.target;img.className='diag-native-map';card.append(img);
         }
-        card.append(diagnosticNode('small',mask.pixels===0?'目标不可见':metric?.enrichment!=null?'目标富集 '+metric.enrichment.toFixed(2)+'×':'已采集真值 · 未核对输入几何','diag-key'));
+        card.append(diagnosticNode('small',mask.pixels===0?'目标不可见':metric?.enrichment!=null?'目标 '+(100*metric.camera_conditioned_mass).toFixed(1)+'% · 富集 '+metric.enrichment.toFixed(2)+'×'+(metric.peak_hit!=null?' · 峰值命中 '+(100*metric.peak_hit).toFixed(0)+'%':''):'已采集真值 · 未核对输入几何','diag-key'));
       }
       grid.append(card);paint(null);
       if(cam.thumbnail){const image=new Image();image.onload=()=>{if(canvas.isConnected)paint(image);};image.src='data:image/jpeg;base64,'+cam.thumbnail;}
@@ -5355,11 +5364,22 @@
       if(!arms.includes(s.spatialArm))s.spatialArm=arms.includes('right')?'right':arms[0];
       diagSwitch(body,arms.map(k=>[k,k==='right'?'右末端':'左末端']),s.spatialArm,v=>{s.spatialArm=v;draw();},'末端选择');
       const a=p.arms[s.spatialArm];
+      if(Array.isArray(a.eef_world_m)){
+        const i=p.ticks.reduce((best,t,j)=>Math.abs(t-s.tick)<Math.abs(p.ticks[best]-s.tick)?j:best,0);
+        const pos=a.eef_world_m[i],q=a.eef_quaternion_xyzw?.[i],base=p.base_world_m?.[i],bq=p.base_quaternion_xyzw?.[i];
+        const fmt=v=>Array.isArray(v)?v.map(x=>Number.isFinite(x)?x.toFixed(3):'—').join(', '):null;
+        diagFactRow(body,[['末端 XYZ (m)',fmt(pos)],['末端姿态 XYZW',fmt(q)],['底盘 XYZ (m)',fmt(base)],['底盘姿态 XYZW',fmt(bq)]]);
+        const target=p.stage_targets?.[i];
+        if(target)diagFactRow(body,[['当前阶段',target.stage],['目标 XYZ (m)',fmt(target.world_m)],['目标姿态 XYZW',fmt(target.quaternion_xyzw)],['目标类型',target.reference==='simulator_toggle_marker'?'仿真开关标记':'物体原点（操作点未标定）']]);
+        else if(p.candidate_targets?.[i])diagFactRow(body,Object.entries(p.candidate_targets[i]).map(([k,v])=>[k+' XYZ (m)',fmt(v.position)]));
+      }
+      if(Array.isArray(a.distance_m)&&Array.isArray(a.base_error_m)){
       diagFactRow(body,[['最近',diagnosticNumber(a.min_distance_m,100)+' cm'],['最近步','Step '+a.nearest_tick],['终态',diagFinite(a.final_distance_m)?diagnosticNumber(a.final_distance_m,100)+' cm':null],['有效记录',a.valid_samples+'/'+a.total_samples]]);
       diagLine(body,'末端到袋子原点距离（cm）',p.ticks,a.distance_m,100,s.tick);
       const axes=['X 前/后','Y 左/右','Z 上/下'];
       for(let j=0;j<3;j++)diagLine(body,'底盘坐标 '+axes[j]+' 相对偏差（cm）',p.ticks,a.base_error_m.map(v=>v?.[j]),100,s.tick);
       diagExplain(body,'偏差 = 实测末端 − 袋子原点；+Y 为机器人左侧。不是成功示教抓取位姿误差。');
+      }
     }else diagEmpty(body,'历史回合没有直接记录末端到目标的几何关系；下面只显示已记录的位移。');
     if(Array.isArray(p.bag_displacement_m))diagLine(body,'袋子相对初始位置的位移（cm）',p.ticks,p.bag_displacement_m,100,s.tick);
     if(Array.isArray(p.base_displacement_m))diagLine(body,'底盘相对初始位置的位移（cm）',p.ticks,p.base_displacement_m,100,s.tick);
@@ -6013,7 +6033,7 @@ function diagCommonPose(data,s){
     }
     if(s.tab==='visual')facts.push('相机视锥仅在真实相机安装与内参绑定后显示');
     if(s.r1ShowGraspRegion){
-      if(showRegion)facts.push(stageTarget?stageTarget.stage+' · 物体原点，非把手/按钮/放置接触点':'袋子原点示意区，非物体尺寸或有效抓取容差');
+      if(showRegion)facts.push(stageTarget?stageTarget.stage+' · '+(stageTarget.reference==='simulator_toggle_marker'?'仿真开关标记':'物体原点，非把手/按钮/放置接触点'):'袋子原点示意区，非物体尺寸或有效抓取容差');
       else facts.push('当前采样未绑定目标局部位置，不绘制推测范围');
     }
     const limitLabels=items=>items.map(m=>(names[m.group]||m.group)+' '+m.label).join('、');

@@ -169,6 +169,16 @@ def run(spec,output):
             row=dict(event=event,control_tick=control_tick,monotonic_s=time.monotonic(),**data)
             if event in ('restored','step'):
                 row['physical_state']=physical_observation(env,control_tick)
+                # Optional diagnostic truth must not invalidate a native rollout.
+                try:
+                    from .spatial_truth import robot_spatial,task40_targets,stage_target
+                    spatial=robot_spatial(robot)
+                    targets=task40_targets(env.scene)
+                    spatial["targets"]=targets
+                    spatial["stage_target"]=stage_target(getattr(backend,"active_stage",None),targets)
+                    row["spatial_truth"]=spatial
+                except Exception as error:
+                    row["spatial_truth_error"]=type(error).__name__
                 if measure_grasp:
                     row['grasp_kinematics']=grasp_kinematics(robot,row['physical_state'])
                     update_grasp_events(grasp_events,previous_gripper,row['grasp_kinematics'],control_tick)
@@ -214,6 +224,7 @@ def run(spec,output):
         def initialize(unit):
             nonlocal trace,control_tick,active_unit,native_journal
             active_unit=unit
+            backend.active_stage=None
             native_journal=None
             if native_capture:
                 try:

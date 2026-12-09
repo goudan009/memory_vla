@@ -160,6 +160,19 @@ class StageInstanceMasks:
         from .task40_predicates import STAGE_IDS,OBJECTS
         index=STAGE_IDS.index(stage_id)
         key=("microwave","microwave","bag","bag","microwave","microwave","microwave","microwave")[index]
+        return self.capture_target(request,key,stage_id)
+
+    def capture_candidates(self,request):
+        # Full-task execution has no certified per-tick semantic stage.
+        # Keep both candidate objects separate; never infer the active target.
+        return dict(candidates={key:self.capture_target(request,key,None)
+                                for key in ("microwave","bag")})
+
+    def capture_target(self,request,key,stage_id):
+        import base64
+        import io
+        from PIL import Image
+        from .task40_predicates import OBJECTS
         target=OBJECTS[key]
         fields={k:v for k,v in request["fields"].items() if k.endswith("::rgb")}
         if len(fields)!=3:raise ValueError("three wire RGB fields required")
@@ -177,7 +190,7 @@ class StageInstanceMasks:
             if len(payload)>8000:raise ValueError("mask exceeds bounded journal budget")
             result[keys[0]]=dict(shape=list(m.shape),png=payload,pixels=int(m.sum()),rgb_fingerprint=fields[keys[0]])
         if set(result)!=set(fields):raise ValueError("incomplete mask evidence")
-        return dict(stage_id=stage_id,target=target,target_key=key,cameras=result)
+        return dict(stage_id=stage_id,target=target,target_key=key,cameras=result,region_reference="object_instance")
 
 def aligned_target_metrics(capture,evidence,request):
     """Only calculate overlap on a verified unchanged spatial grid."""
@@ -185,6 +198,12 @@ def aligned_target_metrics(capture,evidence,request):
     import io
     from PIL import Image
     if not isinstance(evidence,dict):return None
+    if "candidates" in evidence:
+        candidates={}
+        for key,item in evidence["candidates"].items():
+            aligned=aligned_target_metrics(capture,item,request)
+            if aligned is not None:candidates[key]=aligned
+        return dict(candidates=candidates,stage_status="not_certified") if candidates else None
     cameras=evidence.get("cameras",{})
     if len(cameras)!=3:return None
     decoded={}
@@ -211,7 +230,12 @@ def aligned_target_metrics(capture,evidence,request):
             if weights.shape!=grid.shape or not np.isfinite(weights).all() or np.any(weights<0):continue
             mass=float(weights.sum())
             inside=float(np.dot(weights,grid))
+            valid=mass>0 and area>0
+            maxima=np.isclose(weights,weights.max(),rtol=1e-7,atol=1e-12)
             stats.append(dict(camera=cam["name"],layer=layer["layer"],target_area=area,
-                target_mass=inside,camera_conditioned_mass=inside/mass if mass>0 and area>0 else None,
-                enrichment=inside/mass/area if mass>0 and area>0 else None))
+                target_visible=area>0,camera_mass=mass,target_mass=inside if area>0 else None,
+                camera_conditioned_mass=inside/mass if valid else None,
+                enrichment=inside/mass/area if valid else None,
+                peak_hit=float((grid[maxima]>0).mean()) if valid else None,
+                peak_target_fraction=float(grid[maxima].mean()) if valid else None))
     return dict(**evidence,metrics=stats,alignment="exact raw/processor RGB grid only")

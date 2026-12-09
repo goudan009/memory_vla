@@ -21,9 +21,17 @@ class TaskProgressMetric:
         self.capture_motion=capture_motion
         self.native_diagnostics=native_diagnostics
         self.native_journal=None
+        self.native_masks=None
         self.motion=None
 
+    def _close_native_masks(self):
+        if self.native_masks is not None:
+            try:self.native_masks.close()
+            except Exception:pass
+            self.native_masks=None
+
     def reset(self, env=None):
+        self._close_native_masks()
         if self.native_journal is not None:
             try:self.native_journal.finish()
             except Exception:pass
@@ -35,6 +43,14 @@ class TaskProgressMetric:
                 self.native_journal=Journal(self.output,cfg['job_id'],
                     f'full-i{int(self.episode.instance_id)}-r{int(self.rollout())}',1,
                     cfg['checkpoint_sha256'],cfg['configuration'])
+                robot=getattr(self.env_accessor,'robot',None)
+                if robot is not None:
+                    from .spatial_truth import task40_targets
+                    targets=task40_targets(getattr(robot,'scene',None))
+                    if {'microwave','bag'} <= set(targets):
+                        from .target_mask_capture import StageInstanceMasks
+                        self.native_masks=StageInstanceMasks(robot)
+                        self.native_journal.mask_capture=self.native_masks.capture_candidates
             except Exception as error:
                 print('NATIVE_DIAGNOSTIC_JOURNAL_UNAVAILABLE '+type(error).__name__,flush=True)
         task = self.env_accessor.shared_env.task
@@ -93,7 +109,13 @@ class TaskProgressMetric:
                     except (AttributeError,RuntimeError,ValueError):pass
                     try:eef={str(arm):robot.get_eef_position(arm) for arm in robot.arm_names}
                     except (AttributeError,RuntimeError,ValueError):pass
-                    self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities(),robot_pose=pose,eef_world=eef)
+                    spatial=None
+                    try:
+                        from .spatial_truth import robot_spatial,task40_targets
+                        spatial=robot_spatial(robot)
+                        spatial["targets"]=task40_targets(getattr(robot,"scene",None))
+                    except Exception:pass
+                    self.motion.record(self.steps,action,robot.get_joint_positions(),robot.get_joint_velocities(),robot_pose=pose,eef_world=eef,spatial_truth=spatial)
             except Exception as error:
                 self.motion.abort(error)
         self.legacy.step()
@@ -121,6 +143,7 @@ class TaskProgressMetric:
                 print(f'TASK_PROGRESS_WRITE_ERROR path={path} error={error}', flush=True)
 
     def aggregate(self, env=None):
+        self._close_native_masks()
         snapshot=self.snapshot()
         if self.motion is not None:
             receipt=self.motion.finish(self.steps)

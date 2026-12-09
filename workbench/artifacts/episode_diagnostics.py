@@ -282,8 +282,15 @@ def _read_common_motion(parent, native, receipt):
             curves["recorded_base_quaternion_xyzw"]=[quat[i] for i in ids]
         for arm in ("left","right"):
             positions=[vector((r.get("eef_world_m") or {}).get(arm),3) for r in pose_rows]
+            direct=[(r.get("spatial_truth",{}).get("eef_poses",{}).get(arm) or {}) for r in pose_rows]
+            positions=[vector(v.get("position"),3) or positions[i] for i,v in enumerate(direct)]
+            orientation=[vector(v.get("quaternion"),4) for v in direct]
             if any(v is not None for v in positions):
                 curves[arm+"_eef_world_m"]=[positions[i] for i in ids]
+            if any(v is not None for v in orientation):
+                curves[arm+"_eef_quaternion_xyzw"]=[orientation[i] for i in ids]
+        if any(r.get("spatial_truth",{}).get("targets") for r in pose_rows):
+            curves["candidate_targets"]=[pose_rows[i].get("spatial_truth",{}).get("targets",{}) for i in ids]
     return curves,motion_variation(dq,ticks) if dq else None,layout
 
 

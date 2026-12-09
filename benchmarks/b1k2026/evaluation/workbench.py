@@ -564,7 +564,7 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
-        from .native_diagnostics import CAPABILITY, config as diagnostic_config
+        from .native_diagnostic_contract import CAPABILITY, config as diagnostic_config
         # Default low-frequency diagnostic sampling for newly capable ordinary
         # services; explicitly false preserves a pure baseline or old service.
         if not existing and 'native_diagnostics' in request and request['native_diagnostics']:
