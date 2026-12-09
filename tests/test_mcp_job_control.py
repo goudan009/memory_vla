@@ -130,3 +130,73 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
                 await control._post("inference", "start", inference())
         self.assertEqual(cm.exception.code, "submission_unknown")
         self.assertEqual(calls, ["/api/inference/start"])
+
+
+    async def test_http_202_start_and_stop_are_accepted_not_completed(self):
+        calls = []
+
+        def handler(request):
+            path = request.url.path
+            calls.append(path)
+            status = 200 if path.endswith("/preview") else 202
+            return httpx.Response(status, json={
+                "pid": 123, "start_ticks": 456, "port": 5585,
+                "state": "loading" if path.endswith("/start") else "stopping",
+                "checkpoint_sha256": "a" * 64})
+
+        native_client = httpx.AsyncClient
+        transport = httpx.MockTransport(handler)
+        control = JobControl(WorkbenchClient("http://127.0.0.1:8765"))
+        rows = Fake().rows["inference"]
+        from unittest.mock import AsyncMock
+        with patch("workbench.mcp.job_control.httpx.AsyncClient",
+                   side_effect=lambda **kwargs: native_client(transport=transport, **kwargs)), \
+             patch.object(control, "_rows", new=AsyncMock(return_value=rows)):
+            preview = await control.preview("inference", inference())
+            result = await control.start("inference", inference(), preview["preview_sha256"])
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["status"], "submitted")
+            self.assertEqual(result["job_id"], "123:456")
+            stopped = await control.stop("inference", result["job_id"])
+            self.assertTrue(stopped["ok"])
+            self.assertEqual(stopped["status"], "stop_requested")
+        self.assertEqual(calls, ["/api/inference/preview", "/api/inference/preview",
+                                 "/api/inference/start", "/api/inference/stop"])
+
+    async def test_http_202_other_native_mutations_and_error_receipts(self):
+        calls = []
+        responses = [
+            (202, {"run": "train001", "state": "starting"}),
+            (202, {"state": "pausing"}),
+            (202, {"id": "eval001", "state": "starting"}),
+            (202, {"state": "pausing"}),
+            (202, {"error": "ambiguous receipt"}),
+            (202, {}),
+            (202, {"ok": False}),
+            (409, {"error": "resource occupied"}),
+            (500, {"error": "response lost"}),
+            (201, {"state": "starting"}),
+            (202, {"state": "preview"}),
+        ]
+
+        def handler(request):
+            calls.append(request.url.path)
+            status, body = responses[len(calls)-1]
+            return httpx.Response(status, json=body)
+
+        native_client = httpx.AsyncClient
+        transport = httpx.MockTransport(handler)
+        control = JobControl(WorkbenchClient("http://127.0.0.1:8765"))
+        with patch("workbench.mcp.job_control.httpx.AsyncClient",
+                   side_effect=lambda **kwargs: native_client(transport=transport, **kwargs)):
+            for kind, action in (("training", "start"), ("training", "stop"),
+                                 ("evaluation", "start"), ("evaluation", "pause")):
+                self.assertIn("state", await control._post(kind, action, {}))
+            for code in ("submission_unknown", "submission_unknown", "submission_unknown",
+                         "native_rejected", "submission_unknown", "submission_unknown"):
+                with self.assertRaises(WorkbenchError) as cm:
+                    await control._post("inference", "start", {})
+                self.assertEqual(cm.exception.code, code)
+            with self.assertRaises(WorkbenchError):
+                await control._post("inference", "preview", {})
+        self.assertEqual(len(calls), len(responses))

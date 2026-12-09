@@ -200,13 +200,23 @@ class JobControl:
         except ValueError as exc:
             raise _fail("Invalid native JSON; inspect job inventory before retrying.",
                         "submission_unknown" if action != "preview" else "invalid_response") from exc
-        if response.status_code != 200 or not isinstance(value, dict) or value.get("error"):
-            message = value.get("error") if isinstance(value, dict) else None
-            # A 5xx response may arrive after a native launch. Never auto-retry.
-            code = "submission_unknown" if action != "preview" and response.status_code >= 500 else "native_rejected"
-            raise WorkbenchError(code, str(message or f"Native HTTP {response.status_code}")[:2000],
-                                 status=response.status_code)
-        return value
+        # Native Workbench mutations return 202 Accepted as well as 200 OK.
+        # An accepted request is not proof that the worker is ready or stopped.
+        accepted = (200,) if action == "preview" else (200, 202)
+        if response.status_code in accepted:
+            if not isinstance(value, dict) or not value or value.get("error") or value.get("ok") is False:
+                message = value.get("error") if isinstance(value, dict) else None
+                raise WorkbenchError(
+                    "invalid_response" if action == "preview" else "submission_unknown",
+                    str(message or "Invalid native acceptance receipt; inspect inventory before retrying.")[:2000],
+                    status=response.status_code)
+            return value
+        message = value.get("error") if isinstance(value, dict) else None
+        # Unexpected 2xx and 5xx may still follow a real mutation. Never auto-retry.
+        uncertain = response.is_success or response.status_code >= 500
+        code = "submission_unknown" if action != "preview" and uncertain else "native_rejected"
+        raise WorkbenchError(code, str(message or f"Native HTTP {response.status_code}")[:2000],
+                             status=response.status_code)
 
     async def _rows(self, kind: str) -> list[dict[str, Any]]:
         kind = _kind(kind)
