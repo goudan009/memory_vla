@@ -66,6 +66,70 @@ class GitSyncTests(unittest.TestCase):
         self.assertEqual(self.status()['reason'], 'local_uncommitted_changes')
         self.assertEqual((self.local/'docs/shared.md').read_text(), 'uncommitted local\n')
 
+    def test_unrelated_dirty_paths_survive_fast_forward(self):
+        remote = self.push_peer('workbench/ui/test.js', '// updated\n')
+        (self.local/'docs/shared.md').write_text('local editing\n')
+        (self.local/'local notes.txt').write_text('local-only\n')
+        with patch.object(sync, 'runtime_idle', return_value=False) as idle:
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+            idle.assert_not_called()
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
+        self.assertEqual((self.local/'docs/shared.md').read_text(), 'local editing\n')
+        self.assertEqual((self.local/'local notes.txt').read_text(), 'local-only\n')
+
+    def test_already_deployed_runtime_files_advance_head_even_when_busy(self):
+        self.commit(self.peer, 'benchmarks/runtime.py', 'already deployed\n')
+        remote = self.push_peer('docs/shared.md', 'remote same\n')
+        (self.local/'benchmarks').mkdir()
+        (self.local/'benchmarks/runtime.py').write_text('already deployed\n')
+        (self.local/'docs/shared.md').write_text('remote same\n')
+        (self.local/'local note').write_text('keep\n')
+        with patch.object(sync, 'runtime_idle', return_value=False) as idle:
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+            idle.assert_not_called()
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), remote)
+        self.assertEqual(self.git(self.local, 'status', '--porcelain'), '?? "local note"')
+
+    def test_existing_staged_edits_not_touched(self):
+        self.push_peer('workbench/ui/test.js', '// remote\n')
+        (self.local/'docs/shared.md').write_text('staged edit\n')
+        self.git(self.local, 'add', 'docs/shared.md')
+        before = self.git(self.local, 'diff', '--cached')
+        self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(self.status()['reason'], 'local_staged_changes')
+        self.assertEqual(self.git(self.local, 'diff', '--cached'), before)
+
+    def test_real_overlap_reports_exact_file(self):
+        self.push_peer('docs/shared.md', 'different remote\n')
+        (self.local/'docs/shared.md').write_text('different local\n')
+        self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(self.status()['paths'], ['docs/shared.md'])
+        self.assertEqual(self.git(self.local, 'diff', '--cached'), '')
+
+    def test_ignored_collision_does_not_overwrite_or_leave_staged_files(self):
+        self.commit(self.local, '.gitignore', '/private.txt\n')
+        self.git(self.local, 'push', 'origin', 'main')
+        self.git(self.peer, 'pull', '--ff-only')
+        self.commit(self.peer, 'docs/shared.md', 'remote same\n')
+        (self.peer/'private.txt').write_text('remote\n')
+        self.git(self.peer, 'add', '-f', 'private.txt')
+        self.git(self.peer, 'commit', '-m', 'incoming ignored path')
+        self.git(self.peer, 'push', 'origin', 'main')
+        (self.local/'docs/shared.md').write_text('remote same\n')
+        (self.local/'private.txt').write_text('local secret\n')
+        head = self.git(self.local, 'rev-parse', 'HEAD')
+        with patch.object(sync, 'runtime_idle', return_value=True):
+            self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(self.git(self.local, 'rev-parse', 'HEAD'), head)
+        self.assertEqual((self.local/'private.txt').read_text(), 'local secret\n')
+        self.assertEqual((self.local/'docs/shared.md').read_text(), 'remote same\n')
+        self.assertEqual(self.git(self.local, 'diff', '--cached'), '')
+
+    def test_up_to_date_dirty_is_not_a_sync_failure(self):
+        (self.local/'docs/shared.md').write_text('local edit\n')
+        self.assertEqual(sync.sync(self.local, 'unused'), 0)
+        self.assertEqual(self.status()['status'], 'up_to_date')
+
     def test_clean_divergence_merges_without_pushing(self):
         self.commit(self.local, 'docs/local.md', 'local\n')
         remote = self.push_peer('docs/peer.md', 'remote\n')
