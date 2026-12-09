@@ -62,6 +62,11 @@
     push('eval',evaluation!=null?directoryLabel('eval',evaluation):String(raw.id||record.name||record._folder||raw.folder||'未登记评估').split('/').pop());
     return result;
   }
+  function matchesSearch(record,search,extra=[]){
+    const raw=record._raw||record,pi=record.policy_identity||raw.policy_identity||record.configuration?.policy_identity||{};
+    const fold=value=>String(value??'').toLowerCase().replace(/\b(train|step|task|eval)[_\s-]*(\d+)/g,(_,kind,n)=>kind+String(Number(n)));
+    return fold([record._folder,raw.folder,raw.output,raw.id,pi.training_id,pi.training_identity?.run_id,typeof pi.checkpoint==='string'?pi.checkpoint:pi.checkpoint?.path,...directory(record).map(n=>n.label),...extra].join(' ')).includes(fold(search).trim());
+  }
   function evaluationLabels(records){
     return new Map(records.map(r=>[r._folder,r._logical_batch?'配对评估组 · '+r.requested_episodes+'态':directory(r).at(-1).label]));
   }
@@ -314,7 +319,7 @@
     return manifests;
   }
   async function enrichNativeResult(job,read=async url=>{
-    const response=await root.fetch(url,{cache:'no-store'});
+    const response=await root.fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});
     if(!response.ok)throw Error('原生回合指标读取失败');
     return response.json();
   }){
@@ -520,7 +525,7 @@
       e.human_reviewed=Boolean(e.human_reviewed);}
     return record;
   }
-  const api={register,annotate,display:{version:versionLabel,training:trainingLabel,evaluations:evaluationLabels,directory,directoryLabel,researchMembership,continuationIdentity,trainingGroups},get:id=>{if(!registry.has(id))throw Error('Benchmark 尚未接入：'+id);return registry.get(id);},list:()=>[...registry.values()],live};
+  const api={register,annotate,display:{version:versionLabel,training:trainingLabel,evaluations:evaluationLabels,directory,directoryLabel,matchesSearch,researchMembership,continuationIdentity,trainingGroups},get:id=>{if(!registry.has(id))throw Error('Benchmark 尚未接入：'+id);return registry.get(id);},list:()=>[...registry.values()],live};
   if(typeof module!=='undefined')module.exports=api;
   root.workbenchBenchmarks=api;
 })(typeof window==='undefined'?globalThis:window);

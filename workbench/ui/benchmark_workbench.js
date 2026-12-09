@@ -300,22 +300,32 @@ if(typeof module!=='undefined' && module.exports) module.exports={benchmarkMetri
     if(nativeRefresh)return nativeRefresh;
     nativeRefresh=(async()=>{
       try{
-        const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(20000)}),data=await response.json();
+        const response=await fetch('/api/launch/jobs?benchmark=b1k2026',{cache:'no-store',signal:AbortSignal.timeout(60000)}),data=await response.json();
         if(!response.ok||!Array.isArray(data.jobs))throw Error(data.error||'2026 评估记录不可查');
         nativeJobs=data.jobs.filter(job=>job.kind==='b1k2026_websocket'&&job.version!=='V_1_2').sort((a,b)=>(b.started_at||'').localeCompare(a.started_at||''));
         nativeRefreshedAt=Date.now();
         const adapter=window.workbenchBenchmarks.get('b1k2026').results;
-        nativeJobs=await Promise.all(nativeJobs.map(job=>adapter.enrich(job)));
         if(benchmark!=='b1k2026'||page!=='results')return;
         const records=nativeJobs.map(adapter.normalize),revision=reviewRevision;
-        let batches=[];
-        try{batches=await adapter.batches();}catch(error){console.warn('逻辑批次清单读取失败，保留原始记录',error);}
-        // Initial data may render immediately; later polls publish only the hydrated
-        // snapshot, avoiding a raw/hydrated pair of full result redraws.
-        if(!nativeRecords.length){nativeRecords=adapter.group(records,batches);renderNativeResults();}
-        await hydrateAnnotations(records);
+        // Publish new registered jobs before historical metrics, batches or reviews.
+        // Preserve existing hydrated rows and logical groups until replacement is ready.
+        const currentIds=new Set(nativeJobs.map(j=>j.id));
+        const retained=nativeRecords.filter(r=>r._logical_batch?r._logical_batch.job_ids.every(id=>currentIds.has(id)):currentIds.has(r._raw.id));
+        const covered=new Set(retained.flatMap(r=>r._logical_batch?.job_ids||[r._raw.id]));
+        nativeRecords=[...retained,...records.filter(r=>!covered.has(r._raw.id))];
+        renderNativeResults();
+        el('evaluation-action-message').textContent='';
+        const [enriched,batches]=await Promise.all([
+          Promise.all(nativeJobs.map(job=>adapter.enrich(job).catch(()=>job))),
+          adapter.batches().catch(error=>{console.warn('逻辑批次清单读取失败，保留原始记录',error);return [];})
+        ]);
         if(benchmark!=='b1k2026'||page!=='results'||revision!==reviewRevision)return;
-        nativeRecords=adapter.group(records,batches);renderNativeResults();
+        nativeJobs=enriched;
+        const updated=nativeJobs.map(adapter.normalize);
+        nativeRecords=adapter.group(updated,batches);renderNativeResults();
+        await hydrateAnnotations(updated);
+        if(benchmark!=='b1k2026'||page!=='results'||revision!==reviewRevision)return;
+        nativeRecords=adapter.group(updated,batches);renderNativeResults();
         el('evaluation-action-message').textContent='';
         el('caption').textContent='B1K-2026 · '+nativeRecords.reduce((n,r)=>n+(r.completed_episodes||0),0)+' 条有效回合';
       }catch(error){if(benchmark==='b1k2026'&&page==='results')el('evaluation-action-message').textContent='读取失败：'+error.message;}

@@ -6385,7 +6385,8 @@ function diagCommonPose(data,s){
 
   function visibleRuns() {
     const search=$('run-search').value.trim().toLowerCase(),status=$('status-filter').value;
-    return runs.filter(r=>(!status||r.status===status)&&(resultKind==='all'||resultKind==='stage'&&resultIsStage(r)||resultKind==='full'&&resultType(r).id==='full')&&(resultNature==='all'||resultNature===resultNatureOf(r))&&(!search||[r._folder,r.model_name,taskLabel(r),resultPurpose(r),resultTitle(r),resultTrainNote(r),resultIdentity(r).training_id,resultIdentity(r).checkpoint].join(' ').toLowerCase().includes(search)));
+    const matches=r=>window.workbenchBenchmarks.display.matchesSearch(r,search,[r.model_name,taskLabel(r),resultPurpose(r),resultTitle(r),resultTrainNote(r)]);
+    return runs.filter(r=>(!status||r.status===status)&&(resultKind==='all'||resultKind==='stage'&&resultIsStage(r)||resultKind==='full'&&resultType(r).id==='full')&&(resultNature==='all'||resultNature===resultNatureOf(r))&&matches(r));
   }
   function resultLabels(){return window.workbenchBenchmarks.display.evaluations(runs);}
   function render() {
@@ -6918,7 +6919,7 @@ function diagCommonPose(data,s){
   setInterval(()=>pollVisibleWorkbench(),5000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollVisibleWorkbench(true);});
 </script>
-<script src="/workbench_adapters.js?ui=21"></script>
+<script src="/workbench_adapters.js?ui=22"></script>
 <script src="/benchmarks.js?ui=20"></script>
 <script src="/training.js?ui=19"></script>
 
