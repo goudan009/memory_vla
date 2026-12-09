@@ -286,6 +286,21 @@ class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["agents"][0]["id"], "11111111-1111-1111-1111-111111111111")
         self.assertEqual(result["agents"][0]["model"], "test-model")
 
+    async def test_running_agents_skips_history_and_model_queries(self) -> None:
+        client = FakeCloudCLIClient()
+        async def running():
+            return [{"sessionId": "11111111-1111-1111-1111-111111111111"},
+                    {"sessionId": "22222222-2222-2222-2222-222222222222"}]
+        async def unexpected(*args, **kwargs):
+            raise AssertionError("historical/model query must not run")
+        client._running_sessions = running
+        client._request = unexpected
+        client._active_model = unexpected
+        result = await client.list_running_agents()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["agents"][0]["status"], "running")
+
     async def test_outside_project_is_denied(self) -> None:
         client = FakeCloudCLIClient()
         with self.assertRaises(CloudCLIAccessDenied):
