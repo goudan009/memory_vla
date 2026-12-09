@@ -202,6 +202,17 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
             s.verify_protected_after(keep,{inference['id']:dict(inference,port=5594),
                                            queue['id']:queue})
 
+    def test_manager_namespace_process_inventory(self):
+        name=s.TARGETS['workbench'][0]
+        cg='/user.slice/'+name
+        payload=dict(type='a(sus)',data=[[[cg,123,'web'],[cg,124,'ssh']]])
+        with patch.object(s.subprocess,'run',return_value=type('Result',(),{'stdout':json.dumps(payload)})()):
+            self.assertEqual(s.manager_cgroup_pids(name,cg),{123,124})
+        payload['data'][0][1][0]='/unrelated'
+        with patch.object(s.subprocess,'run',return_value=type('Result',(),{'stdout':json.dumps(payload)})()):
+            with self.assertRaises(ValueError):
+                s.manager_cgroup_pids(name,cg)
+
     def test_mutations_block_exclusive_maintenance(self):
         with tempfile.TemporaryDirectory() as root:
             with maintenance_guard(root):

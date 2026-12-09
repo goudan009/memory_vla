@@ -70,6 +70,27 @@ def write_receipt(root, row):
     tmp.replace(path)
 
 
+def manager_cgroup_pids(name, cg):
+    """Read the user manager's actual PID namespace via standard D-Bus."""
+    result = subprocess.run(['busctl','--user','--json=short','call',
+        'org.freedesktop.systemd1','/org/freedesktop/systemd1',
+        'org.freedesktop.systemd1.Manager','GetUnitProcesses','s',name],
+        capture_output=True,text=True,timeout=5,check=True)
+    payload=json.loads(result.stdout)
+    if (payload.get('type')!='a(sus)' or not isinstance(payload.get('data'),list)
+            or len(payload['data'])!=1 or not isinstance(payload['data'][0],list)):
+        raise ValueError('invalid systemd manager process inventory: '+name)
+    pids=set()
+    for row in payload['data'][0]:
+        if (not isinstance(row,list) or len(row)!=3 or not isinstance(row[0],str)
+                or not (row[0]==cg or row[0].startswith(cg+'/'))
+                or type(row[1]) is not int or row[1]<=0 or row[1] in pids
+                or not isinstance(row[2],str)):
+            raise ValueError('invalid process in systemd manager inventory: '+name)
+        pids.add(row[1])
+    return pids
+
+
 def unit_state(name, *, inspect_children=True):
     if name not in PORTS:
         raise ValueError('service not registered')
@@ -92,6 +113,11 @@ def unit_state(name, *, inspect_children=True):
         pids = set()
         for path in set(paths):
             pids.update(int(x) for x in path.read_text().split())
+        if pid not in pids:
+            # PID namespaces may expose host processes as PID 0. Do not
+            # guess ownership: read the same systemd manager that supplied
+            # MainPID, and validate every returned cgroup path and PID.
+            pids = manager_cgroup_pids(name,cg)
         if pid not in pids:
             raise ValueError('service PID absent from cgroup: '+name)
         children = sorted(pids - {pid})
@@ -230,8 +256,15 @@ async def preview(root, client, target, expected_commit):
         raise ValueError('target must be workbench, mcp or both')
     source_check(root,expected_commit)
     keep = await inventory(client, root)
-    units = [unit_state(name) for name in TARGETS[target]]
-    if any(unit['child_pids'] for unit in units):
+    # Short-lived read-only SSH status queries can overlap the inventory.
+    # Wait for actual empty child lists; never exempt or kill a child.
+    for attempt in range(6):
+        units = [unit_state(name) for name in TARGETS[target]]
+        if not any(unit['child_pids'] for unit in units):
+            break
+        if attempt<5:
+            await asyncio.sleep(1)
+    else:
         raise ValueError('target service contains child processes; refusing restart')
     bound = {'target':target,'expected_commit':expected_commit,'units':units,
              'protected_ids':sorted(job['id'] for job in keep)}
