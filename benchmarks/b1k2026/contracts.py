@@ -129,11 +129,17 @@ def inspect_checkpoint(checkpoint, *, role):
             raise ValueError("2026 modality horizon mismatch: "+kind)
     if not pc.get("use_relative_action"):
         raise ValueError("expected native relative arm/torso representation")
+    representation = None
+    if role == "trained_2026" and (checkpoint/"b1k2026_training.json").is_file():
+        marker = read(checkpoint/"b1k2026_training.json")
+        representation = marker.get("action_representation")
+        if representation is not None and (representation != "absolute_joint_v1" or marker.get("version") != "V_0_0" or marker.get("tasks") != [40]):
+            raise ValueError("unsupported trained action representation")
     configs=modes["action"].get("action_configs") or []
     if len(configs)!=len(ACTION_GROUPS):
         raise ValueError("missing action representation contract")
     for key,item in zip(ACTION_GROUPS,configs):
-        relative=key in ("torso","left_arm","right_arm")
+        relative=representation is None and key in ("torso","left_arm","right_arm")
         if (item.get("rep")!=("RELATIVE" if relative else "ABSOLUTE")
             or item.get("type")!="NON_EEF" or item.get("format")!="DEFAULT"
             or (relative and item.get("state_key")!=key)
@@ -154,6 +160,8 @@ def inspect_checkpoint(checkpoint, *, role):
                 raise ValueError("invalid normalization range: "+group+"/"+key)
     result.update(valid_action_steps=16,physical_action_dim=23,
                   raw_state_dim=61,selected_state_dim=sum(b-a for a,b in STATE_GROUPS_2026.values()),protocol=B1K2026)
+    if representation is not None:
+        result["action_representation"] = representation
     return result
 
 

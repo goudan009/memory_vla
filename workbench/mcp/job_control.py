@@ -35,7 +35,8 @@ ALLOWED = {
         sampling_phase data_preparation_workers data_prefetch_shards
         video_decode_threads stage_selection gpu_sharing_group performance_only
         sampling_mode kinematic_geometry geometry_acceptance checkpoint_steps
-        calibration_decision paired_baseline whole_body_fk agent_plan device""".split()),
+        calibration_decision paired_baseline whole_body_fk agent_plan device
+        action_representation auto_resume_preflight""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
         visual_grounding benchmark device""".split()),
