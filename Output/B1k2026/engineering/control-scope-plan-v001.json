@@ -1,0 +1,38 @@
+{
+  "schema": "engineering-work-plan-v1",
+  "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
+  "status": "phase1_implementation",
+  "steps": [
+    {
+      "id": "E01",
+      "title": "统一物理动作及状态映射",
+      "status": "implemented_pending_test"
+    },
+    {
+      "id": "E02",
+      "title": "官方示教静止筛选",
+      "status": "implemented_pending_real_data_scan"
+    },
+    {
+      "id": "E03",
+      "title": "专家回放与可达性证书",
+      "status": "pending"
+    },
+    {
+      "id": "E04",
+      "title": "派生数据登记与资源页/MCP",
+      "status": "pending"
+    },
+    {
+      "id": "E05",
+      "title": "动作Mask及4090训练",
+      "status": "pending"
+    },
+    {
+      "id": "E06",
+      "title": "受限闭环评估",
+      "status": "pending"
+    }
+  ],
+  "acceptance": "原始数据只读；继承源 episode 划分；候选不等于可训练；无接触远距专家回放后才登记；当前 A100 不改动"
+}
