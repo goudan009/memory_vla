@@ -9,6 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import json
 import re
+import threading
+import time
 from pathlib import Path
 import subprocess
 import urllib.request
@@ -243,7 +245,26 @@ def _receipts(root):
                      updated_at=row.get("updated_at")) for key,row in rows[:5]])
 
 
+_CACHE = {}
+_CACHE_LOCK = threading.Lock()
+_CACHE_TTL = 15.0
+
+
 def snapshot(root):
+    # Coalesce concurrent browser opens; short cache, no background polling.
+    # Preserve the original sample timestamp, including partial results.
+    key = str(Path(root).resolve())
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if entry and time.monotonic() - entry[0] < _CACHE_TTL:
+            return entry[1]
+        value = _snapshot(root)
+        _CACHE.clear()
+        _CACHE[key] = (time.monotonic(), value)
+        return value
+
+
+def _snapshot(root):
     root = Path(root)
     calls = {"git": lambda: _git(root), "health": _health,
              "agents": _agents, "receipts": lambda: _receipts(root)}
