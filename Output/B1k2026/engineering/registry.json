@@ -338,10 +338,18 @@
       "device": "local",
       "gpu": 0,
       "job_id": "20261207-040623-0cdd58c9",
-      "job_ids": ["20261207-032425-4e246708", "20261207-033433-6dc3fe01", "20261207-035146-5b7837a4", "20261207-040623-0cdd58c9"],
+      "job_ids": [
+        "20261207-032425-4e246708",
+        "20261207-033433-6dc3fe01",
+        "20261207-035146-5b7837a4",
+        "20261207-040623-0cdd58c9"
+      ],
       "source_sha256": "1fb3d6b9a07e41480c7cb8ad4be81886c41d809b13b16a7109d3af7a5f7e1a4b",
       "module_acceptance": "v109有界任务完成：唯一RGBA检查修复后较早1740起点295步正控与原认证逐步完全一致；Train021/Train001原lambda1各60步有效、均0/1成功，60/60实际noise SHA一致；同物理与状态输入但首RGB像素不同，不作因果排名。CPU固定入口74通过，owner服务回归89单列；CSV/图/NPZ/录像/最小diff归档，自有GPU0/A1003资源释放。eng029整体历史物理接触与多train参考缺口仍保留。",
-      "historical_reports": ["Output/B1k2026/engineering/behavior-diagnostics/report-v107.md", "Output/B1k2026/engineering/behavior-diagnostics/report-v108.md"],
+      "historical_reports": [
+        "Output/B1k2026/engineering/behavior-diagnostics/report-v107.md",
+        "Output/B1k2026/engineering/behavior-diagnostics/report-v108.md"
+      ],
       "previous_report": "Output/B1k2026/engineering/behavior-diagnostics/report-v108.md",
       "report": "Output/B1k2026/engineering/behavior-diagnostics/report-v109.md"
     },
@@ -357,6 +365,18 @@
       "job_id": "0a6bbff6ca16",
       "module_acceptance": "唯一Eval016真实842步有效终局，85独立请求/85 fresh采集、0 TE-only/0 client skip；首请求native动作/chunk/输入/noise及RNG严格一致。CPU131通过，transfer425文件/54941243字节校验；1785图逐HTTP SHA、真实Firefox 0/420/840步L2/L3及3D通过，视频Range206/全片解码通过。工程0/1不入科研分母；自有5585/PID2533705已停止并释放GPU2。原生DiT/目标mask/配对消融不在此采集范围，视频联动为近似。",
       "report": "Output/B1k2026/engineering/workbench-reliability/bound-diagnostic-v013-report.md"
+    },
+    {
+      "eng_id": "eng031",
+      "kind": "evaluation_acceptance",
+      "purpose": "L1底盘世界位姿与阶段目标、L2原生实例分割采集验收",
+      "tested_version": "V0.0",
+      "status": "testing",
+      "device": "local",
+      "gpu": 0,
+      "source_commit": "6ec5c29b283b14eec91aeb018bc6032ee395e856",
+      "module_acceptance": "待真实评估核验；不计科研成功率",
+      "report": "Output/B1k2026/engineering/workbench-reliability/stage-spatial-mask-v1.md"
     }
   ]
 }
