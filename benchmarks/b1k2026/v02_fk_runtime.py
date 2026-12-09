@@ -40,7 +40,13 @@ def initialize(spec_path, device):
     from .r1pro_fk_action_decode import R1ProFKActionDecoder
 
     s = json.loads(Path(spec_path).read_text())
-    if set(s) != {"parent_checkpoint","geometry_reference","job_dir","target_ratio"}:
+    fresh = s.get("recipe") == "generic_fk_20k_v1"
+    expected = {"parent_checkpoint","geometry_reference","job_dir","target_ratio"}
+    if fresh:
+        expected |= {"recipe","initialization_sha256"}
+        if s["initialization_sha256"] != "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d":
+            raise ValueError("fresh FK initialization digest mismatch")
+    if set(s) != expected:
         raise ValueError("invalid V0.2 runtime contract")
     parent = Path(s["parent_checkpoint"]).resolve(strict=True)
     if parent.name != "checkpoint" or parent.parent.name != "step020000" or parent.parent.parent.name != "train009":
@@ -60,20 +66,51 @@ def initialize(spec_path, device):
         raise ValueError("V0.2 FK action mapping does not cover all body commands")
     decoder = R1ProFKActionDecoder(stats).to(device)
     target = float(s["target_ratio"])
-    if not .05 <= target <= .10:
+    if not (target == .15 if fresh else .05 <= target <= .10):
         raise ValueError("V0.2 target gradient ratio out of approved bounds")
     job = Path(s["job_dir"]).resolve(strict=True)
     weight_file = job / "v02_fk_calibration.json"
     weight = None
     if weight_file.is_file():
         receipt = json.loads(weight_file.read_text())
-        if receipt.get("target_ratio") != target or receipt.get("parent_sha256") != PARENT_SHA:
+        if (receipt.get("target_ratio") != target
+                or receipt.get("parent_sha256") != s.get("initialization_sha256", PARENT_SHA)
+                or (fresh and receipt.get("recipe") != s["recipe"])):
             raise ValueError("V0.2 calibration lineage mismatch")
         weight = float(receipt["weight"])
         if not math.isfinite(weight) or weight <= 0:
             raise ValueError("V0.2 invalid saved calibration")
     return dict(fk=fk, decoder=decoder, target=target, weight=weight, job=job,
-                weight_file=weight_file, count=0)
+                weight_file=weight_file, count=0, fresh=fresh,
+                initialization_sha256=s.get("initialization_sha256", PARENT_SHA),
+                calibration_batches=8 if fresh else 1, totals=None, calibration_count=0)
+
+
+def verify_actual_processor(processor):
+    """Fail closed if training normalization differs from the FK decoder."""
+    import torch
+    from .r1pro_fk_action_decode import R1ProFKActionDecoder
+    spec=json.loads(Path(os.environ[ENV]).read_text())
+    if spec.get("recipe") != "generic_fk_20k_v1":
+        return
+    stats=_load_json(Path(spec["parent_checkpoint"])/"statistics.json", STAT_SHA)
+    decoder=R1ProFKActionDecoder(stats)
+    proc=processor.state_action_processor
+    if not proc.use_relative_action or not proc.use_percentiles or not proc.clip_outliers:
+        raise ValueError("fresh FK actual native processor flags mismatch")
+    tag="new_embodiment"
+    configs=proc.modality_configs[tag]["action"]
+    for key,item in zip(configs.modality_keys,configs.action_configs):
+        expected="relative" if key in {"torso","left_arm","right_arm"} else "absolute"
+        if str(item.rep.value).lower()!=expected:
+            raise ValueError("fresh FK actual action representation mismatch: "+key)
+    for key in ("base","torso","left_arm","right_arm"):
+        params=proc.norm_params[tag]["action"][key]
+        for bound, attr in (("min","lo"),("max","hi")):
+            actual=torch.as_tensor(params[bound],dtype=torch.float32)
+            reference=getattr(decoder,key+"_"+attr)
+            if actual.shape!=reference.shape or not torch.equal(actual,reference):
+                raise ValueError("fresh FK actual action normalization differs: "+key+"/"+bound)
 
 
 def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_input):
@@ -112,7 +149,11 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
         totals = torch.stack((g0.float().square().sum(), g1.float().square().sum()))
         if distributed:
             dist.all_reduce(totals, op=dist.ReduceOp.SUM)
-        norms = totals.sqrt()
+        r["totals"] = totals.detach() if r["totals"] is None else r["totals"] + totals.detach()
+        r["calibration_count"] += 1
+        if r["calibration_count"] < r["calibration_batches"]:
+            return native_loss
+        norms = r["totals"].sqrt()
         if not torch.isfinite(norms).all() or (norms <= 0).any():
             raise RuntimeError("V0.2 nonfinite/zero first-batch gradient calibration")
         n0, n1 = norms.tolist()
@@ -122,12 +163,19 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
         if rank == 0:
             receipt = dict(weight=r["weight"], target_ratio=r["target"],
                            fm_output_grad_norm=n0, fk_output_grad_norm=n1,
-                           parent_sha256=PARENT_SHA, scope="first_real_microbatch_all_ranks")
+                           parent_sha256=r["initialization_sha256"],
+                           scope="initial_microbatches_all_ranks",
+                           calibration_batches=r["calibration_count"])
+            if r["fresh"]:
+                receipt.update(recipe="generic_fk_20k_v1", statistics_reference_sha256=STAT_SHA)
             tmp = r["weight_file"].with_suffix(".tmp")
             tmp.write_text(json.dumps(receipt, indent=2))
             tmp.replace(r["weight_file"])
         if distributed:
             dist.barrier()
+        if r["fresh"]:
+            # All calibration microbatches use native loss; apply fixed weight next step.
+            return native_loss
     result = native_loss + r["weight"] * aux
     if not torch.isfinite(result).all():
         raise RuntimeError("nonfinite V0.2 combined loss")

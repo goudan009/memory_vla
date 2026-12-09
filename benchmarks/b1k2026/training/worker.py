@@ -330,6 +330,9 @@ def train(job, resume_checkpoint=None):
                 evidence = verify_processor(holder['trainer'].train_dataset.processor)
                 if rank == 0:
                     write_json(job / 'absolute_joint_processor.json', evidence)
+            if plan.get('version') == 'V_0_2':
+                from benchmarks.b1k2026.v02_fk_runtime import verify_actual_processor
+                verify_actual_processor(holder['trainer'].train_dataset.processor)
             sampling = [d.sampling_summary() for d in holder['trainer'].train_dataset.datasets]
             holder['effective_anchors'] = sum(d['effective_anchors'] for d in sampling)
             if rank == 0:
@@ -614,8 +617,8 @@ def train(job, resume_checkpoint=None):
             if plan.get('continuation'):
                 identity['continuation'] = plan['continuation']
             if plan.get('version') == 'V_0_2':
-                identity['weight_initialization'] = dict(parent_run='b1k2026__v0__v00__train009', parent_step=20000,
-                    parent_sha256=request['base_sha256'], fresh_optimizer=True,
+                from benchmarks.b1k2026.training.v02_fk_submission import initialization
+                identity['weight_initialization'] = dict(initialization(request),
                     fk_calibration=json.loads((job/'v02_fk_calibration.json').read_text()))
             write_json(checkpoint / 'b1k2026_training.json', identity)
             step_directory = job / f'step{state.global_step:06d}'

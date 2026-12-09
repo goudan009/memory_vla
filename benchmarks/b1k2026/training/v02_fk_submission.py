@@ -14,6 +14,67 @@ from benchmarks.b1k2026.contracts import inspect_inference_checkpoint, checkpoin
 
 VERSION = "V_0_2"
 PARENT_RUN = "b1k2026__v0__v00__train009"
+FRESH_RECIPE = "generic_fk_20k_v1"
+GENERIC_SHA = "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"
+GENERIC_PATH = "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+STAT_REFERENCE = "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint"
+DEPENDENCY = "b1k2026__v0__v00__train010"
+
+
+def fresh_recipe(request):
+    return request.get("whole_body_fk", {}).get("recipe") == FRESH_RECIPE
+
+
+def initialization(request):
+    if fresh_recipe(request):
+        return dict(parent_run=None, parent_step=0, parent_sha256=request["base_sha256"],
+                    fresh_optimizer=True, recipe=FRESH_RECIPE, statistics_reference=STAT_REFERENCE)
+    return dict(parent_run=PARENT_RUN, parent_step=20000,
+                parent_sha256=request["base_sha256"], fresh_optimizer=True)
+
+
+def validate_fresh(request, device):
+    from benchmarks.b1k2026.identity import parse_run_id
+    ident = parse_run_id(request["run_id"])
+    if (device != "a100" or request.get("version") != VERSION or ident["model_version_id"] != VERSION
+            or ident["preflight_id"] or request.get("engineering_only") is not False
+            or request.get("formal_training_number") != ident["train_number"]):
+        raise ValueError("fresh FK requires an independent formal V0.2 identity")
+    if any(k in request for k in ("stage_selection", "paired_baseline", "kinematic_geometry",
+            "geometry_acceptance", "calibration_decision", "accept_preflight", "supersedes_run",
+            "stop_after_steps", "pause_after_steps", "gpu_sharing_group", "action_representation")):
+        raise ValueError("fresh FK changes only loss, not action representation or other method")
+    if (request.get("enqueue") is not True or request.get("depends_on") != [DEPENDENCY]
+            or request.get("preflight_only") or request.get("performance_only")
+            or request.get("auto_resume_preflight") or request.get("cleanup_preflight")):
+        raise ValueError("fresh FK requires queue dependency on Train010")
+    gpus = request.get("gpus")
+    if (not isinstance(gpus,list) or len(gpus)!=2 or len(set(gpus))!=2
+            or any(type(i) is not int or not 0<=i<=3 for i in gpus)):
+        raise ValueError("fresh FK requires two distinct A100 GPUs")
+    ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
+        state_dropout_prob=.2,global_batch_size=16,gradient_accumulation_steps=4,
+        dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
+        max_steps=20000,save_steps=5000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
+    tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
+        bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
+        save_only_model=False,eval_strategy="no",use_ddp=True)
+    if request.get("finetune") != ft or request.get("training") != tr:
+        raise ValueError("fresh FK locked 20k Batch64 recipe differs")
+    if (request.get("base_sha256") != GENERIC_SHA or request.get("base_checkpoint") != GENERIC_PATH
+            or request.get("effective_batch") != 64 or request.get("microbatch") != 8
+            or request.get("minimum_free_mib",0)<44000 or request.get("seed")!=42
+            or request.get("gradient_checkpointing") is not True
+            or request.get("sampling_mode")!="global_random" or request.get("observation_stride")!=1
+            or request.get("sampling_phase",0)!=0 or request.get("video_backend")!="torchcodec"
+            or request.get("decode_only_used_frames") is not True
+            or request.get("checkpoint_steps")!=[5000,10000,15000,20000]):
+        raise ValueError("fresh FK requires exact base, sampling, batch, and checkpoint policy")
+    fk=request["whole_body_fk"]
+    if set(fk)!={"recipe","geometry_reference","target_ratio"} or fk["target_ratio"]!=.15:
+        raise ValueError("fresh FK requires 15% initial output gradient ratio")
+    return fk
+
 DATA_SHA = "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786"
 SOURCE_FILES = (
     "benchmarks/b1k2026/training/v02_fk_submission.py",
@@ -30,6 +91,8 @@ SOURCE_FILES = (
 
 
 def validate_recipe(request, *, device):
+    if fresh_recipe(request):
+        return validate_fresh(request, device)
     from benchmarks.b1k2026.identity import parse_run_id
 
     if device != "a100" or request.get("version") != VERSION:
@@ -79,6 +142,17 @@ def validate_recipe(request, *, device):
 
 
 def verify_parent(request, *, verify_weights):
+    if fresh_recipe(request):
+        from benchmarks.b1k2026.contracts import inspect_checkpoint
+        base = Path(request["base_checkpoint"]).resolve(strict=True)
+        if base != Path(GENERIC_PATH).resolve(strict=True) or request.get("base_sha256") != GENERIC_SHA:
+            raise ValueError("fresh FK generic checkpoint identity mismatch")
+        inspect_checkpoint(base, role="generic")
+        if verify_weights and checkpoint_digest(base) != GENERIC_SHA:
+            raise ValueError("fresh FK generic checkpoint digest mismatch")
+        # Only normalization/processor evidence is reused, never weights or optimizer.
+        reference = dict(base_checkpoint=STAT_REFERENCE)
+        return verify_parent(reference, verify_weights=False)
     parent = Path(request["base_checkpoint"]).resolve(strict=True)
     expected = ("Output","B1k2026","v0","v00","train009","step020000","checkpoint")
     if parent.parts[-len(expected):] != expected:
@@ -129,6 +203,9 @@ def prepare_worker(job, plan):
     value = dict(parent_checkpoint=plan["request"]["base_checkpoint"],
                  geometry_reference=fk["geometry_reference"],job_dir=str(job.resolve()),
                  target_ratio=fk["target_ratio"])
+    if fresh_recipe(plan["request"]):
+        value.update(parent_checkpoint=STAT_REFERENCE, recipe=FRESH_RECIPE,
+                     initialization_sha256=plan["request"]["base_sha256"])
     spec.write_text(json.dumps(value,sort_keys=True,indent=2))
     os.environ[ENV] = str(spec.resolve())
     return root

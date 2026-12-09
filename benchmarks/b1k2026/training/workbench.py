@@ -189,7 +189,7 @@ class V12TrainingManager:
         versions['V_0_1']=dict(MODEL_VERSIONS['V_0_1'],launch_ready=False,
             reason='真实几何凭证与历史K科研决策逐请求核验；preview可用')
         versions['V_0_2']=dict(MODEL_VERSIONS['V_0_2'],launch_ready=False,
-            reason='已授权 Train009-20k FK pilot，显式配方逐请求核验')
+            reason='支持原 Train009 FK pilot 与独立 generic 20k FK 队列，显式配方逐请求核验')
         datasets = [dict(path='/nvme3/datasets/b1k2026-task0-task40',tasks=[0,40],ready=False,
                          reason='需显式 split、语言选择和独立 train-only statistics')]
         manifest = Path(self.device.get('dataset_manifest','/nonexistent'))
@@ -536,10 +536,10 @@ class V12TrainingManager:
             plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in SOURCE_FILES})
             bind_geometry(plan)
         if fk_candidate:
-            from .v02_fk_submission import SOURCE_FILES, verify_data
+            from .v02_fk_submission import SOURCE_FILES, verify_data, initialization
             verify_data(plan)
             plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in SOURCE_FILES})
-            plan['weight_initialization'] = dict(parent_run='b1k2026__v0__v00__train009',parent_step=20000,parent_sha256=request['base_sha256'],fresh_optimizer=True)
+            plan['weight_initialization'] = initialization(request)
         if paired:
             from .paired_baseline import SOURCE, verify_reference
             plan['adapter_source_sha256'][SOURCE] = digest(self.root/SOURCE)
@@ -871,8 +871,14 @@ class V12TrainingManager:
             self.resume(dict(config['resume_request'], enqueue=False))
         else:
             if plan.get('formal_training'):
-                from benchmarks.b1k2026.training.acceptance import accepted_preflight
-                accepted_preflight(plan, self.training)
+                from benchmarks.b1k2026.training.v02_fk_submission import fresh_recipe, validate_recipe, verify_data, verify_parent
+                if plan.get('version') == 'V_0_2' and fresh_recipe(plan['request']):
+                    validate_recipe(plan['request'], device=self.device_id)
+                    verify_data(plan)
+                    verify_parent(plan['request'], verify_weights=True)
+                else:
+                    from benchmarks.b1k2026.training.acceptance import accepted_preflight
+                    accepted_preflight(plan, self.training)
             # Validate frozen source and data immediately before actual launch.
             if any(not (self.root / name).is_file() or digest(self.root / name) != sha
                    for name,sha in plan['adapter_source_sha256'].items()):
