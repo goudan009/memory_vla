@@ -454,10 +454,19 @@ class WorkbenchClient:
                 }
             )
 
+        # A6000 is explicitly optional for the current project. Keep unknown
+        # telemetry visible, but never degrade required-host status for it.
+        warnings = [e for e in read_errors if e.get("device") == "a6000"]
+        read_errors = [e for e in read_errors if e.get("device") != "a6000"]
+        for device in devices:
+            device["optional"] = device["device"] == "a6000"
+            if device["optional"] and not device["ok"]:
+                device["status"] = "optional_unavailable"
         return {
             "ok": not read_errors,
             "status": "ok" if not read_errors else "partial",
             "devices": devices,
+            "warnings": warnings,
             "read_errors": read_errors,
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         }
