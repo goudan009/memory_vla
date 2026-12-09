@@ -1022,12 +1022,105 @@ class LaunchManager(B1K2026EvaluationMixin):
                         if job['id'] == run and (kind is None or job['plan'].get('kind') == kind)), None)
             return self._status(job) if job is not None else None
 
-    def snapshot_native(self):
+    def _native_catalog_entry(self, job, detail_error=None):
+        """Read registered identity and progress without rebuilding video/preview payloads."""
+        plan = dict(job['plan'])
+        output = Path(plan['output'])
+        try:
+            archived = json.loads((output / 'job.json').read_text(encoding='utf-8'))
+            if isinstance(archived, dict) and archived.get('job_id') == job['id']:
+                plan = {**archived, **{k: v for k, v in plan.items() if v is not None}}
+        except (OSError, ValueError):
+            pass
+        code = job['process'].poll()
+        state = 'running' if code is None else 'complete' if code == 0 else 'failed'
+        if code is not None:
+            try:
+                if json.loads((output / 'runner.json').read_text()).get('state') == 'paused':
+                    state = 'paused'
+            except (OSError, ValueError, AttributeError):
+                pass
+        fields = ('version', 'task_id', 'group', 'seed', 'notes', 'language', 'attempt',
+                  'checkpoint_sha256', 'protocol', 'official', 'rtc', 'stage_protocol',
+                  'display_version', 'method_family', 'rollouts')
+        row = {k: plan.get(k) for k in fields}
+        identity = plan.get('policy_identity') or {}
+        if not isinstance(identity, dict):
+            identity = {}
+        training = identity.get('training_identity') or {}
+        if not isinstance(training, dict):
+            training = {}
+        compact_identity = {k: identity[k] for k in ('checkpoint', 'checkpoint_sha256',
+            'training_id', 'checkpoint_step', 'method', 'host', 'port', 'gpu_index',
+            'version', 'language', 'control_mode') if k in identity}
+        compact_identity['training_identity'] = {k: training[k] for k in (
+            'complete', 'run_id', 'optimizer_step', 'checkpoint_sha256', 'version',
+            'benchmark', 'action_representation') if k in training}
+        folder = output.relative_to(self.root).as_posix() if output.is_relative_to(self.root) else None
+        from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
+        canonical_root = self.root / 'Output/B1k2026/v0' / {
+            'V_0_0': 'v00', 'V_0_1': 'v01', 'V_0_2': 'v02'}.get(plan.get('version'), 'v00')
+        canonical = output.is_relative_to(canonical_root) and is_evaluation_directory(
+            output.relative_to(canonical_root).as_posix())
+        management = dict(append=True, delete=True, pause=True) if canonical and plan.get('version') in v12_contracts.B1K2026_VERSIONS else {}
+        row.update(id=job['id'], kind='b1k2026_websocket', benchmark='b1k2026',
+            state=state, started_at=job['started_at'], output=str(output), folder=folder,
+            returncode=code, gpus=sorted(job['gpus']), policy_identity=compact_identity,
+            policy_host=plan.get('policy_host') or identity.get('host'),
+            policy_port=self._policy_port(plan), management=management, catalog_only=True,
+            environment_count=len((plan.get('request') or {}).get('policy_endpoints') or
+                                  plan.get('parallel_environments') or [None]),
+            native_metrics=[], result_ready=False)
+        try:
+            if plan.get('stage_protocol') == 'diagnostic-stage-v1':
+                stage_plan = plan.get('stage_plan') or {}
+                row['stage_plan'] = {k: stage_plan[k] for k in ('selection', 'source_episode_id') if k in stage_plan}
+                from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
+                summary = stage_job_summary(output, plan)
+                # stage_job_summary returns the validated summary directly when records are omitted.
+                row['stage_summary'] = summary
+                row['result_ready'] = bool(summary and summary.get('recorded_units'))
+                management['append'] = False
+                management['resume_remaining'] = bool(canonical and state in ('paused','failed')
+                    and (summary is None or summary.get('remaining_units', 0) > 0))
+            else:
+                paths = sorted(output.glob('json/*.json')) + sorted(output.glob('env*/json/*.json'))
+                row['result_ready'] = bool(paths)
+                for path in paths:
+                    try:
+                        metrics = read_native_metrics(path)
+                    except (OSError, ValueError, TypeError, KeyError):
+                        continue
+                    row['native_metrics'].append({k: metrics[k] for k in (
+                        'valid', 'success', 'steps', 'legacy_task_progress', 'termination_reason') if k in metrics})
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            detail_error = detail_error or str(error)
+        if detail_error:
+            row['detail_error'] = detail_error
+            row['management'] = {}
+        return row
+
+    def _native_status_isolated(self, job, *, catalog=False):
+        if catalog:
+            return self._native_catalog_entry(job)
+        try:
+            return self._status(job)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as error:
+            # Preserve the registered job instead of hiding every evaluation.
+            return self._native_catalog_entry(job, detail_error=str(error))
+
+    def snapshot_native(self, *, catalog=False):
+        with self.lock:
+            return [self._native_status_isolated(job, catalog=catalog) for job in reversed(self.jobs)
+                    if job['plan'].get('kind') == 'b1k2026_websocket']
+
+    def snapshot_legacy(self):
         with self.lock:
             return [self._status(job) for job in reversed(self.jobs)
-                    if job['plan'].get('kind') == 'b1k2026_websocket']
+                    if job['plan'].get('kind') != 'b1k2026_websocket']
 
     def snapshot(self, *, running_only=False):
         with self.lock:
-            return [self._status(job) for job in reversed(self.jobs)
+            return [self._native_status_isolated(job) if job['plan'].get('kind') == 'b1k2026_websocket'
+                    else self._status(job) for job in reversed(self.jobs)
                     if not running_only or job['process'].poll() is None]

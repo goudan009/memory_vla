@@ -1957,7 +1957,10 @@ class Handler(BaseHTTPRequestHandler):
                         manager=self._evaluation_for(query.get('device',['local'])[0])
                     benchmark = parse_qs(urlparse(self.path).query).get('benchmark', [''])[0]
                     if not inference and route.endswith('/jobs') and benchmark == 'b1k2026' and hasattr(manager, 'snapshot_native'):
-                        value = manager.snapshot_native()
+                        catalog = parse_qs(urlparse(self.path).query).get('view', [''])[0] == 'catalog'
+                        value = manager.snapshot_native(catalog=True) if catalog else manager.snapshot_native()
+                    elif not inference and route.endswith('/jobs') and benchmark == 'b1k' and hasattr(manager, 'snapshot_legacy'):
+                        value = manager.snapshot_legacy()
                     else:
                         value = manager.options() if route.endswith('/options') else manager.snapshot()
                     if inference and isinstance(value, list):

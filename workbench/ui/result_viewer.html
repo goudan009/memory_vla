@@ -4324,8 +4324,8 @@
     const benchmark=window.benchmarkWorkbench?.current();
     try{
       const launchAdapter=window.workbenchBenchmarks?.get(benchmark||'b1k').launch;
-      if(benchmark==='b1k'||benchmark==='b1k2026')await checkPipelineCapability(true);
-      const response=await fetch(launchAdapter?.api||'/api/launch/jobs',{cache:'no-store',signal:AbortSignal.timeout(20000)}),data=await launchResponse(response,'评估记录接口');
+      if(benchmark==='b1k'||benchmark==='b1k2026')void checkPipelineCapability(true).then(()=>{if(benchmark===window.benchmarkWorkbench?.current())renderUnifiedLaunch();});
+      const response=await fetch(launchAdapter?.api||'/api/launch/jobs',{cache:'no-store',signal:AbortSignal.timeout(benchmark==='b1k2026'?60000:20000)}),data=await launchResponse(response,'评估记录接口');
       if(!Array.isArray(data.jobs))throw Error('评估记录接口未返回作业列表');
       if(launchAdapter?.normalize){
         const details=await Promise.all(data.jobs.filter(j=>j.kind?.startsWith('libero')).map(async j=>{try{const r=await fetch('/api/benchmarks/detail?run='+encodeURIComponent(j.id),{cache:'no-store'});if(!r.ok)throw Error('日志不可查');return await r.json();}catch(e){return {job:j,log:e.message};}}));
