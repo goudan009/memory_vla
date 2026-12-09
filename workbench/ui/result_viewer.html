@@ -1732,11 +1732,11 @@
     @media(max-width:620px){#page-launch[data-live-workspace=true] .launch-workspace,body.workbench-embedded #page-launch[data-live-workspace=true] .launch-workspace{grid-template-columns:minmax(0,1fr)!important}#page-launch[data-live-workspace=true] .launch-sidebar,body.workbench-embedded #page-launch[data-live-workspace=true] .launch-sidebar{position:static;max-height:300px}#page-launch[data-live-workspace=true] #launch-create:not([hidden]),body.workbench-embedded #page-launch[data-live-workspace=true] #launch-create:not([hidden]){grid-template-areas:"model" "eval"!important;grid-template-columns:minmax(0,1fr)!important}}
 
 </style>
-  <link rel="stylesheet" href="/workbench_shell.css?ui=1">
+  <link rel="stylesheet" href="/workbench_shell.css?ui=2">
 </head>
 <body>
   <header class="workbench-header" data-workbench-shell="workspace"></header>
-  <script src="/workbench_shell.js?ui=2"></script>
+  <script src="/workbench_shell.js?ui=3"></script>
   <dialog id="device-dialog" aria-labelledby="device-dialog-title"><div class="device-dialog-head"><div><h2 id="device-dialog-title">设备与进程</h2><small id="gpu-summary-status">读取设备…</small></div><button id="close-device-dialog" type="button" aria-label="关闭设备窗口">×</button></div><div class="device-dialog-body"><div id="gpu-overview" class="gpu-overview">
       <div class="gpu-machine"><div class="gpu-machine-head"><strong>A100 · 训练 / 推理</strong><small id="remote-gpu-time">读取中…</small></div><div id="remote-gpus" class="gpu-cards"><div class="gpu-reading-error">正在读取 A100 显存…</div></div></div>
       <div class="gpu-machine"><div class="gpu-machine-head"><strong>4090 · 仿真评估</strong><small id="local-gpu-time">读取中…</small></div><div id="local-gpus" class="gpu-cards"><div class="gpu-reading-error">正在读取本机显存…</div></div></div>
