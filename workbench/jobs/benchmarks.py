@@ -504,7 +504,8 @@ class BenchmarkManager:
         mode=read_json(directory/'plan.json',{}).get('config',{}).get('mode')
         allowed=(re.fullmatch(r'task-\d+-episode-\d+/rollout\.mp4',name)
                  or mode=='parameterized_stage_eval' and re.fullmatch(r'case-0[0-4]\.mp4',name)
-                 or mode=='grasp_follow_v007' and name in ('A.mp4','B_minus.mp4','B_plus.mp4'))
+                 or mode=='grasp_follow_v007' and name in ('A.mp4','B_minus.mp4','B_plus.mp4')
+                 or mode=='control_scope_replay' and name=='control-scope.mp4')
         if not allowed:
             raise ValueError('录像路径不正确')
         path=(directory/name).resolve()
