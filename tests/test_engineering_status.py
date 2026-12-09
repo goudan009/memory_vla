@@ -76,7 +76,7 @@ class EngineeringStatusTests(unittest.TestCase):
 
     def test_missing_history_keeps_active_session_visible(self):
         def call(name, args):
-            if args["action"] == "list":
+            if args["action"] == "running":
                 return {"ok": True, "status": "ok", "agents": [
                     {"id": "fake", "name": "工作台优化", "status": "running"}]}
             raise OSError("offline")
@@ -85,6 +85,19 @@ class EngineeringStatusTests(unittest.TestCase):
         self.assertEqual(result["running"], 1)
         self.assertFalse(result["active"][0]["task_known"])
         self.assertEqual(result["active"][0]["state"], "running")
+
+    def test_sections_use_independent_cache(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch.object(status, "_agents", return_value={"running": 1}) as agents, \
+                 patch.object(status, "_git", side_effect=AssertionError("not requested")):
+                first = status.snapshot(root, "agents")
+                second = status.snapshot(root, "agents")
+                self.assertEqual(first, second)
+                self.assertEqual(first["value"]["running"], 1)
+                agents.assert_called_once()
+            with self.assertRaises(ValueError):
+                status.snapshot(root, "invalid")
 
     def test_fixed_scope_only(self):
         with self.assertRaises(ValueError):
