@@ -24,15 +24,15 @@ def validate_recipe(request, world_size):
             "kinematic_geometry","geometry_acceptance","calibration_decision","checkpoint_steps",
             "gpu_sharing_group","performance_only","supersedes_run")):
         raise ValueError("absolute-joint screening changes action representation only")
-    if world_size != 1 or request.get("gpus") != [3] or request.get("microbatch") != 8:
-        raise ValueError("absolute-joint screen uses assigned A100 GPU3, microbatch8")
+    if world_size != 2 or request.get("gpus") != [2, 3] or request.get("microbatch") != 8:
+        raise ValueError("absolute-joint screen uses assigned A100 GPU2/3, microbatch8 per rank")
     ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
-        state_dropout_prob=.2,global_batch_size=8,gradient_accumulation_steps=8,
+        state_dropout_prob=.2,global_batch_size=16,gradient_accumulation_steps=4,
         dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
         max_steps=6000,save_steps=2000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
     tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
         bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
-        save_only_model=False,eval_strategy="no",use_ddp=False)
+        save_only_model=False,eval_strategy="no",use_ddp=True)
     if request.get("finetune") != ft or request.get("training") != tr:
         raise ValueError("absolute-joint screen uses locked generic-init 6k Batch64 recipe")
     if (request.get("base_sha256") != BASE_SHA or request.get("effective_batch") != 64
