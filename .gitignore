@@ -77,7 +77,14 @@ references/upstream/
 !/Output/B1k2026/v[0-9]*/v[0-9]*/report.md
 !/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/
 /Output/B1k2026/v[0-9]*/v[0-9]*/workflow/*
-!/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/*.json
+# Only versioned plans, reviewed formal requests, and scientific decisions
+# are automatically visible to Git. Other necessary evidence is staged by
+# exact path after review, not by bulk adding the workflow directory.
+!/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/plan-v[0-9][0-9][0-9].json
+!/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/request-v[0-9][0-9][0-9]-formal.json
+!/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/formal-*-request.json
+!/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/calibration-decision-v[0-9][0-9][0-9].json
+!/Output/B1k2026/v[0-9]*/v[0-9]*/workflow/summary-v[0-9][0-9][0-9].json
 # Patrol rewrites these live status caches every two minutes; plans remain published.
 /Output/B1k2026/v0/v00/workflow/bag-grasp-handoff.json
 /Output/B1k2026/v0/v00/workflow/open-door-handoff.json
@@ -136,21 +143,21 @@ references/upstream/
 /docs/workbench/b1k2026-stages/engineering-dual-env/train007-gpu-device.csv
 /docs/workbench/b1k2026-stages/engineering-dual-env/train007-gpu-processes.csv
 
-# Published automatic summaries and text evidence (including interrupted jobs).
+# Historical committed archives remain in Git. New automatic evidence is
+# collected in outputs/shared/training_archive/evidence/ (ignored above).
+# Formal scientific summaries can be committed by exact reviewed path.
 !/reports/
-!/reports/training/
-/reports/training/**
-!/reports/training/**/
-!/reports/training/**/*.md
-!/reports/training/**/*.json
-!/reports/training/**/*.jsonl
-!/reports/training/**/*.csv
-!/reports/training/**/*.log
-!/reports/training/**/*.py
-!/reports/training/**/*.sh
-!/reports/training/**/*.toml
-!/reports/training/**/*.yaml
-!/reports/training/**/*.yml
+/reports/training/
+/reports/workbench/*/
+# Keep reviewed engineering markdown at reports/workbench root visible.
+# Browser screenshots, raw logs and validation receipts stay local.
+/reports/workbench/*.png
+/reports/workbench/*.jpg
+/reports/workbench/*.jpeg
+/reports/workbench/*.webp
+/reports/workbench/*.json
+/reports/workbench/*.jsonl
+/reports/workbench/*.log
 /reports/resource_cleanup/
 
 # Local resource download environments and target paths
