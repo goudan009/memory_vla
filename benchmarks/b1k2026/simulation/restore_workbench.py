@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'grasp_follow_v007':
+        from .grasp_follow_v007 import prepare as prepare_follow
+        return prepare_follow(manager, request)
     if request.get('mode') == 'visual_pathway_v005':
         from benchmarks.b1k2026.diagnostics.visual_pathway_v005 import prepare as prepare_pathway
         return prepare_pathway(manager, request)
