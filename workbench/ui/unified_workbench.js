@@ -399,7 +399,7 @@ function details(n){
  if(management.length)$('inspector').insertAdjacentHTML('beforeend','<div class="node-management"><div class="node-actions">'+actionButtons(management)+'</div>'+(reason?'<p class="folder-hint">'+esc(reason)+'</p>':'')+'</div>');
 }
 function checkpointNotice(n){const tr=getTrain(n);if(!tr){status('');return;}const error=checkpointErrors.get(tr.id);status(error?tr.title+' · '+error+(checkpointByTraining.has(tr.id)?' 已保留上次读取的权重列表，操作前请重新读取核验。':' 可点击“重新读取权重”重试。'):'',!!error);}
-function render(){nav();drawTree();const n=nodes.get(selected);$('crumb').innerHTML=n?ancestors(n).map(x=>'<button data-node="'+esc(x.id)+'">'+esc(x.title)+'</button>').join('<span> / </span>'):'';
+function render(){nav();drawTree();const n=nodes.get(selected);$('title').textContent='实验谱系';$('crumb').innerHTML=n?ancestors(n).map(x=>'<button data-node="'+esc(x.id)+'">'+esc(x.title)+'</button>').join('<span> / </span>'):'';
  if(window.ResearchGraph&&params.get('view')!=='legacy'){
    if(!researchGraph)researchGraph=window.ResearchGraph.create($('content'),{choose,load:loadCheckpoints,inspector:()=>$('inspector'),virtual:()=>{invalidateDeletion();},blocked:()=>mutationBusy||$('delete-dialog').open,newTraining:scheme=>navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(nodes.get(selected)),research_scheme:scheme},nodes.get(selected))});
    const editing=$('inspector').contains(document.activeElement)&&document.activeElement?.closest('.rg-editor,.rg-membership');
@@ -508,6 +508,45 @@ async function confirmDelete(event){
 async function undoCheckpoint(){const target=checkpointUndo;if(!target||mutationBusy)return;mutationBusy=true;$('undo-checkpoint').disabled=true;
  try{await post('/api/registry/storage',{action:'restore',host:({a100:'A100',a6000:'A6000',local:'4090'})[target.device],path:target.checkpoint,token:target.token});checkpointUndo=null;for(const n of nodes.values())if(n.kind==='train'&&n.device===target.device)invalidateTrainingDetails(n.id);$('operation-result').textContent='已恢复权重：'+target.checkpoint;mutationBusy=false;await refresh();}
  catch(e){$('operation-result').textContent='恢复失败：'+e.message;}finally{mutationBusy=false;$('undo-checkpoint').disabled=false;$('undo-checkpoint').hidden=!checkpointUndo;}}
+// Engineering status is independent of the experiment catalog and only
+// fetched when opened/refreshed. No new timer, no mutation or GPU precheck.
+let engineeringLoading=false;
+const shortSha=v=>typeof v==='string'?v.slice(0,8):'—';
+const engTime=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(+d)?'—':d.toLocaleString(undefined,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});};
+const engRow=(label,value,tone='')=>'<div class="eng-row"><span>'+esc(label)+'</span><strong class="'+esc(tone)+'">'+esc(value)+'</strong></div>';
+const engSection=(label,body)=>'<section class="eng-section"><h3>'+esc(label)+'</h3>'+body+'</section>';
+const engUnknown=()=>'<div class="eng-muted">暂不可查</div>';
+function paintEngineering(d){
+ const g=d.git,h=d.health,a=d.agents,r=d.receipts;
+ const synced=g&&g.refs_stable&&g.head&&g.origin_main_cached&&g.head===g.origin_main_cached;
+ const gitStatus=!g||!g.refs_stable||!g.origin_main_cached?'未知':g.conflicts?.length?'有冲突':!synced?'存在版本差异':g.clean?'一致 · 干净':'一致 · 有本地修改';
+ const gitBody=g?engRow('版本',shortSha(g.head)+' / '+shortSha(g.origin_main_cached))+
+  engRow('本地 / origin 缓存',gitStatus,g.conflicts?.length?'eng-warn':!synced?'eng-muted':'')+
+  engRow('领先 / 落后',String(g.ahead??'—')+' / '+String(g.behind??'—'))+
+  engRow('未提交 / 冲突',String(g.change_count??'—')+' / '+String(g.conflicts?.length??'—'))+
+  (h?.receipt?.status?engRow('最近同步',({up_to_date:'已是最新',fast_forwarded:'已更新',merged:'已合并',deferred:'暂缓',failed:'失败'})[h.receipt.status]||h.receipt.status,h.receipt.status==='failed'?'eng-warn':''):'')+
+  (h?.receipt?.reason?'<small class="eng-muted">'+esc(h.receipt.reason)+'</small>':'')+
+  '<small class="eng-muted">origin 为本地缓存，非实时 GitHub 查询。</small>':engUnknown();
+ const serviceBody=h?(h.units||[]).map(u=>engRow(u.label,!u.available?'未知':u.state==='active'?'正常':u.state==='inactive'?'未运行':u.state||'未知',u.available&&u.state==='active'?'':'eng-muted')).join('')+
+  engRow('MCP 加载版本',shortSha(h.loaded_head))+
+  engRow('MCP 源码',h.source_changed===true?'需要重新加载':h.source_changed===false?'一致':'未知',h.source_changed===true?'eng-warn':''):engUnknown();
+ const agentBody=a?engRow('运行中 / 已读取',a.running+' / '+a.total)+
+  (a.unknown?engRow('状态未知',a.unknown,'eng-muted'):'')+
+  ((a.active||[]).map(v=>engRow(v.name,'运行中')).join('')||'<small class="eng-muted">未发现运行中的会话</small>'):engUnknown();
+ const testsBody=r?(r.tests?.length?r.tests.map(t=>'<div class="eng-test">'+engRow(({mcp:'MCP 回归',git:'Git 同步',archive:'归档'})[t.suite]||t.suite,t.passed+'/'+t.total+(t.ok?' 通过':' 未通过'),t.ok?'':'eng-warn')+'<small>'+esc(shortSha(t.source_head)+' · '+engTime(t.updated_at)+(g?.head&&t.source_head!==g.head?' · 历史版本':''))+'</small></div>').join(''):'<small>尚无测试回执</small>'):engUnknown();
+ const receipts=r?.recent||[];
+ const receiptBody=r?(receipts.length?receipts.map(v=>'<div class="eng-receipt"><div title="'+esc(v.request_id)+'">'+esc(v.request_id)+'</div><small>'+esc(({completed:'回执完成',failed:'请求失败',in_progress:'处理中'})[v.state]||v.state)+' · '+esc(engTime(v.updated_at))+'</small></div>').join(''):'<small>暂无回执</small>'):engUnknown();
+ $('engineering-status-content').innerHTML='<div class="eng-grid">'+engSection('Git',gitBody)+engSection('服务',serviceBody)+engSection('工程测试',testsBody)+engSection('Agent',agentBody)+'</div><details class="eng-receipts"><summary>最近请求回执</summary>'+receiptBody+'</details><div class="eng-foot">采样 '+esc(engTime(d.sampled_at))+' · 仅查看，不执行操作</div>';
+}
+async function refreshEngineering(){
+ if(engineeringLoading)return;engineeringLoading=true;const button=$('refresh-engineering-status');button.disabled=true;
+ try{const d=await api('/api/engineering-status',25000);if($('engineering-status-dialog').open)paintEngineering(d);}
+ catch(e){if($('engineering-status-dialog').open)$('engineering-status-content').textContent='工程状态暂不可查，请刷新重试。';}
+ finally{engineeringLoading=false;button.disabled=false;}
+}
+$('open-engineering-status').onclick=()=>{if(!$('engineering-status-dialog').open)$('engineering-status-dialog').showModal();void refreshEngineering();};
+$('close-engineering-status').onclick=()=>$('engineering-status-dialog').close();
+$('refresh-engineering-status').onclick=()=>void refreshEngineering();
 $('open-device-dialog').onclick=()=>{$('device-dialog').showModal();void window.workbenchShell.devices.refresh();};$('close-device-dialog').onclick=()=>$('device-dialog').close();
 $('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&b.dataset.page!=='experiment')navigate(b.dataset.page);};
 $('benchmark-choice').onchange=e=>{invalidateDeletion();benchmark=e.target.value;revealResearch=true;if(selected&&!scope(selected))selected=null;rebuild();if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();void refresh();};
