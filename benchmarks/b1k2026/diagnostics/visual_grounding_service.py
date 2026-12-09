@@ -14,6 +14,7 @@ from benchmarks.b1k2026.evaluation.decision_binding import make_tag
 
 MODE="train009-eval017-v001"
 STATE_DRIFT_MODE="train009-state-drift-v001"
+from .target_shift_service import MODE as TARGET_SHIFT_MODE
 CHECKPOINT="2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
 SOURCE_CHECKPOINT="925ffae399e3e129a3485d18ad9b5fe5f3bd58f96fe7a23c3016d3b7851bd1da"
 ANCHORS={
@@ -26,14 +27,16 @@ BG="__visual_grounding_background__"
 SEEDS=(42,43)
 
 def validate_spec(spec):
-    if (spec.get("visual_grounding") not in (MODE, STATE_DRIFT_MODE) or spec.get("checkpoint_sha256")!=CHECKPOINT
+    if (spec.get("visual_grounding") not in (MODE, STATE_DRIFT_MODE, TARGET_SHIFT_MODE) or spec.get("checkpoint_sha256")!=CHECKPOINT
         or spec.get("version")!="V_0_0" or spec.get("task_name")!="make_microwave_popcorn"
         or spec.get("control_mode")!="temporal_ensemble" or spec.get("rtc") is not False
         or spec.get("language",{}).get("mode")!="task_description"
-        or spec.get("session_isolation")!="connection-v1" or spec.get("gpu_index")!=2
+        or spec.get("session_isolation")!="connection-v1" or spec.get("gpu_index")!=(1 if spec.get("visual_grounding")==TARGET_SHIFT_MODE else 2)
         or spec.get("spatial_diagnostics") or spec.get("residual_diagnostic") is not None
         or spec.get("behavior_seed") is not None):
         raise ValueError("diagnostic requires isolated original Train009 Task40 GPU2 TE/RTC-off service")
+    if spec.get("visual_grounding")==TARGET_SHIFT_MODE and spec.get("port")!=5589:
+        raise ValueError("target shift requires dedicated GPU1 port5589")
     if spec.get("visual_grounding")==STATE_DRIFT_MODE and spec.get("port")!=5588:
         raise ValueError("state drift mode requires dedicated port 5588")
 
