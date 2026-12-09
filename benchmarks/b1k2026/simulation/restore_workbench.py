@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'parameterized_stage_eval':
+        from .parameterized_stage import prepare as prepare_frame
+        return prepare_frame(manager, request)
     if request.get('mode') == 'grasp_follow_v007':
         from .grasp_follow_v007 import prepare as prepare_follow
         return prepare_follow(manager, request)
