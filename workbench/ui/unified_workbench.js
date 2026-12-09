@@ -530,13 +530,13 @@ function paintEngineering(d){
  const serviceBody=h?(h.units||[]).map(u=>engRow(u.label,!u.available?'未知':u.state==='active'?'正常':u.state==='inactive'?'未运行':u.state||'未知',u.available&&u.state==='active'?'':'eng-muted')).join('')+
   engRow('MCP 加载版本',shortSha(h.loaded_head))+
   engRow('MCP 源码',h.source_changed===true?'需要重新加载':h.source_changed===false?'一致':'未知',h.source_changed===true?'eng-warn':''):engUnknown();
- const agentBody=a?engRow('运行中 / 已读取',a.running+' / '+a.total)+
-  (a.unknown?engRow('状态未知',a.unknown,'eng-muted'):'')+
-  ((a.active||[]).map(v=>engRow(v.name,'运行中')).join('')||'<small class="eng-muted">未发现运行中的会话</small>'):engUnknown();
+ const agentBody=a?'<div class="eng-task-head"><h3>本地任务 <span>'+esc(a.running)+'</span></h3><small>'+esc(a.partial||a.truncated?'部分会话未确认':'当前运行中的 Agent')+'</small></div>'+
+  ((a.active||[]).map(v=>'<article class="eng-task"><div class="eng-task-title"><strong>'+esc(v.task||'任务详情暂不可查')+'</strong><span>运行中</span></div><div class="eng-task-agent">'+esc(v.name)+' · '+esc(v.dispatched_at?'派发 '+engTime(v.dispatched_at):'派发时间未知')+'</div>'+(v.purpose?'<p>'+esc(v.purpose)+'</p>':'')+'<small class="eng-task-progress">'+esc(v.progress?'Agent 报告：'+v.progress:'暂无明确进度')+(v.last_activity?' · 最近活动 '+esc(engTime(v.last_activity)):'')+'</small></article>').join('')||'<p class="eng-muted">'+(a.partial||a.truncated?'暂无已确认的运行会话':'当前没有本地 Agent 任务')+'</p>')+
+  (a.unknown?'<small>另有 '+esc(a.unknown)+' 个会话状态未知</small>':''):'<h3>本地任务</h3>'+engUnknown();
  const testsBody=r?(r.tests?.length?r.tests.map(t=>'<div class="eng-test">'+engRow(({mcp:'MCP 回归',git:'Git 同步',archive:'归档'})[t.suite]||t.suite,t.passed+'/'+t.total+(t.ok?' 通过':' 未通过'),t.ok?'':'eng-warn')+'<small>'+esc(shortSha(t.source_head)+' · '+engTime(t.updated_at)+(g?.head&&t.source_head!==g.head?' · 历史版本':''))+'</small></div>').join(''):'<small>尚无测试回执</small>'):engUnknown();
  const receipts=r?.recent||[];
  const receiptBody=r?(receipts.length?receipts.map(v=>'<div class="eng-receipt"><div title="'+esc(v.request_id)+'">'+esc(v.request_id)+'</div><small>'+esc(({completed:'回执完成',failed:'请求失败',in_progress:'处理中'})[v.state]||v.state)+' · '+esc(engTime(v.updated_at))+'</small></div>').join(''):'<small>暂无回执</small>'):engUnknown();
- $('engineering-status-content').innerHTML='<div class="eng-grid">'+engSection('Git',gitBody)+engSection('服务',serviceBody)+engSection('工程测试',testsBody)+engSection('Agent',agentBody)+'</div><details class="eng-receipts"><summary>最近请求回执</summary>'+receiptBody+'</details><div class="eng-foot">采样 '+esc(engTime(d.sampled_at))+' · 仅查看，不执行操作</div>';
+ $('engineering-status-content').innerHTML='<section class="eng-task-list">'+agentBody+'</section><details class="eng-system-details"><summary>Git、服务与工程测试</summary><div class="eng-grid">'+engSection('Git',gitBody)+engSection('服务',serviceBody)+engSection('工程测试',testsBody)+'</div></details><details class="eng-receipts"><summary>最近请求回执</summary>'+receiptBody+'</details><div class="eng-foot">采样 '+esc(engTime(d.sampled_at))+' · 仅查看，不执行操作</div>';
 }
 async function refreshEngineering(){
  if(engineeringLoading)return;engineeringLoading=true;const button=$('refresh-engineering-status');button.disabled=true;
