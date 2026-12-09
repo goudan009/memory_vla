@@ -52,3 +52,11 @@ def test_pose_tradeoff_keeps_hard_joint_and_step_limits():
     q,m,rad=solve_step(fk,target,np.zeros(1),np.array([-.04]),np.array([.04]))
     assert -.04<=q[0]<=.04
     assert np.isfinite(m+rad)
+
+def test_resampling_preserves_original_poses():
+    from benchmarks.b1k2026.data.control_retarget import resample_poses
+    src=[transform(axis_rotation([0,0,1],i*.1),[i*.1,0,0]) for i in range(3)]
+    dst=resample_poses(src,4)
+    assert len(dst)==9
+    assert np.allclose(dst[::4],src)
+    assert np.allclose(dst[1][:3,3],[.025,0,0])

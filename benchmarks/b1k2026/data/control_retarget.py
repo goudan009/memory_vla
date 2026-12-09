@@ -142,7 +142,19 @@ def solve_anchored_path(fk,targets,anchor,seed,lo,hi):
     return q,errors
 
 
-def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_mode='start',anchor_offset=0):
+def resample_poses(targets,factor):
+    from scipy.spatial.transform import Rotation,Slerp
+    if factor not in (1,2,4):raise ValueError('invalid time stretch')
+    if factor==1:return list(targets)
+    times=np.arange(len(targets),dtype=float)
+    new=np.arange((len(targets)-1)*factor+1,dtype=float)/factor
+    positions=np.array([t[:3,3] for t in targets])
+    rot=Slerp(times,Rotation.from_matrix(np.array([t[:3,:3] for t in targets])))(new).as_matrix()
+    xyz=np.stack([np.interp(new,times,positions[:,i]) for i in range(3)],axis=1)
+    return [transform(r,p) for r,p in zip(rot,xyz)]
+
+
+def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_mode='start',anchor_offset=0,time_stretch=1):
     report,samples=native_trace(report_path)
     if arm!='right':raise ValueError('first pilot is right arm only')
     states=[r['physical_state'] for r in samples]
@@ -217,12 +229,18 @@ def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_
     def fk(x):
         fixed=q[fixed_index].copy();fixed[idx]=x
         return base[fixed_index]@chain.fk(fixed)
-    trajectory,all_errors=solve_anchored_path(fk,targets[start:],anchor-start,previous,lo,hi)
+    expanded=resample_poses(targets[start:],time_stretch)
+    trajectory,all_errors=solve_anchored_path(fk,expanded,(anchor-start)*time_stretch,previous,lo,hi)
     commands=[]
-    for row,position in zip(samples[start+1:],trajectory[1:]):
+    source_indices=[]
+    for i,position in enumerate(trajectory[1:]):
+        row=samples[start+1+i//time_stretch]
         command=np.asarray(row['action'],dtype=float)
         if command.shape!=(23,) or not np.isfinite(command).all():raise ValueError('invalid source physical action')
         commands.append([*position.tolist(),float(command[22])])
+        source_indices.append(row['source_action_index'])
+    result.update(time_stretch=time_stretch,control_steps=len(commands),source_action_indices=source_indices,
+        temporal_semantics='same pose path with linear translation/Slerp interpolation, source gripper held per interval; rerender required')
     errors=all_errors[1:]
     bad=(errors[:,0]>.01)|(errors[:,1]>5.)
     initial_valid=bool(all_errors[0,0]<=.01 and all_errors[0,1]<=5.)
@@ -256,15 +274,30 @@ def search_anchors(report_path,urdf,root):
         selection='first feasible anchor, otherwise minimum failures; identical hard gates')
 
 
+def search_retiming(report_path,urdf,root):
+    attempts=[]
+    for factor in (2,4):
+        item=retarget(report_path,urdf,root,start_mode='approach',fixed_body_mode='grasp_anchor',
+            time_stretch=factor)
+        attempts.append(item)
+        if item['kinematic_candidate']:break
+    best=min(attempts,key=lambda r:(not r['kinematic_candidate'],
+        r['failed_steps']/r['control_steps']+(not r['initial_target_valid']),
+        max(r['max_position_error_m']/.01,r['max_orientation_error_deg']/5.)))
+    return dict(best,retiming_search=[{k:r[k] for k in ('time_stretch','control_steps','kinematic_candidate',
+        'failed_steps','max_position_error_m','max_orientation_error_deg')} for r in attempts])
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--report',type=Path,required=True);p.add_argument('--urdf',type=Path,required=True)
     p.add_argument('--root',required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--start-mode',choices=('original','approach'),default='original')
-    p.add_argument('--fixed-body-mode',choices=('start','grasp_anchor','anchor_search'),default='start')
+    p.add_argument('--fixed-body-mode',choices=('start','grasp_anchor','anchor_search','retiming_search'),default='start')
     a=p.parse_args()
     if a.output.exists():p.error('refuse overwrite')
     result=(search_anchors(a.report,a.urdf,a.root) if a.fixed_body_mode=='anchor_search' else
+        search_retiming(a.report,a.urdf,a.root) if a.fixed_body_mode=='retiming_search' else
         retarget(a.report,a.urdf,a.root,start_mode=a.start_mode,fixed_body_mode=a.fixed_body_mode))
     a.output.parent.mkdir(parents=True,exist_ok=True)
     with a.output.open('x') as f:json.dump(result,f,ensure_ascii=False,allow_nan=False)

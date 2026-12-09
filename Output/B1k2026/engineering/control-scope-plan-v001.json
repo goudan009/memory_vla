@@ -1,7 +1,7 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase2_grasp_anchor_7_step_failure_finite_search_pending",
+  "status": "phase2_anchor_search_failed_retiming_pending",
   "steps": [
     {
       "id": "E01",
@@ -16,7 +16,7 @@
     {
       "id": "E03",
       "title": "专家回放与可达性证书",
-      "status": "grasp_anchor_145_of_152_passed_anchor_search_pending"
+      "status": "five_fixed_body_candidates_no_full_ik_solution_retiming_pending"
     },
     {
       "id": "E04",
@@ -96,6 +96,17 @@
       "max_orientation_error_deg": 4.00195,
       "kinematic_candidate": false,
       "training_ready": false
+    },
+    "anchor_search": {
+      "report_id": "task040-right-retarget-v004",
+      "sha256": "98bd2c17d1438515ce9c5f479ef234970dfccb0b5cb5da66465d2f1f7614758a",
+      "tested": 5,
+      "failed_steps": 7,
+      "total_steps": 152,
+      "max_position_error_m": 0.01569651,
+      "max_orientation_error_deg": 7.83698,
+      "kinematic_candidate": false,
+      "decision": "Test bounded time stretch x2/x4 without changing joint limits or spatial path; if still infeasible redesign approach rather than repeated source retarget."
     }
   }
 }
