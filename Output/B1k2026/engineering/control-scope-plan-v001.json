@@ -1,7 +1,7 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase2_kinematic_retarget_passed_physical_replay_pending",
+  "status": "phase2_native_physical_replay_running",
   "steps": [
     {
       "id": "E01",
@@ -16,7 +16,7 @@
     {
       "id": "E03",
       "title": "专家回放与可达性证书",
-      "status": "608_control_steps_kinematic_pass_native_replay_implemented_pending_test"
+      "status": "native_replay_running_not_yet_certified"
     },
     {
       "id": "E04",
@@ -117,6 +117,18 @@
       "max_position_error_m": 0.00500951,
       "max_orientation_error_deg": 0.854675,
       "kinematic_candidate": true,
+      "training_ready": false
+    },
+    "physical_replay": {
+      "job_id": "20261210-015710-aebecd92",
+      "code_commit": "be96efb5ff0b52bb32c59e9ed8e556b1382728c4",
+      "report_id": "task040-right-retarget-v005",
+      "gpu": 1,
+      "cpu_regression_passed": 31,
+      "service_reload_receipt": "20261210-reload-native-replay-be96efb",
+      "source_frame": 1883,
+      "control_budget": 608,
+      "execution_verified": false,
       "training_ready": false
     }
   }
