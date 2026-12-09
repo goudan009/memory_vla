@@ -699,11 +699,16 @@ async def engineering_action(action: Literal["deploy","test","receipt"],
 @mcp.tool(name="agent_query", title="Read local Agent sessions and results",
     description="action=list: project sessions; messages: exact session_id; wait: exact session_id and tracked request_id, bounded 0-25 seconds, never redispatch. Read-only.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
-async def agent_query(action: Literal["list","messages","wait"]="list",
+async def agent_query(action: Literal["list","running","messages","wait"]="list",
         session_id: str="", request_id: str="", limit: int=50,
         timeout_seconds: float=20.0) -> dict[str,Any]:
     if action=="list":
         return await list_agents(limit)
+    if action=="running":
+        try:
+            return await cloudcli.list_running_agents(limit=limit)
+        except Exception as exc:
+            return _error_result(exc)
     if action=="messages" and session_id:
         return await get_agent_messages(session_id,limit)
     if action=="wait" and session_id and request_id:
