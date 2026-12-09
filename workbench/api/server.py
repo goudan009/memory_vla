@@ -1480,7 +1480,11 @@ class Handler(BaseHTTPRequestHandler):
         route = urlparse(self.path).path
         if route == '/api/engineering-status':
             from workbench.api.engineering_status import snapshot
-            self._json(snapshot(PROJECT_ROOT))
+            section = parse_qs(urlparse(self.path).query).get('section', [None])[0]
+            try:
+                self._json(snapshot(PROJECT_ROOT, section))
+            except ValueError:
+                self._json({'error': '未知工程状态分类'}, 400)
             return
         if route == '/api/engineering-catalog':
             try:
