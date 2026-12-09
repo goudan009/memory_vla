@@ -119,7 +119,7 @@ def configure_simulation_app(output):
     isaacsim.SimulationApp = simulation_app
 
 
-def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything, output=None):
+def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, seed_everything, output=None, native_diagnostics=None):
     """Sample only video writes; policy observations and simulation steps are untouched."""
     original_run = evaluator_class.run
     original_write = evaluator_class._write_video
@@ -131,7 +131,7 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         if output is not None:
             state = self.instance_eval_states[env_accessor.env_idx]
             metrics.append(TaskProgressMetric(env_accessor, state, output,
-                lambda: self._workbench_rollout, self.human_stats['length'],capture_motion=True))
+                lambda: self._workbench_rollout, self.human_stats['length'],capture_motion=True,native_diagnostics=native_diagnostics))
         return metrics
 
     @wraps(original_run)
@@ -144,9 +144,20 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         self._workbench_action_steps = {}
         self._workbench_started = time.monotonic()
         kwargs['video_fps'] = 20
+        original_forward=None
+        if native_diagnostics and len(self.instance_eval_states)==1 and hasattr(self.policy,'forward'):
+            original_forward=self.policy.forward
+            def native_forward(*args,**kw):
+                state=self.instance_eval_states[0]
+                metric=next((m for m in getattr(state,'metrics',[]) if isinstance(m,TaskProgressMetric)),None)
+                if metric is None or metric.native_journal is None:
+                    return original_forward(*args,**kw)
+                return metric.native_journal.forward(self.policy,original_forward,metric.steps,*args,**kw)
+            self.policy.forward=native_forward
         try:
             return original_run(self, instances_to_run, **kwargs)
         finally:
+            if original_forward is not None:self.policy.forward=original_forward
             for publisher in self._workbench_publishers.values():
                 publisher.close()
 
@@ -201,6 +212,7 @@ def main():
     parser.add_argument("--b1k2026-seed", required=True, type=int)
     parser.add_argument("--b1k2026-seed-stride", type=int, default=1)
     parser.add_argument("--b1k2026-video-steps", type=int, default=1)
+    parser.add_argument("--native-diagnostic-spec", type=Path)
     wrapper, upstream_args = parser.parse_known_args()
     if not 0 <= wrapper.b1k2026_seed < 2**32:
         raise ValueError("B1K-2026 evaluation seed must be in [0, 2**32)")
@@ -219,9 +231,10 @@ def main():
     from omnigibson.eval import evaluator as native_evaluator
     native_evaluator.EVAL_TIMEOUT_MULTIPLIER = TIMEOUT_MULTIPLIER
     BatchedEvaluator = native_evaluator.BatchedEvaluator
+    native_diagnostics=json.loads(wrapper.native_diagnostic_spec.read_text()) if wrapper.native_diagnostic_spec else None
     configure_recording(BatchedEvaluator, steps_per_frame=wrapper.b1k2026_video_steps,
                         seed=wrapper.b1k2026_seed, seed_stride=wrapper.b1k2026_seed_stride,
-                        seed_everything=eval_seed_module.seed_everything,output=output)
+                        seed_everything=eval_seed_module.seed_everything,output=output,native_diagnostics=native_diagnostics)
     print(f"B1K-2026 evaluator seed: {wrapper.b1k2026_seed}", flush=True)
     runpy.run_module("omnigibson.eval.eval", run_name="__main__", alter_sys=True)
 

@@ -457,4 +457,6 @@ def read(directory,row):
     from .recorded_spatial import attach_spatial
     data=attach(_read_without_r1pro_view(directory,row),row)
     from .target_mask_publish import read_target
-    return read_target(attach_spatial(data,directory,row,_terminal),directory,row)
+    data=read_target(attach_spatial(data,directory,row,_terminal),directory,row)
+    from .native_inference_diagnostics import attach as attach_native
+    return attach_native(data,directory,row,_terminal)

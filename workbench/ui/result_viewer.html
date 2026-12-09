@@ -1303,6 +1303,10 @@
     #page-results .diag-camera-card{display:grid;gap:3px;min-width:0;padding:5px;background:var(--wb-surface);border-radius:5px}
     #page-results .diag-camera-card figure{margin:0;min-width:0}
     #page-results .diag-camera-card img{display:block;width:100%;height:auto;object-fit:contain;border-radius:4px}
+    #page-results .diag-native-map{display:block;width:100%;height:auto;image-rendering:auto;border-radius:4px;background:#15283d}
+    #page-results .diag-native-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0 8px;font-size:11px}
+    #page-results .diag-native-toolbar label{display:flex;align-items:center;gap:5px;min-width:0}
+    #page-results .diag-native-toolbar select{min-width:0;max-width:130px;font-size:11px}
     #page-results .diag-camera-card .diag-camera-title{font-size:10px;color:var(--ink);font-weight:600}
     #page-results .diag-camera-card .diag-camera-mass{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
     #page-results .diag-network-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
@@ -1870,6 +1874,8 @@
                 </div></div>
                 <div class="form-block"><h3>录像</h3><div class="launch-fields">
                   <label class="switch launch-video-switch"><input id="launch-video" type="checkbox" checked>保存回合录像</label>
+                  <label id="launch-native-diagnostic-rate" hidden>L2/L3 采样<select id="launch-native-diagnostic-stride"><option value="0">关闭</option><option value="10">每 10 步</option><option value="30">每 30 步</option><option value="60" selected>每 60 步</option><option value="120">每 120 步</option></select></label>
+                  <label id="launch-native-diagnostic-cap-field" hidden>每回合采样上限<select id="launch-native-diagnostic-cap"><option value="8">8 次</option><option value="16" selected>16 次</option><option value="32">32 次</option></select></label>
                   <label>录像速度<select id="launch-video-steps"><option value="3">2 倍速</option><option value="12">8 倍速</option><option value="24" selected>16 倍速（默认）</option><option value="48">32 倍速</option><option value="96">64 倍速</option></select></label>
                 </div></div>
                 <details class="compact-fold"><summary>高级设置 · 测试实例与输出</summary><div class="launch-fields">
@@ -3915,7 +3921,9 @@
     $('launch-repetitions').nextElementSibling.textContent=native?'每轮每环境 1 回合，可增加轮数':'默认 10 回合/轮';
     $('launch-tag').required=native;$('launch-tag').maxLength=native?200:524288;
     $('launch-tag').placeholder=native?'填写版本和本次评估目的':'可选';
-    for(const id of ['launch-native-instances','launch-ready-state'])$(id).hidden=!native;
+    for(const id of ['launch-native-instances','launch-ready-state','launch-native-diagnostic-rate','launch-native-diagnostic-cap-field'])$(id).hidden=!native;
+    $('launch-native-diagnostic-stride').disabled=!native;
+    $('launch-native-diagnostic-cap').disabled=!native||$('launch-native-diagnostic-stride').value==='0';
     $('launch-attempt-field').hidden=true;
     for(const id of ['launch-instance','launch-instance2','launch-attempt'])$(id).disabled=!native;
     const environmentCount=native?window.workbenchBenchmarks.get(benchmark).launch.environmentCount($('launch-mode').value):1;
@@ -4002,6 +4010,11 @@
         episodes:$('launch-total-episodes').value,video_steps_per_render:$('launch-video-steps').value},
         {policy:draft?.policy||selectedNativePolicy(),identity:draft?draft.identity:nativeCheckpointIdentity,services:draft?[]:managedPolicies()});
       if(stageSelection)nativeRequest.stage_selection=stageSelection;
+      const stride=Number($('launch-native-diagnostic-stride').value),max_samples=Number($('launch-native-diagnostic-cap').value);
+      const policy=draft?.policy||selectedNativePolicy();
+      if(stride&&!draft&&policy?.serve_spec?.native_diagnostics_capability!=='native-inference-diagnostics-v1'&&policy?.native_diagnostics_capability!=='native-inference-diagnostics-v1')
+        throw Error('所选推理服务为旧版；请启动新版服务，或关闭 L2/L3 采样。');
+      nativeRequest.native_diagnostics=stride?{stride,max_samples}:false;
       return nativeRequest;
     }
     if($('launch-kind').value==='forward'){
@@ -4946,10 +4959,76 @@
     diagExplain(host,'同次原生调用的实际解码输出，非实测轨迹。尚无同观测同噪声的开关配对，不能判定修正导致的动作变化。');
   }
 
+  function diagNativeSample(body,data,s,draw,kind){
+    const rows=(data.native_capture?.samples||[]).filter(r=>kind==='visual'?r.capture.attention?.length:Object.keys(r.capture.layers||{}).length||Object.keys(r.capture.decoded_action_groups||{}).length);
+    if(!rows.length)return null;
+    const ticks=rows.map(r=>r.control_tick);
+    diagTimeline(body,ticks,s,draw);
+    return rows.find(r=>r.control_tick===nearestDiagnosticTick(ticks,s.tick)).capture;
+  }
+  function diagNativeCameraName(name){
+    return /left_realsense|left_wrist/i.test(name)?'左腕相机':/right_realsense|right_wrist/i.test(name)?'右腕相机':/zed|head/i.test(name)?'头部相机':name;
+  }
+  function diagNativeVisual(body,data,s,draw){
+    const sample=diagNativeSample(body,data,s,draw,'visual');
+    if(!sample)return false;
+    const layers=sample.attention;
+    if(!layers.some(r=>r.layer===s.nativeAttentionLayer))s.nativeAttentionLayer=layers.find(r=>r.layer.startsWith('dit.'))?.layer||layers[0].layer;
+    const bar=diagnosticNode('div',null,'diag-native-toolbar'),label=diagnosticNode('label','原生注意力 '),select=diagnosticNode('select');
+    select.setAttribute('aria-label','注意力层');
+    for(const layer of layers){const option=diagnosticNode('option',layer.layer.startsWith('dit.')?'DiT · '+layer.layer.split('.').at(-1):'VLM · '+layer.layer.split('.').at(-1));option.value=layer.layer;select.append(option);}
+    select.value=s.nativeAttentionLayer;select.onchange=()=>{s.nativeAttentionLayer=select.value;draw();};label.append(select);bar.append(label);
+    const toggle=diagnosticNode('button',s.nativeOriginal?'显示注意力':'显示处理图像');toggle.type='button';toggle.onclick=()=>{s.nativeOriginal=!s.nativeOriginal;draw();};bar.append(toggle);body.append(bar);
+    const layer=layers.find(r=>r.layer===s.nativeAttentionLayer),max=Math.max(1e-12,...layer.maps.flatMap(m=>m.weights));
+    const grid=diagnosticNode('div',null,'diag-camera-grid');body.append(grid);
+    for(const cam of sample.cameras){
+      const map=layer.maps.find(m=>m.name===cam.name);if(!map)continue;
+      const card=diagnosticNode('div',null,'diag-camera-card'),head=diagnosticNode('div',null,'diag-camera-head');
+      head.append(diagnosticNode('span',diagNativeCameraName(cam.name),'diag-camera-title'),diagnosticNode('span',(map.mass*100).toFixed(1)+'%','diag-camera-mass'));
+      const canvas=diagnosticNode('canvas');canvas.width=cam.cols*8;canvas.height=cam.rows*8;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',diagNativeCameraName(cam.name)+'实际视觉 token 注意力');canvas.className='diag-native-map';
+      const paint=image=>{
+        const ctx=canvas.getContext('2d');if(!ctx)return;
+        ctx.fillStyle='#15283d';ctx.fillRect(0,0,canvas.width,canvas.height);
+        if(image)ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        if(!s.nativeOriginal||!image){
+          map.weights.forEach((v,i)=>{const x=v/max;if(!image||x>.002){ctx.fillStyle='rgba('+Math.round(20+235*x)+','+Math.round(75+115*(1-x))+','+Math.round(150*(1-x))+','+(image?Math.min(.83,.10+.73*x):1)+')';ctx.fillRect((i%cam.cols)*8,Math.floor(i/cam.cols)*8,8,8);}});
+        }
+      };
+      card.append(head,canvas);grid.append(card);paint(null);
+      if(cam.thumbnail){const image=new Image();image.onload=()=>{if(canvas.isConnected)paint(image);};image.src='data:image/jpeg;base64,'+cam.thumbnail;}
+    }
+    body.append(diagnosticNode('div','实际 token 权重 · '+layer.query_count+' 个采样 Query · 同帧共用色标','diag-key'));
+    diagExplain(body,'原生 Q/K 注意力经过实际输出一致性检查。VLM 使用序列末尾有效 token，DiT 使用选定动作 Query；相机百分比不是目标覆盖率。图像为实际预处理输入，不是原始像素标定结果。');
+    return true;
+  }
+  function diagNativeNetwork(body,data,s,draw){
+    const sample=diagNativeSample(body,data,s,draw,'network');
+    if(!sample)return false;
+    const entries=Object.entries(sample.layers||{});
+    const options=[['vision','视觉'],['language','语言'],['dit','动作专家'],['other','投影与解码']].filter(([id])=>entries.some(([k])=>id==='other'?!/^(vision|language|dit)\./.test(k):k.startsWith(id+'.')));
+    if(options.length){
+      if(!options.some(([id])=>id===s.nativeLayerGroup))s.nativeLayerGroup=options.some(([id])=>id==='dit')?'dit':options[0][0];
+      diagFocusSelect(body,'网络层',options,s.nativeLayerGroup,v=>{s.nativeLayerGroup=v;draw();});
+      const rows=entries.filter(([k])=>s.nativeLayerGroup==='other'?!/^(vision|language|dit)\./.test(k):k.startsWith(s.nativeLayerGroup+'.')).sort(([a],[b])=>a.localeCompare(b));
+      const chart=diagChart(body,'实际层输出 RMS'),{add}=diagSvg(chart,'实际层输出 RMS',420,132),left=45,right=411,top=9,bottom=105;
+      const max=Math.max(1e-12,...rows.map(([,v])=>v.rms));
+      const x=i=>left+(right-left)*(rows.length===1?.5:i/(rows.length-1)),y=v=>bottom-(bottom-top)*v/max;
+      for(let i=0;i<3;i++){const v=max*i/2;add('line',{x1:left,x2:right,y1:y(v),y2:y(v),stroke:'currentColor','stroke-opacity':.1});add('text',{x:left-5,y:y(v)+3,'text-anchor':'end','font-size':9,fill:'currentColor'},Number(v.toPrecision(3)).toString());}
+      add('polyline',{points:rows.map(([,v],i)=>x(i)+','+y(v.rms)).join(' '),fill:'none',stroke:diagColor,'stroke-width':1.8});
+      rows.forEach(([k,v],i)=>{const circle=add('circle',{cx:x(i),cy:y(v.rms),r:2.7,fill:diagColor});if(circle){const title=document.createElementNS('http://www.w3.org/2000/svg','title');title.textContent=k+' · RMS '+Number(v.rms.toPrecision(4));circle.append(title);}});
+      for(const i of [...new Set([0,Math.floor((rows.length-1)/2),rows.length-1])])add('text',{x:x(i),y:124,'text-anchor':i===0?'start':i===rows.length-1?'end':'middle','font-size':9,fill:'currentColor'},rows[i][0].split('.').at(-1));
+    }
+    const groups=Object.entries(sample.decoded_action_groups||{}).map(([k,v])=>[k,v.rms]);
+    if(groups.length)diagBars(body,'原生解码动作 · 各组 RMS',groups,Math.max(1e-12,...groups.map(([,v])=>v)),v=>Number(v.toPrecision(4)).toString());
+    diagExplain(body,'RMS 来自真实层输出的有界抽样；解码动作按原生分组统计，单位可能不同。不是残差修正量，也不证明因果关系。');
+    return true;
+  }
   function diagVisual(body,data,s,draw){
+    if(data.native_capture&&diagNativeVisual(body,data,s,draw))return;
+
     const structured=data.presentation||[],legacy=(data.frames||[]).filter(f=>f.kind==='attention');
     const ticks=[...new Set([...structured.map(f=>f.control_tick),...legacy.map(f=>f.control_tick)])].sort((a,b)=>a-b);
-    if(!ticks.length){diagEmpty(body,'本回合没有已发布的视觉注意力采样。历史录像不包含网络权重；原生模型须另采原生注意力，不能用 V0.1 结构热图代替。');return;}
+    if(!ticks.length){diagEmpty(body,(data.native_capture ? '该时刻未取得可核验的诊断数据' : data.native_capture_status)||'本回合未采集 L2 视觉注意力。');return;}
     diagTimeline(body,ticks,s,draw);
     const frameTick=nearestDiagnosticTick(ticks,s.tick);
     const p=structured.find(f=>f.control_tick===frameTick);
@@ -4993,10 +5072,11 @@
     }
   }
   function diagNetwork(body,data,s,draw){
+    if(data.native_capture&&diagNativeNetwork(body,data,s,draw))return;
     const frames=(data.presentation||[]).filter(f=>f.network);
     if(!frames.length){
       const old=(data.frames||[]).filter(f=>f.kind==='residual');
-      if(!old.length){diagEmpty(body,'本回合未发布网络内部证据。控制动作日志不等于动作专家输出；须采集与同次观测、同次推理绑定的证据。');return;}
+      if(!old.length){diagEmpty(body,(data.native_capture ? '该时刻未取得可核验的诊断数据' : data.native_capture_status)||'本回合未采集 L3 网络内部数据。');return;}
       diagTimeline(body,[...new Set(old.map(f=>f.control_tick))].sort((a,b)=>a-b),s,draw);
       const frameTick=nearestDiagnosticTick([...new Set(old.map(f=>f.control_tick))],s.tick);
       const advanced=diagnosticNode('details',null,'diag-advanced');advanced.open=s.networkAdvanced===true;advanced.addEventListener('toggle',()=>{s.networkAdvanced=advanced.open;});
@@ -6833,7 +6913,7 @@ function diagCommonPose(data,s){
   $('launch-resume-run').onchange=()=>{updateResumeBudget();$('launch-plan').hidden=true;};
   $('launch-resume-budget').onchange=()=>{updateResumeBudget();$('launch-plan').hidden=true;};
   $('launch-resume-count').oninput=()=>{updateResumeBudget();$('launch-plan').hidden=true;};
-  for(const id of ['launch-mode','launch-preset','launch-video']) $(id).onchange=updateLaunchForm;
+  for(const id of ['launch-mode','launch-preset','launch-video','launch-native-diagnostic-stride']) $(id).onchange=updateLaunchForm;
   $('launch-device').onchange=()=>{
     if(launchBusy) return;
     launchOptions=null;launchDeviceReady=false;$('launch-gpu').innerHTML='';

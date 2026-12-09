@@ -77,6 +77,11 @@ def run(spec,output):
         if digest(ROOT/name)!=sha:
             raise ValueError('diagnostic source changed: '+name)
     bound=plan.get('bound_diagnostic')
+    from .native_diagnostics import CAPABILITY, config as native_config
+    native_capture=native_config(spec.get('native_diagnostics'))
+    if native_capture and (bound or job.get('native_diagnostics')!=native_capture
+            or binding['policy_identity'].get('native_diagnostics_capability')!=CAPABILITY):
+        raise ValueError('native diagnostic capture does not match frozen job/service')
     if bool(bound)!=(binding['policy_identity'].get('residual_diagnostic')=='bound'):
         raise ValueError('bound stage and serving identity mismatch')
     if bound:
@@ -169,6 +174,15 @@ def run(spec,output):
             cancelled=lambda:stopped,record_event=record_event)
         state=evaluator.instance_eval_states[0]
         active_unit=None
+        native_journal=None
+        if native_capture:
+            from .native_diagnostic_client import Journal
+            policy=evaluator.policy
+            original_forward=policy.forward
+            def native_forward(*args,**kwargs):
+                if native_journal is None:return original_forward(*args,**kwargs)
+                return native_journal.forward(policy,original_forward,control_tick,*args,**kwargs)
+            policy.forward=native_forward
         if bound:
             from .bound_stage_client import tagged_forward
             policy=evaluator.policy
@@ -191,8 +205,16 @@ def run(spec,output):
                 return tagged_forward(policy,original_forward,obs,identity,record_event,*args,**kwargs)
             policy.forward=forward
         def initialize(unit):
-            nonlocal trace,control_tick,active_unit
+            nonlocal trace,control_tick,active_unit,native_journal
             active_unit=unit
+            native_journal=None
+            if native_capture:
+                try:
+                    frozen=next(u for u in plan['units'] if u['unit_id']==unit['unit_id'])
+                    native_journal=Journal(output,job['job_id'],unit['unit_id'],
+                        unit['attempt']-frozen['attempt']+1,plan['checkpoint_sha256'],native_capture)
+                except Exception as error:
+                    print('NATIVE_DIAGNOSTIC_JOURNAL_UNAVAILABLE '+type(error).__name__,flush=True)
             seed_everything(unit['seed'])
             control_tick=0
             grasp_events.clear()
@@ -227,7 +249,7 @@ def run(spec,output):
                 evaluator._set_video_writer(state,create_video_writer(
                     fpath=str(path),resolution=(448,672),rate=30))
         def finalize(unit):
-            nonlocal trace,active_unit
+            nonlocal trace,active_unit,native_journal
             try:
                 evaluator._set_video_writer(state,None)
             finally:
@@ -237,7 +259,12 @@ def run(spec,output):
                             approach_definition='first eef within 0.10m of bag origin',
                             closing_definition='first mean finger q decrease >=0.0001 from preceding control tick',
                             missing_events='not observed; never substitute a zero error')
-                    record_event('unit_stop',paused=stopped)
+                    extra={}
+                    if native_journal is not None:
+                        try:extra['native_capture_journal']=native_journal.finish()
+                        except Exception:pass
+                    native_journal=None
+                    record_event('unit_stop',paused=stopped,**extra)
                     trace.close()
                     trace=None
                 active_unit=None

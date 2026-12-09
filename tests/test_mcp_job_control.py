@@ -269,3 +269,63 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(WorkbenchError):
                 await control._post("inference", "preview", {})
         self.assertEqual(len(calls), len(responses))
+
+
+class NativeInferenceDiagnosticsTests(unittest.TestCase):
+    def test_native_sources_compile(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        for name in (
+            "benchmarks/b1k2026/evaluation/native_diagnostics.py",
+            "benchmarks/b1k2026/evaluation/native_diagnostic_client.py",
+            "benchmarks/b1k2026/inference/workbench.py",
+            "benchmarks/b1k2026/inference/server.py",
+            "benchmarks/b1k2026/evaluation/runner.py",
+            "benchmarks/b1k2026/evaluation/workbench.py",
+            "benchmarks/b1k2026/evaluation/stage_native.py",
+            "benchmarks/b1k2026/evaluation/progress.py",
+            "benchmarks/b1k2026/evaluation/evaluator.py",
+            "workbench/artifacts/native_inference_diagnostics.py",
+            "workbench/artifacts/episode_diagnostics.py",
+        ):
+            compile((root/name).read_bytes(), name, "exec")
+
+    def test_wire_scope_and_budget(self):
+        import numpy as np
+        from benchmarks.b1k2026.evaluation import native_diagnostics as nd
+        obs = {f"camera{i}::rgb": np.zeros((2,2,3),dtype=np.uint8) for i in range(3)}
+        obs.update({"robot::proprio":np.zeros(61,dtype=np.float32),
+                    "robot::cam_rel_poses":np.zeros(21,dtype=np.float32)})
+        identity=dict(job_id="job",scope="env01",episode="episode1",attempt=1,
+                      nonce="1"*32,tick=60,checkpoint_sha256="a"*64,stride=60,max_samples=16)
+        wire, req=nd.make_request(obs,identity)
+        clean, actual=nd.receive(wire,"a"*64)
+        self.assertEqual(set(clean),set(obs))
+        self.assertEqual(actual,req)
+        _, other=nd.make_request(obs,dict(identity,scope="env02"))
+        self.assertNotEqual(nd.relative(req),nd.relative(other))
+        with self.assertRaises(ValueError):nd.receive(wire,"b"*64)
+        with self.assertRaises(ValueError):nd.make_request(obs,dict(identity,tick=61))
+        with self.assertRaises(ValueError):nd.make_request(obs,dict(identity,tick=960))
+        with self.assertRaises(ValueError):nd.config(dict(stride=0,max_samples=16))
+
+    def test_diagnostic_quota_does_not_retry_action(self):
+        import numpy as np
+        import tempfile
+        from types import SimpleNamespace
+        from benchmarks.b1k2026.evaluation import native_diagnostics as nd
+        obs = {f"camera{i}::rgb": np.zeros((2,2,3),dtype=np.uint8) for i in range(3)}
+        obs.update({"robot::proprio":np.zeros(61,dtype=np.float32),
+                    "robot::cam_rel_poses":np.zeros(21,dtype=np.float32)})
+        wire,_=nd.make_request(obs,dict(job_id="job",scope="env01",episode="episode1",
+            attempt=1,nonce="1"*32,tick=0,checkpoint_sha256="a"*64,stride=60,max_samples=16))
+        calls=[]
+        def fail(value):
+            calls.append(value)
+            raise RuntimeError("native failure")
+        wrapper=SimpleNamespace(act=fail)
+        with tempfile.TemporaryDirectory() as folder:
+            nd.install(wrapper,folder,"a"*64,dict(samples=nd.MAX_SERVICE_SAMPLES,bytes=0))
+            with self.assertRaises(RuntimeError):wrapper.act(wire)
+        self.assertEqual(len(calls),1)
+        self.assertNotIn(nd.TAG,calls[0])

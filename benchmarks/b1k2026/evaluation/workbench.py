@@ -319,6 +319,8 @@ class B1K2026EvaluationMixin:
             serve=fresh
         elif (host,port)!=(serve['host'],serve['port']):
             raise ValueError('standalone diagnostic policy endpoint cannot change on resume')
+        if old.get('native_diagnostics') and serve.get('native_diagnostics_capability') != 'native-inference-diagnostics-v1':
+            raise ValueError('续跑需要支持原通用诊断配置的推理服务')
         evaluate=dict(old['evaluator'],output=str(output),stage_plan=plan)
         config=self._v12_config()
         runner=self.root/'evaluation/scripts/run_v12_b1k2026.py'
@@ -413,7 +415,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -562,6 +564,16 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
+        from .native_diagnostics import CAPABILITY, config as diagnostic_config
+        # Default low-frequency diagnostic sampling for newly capable ordinary
+        # services; explicitly false preserves a pure baseline or old service.
+        if not existing and 'native_diagnostics' in request and request['native_diagnostics']:
+            spec['native_diagnostics_capability'] = CAPABILITY
+            spec['native_diagnostic_output'] = str(self.root / 'outputs/shared/native_diagnostics' / (str(port)+'-'+spec['checkpoint_sha256']))
+        default_capture = dict(stride=60,max_samples=16) if spec.get('native_diagnostics_capability')==CAPABILITY else None
+        native_capture = diagnostic_config(request.get('native_diagnostics', default_capture))
+        if native_capture and (spec.get('native_diagnostics_capability')!=CAPABILITY or request.get('diagnostic_capture')):
+            raise ValueError('请选择支持通用诊断的新推理服务，且不要与旧专项诊断混用')
         bound_capture = request.get('diagnostic_capture', False)
         if type(bound_capture) is not bool:
             raise ValueError('diagnostic_capture must be a boolean')
@@ -588,6 +600,8 @@ class B1K2026EvaluationMixin:
             python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
             endpoint=endpoint, instance=instance, rollouts=rollouts, seed=effective_seed)
         eval_spec['evaluation_data'] = evaluation_data
+        if native_capture:
+            eval_spec.update(native_diagnostics=native_capture,owner_output=str(output))
         eval_spec['env'] = {'CUDA_VISIBLE_DEVICES': str(gpu)}
         eval_spec.update(video_steps_per_render=video_steps, video_fps=20, seed_stride=1)
         if not record_video:
@@ -606,11 +620,16 @@ class B1K2026EvaluationMixin:
                     checkpoint_sha256=spec['checkpoint_sha256'], rtc=False,
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
+        if native_capture:
+            plan['native_diagnostics'] = native_capture
         plan.update(attempt=attempt, seed=seed, evaluation_data=evaluation_data,
                     evaluation_protocol=dict(timeout_multiplier=1.5, timeout_basis='human_demo_mean'),
                     language=language, use_existing_policy=existing, request=dict(request),
                     record_video=record_video, video_steps_per_render=video_steps,
                     video_fps=20, video_speedup=video_steps * 20 / 30)
+        # Freeze even disabled sampling; a continuation must not silently
+        # inherit a new service's default diagnostics.
+        plan['request']['native_diagnostics'] = native_capture or False
         runner = self.root / 'evaluation/scripts/run_v12_b1k2026.py'
         argv = [str(config['behavior_python']), '-u', str(runner),
                 '--serve-spec', json.dumps(spec, ensure_ascii=False),
@@ -656,6 +675,8 @@ class B1K2026EvaluationMixin:
                     service_spec = dict(spec)
                 else:
                     service_spec = dict(observed_policy['serve_spec'])
+                if native_capture and service_spec.get('native_diagnostics_capability')!=CAPABILITY:
+                    raise ValueError('每个环境的推理服务均须支持通用诊断')
                 service_spec['external_process'] = {k: observed_policy[k]
                     for k in ('pid', 'start_ticks', 'host', 'port')}
                 if observed_policy.get('external_verifier'):

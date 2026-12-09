@@ -11,7 +11,7 @@ PROGRESS_DEFINITION = 'ever_satisfied_task_conditions_v1'
 class TaskProgressMetric:
     """Duck-types the native metric interface, one instance per logical environment."""
 
-    def __init__(self, env_accessor, state, output, rollout, human_steps, *, capture_motion=False):
+    def __init__(self, env_accessor, state, output, rollout, human_steps, *, capture_motion=False, native_diagnostics=None):
         self.env_accessor = env_accessor
         self.episode = state
         self.output = Path(output)
@@ -19,9 +19,24 @@ class TaskProgressMetric:
         self.human_steps = human_steps
         self.legacy = LegacyProgress(env_accessor)
         self.capture_motion=capture_motion
+        self.native_diagnostics=native_diagnostics
+        self.native_journal=None
         self.motion=None
 
     def reset(self, env=None):
+        if self.native_journal is not None:
+            try:self.native_journal.finish()
+            except Exception:pass
+        self.native_journal=None
+        if self.native_diagnostics:
+            try:
+                from .native_diagnostic_client import Journal
+                cfg=self.native_diagnostics
+                self.native_journal=Journal(self.output,cfg['job_id'],
+                    f'full-i{int(self.episode.instance_id)}-r{int(self.rollout())}',1,
+                    cfg['checkpoint_sha256'],cfg['configuration'])
+            except Exception as error:
+                print('NATIVE_DIAGNOSTIC_JOURNAL_UNAVAILABLE '+type(error).__name__,flush=True)
         task = self.env_accessor.shared_env.task
         self.labels = list(task.activity_natural_language_goal_conditions)
         self.legacy.reset()
@@ -105,6 +120,9 @@ class TaskProgressMetric:
             receipt=self.motion.finish(self.steps)
             if receipt:snapshot["common_motion"]=receipt
             elif self.motion.error:snapshot["common_motion_error"]=self.motion.error
+        if self.native_journal is not None:
+            try:snapshot['native_capture_journal']=self.native_journal.finish()
+            except Exception:pass
         return {'workbench':snapshot}
 
 

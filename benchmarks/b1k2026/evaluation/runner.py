@@ -88,7 +88,13 @@ def policy_command(serve):
                 raise ValueError('isolated residual diagnosis requires only the trained V0.1 geometry runtime')
             diagnostic = ['--residual-diagnostic', serve['residual_diagnostic'], '--residual-diagnostic-output',
                           serve['residual_diagnostic_output'], '--diagnostic-checkpoint-sha', serve['checkpoint_sha256']]
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *argv[3:]]
+        native = []
+        if serve.get('native_diagnostics_capability'):
+            from benchmarks.b1k2026.evaluation.native_diagnostics import CAPABILITY
+            if serve['native_diagnostics_capability'] != CAPABILITY or not isolated or diagnostic or behavior or visual:
+                raise ValueError('incompatible native diagnostics capability')
+            native = ['--native-diagnostic-output',serve['native_diagnostic_output'],'--diagnostic-checkpoint-sha',serve['checkpoint_sha256']]
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *argv[3:]]
     return argv
 
 
@@ -249,10 +255,27 @@ def main():
         *evaluator_argv[3:],
     ]
     diagnostic = evaluate.get('stage_plan')
+    capture = evaluate.get('native_diagnostics')
+    if capture:
+        from benchmarks.b1k2026.evaluation.native_diagnostics import CAPABILITY, config
+        capture = config(capture)
+        if serve.get('native_diagnostics_capability') != CAPABILITY:
+            raise ValueError('selected inference service does not support native diagnostics')
+        owner = Path(evaluate.get('owner_output', str(output))).resolve()
+        job = _json((owner/'job.json').read_text())
+        if job.get('native_diagnostics') != capture or job.get('checkpoint_sha256') != serve['checkpoint_sha256']:
+            raise ValueError('native diagnostic evaluation identity changed')
+        diagnostic_spec = dict(configuration=capture,job_id=job['job_id'],checkpoint_sha256=serve['checkpoint_sha256'])
+        eval_env['PYTHONPATH'] += os.pathsep+str(REPO_ROOT)
+        if diagnostic is None:
+            spec_file=output/'native-diagnostic-spec.json'
+            _write(spec_file,diagnostic_spec)
+            evaluator_argv[2:2]=['--native-diagnostic-spec',str(spec_file)]
     if diagnostic is not None:
         spec_path=output/'stage-native-spec.json'
         _write(spec_path,dict(stage_plan=diagnostic,behavior_root=str(behavior_root),
-            host=serve['host'],port=serve['port'],owner_output=evaluate.get('owner_output',str(output))))
+            host=serve['host'],port=serve['port'],owner_output=evaluate.get('owner_output',str(output)),
+            native_diagnostics=capture))
         evaluator_argv=[evaluate['argv'][0],'-u','-m','benchmarks.b1k2026.evaluation.stage_native',
             '--spec',str(spec_path),'--output',str(output)]
         eval_env['PYTHONPATH'] += os.pathsep+str(REPO_ROOT)
@@ -300,6 +323,12 @@ def main():
         )
         evaluator.wait()
         completed = evaluator
+        if capture:
+            try:
+                from benchmarks.b1k2026.evaluation.native_diagnostic_client import collect
+                collect(output,serve,evaluate)
+            except Exception as error:
+                print('NATIVE_DIAGNOSTICS_COLLECTION_UNAVAILABLE '+type(error).__name__,flush=True)
         native = sorted((output / "json").glob("*.json"))
         if completed.returncode == 0:
             if diagnostic is not None:

@@ -45,7 +45,7 @@ ALLOWED = {
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture stage_selection device""".split()),
+        diagnostic_capture native_diagnostics stage_selection device""".split()),
 }
 # Only registered native B1K diagnostics, not arbitrary benchmark commands.
 BENCHMARK_KINDS = {"b1k2026_stage_restore", "b1k2026_action_diagnostic"}

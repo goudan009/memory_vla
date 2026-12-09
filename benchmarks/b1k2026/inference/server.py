@@ -49,8 +49,11 @@ def _behavior_metadata(behavior):
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None):
     visual_seen = set()
+    native_budget = dict(samples=0, bytes=0)
+    if native_diagnostic and any((diagnostic, residual, behavior, visual, state_drift)):
+        raise ValueError('native observer cannot combine isolated experimental modes')
     behavior_metadata = {}
     if behavior is not None:
         if diagnostic or residual:
@@ -124,6 +127,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     else:
                         from benchmarks.b1k2026.diagnostics.visual_grounding_service import install
                     install(wrapper, visual, visual_seen)
+                if native_diagnostic:
+                    from benchmarks.b1k2026.evaluation.native_diagnostics import install
+                    install(wrapper, *native_diagnostic, native_budget)
                 connection = upstream_server(wrapper, self._host, self._port, self._metadata)
                 await connection._handler(websocket)
             finally:
@@ -135,9 +141,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic)
     try:
         yield
     finally:
@@ -150,6 +156,7 @@ def main():
     parser.add_argument('--text-prompt')
     parser.add_argument('--kinematic-runtime')
     parser.add_argument('--spatial-diagnostics')
+    parser.add_argument('--native-diagnostic-output')
     parser.add_argument('--diagnostic-checkpoint-sha')
     parser.add_argument('--residual-diagnostic', choices=('paired', 'lambda0', 'lambda1', 'bound'))
     parser.add_argument('--residual-diagnostic-output')
@@ -240,7 +247,17 @@ def main():
     sys.argv = [args.official_script, *upstream_args]
     diagnostic = (args.spatial_diagnostics, args.diagnostic_checkpoint_sha) if args.spatial_diagnostics else None
     residual = (args.residual_diagnostic_output, args.diagnostic_checkpoint_sha, args.residual_diagnostic) if args.residual_diagnostic else None
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift):
+    native_diagnostic = None
+    if args.native_diagnostic_output:
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.evaluation.native_diagnostics import HEX
+        output = Path(args.native_diagnostic_output)
+        if (not output.is_absolute() or '..' in output.parts or not HEX.fullmatch(args.diagnostic_checkpoint_sha or '')
+                or output.parent.name != 'native_diagnostics' or not output.name.endswith('-'+args.diagnostic_checkpoint_sha)):
+            raise ValueError('invalid native diagnostic output identity')
+        native_diagnostic = (str(output), args.diagnostic_checkpoint_sha)
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:
