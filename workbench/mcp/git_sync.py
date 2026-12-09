@@ -38,8 +38,20 @@ def _receipt(root: Path, since: datetime) -> dict | None:
         if stamp < since:
             return None
         # Only return the existing receipt's bounded, non-secret fields.
-        return {k: value[k] for k in ("checked_at", "status", "reason",
+        receipt = {k: value[k] for k in ("checked_at", "status", "reason",
                 "local_before", "remote", "local_after") if k in value}
+        paths = value.get("paths")
+        if isinstance(paths, list):
+            receipt["paths"] = [v[:1024] for v in paths[:100]
+                                if isinstance(v, str) and v and not v.startswith("/")
+                                and ".." not in Path(v).parts]
+        blockers = value.get("blockers")
+        if isinstance(blockers, list):
+            receipt["blockers"] = [
+                {k: b[k][:512] for k in ("kind", "device", "job_id", "state", "reason")
+                 if isinstance(b.get(k), str)}
+                for b in blockers[:50] if isinstance(b, dict)]
+        return receipt
     except (OSError, ValueError, TypeError, KeyError):
         return None
 
