@@ -17,6 +17,14 @@ ACTIVE_STATES = {
     "ready",
     "running",
     "starting",
+    "initializing",
+    "launching",
+    "submitted",
+    "waiting",
+    "waiting_for_gpus",
+    "resuming",
+    "pausing",
+    "stopping",
 }
 
 
@@ -57,7 +65,9 @@ def _state(job: dict[str, Any]) -> str:
 
 
 def _is_active(job: dict[str, Any]) -> bool:
-    return _state(job) in ACTIVE_STATES
+    queue = job.get("queue")
+    return (_state(job) in ACTIVE_STATES or job.get("worker_alive") is True
+            or (isinstance(queue, dict) and queue.get("supervisor_alive") is True))
 
 
 def _job_id(job: dict[str, Any]) -> str:
@@ -409,16 +419,19 @@ class WorkbenchClient:
                 )
                 continue
 
-            ok = raw.get("ok") is True
+            reachable = raw.get("ok") is True
             gpus = raw.get("gpus")
             processes = raw.get("processes")
+            telemetry_known = isinstance(gpus, list) and bool(gpus) and isinstance(processes, list)
+            ok = reachable and telemetry_known
             if not ok:
                 read_errors.append(
                     {
                         "source": "workbench",
                         "device": device_name,
-                        "code": "device_health_failed",
-                        "message": str(raw.get("error") or "Device health check failed."),
+                        "code": "device_telemetry_unknown" if reachable else "device_health_failed",
+                        "message": ("GPU/process inventory unavailable; do not interpret as idle."
+                                    if reachable else str(raw.get("error") or "Device health check failed.")),
                     }
                 )
             devices.append(
@@ -427,8 +440,11 @@ class WorkbenchClient:
                     "hostname": raw.get("hostname"),
                     "status": "ok" if ok else "unknown",
                     "ok": ok,
+                    "reachable": reachable,
+                    "telemetry_known": telemetry_known,
                     "sampled_at": raw.get("checked_at") or raw.get("last_seen"),
-                    "error": None if ok else str(raw.get("error") or "unknown"),
+                    "error": (None if ok else "GPU/process inventory unavailable" if reachable
+                              else str(raw.get("error") or "unknown")),
                     "gpus": [
                         _normalise_gpu(gpu)
                         for gpu in (gpus if isinstance(gpus, list) else [])
@@ -490,7 +506,12 @@ class WorkbenchClient:
         ) -> tuple[str, str | None, list[dict[str, Any]], dict[str, Any] | None]:
             try:
                 payload = await self._request(path, params=params)
-                return kind, device, _jobs_from_payload(payload, f"{kind} jobs"), None
+                rows = _jobs_from_payload(payload, f"{kind} jobs")
+                if payload.get("device_errors") or any(not isinstance(row, dict) for row in payload["jobs"]):
+                    return kind, device, rows, WorkbenchError(
+                        "partial_job_inventory", f"{kind} jobs inventory incomplete; do not interpret absence as idle."
+                    ).as_dict()
+                return kind, device, rows, None
             except WorkbenchError as exc:
                 return kind, device, [], exc.as_dict()
 
@@ -511,7 +532,6 @@ class WorkbenchClient:
             )
             if error:
                 read_errors.append(error)
-                continue
             if kind == "training":
                 jobs.extend(
                     _normalise_training_job(job, device=device or "unknown")
