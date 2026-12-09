@@ -35,3 +35,12 @@ def test_initial_seed_numeric_projection_does_not_expand_bounds():
     assert 1e-6<delta<2e-6
     with pytest.raises(ValueError,match='beyond numeric'):
         initial_ik_seed([1.001,-.5],lo,hi)
+
+def test_anchored_path_is_continuous_in_both_directions():
+    from benchmarks.b1k2026.data.control_retarget import solve_anchored_path
+    def fk(q):return transform(axis_rotation([0,0,1],q[0]),[q[1],0,0])
+    target=[fk([i*.03,i*.02]) for i in range(5)]
+    q,e=solve_anchored_path(fk,target,2,np.array([.06,.04]),np.array([-1.,-1.]),np.ones(2))
+    assert np.max(e[:,0])<1e-5
+    assert np.max(e[:,1])<.01
+    assert np.max(np.abs(np.diff(q,axis=0)))<=.10

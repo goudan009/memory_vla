@@ -118,7 +118,22 @@ def select_approach_start(samples,arm):
     raise ValueError('no eligible unheld noncontact 20–30cm start with >=30 controls before grasp')
 
 
-def retarget(report_path,urdf,root,arm='right',start_mode='original'):
+def solve_anchored_path(fk,targets,anchor,seed,lo,hi):
+    """Continuous path in both directions from a measured feasible grasp pose."""
+    n=len(targets)
+    if not 0<=anchor<n:raise ValueError('invalid path anchor')
+    q=np.empty((n,len(seed)));errors=np.empty((n,2))
+    q[anchor]=seed
+    e=pose_error(fk(seed),targets[anchor])
+    errors[anchor]=np.linalg.norm(e[:3]),np.degrees(np.linalg.norm(e[3:]))
+    for direction,indices in ((-1,range(anchor-1,-1,-1)),(1,range(anchor+1,n))):
+        for i in indices:
+            q[i],m,rad=solve_step(fk,targets[i],q[i-direction],lo,hi)
+            errors[i]=m,np.degrees(rad)
+    return q,errors
+
+
+def retarget(report_path,urdf,root,arm='right',start_mode='original',fixed_body_mode='start'):
     report,samples=native_trace(report_path)
     if arm!='right':raise ValueError('first pilot is right arm only')
     states=[r['physical_state'] for r in samples]
@@ -172,33 +187,54 @@ def retarget(report_path,urdf,root,arm='right',start_mode='original'):
     bounds={name:limit for name,_,_,_,limit in chain.parts}
     lo=np.array([max(mapping[i]['lower'],bounds[n][0]) for n,i in zip(right,idx)])
     hi=np.array([min(mapping[i]['upper'],bounds[n][1]) for n,i in zip(right,idx)])
-    previous,projection=initial_ik_seed(q[start,idx],lo,hi)
-    result.update(initial_seed_projection_rad=projection,initial_seed_tolerance_rad=1e-5)
+    if fixed_body_mode not in ('start','grasp_anchor'):
+        raise ValueError('unknown fixed body mode')
+    if fixed_body_mode=='grasp_anchor':
+        if start_mode!='approach':raise ValueError('grasp anchor requires noncontact approach start')
+        held=next((i for i,row in enumerate(states) if row['truth']['held']),None)
+        if held is None or held<=start:raise ValueError('missing valid grasp anchor')
+        anchor=held-1
+        # Reconstruct a new fixed-body initial configuration, not the original
+        # snapshot. Never claim that the resulting scene has been validated.
+        fixed_index=anchor
+    else:
+        anchor=start;fixed_index=start
+    previous,projection=initial_ik_seed(q[anchor,idx],lo,hi)
+    result.update(initial_seed_projection_rad=projection,initial_seed_tolerance_rad=1e-5,
+        fixed_body_mode=fixed_body_mode,fixed_body_source_frame=states[fixed_index]['frame'],
+        anchor_source_frame=states[anchor]['frame'],requires_new_initial_configuration=fixed_body_mode!='start')
     def fk(x):
-        fixed=q[start].copy();fixed[idx]=x
-        return base[start]@chain.fk(fixed)
-    commands=[];errors=[]
-    for row,target in zip(samples[start+1:],targets[start+1:]):
+        fixed=q[fixed_index].copy();fixed[idx]=x
+        return base[fixed_index]@chain.fk(fixed)
+    trajectory,all_errors=solve_anchored_path(fk,targets[start:],anchor-start,previous,lo,hi)
+    commands=[]
+    for row,position in zip(samples[start+1:],trajectory[1:]):
         command=np.asarray(row['action'],dtype=float)
         if command.shape!=(23,) or not np.isfinite(command).all():raise ValueError('invalid source physical action')
-        previous,m,rad=solve_step(fk,target,previous,lo,hi)
-        commands.append([*previous.tolist(),float(command[22])])
-        errors.append([m,float(np.degrees(rad))])
-    errors=np.asarray(errors)
+        commands.append([*position.tolist(),float(command[22])])
+    errors=all_errors[1:]
     bad=(errors[:,0]>.01)|(errors[:,1]>5.)
-    return dict(result,kinematic_candidate=not bool(bad.any()),joint_names=right,
+    initial_valid=bool(all_errors[0,0]<=.01 and all_errors[0,1]<=5.)
+    initial_q=q[fixed_index].copy()
+    initial_q[idx]=trajectory[0]
+    return dict(result,kinematic_candidate=initial_valid and not bool(bad.any()),joint_names=right,
+        initial_target_error=all_errors[0].tolist(),initial_target_valid=initial_valid,
+        candidate_initial_robot_pose=states[fixed_index]['robot_pose'],
+        candidate_initial_joint_names=names,candidate_initial_joint_positions=initial_q.tolist(),
+        initial_gripper_state_requires_original_approach=True,
         commands=commands,errors=errors.tolist(),failed_steps=int(bad.sum()),
         max_position_error_m=float(errors[:,0].max()),max_orientation_error_deg=float(errors[:,1].max()),
-        reason='requires native physical replay' if not bad.any() else 'bounded IK tolerance exceeded')
+        reason='requires native physical replay' if initial_valid and not bad.any() else 'bounded IK tolerance exceeded')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--report',type=Path,required=True);p.add_argument('--urdf',type=Path,required=True)
     p.add_argument('--root',required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--start-mode',choices=('original','approach'),default='original')
+    p.add_argument('--fixed-body-mode',choices=('start','grasp_anchor'),default='start')
     a=p.parse_args()
     if a.output.exists():p.error('refuse overwrite')
-    result=retarget(a.report,a.urdf,a.root,start_mode=a.start_mode)
+    result=retarget(a.report,a.urdf,a.root,start_mode=a.start_mode,fixed_body_mode=a.fixed_body_mode)
     a.output.parent.mkdir(parents=True,exist_ok=True)
     with a.output.open('x') as f:json.dump(result,f,ensure_ascii=False,allow_nan=False)
     print(json.dumps({k:v for k,v in result.items() if k not in ('commands','errors')},ensure_ascii=False))

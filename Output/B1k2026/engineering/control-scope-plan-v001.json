@@ -1,7 +1,7 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase2_approach_initial_numeric_overshoot_fix_pending_test",
+  "status": "phase2_approach_fixed_initial_body_failed_grasp_anchor_candidate_pending",
   "steps": [
     {
       "id": "E01",
@@ -16,7 +16,7 @@
     {
       "id": "E03",
       "title": "专家回放与可达性证书",
-      "status": "approach_frame_1883_selected_ik_seed_projection_pending"
+      "status": "approach_152_step_ik_failed_130_grasp_anchor_reconstruction_pending"
     },
     {
       "id": "E04",
@@ -76,7 +76,15 @@
       "steps_before_held": 142,
       "both_fingers_no_contact": true,
       "initial_right_joint6_overshoot_rad": 0.0000013684768677,
-      "training_ready": false
+      "training_ready": false,
+      "report_id": "task040-right-retarget-v002",
+      "sha256": "2465af7cf236d1b166b60527c5c994a4c66f9aa7bb5c5704ba87d1d25a5b1101",
+      "failed_steps": 130,
+      "total_steps": 152,
+      "max_position_error_m": 0.0516031161,
+      "max_orientation_error_deg": 12.1812276085,
+      "kinematic_candidate": false,
+      "decision": "Use original pre-held configuration as fixed body anchor; solve the unchanged selected approach through the grasp in both directions; new initial scene must be physically initialized and certified, not reuse original snapshot as-is."
     }
   }
 }
