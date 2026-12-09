@@ -1,0 +1,78 @@
+{
+  "goal": "v007：检验目标位置是否可从VLM空间Token跨场景解码，并验证预测动作的有符号空间响应",
+  "created_at": "2026-12-09",
+  "classification": {
+    "category": "科研故障诊断",
+    "theme_id": "rg-v00-target-visual-dependence",
+    "scheme_id": "rg-v00-visual-grounding-v001",
+    "note": "延续v004/v005/v006；无新网络训练"
+  },
+  "benchmark": "b1k2026",
+  "model_version": "V_0_0",
+  "train_id": "b1k2026__v0__v00__train009",
+  "checkpoint_sha256": "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8",
+  "evidence": {
+    "source_job": "20261209-114440-ab3c6655",
+    "v005_inference_job": "2837088:1513869247",
+    "v005_result": "ac50d116df3a4a6199beb214c1797c7a/visual-pathway.json",
+    "v005_valid": true,
+    "v005_native_calls": 12,
+    "repeat_floor": 0,
+    "backbone_relative_l2": {
+      "A_render": 0.056373899564017504,
+      "B_minus": 0.07298220701323413,
+      "B_plus": 0.07369471882913262
+    },
+    "right_arm_B_plus_rms_rad": 0.0032653583477481284,
+    "right_arm_render_rms_rad": 0.0018957614988143502,
+    "limitation": "单anchor的差异和替换不等于方向可解码；Qwen名称查询注意力未获得通过校验的记录；完整局部patch因果数值仍需提取"
+  },
+  "mainline": [
+    "source",
+    "probe",
+    "action",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "独立抓取前状态与真实位置干预",
+      "after": [],
+      "acceptance": "先取得v005全部既有因果字段；复用已认证anchor，选择另外4个独立成功示教抓取前状态，必须有真实可恢复场景、目标未抓取且可达；按示教/场景分组3个训练探针、2个完全留出验证；位置y=-5,-2.5,0,+2.5,+5cm，原位重复渲染作对照；实际相机RGB和实例mask可见性及坐标校验；不做遮挡或背景干预"
+    },
+    {
+      "id": "probe",
+      "title": "跨状态目标位置可读出性",
+      "after": [
+        "source"
+      ],
+      "acceptance": "仅冻结模型真实图像Token，按相机实际预处理映射，以共享的轻量线性目标区域探针评估Vision Merger、VLM最终输出、VL self-attention后输出；训练与留出按anchor隔离；报告留出像素/归一化坐标中心误差、左右位移方向准确率、实际mask覆盖以及位置不变预测基线；不得将探针mask作为VLA推理输入。若不足5个有效anchor，不宣称跨状态泛化"
+    },
+    {
+      "id": "action",
+      "title": "同条件有符号末端响应",
+      "after": [
+        "source"
+      ],
+      "acceptance": "固定状态/语言/seed，原生23维动作及正确全身FK；比较左右移位的有符号横向TCP差、方向命中率、8/16步动作响应及重渲染底噪；若有可靠示教或控制正例则做短时闭环配对，单一预测chunk不要求立即到达全部10cm；不得根据激活幅值单独定位失效层"
+    },
+    {
+      "id": "report",
+      "title": "确定下一步网络改动",
+      "after": [
+        "probe",
+        "action"
+      ],
+      "acceptance": "报告独立anchor结果和不确定性：若视觉token位置可解码且动作方向弱，优先修动作融合/动作目标；若VLM位置解码相对视觉编码显著下降，优先保留空间表征。不要仅凭注意力热图或单anchor改变网络。"
+    }
+  ],
+  "budget": {
+    "vla_training_steps": 0,
+    "anchors_max": 5,
+    "positions_per_anchor": 5,
+    "additional_native_forwards_max": 30,
+    "devices": "A100推理/探针，4090仅仿真渲染与评估；不抢占训练",
+    "start_condition": "完整v005数值提取、真实独立anchor认证以及原生执行代码验收"
+  },
+  "status": "planned_not_started"
+}
