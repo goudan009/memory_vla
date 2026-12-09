@@ -203,6 +203,7 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
                                            queue['id']:queue})
 
     def test_manager_namespace_process_inventory(self):
+        import json
         name=s.TARGETS['workbench'][0]
         cg='/user.slice/'+name
         payload=dict(type='a(sus)',data=[[[cg,123,'web'],[cg,124,'ssh']]])
