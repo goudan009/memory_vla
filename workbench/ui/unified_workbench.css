@@ -26,3 +26,26 @@ button.danger{color:var(--wb-danger);border-color:var(--wb-danger-border);backgr
 .checkpoint-note{border-top:1px solid var(--line);padding-top:12px;margin-top:14px;font-size:12px}.checkpoint-note summary{cursor:pointer;color:var(--muted);font-size:11px}.checkpoint-note-body{display:grid;gap:8px;margin-top:10px;min-width:0}.checkpoint-note-target{overflow-wrap:anywhere}.checkpoint-note textarea{font:inherit;width:100%;min-width:0;resize:vertical;padding:8px;border:1px solid var(--line);border-radius:var(--wb-radius-control);background:var(--wb-surface);color:var(--ink)}.checkpoint-note-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}.checkpoint-note-actions button{font-size:11px;flex:none}
 
 .inspector .group-title{border-top:0;padding-top:0;margin:14px 0 7px}.inspector .raw-record{border-top:0;padding-top:0;margin-top:12px}.inspector .node-actions button{flex:1 1 auto}.inspector .node-actions button.primary{background:var(--wb-selected);color:var(--wb-accent);border-color:var(--wb-selected-border)}.inspector .node-actions button.primary:active{background:var(--wb-accent);color:var(--wb-surface)}
+
+
+/* One compact engineering entry, no permanent dashboard or extra navigation. */
+.eng-open{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:7px;padding:7px 9px;text-align:left;font-size:12px;color:var(--wb-accent);border:1px solid var(--wb-border);background:var(--wb-subtle)}
+.eng-open:hover{background:var(--wb-selected)}
+#engineering-status-dialog{width:min(660px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow:auto}
+.eng-dialog-head{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--wb-border);background:var(--wb-surface)}
+.eng-dialog-head h2{font-size:15px}.eng-head-actions{display:flex;align-items:center;gap:12px}.eng-head-actions button{font-size:12px}.eng-head-actions #close-engineering-status{font-size:20px;line-height:1}
+.eng-body{padding:8px 18px 14px;min-height:100px;font-size:12px;color:var(--wb-ink)}
+.eng-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;row-gap:0}
+.eng-section{padding:12px 0;border-bottom:1px solid var(--wb-border);min-width:0}
+.eng-section h3{font-size:13px;margin-bottom:8px;font-weight:650}
+.eng-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;align-items:baseline;padding:4px 0;line-height:1.45}
+.eng-row>span{color:var(--wb-muted);min-width:0;overflow-wrap:anywhere}
+.eng-row>strong{font-weight:550;min-width:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.eng-row strong.eng-warn,.eng-warn{color:var(--wb-danger)}
+.eng-row strong.eng-muted,.eng-muted,.eng-foot,.eng-body small{color:var(--wb-muted);font-size:11px}
+.eng-test{padding-bottom:8px}.eng-test:last-child{padding-bottom:0}.eng-test small{display:block;text-align:right}
+.eng-receipts{padding-top:12px}.eng-receipts summary{color:var(--wb-muted);cursor:pointer;font-size:12px}
+.eng-receipt{padding:7px 0;display:flex;align-items:baseline;gap:12px;justify-content:space-between;border-bottom:1px solid var(--wb-border)}
+.eng-receipt div{min-width:0;overflow-wrap:anywhere}.eng-receipt small{flex:none}
+.eng-foot{text-align:right;padding-top:12px}
+@media(max-width:520px){.eng-grid{grid-template-columns:minmax(0,1fr)}.eng-body{padding:5px 14px 12px}.eng-receipt{align-items:flex-start;flex-direction:column;gap:2px}}
