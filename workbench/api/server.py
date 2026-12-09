@@ -1453,6 +1453,15 @@ class Handler(BaseHTTPRequestHandler):
         if route == '/api/training/auto-evaluation':
             self._json(self.auto_evaluation.snapshot() if self.auto_evaluation else {'available': False, 'plans': []})
             return
+        if route == '/api/resources/control-scans':
+            from workbench.resources.control_scans import scan_catalog
+            try:
+                query = parse_qs(urlparse(self.path).query)
+                self._json(scan_catalog(PROJECT_ROOT,int(query.get('task',['40'])[0]),
+                                        query.get('report',[None])[0]))
+            except (ValueError,OSError,TypeError,KeyError) as error:
+                self._json({'error':str(error)},400)
+            return
         if route in ('/api/b1k2026/stages/options', '/api/b1k2026/stages/preview'):
             from benchmarks.b1k2026.stages.catalog import registry_options, sampling_preview
             try:

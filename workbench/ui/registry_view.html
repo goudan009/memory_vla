@@ -323,6 +323,19 @@ body.registry-embedded{--ink:var(--wb-ink);--muted:var(--wb-muted);--accent:var(
 
   <section id="view-res">
     <div class="storage-toolbar" id="resource-toolbar"><div class="registry-sr-only"><strong id="resource-toolbar-title">资源文件</strong></div><div class="acts"><label>存放设备<select id="res-host" aria-label="存放位置"><option value="all">所有存放位置</option><option value="4090" selected>4090</option></select></label><button id="storage-register" type="button" class="primary">＋ 登记目录</button></div></div>
+    <details id="resource-control-scan" class="storage-capacity" style="margin:0 0 12px" hidden>
+      <summary>数据准备 · 自由度筛选</summary>
+      <div style="padding:12px;display:grid;gap:8px">
+        <div class="download-controls">
+          <label>任务 <input id="control-scan-task" type="number" min="0" max="99" value="40" style="width:70px"></label>
+          <select id="control-scan-report" aria-label="扫描报告"></select>
+          <select id="control-scan-scope" aria-label="控制范围"><option value="right_only">右臂</option><option value="left_only">左臂</option><option value="dual_arm">双臂</option><option value="torso_dual">躯干+双臂</option><option value="whole_body">全身</option></select>
+          <button type="button" id="control-scan-refresh">刷新报告</button>
+        </div>
+        <div id="control-scan-status" role="status" class="hint">展开后读取真实扫描报告</div>
+        <div id="control-scan-results" style="overflow-x:auto"></div>
+      </div>
+    </details>
     <details id="storage-disk-panel" class="storage-capacity" hidden><summary>磁盘 · <span id="storage-capacity-summary" role="status">正在查询…</span></summary><div class="acts" style="padding:0 12px 10px"><button id="storage-refresh-disks" type="button">刷新磁盘</button><span id="disk-visible-status" class="hint" role="status"></span></div><div id="storage-disks" class="storage-disks" aria-label="磁盘容量" aria-live="polite"></div></details>
     <details id="resource-download-panel" class="storage-capacity" hidden>
       <summary>下载任务</summary>
@@ -610,6 +623,7 @@ function show(v){
   byId("storage-register").hidden=v!=="res";
   byId("resource-file-workspace").classList.toggle("hidden",v!=="res");
   byId("res-message").classList.toggle("hidden",v!=="res");
+  byId("resource-control-scan").hidden=v!=="res"||(embeddedRegistry&&embeddedSection!=="datasets");
   const disks=byId("storage-disk-panel"),downloads=byId("resource-download-panel");
   disks.hidden=v!=="disks";disks.open=v==="disks";
   downloads.hidden=v!=="downloads";downloads.open=v==="downloads";
@@ -758,6 +772,48 @@ if(embeddedRegistry){
  show(VIEW);
 }
 load(false);
+(()=>{
+ const byId=id=>document.getElementById(id);
+ const panel=byId('resource-control-scan'),status=byId('control-scan-status'),result=byId('control-scan-results');
+ const task=byId('control-scan-task'),report=byId('control-scan-report'),scope=byId('control-scan-scope');
+ let current=null,seq=0;
+ function render(){
+  result.replaceChildren();
+  if(!current?.available)return;
+  const rows=current.summary.filter(r=>r.scope===scope.value);
+  const table=document.createElement('table');table.className='ledger-table';
+  function row(values,head=false){const tr=document.createElement('tr');values.forEach(v=>{const cell=document.createElement(head?'th':'td');cell.textContent=String(v);tr.append(cell)});table.append(tr)}
+  row(['阶段','训练候选/片段','验证候选/片段','训练窗口','主要限制'],true);
+  for(const stage of current.stage_options){
+    const a=rows.find(r=>r.stage_id===stage.stage_id&&r.split==='train');
+    const b=rows.find(r=>r.stage_id===stage.stage_id&&r.split==='validation');
+    const rejects=Object.entries(a?.rejected||{}).sort((x,y)=>y[1]-x[1]).slice(0,2).map(([k,n])=>k+' '+n).join('；');
+    row([stage.label,a?a.candidates+'/'+a.occurrences:'—',b?b.candidates+'/'+b.occurrences:'—',a?.windows??'—',rejects||'—']);
+  }
+  result.append(table);
+  const note=document.createElement('p');note.className='hint';note.textContent='候选筛选 ≠ 专家回放验证。当前不允许作为受限训练数据发布。';result.append(note);
+ }
+ async function load(selected=false){
+  const n=++seq;status.textContent='读取报告…';
+  try{
+   const q=new URLSearchParams({task:task.value});
+   if(selected&&report.value)q.set('report',report.value);
+   const response=await fetch('/api/resources/control-scans?'+q);
+   const data=await response.json();if(!response.ok)throw Error(data.error||response.status);
+   if(n!==seq)return;
+   current=data;report.replaceChildren();
+   for(const id of data.reports||[]){const option=document.createElement('option');option.value=id;option.textContent=id;report.append(option)}
+   if(data.available)report.value=data.report_id;
+   status.textContent=data.available?'真实示教 '+data.source_episodes+' 条 · '+data.native_horizon+' 步窗口 · 候选尚未通过回放':data.reason;
+   render();
+  }catch(e){if(n===seq){current=null;result.replaceChildren();status.textContent='报告读取失败：'+e.message}}
+ }
+ panel.addEventListener('toggle',()=>{if(panel.open&&!current)load()});
+ byId('control-scan-refresh').addEventListener('click',()=>load());
+ task.addEventListener('change',()=>load());
+ report.addEventListener('change',()=>load(true));
+ scope.addEventListener('change',render);
+})();
 </script>
 <script src="/registry_storage.js?ui=text1"></script>
 <script src="/resource_downloads.js"></script>

@@ -1,17 +1,17 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase1_implementation",
+  "status": "phase1_scan_complete",
   "steps": [
     {
       "id": "E01",
       "title": "统一物理动作及状态映射",
-      "status": "implemented_pending_test"
+      "status": "passed_8_cpu_tests"
     },
     {
       "id": "E02",
       "title": "官方示教静止筛选",
-      "status": "implemented_pending_real_data_scan"
+      "status": "scanned_200_zero_right_only_candidates"
     },
     {
       "id": "E03",
@@ -21,7 +21,7 @@
     {
       "id": "E04",
       "title": "派生数据登记与资源页/MCP",
-      "status": "pending"
+      "status": "read_only_catalog_implemented_pending_deploy"
     },
     {
       "id": "E05",
@@ -34,5 +34,16 @@
       "status": "pending"
     }
   ],
-  "acceptance": "原始数据只读；继承源 episode 划分；候选不等于可训练；无接触远距专家回放后才登记；当前 A100 不改动"
+  "acceptance": "原始数据只读；继承源 episode 划分；候选不等于可训练；无接触远距专家回放后才登记；当前 A100 不改动",
+  "evidence": {
+    "commit": "91b7f77edca4f9a6b6027f5ff5503ae3cd1e2f3e",
+    "report_id": "task040-scan-v001",
+    "report_sha256": "599db23a6a906a11a1efce53780e054f0b25d93c8771d2a6bab95f02edc115cf",
+    "source_episodes": 200,
+    "train_episodes": 180,
+    "validation_episodes": 20,
+    "right_only_train_candidates": 0,
+    "right_only_validation_candidates": 0,
+    "limits": "初步严格阈值；原始完整阶段不满足静止筛选。未验证底盘实际位姿漂移/可达性，不能据此推断单臂学习失败。"
+  }
 }

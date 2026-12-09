@@ -597,11 +597,20 @@ def _missing(message: str) -> dict[str, Any]:
 
 
 @mcp.tool(name="get_resources", title="Resource and service queries",
-    description="view=gpu (default): GPU/device inventory; storage: registered disk/inode/browse/size (host, action, path, offset, limit); health: Workbench/MCP/Git timer/tunnel status and loaded source identity. A6000 optional. All read-only.",
+    description="view=gpu (default): GPU/device inventory; storage: registered disk/inode/browse/size; health: service status; data: registered physical control-scope candidate scan reports (task_id, optional report_id). Candidate counts are not certified training data. All read-only.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
-async def resources_query(view: Literal["gpu","storage","health"]="gpu",
+async def resources_query(view: Literal["gpu","storage","health","data"]="gpu",
                           host: str="all", action: Literal["disks","browse","size"]="disks",
-                          path: str | None=None, offset: int=0, limit: int=50) -> dict[str,Any]:
+                          path: str | None=None, offset: int=0, limit: int=50,
+                          task_id: int=40, report_id: str | None=None) -> dict[str,Any]:
+    if view=="data":
+        try:
+            params={"task":task_id}
+            if report_id is not None: params["report"]=report_id
+            value=await workbench._request("/api/resources/control-scans",params=params)
+            return dict(ok=True, value=value)
+        except Exception as exc:
+            return _error_result(exc)
     if view=="gpu":
         return await get_resources()
     if view=="storage":
