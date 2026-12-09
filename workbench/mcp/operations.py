@@ -147,6 +147,16 @@ class Operations:
                         if isinstance(disk, dict):
                             disk.setdefault("inode_free", None)
                             disk.setdefault("inode_total", None)
+                            # Older running 8765 processes may not expose inode counters yet.
+                            if target == "4090" and disk["inode_total"] is None:
+                                mount = disk.get("mount")
+                                if isinstance(mount,str) and mount.startswith("/"):
+                                    try:
+                                        fs = os.statvfs(mount)
+                                        disk["inode_total"] = fs.f_files or None
+                                        disk["inode_free"] = fs.f_favail if fs.f_files else None
+                                    except OSError:
+                                        pass
                 return {"host": target, "ok": True, "optional": target == "A6000", **result}
             except (WorkbenchError, OSError, ValueError) as exc:
                 return {"host": target, "ok": False, "optional": target == "A6000",
@@ -206,7 +216,9 @@ class Operations:
         receipt = await self.jobs._post("training","sync",{"device":device,"benchmark":BENCHMARK,
                                                           "once":True,"if_changed":True})
         after = await asyncio.to_thread(get_status,self.root)
-        return dict(ok=after["head"]==expected and not receipt.get("error"),
+        confirmed=(receipt.get("state")=="synced"
+                   and re.fullmatch(r"[0-9a-f]{64}",str(receipt.get("digest") or "")) is not None)
+        return dict(ok=after["head"]==expected and confirmed and not receipt.get("error"),
                     status="deployment_receipt", expected_commit=expected,
                     local_head_after=after["head"], native_receipt=receipt,
                     note="Deployment receipt is not proof of a running job or a restarted service.")
@@ -364,6 +376,7 @@ class Operations:
     def run_tests(self, suite="mcp"):
         if suite not in TESTS:
             fail("choose a registered CPU suite: "+", ".join(TESTS))
+        start_head=_git_head(self.root)
         results=[]
         for pattern in TESTS[suite]:
             argv=[sys.executable,"-m","unittest","discover","-s","tests","-p",pattern,"-v"]
@@ -391,6 +404,8 @@ class Operations:
             count=int(matches[-1]) if matches else 0
             results.append(dict(test=pattern,exit_code=code,passed=code==0 and count>0 and not timed_out,
                                 tests=count,timed_out=timed_out,log_tail=tail))
-        ok=all(r["passed"] for r in results)
-        return dict(ok=ok,status="passed" if ok else "failed",suite=suite,
-                    results=results,source_head=_git_head(self.root))
+        end_head=_git_head(self.root)
+        stable=start_head==end_head
+        ok=all(r["passed"] for r in results) and stable
+        return dict(ok=ok,status="passed" if ok else "source_changed" if not stable else "failed",
+                    suite=suite,results=results,source_head=start_head,source_head_after=end_head)
