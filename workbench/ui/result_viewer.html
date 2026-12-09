@@ -1961,8 +1961,9 @@
       <details id="result-compare-panel"><summary>← 返回评估记录</summary><div id="result-compare-content"></div></details>
       <section class="run-browser" aria-label="选择评估记录"><div class="section-head"><h2>评估记录</h2><span id="run-count" class="subtle">0 条</span><button id="result-compare-open" type="button">统计表格</button></div><details class="result-tree-filter"><summary>查找与筛选 <span id="result-filter-active" class="subtle" hidden>已筛选</span></summary><div class="filters"><input id="run-search" type="search" placeholder="搜索记录…" aria-label="搜索评估记录"><select id="status-filter" hidden aria-hidden="true" tabindex="-1"><option value="">全部状态</option><option value="running">运行中</option><option value="complete">已完成</option><option value="failed">异常退出</option><option value="interrupted">已暂停 / 中断</option><option value="paused">已暂停</option><option value="cancelled">已暂停（历史停止）</option></select></div><div class="result-filter-label">状态</div><div class="result-state-tabs" id="result-state-tabs" role="group" aria-label="运行状态"></div><div class="result-filter-label">评估方式</div><div class="result-kind-tabs" role="group" aria-label="评估方式"><button data-result-kind="all" aria-pressed="true">全部</button><button data-result-kind="full" aria-pressed="false">完整任务</button><button data-result-kind="stage" aria-pressed="false">阶段评估</button></div></details><div class="result-kind-tabs result-nature-tabs" role="group" aria-label="实验性质"><button data-result-nature="all" aria-pressed="true">全部</button><button data-result-nature="research" aria-pressed="false">科研</button><button data-result-nature="engineering" aria-pressed="false">工程</button><button data-result-nature="unknown" aria-pressed="false">未分类</button></div><div class="run-list" id="runs"></div><div id="empty" class="empty" hidden>还没有评估结果。</div></section>
       <section aria-label="选中运行详情">
-        <div class="detail-heading"><div><div id="detail-path" class="eyebrow">选择一次评估</div><h2 id="detail-title">运行详情</h2><div id="detail-subtitle" class="subtle"></div></div><div class="heading-status"><span id="detail-status"></span><span id="detail-mode" class="subtle"></span><div class="result-header-tools"><button type="button" id="result-export-analysis">导出 JSON</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div></div></div>
+        <div class="detail-heading"><div><div id="detail-path" class="eyebrow">选择一次评估</div><h2 id="detail-title">运行详情</h2><div id="detail-subtitle" class="subtle"></div></div><div class="heading-status"><span id="detail-status"></span><span id="detail-mode" class="subtle"></span><div class="result-header-tools"><button type="button" id="result-assign-toggle" hidden>调整归属</button><button type="button" id="result-export-analysis">导出 JSON</button><div id="evaluation-actions" hidden></div><span id="evaluation-action-message" class="evaluation-action-message" role="status"></span></div></div></div>
         
+        <div class="result-membership" id="result-membership" hidden><label for="result-research-select">评估归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存</button><a id="result-research-manage" href="/workbench">管理方案 ↗</a><span id="result-research-message" role="status"></span></div>
         <div class="summary" id="summary"></div>
         <div id="result-duration-brief" hidden></div><details id="result-live-fold" hidden><summary>当前环境</summary><div id="result-environments" class="result-environments" hidden></div></details>
         <div id="result-stage-picker" role="group" aria-label="阶段筛选" hidden></div>
@@ -2013,7 +2014,7 @@
         <div class="result-info" id="pane-info">
         <nav class="result-extra-nav" aria-label="附加信息"><button type="button" data-result-extra="metrics" aria-controls="result-metrics-panel" aria-expanded="false">详细指标</button><button type="button" data-result-extra="config" aria-controls="result-config-panel" aria-expanded="false">评估配置</button><button type="button" data-result-extra="log" aria-controls="result-log-panel" aria-expanded="false">运行日志</button></nav>
         <div class="result-extra-panel" id="result-metrics-panel" hidden></div>
-        <div class="result-extra-panel" id="result-config-panel" hidden><div class="result-membership" id="result-membership" hidden><span id="result-owner-version" class="subtle"></span><label for="result-research-select">所属训练的研究归属<select id="result-research-select"></select></label><button type="button" id="result-research-save">保存训练归属</button><a id="result-research-manage" href="/workbench">管理所属训练 ↗</a><span id="result-research-message" role="status"></span></div><div class="details" id="configuration-details"></div><details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details></div>
+        <div class="result-extra-panel" id="result-config-panel" hidden><div class="details" id="configuration-details"></div><details id="result-note-panel"><summary>权重备注 <small id="result-note-preview"></small></summary><div id="result-checkpoint-note"></div></details></div>
         <div class="result-extra-panel" id="result-log-panel" hidden><div id="log"></div></div>
         </div>
       </section>
@@ -5738,6 +5739,9 @@ function diagCommonPose(data,s){
   const regionByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.bag_base_m?.[i]]));
   const regionReady=modelFrameMatches();
   function modelFrameMatches(){return view.pose_model?.frame==='robot_base_local'&&region?.frame==='robot_base_local'&&region?.kind==='approximate_bag_origin_neighborhood'&&diagFinite(region.radius_m)&&region.radius_m>0&&regionByTick.size>0;}
+  const frameToggle=diagnosticNode('select');frameToggle.setAttribute('aria-label','姿态坐标系');
+  for(const [value,label] of [['fixed','初始底盘系'],['local','随动底盘系']]){const option=diagnosticNode('option',label);option.value=value;frameToggle.append(option);}
+  opts.append(frameToggle);
   const regionToggle=toggle('目标区','r1ShowGraspRegion');
   regionToggle.parentElement.title='真实物体原点周围的10 cm半径示意区，并非物体尺寸或标定抓取容差。';
   regionToggle.disabled=!regionReady;
@@ -5751,7 +5755,8 @@ function diagCommonPose(data,s){
   const extra=diagnosticNode('div','','diag-common-note');host.append(extra);extra.hidden=true;
   const ctx=canvas.getContext('2d');
   if(!ctx){note.textContent='浏览器不支持 Canvas 姿态显示';return;}
-  const orbit=s.r1orbit||(s.r1orbit={yaw:.65,pitch:.23,zoom:1});
+  const orbit=s.r1orbit||(s.r1orbit={yaw:.65,pitch:.23,zoom:1,panX:0,panY:0});
+  orbit.panX??=0;orbit.panY??=0;
   const presets=[['iso','轴测',.65,.23],['front','正视',Math.PI/2,0],['side','侧视',0,0],['top','俯视',0,Math.PI/2]];
   const viewButtons=[];
   function updateViewButtons(){
@@ -5772,6 +5777,41 @@ function diagCommonPose(data,s){
   const rot=(a,t)=>{const [x,y,z]=a,c=Math.cos(t),k=1-c,n=Math.sin(t);return [c+x*x*k,x*y*k-z*n,x*z*k+y*n,y*x*k+z*n,c+y*y*k,y*z*k-x*n,z*x*k-y*n,z*y*k+x*n,c+z*z*k];};
   const rpy=v=>mul(rot([0,0,1],v[2]),mul(rot([0,1,0],v[1]),rot([1,0,0],v[0])));
   const edges=model.joints.map(j=>({...j,R:rpy(j.rpy)}));
+  const vec=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(diagFinite);
+  const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+  const transpose=a=>[a[0],a[3],a[6],a[1],a[4],a[7],a[2],a[5],a[8]];
+  function quaternionMatrix(q){
+    if(!vec(q,4))return null;
+    const norm=Math.hypot(...q);if(Math.abs(norm-1)>.001)return null;
+    const [x,y,z,w]=q.map(v=>v/norm);
+    return [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)];
+  }
+  const origin=spatial?.initial_base_world_m,initialR=quaternionMatrix(spatial?.initial_base_quaternion_xyzw);
+  const initialInverse=initialR?transpose(initialR):null;
+  const baseByTick=new Map((spatial?.ticks||[]).flatMap((t,i)=>{
+    const p=spatial.base_world_m?.[i],r=quaternionMatrix(spatial.base_quaternion_xyzw?.[i]);
+    return vec(origin,3)&&initialInverse&&vec(p,3)&&r?[[t,{p:mv(initialInverse,sub(p,origin)),r:mul(initialInverse,r)}]]:[];
+  }));
+  const worldTargetByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.bag_world_m?.[i]]));
+  const fixedReady=model.frame==='robot_base_local'&&baseByTick.size>0;
+  if(!fixedReady)s.r1Frame='local';else if(!s.r1Frame)s.r1Frame='fixed';
+  frameToggle.value=s.r1Frame;frameToggle.disabled=!fixedReady;
+  frameToggle.title=fixedReady?'初始底盘位置和方向固定；随动模式仅显示局部姿态':'本回合没有绑定真实底盘世界位姿';
+  frameToggle.onchange=()=>{s.r1Frame=frameToggle.value;Object.assign(orbit,{panX:0,panY:0,zoom:1});paint();};
+  const fixedFrame=()=>fixedReady&&s.r1Frame==='fixed';
+  const transformPoint=(p,t,vector=false)=>{
+    if(!p)return null;if(!fixedFrame())return p;
+    const base=baseByTick.get(t);if(!base)return null;
+    const rotated=mv(base.r,p);return vector?rotated:plus(base.p,rotated);
+  };
+  function transformPose(p,t){
+    if(!p||!fixedFrame())return p;
+    if(!baseByTick.has(t))return null;
+    return {lines:p.lines.map(e=>({...e,a:transformPoint(e.a,t),b:transformPoint(e.b,t)})),marks:p.marks.map(j=>({...j,p:transformPoint(j.p,t),axis:transformPoint(j.axis,t,true)})),tips:Object.fromEntries(Object.entries(p.tips).map(([side,v])=>[side,transformPoint(v,t)]))};
+  }
+  const extent=Math.max(1,...Array.from(baseByTick.values(),v=>Math.max(Math.abs(v.p[0]),Math.abs(v.p[1]))));
+  const gridRadius=Math.ceil(extent+1.25);
+  const fixedScale=205/Math.max(1,extent/1.35);
   function fk(state){
     if(!Array.isArray(state)||state.length!==28||!state.every(diagFinite))return null;
     const trans=new Map([[model.root,{p:[0,0,0],r:I}]]),lines=[],marks=[];
@@ -5855,24 +5895,33 @@ function diagCommonPose(data,s){
     diagLimitButtons(data,s.tick);
     if(s.poseCollapsed)return;
     updateViewButtons();
-    const tick=nearestDiagnosticTick(ticks,s.tick),i=ticks.indexOf(tick),actual=atIndex(i);
-    if(!actual){ctx.clearRect(0,0,canvas.width,canvas.height);note.textContent='当前实测姿态无效';return;}
+    const tick=nearestDiagnosticTick(ticks,s.tick),i=ticks.indexOf(tick),actual=transformPose(atIndex(i),tick);
+    if(!actual){ctx.clearRect(0,0,canvas.width,canvas.height);note.textContent=fixedFrame()?'该采样步缺少实测底盘世界位姿':'当前实测姿态无效';return;}
     // The skeleton may use the nearest state sample. Limit colouring must
     // instead use the requested step, identical to the control buttons.
     const sel=highlight(),target=targetState(q[i],tick),over=diagLimitAt(data,s.tick);
-    const center=regionReady&&s.r1ShowGraspRegion?regionByTick.get(tick):null;
+    if(target?.pose)target.pose=transformPose(target.pose,tick);
+    const targetWorld=worldTargetByTick.get(tick);
+    const center=regionReady&&s.r1ShowGraspRegion?(fixedFrame()?(vec(targetWorld,3)?mv(initialInverse,sub(targetWorld,origin)):null):regionByTick.get(tick)):null;
     const showRegion=Array.isArray(center)&&center.length===3&&center.every(diagFinite);
     canvas.dataset.limitIndices=[...over.indices].join(',');
     canvas.dataset.limitGroups=[...over.groups].join(',');
     canvas.dataset.targetRegion=showRegion?'recorded-origin-approximation':'unavailable';
     targetToggle.disabled=actionByTick.size===0;
     tickLabel.textContent='Step '+tick;tickLabel.title=tick!==s.tick?'姿态采样偏移 '+(tick-s.tick)+' 步':'当前步实测姿态';
-    const w=canvas.width,h=canvas.height,scale=205*orbit.zoom;
+    const w=canvas.width,h=canvas.height,scale=(fixedFrame()?fixedScale:205)*orbit.zoom;
     function project(p){const x=Math.cos(orbit.yaw)*p[0]-Math.sin(orbit.yaw)*p[1],y=Math.sin(orbit.yaw)*p[0]+Math.cos(orbit.yaw)*p[1],z=p[2]-.85;
-      return [w*.5+x*scale,h*.53-(z*Math.cos(orbit.pitch)-y*Math.sin(orbit.pitch))*scale,y*Math.cos(orbit.pitch)+z*Math.sin(orbit.pitch)];}
+      return [w*.5+orbit.panX+x*scale,h*.53+orbit.panY-(z*Math.cos(orbit.pitch)-y*Math.sin(orbit.pitch))*scale,y*Math.cos(orbit.pitch)+z*Math.sin(orbit.pitch)];}
     ctx.clearRect(0,0,w,h);ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([]);
     const line=(a,b,color,width,dashed=false)=>{const p=project(a),q=project(b);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dashed?[7,5]:[]);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();ctx.setLineDash([]);};
-    for(let k=-4;k<=4;k++){const t=k*.25;line([-1,t,0],[1,t,0],'#a7b8cc28',1);line([t,-1,0],[t,1,0],'#a7b8cc28',1);}
+    const radius=fixedFrame()?gridRadius:1,spacing=Math.max(.25,Math.ceil(radius/16*4)/4);
+    for(let t=-radius;t<=radius+.001;t+=spacing){line([-radius,t,0],[radius,t,0],'#a7b8cc28',1);line([t,-radius,0],[t,radius,0],'#a7b8cc28',1);}
+    if(fixedFrame()){
+      let previous=null;
+      for(let k=0;k<=i;k++){const p=baseByTick.get(ticks[k])?.p;if(previous&&p)line(previous,p,'#527eaf99',2);previous=p||null;}
+      const base=baseByTick.get(tick);
+      if(base){const p=base.p,front=plus(p,mv(base.r,[.32,0,0]));line(p,front,'#527eaf',3);}
+    }
     for(const [axis,label,color] of [[[.35,0,0],'X','#ad776e'],[[0,.35,0],'Y','#527eaf'],[[0,0,.35],'Z','#8b78a8']]){
       line([0,0,0],axis,color,1.6);
       const p=project(axis);ctx.font='11px sans-serif';ctx.fillStyle=color;ctx.fillText(label,p[0]+4,p[1]-3);
@@ -5899,7 +5948,7 @@ function diagCommonPose(data,s){
         let previous=null;
         for(let k=0;k<=i;k++){
           if(ticks[k]<tick-120)continue;
-          const p=atIndex(k)?.tips[side];
+          const p=transformPoint(atIndex(k)?.tips[side],ticks[k]);
           if(previous&&p)line(previous,p,side==='left'?'#608cc5aa':'#8c83b9aa',2);
           previous=p||null;
         }
@@ -5911,7 +5960,7 @@ function diagCommonPose(data,s){
       line(e.a,e.b,bad?'#c33c40':active?'#3979c9':'#8198b5',bad||active?9:6);
     }
     if(over.groups.has('base')){
-      const p=project([0,0,0]);ctx.strokeStyle='#c33c40';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p[0],p[1],12,0,Math.PI*2);ctx.stroke();
+      const p=project(transformPoint([0,0,0],tick));ctx.strokeStyle='#c33c40';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p[0],p[1],12,0,Math.PI*2);ctx.stroke();
     }
     for(const j of actual.marks){
       const p=project(j.p),active=sel.indices.has(j.index),bad=over.indices.has(j.index),color=bad?'#c33c40':active?'#3979c9':'#607e9f';
@@ -5929,8 +5978,8 @@ function diagCommonPose(data,s){
     for(const [color,label] of [['#8198b5','实测'],['#c33c40','越界'],...(sel.label?[['#3979c9',sel.label]]:[]),...(s.r1ShowTarget?[['#bf9159','控制目标']]:[]),...(trails?[['#608cc5','左轨迹'],['#8c83b9','右轨迹']]:[])]){
       const item=diagnosticNode('span'),dot=diagnosticNode('i');dot.style.background=color;item.append(dot,document.createTextNode(label));legend.append(item);
     }
-    note.textContent='';
-    canvas.title='底盘局部坐标 · 拖动旋转 / 滚轮缩放'+(trails?' · 近120步双指关节中心轨迹':'');
+    note.textContent=fixedReady?'':'缺少实测底盘世界位姿 · 仅局部姿态';
+    canvas.title=(fixedFrame()?'初始底盘固定坐标系':'随动底盘坐标系')+' · 左键旋转 / 右键或 Shift 拖动平移 / 滚轮缩放'+(trails?' · 近120步双指关节中心轨迹':'');
     const facts=[];
     if(s.tab==='behavior'&&s.behaviorView==='task'&&Array.isArray(c.held)){
       const held=c.held[i];if(held===true||held===false)facts.push(held?'当前对象已抓持':'当前对象未抓持');
@@ -5949,10 +5998,16 @@ function diagCommonPose(data,s){
     if(over.measured.length)facts.push('实测位置越界：'+limitLabels(over.measured));
     extra.textContent=facts.join(' · ');canvas.title+=(facts.length?' · '+facts.join(' · '):'');
   }
-  reset.onclick=()=>{Object.assign(orbit,{yaw:.65,pitch:.23,zoom:1});paint();};
+  reset.onclick=()=>{Object.assign(orbit,{yaw:.65,pitch:.23,zoom:1,panX:0,panY:0});paint();};
+  const panToggle=diagnosticNode('button','平移');panToggle.type='button';panToggle.setAttribute('aria-pressed','false');views.append(panToggle);
+  let panMode=false;panToggle.onclick=()=>{panMode=!panMode;panToggle.setAttribute('aria-pressed',String(panMode));};
   let drag=null;
-  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);};
-  canvas.onpointermove=e=>{if(!drag)return;orbit.yaw+=(e.clientX-drag[0])*.012;orbit.pitch=clip(orbit.pitch+(e.clientY-drag[1])*.01,-1.3,1.3);drag=[e.clientX,e.clientY];paint();};
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,pan:panMode||e.shiftKey||e.button===1||e.button===2};canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(drag.pan){const r=canvas.getBoundingClientRect(),ratio=canvas.width/Math.max(1,r.width);orbit.panX+=dx*ratio;orbit.panY+=dy*ratio;}
+    else{orbit.yaw+=dx*.012;orbit.pitch=clip(orbit.pitch+dy*.01,-1.55,1.55);}
+    drag.x=e.clientX;drag.y=e.clientY;paint();};
   canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
   canvas.addEventListener('wheel',e=>{e.preventDefault();orbit.zoom=clip(orbit.zoom*Math.exp(-e.deltaY*.001),.45,3);paint();},{passive:false});
   s.updateCommonPose=paint;paint();
@@ -6208,8 +6263,9 @@ function diagCommonPose(data,s){
     const done=r.completed_episodes??r.recorded_episodes??0,asked=r.requested_episodes??'—';
     host.innerHTML=metric('任务成功率',pct(r.success_rate),(r.successful_episodes??0)+' 个成功',true)+metric('有效 / 计划回合',done+' / '+asked,r.invalid_episodes? r.invalid_episodes+' 个无效':'')+metric('平均 Q',qmean(r),r.evaluation_mode==='fast-debug'?'不计正式成绩':(r.q_score_episodes??0)+'/'+done+' 已记录')+metric('平均任务进度',r.mean_task_progress==null?'—':progressPercent(r.mean_task_progress),r._task_progress?(r.task_progress_episodes??0)+'/'+done+' 已记录':'');
   }
+  let resultAssignFolder=null;
   function renderDetails(r) {
-    $('result-membership').hidden=true;
+    $('result-membership').hidden=true;$('result-assign-toggle').hidden=!r;
     const metricHost=$('result-metrics-panel'),sameMetrics=metricHost.dataset.run===r?._folder;
     const openMetrics=new Set(sameMetrics?[...$('details').querySelectorAll('details[open][data-metric-panel]'),...metricHost.querySelectorAll('details[open][data-metric-panel]')].map(e=>e.dataset.metricPanel):[]);
     metricHost.dataset.run=r?._folder??'';metricHost.innerHTML='';
@@ -6273,7 +6329,7 @@ function diagCommonPose(data,s){
     if(!r._stage_summary&&r._metric_fields)metricHost.insertAdjacentHTML('beforeend','<details class="result-analysis-group" data-metric-panel="metrics"><summary>耗时、移动距离与回合指标</summary>'+renderEvaluationMetrics(r)+'</details>');
     for(const panel of [...$('details').querySelectorAll('details[data-metric-panel]'),...metricHost.querySelectorAll('details[data-metric-panel]')])panel.open=openMetrics.has(panel.dataset.metricPanel);
     renderResultConfiguration(r,facts);
-    if(resultExtra==='config')renderResultMembership(r);
+    renderResultMembership(r);
     if(resultExtra==='log'){renderResultLogs(r);if(r._raw?.kind==='b1k2026_websocket')void readEvaluationRuntime(r._raw);}
   }
 
@@ -6324,54 +6380,49 @@ function diagCommonPose(data,s){
   function episodeStageIds(e){return [...new Set([e?.stage_id,...(e?.stages||[]).map(x=>x.stage_id)].filter(Boolean))];}
   const resultMembership=(r,options)=>window.workbenchBenchmarks.display.researchMembership(r,resultGraph,options);
   function renderResultMembership(r){
-    const panel=$('result-membership');panel.hidden=!r;if(!r)return;
-    const scope=r._benchmark||'b1k',raw=resultRaw(r),pi=resultIdentity(r),ti=pi.training_identity||{};
-    const membership=resultMembership(r),select=$('result-research-select');
-    const inherited=window.workbenchBenchmarks.display.researchMembership(r,{...resultGraph,links:(resultGraph?.links||[]).filter(x=>{try{return JSON.parse(x.record)[0]!=='eval';}catch{return false;}})});
-    const run=ti.run_id||pi.training_id,record=inherited?.record||resultTrainingRecords.get(r._folder)?.record;
-    if(inherited?.record)resultTrainingRecords.set(r._folder,{record:inherited.record});
-    const version=window.workbenchBenchmarks.display.version(r.version),items=(resultGraph?.items||[]).filter(x=>x.scope===scope);
-    $('result-owner-version').textContent='实际权重归属：'+window.workbenchBenchmarks.display.directory(r).filter(n=>['version','train','step'].includes(n.kind)).map(n=>n.label).join(' / ')+'（随权重确定）';
+    const panel=$('result-membership'),button=$('result-assign-toggle');
+    if(!r){panel.hidden=true;button.hidden=true;return;}
+    const scope=r._benchmark||'b1k',raw=resultRaw(r),ids=[raw.id,raw.folder,r._folder].filter(Boolean);
+    const direct=x=>{try{const p=JSON.parse(x.record);return x.scope===scope&&p[0]==='eval'&&p[1]===scope&&ids.includes(p[2]);}catch{return false;}};
+    const record=r._folder?JSON.stringify(['eval',scope,r._folder]):raw.id?JSON.stringify(['eval',scope,raw.id]):null;
+    const member=resultMembership(r),nature=resultNatureOf(r),select=$('result-research-select');
+    button.hidden=false;button.textContent=member?'调整归属':'设置归属';
+    panel.hidden=nature!=='unknown'&&resultAssignFolder!==r._folder;
+    button.onclick=()=>{if(!panel.hidden){panel.hidden=true;resultAssignFolder=null;}else{resultAssignFolder=r._folder;panel.hidden=false;}};
+    const items=(resultGraph?.items||[]).filter(x=>x.scope===scope),version=window.workbenchBenchmarks.display.version(r.version);
+    const forcedEngineering=raw.engineering_only===true||r.configuration?.engineering_only===true||raw.engineering_smoke===true||['engineering','engineering_test','engineering_preflight'].includes(raw.category??raw.experiment_kind??r.configuration?.category)||r.evaluation_mode==='fast-debug';
     const choices=items.filter(x=>x.kind==='scheme').flatMap(x=>{
       const root=window.workbenchBenchmarks.display.researchMembership({_benchmark:scope,_raw:{id:'choice'}},{items,links:[{scope,record:JSON.stringify(['eval',scope,'choice']),scheme:x.id}]});
-      if(!root||root.nature!=='research')return [];
-      const rootVersion=JSON.parse(root.root);
-      if(root.nature==='research'&&window.workbenchBenchmarks.display.version(rootVersion[1])!==version)return [];
+      if(!root)return [];
+      if(forcedEngineering&&root.nature!=='engineering')return [];
+      if(root.nature==='research'&&version&&r.version&&window.workbenchBenchmarks.display.version(JSON.parse(root.root)[1])!==version)return [];
       return [{id:x.id,label:(root.nature==='engineering'?'工程 · ':'科研 · ')+root.label}];
     });
-    if(inherited&&!choices.some(x=>x.id===inherited.scheme))choices.push({id:inherited.scheme,label:inherited.label});
-    select.innerHTML='<option value="">未归类 · 选择研究方案</option>'+choices.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
-    const original=inherited?.scheme||'',draft=resultMembershipDrafts.get(r._folder);
-    select.value=draft??original;
-    const engineering=resultNatureOf(r)==='engineering';
-    select.disabled=!resultGraph||resultMembershipBusy||!record||engineering;
-    const paint=()=>{$('result-research-save').disabled=select.disabled||select.value===original;$('result-research-message').textContent=resultMembershipBusy?'保存中…':engineering?'工程评估不修改科研训练归属，请在实验管理关联工程记录':!record?(run?'尚未核对到唯一训练，请到实验管理关联':'此评估没有已核对的所属训练'):select.value!==original?'未保存 · 将关联所属训练，其下评估一起继承':membership?'评估随所属训练归类':'请选择已有方案，或到实验管理新建';};
+    const original=member?.source==='eval'?member.scheme:'';
+    if(original&&!choices.some(x=>x.id===original))choices.push({id:original,label:member.label});
+    select.innerHTML='<option value="">'+esc(member?.source==='train'?'继承所属训练 · '+member.label:'默认归类 / 未关联方案')+'</option>'+choices.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+    select.value=resultMembershipDrafts.get(r._folder)??original;
+    select.disabled=!resultGraph||resultMembershipBusy||!record;
+    const paint=()=>{$('result-research-save').disabled=select.disabled||select.value===original;$('result-research-message').textContent=resultMembershipBusy?'保存中…':!resultGraph?'读取归属…':!record?'缺少评估标识':!choices.length?'暂无可选方案':select.value!==original?'仅修改此评估': '';};
     paint();select.onchange=()=>{resultMembershipDrafts.set(r._folder,select.value);paint();};
-    const manage=$('result-research-manage');manage.href='/workbench?'+new URLSearchParams({benchmark:scope,...(record?{node:record}:{})});
-    if(run&&!record&&!resultTrainingRecords.has(r._folder)&&resultGraph){
-      const entry={record:null};resultTrainingRecords.set(r._folder,entry);
-      const training=window.workbenchBenchmarks.get(scope).training;
-      void Promise.all(training.devices.map(async device=>{try{const response=await fetch(training.api('jobs',device),{cache:'no-store'}),data=await response.json();if(!response.ok)return [];return (data.jobs||[]).filter(j=>(j.run||j.id)===run&&(!ti.device||ti.device===device)).map(j=>JSON.stringify(['train',device,run,j.arm||j.method||'baseline']));}catch{return [];}})).then(rows=>{const records=rows.flat();if(records.length===1)entry.record=records[0];if(selected?._folder===r._folder)renderResultMembership(selected);});
-    }
+    $('result-research-manage').href='/workbench?'+new URLSearchParams({benchmark:scope});
     $('result-research-save').onclick=async()=>{
       if(resultMembershipBusy||!resultGraph||!record)return;
-      const value=select.value;
-      const baseline=JSON.stringify((resultGraph.links||[]).filter(x=>x.scope===scope&&x.record===record));
+      const value=select.value,baseline=JSON.stringify((resultGraph.links||[]).filter(direct));
       resultMembershipBusy=true;renderResultMembership(r);
       try{
         const freshResponse=await fetch('/api/research-graph',{cache:'no-store'}),fresh=await freshResponse.json();
         if(!freshResponse.ok||!Array.isArray(fresh.links))throw Error(fresh.error||'图谱读取失败');
-        const now=fresh.links.filter(x=>x.scope===scope&&x.record===record);
-        if(baseline!==JSON.stringify(now))throw Error('归属已被其他会话调整，请刷新后核对');
-        if(value&&!fresh.items.some(x=>x.id===value&&x.scope===scope&&x.kind==='scheme'))throw Error('方案已变化，请刷新后重新选择');
-        fresh.links=fresh.links.filter(x=>!(x.scope===scope&&x.record===record));
-        if(value)fresh.links.push({scope,record,scheme:value});
+        if(baseline!==JSON.stringify(fresh.links.filter(direct)))throw Error('归属已被其他会话调整，请刷新');
+        if(value&&!fresh.items.some(x=>x.id===value&&x.scope===scope&&x.kind==='scheme'))throw Error('方案已变化，请刷新');
+        fresh.links=fresh.links.filter(x=>!direct(x));if(value)fresh.links.push({scope,record,scheme:value});
         const response=await fetch('/api/research-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(fresh)}),saved=await response.json();
-        if(!response.ok||saved.error)throw Error(saved.error||'保存失败，请刷新后核对');
+        if(!response.ok||saved.error)throw Error(saved.error||'保存失败');
         resultGraph=saved;resultGraphAt=Date.now();resultMembershipDrafts.delete(r._folder);
-        resultMembershipBusy=false;if(activePage==='results')render();
-        if(selected?._folder===r._folder)$('result-research-message').textContent='已保存归属';
-      }catch(error){resultMembershipBusy=false;if(selected?._folder===r._folder){renderResultMembership(r);$('result-research-message').textContent=error.message+'；选择已保留';}}
+        resultMembershipBusy=false;resultAssignFolder=null;
+        if(resultNature!=='all'&&resultNature!==resultNatureOf(r))resultNature='all';
+        if(activePage==='results')render();
+      }catch(error){resultMembershipBusy=false;if(selected?._folder===r._folder){resultAssignFolder=r._folder;renderResultMembership(r);$('result-research-message').textContent=error.message+'；选择已保留';}}
       finally{resultMembershipBusy=false;if(selected?._folder!==r._folder)renderResultMembership(selected);}
     };
   }

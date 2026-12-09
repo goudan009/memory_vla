@@ -40,6 +40,16 @@ def recover_spatial(trace,identity,ticks,steps):
     base=[vector(r["physical_state"].get("robot_pose",{}).get("position"),3) for r in records]
     out={"reference":"recorded bag object origin; not a demonstrated grasp pose",
          "ticks":ticks,"arms":{}}
+    def valid_quat(record):
+        q=vector(record["physical_state"].get("robot_pose",{}).get("quaternion"),4)
+        if q is None or not math.isclose(math.sqrt(sum(x*x for x in q)),1.0,abs_tol=1e-3):
+            return None
+        return q
+    quats=[valid_quat(r) for r in records]
+    if base[0] is not None and quats[0] is not None:
+        out["initial_base_world_m"]=base[0]
+        out["initial_base_quaternion_xyzw"]=quats[0]
+        out["base_quaternion_xyzw"]=[quats[t] for t in ticks]
     for name,series in (("bag_world_m",bag),("base_world_m",base)):
         if series[0] is not None and any(v is not None for v in series):
             out[name]=[series[t] for t in ticks]

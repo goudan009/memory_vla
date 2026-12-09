@@ -75,7 +75,7 @@ class ResearchGraph:
             if not isinstance(link, dict) or set(link) != {'scope','record','scheme'}:
                 raise ValueError('实验归属格式不正确')
             p = link['scheme']
-            if (not scope(link['scope']) or not record(link['record']) or json.loads(link['record'])[0] not in ('train','checkpoint','unlinked','engineering_run')
+            if (not scope(link['scope']) or not record(link['record']) or json.loads(link['record'])[0] not in ('train','checkpoint','unlinked','engineering_run','eval')
                     or not isinstance(p, str) or p not in items or items[p]['kind'] != 'scheme' or items[p]['scope'] != link['scope']):
                 raise ValueError('实验归属不正确')
             key = (link['scope'], link['record'])

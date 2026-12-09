@@ -1,12 +1,8 @@
-/* Cloud-authored shared R1Pro pose inspector.
- * Embedded by install_shared_pose.py into the existing result viewer.
- * All data are from the same registered episode and the actual URDF tree.
- * Post-TE commands are not raw model predictions or executed joint states.
- */
+/* Shared R1Pro pose inspector; same renderer as result_viewer.html. */
 function diagCommonPoseReset(){
   const host=$('episode-common-pose');
   if(!host)return;
-  host.hidden=true;host.replaceChildren();host._selection=null;
+  host.hidden=true;host.classList.remove('pose-large','pose-collapsed');host.replaceChildren();host._selection=null;
 }
 function diagCommonPose(data,s){
   const host=$('episode-common-pose'),view=data.r1pro_control,c=data.curves||{};
@@ -23,8 +19,22 @@ function diagCommonPose(data,s){
   if(host._selection===s&&s.updateCommonPose){s.updateCommonPose();return;}
   host.replaceChildren();host._selection=s;
   const title=diagnosticNode('div',null,'diag-common-pose-head');
-  title.append(diagnosticNode('strong','3D 机器人姿态'));
+  title.append(diagnosticNode('strong','三维姿态'));
   const tickLabel=diagnosticNode('span','','diag-common-note');title.append(tickLabel);host.append(title);
+  const actions=diagnosticNode('div',null,'diag-pose-actions');
+  const size=diagnosticNode('button'),collapse=diagnosticNode('button');
+  size.type=collapse.type='button';actions.append(size,collapse);title.append(actions);
+  function sizeUI(){
+    host.classList.toggle('pose-large',s.poseLarge===true);
+    host.classList.toggle('pose-collapsed',s.poseCollapsed===true);
+    size.textContent=s.poseLarge?'还原':'放大';size.disabled=s.poseCollapsed===true;
+    collapse.textContent=s.poseCollapsed?'展开':'收起';
+    collapse.setAttribute('aria-expanded',String(!s.poseCollapsed));
+  }
+  size.onclick=()=>{s.poseLarge=!s.poseLarge;sizeUI();s.updateCommonPose?.();};
+  collapse.onclick=()=>{s.poseCollapsed=!s.poseCollapsed;sizeUI();if(!s.poseCollapsed)s.updateCommonPose?.();};
+  sizeUI();
+  const views=diagnosticNode('div',null,'diag-pose-views');host.append(views);
   const opts=diagnosticNode('div',null,'diag-common-options');host.append(opts);
   if(s.r1ShowTarget===undefined)s.r1ShowTarget=false;
   if(s.r1ShowTrail===undefined)s.r1ShowTrail=true;
@@ -35,6 +45,17 @@ function diagCommonPose(data,s){
     wrap.append(input,document.createTextNode(label));opts.append(wrap);return input;
   }
   const targetToggle=toggle('控制目标','r1ShowTarget');
+  if(s.r1ShowGraspRegion===undefined)s.r1ShowGraspRegion=true;
+  const spatial=data.recorded_spatial,region=spatial?.target_region;
+  const regionByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.bag_base_m?.[i]]));
+  const regionReady=modelFrameMatches();
+  function modelFrameMatches(){return view.pose_model?.frame==='robot_base_local'&&region?.frame==='robot_base_local'&&region?.kind==='approximate_bag_origin_neighborhood'&&diagFinite(region.radius_m)&&region.radius_m>0&&regionByTick.size>0;}
+  const frameToggle=diagnosticNode('select');frameToggle.setAttribute('aria-label','姿态坐标系');
+  for(const [value,label] of [['fixed','初始底盘系'],['local','随动底盘系']]){const option=diagnosticNode('option',label);option.value=value;frameToggle.append(option);}
+  opts.append(frameToggle);
+  const regionToggle=toggle('目标区','r1ShowGraspRegion');
+  regionToggle.parentElement.title='真实物体原点周围的10 cm半径示意区，并非物体尺寸或标定抓取容差。';
+  regionToggle.disabled=!regionReady;
   toggle('末端轨迹','r1ShowTrail');
   const reset=diagnosticNode('button','重置视角');reset.type='button';opts.append(reset);
   const canvas=diagnosticNode('canvas');canvas.width=640;canvas.height=420;
@@ -42,10 +63,22 @@ function diagCommonPose(data,s){
   host.append(canvas);
   const legend=diagnosticNode('div',null,'diag-common-legend');host.append(legend);
   const note=diagnosticNode('div','','diag-common-note');host.append(note);
-  const extra=diagnosticNode('div','','diag-common-note');host.append(extra);
+  const extra=diagnosticNode('div','','diag-common-note');host.append(extra);extra.hidden=true;
   const ctx=canvas.getContext('2d');
   if(!ctx){note.textContent='浏览器不支持 Canvas 姿态显示';return;}
-  const orbit=s.r1orbit||(s.r1orbit={yaw:.65,pitch:.23,zoom:1});
+  const orbit=s.r1orbit||(s.r1orbit={yaw:.65,pitch:.23,zoom:1,panX:0,panY:0});
+  orbit.panX??=0;orbit.panY??=0;
+  const presets=[['iso','轴测',.65,.23],['front','正视',Math.PI/2,0],['side','侧视',0,0],['top','俯视',0,Math.PI/2]];
+  const viewButtons=[];
+  function updateViewButtons(){
+    for(const [b,yaw,pitch] of viewButtons)b.setAttribute('aria-pressed',String(Math.abs(orbit.yaw-yaw)<.001&&Math.abs(orbit.pitch-pitch)<.001));
+  }
+  for(const [id,name,yaw,pitch] of presets){
+    const b=diagnosticNode('button',name);b.type='button';b.dataset.poseView=id;
+    b.onclick=()=>{Object.assign(orbit,{yaw,pitch});updateViewButtons();paint();};
+    viewButtons.push([b,yaw,pitch]);views.append(b);
+  }
+  updateViewButtons();
   const model=view.pose_model,controls=view.controls||[];
   const I=[1,0,0,0,1,0,0,0,1];
   const mul=(a,b)=>Array.from({length:9},(_,i)=>{const r=Math.floor(i/3)*3,k=i%3;return a[r]*b[k]+a[r+1]*b[k+3]+a[r+2]*b[k+6];});
@@ -55,6 +88,41 @@ function diagCommonPose(data,s){
   const rot=(a,t)=>{const [x,y,z]=a,c=Math.cos(t),k=1-c,n=Math.sin(t);return [c+x*x*k,x*y*k-z*n,x*z*k+y*n,y*x*k+z*n,c+y*y*k,y*z*k-x*n,z*x*k-y*n,z*y*k+x*n,c+z*z*k];};
   const rpy=v=>mul(rot([0,0,1],v[2]),mul(rot([0,1,0],v[1]),rot([1,0,0],v[0])));
   const edges=model.joints.map(j=>({...j,R:rpy(j.rpy)}));
+  const vec=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(diagFinite);
+  const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+  const transpose=a=>[a[0],a[3],a[6],a[1],a[4],a[7],a[2],a[5],a[8]];
+  function quaternionMatrix(q){
+    if(!vec(q,4))return null;
+    const norm=Math.hypot(...q);if(Math.abs(norm-1)>.001)return null;
+    const [x,y,z,w]=q.map(v=>v/norm);
+    return [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)];
+  }
+  const origin=spatial?.initial_base_world_m,initialR=quaternionMatrix(spatial?.initial_base_quaternion_xyzw);
+  const initialInverse=initialR?transpose(initialR):null;
+  const baseByTick=new Map((spatial?.ticks||[]).flatMap((t,i)=>{
+    const p=spatial.base_world_m?.[i],r=quaternionMatrix(spatial.base_quaternion_xyzw?.[i]);
+    return vec(origin,3)&&initialInverse&&vec(p,3)&&r?[[t,{p:mv(initialInverse,sub(p,origin)),r:mul(initialInverse,r)}]]:[];
+  }));
+  const worldTargetByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.bag_world_m?.[i]]));
+  const fixedReady=model.frame==='robot_base_local'&&baseByTick.size>0;
+  if(!fixedReady)s.r1Frame='local';else if(!s.r1Frame)s.r1Frame='fixed';
+  frameToggle.value=s.r1Frame;frameToggle.disabled=!fixedReady;
+  frameToggle.title=fixedReady?'初始底盘位置和方向固定；随动模式仅显示局部姿态':'本回合没有绑定真实底盘世界位姿';
+  frameToggle.onchange=()=>{s.r1Frame=frameToggle.value;Object.assign(orbit,{panX:0,panY:0,zoom:1});paint();};
+  const fixedFrame=()=>fixedReady&&s.r1Frame==='fixed';
+  const transformPoint=(p,t,vector=false)=>{
+    if(!p)return null;if(!fixedFrame())return p;
+    const base=baseByTick.get(t);if(!base)return null;
+    const rotated=mv(base.r,p);return vector?rotated:plus(base.p,rotated);
+  };
+  function transformPose(p,t){
+    if(!p||!fixedFrame())return p;
+    if(!baseByTick.has(t))return null;
+    return {lines:p.lines.map(e=>({...e,a:transformPoint(e.a,t),b:transformPoint(e.b,t)})),marks:p.marks.map(j=>({...j,p:transformPoint(j.p,t),axis:transformPoint(j.axis,t,true)})),tips:Object.fromEntries(Object.entries(p.tips).map(([side,v])=>[side,transformPoint(v,t)]))};
+  }
+  const extent=Math.max(1,...Array.from(baseByTick.values(),v=>Math.max(Math.abs(v.p[0]),Math.abs(v.p[1]))));
+  const gridRadius=Math.ceil(extent+1.25);
+  const fixedScale=205/Math.max(1,extent/1.35);
   function fk(state){
     if(!Array.isArray(state)||state.length!==28||!state.every(diagFinite))return null;
     const trans=new Map([[model.root,{p:[0,0,0],r:I}]]),lines=[],marks=[];
@@ -135,34 +203,80 @@ function diagCommonPose(data,s){
   }
   function paint(){
     if(diagnosticSelection!==s||host._selection!==s)return;
-    const tick=nearestDiagnosticTick(ticks,s.tick),i=ticks.indexOf(tick),actual=atIndex(i);
-    if(!actual){ctx.clearRect(0,0,canvas.width,canvas.height);note.textContent='当前实测姿态无效';return;}
-    const sel=highlight(),target=targetState(q[i],tick);
+    diagLimitButtons(data,s.tick);
+    if(s.poseCollapsed)return;
+    updateViewButtons();
+    const tick=nearestDiagnosticTick(ticks,s.tick),i=ticks.indexOf(tick),actual=transformPose(atIndex(i),tick);
+    if(!actual){ctx.clearRect(0,0,canvas.width,canvas.height);note.textContent=fixedFrame()?'该采样步缺少实测底盘世界位姿':'当前实测姿态无效';return;}
+    // The skeleton may use the nearest state sample. Limit colouring must
+    // instead use the requested step, identical to the control buttons.
+    const sel=highlight(),target=targetState(q[i],tick),over=diagLimitAt(data,s.tick);
+    if(target?.pose)target.pose=transformPose(target.pose,tick);
+    const targetWorld=worldTargetByTick.get(tick);
+    const center=regionReady&&s.r1ShowGraspRegion?(fixedFrame()?(vec(targetWorld,3)?mv(initialInverse,sub(targetWorld,origin)):null):regionByTick.get(tick)):null;
+    const showRegion=Array.isArray(center)&&center.length===3&&center.every(diagFinite);
+    canvas.dataset.limitIndices=[...over.indices].join(',');
+    canvas.dataset.limitGroups=[...over.groups].join(',');
+    canvas.dataset.targetRegion=showRegion?'recorded-origin-approximation':'unavailable';
     targetToggle.disabled=actionByTick.size===0;
-    tickLabel.textContent='Step '+tick+(tick!==s.tick?'（偏移 '+(tick-s.tick)+' 步）':'');
-    const w=canvas.width,h=canvas.height,scale=205*orbit.zoom;
+    tickLabel.textContent='Step '+tick;tickLabel.title=tick!==s.tick?'姿态采样偏移 '+(tick-s.tick)+' 步':'当前步实测姿态';
+    const w=canvas.width,h=canvas.height,scale=(fixedFrame()?fixedScale:205)*orbit.zoom;
     function project(p){const x=Math.cos(orbit.yaw)*p[0]-Math.sin(orbit.yaw)*p[1],y=Math.sin(orbit.yaw)*p[0]+Math.cos(orbit.yaw)*p[1],z=p[2]-.85;
-      return [w*.5+x*scale,h*.53-(z*Math.cos(orbit.pitch)-y*Math.sin(orbit.pitch))*scale,y*Math.cos(orbit.pitch)+z*Math.sin(orbit.pitch)];}
+      return [w*.5+orbit.panX+x*scale,h*.53+orbit.panY-(z*Math.cos(orbit.pitch)-y*Math.sin(orbit.pitch))*scale,y*Math.cos(orbit.pitch)+z*Math.sin(orbit.pitch)];}
     ctx.clearRect(0,0,w,h);ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([]);
     const line=(a,b,color,width,dashed=false)=>{const p=project(a),q=project(b);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dashed?[7,5]:[]);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();ctx.setLineDash([]);};
-    for(let k=-4;k<=4;k++){const t=k*.25;line([-1,t,0],[1,t,0],'#a7b8cc40',1);line([t,-1,0],[t,1,0],'#a7b8cc40',1);}
+    const radius=fixedFrame()?gridRadius:1,spacing=Math.max(.25,Math.ceil(radius/16*4)/4);
+    for(let t=-radius;t<=radius+.001;t+=spacing){line([-radius,t,0],[radius,t,0],'#a7b8cc28',1);line([t,-radius,0],[t,radius,0],'#a7b8cc28',1);}
+    if(fixedFrame()){
+      let previous=null;
+      for(let k=0;k<=i;k++){const p=baseByTick.get(ticks[k])?.p;if(previous&&p)line(previous,p,'#527eaf99',2);previous=p||null;}
+      const base=baseByTick.get(tick);
+      if(base){const p=base.p,front=plus(p,mv(base.r,[.32,0,0]));line(p,front,'#527eaf',3);}
+    }
+    for(const [axis,label,color] of [[[.35,0,0],'X','#ad776e'],[[0,.35,0],'Y','#527eaf'],[[0,0,.35],'Z','#8b78a8']]){
+      line([0,0,0],axis,color,1.6);
+      const p=project(axis);ctx.font='11px sans-serif';ctx.fillStyle=color;ctx.fillText(label,p[0]+4,p[1]-3);
+    }
+    if(showRegion){
+      // Orthographic projection of an explicitly illustrative spherical region.
+      const p=project(center),radius=region.radius_m*scale;
+      ctx.beginPath();ctx.arc(p[0],p[1],radius,0,Math.PI*2);
+      ctx.fillStyle='#c79a5330';ctx.fill();ctx.strokeStyle='#b38643';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);
+      for(const axes of [[0,1],[0,2],[1,2]]){
+        let prev=null;
+        for(let k=0;k<=32;k++){
+          const a=k/32*2*Math.PI,pt=center.slice();
+          pt[axes[0]]+=Math.cos(a)*region.radius_m;pt[axes[1]]+=Math.sin(a)*region.radius_m;
+          if(prev)line(prev,pt,'#b3864370',1);prev=pt;
+        }
+      }
+      ctx.fillStyle='#b38643';ctx.beginPath();ctx.arc(p[0],p[1],3,0,Math.PI*2);ctx.fill();
+
+    }
     const trails=s.r1ShowTrail===true;
     if(trails){
       for(const side of ['left','right']){
         let previous=null;
         for(let k=0;k<=i;k++){
           if(ticks[k]<tick-120)continue;
-          const p=atIndex(k)?.tips[side];
+          const p=transformPoint(atIndex(k)?.tips[side],ticks[k]);
           if(previous&&p)line(previous,p,side==='left'?'#608cc5aa':'#8c83b9aa',2);
           previous=p||null;
         }
       }
     }
     const sorted=[...actual.lines].sort((a,b)=>(project(a.a)[2]+project(a.b)[2])-(project(b.a)[2]+project(b.b)[2]));
-    for(const e of sorted)line(e.a,e.b,sel.indices.has(e.index)?'#3979c9':'#8198b5',sel.indices.has(e.index)?9:6);
+    for(const e of sorted){
+      const bad=over.indices.has(e.index),active=sel.indices.has(e.index);
+      line(e.a,e.b,bad?'#c33c40':active?'#3979c9':'#8198b5',bad||active?9:6);
+    }
+    if(over.groups.has('base')){
+      const p=project(transformPoint([0,0,0],tick));ctx.strokeStyle='#c33c40';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p[0],p[1],12,0,Math.PI*2);ctx.stroke();
+    }
     for(const j of actual.marks){
-      const p=project(j.p),active=sel.indices.has(j.index);ctx.beginPath();ctx.arc(p[0],p[1],active?5.5:3,0,Math.PI*2);ctx.fillStyle=active?'#3979c9':'#607e9f';ctx.fill();
-      if(active&&sel.axes){line(j.p,plus(j.p,j.axis.map(v=>v*.16)),'#3979c9',3);ctx.font='12px sans-serif';ctx.fillStyle='#3979c9';ctx.fillText(j.name,p[0]+8,p[1]-8);}
+      const p=project(j.p),active=sel.indices.has(j.index),bad=over.indices.has(j.index),color=bad?'#c33c40':active?'#3979c9':'#607e9f';
+      ctx.beginPath();ctx.arc(p[0],p[1],bad?6.5:active?5.5:3,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+      if(active&&sel.axes){line(j.p,plus(j.p,j.axis.map(v=>v*.16)),color,3);ctx.font='12px sans-serif';ctx.fillStyle=color;ctx.fillText(j.name,p[0]+8,p[1]-8);}
     }
     if(s.r1ShowTarget&&target?.pose){
       for(const e of target.pose.lines)line(e.a,e.b,'#bf9159bb',3,true);
@@ -172,10 +286,11 @@ function diagCommonPose(data,s){
       }
     }
     legend.replaceChildren();
-    for(const [color,label] of [['#8198b5','实测'],...(sel.label?[['#3979c9',sel.label]]:[]),...(s.r1ShowTarget&&target?.pose?[['#bf9159','执行控制目标']]:[]),...(trails?[['#608cc5','左轨迹'],['#8c83b9','右轨迹']]:[])]){
+    for(const [color,label] of [['#8198b5','实测'],['#c33c40','越界'],...(sel.label?[['#3979c9',sel.label]]:[]),...(s.r1ShowTarget?[['#bf9159','控制目标']]:[]),...(trails?[['#608cc5','左轨迹'],['#8c83b9','右轨迹']]:[])]){
       const item=diagnosticNode('span'),dot=diagnosticNode('i');dot.style.background=color;item.append(dot,document.createTextNode(label));legend.append(item);
     }
-    note.textContent='真实 URDF 骨架 · 底盘局部坐标 · 拖动旋转 / 滚轮缩放'+(trails?' · 近120步双指关节中心轨迹（不含底盘运动）':'');
+    note.textContent=fixedReady?'':'缺少实测底盘世界位姿 · 仅局部姿态';
+    canvas.title=(fixedFrame()?'初始底盘固定坐标系':'随动底盘坐标系')+' · 左键旋转 / 右键或 Shift 拖动平移 / 滚轮缩放'+(trails?' · 近120步双指关节中心轨迹':'');
     const facts=[];
     if(s.tab==='behavior'&&s.behaviorView==='task'&&Array.isArray(c.held)){
       const held=c.held[i];if(held===true||held===false)facts.push(held?'当前对象已抓持':'当前对象未抓持');
@@ -185,14 +300,27 @@ function diagCommonPose(data,s){
       else {facts.push('橙色为同一步 TE 后关节位置目标（底盘保持实测构型），非原始预测');if(target.over.length)facts.push('未裁剪越限：'+target.over.join('、'));}
     }
     if(s.tab==='visual')facts.push('相机视锥仅在真实相机安装与内参绑定后显示');
-    if(s.tab==='behavior'&&s.behaviorView==='spatial')facts.push('未绑定操作参考时不显示虚构目标');
-    extra.textContent=facts.join(' · ');
+    if(s.r1ShowGraspRegion){
+      if(showRegion)facts.push('袋子原点周围 '+Math.round(region.radius_m*100)+' cm 半径示意区，不代表物体尺寸或有效抓取容差');
+      else facts.push('当前采样未绑定目标局部位置，不绘制推测范围');
+    }
+    const limitLabels=items=>items.map(m=>(names[m.group]||m.group)+' '+m.label).join('、');
+    if(over.command.length)facts.push('控制指令越界：'+limitLabels(over.command));
+    if(over.measured.length)facts.push('实测位置越界：'+limitLabels(over.measured));
+    extra.textContent=facts.join(' · ');canvas.title+=(facts.length?' · '+facts.join(' · '):'');
   }
-  reset.onclick=()=>{Object.assign(orbit,{yaw:.65,pitch:.23,zoom:1});paint();};
+  reset.onclick=()=>{Object.assign(orbit,{yaw:.65,pitch:.23,zoom:1,panX:0,panY:0});paint();};
+  const panToggle=diagnosticNode('button','平移');panToggle.type='button';panToggle.setAttribute('aria-pressed','false');views.append(panToggle);
+  let panMode=false;panToggle.onclick=()=>{panMode=!panMode;panToggle.setAttribute('aria-pressed',String(panMode));};
   let drag=null;
-  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);};
-  canvas.onpointermove=e=>{if(!drag)return;orbit.yaw+=(e.clientX-drag[0])*.012;orbit.pitch=clip(orbit.pitch+(e.clientY-drag[1])*.01,-1.3,1.3);drag=[e.clientX,e.clientY];paint();};
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,pan:panMode||e.shiftKey||e.button===1||e.button===2};canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(drag.pan){const r=canvas.getBoundingClientRect(),ratio=canvas.width/Math.max(1,r.width);orbit.panX+=dx*ratio;orbit.panY+=dy*ratio;}
+    else{orbit.yaw+=dx*.012;orbit.pitch=clip(orbit.pitch+dy*.01,-1.55,1.55);}
+    drag.x=e.clientX;drag.y=e.clientY;paint();};
   canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
   canvas.addEventListener('wheel',e=>{e.preventDefault();orbit.zoom=clip(orbit.zoom*Math.exp(-e.deltaY*.001),.45,3);paint();},{passive:false});
   s.updateCommonPose=paint;paint();
 }
+
