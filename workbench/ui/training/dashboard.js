@@ -1927,15 +1927,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const trainingActive = ['training','running'].includes(job?.status);
     const etaValue = trainingEnded ? '已结束' : trainingActive && Number.isFinite(timing.eta_seconds) && timing.eta_seconds > 0 ? timeSpan(timing.eta_seconds) : '—';
     const etaHint = trainingEnded ? '独立验证另计' : trainingActive ? (etaValue==='—'?'等待计时记录':'按近期步耗时估算') : job?.status==='validating'?'验证中，暂不估算':'非训练中';
-    const startTime = typeof job?.started_at === 'string' && job.started_at.trim() ? job.started_at.replace('T',' ').slice(0,16) : '—';
     const metrics = [['训练步数', (job?.step ?? '—') + ' / ' + (job?.max_steps ?? '—'), '优化器更新次数'],
       ['Epoch',epochValue,epochHint],
       ['训练 Loss', fmt(job?.last?.loss), job?.last?.loss_step!=null?'step '+job.last.loss_step+' · 日志记录值':'最近已记录的训练损失'],
       ['验证 Loss',latestValidation?fmt(latestValidation.validation_loss):'未验证',latestValidation?'checkpoint step '+latestValidation.step:'尚无有效验证结果'],
       ['累计训练耗时',timeSpan(timing.elapsed_seconds),timing.scope==='recorded_training_intervals'?'日志区间计时':'优化循环计时'],
       ['预计剩余时间',etaValue,etaHint],
-      ['近期平均步耗时',Number.isFinite(timing.recent_mean_step_seconds)?timing.recent_mean_step_seconds.toFixed(2)+' s/步':'—','按近期训练记录统计'],
-      ['开始时间',startTime,'作业记录时间']];
+      ['近期平均步耗时',Number.isFinite(timing.recent_mean_step_seconds)?timing.recent_mean_step_seconds.toFixed(2)+' s/步':'—','按近期训练记录统计']];
     const runtimeValues=[['训练吞吐',job?.last?.decisions_per_second_end_to_end,job?.last?.throughput_unit||'决策 / 秒'],['峰值显存',job?.last?.peak_allocated_gib,'GiB']].filter(([,v])=>Number.isFinite(v));
     el('train-extra-runtime-metrics').innerHTML=runtimeValues.map(([label,v,unit])=>'<div><label>'+esc(label)+'</label><strong>'+esc(fmt(v))+' '+esc(unit)+'</strong></div>').join('');
     el('train-extra-runtime-metrics').hidden=!runtimeValues.length;

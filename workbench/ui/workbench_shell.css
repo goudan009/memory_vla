@@ -38,6 +38,9 @@ body dialog.wb-status-dialog,body #device-dialog.wb-status-dialog,body #engineer
 .wb-status-dialog .wb-job-progress-row{display:flex;align-items:center;gap:7px;margin-top:8px}
 .wb-status-dialog .wb-job-progress-row progress{width:100%;flex:1;height:5px;min-width:0}
 .wb-status-dialog .wb-job-progress-row small{font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wb-status-dialog .wb-job-eta{font-size:11px;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums;color:var(--wb-secondary);font-weight:600}
+.wb-status-dialog .wb-job-progress-row .wb-job-eta{font-size:11px}
+.wb-status-dialog .wb-job-eta-only{justify-content:flex-end;margin-top:3px}
 .wb-status-dialog progress{appearance:none;-webkit-appearance:none;border:0;border-radius:5px;background:var(--wb-border);overflow:hidden;margin:0}
 .wb-status-dialog progress::-webkit-progress-bar{background:var(--wb-border);border-radius:5px}
 .wb-status-dialog progress::-webkit-progress-value{background:var(--wb-accent);border-radius:5px}

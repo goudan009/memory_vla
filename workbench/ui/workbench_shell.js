@@ -99,21 +99,65 @@
     paintDevices();
   }
   const stateLabel=s=>deviceStates[s]||'状态未知';
+  // Use confirmed progress samples, not a guessed service lifetime.
+  const etaSamples=new Map();
+  function jobFraction(j){
+    const step=number(j.step??j.progress?.step),max=number(j.max_steps??j.optimizer_steps??j.progress?.max_steps),stop=number(j.stop_after_step);
+    if(j._kind==='training'&&step!==null&&max>0)return [step,stop>0?Math.min(max,stop):max,'步'];
+    const done=number(j.recorded_episodes??j.completed_episodes??j.progress?.recorded_episodes??j.progress?.completed_episodes??j.metrics?.episodes_total??j.completed??j.progress?.completed);
+    const budget=number(j.requested_episodes??j.progress?.requested_episodes??j.rollouts??j.episodes??j.total??j.progress?.total);
+    return (j._kind==='evaluation'||j._kind==='benchmark')&&done!==null&&budget>0?[done,budget,'回合']:null;
+  }
+  const etaKey=j=>JSON.stringify([j._source,j.device,j._kind,j._benchmark,j.run||j.id||j.output||j.folder||null]);
+  const etaRunning=j=>['running','training'].includes(stateOf(j))&&!isWaiting(j)&&j.worker_alive!==false&&j.progress?.worker_alive!==false;
+  function observeEta(j,now){
+    const f=jobFraction(j),key=etaKey(j);
+    if(!f||!etaRunning(j)||f[0]<0||f[0]>=f[1]||!(j.run||j.id||j.output||j.folder)){etaSamples.delete(key);return;}
+    const [done,total]=f,lifetime=String(j.worker_pid??j.pid??j.process?.pid??'')+'|'+String(j.start_ticks??j.started_at??'');
+    let p=etaSamples.get(key);
+    if(!p||p.total!==total||p.lifetime!==lifetime||done<p.done||now<=p.lastAt||now-p.lastAt>120000){
+      p={done,total,lifetime,at:now,lastAt:now,seconds:null};
+    }else{
+      if(done>p.done&&now-p.at>=5000){
+        const rate=(now-p.at)/1000/(done-p.done);
+        p={...p,done,at:now,seconds:p.seconds==null?rate:0.65*p.seconds+0.35*rate};
+      }
+      p.lastAt=now;
+    }
+    etaSamples.set(key,p);
+    if(now-p.at>Math.max(90000,3000*(p.seconds??0)))return;
+    const measured=number(j.timing?.recent_mean_step_seconds??j.progress?.recent_mean_step_seconds);
+    const seconds=j._kind==='training'&&measured>0?measured:p.seconds;
+    if(seconds>0&&Number.isFinite(seconds))j._etaSeconds=(total-done)*seconds;
+  }
+  function pruneEta(source,rows){
+    const keys=new Set(rows.map(etaKey));
+    for(const key of etaSamples.keys())if(JSON.parse(key)[0]===source&&!keys.has(key))etaSamples.delete(key);
+  }
+  function etaLabel(j){
+    if(j._kind==='inference')return '常驻服务';
+    if(!['training','evaluation','benchmark'].includes(j._kind)||!etaRunning(j))return '';
+    const f=jobFraction(j);
+    if(f&&f[0]>=f[1])return '收尾中';
+    const s=number(j._etaSeconds);
+    if(!(s>0))return f?'估算中':'暂不可估';
+    const mins=Math.max(1,Math.round(s/60));
+    return '约剩 '+(mins>=60?Math.floor(mins/60)+'h'+(mins%60?' '+mins%60+'m':''):mins+'m');
+  }
+  const etaHtml=j=>{const label=etaLabel(j);return label?'<small class="wb-job-eta" title="'+escape(j._kind==='inference'?'推理服务无固定结束时间':'按近期实际进度估算，保存、验证、长回合可能影响结果')+'">'+escape(label)+'</small>':'';};
   function jobRow(j,binding=null){
     const kind=kinds[j._kind]||'作业', state=stateOf(j), gpu=gpuIds(j), port=j.port??j.policy_port??j.config?.port??j.request?.evaluation?.policy_port;
     const path=typeof j.checkpoint==='string'?j.checkpoint:j.checkpoint?.path;
     const identity=[j.run,j.id,path,j.output,j.folder,j.config?.checkpoint].filter(v=>typeof v==='string').map(v=>v.match(/train\d+(?:\/step\d+)?/i)?.[0]).find(Boolean)||'';
     const name=identity.replace(/train/i,'Train').replace(/\/step(\d+)/i,(_,v)=>' · '+(Number(v)%1000===0?Number(v)/1000+'k':Number(v)))||j.title||j.name||kind;
     const title=String(j.notes||j.config?.notes||j.task_name||j.task_id||'').trim();
-    const step=number(j.step??j.progress?.step), max=number(j.max_steps??j.optimizer_steps??j.progress?.max_steps);
-    const done=number(j.recorded_episodes??j.completed_episodes??j.progress?.completed_episodes??j.metrics?.episodes_total??j.completed??j.progress?.completed), budget=number(j.requested_episodes??j.progress?.requested_episodes??j.rollouts??j.episodes??j.total??j.progress?.total);
-    const fraction=j._kind==='training'&&step!==null&&max>0?[step,max,'步']:(j._kind==='evaluation'||j._kind==='benchmark')&&done!==null&&budget>0?[done,budget,'回合']:null;
+    const fraction=jobFraction(j), eta=etaHtml(j);
     const target=j._kind==='training'?{type:'train',benchmark:j._benchmark,device:j.device,run:j.run||j.id,arm:j.arm||'baseline'}:j._kind==='evaluation'?{type:'launch-job',benchmark:j._benchmark,device:j.device,run:j.id,folder:j.folder}:j._kind==='inference'?{type:'launch-service',benchmark:j._benchmark,device:j.device,host:j.host,port,pid:j.pid,start_ticks:j.start_ticks,started_at:j.started_at}:null;
     const url='/?'+new URLSearchParams({benchmark:j._benchmark,page:j._kind==='training'?'training':'launch',...(target?{lineage_target:JSON.stringify(target)}:{})});
     const symbols={training:'<path d="M3 17 9 11l4 4 8-10M15 5h6v6"/>',inference:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',evaluation:'<path d="M9 3h6v4H9zM7 5H5v16h14V5h-2M8 14l3 3 5-6"/>',benchmark:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8M12 8v8"/>'};
     const icon='<span class="wb-job-kind" title="'+escape(kind)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(symbols[j._kind]||symbols.benchmark)+'</svg></span>';
-    const bound=binding?'<div class="wb-bound-consumers">'+(binding.rows.length?binding.rows.map(e=>{const exact=endpointList(e).some(x=>x.pid!=null&&x.start_ticks!=null&&String(x.pid)===String(j.pid)&&String(x.start_ticks)===String(j.start_ticks)&&Number(x.port)===Number(j.port??j.policy_port));const name=e.config?.mode||e.title||e.name||e.task_id||e.id||'';const meta=[machineLabel(e.device),gpuIds(e).length?'GPU '+gpuIds(e).join(', '):null,exact?null:'端口关联'].filter(Boolean).join(' · ');return '<div class="wb-bound-row"><div class="wb-bound-label"><span title="'+escape(name)+'">'+escape((kinds[e._kind]||'评估')+' · '+name)+'</span><small>'+escape(meta)+'</small></div><strong class="'+(['failed','interrupted','timeout'].includes(stateOf(e))?'wb-bound-error':isActive(e)?'wb-bound-active':'')+'">'+escape(stateLabel(stateOf(e)))+'</strong></div>';}).join('')+(binding.unknown?'<small class="wb-bound-note">部分状态待确认</small>':''):('<div class="wb-bound-row"><span>关联评估</span><strong>'+ (binding.unknown?'待确认':'尚无已登记评估')+'</strong></div>'))+'</div>':'';
-    const inner=icon+'<div class="wb-job-main"><div class="wb-job-title"><strong>'+escape(name)+'</strong><span class="wb-job-state '+(isWaiting(j)?'queued':'active')+'">'+escape(stateLabel(state))+'</span></div><small class="wb-job-meta">'+escape([kind,machineLabel(j.device),gpu.length?'GPU '+gpu.join(', '):null,port?'端口 '+port:null].filter(Boolean).join(' · '))+'</small>'+(title&&title!==identity&&title!==kind?'<p title="'+escape(title)+'">'+escape(title)+'</p>':'')+(fraction?'<div class="wb-job-progress-row"><progress class="wb-job-progress" max="'+fraction[1]+'" value="'+Math.max(0,Math.min(fraction[0],fraction[1]))+'"></progress><small>'+escape(fraction[0]+'/'+fraction[1])+'</small></div>':'')+bound+'</div>';
+    const bound=binding?'<div class="wb-bound-consumers">'+(binding.rows.length?binding.rows.map(e=>{const exact=endpointList(e).some(x=>x.pid!=null&&x.start_ticks!=null&&String(x.pid)===String(j.pid)&&String(x.start_ticks)===String(j.start_ticks)&&Number(x.port)===Number(j.port??j.policy_port));const name=e.config?.mode||e.title||e.name||e.task_id||e.id||'';const meta=[machineLabel(e.device),gpuIds(e).length?'GPU '+gpuIds(e).join(', '):null,exact?null:'端口关联'].filter(Boolean).join(' · ');return '<div class="wb-bound-row"><div class="wb-bound-label"><span title="'+escape(name)+'">'+escape((kinds[e._kind]||'评估')+' · '+name)+'</span><small>'+escape(meta)+'</small></div><strong class="'+(['failed','interrupted','timeout'].includes(stateOf(e))?'wb-bound-error':isActive(e)?'wb-bound-active':'')+'">'+escape(stateLabel(stateOf(e)))+'</strong>'+etaHtml(e)+'</div>';}).join('')+(binding.unknown?'<small class="wb-bound-note">部分状态待确认</small>':''):('<div class="wb-bound-row"><span>关联评估</span><strong>'+ (binding.unknown?'待确认':'尚无已登记评估')+'</strong></div>'))+'</div>':'';
+    const inner=icon+'<div class="wb-job-main"><div class="wb-job-title"><strong>'+escape(name)+'</strong><span class="wb-job-state '+(isWaiting(j)?'queued':'active')+'">'+escape(stateLabel(state))+'</span></div><small class="wb-job-meta">'+escape([kind,machineLabel(j.device),gpu.length?'GPU '+gpu.join(', '):null,port?'端口 '+port:null].filter(Boolean).join(' · '))+'</small>'+(title&&title!==identity&&title!==kind?'<p title="'+escape(title)+'">'+escape(title)+'</p>':'')+(fraction?'<div class="wb-job-progress-row"><progress class="wb-job-progress" max="'+fraction[1]+'" value="'+Math.max(0,Math.min(fraction[0],fraction[1]))+'"></progress><small>'+escape(fraction[0]+'/'+fraction[1])+'</small>'+eta+'</div>':(eta?'<div class="wb-job-progress-row wb-job-eta-only">'+eta+'</div>':''))+bound+'</div>';
     return target?'<a class="wb-device-job" href="'+escape(url)+'">'+inner+'<span class="wb-job-arrow" aria-hidden="true">›</span></a>':'<div class="wb-device-job">'+inner+'</div>';
   }
   function paintDevices(){
@@ -178,8 +222,8 @@
         if(!force&&ttl&&Date.now()-(sourceTimes.get(s.url)||0)<ttl&&jobSnapshots.has(s.url))return;
         try{const data=await read(s.url,s.device==='a6000'?5000:12000);if(!Array.isArray(data.jobs))throw Error('作业列表格式错误');sourceFailures.set(s.url,data.device_errors?Object.keys(data.device_errors).map(k=>k==='remote'?'a100':k):[]);const next=[];for(const j of data.jobs){const kind=s.kind||'benchmark';
           if(kind==='pipeline'&&!['queued','starting','loading','initializing','failed','interrupted'].includes(stateOf(j)))continue;
-          if(!active.has(stateOf(j))&&j.worker_alive!==true&&j.progress?.worker_alive!==true&&!( ['evaluation','benchmark','pipeline'].includes(kind)&&terminal.has(stateOf(j)) ))continue;const device=({remote:'a100','4090':'local',A100:'a100',A6000:'a6000'})[j.device]||j.device||s.device;next.push({...j,device,_source:s.url,_benchmark:j.benchmark||s.benchmark,_kind:kind});}jobSnapshots.set(s.url,next);sourceTimes.set(s.url,Date.now());}
-        catch{jobSnapshots.delete(s.url);sourceFailures.set(s.url,[s.device]);}finally{publish();}
+          if(!active.has(stateOf(j))&&j.worker_alive!==true&&j.progress?.worker_alive!==true&&!( ['evaluation','benchmark','pipeline'].includes(kind)&&terminal.has(stateOf(j)) ))continue;const device=({remote:'a100','4090':'local',A100:'a100',A6000:'a6000'})[j.device]||j.device||s.device;next.push({...j,device,_source:s.url,_benchmark:j.benchmark||s.benchmark,_kind:kind});}const now=Date.now();for(const j of next)observeEta(j,now);pruneEta(s.url,next);jobSnapshots.set(s.url,next);sourceTimes.set(s.url,now);}
+        catch{jobSnapshots.delete(s.url);pruneEta(s.url,[]);sourceFailures.set(s.url,[s.device]);}finally{publish();}
       })]);
     })().finally(()=>{sampled=true;lastReadAt=Date.now();sampledAt=new Date().toLocaleTimeString();pending=null;paintDevices();});
     paintDevices();return pending;
