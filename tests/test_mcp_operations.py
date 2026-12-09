@@ -233,6 +233,15 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError,'target'):
                 await s.preview('/tmp',None,'ssh','a'*40)
 
+    def test_unit_state_requests_empty_stop_properties(self):
+        from types import SimpleNamespace
+        name=s.TARGETS['workbench'][0]
+        raw='LoadState=loaded\nActiveState=active\nSubState=running\nMainPID=123\nControlGroup=/test\nKillMode=process\nExecStop=\nExecStopPost=\n'
+        with patch.object(s.subprocess,'run',return_value=SimpleNamespace(stdout=raw)) as call:
+            row=s.unit_state(name,inspect_children=False)
+            self.assertIn('--all',call.call_args.args[0])
+            self.assertTrue(row['stop_hooks_clear'])
+
     async def test_process_only_web_reload_binds_stop_policy_not_query_pids(self):
         unit={'unit':s.TARGETS['workbench'][0],'pid':1,'child_pids':[2],
               'kill_mode':'process','stop_hooks_clear':True}

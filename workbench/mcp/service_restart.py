@@ -94,7 +94,7 @@ def manager_cgroup_pids(name, cg):
 def unit_state(name, *, inspect_children=True):
     if name not in PORTS:
         raise ValueError('service not registered')
-    result = subprocess.run(['systemctl','--user','show',name,
+    result = subprocess.run(['systemctl','--user','show','--all',name,
         '--property=LoadState,ActiveState,SubState,MainPID,ControlGroup,Result,KillMode,ExecStop,ExecStopPost'],
         capture_output=True,text=True,timeout=5,check=True)
     values = dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
