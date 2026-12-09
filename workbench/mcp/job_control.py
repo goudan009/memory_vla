@@ -265,8 +265,11 @@ class JobControl:
         # No caller-provided URL, route, shell command, or deletion operation.
         _kind(kind)
         valid = {"preview", "start", "pause" if kind == "evaluation" else "stop"}
+        if kind == "training":
+            valid.add("resume")
         if action not in valid:
             raise _fail("unsupported job operation")
+        read_only = action == "preview" or (action == "resume" and config.get("preview") is True)
         body = _json(config)
         if len(body) > MAX_BODY:
             raise _fail("native request exceeds 8192 bytes")
@@ -277,12 +280,12 @@ class JobControl:
                     content=body, headers={"Content-Type": "application/json"})
         except httpx.HTTPError as exc:
             raise _fail("Native response unavailable; inspect job inventory before retrying.",
-                        "submission_unknown" if action != "preview" else "workbench_unreachable") from exc
+                        "workbench_unreachable" if read_only else "submission_unknown") from exc
         try:
             value = response.json()
         except ValueError as exc:
             raise _fail("Invalid native JSON; inspect job inventory before retrying.",
-                        "submission_unknown" if action != "preview" else "invalid_response") from exc
+                        "invalid_response" if read_only else "submission_unknown") from exc
         # Native Workbench mutations return 202 Accepted as well as 200 OK.
         # An accepted request is not proof that the worker is ready or stopped.
         accepted = (200,) if action == "preview" else (200, 202)
@@ -290,14 +293,14 @@ class JobControl:
             if not isinstance(value, dict) or not value or value.get("error") or value.get("ok") is False:
                 message = value.get("error") if isinstance(value, dict) else None
                 raise WorkbenchError(
-                    "invalid_response" if action == "preview" else "submission_unknown",
+                    "invalid_response" if read_only else "submission_unknown",
                     str(message or "Invalid native acceptance receipt; inspect inventory before retrying.")[:2000],
                     status=response.status_code)
             return value
         message = value.get("error") if isinstance(value, dict) else None
         # Unexpected 2xx and 5xx may still follow a real mutation. Never auto-retry.
         uncertain = response.is_success or response.status_code >= 500
-        code = "submission_unknown" if action != "preview" and uncertain else "native_rejected"
+        code = "submission_unknown" if not read_only and uncertain else "native_rejected"
         raise WorkbenchError(code, str(message or f"Native HTTP {response.status_code}")[:2000],
                              status=response.status_code)
 
@@ -351,7 +354,58 @@ class JobControl:
             if expected and actual != expected:
                 raise _fail("ready policy checkpoint hash mismatch")
 
+    async def _resume_preview(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Use the existing native resume contract, never caller-defined paths.
+        Resume the same training identity, not a new recipe or run.
+        """
+        if (set(request) - {"operation", "run_id", "reason", "discard_unsaved_steps"}
+                or request.get("operation") != "resume"
+                or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02)__train[0-9]{3,}(?:__preflight[0-9]{3,})?", str(request.get("run_id", "")))):
+            raise _fail("resume requires one canonical existing B1K2026 training ID")
+        reason = request.get("reason")
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 300:
+            raise _fail("resume requires a concise explicit reason")
+        discard = request.get("discard_unsaved_steps", False)
+        if type(discard) is not bool:
+            raise _fail("discard_unsaved_steps must be boolean")
+        run = request["run_id"]
+        detail = (await self.detail("training", run)).get("job") or {}
+        resume = detail.get("resume") or {}
+        if (detail.get("id") != run or detail.get("worker_alive") is not False
+                or detail.get("state") not in ("paused", "failed", "cancelled", "queued", "waiting_for_gpus")
+                or resume.get("available") is not True
+                or (detail.get("queue") or {}).get("supervisor_alive") is True):
+            raise _fail("native resume is unavailable or a supervisor/worker is still active")
+        pending = resume.get("unsaved_steps", 0)
+        if type(pending) is not int or pending < 0 or bool(pending) != discard:
+            raise _fail("explicitly acknowledge the actual unsaved steps; no silent rollback")
+        confirmation = resume.get("recovery_confirmation") or {}
+        payload = {"run": run, "device": "a100", "benchmark": BENCHMARK,
+                   "enqueue": True, "preview": True, "reason": reason}
+        # Only use the checkpoint and source hashes returned by the exact native
+        # job's own recovery affordance. No caller-supplied paths or source edits.
+        for key in ("expected_checkpoint", "expected_adapter_source_sha256"):
+            if key in confirmation:
+                payload[key] = confirmation[key]
+        if discard:
+            if confirmation.get("discard_unsaved_steps") is not True:
+                raise _fail("native recovery does not authorize unsaved-step rollback")
+            payload["discard_unsaved_steps"] = True
+        if detail.get("state") == "failed" and not resume.get("queue_restart") and not (
+                payload.get("expected_checkpoint") and payload.get("expected_adapter_source_sha256")):
+            raise _fail("failed training lacks native recovery identity")
+        receipt = await self._post("training", "resume", payload)
+        if receipt.get("state") != "preview" or receipt.get("run") != run:
+            raise _fail("native resume preview identity mismatch", "invalid_response")
+        digest = hashlib.sha256(_json({"kind": "training_resume", "request": request,
+            "native_request": payload, "native_preview": receipt})).hexdigest()
+        return {"ok": True, "status": "preview", "kind": "training", "operation": "resume",
+                "preview_sha256": digest, "request": request, "native_request": payload,
+                "native_preview": receipt}
+
     async def preview(self, kind: str, request: dict[str, Any]) -> dict[str, Any]:
+        if kind == "training" and isinstance(request, dict) and request.get("operation") == "resume":
+            return await self._resume_preview(request)
         config = _request_config(kind, request)
         if kind == "evaluation":
             await self._check_policy(config)
@@ -361,6 +415,19 @@ class JobControl:
                 "request": config, "native_preview": receipt}
 
     async def start(self, kind: str, request: dict[str, Any], preview_sha256: str) -> dict[str, Any]:
+        if kind == "training" and isinstance(request, dict) and request.get("operation") == "resume":
+            preview = await self._resume_preview(request)
+            if preview["preview_sha256"] != preview_sha256:
+                raise _fail("resume state or checkpoint changed; obtain a fresh preview", "preview_mismatch")
+            payload = dict(preview["native_request"], preview=False)
+            receipt = await self._post("training", "resume", payload)
+            actual = _identity("training", receipt)
+            if actual != request["run_id"]:
+                raise _fail("native resume receipt missing exact identity; inspect inventory; do not retry",
+                            "submission_unknown")
+            return {"ok": True, "status": "submitted", "kind": "training", "operation": "resume",
+                    "job_id": actual, "native_receipt": receipt,
+                    "note": "Resume submission is not proof of running or first new step."}
         config = _request_config(kind, request)
         # Re-run the authoritative native validator. No cached preview bypasses it.
         preview = await self.preview(kind, config)
@@ -393,7 +460,7 @@ class JobControl:
                     result[key] = detail[key][-100:]
             detail_job = detail.get("job") or {}
             if isinstance(detail_job, dict):
-                for key in ("resume", "additional_training"):
+                for key in ("resume", "additional_training", "queue", "error"):
                     if key in detail_job:
                         result[key] = detail_job[key]
             for key in ("epoch_progress", "checkpoint_index", "log_tail"):

@@ -577,7 +577,7 @@ async def _start_native(kind: str, request: dict[str, Any], preview_sha256: str,
 
 
 @mcp.tool(name="start_training", title="Start native training",
-          description="Start one B1K2026 A100 training using an existing agent_plan binding and matching preview. Unique request_id required. Verify worker and first step separately.",
+          description="Start one B1K2026 A100 training with an agent_plan binding and matching preview, or resume an existing native run with request {operation: resume, run_id, reason, discard_unsaved_steps}. Preview the identical request first. Unique request_id required. Verify worker and first step separately.",
           annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def start_training(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
     return await _start_native("training", request, preview_sha256, request_id)

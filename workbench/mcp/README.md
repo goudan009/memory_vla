@@ -203,3 +203,7 @@ Run the tests in the MCP virtual environment, then restart only
 memory-vla-mcp.service, not 8765, CloudCLI, or any GPU worker. Refresh the
 connected MCP tool list and first verify read-only get_job_detail on existing
 records; use native preview before any explicitly authorized launch.
+
+### Native training recovery
+
+Use `preview_job(kind="training", request={"operation":"resume","run_id":<exact existing run>,"reason":<reason>,"discard_unsaved_steps":true|false})`, then `start_training` with the identical request and preview digest. The adapter uses the native job's current resume affordance and authoritative checkpoint/source identity, not arbitrary caller paths. An explicit true flag is required only for recorded unsaved-step rollback. No new run ID, changed training recipe, or duplicate live worker; the native backend archives discarded metrics. Inspect job detail (including native queue/error) after submission. Diagnose real storage or hardware errors before retrying.

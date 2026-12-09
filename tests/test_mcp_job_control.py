@@ -38,6 +38,54 @@ def inference():
 
 
 class TestJobControl(unittest.IsolatedAsyncioTestCase):
+
+    async def test_resume_uses_exact_native_recovery_and_preview(self):
+        from unittest.mock import AsyncMock
+        control = Fake()
+        run = "b1k2026__v0__v00__train010__preflight002"
+        checkpoint = "/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train010/preflight002/step000002/checkpoint"
+        detail = {"job": {"id": run, "state": "failed", "worker_alive": False,
+            "resume": {"available": True, "unsaved_steps": 2, "recovery_confirmation": {
+                "expected_checkpoint": checkpoint, "expected_adapter_source_sha256": {"worker.py": "a"*64},
+                "discard_unsaved_steps": True}}}}
+        request = {"operation": "resume", "run_id": run, "reason": "retry verified storage recovery",
+                   "discard_unsaved_steps": True}
+        async def post(kind, action, payload):
+            self.assertEqual((kind,action), ("training","resume"))
+            self.assertEqual(payload["run"], run)
+            self.assertEqual(payload["expected_checkpoint"], checkpoint)
+            self.assertTrue(payload["discard_unsaved_steps"])
+            control.calls.append(dict(payload))
+            return {"state": "preview" if payload["preview"] else "queued", "run": run,
+                    "optimizer_step": 2}
+        with patch.object(control, "detail", new=AsyncMock(return_value=detail)), patch.object(control, "_post", side_effect=post):
+            for bad in (dict(request, discard_unsaved_steps=False), dict(request, expected_checkpoint="/wrong")):
+                with self.assertRaises(WorkbenchError):
+                    await control.preview("training", bad)
+            preview = await control.preview("training", request)
+            result = await control.start("training", request, preview["preview_sha256"])
+            self.assertEqual(result["job_id"], run)
+            self.assertEqual([p["preview"] for p in control.calls], [True, True, False])
+            detail["job"]["worker_alive"] = True
+            with self.assertRaises(WorkbenchError):
+                await control.start("training", request, preview["preview_sha256"])
+            self.assertEqual(len(control.calls), 3)
+
+    async def test_resume_preview_accepts_native_http202_without_mutation(self):
+        native_client = httpx.AsyncClient
+        calls = []
+        def handler(request):
+            calls.append((request.url.path, json.loads(request.content)))
+            return httpx.Response(202, json={"run": "b1k2026__v0__v00__train010", "state": "preview"})
+        transport = httpx.MockTransport(handler)
+        control = JobControl(WorkbenchClient("http://127.0.0.1:8765"))
+        with patch("workbench.mcp.job_control.httpx.AsyncClient",
+                   side_effect=lambda **kwargs: native_client(transport=transport, **kwargs)):
+            await control._post("training", "resume", {"preview": True})
+            with self.assertRaises(WorkbenchError):
+                await control._post("inference", "resume", {"preview": True})
+        self.assertEqual(calls, [("/api/training/resume", {"preview": True})])
+
     async def test_preview_start_and_changed_config(self):
         control = Fake()
         preview = await control.preview("inference", inference())
