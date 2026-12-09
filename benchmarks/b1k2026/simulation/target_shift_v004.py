@@ -35,7 +35,7 @@ def service():
     job=matches[0];s=job["serve_spec"]
     if (job["checkpoint_sha256"]!=CHECKPOINT or s.get("visual_grounding")!=POLICY_MODE
             or s.get("task_name")!="make_microwave_popcorn" or s.get("rtc") is not False
-            or s.get("control_mode")!="temporal_ensemble" or s.get("gpu_index")!=3
+            or s.get("control_mode")!="temporal_ensemble" or s.get("gpu_index")!=1
             or not job.get("pid") or not job.get("start_ticks")):
         raise ValueError("v004 native service identity mismatch")
     return {k:v for k,v in job.items() if k!="log_tail"}
@@ -132,7 +132,7 @@ def worker(spec,output):
             obs,_=env.get_obs();state.obs=evaluator._preprocess_obs(obs[0],state)
             batch=evaluator._batch_obs()
             conditions[name]={k:array(v).copy() for k,v in batch.items()}
-            originals[name]=batch
+            originals[name]={k:v.detach().clone() if hasattr(v,"detach") else __import__("copy").deepcopy(v) for k,v in batch.items()}
             f=fields(conditions[name]);rid=sha_json(dict(name=name,fields=f,snapshot=SNAPSHOT))
             mask_receipt=masks.capture(dict(request_id=rid,fields=f,identity=dict(condition=name,snapshot=SNAPSHOT)))
             # Actual mask and RGB hash equality enforced by TargetMaskCapture.
