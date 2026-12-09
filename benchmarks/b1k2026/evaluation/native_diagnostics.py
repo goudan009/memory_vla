@@ -325,7 +325,7 @@ class Observer:
         try:self.stack.close()
         except Exception as exc:self.errors.add(type(exc).__name__)
 
-    def finish(self):
+    def finish(self,raw_observation=None):
         result=dict(layers=self.layers,calls=self.calls,decoded_action_groups=self.chunks,
                     attention=[],cameras=[],errors=sorted(self.errors))
         try:
@@ -349,6 +349,24 @@ class Observer:
                 if n>2048 or offset+n>len(ids):return result
                 cam=dict(name=str(name),rows=rows,cols=cols,indices=ids[offset:offset+n])
                 offset+=n
+                if self.images is not None and raw_observation is not None:
+                    try:
+                        from .target_mask_capture import array
+                        processed=self.images[i].transpose(1,2,0)
+                        matches=[]
+                        for wire_key,raw in raw_observation.items():
+                            if not wire_key.endswith("::rgb"):continue
+                            raw=array(raw)
+                            if raw.ndim==4 and raw.shape[0]==1:raw=raw[0]
+                            if raw.ndim!=3 or raw.shape[-1] not in (3,4):continue
+                            raw=raw[...,:3]
+                            if raw.shape==processed.shape and (np.array_equal(raw,processed) or
+                                raw.dtype==np.uint8 and processed.dtype.kind=="f" and np.array_equal(raw.astype(processed.dtype)/255,processed)):
+                                matches.append(wire_key)
+                        if len(matches)==1:
+                            cam["wire_key"]=matches[0]
+                            cam["raw_grid_aligned"]=True
+                    except Exception:pass
                 if self.images is not None:
                     try:
                         from PIL import Image
@@ -411,7 +429,7 @@ def install(wrapper,output,checkpoint,budget):
         finally:
             observer.close()
         try:
-            capture=observer.finish()
+            capture=observer.finish(obs)
             record=dict(schema=SCHEMA,request=request,connection=connection,
                         returned_action=action_signature(action),capture=capture)
             raw=encode(record)

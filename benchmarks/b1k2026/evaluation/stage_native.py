@@ -146,6 +146,13 @@ def run(spec,output):
         from benchmarks.b1k2026.simulation.semantic_trace import physical_observation
         from .target_mask_capture import TargetMaskCapture, NOTE, MAX_SAMPLES as TARGET_CAP
         target_capture=None
+        native_masks=None
+        if native_capture:
+            try:
+                from .target_mask_capture import StageInstanceMasks
+                native_masks=StageInstanceMasks(robot)
+            except Exception as error:
+                print("NATIVE_TARGET_MASK_UNAVAILABLE "+type(error).__name__,flush=True)
         if job.get('notes')==NOTE:
             if not bound or job.get('engineering_smoke') is not True or not measure_target_stage(plan):
                 raise ValueError('target mask pilot requires independent bound grasp engineering job')
@@ -213,6 +220,8 @@ def run(spec,output):
                     frozen=next(u for u in plan['units'] if u['unit_id']==unit['unit_id'])
                     native_journal=Journal(output,job['job_id'],unit['unit_id'],
                         unit['attempt']-frozen['attempt']+1,plan['checkpoint_sha256'],native_capture)
+                    if native_masks is not None:
+                        native_journal.mask_capture=lambda req:native_masks.capture(req,backend.active_stage)
                 except Exception as error:
                     print('NATIVE_DIAGNOSTIC_JOURNAL_UNAVAILABLE '+type(error).__name__,flush=True)
             seed_everything(unit['seed'])
@@ -276,6 +285,8 @@ def run(spec,output):
         finally:
             if target_capture is not None:
                 target_capture.close()
+            if native_masks is not None:
+                native_masks.close()
     return 130 if stopped else 0 if summary['remaining_units']==0 else 1
 
 

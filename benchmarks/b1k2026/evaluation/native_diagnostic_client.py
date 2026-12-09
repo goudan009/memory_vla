@@ -50,6 +50,7 @@ class Journal:
         self.stream=self.path.open("xb")
         self.digest=hashlib.sha256()
         self.seen=set()
+        self.mask_capture=None
         self._write(dict(event="start",schema=nd.SCHEMA,identity=self.identity))
 
     def _write(self,row):
@@ -79,7 +80,11 @@ class Journal:
                     wire,evidence=nd.make_request(incoming,dict(owner.identity,tick=tick))
                     packed=packer.pack(wire)
                     # The exact pack boundary has accepted the tagged ndarray.
-                    owner._write(dict(event="request",request=evidence))
+                    row=dict(event="request",request=evidence)
+                    if owner.mask_capture is not None:
+                        try:row["target_masks"]=owner.mask_capture(evidence)
+                        except Exception as error:row["target_mask_error"]=type(error).__name__
+                    owner._write(row)
                     request=evidence
                     return packed
                 except Exception:
@@ -117,7 +122,7 @@ def _journal(output,receipt,expected):
     rows=[json.loads(line) for line in raw.splitlines() if line.strip()]
     if not rows or rows[0]!=dict(event="start",schema=nd.SCHEMA,identity=identity) or rows[-1]!={"event":"stop"}:
         raise ValueError("journal not finalized")
-    requests={};returned={}
+    requests={};returned={};masks={}
     for row in rows[1:-1]:
         if row.get("event")=="request":
             request=row["request"];rid=request["request_id"]
@@ -125,13 +130,14 @@ def _journal(output,receipt,expected):
             if (rid in requests or any(request["identity"].get(k)!=v for k,v in identity.items())):
                 raise ValueError("ambiguous request")
             requests[rid]=request
+            if isinstance(row.get("target_masks"),dict):masks[rid]=row["target_masks"]
         elif row.get("event")=="returned":
             rid=row["request_id"]
             if rid not in requests or rid in returned:raise ValueError("ambiguous response")
             returned[rid]=row["action"]
         else:raise ValueError("unknown journal event")
     if len(requests)>identity["max_samples"]:raise ValueError("journal sample budget exceeded")
-    return [(r,returned[rid]) for rid,r in requests.items() if rid in returned]
+    return [(r,returned[rid],masks.get(rid)) for rid,r in requests.items() if rid in returned]
 
 
 def _stage_units(output,job,plan):
@@ -157,10 +163,10 @@ def _stage_units(output,job,plan):
                           checkpoint_sha256=job["checkpoint_sha256"],**job["native_diagnostics"])
             samples=_journal(output,receipt,expected)
             verified=[]
-            for req,sig in samples:
+            for req,sig,mask in samples:
                 t=req["identity"]["tick"]
                 if t in actions and t+1 in steps and sig==action_signature(np.asarray(actions[t],dtype=np.float32))==action_signature(np.asarray(steps[t+1],dtype=np.float32)):
-                    verified.append((req,sig))
+                    verified.append((req,sig,mask))
             yield stem,dict(kind="stage",unit_id=row["unit_id"],attempt_index=attempt,
                             trace_sha256=nd.sha(raw),checkpoint_sha256=job["checkpoint_sha256"]),verified
         except (OSError,ValueError,KeyError,TypeError):
@@ -194,10 +200,10 @@ def _full_units(output,job):
             expected=dict(job_id=job["job_id"],scope=_scope(output),episode=episode,attempt=1,
                           checkpoint_sha256=job["checkpoint_sha256"],**job["native_diagnostics"])
             verified=[]
-            for req,sig in _journal(output,receipt,expected):
+            for req,sig,mask in _journal(output,receipt,expected):
                 tick=req["identity"]["tick"]
                 if tick+1 in actions and sig==action_signature(np.asarray(actions[tick+1],dtype=np.float32)):
-                    verified.append((req,sig))
+                    verified.append((req,sig,mask))
             yield nd.safe_name(path.stem),dict(kind="full",instance_id=instance,rollout_id=rollout,
                 result_sha256=nd.sha(raw),motion_sha256=nd.sha(motion_raw),checkpoint_sha256=job["checkpoint_sha256"]),verified
         except (OSError,ValueError,KeyError,TypeError):
@@ -211,7 +217,7 @@ def _fetch(serve,requests):
     remote=serve.get("external_verifier")
     for start in range(0,len(requests),MAX_FETCH):
         group=requests[start:start+MAX_FETCH]
-        names={req["request_id"]:nd.relative(req).as_posix() for req,_ in group}
+        names={req["request_id"]:nd.relative(req).as_posix() for req,_,_ in group}
         if remote:
             code=r'''
 import json
@@ -236,13 +242,19 @@ print(json.dumps(out,allow_nan=False,separators=(",",":")))
             for rid,rel in names.items():
                 try:values[rid]=json.loads(_read(root/rel,nd.MAX_RECORD))
                 except (OSError,ValueError):pass
-        for req,sig in group:
+        for req,sig,mask in group:
             row=values.get(req["request_id"])
             if (not isinstance(row,dict) or row.get("schema")!=nd.SCHEMA or row.get("request")!=req
                 or row.get("returned_action")!=sig or not isinstance(row.get("capture"),dict)):continue
             if len(nd.encode(row))>nd.MAX_RECORD:continue
-            yield dict(control_tick=req["identity"]["tick"],request_id=req["request_id"],
-                       observation_sha256=req["observation_sha256"],capture=row["capture"])
+            result=dict(control_tick=req["identity"]["tick"],request_id=req["request_id"],
+                        observation_sha256=req["observation_sha256"],capture=row["capture"])
+            if mask:
+                try:
+                    from .target_mask_capture import aligned_target_metrics
+                    result["target_masks"]=aligned_target_metrics(row["capture"],mask,req)
+                except Exception:pass
+            yield result
 
 
 def collect(output,serve,evaluate):

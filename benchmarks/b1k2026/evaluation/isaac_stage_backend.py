@@ -115,4 +115,5 @@ class IsaacStageBackend:
         return self._call(self.predicates.goal, goal_ref)
 
     def precondition(self, stage):
+        self.active_stage=stage["stage_id"]
         return self._call(self.predicates.precondition, stage)

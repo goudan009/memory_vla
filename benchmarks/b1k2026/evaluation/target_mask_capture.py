@@ -128,3 +128,90 @@ class TargetMaskCapture:
             json.dump(receipt,f,allow_nan=False)
         self.count+=1
         return receipt
+
+# Native stage instance evidence: same-render RGB identity, never policy input.
+class StageInstanceMasks:
+    def __init__(self,robot):
+        from omnigibson.sensors import VisionSensor
+        self.originals=[]
+        sensors=[s for s in robot.sensors.values() if isinstance(s,VisionSensor) and "rgb" in s.modalities]
+        if len(sensors)!=3:raise ValueError("expected three native RGB sensors")
+        try:
+            for sensor in sensors:
+                original=sensor.get_obs
+                existing=set(sensor.modalities)
+                self.originals.append((sensor,original,existing))
+                for mode in ("seg_semantic","seg_instance"):
+                    if mode not in sensor.modalities:sensor.add_modality(mode)
+                def filtered(original=original,existing=existing):
+                    obs,info=original()
+                    return ({k:v for k,v in obs.items() if k in existing},
+                            {k:v for k,v in info.items() if k in existing})
+                sensor.get_obs=filtered
+        except Exception:
+            self.close()
+            raise
+    close=TargetMaskCapture.close
+
+    def capture(self,request,stage_id):
+        import base64
+        import io
+        from PIL import Image
+        from .task40_predicates import STAGE_IDS,OBJECTS
+        index=STAGE_IDS.index(stage_id)
+        key=("microwave","microwave","bag","bag","microwave","microwave","microwave","microwave")[index]
+        target=OBJECTS[key]
+        fields={k:v for k,v in request["fields"].items() if k.endswith("::rgb")}
+        if len(fields)!=3:raise ValueError("three wire RGB fields required")
+        result={}
+        for sensor,original,_ in self.originals:
+            obs,info=original()
+            rgb=array(obs["rgb"])
+            keys=[k for k,v in fields.items() if rgb_match(rgb,v)]
+            if len(keys)!=1 or keys[0] in result:raise ValueError("ambiguous wire RGB match")
+            m,ids=target_mask(obs["seg_instance"],info["seg_instance"],target)
+            if m.shape!=rgb.shape[:2] or m.size>4_000_000:raise ValueError("mask shape differs")
+            stream=io.BytesIO()
+            Image.fromarray(m.astype(np.uint8)*255).save(stream,format="PNG")
+            payload=base64.b64encode(stream.getvalue()).decode("ascii")
+            if len(payload)>8000:raise ValueError("mask exceeds bounded journal budget")
+            result[keys[0]]=dict(shape=list(m.shape),png=payload,pixels=int(m.sum()),rgb_fingerprint=fields[keys[0]])
+        if set(result)!=set(fields):raise ValueError("incomplete mask evidence")
+        return dict(stage_id=stage_id,target=target,target_key=key,cameras=result)
+
+def aligned_target_metrics(capture,evidence,request):
+    """Only calculate overlap on a verified unchanged spatial grid."""
+    import base64
+    import io
+    from PIL import Image
+    if not isinstance(evidence,dict):return None
+    cameras=evidence.get("cameras",{})
+    if len(cameras)!=3:return None
+    decoded={}
+    for key,entry in cameras.items():
+        if entry.get("rgb_fingerprint")!=request["fields"].get(key):return None
+        png=entry.get("png")
+        if not isinstance(png,str) or len(png)>8000:return None
+        with Image.open(io.BytesIO(base64.b64decode(png,validate=True))) as im:
+            if im.format!="PNG" or im.mode!="L" or im.width*im.height>4_000_000:return None
+            a=np.asarray(im)
+            if list(a.shape)!=entry["shape"] or not np.isin(a,[0,255]).all() or int((a>0).sum())!=entry["pixels"]:return None
+            decoded[key]=(a>0).astype(np.float32)
+    stats=[]
+    for cam in capture.get("cameras",[]):
+        key=cam.get("wire_key")
+        if cam.get("raw_grid_aligned") is not True or key not in decoded:continue
+        m=decoded[key]
+        grid=np.asarray(Image.fromarray(m).resize((cam["cols"],cam["rows"]),resample=Image.Resampling.BOX)).reshape(-1)
+        area=float(grid.mean())
+        for layer in capture.get("attention",[]):
+            w=next((x for x in layer.get("maps",[]) if x["name"]==cam["name"]),None)
+            if w is None:continue
+            weights=np.asarray(w["weights"],dtype=float)
+            if weights.shape!=grid.shape or not np.isfinite(weights).all() or np.any(weights<0):continue
+            mass=float(weights.sum())
+            inside=float(np.dot(weights,grid))
+            stats.append(dict(camera=cam["name"],layer=layer["layer"],target_area=area,
+                target_mass=inside,camera_conditioned_mass=inside/mass if mass>0 and area>0 else None,
+                enrichment=inside/mass/area if mass>0 and area>0 else None))
+    return dict(**evidence,metrics=stats,alignment="exact raw/processor RGB grid only")
