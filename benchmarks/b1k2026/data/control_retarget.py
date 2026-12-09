@@ -57,6 +57,17 @@ def pose_error(actual,target):
     from scipy.spatial.transform import Rotation
     return np.r_[actual[:3,3]-target[:3,3],Rotation.from_matrix(target[:3,:3].T@actual[:3,:3]).as_rotvec()]
 
+def initial_ik_seed(measured,lo,hi,atol=1e-5):
+    """Project only numerical measured-state overshoot; never extend bounds."""
+    measured,lo,hi=map(lambda x:np.asarray(x,dtype=float),(measured,lo,hi))
+    if measured.shape!=lo.shape or lo.shape!=hi.shape or not all(np.isfinite(x).all() for x in (measured,lo,hi)) or np.any(lo>=hi):
+        raise ValueError('invalid joint limit contract')
+    seed=np.clip(measured,lo,hi)
+    if np.max(np.abs(seed-measured))>atol:
+        raise ValueError('measured joint exceeds hard bound beyond numeric tolerance')
+    return seed,float(np.max(np.abs(seed-measured)))
+
+
 def solve_step(fk,target,previous,lo,hi,max_delta=.10):
     from scipy.optimize import least_squares
     lo=np.maximum(lo,previous-max_delta);hi=np.minimum(hi,previous+max_delta)
@@ -161,7 +172,8 @@ def retarget(report_path,urdf,root,arm='right',start_mode='original'):
     bounds={name:limit for name,_,_,_,limit in chain.parts}
     lo=np.array([max(mapping[i]['lower'],bounds[n][0]) for n,i in zip(right,idx)])
     hi=np.array([min(mapping[i]['upper'],bounds[n][1]) for n,i in zip(right,idx)])
-    previous=q[start,idx].copy()
+    previous,projection=initial_ik_seed(q[start,idx],lo,hi)
+    result.update(initial_seed_projection_rad=projection,initial_seed_tolerance_rad=1e-5)
     def fk(x):
         fixed=q[start].copy();fixed[idx]=x
         return base[start]@chain.fk(fixed)

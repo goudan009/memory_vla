@@ -24,3 +24,14 @@ def test_approach_start_excludes_contact_and_short_tail():
             physical_contacts={'right':{'fingers':[{'known':True,'pairs':[['a','b']] if contact else []},{'known':True,'pairs':[]}]}}))
     rows=[row(.8),row(.29,contact=True),row(.28)]+[row(.1)]*30+[row(.01,held=True)]
     assert select_approach_start(rows,'right')==2
+
+def test_initial_seed_numeric_projection_does_not_expand_bounds():
+    from benchmarks.b1k2026.data.control_retarget import initial_ik_seed
+    import numpy as np
+    import pytest
+    lo=np.array([-1.,-1.]);hi=np.array([1.,1.])
+    seed,delta=initial_ik_seed([1.0000014,-.5],lo,hi)
+    assert np.all(seed<=hi) and np.all(seed>=lo)
+    assert 1e-6<delta<2e-6
+    with pytest.raises(ValueError,match='beyond numeric'):
+        initial_ik_seed([1.001,-.5],lo,hi)

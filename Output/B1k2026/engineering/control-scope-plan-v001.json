@@ -1,7 +1,7 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase2_original_trajectory_ik_failed_approach_candidate_pending",
+  "status": "phase2_approach_initial_numeric_overshoot_fix_pending_test",
   "steps": [
     {
       "id": "E01",
@@ -16,7 +16,7 @@
     {
       "id": "E03",
       "title": "专家回放与可达性证书",
-      "status": "original_295_step_ik_failed_131_steps_approach_variant_pending"
+      "status": "approach_frame_1883_selected_ik_seed_projection_pending"
     },
     {
       "id": "E04",
@@ -67,6 +67,16 @@
       "kinematic_candidate": false,
       "execution_verified": false,
       "decision": "Use deterministic first noncontact 20–30cm bag-origin crossing with >=30 controls before held; certify exact restored state and physical replay before collecting data."
+    },
+    "approach": {
+      "frame": 1883,
+      "control_tick": 143,
+      "distance_m": 0.2971413019,
+      "remaining_steps": 152,
+      "steps_before_held": 142,
+      "both_fingers_no_contact": true,
+      "initial_right_joint6_overshoot_rad": 0.0000013684768677,
+      "training_ready": false
     }
   }
 }
