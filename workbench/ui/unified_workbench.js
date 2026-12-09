@@ -540,8 +540,8 @@ function paintEngineering(d){
 }
 async function refreshEngineering(){
  if(engineeringLoading)return;engineeringLoading=true;const button=$('refresh-engineering-status');button.disabled=true;
- try{const d=await api('/api/engineering-status',25000);if($('engineering-status-dialog').open)paintEngineering(d);}
- catch(e){if($('engineering-status-dialog').open)$('engineering-status-content').textContent='工程状态暂不可查，请刷新重试。';}
+ try{const response=await fetch('/api/engineering-status',{cache:'no-store',signal:AbortSignal.timeout(30000)});if(response.status===404)throw Error('工作台后端尚未加载工程状态接口（HTTP 404）');if(!response.ok)throw Error('工程状态接口 HTTP '+response.status);const d=await response.json();if($('engineering-status-dialog').open)paintEngineering(d);}
+ catch(e){if($('engineering-status-dialog').open)$('engineering-status-content').textContent=e.name==='TimeoutError'||e.name==='AbortError'?'工程状态读取超时，请刷新重试。':e.message||'工程状态连接失败';}
  finally{engineeringLoading=false;button.disabled=false;}
 }
 $('open-engineering-status').onclick=()=>{if(!$('engineering-status-dialog').open)$('engineering-status-dialog').showModal();void refreshEngineering();};
