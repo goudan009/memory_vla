@@ -148,6 +148,19 @@ def capture_forward(wrapper,obs,output,donor=None,intervention=None):
         b=args[0]
         for k in ("input_ids","attention_mask","image_grid_thw"):
             layout[k]=snapshot(b[k])
+        # Find exact token spans for the named object using the actual
+        # tokenizer and IDs, rather than a guessed text-token index.
+        ids=array(layout["input_ids"])[0].tolist()
+        tokenizer=wrapper.policy.processor.processor.tokenizer
+        target_queries.clear()
+        for phrase in (" popcorn bag","popcorn bag"):
+            needle=tokenizer.encode(phrase,add_special_tokens=False)
+            if not needle:continue
+            for start in range(len(ids)-len(needle)+1):
+                if ids[start:start+len(needle)]==needle:
+                    target_queries.extend(range(start,start+len(needle)))
+        target_queries[:]=sorted(set(target_queries))
+        layout["target_name_query_indices"]=torch.as_tensor(target_queries,dtype=torch.long)
     def backbone_post(module,args,out):
         for k in ("image_mask","backbone_attention_mask"):layout[k]=snapshot(out[k])
         _,key=add("backbone",out["backbone_features"])
@@ -207,6 +220,52 @@ def capture_forward(wrapper,obs,output,donor=None,intervention=None):
         except (RuntimeError,ValueError) as e:
             attn_records[name+"@"+str(i)]={"valid":False,"error":str(e)[:200]}
         return out
+    # Qwen attention dispatch sees post-RoPE Q/K, unlike raw projection
+    # hooks. Record only actual object-name query positions. Keep the same
+    # attention backend and verify each recovered context against its output.
+    text_attn={}
+    registry=None;backend=None;original_attention=None
+    target_queries=[]
+    def qwen_dispatch(module,q,k,v,attention_mask,*args,**kwargs):
+        native=original_attention(module,q,k,v,attention_mask,*args,**kwargs)
+        if id(module) not in text_attn or not target_queries:return native
+        name=text_attn[id(module)]
+        try:
+            if q.ndim!=4 or k.ndim!=4 or q.shape[0]!=1 or q.shape[-2]!=k.shape[-2]:
+                raise ValueError("unsupported Qwen cached/batched layout")
+            if q.shape[1]%k.shape[1]:raise ValueError("unsupported grouped-query layout")
+            idx=torch.tensor(target_queries,device=q.device,dtype=torch.long)
+            if int(idx.max())>=q.shape[-2]:raise ValueError("query index outside actual sequence")
+            keys=k.repeat_interleave(q.shape[1]//k.shape[1],dim=1)
+            vals=v.repeat_interleave(q.shape[1]//v.shape[1],dim=1)
+            scale=kwargs.get("scaling",getattr(module,"scaling",q.shape[-1]**-.5))
+            logits=(q[:,:,idx,:].float()@keys.float().transpose(-1,-2))*scale
+            if getattr(module,"is_causal",True):
+                causal=torch.arange(k.shape[-2],device=q.device)[None,:]<=idx[:,None]
+                logits=logits.masked_fill(~causal[None,None],float("-inf"))
+            if attention_mask is not None:
+                if attention_mask.ndim==2:
+                    logits=logits.masked_fill(~attention_mask[:,None,None,:].bool(),float("-inf"))
+                elif attention_mask.ndim==4:
+                    mm=attention_mask[:,:,idx,:] if attention_mask.shape[-2]>1 else attention_mask
+                    logits=logits.masked_fill(~mm,float("-inf")) if mm.dtype==torch.bool else logits+mm.float()
+                else:raise ValueError("unsupported Qwen attention mask")
+            p=logits.softmax(-1).nan_to_num()
+            rec=(p@vals.float()).to(q.dtype)
+            actual=native[0]
+            if actual.shape==(1,q.shape[-2],q.shape[1],q.shape[-1]):
+                actual=actual.transpose(1,2)
+            if actual.shape!=q.shape:raise ValueError("unexpected native Qwen attention output")
+            actual=actual[:,:,idx,:]
+            err=float((rec.float()-actual.float()).abs().max().item())
+            ref=float(actual.float().abs().max().item())
+            key="qwen."+name
+            attn_records[key]={"valid":err<=max(.02,.02*ref),"context_max_error":err,
+                "context_max_abs":ref,"query_indices":target_queries[:]}
+            if attn_records[key]["valid"]:trace["attention."+key]=snapshot(p)
+        except (RuntimeError,ValueError,IndexError,TypeError) as e:
+            attn_records["qwen."+name]={"valid":False,"error":str(e)[:240]}
+        return native
     old_get=wrapper.policy.get_action;old_decode=wrapper.policy.processor.decode_action
     def get(*a,**kw):
         value=old_get(*a,**kw)
@@ -226,7 +285,18 @@ def capture_forward(wrapper,obs,output,donor=None,intervention=None):
         handles.append(model.backbone.register_forward_hook(backbone_post))
         for i,m in enumerate(qwen.visual.blocks):handles.append(m.register_forward_hook(hook("vision.%02d"%i)))
         handles.append(qwen.visual.merger.register_forward_hook(hook("vision.merger")))
-        for i,m in enumerate(qwen.language_model.layers):handles.append(m.register_forward_hook(hook("language.%02d"%i)))
+        for i,m in enumerate(qwen.language_model.layers):
+            handles.append(m.register_forward_hook(hook("language.%02d"%i)))
+            text_attn[id(m.self_attn)]="language.%02d"%i
+        # Inspect the native attention implementation's actual dispatch
+        # table. If absent (e.g. an eager-only implementation), leave VLM
+        # attention explicitly unavailable rather than switch backends.
+        first=qwen.language_model.layers[0].self_attn
+        registry=type(first).forward.__globals__.get("ALL_ATTENTION_FUNCTIONS")
+        backend=getattr(first.config,"_attn_implementation",None)
+        if registry is not None and backend and backend!="eager":
+            original_attention=registry[backend]
+            registry[backend]=qwen_dispatch
         for name in ("vlln","vl_self_attention","state_encoder","action_decoder"):
             handles.append(getattr(head,name).register_forward_hook(hook(name)))
         handles.append(dit.register_forward_pre_hook(dit_pre,with_kwargs=True))
@@ -262,6 +332,7 @@ def capture_forward(wrapper,obs,output,donor=None,intervention=None):
         (output/"receipt.json").write_text(json.dumps(meta,indent=2,allow_nan=False))
         return dict(trace=trace,layout=layout,chunk=chunks[0],controller=controller,noise=noise,meta=meta)
     finally:
+        if original_attention is not None:registry[backend]=original_attention
         for h in reversed(handles):h.remove()
         _restore(rng);wrapper.reset()
 
@@ -326,7 +397,7 @@ def run(spec,output):
         result["image_token_indices"]=np.flatnonzero(image[0]).tolist()
         result["image_grid_thw"]=array(a["layout"]["image_grid_thw"]).tolist()
         result["repeat_floor"]=repeat
-        result["representation_limit"]="One anchor; token changes are not proof of held-out spatial decodability. Native VLM Flash attention weights not asserted. DiT maps saved only for context-parity verified SDPA."
+        result["representation_limit"]="One anchor; token changes are not proof of held-out spatial decodability. VLM name-query and DiT attention maps saved only when actual native Q/K dispatch is observed and reconstructed context matches. No raw-pixel map asserted without verified preprocessing."
         atomic_json(output,result)
         blocks=len(model.action_head.model.transformer_blocks)
         sites=["backbone_all","backbone_image","backbone_nonimage"]+["dit.%02d"%i for i in sorted({0,blocks//3,2*blocks//3,blocks-1})]
