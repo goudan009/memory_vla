@@ -20,6 +20,36 @@ remote = module('training_archive_remote')
 
 class ArchiveTests(unittest.TestCase):
 
+    def test_timer_cli_is_local_only_even_with_legacy_publish_flag(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            args = SimpleNamespace(root=root, verify_only=False, publish=True)
+            historical = archive.REPORT
+            def scan_local(options):
+                self.assertFalse(options.publish)
+                self.assertEqual(archive.REPORT, archive.LOCAL_REPORT)
+                archive.write(root/archive.REPORT/'README.md', b'local evidence')
+                return 0
+            with patch.object(archive, 'scan', side_effect=scan_local), patch.object(archive, 'publish') as publish:
+                self.assertEqual(archive.run_local_cli(args), 0)
+                publish.assert_not_called()
+            self.assertEqual(archive.REPORT, historical)
+            self.assertFalse((root/historical/'README.md').exists())
+            self.assertEqual((root/archive.LOCAL_REPORT/'README.md').read_bytes(), b'local evidence')
+
+    def test_cli_verifies_historical_and_local_archive(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temporary:
+            historical = archive.REPORT
+            seen = []
+            args = SimpleNamespace(root=Path(temporary), verify_only=True, publish=False)
+            with patch.object(archive, 'verify', side_effect=lambda root: seen.append(archive.REPORT)):
+                self.assertEqual(archive.run_local_cli(args), 0)
+            self.assertEqual(seen, [historical, archive.LOCAL_REPORT])
+            self.assertEqual(archive.REPORT, historical)
+
+
     def test_device_status_compact_and_stale_device_never_appears_free(self):
         from datetime import datetime, timezone
         now = datetime(2026, 12, 3, 0, 45, tzinfo=timezone.utc)
