@@ -1,6 +1,7 @@
 """Small fixed-scope MCP operations, reusing the Workbench API.
 
-No arbitrary shell/URL, filesystem deletion, GPU test or service restart.
+No arbitrary shell/URL, filesystem deletion or GPU test.
+Service restart is separately allowlisted and guarded in service_restart.py.
 Optional A6000 telemetry never blocks 4090/A100 operations.
 """
 from __future__ import annotations
@@ -34,7 +35,8 @@ ROOT = Path(__file__).resolve().parents[2]
 HOSTS = ("4090", "A100", "A6000")
 TESTS = {
     "git": ("test_workbench_git_sync.py",),
-    "mcp": ("test_memory_vla_mcp.py", "test_mcp_job_control.py", "test_mcp_operations.py"),
+    "mcp": ("test_memory_vla_mcp.py", "test_mcp_job_control.py", "test_mcp_operations.py",
+            "test_mcp_service_restart.py"),
     "archive": ("test_training_archive.py",),
 }
 UNITS = ("memory-vla-web-8765.service", "memory-vla-mcp.service",

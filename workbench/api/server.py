@@ -1087,6 +1087,15 @@ class Handler(BaseHTTPRequestHandler):
         return run,human_review.target(run,episode_index=request.get('episode_index'))
 
     def do_POST(self):
+        from workbench.maintenance import maintenance_guard, MaintenanceBusy
+        try:
+            with maintenance_guard(PROJECT_ROOT):
+                return self._do_post()
+        except MaintenanceBusy as error:
+            self.close_connection = True
+            self._json({'error':str(error)}, 503)
+
+    def _do_post(self):
         route = urlparse(self.path).path
         if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover'):
             try:

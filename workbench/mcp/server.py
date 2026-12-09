@@ -13,6 +13,8 @@ from typing import Any, Literal
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+from workbench.maintenance import maintenance_guard, MaintenanceBusy
+
 try:
     from .cloudcli_client import (
         CloudCLIClient,
@@ -340,20 +342,23 @@ async def _run_write(
         request_id = _validate_request_id(request_id)
     except ValueError as exc:
         return _error_result(exc)
-    duplicate = ledger.begin(request_id, payload)
-    if duplicate is not None:
-        duplicate["request_id"] = request_id
-        return duplicate
-
     try:
-        result = await action()
-        if not isinstance(result, dict):
-            raise RuntimeError("Write action returned an invalid result.")
-    except Exception as exc:
-        result = _error_result(exc)
-    result = {"request_id": request_id, **result}
-    ledger.finish(request_id, result)
-    return result
+        with maintenance_guard(REPO_ROOT):
+            duplicate = ledger.begin(request_id, payload)
+            if duplicate is not None:
+                duplicate["request_id"] = request_id
+                return duplicate
+            try:
+                result = await action()
+                if not isinstance(result, dict):
+                    raise RuntimeError("Write action returned an invalid result.")
+            except Exception as exc:
+                result = _error_result(exc)
+            result = {"request_id": request_id, **result}
+            ledger.finish(request_id, result)
+            return result
+    except MaintenanceBusy as exc:
+        return _error_result(WorkbenchError("maintenance_busy", str(exc)))
 
 
 @mcp.tool(
@@ -573,7 +578,13 @@ async def get_artifact(kind: str, job_id: str, artifact: str, field: str | None 
 
 async def get_request_status(request_id: str) -> dict[str, Any]:
     try:
-        return ledger.lookup(_validate_request_id(request_id))
+        request_id = _validate_request_id(request_id)
+        result = ledger.lookup(request_id)
+        from workbench.mcp.service_restart import read_receipt
+        maintenance = read_receipt(REPO_ROOT, request_id)
+        if maintenance is not None:
+            result["maintenance_receipt"] = maintenance
+        return result
     except Exception as exc:
         return _error_result(exc)
 
@@ -681,18 +692,31 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
     return await control_job(kind,job_id,operation,params,preview,preview_sha256,request_id)
 
 
-@mcp.tool(name="engineering_action", title="Engineering deployment, tests and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 source snapshot deployment after sync_git. action=test: suite git/mcp/archive and request_id, real CPU test counts. action=receipt: read exact prior request_id, no replay. No arbitrary command, restart or delete.",
+@mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Only stable verified remote A100 training can continue; local active or unknown jobs block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. No arbitrary command or delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
-async def engineering_action(action: Literal["deploy","test","receipt"],
+async def engineering_action(action: Literal["deploy","test","receipt","restart"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
-        suite: Literal["git","mcp","archive"]="mcp") -> dict[str,Any]:
+        suite: Literal["git","mcp","archive"]="mcp",
+        target: Literal["workbench","mcp","both"]="workbench",
+        preview: bool=True, preview_sha256: str="") -> dict[str,Any]:
     if action=="deploy":
         return await deploy_source(expected_commit,request_id,device)
     if action=="test":
         return await run_tests(suite,request_id)
     if action=="receipt":
         return await get_request_status(request_id)
+    if action=="restart":
+        from workbench.mcp import service_restart
+        if preview:
+            try:
+                return await service_restart.preview(REPO_ROOT,workbench,target,expected_commit)
+            except Exception as exc:
+                return _error_result(exc)
+        return await _run_write(request_id,{"tool":"engineering_restart","target":target,
+            "expected_commit":expected_commit,"preview_sha256":preview_sha256},
+            lambda: service_restart.schedule(REPO_ROOT,workbench,request_id,target,
+                expected_commit,preview_sha256))
     return _missing("unknown engineering action")
 
 

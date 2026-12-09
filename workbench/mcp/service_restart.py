@@ -1,0 +1,295 @@
+"""Fixed-scope service maintenance with a durable out-of-process receipt.
+
+The transient user timer lives outside both target service cgroups. It repeats
+the safety check while holding the exclusive shared maintenance gate. Restarting
+the MCP process never implies successful completion of the restart.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+import httpx
+
+from workbench.maintenance import maintenance_guard, MaintenanceBusy
+from workbench.mcp.git_reader import get_status
+from workbench.mcp.workbench_client import WorkbenchClient
+
+ROOT = Path(__file__).resolve().parents[2]
+TARGETS = {
+    'workbench': ('memory-vla-web-8765.service',),
+    'mcp': ('memory-vla-mcp.service',),
+    'both': ('memory-vla-web-8765.service', 'memory-vla-mcp.service'),
+}
+PORTS = {'memory-vla-web-8765.service': 8765, 'memory-vla-mcp.service': 8767}
+TERMINAL = {'complete','completed','failed','cancelled','stopped','exited',
+            'interrupted','paused','deleted','review','existing'}
+ID_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{7,127}')
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def receipt_path(root, request_id):
+    if not ID_RE.fullmatch(request_id):
+        raise ValueError('invalid restart request identity')
+    return Path(root) / 'outputs/memory_vla_mcp/service_restarts' / (
+        hashlib.sha256(request_id.encode()).hexdigest() + '.json')
+
+
+def read_receipt(root, request_id):
+    path = receipt_path(root, request_id)
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text())
+    if data.get('request_id') != request_id:
+        raise ValueError('restart receipt identity mismatch')
+    return data
+
+
+def write_receipt(root, row):
+    path = receipt_path(root, row['request_id'])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.pending')
+    with tmp.open('w', encoding='utf-8') as stream:
+        os.fchmod(stream.fileno(), 0o600)
+        json.dump(dict(row, updated_at=now()), stream, ensure_ascii=False, indent=2)
+        stream.flush()
+        os.fsync(stream.fileno())
+    tmp.replace(path)
+
+
+def unit_state(name, *, inspect_children=True):
+    if name not in PORTS:
+        raise ValueError('service not registered')
+    result = subprocess.run(['systemctl','--user','show',name,
+        '--property=LoadState,ActiveState,SubState,MainPID,ControlGroup,Result'],
+        capture_output=True,text=True,timeout=5,check=True)
+    values = dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
+    pid = int(values.get('MainPID') or 0)
+    if (values.get('LoadState') != 'loaded' or values.get('ActiveState') != 'active'
+            or pid <= 0 or values.get('SubState') != 'running'):
+        raise ValueError('service is not in a stable running state: '+name)
+    children = []
+    if inspect_children:
+        cg = values.get('ControlGroup','')
+        base = Path('/sys/fs/cgroup').resolve()
+        group = (base / cg.lstrip('/')).resolve()
+        if not cg.startswith('/') or not group.is_relative_to(base) or group == base:
+            raise ValueError('cannot verify service cgroup: '+name)
+        paths = [group/'cgroup.procs', *group.glob('**/cgroup.procs')]
+        pids = set()
+        for path in set(paths):
+            pids.update(int(x) for x in path.read_text().split())
+        if pid not in pids:
+            raise ValueError('service PID absent from cgroup: '+name)
+        children = sorted(pids - {pid})
+    return {'unit':name,'pid':pid,'control_group':values.get('ControlGroup'),
+            'child_pids':children}
+
+
+def checked_rows(value, field='jobs'):
+    if not isinstance(value,dict) or value.get('error') or not isinstance(value.get(field),list):
+        raise ValueError('incomplete inventory: '+field)
+    if any(not isinstance(row,dict) for row in value[field]):
+        raise ValueError('malformed inventory: '+field)
+    return value[field]
+
+
+def protected_jobs(inventory):
+    if inventory.get('status') != 'ok' or inventory.get('read_errors'):
+        raise ValueError('native inventory incomplete; no restart')
+    keep = []
+    for job in checked_rows(inventory,'active_jobs'):
+        progress = job.get('progress') or {}
+        # The only exception to active-job blocking is an established remote
+        # A100 training worker. Local evaluation/inference and launch states
+        # are deliberately not assumed detachable.
+        if (job.get('kind') == 'training' and job.get('device') == 'a100'
+                and job.get('state') == 'running' and progress.get('worker_alive') is True
+                and type(progress.get('step')) is int and progress['step'] > 0
+                and isinstance(job.get('id'),str)
+                and job['id'].startswith('b1k2026__')):
+            keep.append({'id':job['id'],'step':progress['step'],'device':'a100'})
+        else:
+            raise ValueError('active job must be protected: '+str(job.get('id','unknown')))
+    return keep
+
+
+async def inventory(client):
+    native, legacy, bench, pipe1, pipe2, auto = await asyncio.gather(
+        client.get_experiments(benchmark='b1k2026',limit=100),
+        client.get_experiments(benchmark='b1k',limit=100),
+        client._request('/api/benchmarks/jobs'),
+        client._request('/api/launch/pipeline',params={'benchmark':'b1k2026'}),
+        client._request('/api/launch/pipeline',params={'benchmark':'b1k'}),
+        client._request('/api/training/auto-evaluation'))
+    keep = protected_jobs(native)
+    if protected_jobs(legacy):
+        raise ValueError('unexpected legacy training identity')
+    for rows in (checked_rows(bench),checked_rows(pipe1),checked_rows(pipe2)):
+        for row in rows:
+            # submitted pipeline receipts may be historical, but only allow
+            # them if the native/legacy inventory was complete and no local
+            # evaluation/inference remains active.
+            state = row.get('state') or row.get('status')
+            if state not in TERMINAL and not (rows is not None and
+                    state == 'submitted' and row.get('evaluation_id')):
+                raise ValueError('active benchmark or pipeline: '+str(row.get('id','unknown')))
+    if auto.get('available') is not True or auto.get('last_error'):
+        raise ValueError('automatic evaluation inventory unavailable')
+    for plan in checked_rows(auto,'plans'):
+        items = plan.get('items')
+        if not isinstance(items,dict):
+            raise ValueError('automatic evaluation plan is malformed')
+        if any(not isinstance(item,dict) or item.get('state') not in TERMINAL
+               for item in items.values()):
+            raise ValueError('automatic evaluation has pending work: '+str(plan.get('id','unknown')))
+    return keep
+
+
+def source_check(root, expected_commit):
+    if not re.fullmatch(r'[0-9a-f]{40}',expected_commit):
+        raise ValueError('expected_commit must be a full SHA')
+    state = get_status(Path(root))
+    if (state.get('head') != expected_commit or state.get('clean') is not True
+            or state.get('refs_stable') is not True or state.get('operation_markers')
+            or state.get('conflicts')):
+        raise ValueError('source must be clean, stable and synchronized to the requested commit')
+
+
+async def preview(root, client, target, expected_commit):
+    if target not in TARGETS:
+        raise ValueError('target must be workbench, mcp or both')
+    source_check(root,expected_commit)
+    keep = await inventory(client)
+    units = [unit_state(name) for name in TARGETS[target]]
+    if any(unit['child_pids'] for unit in units):
+        raise ValueError('target service contains child processes; refusing restart')
+    bound = {'target':target,'expected_commit':expected_commit,'units':units,
+             'protected_ids':sorted(job['id'] for job in keep)}
+    sha = hashlib.sha256(json.dumps(bound,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    return dict(ok=True,status='preview',preview_sha256=sha,**bound,protected_jobs=keep,
+                note='Stable remote training is allowed. All unknown or local active work blocks restart.')
+
+
+async def schedule(root,client,request_id,target,expected_commit,preview_sha256):
+    plan = await preview(root,client,target,expected_commit)
+    if plan['preview_sha256'] != preview_sha256:
+        raise ValueError('service or job identity changed; obtain a fresh preview')
+    root = Path(root)
+    path = receipt_path(root,request_id)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    import fcntl
+    with (path.parent/'schedule.lock').open('a+b') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        for existing in path.parent.glob('*.json'):
+            row = json.loads(existing.read_text())
+            if row.get('status') in ('scheduled','running'):
+                raise ValueError('another maintenance request is pending; inspect its receipt')
+        if path.exists():
+            raise ValueError('restart request already recorded; inspect its receipt')
+        row = dict(plan,request_id=request_id,status='scheduled',ok=True,created_at=now())
+        write_receipt(root,row)
+        unit = 'memory-vla-safe-restart-'+path.stem[:20]
+        try:
+            # A transient timer survives restart of the MCP service itself.
+            subprocess.run(['systemd-run','--user','--collect','--unit='+unit,
+                '--on-active=8s','--property=Type=exec','--property=RuntimeMaxSec=600',
+                '--working-directory='+str(root),sys.executable,'-m',
+                'workbench.mcp.service_restart','--run',request_id],
+                capture_output=True,text=True,timeout=10,check=True)
+        except (OSError,subprocess.SubprocessError) as error:
+            row.update(ok=False,status='failed',error='maintenance scheduling failed: '+type(error).__name__)
+            write_receipt(root,row)
+            return row
+        return dict(row,maintenance_unit=unit,
+                    note='Scheduled, not completed. Read engineering_action receipt after reconnect.')
+
+
+async def ready(name, previous_pid):
+    deadline = time.monotonic()+60
+    while time.monotonic()<deadline:
+        try:
+            state = unit_state(name,inspect_children=False)
+            if state['pid'] == previous_pid:
+                raise ValueError('old service PID')
+            with socket.create_connection(('127.0.0.1',PORTS[name]),timeout=2):
+                pass
+            if name == 'memory-vla-web-8765.service':
+                data = await WorkbenchClient('http://127.0.0.1:8765')._request('/api/benchmarks/jobs')
+                checked_rows(data)
+            else:
+                async with httpx.AsyncClient(timeout=5,trust_env=False) as client:
+                    response = await client.post('http://127.0.0.1:8767/mcp',
+                        headers={'Accept':'application/json, text/event-stream'},
+                        json={'jsonrpc':'2.0','id':1,'method':'initialize','params':{
+                        'protocolVersion':'2025-03-26','capabilities':{},
+                        'clientInfo':{'name':'memory-vla-maintenance','version':'1'}}})
+                    response.raise_for_status()
+                    if not response.json().get('result',{}).get('protocolVersion'):
+                        raise ValueError('MCP initialization response invalid')
+            return state
+        except (OSError,ValueError,subprocess.SubprocessError,httpx.HTTPError,RuntimeError):
+            await asyncio.sleep(2)
+    raise ValueError('service health verification timed out: '+name)
+
+
+async def execute(root,request_id):
+    row = read_receipt(root,request_id)
+    if not row or row.get('status') != 'scheduled':
+        return
+    row.update(status='running',ok=False,services_after=[])
+    write_receipt(root,row)
+    client = WorkbenchClient('http://127.0.0.1:8765',timeout=45)
+    try:
+        with maintenance_guard(root,exclusive=True):
+            fresh = await preview(root,client,row['target'],row['expected_commit'])
+            if fresh['preview_sha256'] != row['preview_sha256']:
+                raise ValueError('pre-restart service/job identity changed; no restart')
+            row['protected_before'] = fresh['protected_jobs']
+            for unit in fresh['units']:
+                # Check the actual cgroup immediately before this restart.
+                source_check(root,row['expected_commit'])
+                if unit_state(unit['unit']) != unit:
+                    raise ValueError('service cgroup changed before restart: '+unit['unit'])
+                row['restart_attempted'] = unit['unit']
+                write_receipt(root,row)
+                subprocess.run(['systemctl','--user','restart',unit['unit']],
+                               check=True,timeout=90,capture_output=True,text=True)
+                row['services_after'].append(await ready(unit['unit'],unit['pid']))
+                write_receipt(root,row)
+            after = await client.get_experiments(benchmark='b1k2026',limit=100)
+            if after.get('status') != 'ok' or after.get('read_errors'):
+                raise ValueError('post-restart training inventory incomplete')
+            rows = {j['id']:j for j in after.get('jobs',[])}
+            for job in row['protected_before']:
+                current = rows.get(job['id'],{})
+                if (current.get('state') not in ('running','complete')
+                        or (current.get('progress') or {}).get('step',-1)<job['step']):
+                    raise ValueError('protected training not verified: '+job['id'])
+            row.update(status='completed',ok=True,protected_after=[
+                {'id':j['id'],'state':rows[j['id']]['state'],
+                 'step':rows[j['id']]['progress']['step']} for j in row['protected_before']])
+    except (Exception,) as error:
+        row.update(ok=False,status='failed' if row.get('restart_attempted') else 'blocked',
+                   error=str(error)[:500] if isinstance(error,(ValueError,MaintenanceBusy)) else type(error).__name__)
+    write_receipt(root,row)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--run',required=True)
+    args = parser.parse_args()
+    asyncio.run(execute(ROOT,args.run))
