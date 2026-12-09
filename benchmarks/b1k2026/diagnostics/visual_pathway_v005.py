@@ -54,19 +54,20 @@ def inputs(directory):
     if sha_json(receipt)!=SOURCE_RECEIPT:raise ValueError("v004 render receipt changed")
     conditions={n:load_npz(directory/(n+"_input.npz")) for n in NAMES}
     validate_bundle(conditions,receipt)
-    mask_metrics={}
+    mask_metrics={};mask_arrays={}
     for n in NAMES:
         m=receipt["conditions"][n]["mask_receipt"]
         p=directory/"target_mask_sidecars"/(m["request"]["request_id"]+".npz")
         if digest(p)!=m["masks_sha256"]:raise ValueError("v004 mask bytes changed")
         masks=load_npz(p)
+        mask_arrays[n]=masks
         mask_metrics[n]={}
         for k,v in masks.items():
             if v.dtype!=np.bool_ or v.ndim!=2:raise ValueError("invalid native mask")
             y,x=np.nonzero(v)
             mask_metrics[n][k]={"pixels":int(len(x)),
                 "centroid_xy_px":[float(x.mean()),float(y.mean())] if len(x) else None}
-    return conditions,mask_metrics
+    return conditions,mask_metrics,mask_arrays
 
 def prepare(manager,request):
     if (set(request)!={"kind","mode","gpu","capture_job","seed","attempt","notes"}
@@ -266,6 +267,12 @@ def capture_forward(wrapper,obs,output,donor=None,intervention=None):
         except (RuntimeError,ValueError,IndexError,TypeError) as e:
             attn_records["qwen."+name]={"valid":False,"error":str(e)[:240]}
         return native
+    old_vlm=wrapper.policy.processor._apply_vlm_processing
+    def observe_vlm(images,language):
+        if "processed_images" in layout:
+            raise ValueError("unexpected multiple VLM image batches")
+        layout["processed_images"]=np.asarray(images).copy()
+        return old_vlm(images,language)
     old_get=wrapper.policy.get_action;old_decode=wrapper.policy.processor.decode_action
     def get(*a,**kw):
         value=old_get(*a,**kw)
@@ -307,7 +314,8 @@ def capture_forward(wrapper,obs,output,donor=None,intervention=None):
             handles.append(m.attn1.register_forward_pre_hook(start_attn(name),with_kwargs=True))
             handles.append(m.attn1.register_forward_hook(end_attn))
         wrapper.reset();_seed(42)
-        with torch.no_grad(),patch.object(wrapper.policy,"get_action",side_effect=get), \
+        with torch.no_grad(),patch.object(wrapper.policy.processor,"_apply_vlm_processing",side_effect=observe_vlm), \
+             patch.object(wrapper.policy,"get_action",side_effect=get), \
              patch.object(wrapper.policy.processor,"decode_action",side_effect=decode), \
              patch.object(torch,"randn",side_effect=random_capture(torch.randn)), \
              patch.object(torch,"randn_like",side_effect=random_capture(torch.randn_like)), \
@@ -336,6 +344,77 @@ def capture_forward(wrapper,obs,output,donor=None,intervention=None):
         for h in reversed(handles):h.remove()
         _restore(rng);wrapper.reset()
 
+def verified_token_masks(wrapper,obs,masks,layout):
+    """Map diagnostic masks through deterministic RGB transform with actual RGB
+    parity, then resize-only Qwen merged cells. Coverage is an area estimate.
+    """
+    import cv2
+    import inspect
+    proc=wrapper.policy.processor
+    ip=proc.processor.image_processor
+    if any(getattr(ip,k,False) for k in ("do_center_crop","do_random_crop","do_pad")):
+        raise ValueError("unverified image processor crop/pad")
+    if not getattr(ip,"do_resize",False) or "qwen" not in type(ip).__name__.lower():
+        raise ValueError("expected Qwen resize-only processing")
+    transform=proc.eval_image_transform
+    if not type(transform).__module__.startswith("albumentations"):
+        raise ValueError("actual deterministic mask transform is not Albumentations")
+    if getattr(transform,"mask_transforms",None):
+        raise ValueError("mask-dependent augmentation would invalidate parity")
+    keys=wrapper.policy.modality_configs["video"].modality_keys
+    order=[wrapper.robot_obs["observation"][k] for k in keys]
+    real=array(layout["processed_images"])
+    grid=array(layout["image_grid_thw"])
+    image=array(layout["image_mask"])[0].astype(bool)
+    ids=np.flatnonzero(image);offset=0;out={}
+    if real.ndim!=4 or len(real)!=3 or grid.shape!=(3,3) or real.shape[1]!=3:
+        raise ValueError("expected three single-frame VLM images")
+    for i,k in enumerate(order):
+        rgb=obs[k][0,...,:3]
+        if tuple(rgb.shape[:2])!=tuple(wrapper.obs_size):
+            raise ValueError("unverified wrapper resize geometry")
+        m=masks[k]
+        transformed=transform(image=rgb.copy(),mask=m.astype(np.uint8))
+        im=np.asarray(transformed["image"])
+        if im.dtype==np.float32:im=(im*255).astype(np.uint8)
+        if not np.array_equal(im.transpose(2,0,1),real[i]):
+            raise ValueError("diagnostic transform RGB differs from actual native VLM image")
+        mask=np.asarray(transformed["mask"],dtype=np.float32)
+        t,h,w=map(int,grid[i]);merge=int(ip.merge_size)
+        if t!=1 or h%merge or w%merge:raise ValueError("unexpected Qwen token geometry")
+        rows,cols=h//merge,w//merge
+        idx=ids[offset:offset+rows*cols];offset+=rows*cols
+        if len(idx)!=rows*cols:raise ValueError("actual image token span mismatch")
+        frac=cv2.resize(mask,(cols,rows),interpolation=cv2.INTER_AREA).reshape(-1)
+        out[k]={"token_indices":idx.tolist(),"rows":rows,"cols":cols,"target_fraction":frac.tolist()}
+    if offset!=len(ids):raise ValueError("unmapped actual image tokens")
+    return out,{"processor":type(ip).__name__,"processor_sha256":digest(inspect.getfile(type(ip))),
+                "patch_size":int(ip.patch_size),"merge_size":int(ip.merge_size),
+                "mapping":"actual deterministic RGB parity then resize-only merged row-major cell area"}
+
+def attention_summary(row,maps,original_maps):
+    """Camera mass and within-camera target enrichment per head/query."""
+    result={}
+    for key,trace in row["trace"].items():
+        if not key.startswith("attention."):continue
+        a=array(trace).astype(np.float64)
+        if a.ndim!=4 or a.shape[0]!=1:continue
+        for cam,m in maps.items():
+            idx=np.asarray(m["token_indices"],dtype=int)
+            if len(idx)==0 or max(idx)>=a.shape[-1]:continue
+            frac=np.asarray(m["target_fraction"])
+            original=np.asarray(original_maps[cam]["target_fraction"])
+            w=np.take(a[0],idx,axis=-1)
+            mass=w.sum(-1)
+            def enrich(f):
+                if float(f.mean())<=0:return None
+                numerator=np.sum(w*f,axis=-1)
+                v=np.divide(numerator,mass*float(f.mean()),out=np.full_like(mass,np.nan),where=mass>1e-9)
+                return [[float(x) if np.isfinite(x) else None for x in line] for line in v]
+            result.setdefault(key,{})[cam]={"camera_mass":mass.tolist(),
+                "target_enrichment":enrich(frac),"original_region_enrichment":enrich(original)}
+    return result
+
 def run(spec,output):
     from workbench.jobs.benchmarks import atomic_json
     import torch
@@ -350,7 +429,7 @@ def run(spec,output):
             if digest(ROOT/p)!=h:raise ValueError("diagnostic source changed: "+p)
         upstream_check()
         if checkpoint_digest(WEIGHT)!=CHECKPOINT:raise ValueError("actual local checkpoint digest mismatch")
-        conditions,result["mask_centroids"]=inputs(Path(spec["source_directory"]))
+        conditions,result["mask_centroids"],mask_arrays=inputs(Path(spec["source_directory"]))
         sys.path.insert(0,str(UPSTREAM))
         from gr00t.eval.eval_b1k_wrapper import B1KPolicyWrapper,load_modality_config
         from gr00t.policy.gr00t_policy import Gr00tPolicy
@@ -397,6 +476,18 @@ def run(spec,output):
         result["image_token_indices"]=np.flatnonzero(image[0]).tolist()
         result["image_grid_thw"]=array(a["layout"]["image_grid_thw"]).tolist()
         result["repeat_floor"]=repeat
+        try:
+            mapped={}
+            for name in NAMES:
+                mapped[name],mapping=verified_token_masks(wrapper,conditions[name],mask_arrays[name],rows[name]["layout"])
+            result["spatial_mapping"]=mapping
+            result["mask_token_layouts"]=mapped
+            metrics={n:attention_summary(rows[n],mapped[n],mapped["A"]) for n in NAMES}
+            (output.parent/"spatial-attention.json").write_text(json.dumps(metrics,allow_nan=False))
+            result["spatial_attention_status"]="available" if any(metrics.values()) else "no verified attention rows"
+            result["spatial_attention_layers"]={n:len(v) for n,v in metrics.items()}
+        except (ValueError,RuntimeError,AttributeError,TypeError,KeyError) as e:
+            result["spatial_attention_status"]="unavailable: "+str(e)[:400]
         result["representation_limit"]="One anchor; token changes are not proof of held-out spatial decodability. VLM name-query and DiT attention maps saved only when actual native Q/K dispatch is observed and reconstructed context matches. No raw-pixel map asserted without verified preprocessing."
         atomic_json(output,result)
         blocks=len(model.action_head.model.transformer_blocks)
