@@ -290,9 +290,10 @@ def native_forward(wrapper, obs):
     randn, like = torch.randn, torch.randn_like
     captures = {"noise": [], "state": [], "norm": [], "decoded": [], "reference": []}
     def model(*args, **kwargs):
-        if "state" not in kwargs:
-            raise ValueError("native collated model state missing")
-        captures["state"].append(array(kwargs["state"]).copy())
+        inputs = kwargs.get("inputs", args[0] if args else None)
+        if inputs is None or "state" not in inputs:
+            raise ValueError("native collated model inputs.state missing")
+        captures["state"].append(array(inputs["state"]).copy())
         return old_model(*args, **kwargs)
     def decode(value, embodiment_tag, state=None):
         captures["norm"].append(_finite(value).copy())
