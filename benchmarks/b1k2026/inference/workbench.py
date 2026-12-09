@@ -137,12 +137,12 @@ class NativeInferenceManager:
             spec['behavior_seed_output'] = str(self.root / 'Output/B1k2026/engineering/behavior-diagnostics'
                                                / 'inference-noise' / spec['checkpoint_sha256'])
         if 'visual_grounding' in request:
-            from benchmarks.b1k2026.diagnostics.visual_grounding_service import validate_spec, STATE_DRIFT_MODE
+            from benchmarks.b1k2026.diagnostics.visual_grounding_service import validate_spec, STATE_DRIFT_MODE, TARGET_SHIFT_MODE
             spec['visual_grounding'] = request['visual_grounding']
             validate_spec(spec)
             import uuid
             folder = ('state-drift-diagnostic' if spec['visual_grounding']==STATE_DRIFT_MODE else 'visual-grounding-diagnostic')
-            spec['visual_grounding_output'] = str(self.root / 'Output/B1k2026/v0/v00' / folder / 'native-pairs' / uuid.uuid4().hex)
+            spec['visual_grounding_output'] = str(self.root / 'Output/B1k2026/v0/v00' / folder / ('target-shift-pairs' if spec['visual_grounding']==TARGET_SHIFT_MODE else 'native-pairs') / uuid.uuid4().hex)
         argv = policy_command(spec)
         adapter_source = str(Path(__file__).resolve().parents[3])
         # Bind the execution source in the service identity. The checkpoint
