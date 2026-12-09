@@ -159,3 +159,28 @@ body > header.workbench-header #benchmark-selector { display: block; margin: 0; 
 .wb-status-dialog .wb-bound-consumers{margin-top:8px;padding:6px 9px;border-left:2px solid var(--wb-selected-border);background:var(--wb-subtle);border-radius:0 var(--wb-radius-small) var(--wb-radius-small) 0}
 .wb-status-dialog .wb-bound-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0;min-width:0;font-size:11px;color:var(--wb-secondary)}
 .wb-status-dialog .wb-bound-row>strong{flex:none;font-size:11px;font-weight:550;color:var(--wb-muted)}.wb-status-dialog .wb-bound-row>strong.wb-bound-error{color:var(--wb-danger)}.wb-status-dialog .wb-bound-row>strong.wb-bound-active{color:var(--wb-accent)}.wb-status-dialog .wb-bound-label{min-width:0;flex:1}.wb-status-dialog .wb-bound-label>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wb-status-dialog .wb-bound-label>small,.wb-status-dialog .wb-bound-note{font-size:10px;color:var(--wb-muted)}
+
+/* Engineering-specific rows inside the shared operational status component. */
+.wb-status-dialog .eng-body{padding:0;min-height:90px}
+.wb-status-dialog .wb-status-task-summary{display:flex;align-items:baseline;gap:7px;margin:8px 0 12px;padding:10px 12px;border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);background:var(--wb-subtle);color:var(--wb-muted);font-size:12px}
+.wb-status-dialog .wb-status-task-summary strong{font-size:24px;line-height:1.15;font-weight:600;color:var(--wb-ink);font-variant-numeric:tabular-nums}
+.wb-status-dialog .wb-status-task-summary small{margin-left:auto;color:var(--wb-warning);font-size:11px}
+.wb-status-dialog .wb-agent-row{display:flex;gap:10px;align-items:flex-start;padding:12px 0;min-width:0}
+.wb-status-dialog .wb-agent-row+.wb-agent-row{border-top:1px solid var(--wb-border)}
+.wb-status-dialog .wb-agent-row .wb-job-meta{font-size:11px;color:var(--wb-muted);display:block;margin:3px 0}
+.wb-status-dialog .wb-agent-row p{font-size:12px;line-height:1.5;color:var(--wb-secondary);margin:4px 0 0;overflow-wrap:anywhere}
+.wb-status-dialog .wb-agent-progress{display:block;font-size:11px;color:var(--wb-accent);margin-top:5px;overflow-wrap:anywhere}
+.wb-status-dialog .wb-status-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:110px;color:var(--wb-muted);font-size:12px}
+.wb-status-dialog .wb-status-empty svg{width:30px;height:30px;color:var(--wb-muted);opacity:.65}
+.wb-status-dialog .wb-eng-fold{margin:0 0 9px;padding:9px 11px;border:1px solid var(--wb-border);border-radius:var(--wb-radius-control);background:var(--wb-surface)}
+.wb-status-dialog .wb-eng-fold>summary{font-size:12px;font-weight:600;justify-content:flex-start;min-height:23px;padding:0}
+.wb-status-dialog .wb-eng-fold>summary small{font-size:11px;font-weight:400;color:var(--wb-muted);margin-left:auto}
+.wb-status-dialog .wb-eng-fold[open]>summary{margin-bottom:8px}
+.wb-status-dialog .eng-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:baseline;gap:6px;padding:3px 0;line-height:1.5;font-size:11px}
+.wb-status-dialog .eng-row>span{color:var(--wb-muted);min-width:0;overflow-wrap:anywhere}.wb-status-dialog .eng-row>strong{font-weight:500;min-width:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.wb-status-dialog .eng-warn{color:var(--wb-danger)}.wb-status-dialog .eng-muted,.wb-status-dialog .eng-body small{color:var(--wb-muted);font-size:11px}
+.wb-status-dialog .eng-test{padding:5px 0}.wb-status-dialog .eng-test small{display:block;text-align:right}
+.wb-status-dialog .eng-receipt{padding:6px 0;font-size:11px;min-width:0;overflow-wrap:anywhere}.wb-status-dialog .eng-receipt small{display:block;color:var(--wb-muted)}
+
+.workbench-header .wb-eng-label-short{display:none}
+@media(max-width:700px){.workbench-header .wb-eng-label-full{display:none}.workbench-header .wb-eng-label-short{display:inline}}
