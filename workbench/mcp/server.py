@@ -8,7 +8,7 @@ import re
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -256,7 +256,8 @@ mcp = FastMCP(
     instructions=(
         "Read MemoryVLA Workbench state and supervise restricted Codex "
         "sessions in /nvme3/projects/memory_vla. Direct native B1K2026 jobs "
-        "use Workbench validation. Mutating job tools require request_id."
+        "use Workbench validation. Ten public tools; choose the documented view or operation. "
+        "Mutating job tools require request_id. A6000 is optional."
     ),
     host="127.0.0.1",
     port=MCP_PORT,
@@ -266,19 +267,6 @@ mcp = FastMCP(
 )
 
 
-@mcp.tool(
-    name="get_resources",
-    title="Get GPU resources",
-    description=(
-        "Read GPU memory, utilization, processes, and sample time from the "
-        "existing Workbench device collector."
-    ),
-    annotations=ToolAnnotations(
-        readOnlyHint=True,
-        destructiveHint=False,
-        openWorldHint=False,
-    ),
-)
 async def get_resources() -> dict[str, Any]:
     try:
         return await workbench.get_resources()
@@ -286,19 +274,6 @@ async def get_resources() -> dict[str, Any]:
         return _error_result(exc)
 
 
-@mcp.tool(
-    name="get_experiments",
-    title="Get experiments",
-    description=(
-        "Read active and recent training, inference, and evaluation jobs from "
-        "the Workbench. Failed sources are returned explicitly."
-    ),
-    annotations=ToolAnnotations(
-        readOnlyHint=True,
-        destructiveHint=False,
-        openWorldHint=False,
-    ),
-)
 async def get_experiments(
     benchmark: str = DEFAULT_BENCHMARK,
     limit: int = 30,
@@ -312,19 +287,6 @@ async def get_experiments(
         return _error_result(exc)
 
 
-@mcp.tool(
-    name="get_results",
-    title="Get evaluation results",
-    description=(
-        "Read native evaluation outcome counts, success rate, Q/task progress, "
-        "and the associated checkpoint from the Workbench."
-    ),
-    annotations=ToolAnnotations(
-        readOnlyHint=True,
-        destructiveHint=False,
-        openWorldHint=False,
-    ),
-)
 async def get_results(
     benchmark: str = DEFAULT_BENCHMARK,
     limit: int = 30,
@@ -338,19 +300,6 @@ async def get_results(
         return _error_result(exc)
 
 
-@mcp.tool(
-    name="list_agents",
-    title="List memory_vla agents",
-    description=(
-        "List only CloudCLI sessions whose project is exactly "
-        "/nvme3/projects/memory_vla."
-    ),
-    annotations=ToolAnnotations(
-        readOnlyHint=True,
-        destructiveHint=False,
-        openWorldHint=False,
-    ),
-)
 async def list_agents(limit: int = 50) -> dict[str, Any]:
     try:
         return await cloudcli.list_agents(limit=limit)
@@ -358,19 +307,6 @@ async def list_agents(limit: int = 50) -> dict[str, Any]:
         return _error_result(exc)
 
 
-@mcp.tool(
-    name="get_agent_messages",
-    title="Get agent messages",
-    description=(
-        "Read recent messages from one memory_vla CloudCLI session after "
-        "verifying its exact project ownership."
-    ),
-    annotations=ToolAnnotations(
-        readOnlyHint=True,
-        destructiveHint=False,
-        openWorldHint=False,
-    ),
-)
 async def get_agent_messages(
     session_id: str,
     limit: int = 20,
@@ -381,12 +317,6 @@ async def get_agent_messages(
         return _error_result(exc)
 
 
-@mcp.tool(
-    name="get_git_status",
-    title="Get local Git status",
-    description="Read local HEAD, cached origin/main, ahead/behind, changed paths and merge state. No fetch or writes. Check live GitHub separately.",
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
-)
 async def get_git_status() -> dict[str, Any]:
     try:
         return await asyncio.to_thread(read_git_status, Path(PROJECT_PATH))
@@ -394,12 +324,6 @@ async def get_git_status() -> dict[str, Any]:
         return _error_result(exc)
 
 
-@mcp.tool(
-    name="get_git_diff",
-    title="Get local Git diff",
-    description="Read bounded tracked diffs for 1-20 explicit repository-relative paths. Scope: working, staged, unstaged, local_commits. No untracked contents or writes.",
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
-)
 async def get_git_diff(paths: list[str], scope: str = "working") -> dict[str, Any]:
     try:
         return await asyncio.to_thread(read_git_diff, Path(PROJECT_PATH), paths, scope)
@@ -461,21 +385,6 @@ async def sync_git(expected_commit: str, request_id: str) -> dict[str, Any]:
     )
 
 
-@mcp.tool(
-    name="create_agent",
-    title="Create restricted agent",
-    description=(
-        "Create a Codex session only in /nvme3/projects/memory_vla and submit a "
-        "task with acceptEdits permissions. Returns after the native session ID "
-        "and submission are confirmed."
-    ),
-    annotations=ToolAnnotations(
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
-    ),
-)
 async def create_agent(task: str, request_id: str) -> dict[str, Any]:
     return await _run_write(
         request_id,
@@ -484,21 +393,6 @@ async def create_agent(task: str, request_id: str) -> dict[str, Any]:
     )
 
 
-@mcp.tool(
-    name="send_message",
-    title="Send agent message",
-    description=(
-        "Append a task to one memory_vla CloudCLI session. Running Codex "
-        "sessions report running_unsupported if native steering is unavailable. "
-        "Set track_result=true for wait_agent_result on the same request_id."
-    ),
-    annotations=ToolAnnotations(
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
-    ),
-)
 async def send_message(
     session_id: str,
     message: str,
@@ -522,18 +416,6 @@ async def send_message(
     return await _run_write(request_id, payload, submit)
 
 
-@mcp.tool(
-    name="wait_agent_result",
-    title="Wait for a tracked agent reply",
-    description=(
-        "Read-only bounded wait (0-25 seconds) for the exact request_id "
-        "submitted through send_message with track_result=true. Returns "
-        "finished only for the matching latest user message and stable idle "
-        "assistant reply; task_success is not inferred. Repeat safely on "
-        "timeout; never re-dispatch the original task."
-    ),
-    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False),
-)
 async def wait_agent_result(
     session_id: str, request_id: str, timeout_seconds: float = 20.0,
 ) -> dict[str, Any]:
@@ -546,20 +428,6 @@ async def wait_agent_result(
         return _error_result(exc)
 
 
-@mcp.tool(
-    name="stop_agent",
-    title="Stop one agent",
-    description=(
-        "Stop only the named memory_vla CloudCLI session through its native "
-        "chat.abort mechanism."
-    ),
-    annotations=ToolAnnotations(
-        readOnlyHint=False,
-        destructiveHint=True,
-        idempotentHint=True,
-        openWorldHint=False,
-    ),
-)
 async def stop_agent(session_id: str, request_id: str) -> dict[str, Any]:
     return await _run_write(
         request_id,
@@ -588,30 +456,18 @@ async def _start_native(kind: str, request: dict[str, Any], preview_sha256: str,
         lambda: job_control.start(kind, request, preview_sha256))
 
 
-@mcp.tool(name="start_training", title="Start native training",
-          description="Start one B1K2026 A100 training with an agent_plan binding and matching preview, or resume an existing native run with request {operation: resume, run_id, reason, discard_unsaved_steps}. Preview the identical request first. Unique request_id required. Verify worker and first step separately.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def start_training(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
     return await _start_native("training", request, preview_sha256, request_id)
 
 
-@mcp.tool(name="start_inference", title="Start native inference",
-          description="Load one exact checkpoint on an explicit A100 GPU/port via the native Workbench, with matching preview and request_id. Check readiness separately.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def start_inference(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
     return await _start_native("inference", request, preview_sha256, request_id)
 
 
-@mcp.tool(name="start_evaluation", title="Start native evaluation",
-          description="Start B1K2026 evaluation on local GPU against a matching ready A100 inference service; explicit rollout budget, seed, preview and request_id.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def start_evaluation(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
     return await _start_native("evaluation", request, preview_sha256, request_id)
 
 
-@mcp.tool(name="get_job_detail", title="Read native job detail",
-          description="Read exact native B1K2026 job (including benchmark) by kind and ID. Inference ID is pid:start_ticks; includes bounded metrics, checkpoint/progress and available log tail.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_job_detail(kind: str, job_id: str) -> dict[str, Any]:
     try:
         return await job_control.detail(kind, job_id)
@@ -619,25 +475,16 @@ async def get_job_detail(kind: str, job_id: str) -> dict[str, Any]:
         return _error_result(exc)
 
 
-@mcp.tool(name="stop_job", title="Stop or pause one native job",
-          description="Request training pause at next checkpoint, evaluation pause preserving records, or stop an exact inference process or native benchmark. No force kill, deletion or stop-all. Check terminal state separately.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def stop_job(kind: str, job_id: str, request_id: str) -> dict[str, Any]:
     return await _run_write(request_id,
         {"tool": "stop_job", "kind": kind, "job_id": job_id},
         lambda: job_control.stop(kind, job_id))
 
 
-@mcp.tool(name="start_benchmark", title="Start native diagnostic benchmark",
-          description="Start one registered B1K2026 stage restoration or simulation diagnostic on an explicit local GPU. Use preview_job(kind=benchmark) with the exact native request and a unique request_id. No shell commands or arbitrary scripts.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def start_benchmark(request: dict[str, Any], preview_sha256: str, request_id: str) -> dict[str, Any]:
     return await _start_native("benchmark", request, preview_sha256, request_id)
 
 
-@mcp.tool(name="list_benchmarks", title="List native diagnostic benchmarks",
-          description="List registered B1K2026 restoration and action diagnostic jobs, active first, including completed and failed history. Optional exact mode filter.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def list_benchmarks(limit: int = 30, mode: str | None = None) -> dict[str, Any]:
     try:
         return await job_control.list_benchmarks(limit=limit, mode=mode)
@@ -645,9 +492,6 @@ async def list_benchmarks(limit: int = 30, mode: str | None = None) -> dict[str,
         return _error_result(exc)
 
 
-@mcp.tool(name="get_benchmark_detail", title="Read native diagnostic benchmark",
-          description="Read one exact native diagnostic job by job_id, including progress, bounded log, source digest, report summaries and output directory.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_benchmark_detail(job_id: str) -> dict[str, Any]:
     try:
         return await job_control.detail("benchmark", job_id)
@@ -655,9 +499,6 @@ async def get_benchmark_detail(job_id: str) -> dict[str, Any]:
         return _error_result(exc)
 
 
-@mcp.tool(name="stop_benchmark", title="Stop one native diagnostic benchmark",
-          description="Request a native Workbench stop for exactly one live registered diagnostic job. Preserves records and uses the existing process identity guard. No deletion or stop-all.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def stop_benchmark(job_id: str, request_id: str) -> dict[str, Any]:
     # Canonicalize alias with stop_job so request_id dedup covers both.
     return await _run_write(request_id,
@@ -666,9 +507,6 @@ async def stop_benchmark(job_id: str, request_id: str) -> dict[str, Any]:
 
 
 # Reuse the existing service and request ledger for all additional operations.
-@mcp.tool(name="get_storage", title="Read registered storage",
-          description="Read disk capacity, roots and available inode counters on 4090/A100; A6000 is optional. For one registered host, browse/size reads an explicit resource path, never deletes. No full-disk scan.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_storage(host: str = "all", action: str = "disks", path: str | None = None,
                       offset: int = 0, limit: int = 50) -> dict[str, Any]:
     try:
@@ -677,9 +515,6 @@ async def get_storage(host: str = "all", action: str = "disks", path: str | None
         return _error_result(exc)
 
 
-@mcp.tool(name="get_service_health", title="Read service and loaded source health",
-          description="Read fixed local Workbench/MCP/Git timer unit status, detected tunnel units, port probes, Git receipt and loaded MCP source identity. No restart or GPU gate.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_service_health() -> dict[str, Any]:
     try:
         return await asyncio.to_thread(operations.health)
@@ -687,26 +522,17 @@ async def get_service_health() -> dict[str, Any]:
         return _error_result(exc)
 
 
-@mcp.tool(name="deploy_source", title="Deploy synchronized native A100 source",
-          description="Deploy exact locally synchronized Git HEAD to native A100 live source using the existing Workbench training sync. Does not launch jobs, restart services or change frozen snapshots. Use sync_git first.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def deploy_source(expected_commit: str, request_id: str, device: str = "a100") -> dict[str, Any]:
     return await _run_write(request_id,
         {"tool":"deploy_source","expected_commit":expected_commit,"device":device},
         lambda: operations.deploy(expected_commit,device))
 
 
-@mcp.tool(name="run_tests", title="Run registered CPU regression tests",
-          description="Run one fixed CPU-only test suite: git, mcp or archive. No arbitrary shell, GPU jobs or deployment. Returns real exit status, counts and bounded log.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def run_tests(suite: str, request_id: str) -> dict[str, Any]:
     return await _run_write(request_id, {"tool":"run_tests","suite":suite},
                             lambda: asyncio.to_thread(operations.run_tests,suite))
 
 
-@mcp.tool(name="get_job_options", title="Read native job options",
-          description="Read existing native training/inference/evaluation/benchmark options and available identity bindings. Select a field and page lists using offset/limit.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_job_options(kind: str, field: str | None = None, offset: int = 0,
                           limit: int = 50) -> dict[str, Any]:
     try:
@@ -715,9 +541,6 @@ async def get_job_options(kind: str, field: str | None = None, offset: int = 0,
         return _error_result(exc)
 
 
-@mcp.tool(name="control_job", title="Control one existing native job",
-          description="Training: resume, additional_training, cancel, stop_at(step). Evaluation: resume or append(additional_episodes). Use preview=true then preview=false with matching preview_sha256 for continuations; cancel/stop_at may directly submit. Native validation remains authoritative. No delete/force kill.",
-          annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def control_job(kind: str, job_id: str, operation: str, parameters: dict[str, Any] | None = None,
                       preview: bool = True, preview_sha256: str = "", request_id: str = "") -> dict[str, Any]:
     parameters = {} if parameters is None else parameters
@@ -732,9 +555,6 @@ async def control_job(kind: str, job_id: str, operation: str, parameters: dict[s
         lambda: operations.control(kind,job_id,operation,parameters,False,preview_sha256))
 
 
-@mcp.tool(name="get_diagnostics", title="Read recorded episode diagnostics",
-          description="Read verified native B1K2026 L1/L2/L3 evidence for an exact evaluation job and episode. Omit episode_key to list actual keys; select summary, curves, recorded_spatial, target_attention, r1pro_control or another returned section. Page lists/select field. No invented evidence.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_diagnostics(job_id: str, episode_key: str | None = None, section: str = "summary",
                           field: str | None = None, offset: int = 0, limit: int = 50) -> dict[str, Any]:
     try:
@@ -743,9 +563,6 @@ async def get_diagnostics(job_id: str, episode_key: str | None = None, section: 
         return _error_result(exc)
 
 
-@mcp.tool(name="get_artifact", title="Read registered native job artifact",
-          description="Read actual registered training configuration, metrics, checkpoints, validation or log_tail; benchmark reports; evaluation job, episodes or registered results.json/job.json/episodes.jsonl. No arbitrary file paths. Page lists/select field.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_artifact(kind: str, job_id: str, artifact: str, field: str | None = None,
                        offset: int = 0, limit: int = 50) -> dict[str, Any]:
     try:
@@ -754,14 +571,159 @@ async def get_artifact(kind: str, job_id: str, artifact: str, field: str | None 
         return _error_result(exc)
 
 
-@mcp.tool(name="get_request_status", title="Read exact MCP request receipt",
-          description="Read durable ledger status for a previously submitted exact request_id. No action or replay; a completed receipt is not proof of job completion.",
-          annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def get_request_status(request_id: str) -> dict[str, Any]:
     try:
         return ledger.lookup(_validate_request_id(request_id))
     except Exception as exc:
         return _error_result(exc)
+
+
+# Public MCP facade: keep the existing handlers above as internal functions.
+# This preserves native validators and the exact old request-ledger payloads.
+# Never dispatch arbitrary function names or caller-supplied URLs/commands.
+def _missing(message: str) -> dict[str, Any]:
+    return _error_result(WorkbenchError("invalid_operation", message))
+
+
+@mcp.tool(name="get_resources", title="Resource and service queries",
+    description="view=gpu (default): GPU/device inventory; storage: registered disk/inode/browse/size (host, action, path, offset, limit); health: Workbench/MCP/Git timer/tunnel status and loaded source identity. A6000 optional. All read-only.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def resources_query(view: Literal["gpu","storage","health"]="gpu",
+                          host: str="all", action: Literal["disks","browse","size"]="disks",
+                          path: str | None=None, offset: int=0, limit: int=50) -> dict[str,Any]:
+    if view=="gpu":
+        return await get_resources()
+    if view=="storage":
+        return await get_storage(host,action,path,offset,limit)
+    if view=="health":
+        return await get_service_health()
+    return _missing("unknown resource view")
+
+
+@mcp.tool(name="get_experiments", title="Experiment and native job queries",
+    description="view=list (default): active/recent jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
+        view: Literal["list","detail","options","benchmarks"]="list",
+        kind: Literal["training","inference","evaluation","benchmark"] | None=None,
+        job_id: str | None=None, field: str | None=None, offset: int=0,
+        mode: str | None=None) -> dict[str,Any]:
+    if view=="list":
+        return await get_experiments(benchmark,limit)
+    if view=="benchmarks":
+        return await list_benchmarks(limit,mode)
+    if kind is None:
+        return _missing("kind required for detail/options")
+    if view=="detail":
+        return await get_job_detail(kind,job_id) if job_id else _missing("exact job_id required")
+    if view=="options":
+        return await get_job_options(kind,field,offset,limit)
+    return _missing("unknown experiment view")
+
+
+@mcp.tool(name="get_results", title="Results, diagnostics and artifact queries",
+    description="view=summary (default): success rates and evaluation metrics; diagnostics: exact evaluation job_id, omit episode_key to list keys, select section/field; artifact: exact kind/job_id and registered artifact name. Pagination offset/limit. No arbitrary files.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def results_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
+        view: Literal["summary","diagnostics","artifact"]="summary",
+        kind: Literal["training","evaluation","benchmark"] | None=None,
+        job_id: str | None=None, artifact: str | None=None,
+        episode_key: str | None=None, section: str="summary",
+        field: str | None=None, offset: int=0) -> dict[str,Any]:
+    if view=="summary":
+        return await get_results(benchmark,limit)
+    if not job_id:
+        return _missing("exact job_id required")
+    if view=="diagnostics":
+        return await get_diagnostics(job_id,episode_key,section,field,offset,limit)
+    if view=="artifact" and kind and artifact:
+        return await get_artifact(kind,job_id,artifact,field,offset,limit)
+    return _missing("artifact view requires kind and registered artifact name")
+
+
+@mcp.tool(name="get_git_status", title="Local Git state and diff",
+    description="view=status (default): local HEAD, cached origin/main, ahead/behind, dirty paths; view=diff: 1-20 exact repository paths and scope working/staged/unstaged/local_commits. Read-only; compare live GitHub separately.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def git_query(view: Literal["status","diff"]="status",
+                    paths: list[str] | None=None,
+                    scope: Literal["working","staged","unstaged","local_commits"]="working") -> dict[str,Any]:
+    if view=="status":
+        return await get_git_status()
+    if view=="diff" and paths:
+        return await get_git_diff(paths,scope)
+    return _missing("diff requires 1-20 exact paths")
+
+
+@mcp.tool(name="control_job", title="Unified native job lifecycle",
+    description="kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes). Preview is default; explicit preview=false submits. Native validation and durable dedup retained. No force kill/delete.",
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
+async def job_action(kind: Literal["training","inference","evaluation","benchmark"],
+        operation: Literal["start","stop","resume","additional_training","cancel","stop_at","append"],
+        job_id: str="", parameters: dict[str,Any] | None=None,
+        preview: bool=True, preview_sha256: str="", request_id: str="") -> dict[str,Any]:
+    params={} if parameters is None else parameters
+    if kind not in ("training","inference","evaluation","benchmark"):
+        return _missing("unknown job kind")
+    if operation=="start":
+        if job_id:
+            return _missing("start uses native request parameters, not an existing job_id")
+        if preview:
+            return await preview_job(kind,params)
+        return await _start_native(kind,params,preview_sha256,request_id)
+    if not job_id:
+        return _missing("exact existing job_id required")
+    if operation=="stop":
+        if params:
+            return _missing("stop accepts no parameters")
+        if preview:
+            return await get_job_detail(kind,job_id)
+        return await stop_job(kind,job_id,request_id)
+    return await control_job(kind,job_id,operation,params,preview,preview_sha256,request_id)
+
+
+@mcp.tool(name="engineering_action", title="Engineering deployment, tests and receipt",
+    description="action=deploy: expected_commit and request_id, native A100 source snapshot deployment after sync_git. action=test: suite git/mcp/archive and request_id, real CPU test counts. action=receipt: read exact prior request_id, no replay. No arbitrary command, restart or delete.",
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+async def engineering_action(action: Literal["deploy","test","receipt"],
+        request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
+        suite: Literal["git","mcp","archive"]="mcp") -> dict[str,Any]:
+    if action=="deploy":
+        return await deploy_source(expected_commit,request_id,device)
+    if action=="test":
+        return await run_tests(suite,request_id)
+    if action=="receipt":
+        return await get_request_status(request_id)
+    return _missing("unknown engineering action")
+
+
+@mcp.tool(name="agent_query", title="Read local Agent sessions and results",
+    description="action=list: project sessions; messages: exact session_id; wait: exact session_id and tracked request_id, bounded 0-25 seconds, never redispatch. Read-only.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+async def agent_query(action: Literal["list","messages","wait"]="list",
+        session_id: str="", request_id: str="", limit: int=50,
+        timeout_seconds: float=20.0) -> dict[str,Any]:
+    if action=="list":
+        return await list_agents(limit)
+    if action=="messages" and session_id:
+        return await get_agent_messages(session_id,limit)
+    if action=="wait" and session_id and request_id:
+        return await wait_agent_result(session_id,request_id,timeout_seconds)
+    return _missing("messages requires session_id; wait also requires tracked request_id")
+
+
+@mcp.tool(name="agent_control", title="Control one local Agent session",
+    description="action=send: existing session_id, message, unique request_id, track_result default true; stop: exact session_id and request_id; create: task and request_id (only when explicitly authorized). Use local Agents for tests/execution, not routine Git or native jobs.",
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
+async def agent_control(action: Literal["send","stop","create"], request_id: str,
+        session_id: str="", message: str="", task: str="",
+        track_result: bool=True) -> dict[str,Any]:
+    if action=="create" and task.strip():
+        return await create_agent(task,request_id)
+    if action=="send" and session_id and message.strip():
+        return await send_message(session_id,message,request_id,track_result)
+    if action=="stop" and session_id:
+        return await stop_agent(session_id,request_id)
+    return _missing("create requires task; send requires session_id/message; stop requires session_id")
 
 
 if __name__ == "__main__":
