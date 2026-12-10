@@ -212,17 +212,17 @@ class Operations:
         state = await asyncio.to_thread(get_status, self.root)
         if state["head"] != expected:
             fail("local HEAD differs from requested commit; sync_git first", "source_not_synced")
-        # Only block source changes that could invalidate the explicit deployment
-        # identity, not logs, results, GPU activity or optional device telemetry.
-        source = [r["path"] for r in state["changes"] if r["path"].startswith(
-            ("benchmarks/","src/","workbench/","train/","evaluation/","scripts/","configs/",
-             "baselines/")) or r["path"] in ("pyproject.toml","uv.lock")]
-        if source or state.get("changes_truncated") or not state.get("refs_stable"):
-            fail("deployment source identity is ambiguous: "+", ".join(source[:15]),"source_dirty")
+        # Source bytes are read from Git objects by the native sync handler,
+        # not the working tree. Other agents can continue editing.
+        if not state.get("refs_stable") or state.get("conflicts") or state.get("operation_markers"):
+            fail("Git references or merge state unstable; sync_git first", "source_not_synced")
         receipt = await self.jobs._post("training","sync",{"device":device,"benchmark":BENCHMARK,
-                                                          "once":True,"if_changed":True})
+                                                          "once":True,"if_changed":True,
+                                                          "expected_commit":expected})
         after = await asyncio.to_thread(get_status,self.root)
         confirmed=(receipt.get("state")=="synced"
+                   and receipt.get("source_commit")==expected
+                   and receipt.get("source_policy")=="git-commit-v1"
                    and re.fullmatch(r"[0-9a-f]{64}",str(receipt.get("digest") or "")) is not None)
         return dict(ok=after["head"]==expected and confirmed and not receipt.get("error"),
                     status="deployment_receipt", expected_commit=expected,

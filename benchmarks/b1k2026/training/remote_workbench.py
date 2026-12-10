@@ -82,13 +82,18 @@ class V12RemoteTrainingManager(TrainingManager):
             return expected
         return self.live
 
-    def _sync(self, force=False, *, metadata=True, verify=False):
+    def _sync(self, force=False, *, metadata=True, verify=False, expected_commit=None):
+        from .source_sync import committed_source
+        with committed_source(self.root, expected_commit) as manifest:
+            return self._sync_manifest(manifest, force=force, metadata=metadata, verify=verify)
+
+    def _sync_manifest(self, manifest, *, force=False, metadata=True, verify=False):
         from .source_sync import publish
-        manifest=self.manifest()
         previous=self.sync_state()
         root=Path(self.live).parent
         need_source=(force or verify or previous.get('digest')!=manifest['digest']
-                     or previous.get('state')!='synced' or self.current_source()==self.live)
+                     or previous.get('state')!='synced' or self.current_source()==self.live
+                     or previous.get('source_commit')!=manifest['source_commit'])
         meta=self.metadata_manifest() if metadata else None
         need_meta=meta is not None and (force or verify or
             previous.get('metadata_digest')!=meta['digest'] or self.current_metadata()==self.live)
@@ -100,7 +105,8 @@ class V12RemoteTrainingManager(TrainingManager):
             if need_source:
                 source=publish(self,manifest,root/'b1k2026_snapshots')
                 changes.update(digest=manifest['digest'],source_snapshot=source,
-                               live_source=source,file_count=len(manifest['files']))
+                               live_source=source,file_count=len(manifest['files']),
+                               source_commit=manifest['source_commit'],source_policy='git-commit-v1')
             if need_meta:
                 source=publish(self,meta,root/'b1k2026_metadata')
                 changes.update(metadata_digest=meta['digest'],metadata_snapshot=source)
@@ -110,6 +116,23 @@ class V12RemoteTrainingManager(TrainingManager):
         except Exception as error:
             self._save(state='error',error=str(error))
             raise
+
+    def sync(self, request):
+        # Existing UI and automatic callers use current HEAD; MCP can bind
+        # a full explicit commit. A dirty checkout is never deployed.
+        if not isinstance(request, dict) or set(request)-{"enabled","once","if_changed","expected_commit"}:
+            raise ValueError("invalid B1K2026 sync request")
+        if any(type(request[k]) is not bool for k in request if k!="expected_commit"):
+            raise ValueError("sync switches must be bool")
+        expected = request.get("expected_commit")
+        if "expected_commit" in request and (not isinstance(expected,str) or not request.get("once")):
+            raise ValueError("explicit commit requires one-shot sync")
+        with self.lock:
+            if "enabled" in request:
+                self._save(enabled=request["enabled"])
+            if request.get("once") or request.get("enabled"):
+                return self._sync(force=not request.get("if_changed",False), expected_commit=expected)
+            return self.sync_state()
 
     def ensure_source(self, *, metadata=False):
         # Caller holds the existing sync/start lock.

@@ -7,6 +7,9 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import re
+import tempfile
+from contextlib import contextmanager
 
 REMOTE = r'''
 import fcntl, hashlib, json, os, shutil, tempfile
@@ -80,6 +83,73 @@ def file_manifest(root,paths):
                 files=hashes,local_source=str(root))
 
 
+@contextmanager
+def committed_source(root, expected_commit=None):
+    """Materialize only registered regular tracked source blobs from a pinned commit.
+
+    No checkout, stash, index mutation, or working-tree file reads. Metadata is
+    deliberately separate. The temporary source survives until publish completes.
+    """
+    root = Path(root).resolve(strict=True)
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(root), *args], timeout=60)
+    commit = (expected_commit if expected_commit is not None
+              else git("rev-parse", "HEAD").decode().strip())
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("full commit SHA required for source deployment")
+    if git("rev-parse", commit+"^{commit}").decode().strip() != commit:
+        raise ValueError("deployment SHA is not a commit")
+    fixed = {"benchmarks/__init__.py", "workbench/__init__.py",
+             "workbench/jobs/__init__.py", "train/run_identity.py",
+             "workbench/jobs/training_queue.py", "workbench/jobs/benchmarks.py",
+             "workbench/jobs/benchmark_worker.py"}
+    prefixes = ("src/v1_2_groot_baseline/", "benchmarks/b1k2026/")
+    records = git("ls-tree", "-r", "-z", commit, "--", *prefixes, *sorted(fixed))
+    selected = {}
+    for row in records.split(b"\0"):
+        if not row:
+            continue
+        meta, raw_name = row.split(b"\t", 1)
+        mode, kind, oid = meta.decode("ascii").split()
+        name = raw_name.decode("utf-8")
+        if name not in fixed and not (name.startswith(prefixes) and name.endswith(".py")):
+            continue
+        if any(part in (".", "..", ".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache")
+               for part in Path(name).parts):
+            continue
+        if mode not in ("100644", "100755") or kind != "blob":
+            raise ValueError("non-regular committed source: " + name)
+        selected[name] = oid
+    if not fixed.issubset(selected):
+        raise ValueError("committed deployment source missing required files")
+    with tempfile.TemporaryDirectory(prefix="b1k2026-committed-") as directory:
+        stage = Path(directory)
+        # Batch read Git objects. Neither Git attributes nor dirty filters can
+        # change the bytes; do not use checkout/archive export-subst.
+        ordered = sorted(selected)
+        proc = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"],
+            input=("".join(selected[name]+"\n" for name in ordered)).encode(),
+            capture_output=True, timeout=120, check=True)
+        import io
+        stream = io.BytesIO(proc.stdout)
+        for name in ordered:
+            header = stream.readline().decode("ascii").split()
+            if len(header) != 3 or header[:2] != [selected[name], "blob"]:
+                raise ValueError("Git blob identity mismatch: " + name)
+            size = int(header[2])
+            data = stream.read(size)
+            if len(data) != size or stream.read(1) != b"\n":
+                raise ValueError("truncated Git blob: " + name)
+            target = stage / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        if stream.read(1):
+            raise ValueError("unexpected Git blob data")
+        manifest = file_manifest(stage, [stage / name for name in ordered])
+        manifest["source_commit"] = commit
+        yield manifest
+
+
 def publish(manager, manifest, root):
     """Prepare, copy listed files, verify and atomically publish; never overwrite."""
     def rpc(action, stage=None):
@@ -93,7 +163,7 @@ def publish(manager, manifest, root):
     try:
         result=subprocess.run(["rsync","-a","--timeout=30","--from0","--files-from=-",
             "-e","ssh -o BatchMode=yes -o ConnectTimeout=5","--",
-            str(manager.root)+"/",manager.host+":"+stage+"/"],
+            str(manifest["local_source"])+"/",manager.host+":"+stage+"/"],
             input=("\0".join(manifest["files"])+"\0").encode(),
             capture_output=True,timeout=180)
         if result.returncode:

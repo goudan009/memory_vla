@@ -98,12 +98,12 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
 
     async def test_deploy_requires_source_identity_not_gpu(self):
         state={"head":"a"*40,"changes":[],"refs_stable":True,"changes_truncated":False}
-        self.jobs.receipt={"state":"synced","digest":"c"*64}
+        self.jobs.receipt={"state":"synced","digest":"c"*64,"source_commit":"a"*40,"source_policy":"git-commit-v1"}
         with patch("workbench.mcp.operations.get_status",return_value=state):
             result=await self.ops.deploy("a"*40)
             self.assertTrue(result["ok"])
             self.assertEqual(self.jobs.calls[-1],("post","training","sync",
-                {"device":"a100","benchmark":"b1k2026","once":True,"if_changed":True}))
+                {"device":"a100","benchmark":"b1k2026","once":True,"if_changed":True,"expected_commit":"a"*40}))
             with self.assertRaises(WorkbenchError):
                 await self.ops.deploy("b"*40)
         state["changes"]=[{"path":"Output/result.json"}]
@@ -111,8 +111,9 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((await self.ops.deploy("a"*40))["ok"])
         state["changes"]=[{"path":"benchmarks/b1k2026/training/worker.py"}]
         with patch("workbench.mcp.operations.get_status",return_value=state):
-            with self.assertRaises(WorkbenchError):
-                await self.ops.deploy("a"*40)
+            self.assertTrue((await self.ops.deploy("a"*40))["ok"])
+            self.jobs.receipt["source_commit"]="b"*40
+            self.assertFalse((await self.ops.deploy("a"*40))["ok"])
 
     async def test_waiting_cancel_and_stop_at(self):
         self.jobs.row={"run":"r","state":"queued","worker_alive":False}
