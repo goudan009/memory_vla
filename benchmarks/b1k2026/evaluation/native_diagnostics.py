@@ -166,6 +166,7 @@ class Observer:
         self.wrapper=wrapper
         self.layers={}
         self.attention={}
+        self.attention_status={}
         self.layout={}
         self.errors=set()
         self.active=None
@@ -253,33 +254,58 @@ class Observer:
         self.stack.enter_context(patch.object(F,"scaled_dot_product_attention",sdpa))
         text_attn={id(language[i].self_attn):"language.%02d"%i for i in _selected(language,3)}
         first=language[0].self_attn
-        registry=type(first).forward.__globals__.get("ALL_ATTENTION_FUNCTIONS")
+        namespace=type(first).forward.__globals__
+        registry=namespace.get("ALL_ATTENTION_FUNCTIONS")
         backend=getattr(first.config,"_attn_implementation",None)
-        if registry is not None and backend and backend!="eager":
-            try:
+        self.attention_status["language_backend"]=str(backend)
+        for name in text_attn.values():
+            self.attention_status[name]="hook_not_called"
+
+        def wrap_dispatch(original):
+            def dispatch(module,q,k,v,attention_mask,*args,**kwargs):
+                out=original(module,q,k,v,attention_mask,*args,**kwargs)
+                name=text_attn.get(id(module))
+                if name and name not in self.attention:
+                    try:
+                        self.attention_status[name]="context_reconstruction_rejected"
+                        actual=out[0]
+                        # HF attention interfaces return [B,Q,H,D].
+                        # Do not guess orientation when the sizes are ambiguous.
+                        if actual.shape==(q.shape[0],q.shape[-2],q.shape[1],q.shape[-1]):
+                            actual=actual.transpose(1,2)
+                        am=self.layout.get("attention_mask")
+                        idx=np.flatnonzero(am[0])[-4:].tolist() if am is not None and am.shape[-1]==q.shape[-2] else []
+                        if not idx:
+                            self.attention_status[name]="query_layout_unavailable"
+                            return out
+                        mask=attention_mask
+                        if mask is not None and mask.ndim==2:mask=mask[:,None,None,:].bool()
+                        result=_context_probs(q,k,v,actual,mask,
+                            scale=kwargs.get("scaling",getattr(module,"scaling",None)),
+                            causal=getattr(module,"is_causal",True),queries=idx)
+                        if result:
+                            self.attention[name]=result
+                            self.attention_status[name]="context_verified"
+                    except Exception as exc:
+                        self.errors.add(type(exc).__name__)
+                        self.attention_status[name]="error:"+type(exc).__name__
+                return out
+            return dispatch
+
+        # The eager HF route is a module-global function, not a registry
+        # entry. Patch only the real existing callable; never switch backend.
+        try:
+            if backend=="eager" and callable(namespace.get("eager_attention_forward")):
+                self.stack.enter_context(patch.dict(namespace,{"eager_attention_forward":wrap_dispatch(namespace["eager_attention_forward"])}))
+            elif registry is not None and backend and backend!="eager":
                 original=registry[backend]
-                def dispatch(module,q,k,v,attention_mask,*args,**kwargs):
-                    out=original(module,q,k,v,attention_mask,*args,**kwargs)
-                    name=text_attn.get(id(module))
-                    if name and name not in self.attention:
-                        try:
-                            actual=out[0]
-                            if actual.shape==(q.shape[0],q.shape[-2],q.shape[1],q.shape[-1]):
-                                actual=actual.transpose(1,2)
-                            am=self.layout.get("attention_mask")
-                            idx=np.flatnonzero(am[0])[-4:].tolist() if am is not None and am.shape[-1]==q.shape[-2] else []
-                            mask=attention_mask
-                            if mask is not None and mask.ndim==2:mask=mask[:,None,None,:].bool()
-                            if idx:
-                                result=_context_probs(q,k,v,actual,mask,
-                                    scale=kwargs.get("scaling",getattr(module,"scaling",None)),
-                                    causal=getattr(module,"is_causal",True),queries=idx)
-                                if result:self.attention[name]=result
-                        except Exception as exc:self.errors.add(type(exc).__name__)
-                    return out
-                registry[backend]=dispatch
+                registry[backend]=wrap_dispatch(original)
                 self.stack.callback(lambda:registry.__setitem__(backend,original))
-            except Exception as exc:self.errors.add(type(exc).__name__)
+            else:
+                for name in text_attn.values():self.attention_status[name]="backend_hook_unavailable"
+        except Exception as exc:
+            self.errors.add(type(exc).__name__)
+            for name in text_attn.values():self.attention_status[name]="hook_install_error:"+type(exc).__name__
         processor=self.wrapper.policy.processor
         if hasattr(processor,"_apply_vlm_processing"):
             old=processor._apply_vlm_processing
@@ -315,7 +341,7 @@ class Observer:
 
     def finish(self,raw_observation=None):
         result=dict(layers=self.layers,calls=self.calls,decoded_action_groups=self.chunks,
-                    attention=[],cameras=[],errors=sorted(self.errors))
+                    attention=[],cameras=[],errors=sorted(self.errors),attention_status=dict(self.attention_status))
         try:
             mask=self.layout["image_mask"][0].astype(bool)
             ids=np.flatnonzero(mask)
@@ -394,12 +420,17 @@ class Observer:
                 weights=row["weights"]
                 # Only full native token sequence; never map a compressed or
                 # unverified key sequence by guessed camera index.
-                if len(weights)!=len(mask):continue
+                if len(weights)!=len(mask):
+                    result["attention_status"][name]="key_sequence_mapping_mismatch"
+                    continue
                 maps=[]
                 for c in cameras:
                     values=weights[c["indices"]]
                     maps.append(dict(name=c["name"],mass=float(values.sum()),weights=np.round(values,7).tolist()))
-                if not any(v["mass"]>1e-8 for v in maps):continue
+                if not any(v["mass"]>1e-8 for v in maps):
+                    result["attention_status"][name]="no_visual_mass"
+                    continue
+                result["attention_status"][name]="published_verified_context"
                 result["attention"].append(dict(layer=name,context_max_error=row["context_max_error"],
                     query_count=row["query_count"],maps=maps))
             if not any(r["layer"].startswith("language.") for r in result["attention"]):
