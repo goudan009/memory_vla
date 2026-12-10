@@ -83,7 +83,9 @@ class Journal:
                     row=dict(event="request",request=evidence)
                     if owner.mask_capture is not None:
                         try:row["target_masks"]=owner.mask_capture(evidence)
-                        except Exception as error:row["target_mask_error"]=type(error).__name__
+                        except Exception as error:
+                            row["target_mask_error"]=type(error).__name__
+                            row["target_mask_error_detail"]=str(error)[:300]
                     owner._write(row)
                     request=evidence
                     return packed
