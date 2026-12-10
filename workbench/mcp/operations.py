@@ -197,6 +197,9 @@ class Operations:
     async def options(self, kind, field=None, offset=0, limit=50):
         if kind not in ROUTES:
             fail("kind must be training/inference/evaluation/benchmark")
+        if kind == "evaluation" and field == "auto_evaluation_queue":
+            data = await self.workbench._request("/api/training/auto-evaluation")
+            return dict(ok=True, kind=kind, **bounded(data, offset, limit, None))
         params = {} if kind == "benchmark" else {"benchmark": BENCHMARK, "device": DEVICES[kind]}
         data = await self.workbench._request(ROUTES[kind]+"/options", params=params)
         return dict(ok=True, kind=kind, **bounded(data,offset,limit,field))
@@ -302,6 +305,23 @@ class Operations:
                 fail("unsupported resume parameters")
             return (await self.jobs.preview(kind,request) if preview else
                     await self.jobs.start(kind,request,preview_sha256))
+        if kind == "evaluation" and operation == "cancel" and set(parameters) == {"step"}:
+            step = parameters["step"]
+            if not re.fullmatch(r"[a-f0-9]{24}", job_id) or type(step) is not int or step <= 0:
+                fail("exact queue plan id and positive step required")
+            state = await self.workbench._request("/api/training/auto-evaluation")
+            plan = next((p for p in state.get("plans", []) if p.get("id") == job_id), None)
+            item = (plan or {}).get("items", {}).get(str(step), {})
+            if not item or item.get("pipeline_id") or item.get("state") not in ("waiting_checkpoint", "waiting_resources", "waiting_previous_evaluation", "review"):
+                fail("only unsubmitted queue items can be cancelled")
+            payload = dict(plan_id=job_id, step=step)
+            sha = digest(dict(payload=payload, state=item.get("state")))
+            if preview:
+                return dict(ok=True, status="preview", kind=kind, job_id=job_id, operation=operation, preview_sha256=sha, item=item)
+            if preview_sha256 != sha:
+                fail("queue state changed; obtain fresh preview", "preview_mismatch")
+            receipt = await self.jobs._post("training", "auto-evaluation/cancel", payload)
+            return dict(ok=True, status="submitted", kind=kind, job_id=job_id, operation=operation, native_receipt=receipt)
         row=await self.jobs._find(kind,job_id)
         state=str(row.get("state") or row.get("status"))
         if kind=="training" and operation in ("cancel","stop_at"):
