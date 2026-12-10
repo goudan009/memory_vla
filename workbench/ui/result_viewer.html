@@ -1304,7 +1304,17 @@
     #page-results .diag-camera-card figure{margin:0;min-width:0}
     #page-results .diag-camera-card img{display:block;width:100%;height:auto;object-fit:contain;border-radius:4px}
     #page-results .diag-native-map{display:block;width:100%;height:auto;image-rendering:auto;border-radius:4px;background:#15283d}
-    #page-results .diag-native-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0 8px;font-size:11px}
+    #page-results .diag-native-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px;margin:4px 0 6px;font-size:11px}
+    #page-results .diag-l2-metrics{display:grid;gap:3px;font-size:10px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}
+    #page-results .diag-l2-metrics>div{display:flex;justify-content:space-between;gap:4px;align-items:baseline}
+    #page-results .diag-l2-metrics strong{font-size:11px;font-weight:600;color:var(--ink);white-space:nowrap}
+    #page-results .diag-l2-mass-track{height:3px;background:var(--wb-subtle);border-radius:3px;overflow:hidden;margin:2px 0}
+    #page-results .diag-l2-mass-track i{display:block;height:100%;background:var(--wb-accent,#3979c9)}
+    #page-results .diag-l2-summary{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:11px;margin:5px 0 7px}
+    #page-results .diag-l2-summary strong{font-size:12px;color:var(--ink)}
+    #page-results .diag-l2-legend{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10px;color:var(--muted);margin:6px 0}
+    #page-results .diag-l2-legend i{display:inline-block;width:55px;height:7px;border-radius:2px;background:linear-gradient(90deg,transparent,#ffd220,#ff6e20,#ff0020)}
+    #page-results .diag-l2-status{font-size:10px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
     #page-results .diag-native-toolbar label{display:flex;align-items:center;gap:5px;min-width:0}
     #page-results .diag-native-toolbar select{min-width:0;max-width:130px;font-size:11px}
     #page-results .diag-camera-card .diag-camera-title{font-size:10px;color:var(--ink);font-weight:600}
@@ -4608,7 +4618,7 @@
       visualHelp:previous.visualHelp===true,r1group:previous.r1group,r1id:previous.r1id,
       qualityMetric:previous.qualityMetric,spatialArm:previous.spatialArm,
       nativeAttentionLayer:previous.nativeAttentionLayer,nativeOriginal:previous.nativeOriginal,
-      nativeMask:previous.nativeMask,nativeTargetKey:previous.nativeTargetKey}: {};
+      nativeMask:false,nativeTargetKey:previous.nativeTargetKey,nativeSpatialScale:previous.nativeSpatialScale}: {};
     diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'task',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta',...prefs}:null;
     document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===(diagnosticSelection?.tab||'behavior'))));
     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();diagCommonPoseReset();
@@ -4995,6 +5005,10 @@
     const green=Math.round(x<=1/3?255-45*x*3:x<=2/3?210-100*(x-1/3)*3:110-110*(x-2/3)*3);
     return 'rgba(255,'+green+',32,'+(.78*x)+')';
   }
+  function diagVisualMapStats(weights){
+    const n=weights.length,mass=weights.reduce((a,b)=>a+b,0),ss=weights.reduce((a,b)=>a+b*b,0);
+    return {mass,baseline:n&&mass>1e-8?mass/n:0,spread:n&&mass>1e-8&&ss>0?Math.min(1,mass*mass/(n*ss)):null};
+  }
   function diagNativeVisual(body,data,s,draw){
     const sample=diagNativeSample(body,data,s,draw,'visual');
     if(!sample)return false;
@@ -5008,14 +5022,20 @@
     }
     const bar=diagnosticNode('div',null,'diag-native-toolbar'),label=diagnosticNode('label','分析层 '),select=diagnosticNode('select');
     select.setAttribute('aria-label','注意力层');
-    for(const layer of layers){
+    for(const layer of (visualLayers.length?visualLayers:layers)){
       const option=diagnosticNode('option',(layer.layer.startsWith('dit.')?'DiT 动作 · ':'VLM 语义 · ')+layer.layer.split('.').at(-1)+(hasVisualMass(layer)?'':' · 无视觉权重'));
       option.value=layer.layer;option.disabled=visualLayers.length>0&&!hasVisualMass(layer);select.append(option);
     }
     select.value=s.nativeAttentionLayer;select.onchange=()=>{s.nativeAttentionLayer=select.value;draw();};label.append(select);bar.append(label);
+    if(!s.nativeSpatialScale)s.nativeSpatialScale='camera';
     const toggle=diagnosticNode('button',s.nativeOriginal?'显示热图':'查看输入图像');
     toggle.type='button';toggle.onclick=()=>{s.nativeMask=false;s.nativeOriginal=!s.nativeOriginal;draw();};bar.append(toggle);body.append(bar);
     const layer=layers.find(r=>r.layer===s.nativeAttentionLayer),scale=diagVisualWeightScale(layer,sample.cameras),hasVisual=scale.baseline>0;
+    if(hasVisual&&!s.nativeOriginal&&!s.nativeMask){
+      const mode=diagnosticNode('select');mode.setAttribute('aria-label','热图空间归一化');
+      for(const [v,t] of [['camera','相机内聚焦'],['global','全相机分布']]){const o=diagnosticNode('option',t);o.value=v;mode.append(o);}
+      mode.value=s.nativeSpatialScale;mode.onchange=()=>{s.nativeSpatialScale=mode.value;draw();};bar.append(mode);
+    }
     const targetEvidence=(data.native_capture?.samples||[]).find(r=>r.capture===sample)?.target_masks;
     let evidence=targetEvidence;
     if(targetEvidence?.candidates){
@@ -5031,19 +5051,24 @@
       const m=diagnosticNode('button',s.nativeMask?'返回热图':'查看真值掩码');m.type='button';m.onclick=()=>{s.nativeMask=!s.nativeMask;s.nativeOriginal=false;draw();};bar.append(m);
     }
     const pct=v=>diagFinite(v)?(v*100).toFixed(v>0&&v<.001?3:1)+'%':'—';
-    const targetName=({microwave:'微波炉',bag:'爆米花袋'})[evidence?.target_key]||evidence?.target||'未绑定';
-    const summary=diagnosticNode('div',null,'diag-key');
-    summary.textContent=(layer.layer.startsWith('dit.')?'动作专家交叉注意力':'VLM 语义注意力')+' · 全序列视觉权重 '+pct(scale.mass)+' · '+layer.query_count+' 个 Query 抽样'+(evidence?' · 目标 '+targetName:' · 无目标真值')+(targetEvidence?.candidates?'（候选，非认证阶段）':'');
+    const rawTarget=evidence?.target||'',targetName=({microwave:'微波炉',bag:'爆米花袋'})[evidence?.target_key]||(/popcorn_bag/i.test(rawTarget)?'爆米花袋':/microwave/i.test(rawTarget)?'微波炉':rawTarget)||'未绑定';
+    const summary=diagnosticNode('div',null,'diag-l2-summary');
+    summary.append(diagnosticNode('strong',layer.layer.startsWith('dit.')?'DiT 动作注意力':'VLM 语义注意力'),diagnosticNode('span','视觉权重 '+pct(scale.mass)),diagnosticNode('span','目标：'+targetName+(targetEvidence?.candidates?'（候选）':'')));
+    if(!visualLayers.some(r=>r.layer.startsWith('language.')))summary.append(diagnosticNode('span','VLM 未采集或无有效视觉权重','diag-l2-status'));
     body.append(summary);
     const grid=diagnosticNode('div',null,'diag-camera-grid');body.append(grid);
+    let alignedOutlineCount=0;
     for(const cam of sample.cameras){
       const map=layer.maps.find(m=>m.name===cam.name);if(!map)continue;
+      const spatial=diagVisualMapStats(map.weights),baseline=s.nativeSpatialScale==='global'?scale.baseline:spatial.baseline;
       const card=diagnosticNode('div',null,'diag-camera-card'),head=diagnosticNode('div',null,'diag-camera-head');
-      head.append(diagnosticNode('span',diagNativeCameraName(cam.name),'diag-camera-title'),diagnosticNode('span',pct(map.mass),'diag-camera-mass'));
+      const cameraMass=diagnosticNode('span',pct(map.mass),'diag-camera-mass');cameraMass.title='全序列注意力中分配给本相机的实际比例';
+      head.append(diagnosticNode('span',diagNativeCameraName(cam.name),'diag-camera-title'),cameraMass);
       const rawKey=cam.wire_key||cam.name,mask=evidence?.cameras?.[rawKey];
       const metric=evidence?.metrics?.find(v=>v.camera===cam.name&&v.layer===layer.layer);
       const coverage=mask?.token_target_coverage;
       const aligned=Array.isArray(coverage)&&coverage.length===cam.rows*cam.cols&&coverage.every(v=>diagFinite(v)&&v>=0&&v<=1)&&!!mask.alignment;
+      if(aligned&&mask.aligned_png&&metric?.target_visible)alignedOutlineCount++;
       const canvas=diagnosticNode('canvas');canvas.width=cam.cols*24;canvas.height=cam.rows*24;
       canvas.setAttribute('role','img');canvas.setAttribute('aria-label',diagNativeCameraName(cam.name)+'固定色标视觉 token 富集热图');canvas.className='diag-native-map';
       const paint=(image,maskImage)=>{
@@ -5056,7 +5081,7 @@
           // 1× is the uniform baseline across all visual tokens; 8× is saturation.
           // No hotspot for uniform or below-baseline tokens. Shared across all cameras/layers/ticks.
           map.weights.forEach((v,i)=>{
-            const style=diagVisualHeatStyle(v,scale.baseline);if(!style)return;
+            const style=diagVisualHeatStyle(v,baseline);if(!style)return;
             ctx.fillStyle=style;
             ctx.fillRect((i%cam.cols)*w,Math.floor(i/cam.cols)*h,w,h);
           });
@@ -5079,6 +5104,7 @@
         }
       };
       card.append(head);
+      const track=diagnosticNode('div',null,'diag-l2-mass-track'),fill=diagnosticNode('i');fill.style.width=Math.max(0,Math.min(100,map.mass*100))+'%';track.append(fill);card.append(track);
       const missing=label=>diagnosticNode('div',label,'diag-key');
       if(s.nativeMask){
         if(mask&&typeof mask.png==='string'){
@@ -5098,23 +5124,34 @@
         };
         image.onerror=()=>{if(canvas.isConnected)canvas.replaceWith(missing('处理后图像读取失败'));};image.src='data:image/jpeg;base64,'+cam.thumbnail;
       }
-      const targetRow=diagnosticNode('div',null,'diag-key');
-      if(!mask)targetRow.textContent='目标真值未采集';
-      else if(!aligned||!metric)targetRow.textContent='真值未完成输入几何对齐或本层统计';
-      else if(!metric.target_visible)targetRow.textContent='目标在模型输入中不可见';
-      else if(!diagFinite(metric.enrichment))targetRow.textContent='目标可见 · 本相机无有效视觉权重';
+      const metrics=diagnosticNode('div',null,'diag-l2-metrics');
+      const addMetric=(name,value,title)=>{
+        const row=diagnosticNode('div');row.append(diagnosticNode('span',name),diagnosticNode('strong',value));if(title)row.title=title;metrics.append(row);
+      };
+      addMetric('注意力扩散度',pct(spatial.spread),'有效 token 数 / 总 token 数；100% 为完全均匀，越低越集中，但不代表聚焦正确。');
+      const targetRow=diagnosticNode('div',null,'diag-l2-status');
+      if(!mask)targetRow.textContent='未采集目标真值';
+      else if(!aligned||!metric){
+        targetRow.textContent=(mask.pixels===0?'原始相机：目标不可见':mask.pixels>0?'原始相机：目标可见':'原始相机：可见性未知')+' · 未对齐，不计算目标关注';
+      }else if(!metric.target_visible)targetRow.textContent='模型输入：目标不可见';
+      else if(!diagFinite(metric.enrichment))targetRow.textContent='目标可见 · 无有效注意力';
       else{
-        targetRow.textContent='目标面积 '+pct(metric.target_area)+' · 相机内目标权重 '+pct(metric.camera_conditioned_mass)+' · 富集 '+metric.enrichment.toFixed(2)+'×';
-        card.append(diagnosticNode('div','全序列目标权重 '+pct(metric.target_mass)+(diagFinite(metric.peak_hit)?' · 峰值命中 '+pct(metric.peak_hit):''),'diag-key'));
+        addMetric('目标面积 / 权重',pct(metric.target_area)+' / '+pct(metric.camera_conditioned_mass),'均为本相机范围；权重是目标内注意力 / 相机注意力。');
+        addMetric('目标富集度',metric.enrichment.toFixed(2)+'×','1× 等于均匀分布；大于1×表示目标区域获得更多注意力。');
+        targetRow.textContent='全序列目标权重 '+pct(metric.target_mass);
       }
-      card.append(targetRow);grid.append(card);
+      card.append(metrics,targetRow);grid.append(card);
     }
     const shapes=[...new Set(sample.cameras.map(c=>c.rows+'×'+c.cols))].join(' / ');
-    const key=diagnosticNode('div',null,'diag-key');
-    key.append(document.createTextNode(hasVisual?'固定色标：≤1× 不着色 · 2× 黄 · 4× 橙 · ≥8× 红（全视觉 token 均匀基准）':'本层无有效视觉权重，不绘制热图'));
-    if(evidence?.cameras)key.append(document.createTextNode(' · 青色轮廓：已对齐目标真值'));
-    body.append(key);
-    diagExplain(body,'实际 '+shapes+' token 网格；不是像素级定位。图上富集以全部视觉 token 为基准，卡片目标富集以本相机为基准；相机百分比与全序列目标权重保留原始量级。DiT 为首个去噪调用的抽样 Query，VLM 为序列末尾有效 token。注意力不是动作因果贡献。');
+    const key=diagnosticNode('div',null,'diag-l2-legend');
+    if(hasVisual&&!s.nativeMask&&!s.nativeOriginal){
+      key.append(document.createTextNode('1×'),diagnosticNode('i'),document.createTextNode('8×+ · '+(s.nativeSpatialScale==='global'?'全相机':'相机内')+'均匀基准'));
+      if(alignedOutlineCount)key.append(document.createTextNode(' · 青线：已对齐目标'));
+    }else if(!hasVisual)key.append(document.createTextNode('无有效视觉权重'));
+    if(key.childNodes.length)body.append(key);
+    const help=diagnosticNode('details',null,'diag-advanced');help.open=s.visualHelp===true;
+    help.addEventListener('toggle',()=>{if(help.isConnected)s.visualHelp=help.open;});
+    help.append(diagnosticNode('summary','采集范围与指标说明'),diagnosticNode('div','实际 '+shapes+' token 网格；'+layer.query_count+' 个 Query 抽样。相机内聚焦用于看位置，全相机分布同时受相机权重影响。扩散度不等于目标正确性。DiT 为首个去噪调用，VLM 为序列末尾有效 token。注意力不是动作因果贡献。','diag-l2-status'));body.append(help);
     return true;
   }
   function diagNativeNetwork(body,data,s,draw){
