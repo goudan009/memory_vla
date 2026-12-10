@@ -240,6 +240,7 @@ class V12TrainingManager:
             datasets=datasets,
             four_gpu_implementation=bool(self.device), formal_training_count=sum(
                 1 for j in self.snapshot()['jobs'] if j.get('category') == 'formal_training' and j['state'] == 'complete'),
+            preferred_training_world_size=1,
             native_parameter_contract=dict(finetune=sorted(FINETUNE_REQUIRED), training=sorted(NATIVE_TRAINING_FIELDS),
                 sampling=dict(observation_stride=[1,2,4,8],default=1,sampling_phase=0,training_only=True),
                 additional_training=dict(mode='additional',schedulers=['constant','constant_with_warmup','cosine'],

@@ -598,6 +598,14 @@ def train(job, resume_checkpoint=None):
             required = states + ['processor_config.json', 'statistics.json']
             if any(not (checkpoint / name).is_file() for name in required):
                 raise RuntimeError('native checkpoint is missing complete training state')
+            quantile_receipt = None
+            if plan.get('version') == 'V_0_2':
+                from benchmarks.b1k2026.training.v02_fk_submission import quantile_recipe, STAT_REFERENCE
+                if quantile_recipe(request):
+                    from benchmarks.b1k2026.relative_quantile import verify_effective, MODE
+                    raw_stats = json.loads((Path(STAT_REFERENCE)/'statistics.json').read_text())
+                    saved = json.loads((checkpoint/'statistics.json').read_text())
+                    quantile_receipt = dict(mode=MODE, effective_bounds_sha256=verify_effective(saved, raw_stats))
             identity = dict(benchmark='b1k2026', version=plan['version'], display_version=plan['display_version'],
                 method_family=plan['method_family'], run_id=request['run_id'],
                 test_id=plan['test_id'], experiment_id=plan['experiment_id'], artifact_path=plan['artifact_path'],
@@ -620,6 +628,8 @@ def train(job, resume_checkpoint=None):
                 from benchmarks.b1k2026.training.v02_fk_submission import initialization
                 identity['weight_initialization'] = dict(initialization(request),
                     fk_calibration=json.loads((job/'v02_fk_calibration.json').read_text()))
+            if quantile_receipt is not None:
+                identity['action_normalization'] = quantile_receipt
             write_json(checkpoint / 'b1k2026_training.json', identity)
             step_directory = job / f'step{state.global_step:06d}'
             step_directory.mkdir(exist_ok=True)

@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .relative_quantile import RECIPE as QUANTILE_RECIPE, effective_statistics, bounds_digest
+
 ENV = "MEMORYVLA_V02_FK_SPEC"
 PARENT_SHA = "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
 STAT_SHA = "57fd54b62217da1ce12fbf8011ff65e2129b0d85638637c8d00f6a9e156c5d59"
@@ -40,7 +42,8 @@ def initialize(spec_path, device):
     from .r1pro_fk_action_decode import R1ProFKActionDecoder
 
     s = json.loads(Path(spec_path).read_text())
-    fresh = s.get("recipe") == "generic_fk_20k_v1"
+    quantile = s.get("recipe") == QUANTILE_RECIPE
+    fresh = s.get("recipe") in ("generic_fk_20k_v1", QUANTILE_RECIPE)
     expected = {"parent_checkpoint","geometry_reference","job_dir","target_ratio"}
     if fresh:
         expected |= {"recipe","initialization_sha256"}
@@ -57,6 +60,8 @@ def initialize(spec_path, device):
             or manifest.get("checkpoint_sha256") != PARENT_SHA):
         raise ValueError("V0.2 parent identity mismatch")
     stats = _load_json(parent / "statistics.json", STAT_SHA)
+    if quantile:
+        stats = effective_statistics(stats)
     _load_json(parent / "processor_config.json", CONFIG_SHA)
     geometry = load_reference(s["geometry_reference"])
     fk = WholeBodyFK(geometry, tcp_links=("left_gripper_link","right_gripper_link"),
@@ -75,13 +80,15 @@ def initialize(spec_path, device):
         receipt = json.loads(weight_file.read_text())
         if (receipt.get("target_ratio") != target
                 or receipt.get("parent_sha256") != s.get("initialization_sha256", PARENT_SHA)
-                or (fresh and receipt.get("recipe") != s["recipe"])):
+                or (fresh and receipt.get("recipe") != s["recipe"])
+                or (quantile and receipt.get("effective_bounds_sha256") != bounds_digest(stats))):
             raise ValueError("V0.2 calibration lineage mismatch")
         weight = float(receipt["weight"])
         if not math.isfinite(weight) or weight <= 0:
             raise ValueError("V0.2 invalid saved calibration")
     return dict(fk=fk, decoder=decoder, target=target, weight=weight, job=job,
-                weight_file=weight_file, count=0, fresh=fresh,
+                weight_file=weight_file, count=0, fresh=fresh, recipe=s.get("recipe"),
+                effective_bounds_sha256=bounds_digest(stats) if quantile else None,
                 initialization_sha256=s.get("initialization_sha256", PARENT_SHA),
                 calibration_batches=8 if fresh else 1, totals=None, calibration_count=0)
 
@@ -91,9 +98,11 @@ def verify_actual_processor(processor):
     import torch
     from .r1pro_fk_action_decode import R1ProFKActionDecoder
     spec=json.loads(Path(os.environ[ENV]).read_text())
-    if spec.get("recipe") != "generic_fk_20k_v1":
+    if spec.get("recipe") not in ("generic_fk_20k_v1", QUANTILE_RECIPE):
         return
     stats=_load_json(Path(spec["parent_checkpoint"])/"statistics.json", STAT_SHA)
+    if spec.get("recipe") == QUANTILE_RECIPE:
+        stats=effective_statistics(stats)
     decoder=R1ProFKActionDecoder(stats)
     proc=processor.state_action_processor
     if not proc.use_relative_action or not proc.use_percentiles or not proc.clip_outliers:
@@ -167,7 +176,9 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
                            scope="initial_microbatches_all_ranks",
                            calibration_batches=r["calibration_count"])
             if r["fresh"]:
-                receipt.update(recipe="generic_fk_20k_v1", statistics_reference_sha256=STAT_SHA)
+                receipt.update(recipe=r["recipe"], statistics_reference_sha256=STAT_SHA)
+                if r["effective_bounds_sha256"] is not None:
+                    receipt["effective_bounds_sha256"] = r["effective_bounds_sha256"]
             tmp = r["weight_file"].with_suffix(".tmp")
             tmp.write_text(json.dumps(receipt, indent=2))
             tmp.replace(r["weight_file"])

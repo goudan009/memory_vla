@@ -46,7 +46,7 @@ def add_sample_fields(src):
     return "".join(lines)
 
 
-def render(source_root):
+def render(source_root, relative_quantile=False):
     root = Path(source_root)
     files = {name: pinned(root, name) for name in FILES}
     files[LOADER] = replace(files[LOADER],
@@ -66,6 +66,17 @@ def render(source_root):
         "    from benchmarks.b1k2026.offline_processor import local_processor_source\n"
         "    source, loading = local_processor_source(model_name, transformers_loading_kwargs)\n"
         "    return Qwen3VLProcessor.from_pretrained(source, **loading)\n")
+    if relative_quantile:
+        # Transform both constructor and dataset set_statistics inputs. The
+        # native state-action processor serializes these effective statistics.
+        src = replace(src, "        self.state_action_processor = StateActionProcessor(\n",
+            "        from benchmarks.b1k2026.relative_quantile import effective_statistics\n"
+            "        statistics = effective_statistics(statistics)\n"
+            "        self.state_action_processor = StateActionProcessor(\n")
+        src = replace(src, '        """Set dataset statistics for normalization."""\n',
+            '        """Set dataset statistics for normalization."""\n'
+            "        from benchmarks.b1k2026.relative_quantile import effective_statistics\n"
+            "        statistics = effective_statistics(statistics)\n")
     files[PROCESSOR] = src
     src = files[MODEL]
     src = replace(src, "        backbone_inputs = self.backbone.prepare_input(inputs)\n",
@@ -91,11 +102,11 @@ def render(source_root):
     return files
 
 
-def materialize(source_root, output):
+def materialize(source_root, output, relative_quantile=False):
     root, dst = Path(source_root).resolve(), Path(output).resolve()
     if dst.exists() or root == dst or root in dst.parents:
         raise ValueError("V0.2 overlay must be a new isolated directory")
-    files = render(root)
+    files = render(root, relative_quantile=relative_quantile)
     dst.mkdir(parents=True)
     for name in ("gr00t", "examples/b1k"):
         shutil.copytree(root / name, dst / name,
@@ -110,12 +121,12 @@ def materialize(source_root, output):
     return marker
 
 
-def verify_materialized(source_root, output):
+def verify_materialized(source_root, output, relative_quantile=False):
     root, dst = Path(source_root).resolve(), Path(output).resolve(strict=True)
     if root == dst or root in dst.parents:
         raise ValueError("V0.2 overlay must be isolated")
     expected = {name: hashlib.sha256(src.encode()).hexdigest()
-                for name, src in render(root).items()}
+                for name, src in render(root, relative_quantile=relative_quantile).items()}
     actual = json.loads((dst / "v02_fk_overlay.json").read_text())
     if actual != expected:
         raise ValueError("V0.2 overlay marker mismatch")

@@ -12,6 +12,8 @@ import sys
 from benchmarks.b1k2026.v02_fk_runtime import PARENT_SHA, STAT_SHA, CONFIG_SHA, ENV
 from benchmarks.b1k2026.contracts import inspect_inference_checkpoint, checkpoint_digest, file_sha256
 
+from benchmarks.b1k2026.relative_quantile import RECIPE as QUANTILE_RECIPE, MODE as QUANTILE_MODE
+
 VERSION = "V_0_2"
 PARENT_RUN = "b1k2026__v0__v00__train009"
 FRESH_RECIPE = "generic_fk_20k_v1"
@@ -22,13 +24,18 @@ DEPENDENCY = "b1k2026__v0__v00__train010"
 
 
 def fresh_recipe(request):
-    return request.get("whole_body_fk", {}).get("recipe") == FRESH_RECIPE
+    return request.get("whole_body_fk", {}).get("recipe") in (FRESH_RECIPE, QUANTILE_RECIPE)
+
+
+def quantile_recipe(request):
+    return request.get("whole_body_fk", {}).get("recipe") == QUANTILE_RECIPE
 
 
 def initialization(request):
     if fresh_recipe(request):
         return dict(parent_run=None, parent_step=0, parent_sha256=request["base_sha256"],
-                    fresh_optimizer=True, recipe=FRESH_RECIPE, statistics_reference=STAT_REFERENCE)
+                    fresh_optimizer=True, recipe=request["whole_body_fk"]["recipe"], statistics_reference=STAT_REFERENCE,
+                    **({"action_normalization": QUANTILE_MODE} if quantile_recipe(request) else {}))
     return dict(parent_run=PARENT_RUN, parent_step=20000,
                 parent_sha256=request["base_sha256"], fresh_optimizer=True)
 
@@ -36,29 +43,30 @@ def initialization(request):
 def validate_fresh(request, device):
     from benchmarks.b1k2026.identity import parse_run_id
     ident = parse_run_id(request["run_id"])
+    quantile = quantile_recipe(request)
     if (device != "a100" or request.get("version") != VERSION or ident["model_version_id"] != VERSION
             or ident["preflight_id"] or request.get("engineering_only") is not False
             or request.get("formal_training_number") != ident["train_number"]):
         raise ValueError("fresh FK requires an independent formal V0.2 identity")
     if any(k in request for k in ("stage_selection", "paired_baseline", "kinematic_geometry",
             "geometry_acceptance", "calibration_decision", "accept_preflight", "supersedes_run",
-            "stop_after_steps", "pause_after_steps", "gpu_sharing_group", "action_representation")):
+            "pause_after_steps", "gpu_sharing_group", "action_representation")) or (not quantile and "stop_after_steps" in request):
         raise ValueError("fresh FK changes only loss, not action representation or other method")
-    if (request.get("enqueue") is not True or request.get("depends_on") != [DEPENDENCY]
+    if (request.get("enqueue") is not True or request.get("depends_on") != (["b1k2026__v0__v02__train002"] if quantile else [DEPENDENCY])
             or request.get("preflight_only") or request.get("performance_only")
             or request.get("auto_resume_preflight") or request.get("cleanup_preflight")):
         raise ValueError("fresh FK requires queue dependency on Train010")
     gpus = request.get("gpus")
-    if (not isinstance(gpus,list) or len(gpus)!=2 or len(set(gpus))!=2
+    if (not isinstance(gpus,list) or len(gpus)!=(1 if quantile else 2) or len(set(gpus))!=len(gpus)
             or any(type(i) is not int or not 0<=i<=3 for i in gpus)):
-        raise ValueError("fresh FK requires two distinct A100 GPUs")
+        raise ValueError("fresh FK requires the recipe GPU topology")
     ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
-        state_dropout_prob=.2,global_batch_size=16,gradient_accumulation_steps=4,
+        state_dropout_prob=.2,global_batch_size=8 if quantile else 16,gradient_accumulation_steps=8 if quantile else 4,
         dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
-        max_steps=20000,save_steps=5000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
+        max_steps=20000,save_steps=2000 if quantile else 5000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
     tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
         bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
-        save_only_model=False,eval_strategy="no",use_ddp=True)
+        save_only_model=False,eval_strategy="no",use_ddp=not quantile)
     if request.get("finetune") != ft or request.get("training") != tr:
         raise ValueError("fresh FK locked 20k Batch64 recipe differs")
     if (request.get("base_sha256") != GENERIC_SHA or request.get("base_checkpoint") != GENERIC_PATH
@@ -68,7 +76,8 @@ def validate_fresh(request, device):
             or request.get("sampling_mode")!="global_random" or request.get("observation_stride")!=1
             or request.get("sampling_phase",0)!=0 or request.get("video_backend")!="torchcodec"
             or request.get("decode_only_used_frames") is not True
-            or request.get("checkpoint_steps")!=[5000,10000,15000,20000]):
+            or request.get("checkpoint_steps")!=([2000,5000] if quantile else [5000,10000,15000,20000])
+            or (quantile and request.get("stop_after_steps")!=5000)):
         raise ValueError("fresh FK requires exact base, sampling, batch, and checkpoint policy")
     fk=request["whole_body_fk"]
     if set(fk)!={"recipe","geometry_reference","target_ratio"} or fk["target_ratio"]!=.15:
@@ -81,6 +90,7 @@ SOURCE_FILES = (
     "benchmarks/b1k2026/whole_body_fk_loss.py",
     "benchmarks/b1k2026/r1pro_fk_action_decode.py",
     "benchmarks/b1k2026/v02_fk_runtime.py",
+    "benchmarks/b1k2026/relative_quantile.py",
     "benchmarks/b1k2026/v02_fk_overlay.py",
     "benchmarks/b1k2026/kinematic_geometry_inputs.py",
     "benchmarks/b1k2026/kinematic_camera_geometry.py",
@@ -190,9 +200,10 @@ def prepare_worker(job, plan):
     rank = int(os.environ.get("RANK","0"))
     upstream = Path(plan["upstream"]).resolve()
     overlay = job / f"v02_native_rank{rank}"
+    quantile = quantile_recipe(plan["request"])
     if not overlay.exists():
-        materialize(upstream, overlay)
-    root = verify_materialized(upstream, overlay)
+        materialize(upstream, overlay, relative_quantile=quantile)
+    root = verify_materialized(upstream, overlay, relative_quantile=quantile)
     for name,module in tuple(sys.modules.items()):
         if name=="gr00t" or name.startswith("gr00t."):
             file = getattr(module,"__file__",None)
@@ -204,7 +215,7 @@ def prepare_worker(job, plan):
                  geometry_reference=fk["geometry_reference"],job_dir=str(job.resolve()),
                  target_ratio=fk["target_ratio"])
     if fresh_recipe(plan["request"]):
-        value.update(parent_checkpoint=STAT_REFERENCE, recipe=FRESH_RECIPE,
+        value.update(parent_checkpoint=STAT_REFERENCE, recipe=fk["recipe"],
                      initialization_sha256=plan["request"]["base_sha256"])
     spec.write_text(json.dumps(value,sort_keys=True,indent=2))
     os.environ[ENV] = str(spec.resolve())
