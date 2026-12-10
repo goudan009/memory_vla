@@ -331,6 +331,10 @@ class Observer:
                         a=np.asarray(a)
                         if a.ndim>=1 and a.size<=32768 and np.isfinite(a).all():
                             self.chunks[str(key)]=dict(shape=list(a.shape),rms=float(np.sqrt(np.mean(a.astype(np.float64)**2))),max_abs=float(np.max(np.abs(a))))
+                            # Keep the physical decoded chunk before temporal
+                            # ensemble, not only its RMS. Bound total payload.
+                            if a.size<=2048 and sum(len(x.get("values",[])) for x in self.chunks.values())+a.size<=4096:
+                                self.chunks[str(key)]["values"]=a.reshape(-1).astype(float).tolist()
             except Exception as exc:self.errors.add(type(exc).__name__)
             return result
         self.stack.enter_context(patch.object(self.wrapper.policy,"get_action",get_action))
