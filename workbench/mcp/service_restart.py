@@ -149,8 +149,8 @@ def restart_identity(unit):
 
     Only the registered HTTP unit may use process-only stop semantics. Its
     installed KillMode and absence of stop hooks must be verified from systemd,
-    not inferred from the repository unit file. Active local/unknown jobs are
-    still rejected by inventory; other target units retain the child guard.
+    not inferred from the repository unit file. Active native evaluations are
+    verified separately from service stop semantics; other target units retain the child guard.
     """
     identity=dict(unit)
     if (unit.get('unit')==TARGETS['workbench'][0]
@@ -169,7 +169,52 @@ def checked_rows(value, field='jobs'):
     return value[field]
 
 
-def protected_jobs(inventory):
+
+def detached_evaluation(job, root=ROOT):
+    """Prove a native runner's persisted identity and independent OS session.
+
+    The HTTP unit uses KillMode=process. The runner is created with
+    start_new_session=True and restored from its canonical job metadata.
+    """
+    pid=job.get('pid')
+    if type(pid) is not int or pid<=1:
+        raise ValueError('native evaluation PID unavailable: '+str(job.get('id')))
+    root=Path(root).resolve()
+    output=Path(job.get('output') or '')
+    allowed=root/'Output/B1k2026/v0'
+    if (not output.is_absolute() or output.resolve()!=output
+            or not output.is_relative_to(allowed)
+            or not re.fullmatch(r'[0-9a-f]{12}',str(job.get('id','')))):
+        raise ValueError('native evaluation output identity unavailable')
+    from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
+    rel=output.relative_to(allowed)
+    if rel.parts[0] not in ('v00','v01','v02') or not is_evaluation_directory(Path(*rel.parts[1:]).as_posix()):
+        raise ValueError('unregistered evaluation directory')
+    plan=json.loads((output/'job.json').read_text())
+    if (plan.get('job_id')!=job['id'] or plan.get('kind')!='b1k2026_websocket'
+            or plan.get('output')!=str(output)):
+        raise ValueError('evaluation job metadata mismatch')
+    proc=Path('/proc')/str(pid)
+    def read_stat():
+        fields=(proc/'stat').read_text().rsplit(')',1)[1].split()
+        if fields[0]=='Z' or int(fields[3])!=pid or not fields[19].isdigit():
+            raise ValueError('evaluation is not a live independent session')
+        return fields[19]
+    start=read_stat()
+    argv=(proc/'cmdline').read_bytes().decode().strip('\0').split('\0')
+    runners={str(root/'evaluation/scripts/run_v12_b1k2026.py'),
+             str(root/'benchmarks/b1k2026/evaluation/runner.py')}
+    if (not runners.intersection(argv[1:3]) or argv.count('--output')!=1
+            or argv.index('--output')+1>=len(argv)
+            or argv[argv.index('--output')+1]!=str(output)
+            or read_stat()!=start or job.get('process_start') not in (None,'',start,int(start))):
+        raise ValueError('evaluation runner process identity mismatch')
+    return dict(id=job['id'],kind='evaluation',device='local',pid=pid,process_start=start,
+                output=str(output),checkpoint_sha256=job.get('checkpoint_sha256'),
+                recorded_episodes=(job.get('progress') or {}).get('recorded_episodes') or 0)
+
+
+def protected_jobs(inventory, *, root=ROOT, allow_detached=False):
     if inventory.get('status') != 'ok' or inventory.get('read_errors'):
         failures = [str(source.get('kind'))+'/'+str(source.get('device'))+': '+
                     str((source.get('error') or {}).get('message','unknown'))
@@ -180,7 +225,7 @@ def protected_jobs(inventory):
         progress = job.get('progress') or {}
         # Remote A100 jobs run outside the local web/MCP cgroups.
         # Preserve stable worker, queue supervisor and inference identities.
-        # Local active jobs and unknown/transitional states still fail closed.
+        # Verified detached native evaluation workers can also be protected.
         if (job.get('kind') == 'training' and job.get('device') == 'a100'
                 and job.get('state') == 'running' and progress.get('worker_alive') is True
                 and type(progress.get('step')) is int and progress['step'] > 0
@@ -196,7 +241,7 @@ def protected_jobs(inventory):
                 and isinstance(job.get('id'),str) and job['id'].startswith('b1k2026__')):
             keep.append({'id':job['id'],'step':progress['step'],'device':'a100','kind':'queue'})
         elif (job.get('kind')=='inference' and job.get('device')=='a100'
-                and job.get('state')=='ready'
+                and job.get('state') in ('ready','loading')
                 and type(job.get('pid')) is int and job['pid']>0
                 and str(job.get('start_ticks')).isdigit() and int(job['start_ticks'])>0
                 and job.get('id')==f"{job['pid']}:{job['start_ticks']}"
@@ -205,6 +250,9 @@ def protected_jobs(inventory):
             keep.append({'id':job['id'],'kind':'inference','device':'a100',
                          'pid':job['pid'],'start_ticks':job['start_ticks'],
                          'port':job['port'],'checkpoint_sha256':job['checkpoint_sha256']})
+        elif (allow_detached and job.get('kind')=='evaluation' and job.get('device')=='local'
+                and job.get('state')=='running'):
+            keep.append(detached_evaluation(job,root))
         else:
             raise ValueError('active job must be protected: '+str(job.get('id','unknown')))
     return keep
@@ -243,7 +291,7 @@ async def registered_sources(root, client):
     return sources
 
 
-async def inventory(client, root=ROOT):
+async def inventory(client, root=ROOT, *, allow_detached=False):
     sources=await registered_sources(root,client)
     native, legacy, bench, pipe1, pipe2, auto = await asyncio.gather(
         client.get_experiments(benchmark='b1k2026',limit=100,sources=sources['b1k2026']),
@@ -252,7 +300,7 @@ async def inventory(client, root=ROOT):
         client._request('/api/launch/pipeline',params={'benchmark':'b1k2026'}),
         client._request('/api/launch/pipeline',params={'benchmark':'b1k'}),
         client._request('/api/training/auto-evaluation'))
-    keep = protected_jobs(native)
+    keep = protected_jobs(native,root=root,allow_detached=allow_detached)
     if protected_jobs(legacy):
         raise ValueError('unexpected legacy training identity')
     for kind, rows in (('benchmark',checked_rows(bench)),
@@ -271,7 +319,11 @@ async def inventory(client, root=ROOT):
         items = plan.get('items')
         if not isinstance(items,dict):
             raise ValueError('automatic evaluation plan is malformed')
-        if any(not isinstance(item,dict) or item.get('state') not in TERMINAL
+        safe_wait={'waiting_checkpoint','waiting_resources','waiting_previous_evaluation'}
+        submitted={r.get('id') for r in checked_rows(pipe1) if (r.get('state') or r.get('status'))=='submitted' and r.get('evaluation_id')}
+        if any(not isinstance(item,dict) or not (item.get('state') in TERMINAL
+               or (item.get('state') in safe_wait and not item.get('pipeline_id'))
+               or (item.get('state')=='evaluating' and item.get('pipeline_id') in submitted))
                for item in items.values()):
             raise ValueError('automatic evaluation has pending work: '+str(plan.get('id','unknown')))
     return keep
@@ -291,7 +343,6 @@ async def preview(root, client, target, expected_commit):
     if target not in TARGETS:
         raise ValueError('target must be workbench, mcp or both')
     source_check(root,expected_commit)
-    keep = await inventory(client, root)
     # The HTTP unit deliberately uses process-only stop semantics to
     # preserve detached children. Verify installed semantics on every pass.
     # Other units must have no children. Do not bind transient query PIDs.
@@ -304,12 +355,16 @@ async def preview(root, client, target, expected_commit):
             if attempt==5:
                 raise
             await asyncio.sleep(1)
+    http_unit=next((u for u in units if u.get('unit')==TARGETS['workbench'][0]),None)
+    allow_detached=(http_unit is None or (http_unit.get('kill_mode')=='process'
+                                      and http_unit.get('stop_hooks_clear') is True))
+    keep = await inventory(client,root,allow_detached=allow_detached)
     bound = {'target':target,'expected_commit':expected_commit,'units':units,
              'protected_ids':sorted(job['id'] for job in keep)}
     sha = hashlib.sha256(json.dumps(bound,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     return dict(ok=True,status='preview',preview_sha256=sha,**bound,protected_jobs=keep,
                 observed_service_processes=observed,
-                note='Stable remote A100 training, durable queues and ready inference are allowed; local or unknown active work blocks restart.')
+                note='Verified independent evaluation runners, remote training/inference and durable waits are protected. Unknown workers or in-flight submission may block restart.')
 
 
 async def schedule(root,client,request_id,target,expected_commit,preview_sha256):
@@ -374,13 +429,26 @@ async def ready(name, previous_pid):
     raise ValueError('service health verification timed out: '+name)
 
 
-def verify_protected_after(before, rows):
+def verify_protected_after(before, rows, root=ROOT):
     verified=[]
     for job in before:
         current=rows.get(job['id'],{})
         kind=job.get('kind','training')
+        if kind=='evaluation':
+            progress=current.get('progress') or {}
+            if (current.get('output')!=job['output'] or current.get('checkpoint_sha256')!=job['checkpoint_sha256']
+                    or current.get('state') not in ('running','complete')
+                    or (progress.get('recorded_episodes') or 0)<job['recorded_episodes']):
+                raise ValueError('protected evaluation not verified: '+job['id'])
+            if current['state']=='running':
+                observed=detached_evaluation(current,root)
+                if any(observed[k]!=job[k] for k in ('pid','process_start')):
+                    raise ValueError('protected evaluation process changed: '+job['id'])
+            verified.append(dict(id=job['id'],kind=kind,state=current['state'],pid=job['pid'],
+                                 recorded_episodes=progress.get('recorded_episodes')))
+            continue
         if kind=='inference':
-            if (current.get('state')!='ready' or current.get('device')!='a100'
+            if (current.get('state') not in ('ready','loading') or current.get('device')!='a100'
                     or any(current.get(k)!=job[k] for k in
                            ('pid','start_ticks','port','checkpoint_sha256'))):
                 raise ValueError('protected inference not verified: '+job['id'])
@@ -428,7 +496,7 @@ async def execute(root,request_id):
                 raise ValueError('post-restart training inventory incomplete')
             rows = {j['id']:j for j in after.get('jobs',[])}
             row.update(status='completed',ok=True,
-                       protected_after=verify_protected_after(row['protected_before'],rows))
+                       protected_after=verify_protected_after(row['protected_before'],rows,root))
     except Exception as error:
         row.update(ok=False,status='failed' if row.get('restart_attempted') else 'blocked',
                    error=str(error)[:500] if isinstance(error,(ValueError,MaintenanceBusy)) else type(error).__name__)
