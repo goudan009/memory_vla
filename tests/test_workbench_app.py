@@ -1,5 +1,6 @@
 """Validate the installable app assets through the actual HTTP handler."""
 import json
+import re
 from pathlib import Path
 import struct
 import sys
@@ -46,8 +47,17 @@ def test_app_identity_and_assets_are_served_on_each_entry_page():
                 assert '<title>4090 工作台</title>' in page
                 assert 'rel="manifest" href="/workbench.webmanifest"' in page
                 assert 'src="/workbench_install.js" defer' in page
-                assert 'href="/workbench_theme.css?ui=1"' in page
-                assert 'src="/workbench_shell.js?ui=1"' in page
+                # Version numbers advance when static assets change. Verify
+                # cache-busting and that the actual versioned URL is served.
+                for attribute, asset, mime in (
+                    ('href', 'workbench_theme.css', 'text/css'),
+                    ('src', 'workbench_shell.js', 'application/javascript'),
+                ):
+                    match = re.search(rf'{attribute}="(/{re.escape(asset)}\?ui=[1-9][0-9]*)"', page)
+                    assert match, f'{asset} lacks a versioned reference'
+                    with urlopen(base + match.group(1)) as response:
+                        assert response.headers.get_content_type() == mime
+                        assert response.headers['Cache-Control'] == 'no-cache'
         finally:
             server.shutdown()
             thread.join(timeout=5)
