@@ -1097,7 +1097,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_post(self):
         route = urlparse(self.path).path
-        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover'):
+        if route in ('/api/training/auto-evaluation', '/api/training/auto-evaluation/cancel', '/api/training/auto-evaluation/recover', '/api/training/auto-evaluation/attach'):
             try:
                 if self.auto_evaluation is None:
                     raise ValueError('自动评估未初始化')
@@ -1111,6 +1111,13 @@ class Handler(BaseHTTPRequestHandler):
                 with RESOURCE_START_LOCK:
                     if route.endswith('/cancel'):
                         result=self.auto_evaluation.cancel(request['plan_id'],request['step'])
+                    elif route.endswith('/attach'):
+                        if set(request) - {'run','config','preview','expected_revision'}:
+                            raise ValueError('不支持的挂接参数')
+                        result=self.auto_evaluation.attach(request['run'], request['config'],
+                            preview=request.get('preview', True), expected_revision=request.get('expected_revision'))
+                        self._json(result, 200 if request.get('preview', True) else 202)
+                        return
                     elif route.endswith('/recover'):
                         result=self.auto_evaluation.recover(request)
                     else:
