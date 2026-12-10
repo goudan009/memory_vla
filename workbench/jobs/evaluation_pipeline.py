@@ -279,8 +279,8 @@ class EvaluationPipeline:
                         for k in ("host","port","pid","start_ticks","checkpoint")):
                     continue
                 host,port=service["host"],service["port"]
-                if any(active_pipeline(p) and any(e.get("host")==host and e.get("port")==port
-                        for e in self._endpoints(p)) for p in self.records.values()):
+                if any(active_pipeline(p) and self._pipeline_uses_service(p, service)
+                       for p in self.records.values()):
                     continue
                 # All evaluation devices, including direct launches and shared
                 # endpoint lists. Paused consumers retain their service.
@@ -322,6 +322,18 @@ class EvaluationPipeline:
                 except Exception as exc:
                     self._update(owner["id"],service_release_error=str(exc)[:500])
 
+    @classmethod
+    def _pipeline_uses_service(cls, pipeline, service):
+        # A historical pipeline can reserve the same port in a different
+        # process lifetime. Exact identity overrides the old endpoint.
+        bound = pipeline.get("service") or {}
+        if (bound.get("host"), bound.get("port")) == (service.get("host"), service.get("port")):
+            if all(bound.get(k) is not None and service.get(k) is not None
+                   for k in ("pid", "start_ticks")):
+                return all(bound[k] == service[k] for k in ("pid", "start_ticks"))
+        return any((p.get("host"), p.get("port")) == (service.get("host"), service.get("port"))
+                   for p in cls._endpoints(pipeline))
+
     @staticmethod
     def _pending_weight(service, pending_plans):
         if pending_plans is None:
@@ -343,6 +355,10 @@ class EvaluationPipeline:
         for plan in plans:
             for item in plan.get("items", {}).values():
                 if item.get("state") not in waiting:
+                    continue
+                # A submitted evaluation is protected by its actual endpoint,
+                # not by every duplicate model process with the same hash.
+                if item.get("state") == "evaluating" and item.get("evaluation_id"):
                     continue
                 if sha and item.get("checkpoint_sha256") == sha:
                     return True
@@ -393,7 +409,7 @@ class EvaluationPipeline:
                 raise ValueError("inference inventory unavailable")
             by_id = {e.get("id"): e for e in evaluations if e.get("id")}
             for service in services:
-                if service.get("state") != "ready" or service.get("lifecycle") == "persistent":
+                if service.get("state") not in ("ready", "loading") or service.get("lifecycle") == "persistent":
                     continue
                 if not all(service.get(k) is not None for k in ("pid", "start_ticks", "host", "port", "checkpoint")):
                     continue
@@ -424,7 +440,7 @@ class EvaluationPipeline:
                     uncertain = (state in ACTIVE or state == "interrupted"
                         or (state == "submitted" and by_id.get(pipeline.get("evaluation_id"), {}).get("state") not in terminal)
                         or (state == "failed" and pipeline.get("error_phase") in ("evaluation_start", "evaluation_receipt")))
-                    if uncertain and any((p.get("host"), p.get("port")) == endpoint for p in self._endpoints(pipeline)):
+                    if uncertain and self._pipeline_uses_service(pipeline, service):
                         busy = True
                         break
                 if busy or self._pending_weight(service, pending_plans):
@@ -433,7 +449,7 @@ class EvaluationPipeline:
                 if not used and not explicit:
                     continue
                 created = service.get("created_epoch")
-                if not used and (type(created) not in (int, float)
+                if not used and (service.get("state") != "ready" or type(created) not in (int, float)
                         or (time.time() if now is None else now) - created < idle_grace):
                     continue
                 try:
