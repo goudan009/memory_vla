@@ -160,6 +160,7 @@ def _normalise_inference_job(
         "checkpoint": checkpoint.get("path") or job.get("checkpoint"),
         "checkpoint_sha256": job.get("checkpoint_sha256") or serve_spec.get("checkpoint_sha256"),
         "label": job.get("label"),
+        "lifecycle": job.get("lifecycle") or ("temporary" if job.get("evaluation_owned") else "legacy"),
     }
 
 
