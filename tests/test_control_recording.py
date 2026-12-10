@@ -83,3 +83,20 @@ def test_no_training_authorization(recording):
 def test_path_escape(recording):
     root,_,_=recording
     with pytest.raises(ValueError,match='ID'): audit(root,'../bad')
+
+
+def test_recording_catalog(recording):
+    from workbench.resources.control_scans import recording_catalog, scan_catalog
+    root,d,report=recording
+    c=audit(root,JOB)
+    write(d/'control-scope-recording-certificate.json',c)
+    catalog=recording_catalog(root,40)
+    assert catalog['certified']==1 and catalog['rejected']==0
+    assert catalog['recordings'][0]['frame_count']==16
+    assert catalog['recordings'][0]['training_ready'] is False
+    assert scan_catalog(root)['recording_catalog']==catalog
+    assert recording_catalog(root,41)['certified']==0
+    report['initial_clearance_m']=.26
+    write(d/'control-scope.json',report)
+    catalog=recording_catalog(root,40)
+    assert catalog['certified']==0 and catalog['rejected']==1
