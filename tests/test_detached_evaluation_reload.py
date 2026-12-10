@@ -1,0 +1,65 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+from unittest.mock import patch, AsyncMock
+import pytest
+from workbench.mcp import service_restart as s
+
+@pytest.fixture
+def runner(tmp_path):
+    script=tmp_path/'benchmarks/b1k2026/evaluation/runner.py'
+    script.parent.mkdir(parents=True)
+    script.write_text("import time; time.sleep(60)")
+    output=tmp_path/'Output/B1k2026/v0/v00/train010/step020000/eval/task040/eval001'
+    output.mkdir(parents=True)
+    job=dict(id='04d05c402669',kind='evaluation',device='local',state='running',
+             output=str(output),checkpoint_sha256='a'*64,progress=dict(recorded_episodes=0))
+    (output/'job.json').write_text(json.dumps(dict(job_id=job['id'],kind='b1k2026_websocket',output=str(output))))
+    p=subprocess.Popen([sys.executable,str(script),'--output',str(output)],start_new_session=True)
+    try:
+        job['pid']=p.pid
+        yield tmp_path,job
+    finally:
+        p.terminate()
+        p.wait(timeout=5)
+
+def test_real_detached_identity(runner):
+    root,job=runner
+    evidence=s.detached_evaluation(job,root)
+    assert evidence['pid']==job['pid']
+    assert evidence['process_start'].isdigit()
+    inventory=dict(status='ok',read_errors=[],active_jobs=[job])
+    assert s.protected_jobs(inventory,root=root,allow_detached=True)==[evidence]
+    with pytest.raises(ValueError):
+        s.protected_jobs(inventory,root=root)
+    assert s.verify_protected_after([evidence],{job['id']:job},root)[0]['state']=='running'
+    with pytest.raises(ValueError):
+        s.verify_protected_after([dict(evidence,process_start='0')],{job['id']:job},root)
+
+def test_completed_while_reloading(runner):
+    root,job=runner
+    evidence=s.detached_evaluation(job,root)
+    final=dict(job,state='complete',progress=dict(recorded_episodes=10))
+    assert s.verify_protected_after([evidence],{job['id']:final},root)[0]['state']=='complete'
+
+def test_mismatched_metadata_rejected(runner):
+    root,job=runner
+    with pytest.raises(ValueError):
+        s.detached_evaluation(dict(job,id='aaaaaaaaaaaa'),root)
+    with pytest.raises(ValueError):
+        s.detached_evaluation(dict(job,process_start='0'),root)
+
+def test_remote_inference_loading_does_not_block():
+    job=dict(kind='inference',device='a100',state='loading',pid=123,start_ticks='456',
+             id='123:456',port=5594,checkpoint_sha256='a'*64)
+    keep=s.protected_jobs(dict(status='ok',read_errors=[],active_jobs=[job]))
+    assert s.verify_protected_after(keep,{job['id']:job})[0]['state']=='loading'
+
+def test_process_only_semantics_required():
+    import asyncio
+    unit=dict(unit=s.TARGETS['workbench'][0],pid=123,child_pids=[],kill_mode='control-group',stop_hooks_clear=True)
+    inv=AsyncMock(return_value=[])
+    with patch.object(s,'source_check'),patch.object(s,'unit_state',return_value=unit),patch.object(s,'inventory',inv):
+        asyncio.run(s.preview('/tmp',None,'workbench','a'*40))
+    assert inv.call_args.kwargs['allow_detached'] is False
