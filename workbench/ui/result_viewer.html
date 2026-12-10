@@ -1817,7 +1817,7 @@
                   
                   
                   <label id="inference-native-task-field" hidden>任务<select id="inference-native-task"></select><span id="inference-fixed-task" class="launch-fixed-value" hidden></span></label>
-                  <label id="inference-lifecycle-field" class="wide">服务生命周期<select id="inference-lifecycle"><option value="temporary">临时推理 · 评估结束后自动释放</option><option value="persistent">常驻推理 · 手动关闭</option></select></label>
+                  <label id="inference-lifecycle-field" class="wide" hidden>服务生命周期<select id="inference-lifecycle"><option value="temporary">临时推理 · 评估结束后自动释放</option><option value="persistent">常驻推理 · 手动关闭</option></select></label>
                   <label id="inference-native-language-field" hidden>任务指令<select id="inference-native-language"><option value="task_description">任务原文</option><option value="official_default">官方默认（复现原始服务）</option></select><span id="inference-fixed-language" class="launch-fixed-value" hidden></span></label>
                 </div>
                 <div id="inference-native-parameters" class="inference-contract" hidden>
@@ -2724,7 +2724,7 @@
     const enabled=a100&&$('inference-task40').checked;
     $('inference-task40-hint').hidden=!enabled;
     for(const id of ['inference-history-mode','inference-seed']){$(id).disabled=native||enabled;$(id).closest('label').hidden=native;}
-    for(const id of ['inference-native-task-field','inference-native-language-field'])$(id).hidden=!native;
+    for(const id of ['inference-native-task-field','inference-native-language-field','inference-lifecycle-field'])$(id).hidden=!native;
     $('inference-native-parameters').hidden=!native;
     for(const id of ['inference-source','inference-python'])$(id).readOnly=native;
     renderInferenceEnvironment();
