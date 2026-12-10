@@ -245,6 +245,8 @@ def train(job, resume_checkpoint=None):
 
     plan = json.loads((job / 'job.json').read_text())
     request = plan['request']
+    from benchmarks.b1k2026.training.resume import runtime_stop_step
+    stop_step = runtime_stop_step(plan)
     from benchmarks.b1k2026.training.performance import validate_performance, GPUMonitor, wait_for_pair
     performance = validate_performance(request)
     if performance and resume_checkpoint:
@@ -278,6 +280,10 @@ def train(job, resume_checkpoint=None):
                 or identity['training_state_sha256'] != phase['training_state_sha256']):
             raise ValueError('additive phase parent state changed')
     config, ft = native_config(job, plan, manifest, resume_checkpoint)
+    if plan.get('schedule_resume'):
+        if not resume_checkpoint:
+            raise ValueError('original-schedule continuation requires a full checkpoint')
+        config.training.save_total_limit = 0
     import torch
     import torch.distributed as dist
     rank = int(os.environ.get('RANK', '0'))
@@ -471,11 +477,13 @@ def train(job, resume_checkpoint=None):
                 control.should_save = checkpoint_due(plan['continuation'], state.global_step)
             if (plan.get('version') in ('V_0_1','V_0_2') or request.get('paired_baseline')) and request.get('checkpoint_steps'):
                 control.should_save = state.global_step in request['checkpoint_steps']
+            if plan.get('schedule_resume'):
+                control.should_save = state.global_step in plan['schedule_resume']['checkpoint_steps']
             pause = pause_requested(job, state.global_step) or (not resume_checkpoint and request.get('pause_after_steps') == state.global_step)
             if any(gather(pause)):
                 paused = True
                 control.should_save = control.should_training_stop = True
-            if state.global_step >= request.get('stop_after_steps', ft.max_steps):
+            if state.global_step >= stop_step:
                 control.should_save = control.should_training_stop = True
             if state.global_step >= ft.max_steps:
                 control.should_save = True
@@ -651,6 +659,8 @@ def train(job, resume_checkpoint=None):
                 identity['action_normalization'] = quantile_receipt
             if plan.get('hardware_resume'):
                 identity['hardware_resume'] = plan['hardware_resume']
+            if plan.get('schedule_resume'):
+                identity['schedule_resume'] = plan['schedule_resume']
             write_json(checkpoint / 'b1k2026_training.json', identity)
             step_directory = job / f'step{state.global_step:06d}'
             step_directory.mkdir(exist_ok=True)
@@ -705,7 +715,7 @@ def train(job, resume_checkpoint=None):
     index = json.loads((job / 'checkpoint_index.json').read_text())
     if plan.get('continuation') and (index['optimizer_step'] <= phase_start or index['recipe_sha256'] != plan['recipe_sha256']):
         raise RuntimeError('additional training did not publish a new checkpoint')
-    if not paused and index['optimizer_step'] < request.get('stop_after_steps', ft.max_steps):
+    if not paused and index['optimizer_step'] < stop_step:
         raise RuntimeError('training ended before its approved budget')
     if not index['parameter_update_verified']:
         raise RuntimeError('no measured parameter update; training is not accepted')

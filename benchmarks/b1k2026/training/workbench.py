@@ -1017,6 +1017,29 @@ class V12TrainingManager:
                 if repaired_sources and repaired_sources != plan.get('adapter_source_sha256'):
                     resume['source_revision_changed'] = True
                     resume['reason'] = '已发布修复版代码；保留原权重、优化器及采样状态恢复失败的追加阶段'
+        from benchmarks.b1k2026.training.resume import schedule_end_resume_available
+        if latest and metrics and schedule_end_resume_available(plan, state, latest['step'], metrics[-1]['step']):
+            # Detail may be read from a frozen job snapshot. Advertise the
+            # currently deployed, manifest-verified repair, never mutate it.
+            control = Path(self.device.get('control_root', self.root)).resolve()
+            try:
+                current = {name:digest(control/name) for name in plan['adapter_source_sha256']}
+                if control != self.root:
+                    manifest = json.loads((control/'web_source_manifest.json').read_text())
+                    if any(manifest['files'].get(name) != sha for name, sha in current.items()):
+                        raise ValueError('current source manifest mismatch')
+                resume = dict(available=True,step=latest['step'],checkpoint=latest['path'],
+                    gpus=self._gpus(plan['request']),seed=plan['request'].get('seed'),
+                    default_steps=plan['optimizer_steps'],min_steps=plan['optimizer_steps'],step_interval=1,
+                    budget_editable=False,share_editable=False,validation_enabled=False,
+                    enqueue_editable=False,default_enqueue=False,unsaved_steps=0,
+                    continue_to_schedule_end=True,
+                    reason='阶段训练已结束；保留原学习率周期、优化器和采样游标，续跑到原定总步数',
+                    recovery_confirmation=dict(expected_checkpoint=latest['path'],
+                        expected_adapter_source_sha256=current,
+                        reason='Continue the original optimizer schedule after its planned early stop'))
+            except (OSError,ValueError,KeyError,TypeError):
+                resume = dict(available=False,reason='当前部署源码未能通过续训来源校验')
         state['resume'] = resume
         stage = plan.get('stage_binding') is not None or 'stage_selection' in plan['request']
         stage_accepted = not stage or bool(plan.get('stage_acceptance'))
@@ -1238,7 +1261,8 @@ class V12TrainingManager:
                     resume_step=status.get('step',0),steps=plan['optimizer_steps'])
             if request.get('retry_failed') is True:
                 return self._retry_failed(job, plan, status, request)
-            if status['state'] not in ('paused','failed','cancelled') or status['worker_alive']:
+            early_complete = status['state'] == 'complete' and not status['worker_alive']
+            if (status['state'] not in ('paused','failed','cancelled') and not early_complete) or status['worker_alive']:
                 raise ValueError('resume requires an exited worker and complete optimizer-boundary checkpoint')
             if 'steps' in request and request['steps'] != plan.get('optimizer_steps'):
                 raise ValueError('strict resume retains the approved total step budget')
@@ -1249,6 +1273,13 @@ class V12TrainingManager:
                     or identity.get('stage_binding_sha256') != plan['stage_binding']['binding_sha256']):
                 raise ValueError('resume checkpoint stage binding changed')
             steps = [json.loads(line)['step'] for line in (job / 'metrics.jsonl').read_text().splitlines()]
+            from benchmarks.b1k2026.training.resume import schedule_end_resume_available, schedule_resume_record
+            extend_schedule = early_complete and schedule_end_resume_available(
+                plan, status, identity['optimizer_step'], max(steps) if steps else None)
+            if early_complete and (not extend_schedule or request.get('enqueue')):
+                raise ValueError('completed run has no remaining original schedule, or immediate resume is unavailable')
+            if extend_schedule and request.get('expected_checkpoint') != str(checkpoint):
+                raise ValueError('original-schedule continuation requires the exact completed checkpoint')
             unsaved = bool(steps and max(steps) > identity['optimizer_step'])
             discard = (status['state'] == 'failed' and request.get('discard_unsaved_steps') is True
                        and request.get('expected_checkpoint') == str(checkpoint))
@@ -1267,7 +1298,7 @@ class V12TrainingManager:
             if hardware is not None:
                 from benchmarks.b1k2026.training.resume import hardware_resume_options, apply_hardware_resume
                 hardware = hardware_resume_options(plan, hardware)
-                if status['state'] != 'paused' or unsaved or request.get('enqueue'):
+                if (status['state'] != 'paused' and not extend_schedule) or unsaved or request.get('enqueue'):
                     raise ValueError('hardware resume requires an exact paused checkpoint and immediate GPU availability')
             source_names = (tuple(plan['adapter_source_sha256']) if hardware is not None or plan.get('stage_binding') is not None or
                             request.get('expected_adapter_source_sha256',plan['adapter_source_sha256']) ==
@@ -1278,7 +1309,7 @@ class V12TrainingManager:
             current = {name:digest(self.root / name) if (self.root / name).is_file() else None
                        for name in source_names}
             changed = current != plan['adapter_source_sha256']
-            if (changed or status['state'] == 'failed' or hardware is not None) and not (hardware is not None and request.get('preview') is True):
+            if (changed or status['state'] == 'failed' or hardware is not None or extend_schedule) and not (hardware is not None and request.get('preview') is True):
                 if (request.get('expected_adapter_source_sha256') != current
                         or request.get('expected_checkpoint') != str(checkpoint)
                         or not isinstance(request.get('reason'),str) or not request['reason'].strip()):
@@ -1293,6 +1324,7 @@ class V12TrainingManager:
                             adapter_source_sha256=current,engineering_revision=changed,
                             discarded_unsaved_steps=max(steps)-identity['optimizer_step'],
                             enqueue=bool(request.get('enqueue')),
+                            **({'schedule_resume':schedule_resume_record(plan, identity['optimizer_step'])} if extend_schedule else {}),
                             **({'hardware_resume':hardware, 'batch':apply_hardware_resume(plan, hardware)['batch']} if hardware is not None else {}))
             if request.get('preview', False) is not False:
                 raise ValueError('preview must be boolean')
@@ -1318,7 +1350,14 @@ class V12TrainingManager:
                     training_state_sha256=identity['training_state_sha256'],
                     reason=request.get('reason','strict checkpoint resume'),
                     previous_adapter_source_sha256=plan['adapter_source_sha256'],adapter_source_sha256=current))+'\n')
-            if changed or hardware is not None:
+            if changed or hardware is not None or extend_schedule:
+                if extend_schedule:
+                    record = schedule_resume_record(plan, identity['optimizer_step'])
+                    with (job/'schedule_resume_events.jsonl').open('a') as stream:
+                        stream.write(json.dumps(dict(record, checkpoint=str(checkpoint),
+                            checkpoint_sha256=identity['checkpoint_sha256'],
+                            recipe_sha256=plan['recipe_sha256'], recorded_at=time.time()))+'\n')
+                    plan = dict(plan, schedule_resume=record)
                 if hardware is not None:
                     with (job / 'hardware_resume_events.jsonl').open('a') as stream:
                         stream.write(json.dumps(dict(step=identity['optimizer_step'], checkpoint=str(checkpoint),

@@ -232,3 +232,43 @@ def apply_hardware_resume(plan, options):
     result["batch"] = dict(world_size=1, microbatch=options["microbatch"],
                            accumulation=options["gradient_accumulation_steps"], effective=64)
     return result
+
+
+
+def schedule_end_resume_available(plan, state, checkpoint_step, metric_step):
+    """A deliberately capped formal run may finish before its scheduler horizon.
+
+    Do not treat failed/partial saves, performance probes, or new LR phases as
+    eligible. The backend still validates the full checkpoint on submission.
+    """
+    stop = plan.get("request", {}).get("stop_after_steps")
+    horizon = plan.get("optimizer_steps")
+    return bool(plan.get("formal_training") is True
+        and not plan.get("request", {}).get("performance_only")
+        and not plan.get("continuation") and not plan.get("schedule_resume")
+        and state.get("state") == "complete" and state.get("worker_alive") is False
+        and not (state.get("queue") or {}).get("supervisor_alive")
+        and type(stop) is int and type(horizon) is int and 0 < stop < horizon
+        and checkpoint_step == metric_step == state.get("step") == stop)
+
+
+def schedule_resume_record(plan, step):
+    """Runtime-only execution extension; never mutate the scientific recipe."""
+    horizon = plan["optimizer_steps"]
+    if type(step) is not int or step != plan["request"].get("stop_after_steps") or not 0 < step < horizon:
+        raise ValueError("schedule continuation must start at the exact planned early stop")
+    # Preserve the original phase cadence (e.g. 5k -> 10k,15k,20k).
+    checkpoints = sorted(set(range(step * 2, horizon + 1, step)) | {horizon})
+    return dict(parent_step=step, stop_after_step=horizon,
+                checkpoint_steps=checkpoints, scheduler_policy="retain-original")
+
+
+def runtime_stop_step(plan):
+    """Execution cap is distinct from the original optimizer/scheduler horizon."""
+    horizon = plan["optimizer_steps"]
+    record = plan.get("schedule_resume")
+    if record is not None:
+        if record != schedule_resume_record(plan, record.get("parent_step")):
+            raise ValueError("invalid original-schedule continuation record")
+        return horizon
+    return min(horizon, plan["request"].get("stop_after_steps") or horizon)

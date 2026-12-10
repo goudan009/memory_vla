@@ -382,8 +382,9 @@ class JobControl:
         run = request["run_id"]
         detail = (await self.detail("training", run)).get("job") or {}
         resume = detail.get("resume") or {}
+        early_complete = (detail.get("state") == "complete" and resume.get("continue_to_schedule_end") is True)
         if (detail.get("id") != run or detail.get("worker_alive") is not False
-                or detail.get("state") not in ("paused", "failed", "cancelled", "queued", "waiting_for_gpus")
+                or (detail.get("state") not in ("paused", "failed", "cancelled", "queued", "waiting_for_gpus") and not early_complete)
                 or resume.get("available") is not True
                 or (detail.get("queue") or {}).get("supervisor_alive") is True):
             raise _fail("native resume is unavailable or a supervisor/worker is still active")
@@ -399,7 +400,7 @@ class JobControl:
         hardware = request.get("hardware_resume")
         if hardware is not None:
             if (not isinstance(hardware, dict) or set(hardware) != {"microbatch", "gradient_accumulation_steps", "data_preparation_workers", "data_prefetch_shards"}
-                    or any(type(v) is not int for v in hardware.values()) or discard or detail.get("state") != "paused"):
+                    or any(type(v) is not int for v in hardware.values()) or discard or (detail.get("state") != "paused" and not early_complete)):
                 raise _fail("hardware resume requires explicit integers and an exact paused checkpoint")
             enqueue = False
         payload = {"run": run, "device": "a100", "benchmark": BENCHMARK,
@@ -421,6 +422,8 @@ class JobControl:
         receipt = await self._post("training", "resume", payload)
         if receipt.get("state") != "preview" or receipt.get("run") != run:
             raise _fail("native resume preview identity mismatch", "invalid_response")
+        if early_complete and (receipt.get("schedule_resume") or {}).get("scheduler_policy") != "retain-original":
+            raise _fail("native preview did not retain original scheduler", "invalid_response")
         if hardware is not None:
             if receipt.get("hardware_resume") != hardware or not receipt.get("checkpoint") or not receipt.get("adapter_source_sha256"):
                 raise _fail("native hardware preview lacks exact checkpoint and source", "invalid_response")
