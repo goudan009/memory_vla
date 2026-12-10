@@ -20,6 +20,54 @@ MAX_TRACE=32*1024*1024
 MAX_PUBLISHED=8*1024*1024
 MAX_FETCH=32
 
+MAX_REPLAY_BYTES=4*1024*1024
+MAX_REPLAY_RAW=16*1024*1024
+MAX_REPLAY_EPISODE=64*1024*1024
+
+
+def _save_replay(output, request, incoming, remaining):
+    """Persist exact sampled wire arrays, not reconstructed RGB or new render.
+    No policy state or noise is implied by this observation-only snapshot.
+    """
+    from .decision_binding import _array, fingerprint
+    fields={key:_array(value) for key,value in incoming.items()}
+    if sum(a.nbytes for a in fields.values())>MAX_REPLAY_RAW or remaining<=0:
+        raise ValueError("raw replay budget exceeded")
+    if fingerprint(fields)!={k:request[k] for k in ("fields","observation_sha256")}:
+        raise ValueError("raw replay fingerprint differs")
+    rel=Path("diagnostics/native_observations")/(request["request_id"]+".npz")
+    path=Path(output)/rel
+    path.parent.mkdir(parents=True,exist_ok=True)
+    temp=path.with_suffix(".pending-"+uuid.uuid4().hex)
+    try:
+        with temp.open("xb") as stream:
+            np.savez_compressed(stream,**fields)
+        size=temp.stat().st_size
+        if size>min(remaining,MAX_REPLAY_BYTES):
+            raise ValueError("compressed replay budget exceeded")
+        sha=_sha(temp,MAX_REPLAY_BYTES)
+        import os
+        os.link(temp,path)
+        return dict(relative=rel.as_posix(),sha256=sha,bytes=size,
+                    observation_sha256=request["observation_sha256"])
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def _verified_replay(output, request, receipt):
+    if not isinstance(receipt,dict):
+        return None
+    rel=Path("diagnostics/native_observations")/(request["request_id"]+".npz")
+    if receipt.get("relative")!=rel.as_posix() or receipt.get("observation_sha256")!=request["observation_sha256"]:
+        return None
+    try:
+        raw=_read(Path(output)/rel,MAX_REPLAY_BYTES)
+        if len(raw)!=receipt.get("bytes") or nd.sha(raw)!=receipt.get("sha256"):
+            return None
+    except (OSError,ValueError):
+        return None
+    return dict(receipt,status="exact_wire_observation_only")
+
 
 def _read(path,limit):
     path=Path(path)
@@ -51,6 +99,7 @@ class Journal:
         self.digest=hashlib.sha256()
         self.seen=set()
         self.mask_capture=None
+        self.replay_bytes=0
         self._write(dict(event="start",schema=nd.SCHEMA,identity=self.identity))
 
     def _write(self,row):
@@ -81,6 +130,12 @@ class Journal:
                     packed=packer.pack(wire)
                     # The exact pack boundary has accepted the tagged ndarray.
                     row=dict(event="request",request=evidence)
+                    try:
+                        replay=_save_replay(owner.output,evidence,incoming,MAX_REPLAY_EPISODE-owner.replay_bytes)
+                        row["raw_observation"]=replay
+                        owner.replay_bytes+=replay["bytes"]
+                    except Exception as error:
+                        row["raw_observation_error"]=type(error).__name__+":"+str(error)[:120]
                     if owner.mask_capture is not None:
                         try:row["target_masks"]=owner.mask_capture(evidence)
                         except Exception as error:
@@ -124,7 +179,7 @@ def _journal(output,receipt,expected):
     rows=[json.loads(line) for line in raw.splitlines() if line.strip()]
     if not rows or rows[0]!=dict(event="start",schema=nd.SCHEMA,identity=identity) or rows[-1]!={"event":"stop"}:
         raise ValueError("journal not finalized")
-    requests={};returned={};masks={}
+    requests={};returned={};masks={};aux={}
     for row in rows[1:-1]:
         if row.get("event")=="request":
             request=row["request"];rid=request["request_id"]
@@ -133,13 +188,16 @@ def _journal(output,receipt,expected):
                 raise ValueError("ambiguous request")
             requests[rid]=request
             if isinstance(row.get("target_masks"),dict):masks[rid]=row["target_masks"]
+            aux[rid]=dict(raw_observation=_verified_replay(output,request,row.get("raw_observation")),
+                raw_observation_error=row.get("raw_observation_error"),
+                target_mask_error=row.get("target_mask_error_detail") or row.get("target_mask_error"))
         elif row.get("event")=="returned":
             rid=row["request_id"]
             if rid not in requests or rid in returned:raise ValueError("ambiguous response")
             returned[rid]=row["action"]
         else:raise ValueError("unknown journal event")
     if len(requests)>identity["max_samples"]:raise ValueError("journal sample budget exceeded")
-    return [(r,returned[rid],masks.get(rid)) for rid,r in requests.items() if rid in returned]
+    return [(r,returned[rid],dict(aux.get(rid,{}),target_masks=masks.get(rid))) for rid,r in requests.items() if rid in returned]
 
 
 def _stage_units(output,job,plan):
@@ -244,13 +302,17 @@ print(json.dumps(out,allow_nan=False,separators=(",",":")))
             for rid,rel in names.items():
                 try:values[rid]=json.loads(_read(root/rel,nd.MAX_RECORD))
                 except (OSError,ValueError):pass
-        for req,sig,mask in group:
+        for req,sig,evidence in group:
+            mask=evidence.get('target_masks') if isinstance(evidence,dict) else None
             row=values.get(req["request_id"])
             if (not isinstance(row,dict) or row.get("schema")!=nd.SCHEMA or row.get("request")!=req
                 or row.get("returned_action")!=sig or not isinstance(row.get("capture"),dict)):continue
             if len(nd.encode(row))>nd.MAX_RECORD:continue
             result=dict(control_tick=req["identity"]["tick"],request_id=req["request_id"],
-                        observation_sha256=req["observation_sha256"],capture=row["capture"])
+                        observation_sha256=req["observation_sha256"],capture=row["capture"],
+                        observation_fields=req["fields"])
+            for key in ("raw_observation","raw_observation_error","target_mask_error"):
+                if evidence.get(key) is not None:result[key]=evidence[key]
             if mask:
                 try:
                     from .target_mask_capture import aligned_target_metrics
