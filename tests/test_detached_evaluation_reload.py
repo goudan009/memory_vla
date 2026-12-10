@@ -63,3 +63,24 @@ def test_process_only_semantics_required():
     with patch.object(s,'source_check'),patch.object(s,'unit_state',return_value=unit),patch.object(s,'inventory',inv):
         asyncio.run(s.preview('/tmp',None,'workbench','a'*40))
     assert inv.call_args.kwargs['allow_detached'] is False
+
+
+def test_cross_namespace_uses_durable_live_identity(runner):
+    root,job=runner
+    pid=job['pid']
+    script=root/'benchmarks/b1k2026/evaluation/runner.py'
+    saved=root/'outputs/shared/web_launch/evaluation_jobs.json'
+    saved.parent.mkdir(parents=True)
+    job=dict(job,pid=900000001,process_start='12345')
+    row=dict(job,kind='b1k2026_websocket',
+             command=f'{sys.executable} {script} --output {job["output"]}')
+    saved.write_text(json.dumps([row]))
+    unit=dict(unit=s.TARGETS['workbench'][0],pid=123,control_group='/test',kill_mode='process',stop_hooks_clear=True)
+    with patch.object(s,'unit_state',return_value=unit),patch.object(s,'manager_cgroup_pids',return_value={123,job['pid']}):
+        evidence=s.detached_evaluation(job,root)
+        assert evidence['verification']=='workbench_live_handle_and_systemd'
+        assert evidence['process_start']=='12345'
+        with pytest.raises(ValueError):
+            s.detached_evaluation(dict(job,process_start='12346'),root)
+    with patch.object(s,'unit_state',return_value=unit),patch.object(s,'manager_cgroup_pids',return_value={123}):
+        with pytest.raises(ValueError): s.detached_evaluation(job,root)
