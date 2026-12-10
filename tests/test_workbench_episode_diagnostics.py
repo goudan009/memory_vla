@@ -215,3 +215,27 @@ def test_full_task_identity_types_and_terminal_control_step(tmp_path):
     result.write_text(json.dumps(native))
     with pytest.raises(ValueError,match="control"):
         read(tmp_path,row)
+
+
+def test_partial_spatial_truth_does_not_discard_valid_eef(tmp_path):
+    from benchmarks.b1k2026.evaluation.common_motion import MotionRecorder
+    directory=tmp_path/"env02"
+    (directory/"json").mkdir(parents=True)
+    recorder=MotionRecorder(directory,301,0)
+    recorder.record(1,[.1,.2],spatial_truth={"eef_poses":{"left":{"position":[1,2,3],"quaternion":[0,0,0,0]}}})
+    recorder.record(2,[.2,.3],robot_pose=([1,0,0],[0,0,0,1]),spatial_truth={
+        "eef_poses":{"left":{"position":[2,2,3],"quaternion":[0,0,0,1]}},
+        "targets":{"bag":{"position":[3,2,3],"quaternion":[0,0,0,1],"reference":"object_origin"}}})
+    receipt=recorder.finish(2)
+    (directory/"json"/"301_0.json").write_text(json.dumps(dict(instance_id=301,rollout_id=0,steps=2,success=False,workbench=dict(common_motion=receipt))))
+    row=dict(key="native:env02/json/301_0.json",instance_id=301,rollout_id=0,steps=2,success=False)
+    d=read(tmp_path,row)
+    p=d["recorded_spatial"]
+    assert p["ticks"]==[1,2]
+    assert p["base_world_m"]==[None,[1,0,0]]
+    assert "initial_base_world_m" not in p
+    assert p["arms"]["left"]["eef_world_m"]==[[1,2,3],[2,2,3]]
+    assert p["arms"]["left"]["eef_quaternion_xyzw"]==[None,[0,0,0,1]]
+    assert "right" not in p["arms"]
+    assert p["candidate_targets"][1]["bag"]["reference"]=="object_origin"
+    assert not d["curves"].get("joint_positions")

@@ -9,6 +9,27 @@ def vector(v,n):
         return None
     return v
 
+def mapping(value):
+    return value if isinstance(value,dict) else {}
+
+def quaternion(value):
+    q=vector(value,4)
+    return q if q is not None and math.isclose(math.sqrt(sum(x*x for x in q)),1.0,abs_tol=1e-3) else None
+
+def target_poses(value):
+    """Keep only finite, explicitly recorded positions and valid orientations."""
+    out={}
+    for key,item in mapping(value).items():
+        item=mapping(item)
+        pos=vector(item.get("position"),3)
+        q=quaternion(item.get("quaternion"))
+        if not isinstance(key,str) or len(key)>160 or (pos is None and q is None):continue
+        entry=dict(position=pos,quaternion=q)
+        for name in ("reference","object_name"):
+            if isinstance(item.get(name),str):entry[name]=item[name]
+        out[key]=entry
+    return out
+
 def target_in_robot_frame(target, base, quat):
     """Use the same xyzw base-frame convention as stage_native.grasp_kinematics."""
     target, base, quat = vector(target,3), vector(base,3), vector(quat,4)
@@ -49,12 +70,13 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
     if base[0] is not None and quats[0] is not None:
         out["initial_base_world_m"]=base[0]
         out["initial_base_quaternion_xyzw"]=quats[0]
-        out["base_quaternion_xyzw"]=[quats[t] for t in ticks]
+    if any(v is not None for v in quats):out["base_quaternion_xyzw"]=[quats[t] for t in ticks]
     for name,series in (("bag_world_m",bag),("base_world_m",base)):
-        if series[0] is not None and any(v is not None for v in series):
+        if any(v is not None for v in series):
             out[name]=[series[t] for t in ticks]
-            out[name.replace("world_m","displacement_m")]=[
-                math.dist(series[t],series[0]) if series[t] is not None else None for t in ticks]
+            if series[0] is not None:
+                out[name.replace("world_m","displacement_m")]=[
+                    math.dist(series[t],series[0]) if series[t] is not None else None for t in ticks]
     local=[target_in_robot_frame(bag[t],base[t],records[t]["physical_state"].get("robot_pose",{}).get("quaternion")) for t in ticks]
     if any(v is not None for v in local):
         out["bag_base_m"]=local
@@ -91,14 +113,14 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
             pos=vector(obj.get("position"),3)
             local=target_in_robot_frame(pos,base[t],quats[t])
             targets.append(dict(key=key,stage=label,world_m=pos,base_m=local,
-                quaternion_xyzw=vector(obj.get("quaternion"),4),reference=obj.get("reference","object_origin"),
+                quaternion_xyzw=quaternion(obj.get("quaternion")),reference=obj.get("reference","object_origin"),
                 operation_pose_status="simulator_marker" if obj.get("reference")=="simulator_toggle_marker" else "unregistered"))
         out["stage_targets"]=targets
     for arm in ("left","right"):
         samples=[]
         direct=[(r.get("spatial_truth",{}).get("eef_poses",{}).get(arm) or {}) for r in records]
         direct_p=[vector(v.get("position"),3) for v in direct]
-        direct_q=[vector(v.get("quaternion"),4) for v in direct]
+        direct_q=[quaternion(v.get("quaternion")) for v in direct]
         for i,r in enumerate(records):
             g=r.get("grasp_kinematics") or {}
             if g.get("reference")!="bag object origin, not a demonstrated grasp contact target" or g.get("robot_axes")!="base frame: +x forward, +y left, +z up":
@@ -128,23 +150,33 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
             valid_samples=len(good),total_samples=len(samples),
             nearest_tick=nearest[0],min_distance_m=nearest[1]["distance_m"],
             final_distance_m=samples[-1]["distance_m"] if samples[-1] else None)
-    if any(r.get("spatial_truth",{}).get("targets") for r in records):
-        out["candidate_targets"]=[records[t].get("spatial_truth",{}).get("targets",{}) for t in ticks]
+    targets=[target_poses(mapping(r.get("spatial_truth")).get("targets")) for r in records]
+    if any(targets):out["candidate_targets"]=[targets[t] for t in ticks]
     return out
 
 def attach_spatial(data,directory,row,terminal):
     if not data.get("available"):return data
     if data.get("scope")=="full_task":
         c=data.get("curves") or {}
-        base=c.get("recorded_base_world_m") or []
-        quat=c.get("recorded_base_quaternion_xyzw") or []
-        ticks=c.get("control_tick") or []
-        if len(base)==len(quat)==len(ticks) and base and vector(base[0],3) and vector(quat[0],4):
-            data["recorded_spatial"]=dict(ticks=ticks,initial_base_world_m=base[0],
-                initial_base_quaternion_xyzw=quat[0],base_world_m=base,base_quaternion_xyzw=quat,
+        ticks=c.get("spatial_control_tick") or c.get("control_tick") or []
+        if not ticks:return data
+        def series(key,convert):
+            raw=c.get(key)
+            return [convert(v) for v in raw] if isinstance(raw,list) and len(raw)==len(ticks) else [None]*len(ticks)
+        base=series("recorded_base_world_m",lambda v:vector(v,3))
+        quat=series("recorded_base_quaternion_xyzw",quaternion)
+        arms={}
+        for arm in ("left","right"):
+            pos=series(arm+"_eef_world_m",lambda v:vector(v,3))
+            ori=series(arm+"_eef_quaternion_xyzw",quaternion)
+            if any(v is not None for v in pos+ori):arms[arm]=dict(eef_world_m=pos,eef_quaternion_xyzw=ori)
+        targets=series("candidate_targets",target_poses)
+        if any(v is not None for v in base+quat) or arms or any(targets):
+            data["recorded_spatial"]=dict(ticks=ticks,base_world_m=base,base_quaternion_xyzw=quat,
                 reference="first recorded executed control tick; not pre-action reset",
-                arms={arm:dict(eef_world_m=c[arm+"_eef_world_m"],eef_quaternion_xyzw=c.get(arm+"_eef_quaternion_xyzw")) for arm in ("left","right") if arm+"_eef_world_m" in c},
-                candidate_targets=c.get("candidate_targets",[]))
+                arms=arms,candidate_targets=targets)
+            if base[0] is not None and quat[0] is not None:
+                data["recorded_spatial"].update(initial_base_world_m=base[0],initial_base_quaternion_xyzw=quat[0])
         return data
     try:
         binding=terminal(directory,row)

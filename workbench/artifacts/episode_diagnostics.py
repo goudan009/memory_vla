@@ -272,25 +272,28 @@ def _read_common_motion(parent, native, receipt):
     curves=dict(action_control_tick=[ticks[i] for i in ids],applied_physical_action=[actions[i] for i in ids])
     if q:
         curves.update(control_tick=[ticks[i] for i in ids],joint_positions=[q[i] for i in ids],joint_velocities=[dq[i] for i in ids])
-    from .recorded_spatial import vector
-    if q:
+    from .recorded_spatial import vector, quaternion, mapping, target_poses
+    if ids:
         pose_rows=rows[1:-1]
-        base=[vector((r.get("robot_pose") or {}).get("position"),3) for r in pose_rows]
-        quat=[vector((r.get("robot_pose") or {}).get("quaternion"),4) for r in pose_rows]
-        if base[0] is not None and quat[0] is not None:
-            curves["recorded_base_world_m"]=[base[i] for i in ids]
-            curves["recorded_base_quaternion_xyzw"]=[quat[i] for i in ids]
+        native_pose=[mapping(r.get("robot_pose")) for r in pose_rows]
+        direct_pose=[mapping(mapping(r.get("spatial_truth")).get("robot_pose")) for r in pose_rows]
+        base=[vector(d.get("position"),3) or vector(v.get("position"),3) for d,v in zip(direct_pose,native_pose)]
+        quat=[quaternion(d.get("quaternion")) or quaternion(v.get("quaternion")) for d,v in zip(direct_pose,native_pose)]
+        if any(v is not None for v in base):curves["recorded_base_world_m"]=[base[i] for i in ids]
+        if any(v is not None for v in quat):curves["recorded_base_quaternion_xyzw"]=[quat[i] for i in ids]
         for arm in ("left","right"):
-            positions=[vector((r.get("eef_world_m") or {}).get(arm),3) for r in pose_rows]
-            direct=[(r.get("spatial_truth",{}).get("eef_poses",{}).get(arm) or {}) for r in pose_rows]
+            positions=[vector(mapping(r.get("eef_world_m")).get(arm),3) for r in pose_rows]
+            direct=[mapping(mapping(mapping(r.get("spatial_truth")).get("eef_poses")).get(arm)) for r in pose_rows]
             positions=[vector(v.get("position"),3) or positions[i] for i,v in enumerate(direct)]
-            orientation=[vector(v.get("quaternion"),4) for v in direct]
+            orientation=[quaternion(v.get("quaternion")) for v in direct]
             if any(v is not None for v in positions):
                 curves[arm+"_eef_world_m"]=[positions[i] for i in ids]
             if any(v is not None for v in orientation):
                 curves[arm+"_eef_quaternion_xyzw"]=[orientation[i] for i in ids]
-        if any(r.get("spatial_truth",{}).get("targets") for r in pose_rows):
-            curves["candidate_targets"]=[pose_rows[i].get("spatial_truth",{}).get("targets",{}) for i in ids]
+        targets=[target_poses(mapping(r.get("spatial_truth")).get("targets")) for r in pose_rows]
+        if any(targets):curves["candidate_targets"]=[targets[i] for i in ids]
+        if any(k in curves for k in ("recorded_base_world_m","recorded_base_quaternion_xyzw","left_eef_world_m","right_eef_world_m","left_eef_quaternion_xyzw","right_eef_quaternion_xyzw","candidate_targets")):
+            curves["spatial_control_tick"]=[ticks[i] for i in ids]
     return curves,motion_variation(dq,ticks) if dq else None,layout
 
 
