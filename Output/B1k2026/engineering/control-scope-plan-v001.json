@@ -1,7 +1,7 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase2_single_recording_certified_batch_generalization_pending",
+  "status": "phase3_generic_source_capture_implemented_cpu_validated_native_pending",
   "steps": [
     {
       "id": "E01",
@@ -11,7 +11,7 @@
     {
       "id": "E02",
       "title": "官方示教静止筛选",
-      "status": "scanned_200_zero_right_only_candidates"
+      "status": "batch_source_plan_and_generic_source_capture_cpu_passed_native_pending"
     },
     {
       "id": "E03",
@@ -179,11 +179,40 @@
       "certified": 1,
       "rejected": 0,
       "request_id": "20261210-recording-catalog-test"
+    },
+    "source_batch": {
+      "commit": "fb386980ed03515d0d28c423156facf20057cf63",
+      "plan_path": "outputs/b1k2026_control_scope/task040-source-plan-v001.json",
+      "plan_sha256": "093bfe4a39e27e5c9c5fd3af445e773f85e10bf703fbf9b7a55710b491218913",
+      "train_episodes": [
+        8087,
+        8130,
+        8054,
+        8017
+      ],
+      "validation_episodes": [
+        8193,
+        8191
+      ],
+      "source_frames": 2349,
+      "cpu_tests_passed": 17,
+      "first_train_and_validation_hdf5_verified": true,
+      "physical_source_jobs_started": 0,
+      "training_ready": false
+    },
+    "service_reload": {
+      "status": "live_preview_passed_short_maintenance_lock_contention_retry_implemented_pending_retest",
+      "commit": "67dfb46d658932628e502ca8d013061a69dbc4ad",
+      "receipt": "20261210-reload-live-handle-final",
+      "protected_evaluation": "04d05c402669",
+      "protected_pid": 2263926,
+      "protected_start_token": "51094783"
     }
   },
   "next_steps": [
-    "Generalize native source selection and retargeting beyond episode8000/seed42; keep original source split and noncontact clearance gate",
-    "Register physically validated derived recordings; publish only after train/validation and processor schema checks",
-    "Wire control scope into action loss and rollout enforcement; test right_only before expanding"
+    "Native source acquisition for preselected train and validation episodes through existing benchmark manager",
+    "Generalize retarget candidate and physical replay identity binding to each certified source trace",
+    "Publish derived dataset only after split, processor and recording validation",
+    "Wire action loss mask and scoped rollout enforcement"
   ]
 }
