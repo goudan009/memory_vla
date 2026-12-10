@@ -96,3 +96,21 @@ def test_cross_namespace_live_handle_without_historical_index(runner):
         assert s.detached_evaluation(job,root)['process_start']=='12345'
         with pytest.raises(ValueError):
             s.detached_evaluation(dict(job,runner_command='python unrelated.py --output '+job['output']),root)
+
+
+def test_maintenance_retry_short_contention(tmp_path):
+    import asyncio
+    from contextlib import contextmanager
+    from workbench.maintenance import MaintenanceBusy
+    calls=[]
+    @contextmanager
+    def guard(root,exclusive=False):
+        calls.append(exclusive)
+        if len(calls)==1:
+            raise MaintenanceBusy('short submission')
+        yield
+    async def run():
+        async with s.acquire_maintenance(tmp_path,timeout=5):
+            assert calls==[True,True]
+    with patch.object(s,'maintenance_guard',guard),patch.object(s.asyncio,'sleep',new=AsyncMock()):
+        asyncio.run(run())
