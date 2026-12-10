@@ -2224,7 +2224,6 @@ def main() -> int:
         # Native B1K2026 evaluations are restricted to this local simulator
         # manager. Do not block their cleanup on unrelated/offline legacy hosts.
         return Handler.launch_manager.snapshot()
-    Handler.evaluation_pipeline.start_reaper(all_evaluation_consumers)
     if Handler.b1k2026_training is not None and 'a100' in Handler.native_inference_devices:
         from workbench.jobs.auto_evaluation import AutoEvaluation
         from benchmarks.b1k2026.evaluation.auto_evaluation import B1K2026AutoAdapter
@@ -2234,6 +2233,21 @@ def main() -> int:
             B1K2026AutoAdapter(PROJECT_ROOT, Handler.b1k2026_training, Handler.native_inference_devices['a100'], Handler.launch_manager),
             RESOURCE_START_LOCK)
         Handler.auto_evaluation.start()
+    def pending_native_plans():
+        return Handler.auto_evaluation.snapshot()["plans"] if Handler.auto_evaluation else []
+    def active_diagnostic_consumers():
+        inventory = Handler.benchmark_manager.snapshot()
+        rows = inventory.get("jobs")
+        if not isinstance(rows, list):
+            raise ValueError("diagnostic consumer inventory unavailable")
+        return any(row.get("status", row.get("state")) not in
+                   ("complete", "failed", "cancelled", "stopped", "exited")
+                   for row in rows if not row.get("legacy"))
+    Handler.evaluation_pipeline.start_reaper(
+        all_evaluation_consumers, pending_plans=pending_native_plans,
+        managed_manager=(lambda: Handler.native_inference_devices["a100"])
+            if "a100" in Handler.native_inference_devices else None,
+        other_consumers=active_diagnostic_consumers)
     url = f"http://{args.host}:{server.server_address[1]}/"
     print(f"GR00T 评估结果面板: {url}", flush=True)
     print(f"扫描目录: {root}", flush=True)
