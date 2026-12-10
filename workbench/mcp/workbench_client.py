@@ -170,6 +170,8 @@ def _normalise_evaluation_job(job: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": _job_id(job),
         "kind": "evaluation",
+        "pid": job.get("pid"),
+        "process_start": job.get("process_start"),
         "name": job.get("display_version") or job.get("task_id") or _job_id(job),
         "state": _state(job),
         "active": _is_active(job),
