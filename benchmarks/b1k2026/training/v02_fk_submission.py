@@ -50,7 +50,7 @@ def validate_fresh(request, device):
         raise ValueError("fresh FK requires an independent formal V0.2 identity")
     if any(k in request for k in ("stage_selection", "paired_baseline", "kinematic_geometry",
             "geometry_acceptance", "calibration_decision", "accept_preflight", "supersedes_run",
-            "pause_after_steps", "gpu_sharing_group", "action_representation")) or (not quantile and "stop_after_steps" in request):
+            "pause_after_steps", "stop_after_steps", "gpu_sharing_group", "action_representation")):
         raise ValueError("fresh FK changes only loss, not action representation or other method")
     if (request.get("enqueue") is not True or request.get("depends_on") != (["b1k2026__v0__v02__train002"] if quantile else [DEPENDENCY])
             or request.get("preflight_only") or request.get("performance_only")
@@ -60,24 +60,34 @@ def validate_fresh(request, device):
     if (not isinstance(gpus,list) or len(gpus)!=(1 if quantile else 2) or len(set(gpus))!=len(gpus)
             or any(type(i) is not int or not 0<=i<=3 for i in gpus)):
         raise ValueError("fresh FK requires the recipe GPU topology")
+    micro = request.get("microbatch")
+    if quantile and (type(micro) is not int or micro not in (16, 32)):
+        raise ValueError("single-GPU quantile FK requires microbatch 16 or 32")
+    expected_micro = micro if quantile else 8
+    global_batch = micro if quantile else 16
+    accumulation = 64 // global_batch
     ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
-        state_dropout_prob=.2,global_batch_size=8 if quantile else 16,gradient_accumulation_steps=8 if quantile else 4,
+        state_dropout_prob=.2,global_batch_size=global_batch,gradient_accumulation_steps=accumulation,
         dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
-        max_steps=20000,save_steps=2000 if quantile else 5000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
+        max_steps=20000,save_steps=5000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
     tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
         bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
         save_only_model=False,eval_strategy="no",use_ddp=not quantile)
     if request.get("finetune") != ft or request.get("training") != tr:
         raise ValueError("fresh FK locked 20k Batch64 recipe differs")
+    full_checkpoints = [5000, 10000, 15000, 20000]
+    accepted_checkpoints = (full_checkpoints, [2000, *full_checkpoints]) if quantile else (full_checkpoints,)
     if (request.get("base_sha256") != GENERIC_SHA or request.get("base_checkpoint") != GENERIC_PATH
-            or request.get("effective_batch") != 64 or request.get("microbatch") != 8
+            or request.get("effective_batch") != 64 or request.get("microbatch") != expected_micro
             or request.get("minimum_free_mib",0)<44000 or request.get("seed")!=42
             or request.get("gradient_checkpointing") is not True
             or request.get("sampling_mode")!="global_random" or request.get("observation_stride")!=1
             or request.get("sampling_phase",0)!=0 or request.get("video_backend")!="torchcodec"
             or request.get("decode_only_used_frames") is not True
-            or request.get("checkpoint_steps")!=([2000,5000] if quantile else [5000,10000,15000,20000])
-            or (quantile and request.get("stop_after_steps")!=5000)):
+            or request.get("checkpoint_steps") not in accepted_checkpoints
+            or (quantile and (request.get("data_preparation_workers") != 2
+                or request.get("data_prefetch_shards") != 3
+                or request.get("video_decode_threads", 0) != 0))):
         raise ValueError("fresh FK requires exact base, sampling, batch, and checkpoint policy")
     fk=request["whole_body_fk"]
     if set(fk)!={"recipe","geometry_reference","target_ratio"} or fk["target_ratio"]!=.15:

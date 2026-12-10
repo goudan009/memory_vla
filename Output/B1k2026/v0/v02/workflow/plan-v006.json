@@ -1,0 +1,56 @@
+{
+  "version": "v006",
+  "request_id": "20261210-v02-train005-optimized-full20k",
+  "category": "research",
+  "topic_id": "rg-v02-whole-body-fk",
+  "scheme_id": "rg-v02-train009-fk-pilot",
+  "goal": "优化数据加载后从官方 N1.7 step0 重训相对关节 Q01/Q99 + 全身 FK-Loss 完整 20k",
+  "reason": "Train004 的 8x8 同步数据加载出现每 16 步 25-28 秒分片阻塞；Train011 实测的 2 个准备 worker、3 片预取可异步消除该瓶颈。Train005 完整替代未完成且不恢复的 Train004，保持科学配方与有效 Batch64。",
+  "author": "Codex",
+  "created_at": "2026-12-10",
+  "run_id": "b1k2026__v0__v02__train005",
+  "formal_training_number": 5,
+  "superseded_run": "b1k2026__v0__v02__train004",
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "锁定优化配方与异步数据路径",
+      "after": [],
+      "acceptance": "单 A100 GPU1，32x2 优先、16x4 回退，有效 Batch64；data_preparation_workers=2、data_prefetch_shards=3、video_decode_threads=0 实际进入训练身份；相对 Q01/Q99、全身 FK 15%、官方 N1.7 step0、fresh optimizer、Task40、seed42、LR1e-4 cosine、warmup5%、state dropout0.2、冻结范围均不变；max_steps=20000，无 stop_after_steps，保存 5k/10k/15k/20k"
+    },
+    {
+      "id": "train",
+      "title": "Train005 完整 20k 正式训练",
+      "after": [
+        "source"
+      ],
+      "acceptance": "通过 WorkBench preview/start 只提交一次正式作业；实际 PID 绑定 GPU1，步数持续增长；统计显示相对 quantile、FK target_ratio=.15 和 8 个校准 batch；连续跨至少 3 个 1024 样本 shard 记录 step/data_wait/compute/显存，确认异步 worker 生效；32x2 若显存或吞吐不安全则按同一授权改用 16x4；不得触碰 GPU0/2/3 或 Train011"
+    },
+    {
+      "id": "report",
+      "title": "启动与运行证据",
+      "after": [
+        "train"
+      ],
+      "acceptance": "报告真实 job ID、PID、GPU UUID、实际 batch、运行时数据参数、首步增长、跨分片吞吐、峰值显存和基于持续 20k 的 ETA；确认没有 5k 停止点；正式权重完成前不启动额外实验、评估或训练"
+    }
+  ],
+  "limits": {
+    "new_agents": false,
+    "gpu0": "reserved_for_train011",
+    "gpu2_gpu3": "do_not_touch",
+    "primary_batch": "32x2=64",
+    "fallback_batch": "16x4=64",
+    "checkpoint_steps": [
+      5000,
+      10000,
+      15000,
+      20000
+    ]
+  }
+}
