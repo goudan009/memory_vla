@@ -21,7 +21,7 @@
     {
       "id": "E04",
       "title": "派生数据登记与资源页/MCP",
-      "status": "recording_certificate_catalog_implemented_pending_live_acceptance_derived_publish_pending"
+      "status": "recording_catalog_cpu_real_readback_passed_service_reload_pending_derived_publish_pending"
     },
     {
       "id": "E05",
@@ -172,8 +172,13 @@
     },
     "recording_catalog": {
       "commit": "f216bc6000a0d4dec16577ada151e8b95b9f0dff",
-      "status": "implemented_pending_live_acceptance",
-      "training_ready": false
+      "status": "cpu_and_real_readback_passed_live_http_reload_pending",
+      "training_ready": false,
+      "cpu_tests_passed": 13,
+      "inline_scripts_syntax_passed": 2,
+      "certified": 1,
+      "rejected": 0,
+      "request_id": "20261210-recording-catalog-test"
     }
   },
   "next_steps": [
