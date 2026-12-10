@@ -702,6 +702,7 @@ class V12TrainingManager:
                                  if (marker.parent/'pause.request').is_file() else None),
                 can_delete_files=True, can_delete_checkpoint=True,delete_requires_preview=True,
                 checkpoint_interval=plan['request'].get('finetune',{}).get('save_steps'),
+                checkpoint_steps=plan['request'].get('checkpoint_steps'),
                 can_delete=not live and state['state'] in ('complete','failed','paused','cancelled'), **state_for_row,
                 checkpoint=published_checkpoint or state.get('checkpoint')))
         return dict(jobs=jobs)
