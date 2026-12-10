@@ -1,7 +1,7 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase2_native_physical_replay_running",
+  "status": "phase2_recording_audit_pending_live_acceptance",
   "steps": [
     {
       "id": "E01",
@@ -16,12 +16,12 @@
     {
       "id": "E03",
       "title": "专家回放与可达性证书",
-      "status": "native_replay_running_not_yet_certified"
+      "status": "native_single_replay_passed_recording_audit_pending"
     },
     {
       "id": "E04",
       "title": "派生数据登记与资源页/MCP",
-      "status": "read_only_catalog_live_ui_and_mcp_verified_derived_publish_pending"
+      "status": "read_only_catalog_verified_recording_audit_implemented_derived_publish_pending"
     },
     {
       "id": "E05",
@@ -128,8 +128,28 @@
       "service_reload_receipt": "20261210-reload-native-replay-be96efb",
       "source_frame": 1883,
       "control_budget": 608,
-      "execution_verified": false,
+      "execution_verified": true,
+      "training_ready": false,
+      "actual_control_actions": 533,
+      "recorded_frame_files": 533,
+      "report_summary": {
+        "passed": true,
+        "valid": true,
+        "success": true,
+        "errors": []
+      }
+    },
+    "recording_audit": {
+      "commit": "0e98bbc3a88eaf8a6c68a438d1cc888d5c9e6b86",
+      "request_id": "20261210-control-recording-real-audit",
+      "status": "live_test_submitted",
       "training_ready": false
     }
-  }
+  },
+  "next_steps": [
+    "Verify existing recording without simulation; reject inconsistent physical23/raw61/RGB or hashes",
+    "Generalize native source selection and retargeting beyond episode8000/seed42; keep original source split and noncontact clearance gate",
+    "Register physically validated derived recordings; publish only after train/validation and processor schema checks",
+    "Wire control scope into action loss and rollout enforcement; test right_only before expanding"
+  ]
 }
