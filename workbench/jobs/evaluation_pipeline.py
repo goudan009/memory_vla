@@ -218,7 +218,7 @@ class EvaluationPipeline:
                          error_traceback=traceback.format_exc()[-12000:])
 
 
-    def start_reaper(self, evaluation_snapshots, interval=30):
+    def start_reaper(self, evaluation_snapshots, interval=30, *, pending_plans=None, managed_manager=None, other_consumers=None):
         """Use the existing control-plane lock and persistent pipeline records.
 
         Only services actually created by a native pipeline are auto-owned.
@@ -230,7 +230,9 @@ class EvaluationPipeline:
         def loop():
             while not self.release_event.wait(interval):
                 try:
-                    self.reap_native_services(evaluation_snapshots)
+                    self.reap_native_services(evaluation_snapshots, pending_plans=pending_plans)
+                    if managed_manager is not None:
+                        self.reap_managed_services(managed_manager, evaluation_snapshots, pending_plans, other_consumers)
                 except Exception:
                     # A failed observation never authorizes release.
                     continue
@@ -245,7 +247,7 @@ class EvaluationPipeline:
         req=job.get("request",{}).get("evaluation",{})
         return req.get("policy_endpoints") or [{"host":req.get("policy_host"),"port":req.get("policy_port")}]
 
-    def reap_native_services(self, evaluation_snapshots):
+    def reap_native_services(self, evaluation_snapshots, *, pending_plans=None):
         terminal={"complete","failed","cancelled","stopped"}
         # Do not poll remote services unless an owned pipeline has reached
         # a release candidate state. Serializing with all start/stop calls
@@ -311,10 +313,131 @@ class EvaluationPipeline:
                     continue
                 if row.get("state")=="stopping":
                     continue
-                if row.get("evaluation_owned") is not True or row.get("state") not in ("ready","loading"):
+                if (row.get("lifecycle") == "persistent" or self._pending_weight(row, pending_plans)
+                        or row.get("evaluation_owned") is not True or row.get("state") not in ("ready","loading")):
                     continue
                 try:
                     manager.stop(identity)
                     self._update(owner["id"],service_release_state="stopping",service_release_error=None)
                 except Exception as exc:
                     self._update(owner["id"],service_release_error=str(exc)[:500])
+
+    @staticmethod
+    def _pending_weight(service, pending_plans):
+        if pending_plans is None:
+            return False
+        plans = pending_plans()
+        if not isinstance(plans, list):
+            raise ValueError("pending evaluation inventory unavailable")
+        spec = service.get("serve_spec") or {}
+        identity = spec.get("training_identity") or {}
+        checkpoint = service.get("checkpoint")
+        if isinstance(checkpoint, dict):
+            checkpoint = checkpoint.get("path")
+        run, step = identity.get("run_id"), identity.get("optimizer_step")
+        sha = service.get("checkpoint_sha256") or spec.get("checkpoint_sha256")
+        # Explicit waiting items do not yet have a pipeline endpoint.
+        # Bind the real published training identity, not a display label.
+        waiting = {"waiting_checkpoint", "waiting_resources", "waiting_previous_evaluation",
+                   "submitting", "evaluating"}
+        for plan in plans:
+            for item in plan.get("items", {}).values():
+                if item.get("state") not in waiting:
+                    continue
+                if sha and item.get("checkpoint_sha256") == sha:
+                    return True
+                if run and plan.get("run") == run and item.get("step") == step:
+                    return True
+                # Existing append/correction records can have a phase id
+                # while the manifest's run_id refers to the parent.
+                if checkpoint and run and plan.get("run", "").startswith(run + "__"):
+                    phase = plan["run"].rsplit("__", 1)[-1]
+                    if f"/{phase}/step{int(item['step']):06d}/checkpoint" in checkpoint:
+                        return True
+        return False
+
+    @staticmethod
+    def _policy_identity_matches(policy, service):
+        if not isinstance(policy, dict):
+            return False
+        external = policy.get("external_process") or {}
+        return (policy.get("host", external.get("host")) == service.get("host")
+                and policy.get("port", external.get("port")) == service.get("port")
+                and policy.get("pid", external.get("pid")) == service.get("pid")
+                and policy.get("start_ticks", external.get("start_ticks")) == service.get("start_ticks"))
+
+    def reap_managed_services(self, manager_factory, evaluation_snapshots, pending_plans, other_consumers=None,
+                              *, idle_grace=300, now=None):
+        """Reap direct temporary policies, including known legacy eval consumers.
+
+        Never adopt a legacy service without a positive process-identity match.
+        New standalone policies receive a startup grace period; a used policy
+        is eligible as soon as all consumers finish. Unknown/paused consumers,
+        pending same-checkpoint work and explicitly persistent policies retain it.
+        """
+        terminal = {"complete", "failed", "cancelled", "stopped", "exited"}
+        with self.resource_lock, self.lock:
+            evaluations = evaluation_snapshots()
+            if not isinstance(evaluations, list) or any(
+                    not isinstance(e, dict) or not isinstance(e.get("state"), str) for e in evaluations):
+                raise ValueError("evaluation consumer state unavailable")
+            # Benchmark/diagnostic consumers may use a policy outside the
+            # standard evaluation records. A live or unknown diagnostic retains
+            # all direct policies until it is done rather than guessing usage.
+            if other_consumers is not None and other_consumers():
+                return
+            manager = manager_factory()
+            snapshot = manager.snapshot()
+            services = snapshot.get("jobs") if isinstance(snapshot, dict) else snapshot
+            if not isinstance(services, list) or any(not isinstance(s, dict) for s in services):
+                raise ValueError("inference inventory unavailable")
+            by_id = {e.get("id"): e for e in evaluations if e.get("id")}
+            for service in services:
+                if service.get("state") != "ready" or service.get("lifecycle") == "persistent":
+                    continue
+                if not all(service.get(k) is not None for k in ("pid", "start_ticks", "host", "port", "checkpoint")):
+                    continue
+                spec = service.get("serve_spec") or {}
+                if any(k in spec for k in ("spatial_diagnostics", "residual_diagnostic", "behavior_seed", "visual_grounding")):
+                    continue
+                endpoint = (service["host"], service["port"])
+                used, busy = False, False
+                for e in evaluations:
+                    policies = e.get("policy_identities") or [e.get("policy_identity") or {}]
+                    if any(self._policy_identity_matches(p, service) for p in policies):
+                        used = True
+                    if e["state"] in terminal:
+                        continue
+                    if e.get("kind") == "b1k2026_websocket" and not any(
+                            isinstance(p, dict) and p.get("host") and p.get("port") is not None for p in policies):
+                        busy = True
+                        break
+                    if any(isinstance(p, dict) and (p.get("host"), p.get("port")) == endpoint for p in policies):
+                        busy = True
+                        break
+                if busy:
+                    continue
+                for pipeline in self.records.values():
+                    if pipeline.get("benchmark") != "b1k2026":
+                        continue
+                    state = pipeline.get("state")
+                    uncertain = (state in ACTIVE or state == "interrupted"
+                        or (state == "submitted" and by_id.get(pipeline.get("evaluation_id"), {}).get("state") not in terminal)
+                        or (state == "failed" and pipeline.get("error_phase") in ("evaluation_start", "evaluation_receipt")))
+                    if uncertain and any((p.get("host"), p.get("port")) == endpoint for p in self._endpoints(pipeline)):
+                        busy = True
+                        break
+                if busy or self._pending_weight(service, pending_plans):
+                    continue
+                explicit = service.get("lifecycle") == "temporary"
+                if not used and not explicit:
+                    continue
+                created = service.get("created_epoch")
+                if not used and (type(created) not in (int, float)
+                        or (time.time() if now is None else now) - created < idle_grace):
+                    continue
+                try:
+                    manager.stop({k: service[k] for k in ("pid", "start_ticks", "port", "checkpoint")})
+                except Exception:
+                    # Re-observe on next tick; never force kill.
+                    continue
