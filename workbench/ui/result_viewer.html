@@ -6364,6 +6364,16 @@ function diagCommonPose(data,s){
       document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===selection.tab)));
       renderSharedDiagnosticTimeline(data,selection,draw);
       if(!data.available){diagEmpty(body,data.reason||'本回合未采集');diagCommonPoseReset();return;}
+      if(selection.tab==='visual'||selection.tab==='network'){
+        const q=data.l2_evidence?.coverage;
+        if(q){
+          const n=q.counts||{}, expected=q.expected_scheduled??'—';
+          const line=q.configuration===false?'本回合未开启原生采样':
+            '采样 '+q.published+'/'+expected+' · VLM '+(n.vlm??0)+' · DiT '+(n.dit??0)+' · L3 '+(n.l3??0)+' · 原始观测 '+(n.raw??0)+' · 预测动作 '+(n.decoded??0);
+          body.append(diagnosticNode('div',line+(q.cap_ends_before_terminal?' · 采样预算未覆盖末段':''),'diag-key'));
+          if(q.missing_reasons?.length)body.append(diagnosticNode('div','缺失：'+q.missing_reasons.join('；'),'diag-key'));
+        }
+      }
       if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
       else diagBehavior(body,data,selection,draw);
