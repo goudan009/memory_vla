@@ -70,8 +70,9 @@
   }
   function consumerStatus(service,consumers,services,unknown){
     const matches=consumers.filter(j=>consumerMatch(service,j,services));
-    const current=matches.filter(isActive), history=matches.filter(j=>!isActive(j)&&terminal.has(stateOf(j))).sort((a,b)=>(dateValue(b.started_at||b.created_at)||0)-(dateValue(a.started_at||a.created_at)||0));
-    return {rows:current.length?current:history.slice(0,1),unknown:unknown||!matches.length&&consumers.some(j=>isActive(j)&&!endpointList(j).length)};
+    // Device panel is live-only. Terminal receipts remain in experiment history.
+    const current=matches.filter(isActive);
+    return {rows:current,unknown:unknown||(!current.length&&consumers.some(j=>isActive(j)&&!endpointList(j).length))};
   }
   const machineLabel=d=>machines.find(m=>m[1]===d)?.[2]||String(d||'设备未知');
   const kinds={training:'训练',inference:'推理',evaluation:'评估',benchmark:'仿真诊断',pipeline:'评估启动'};
@@ -135,7 +136,7 @@
     for(const key of etaSamples.keys())if(JSON.parse(key)[0]===source&&!keys.has(key))etaSamples.delete(key);
   }
   function etaLabel(j){
-    if(j._kind==='inference')return '常驻服务';
+    if(j._kind==='inference')return j.lifecycle==='persistent'?'常驻服务':j.lifecycle==='temporary'||j.evaluation_owned===true?'临时服务':'推理服务';
     if(!['training','evaluation','benchmark'].includes(j._kind)||!etaRunning(j))return '';
     const f=jobFraction(j);
     if(f&&f[0]>=f[1])return '收尾中';
