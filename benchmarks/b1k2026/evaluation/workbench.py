@@ -564,16 +564,12 @@ class B1K2026EvaluationMixin:
             if remote:
                 spec['external_verifier'] = observed['external_verifier']
             endpoint.update(observed)
-        from .native_diagnostic_contract import CAPABILITY, config as diagnostic_config
-        # Default low-frequency diagnostic sampling for newly capable ordinary
-        # services; explicitly false preserves a pure baseline or old service.
-        if not existing and 'native_diagnostics' in request and request['native_diagnostics']:
+        from .native_diagnostic_contract import CAPABILITY, evaluation_config, routine_config
+        native_capture = evaluation_config(request, spec, existing=existing,
+            stage=stage_selection is not None, continuation=continuation['old'] if continuation else None)
+        if native_capture and not existing:
             spec['native_diagnostics_capability'] = CAPABILITY
             spec['native_diagnostic_output'] = str(self.root / 'outputs/shared/native_diagnostics' / (str(port)+'-'+spec['checkpoint_sha256']))
-        default_capture = dict(stride=60,max_samples=16) if spec.get('native_diagnostics_capability')==CAPABILITY else None
-        native_capture = diagnostic_config(request.get('native_diagnostics', default_capture))
-        if native_capture and (spec.get('native_diagnostics_capability')!=CAPABILITY or request.get('diagnostic_capture')):
-            raise ValueError('请选择支持通用诊断的新推理服务，且不要与旧专项诊断混用')
         if native_capture and native_capture.get('action_sensitivity'):
             if existing or continuation or rollouts!=1 or version not in ('V_0_0','V_0_2') or request.get('policy_endpoints') is not None:
                 raise ValueError('动作敏感性仅限新建独立 V0.0/V0.2 单回合诊断服务，不复用服务或续跑')
@@ -801,6 +797,17 @@ class B1K2026EvaluationMixin:
                         bundle_job=c['plan']['bundle_job'],bundle_sha256=c['plan']['bundle_sha256'])
                         for c in diagnostic['environments']])
             plan['request']['stage_selection']=stage_request
+            # For the default stage profile, span the longest certified unit
+            # instead of exhausting the sample cap early. Explicit profiles
+            # and historical continuations remain unchanged.
+            if native_capture and 'native_diagnostics' not in request and not continuation:
+                horizon=max(sum(u['budgets'].values()) for u in diagnostic['units'])
+                native_capture=routine_config(stage=True,horizon=horizon)
+                plan['native_diagnostics']=native_capture
+                plan['request']['native_diagnostics']=native_capture
+                eval_spec['native_diagnostics']=native_capture
+                for child in plan.get('parallel_environments',[]):
+                    child['eval_spec']['native_diagnostics']=native_capture
             eval_spec.update(stage_plan=diagnostic,evaluation_data=plan['evaluation_data'])
             if endpoints:
                 argv=[str(config['behavior_python']),'-u',str(runner),'--parallel-specs',
