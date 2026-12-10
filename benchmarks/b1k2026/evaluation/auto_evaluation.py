@@ -288,7 +288,14 @@ class B1K2026AutoAdapter:
         if not candidates and reusable is None:
             return None
         gpu, n = sim
-        key = "auto-" + hashlib.sha256(json.dumps([plan["run"], checkpoint["optimizer_step"], sha, c], sort_keys=True).encode()).hexdigest()[:32]
+        version = job.get("version") or checkpoint.get("version") or "V_0_0"
+        if version not in ("V_0_0", "V_0_1", "V_0_2"):
+            raise ValueError("自动评估需要明确的模型版本")
+        key_data = [plan["run"], checkpoint["optimizer_step"], sha, c]
+        generation = plan.get("items", {}).get(str(checkpoint["optimizer_step"]), {}).get("retry_generation")
+        if generation:
+            key_data.append({"retry_generation": generation})
+        key = "auto-" + hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()[:32]
         occupied = {j.get("port") for j in policy_jobs if j.get("state") not in ("failed", "stopped")}
         port = reusable['port'] if reusable else next((p for p in range(5580, 5680) if p not in occupied), None)
         if port is None:
@@ -298,7 +305,7 @@ class B1K2026AutoAdapter:
         inference = None if reusable else dict(checkpoint=checkpoint["path"], gpu_index=candidates[0]["index"], port=port,
                          source_dir=catalog["source_dir"], python_path=catalog["python_path"],
                          task=task, language_mode=checkpoint["language_mode"])
-        evaluation = dict(version="V_0_0", benchmark="b1k2026", protocol="b1k2026_websocket",
+        evaluation = dict(version=version, benchmark="b1k2026", protocol="b1k2026_websocket",
                           task=task, instance=instance, seed=c["seed"], rollouts=c["episodes"] // n,
                           gpu_index=gpu, policy_host=host, policy_port=port, use_existing_policy=True,
                           video_steps_per_render=24, record_video=True, notes=key, attempt=1,
