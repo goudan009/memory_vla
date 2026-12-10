@@ -215,6 +215,23 @@ class AllocationTests(unittest.TestCase):
             request = adapter.request(plan, job, checkpoint, catalog, [])
             self.assertIsNone(request['inference'])
             self.assertEqual(request['evaluation']['policy_port'], 5582)
+            # Unspecified inference GPU must also reuse the compatible model.
+            plan['config'].pop('inference_gpus')
+            request = adapter.request(plan, job, checkpoint, catalog, [])
+            self.assertIsNone(request['inference'])
+            # A temporary health miss cannot cause another model load.
+            service['state'] = 'loading'
+            self.assertIsNone(adapter.request(plan, job, checkpoint, catalog, []))
+            service['state'] = 'ready'
+            active = dict(id='consumer', state='running', gpus=[0],
+                policy_identities=[dict(host='a100', port=5582)] * 3)
+            self.assertIsNone(adapter.request(plan, job, checkpoint, catalog, [active]))
+            active['policy_identities'].pop()
+            request = adapter.request(plan, job, checkpoint, catalog, [active])
+            self.assertIsNone(request['inference'])
+            self.assertEqual(request['evaluation']['policy_endpoints'],
+                             [dict(host='a100', port=5582)] * 2)
+            plan['config']['inference_gpus'] = [3, 2]
             service['language']['mode'] = 'official_default'
             request = adapter.request(plan, job, checkpoint, catalog, [])
             self.assertIsNotNone(request['inference'])
