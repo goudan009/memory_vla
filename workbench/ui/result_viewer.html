@@ -4989,6 +4989,12 @@
     const count=maps.reduce((n,m)=>n+m.weights.length,0);
     return {mass,count,baseline:mass>1e-8&&count?mass/count:0};
   }
+  function diagVisualHeatStyle(value,baseline){
+    if(!Number.isFinite(value)||!Number.isFinite(baseline)||baseline<=0||value<=baseline)return null;
+    const x=Math.min(1,Math.log2(value/baseline)/3);
+    const green=Math.round(x<=1/3?255-45*x*3:x<=2/3?210-100*(x-1/3)*3:110-110*(x-2/3)*3);
+    return 'rgba(255,'+green+',32,'+(.78*x)+')';
+  }
   function diagNativeVisual(body,data,s,draw){
     const sample=diagNativeSample(body,data,s,draw,'visual');
     if(!sample)return false;
@@ -5050,9 +5056,8 @@
           // 1× is the uniform baseline across all visual tokens; 8× is saturation.
           // No hotspot for uniform or below-baseline tokens. Shared across all cameras/layers/ticks.
           map.weights.forEach((v,i)=>{
-            if(!diagFinite(v)||v<=scale.baseline)return;
-            const ratio=v/scale.baseline,x=Math.min(1,Math.log2(ratio)/3);
-            ctx.fillStyle='rgba(255,'+Math.round(220*(1-x))+',32,'+(.78*x)+')';
+            const style=diagVisualHeatStyle(v,scale.baseline);if(!style)return;
+            ctx.fillStyle=style;
             ctx.fillRect((i%cam.cols)*w,Math.floor(i/cam.cols)*h,w,h);
           });
         }
