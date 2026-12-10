@@ -226,3 +226,59 @@ def test_delete_http_contract(tmp_path):
         http.shutdown()
         http.server_close()
         thread.join(timeout=5)
+
+
+def test_temporary_policy_reaping_honors_queue_active_and_persistent(tmp_path):
+    class Manager:
+        def __init__(self):
+            self.stopped = []
+            self.rows = [
+                dict(pid=101, start_ticks=201, host='a100', port=5580,
+                     state='ready', lifecycle='temporary', created_epoch=100,
+                     checkpoint='/run/step005000/checkpoint', checkpoint_sha256='sha',
+                     serve_spec=dict(training_identity=dict(run_id='run', optimizer_step=5000))),
+                dict(pid=102, start_ticks=202, host='a100', port=5581,
+                     state='ready', lifecycle='persistent', created_epoch=100,
+                     checkpoint='/other', checkpoint_sha256='other'),
+            ]
+        def snapshot(self):
+            return dict(jobs=self.rows)
+        def stop(self, identity):
+            self.stopped.append(identity)
+            for row in self.rows:
+                if row['pid'] == identity['pid']:
+                    row['state'] = 'stopping'
+    m = Manager()
+    pipe = build(tmp_path, Policy(), Evaluation())
+    policy = dict(host='a100', port=5580, external_process=dict(pid=101, start_ticks=201))
+    evaluation = dict(id='e1', state='running', kind='b1k2026_websocket',
+                      policy_identity=policy)
+    plan = dict(run='run', items={'5000': dict(step=5000, state='waiting_resources')})
+    pipe.reap_managed_services(lambda: m, lambda: [evaluation], lambda: [plan], now=1000)
+    assert not m.stopped
+    evaluation['state'] = 'complete'
+    pipe.reap_managed_services(lambda: m, lambda: [evaluation], lambda: [plan], now=1000)
+    assert not m.stopped
+    plan['items']['5000']['state'] = 'complete'
+    pipe.reap_managed_services(lambda: m, lambda: [evaluation], lambda: [plan], now=1000)
+    assert m.stopped == [dict(pid=101, start_ticks=201, port=5580, checkpoint='/run/step005000/checkpoint')]
+
+
+def test_temporary_policy_startup_grace_and_unclassified_legacy(tmp_path):
+    class Manager:
+        def __init__(self):
+            self.stopped = []
+        def snapshot(self):
+            return dict(jobs=[
+                dict(pid=101, start_ticks=201, host='a100', port=5580, state='ready',
+                     lifecycle='temporary', created_epoch=100, checkpoint='/run'),
+                dict(pid=102, start_ticks=202, host='a100', port=5581, state='ready',
+                     checkpoint='/legacy')])
+        def stop(self, identity):
+            self.stopped.append(identity)
+    m = Manager()
+    pipe = build(tmp_path, Policy(), Evaluation())
+    pipe.reap_managed_services(lambda: m, lambda: [], lambda: [], now=150)
+    assert not m.stopped
+    pipe.reap_managed_services(lambda: m, lambda: [], lambda: [], now=1000)
+    assert [s['pid'] for s in m.stopped] == [101]
