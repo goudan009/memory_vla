@@ -177,7 +177,7 @@ if (ACTION=='resume' and PAYLOAD.get('expected_adapter_source_sha256') is not No
         if hashlib.sha256((candidate/name).read_bytes()).hexdigest()!=sha:
             raise ValueError('resume source snapshot mismatch')
     root=candidate
-if ACTION in ('start','validation_start') or (ACTION=='resume' and PAYLOAD.get('mode')=='additional'):
+if ACTION in ('start','validation_start') or (ACTION=='resume' and (PAYLOAD.get('mode')=='additional' or PAYLOAD.get('hardware_resume') is not None)):
     manifest=json.loads((live/'web_source_manifest.json').read_text())
     root=Path(SNAPSHOT_ROOT)/manifest['digest']
     if not root.exists():
@@ -233,7 +233,7 @@ except Exception as error:
             return self._remote('start',request)
     def resume(self, request):
         with self.lock:
-            if request.get('mode')=='additional' or request.get('expected_adapter_source_sha256') is not None:
+            if request.get('mode')=='additional' or request.get('expected_adapter_source_sha256') is not None or request.get('hardware_resume') is not None:
                 self.ensure_source(metadata=True)
             return self._remote('resume',request)
     def detail(self, request): return self._remote('detail',request)

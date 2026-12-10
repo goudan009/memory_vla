@@ -1257,7 +1257,13 @@ class V12TrainingManager:
                     identity['checkpoint_sha256'] != phase['parent_checkpoint_sha256'] or
                     identity['training_state_sha256'] != phase['training_state_sha256']):
                 raise ValueError('additive parent checkpoint identity changed')
-            source_names = (tuple(plan['adapter_source_sha256']) if plan.get('stage_binding') is not None or
+            hardware = request.get('hardware_resume')
+            if hardware is not None:
+                from benchmarks.b1k2026.training.resume import hardware_resume_options, apply_hardware_resume
+                hardware = hardware_resume_options(plan, hardware)
+                if status['state'] != 'paused' or unsaved or request.get('enqueue'):
+                    raise ValueError('hardware resume requires an exact paused checkpoint and immediate GPU availability')
+            source_names = (tuple(plan['adapter_source_sha256']) if hardware is not None or plan.get('stage_binding') is not None or
                             request.get('expected_adapter_source_sha256',plan['adapter_source_sha256']) ==
                             plan['adapter_source_sha256'] else ADAPTER_FILES)
             from benchmarks.b1k2026.training.absolute_joint import selected, SOURCE
@@ -1266,7 +1272,7 @@ class V12TrainingManager:
             current = {name:digest(self.root / name) if (self.root / name).is_file() else None
                        for name in source_names}
             changed = current != plan['adapter_source_sha256']
-            if changed or status['state'] == 'failed':
+            if (changed or status['state'] == 'failed' or hardware is not None) and not (hardware is not None and request.get('preview') is True):
                 if (request.get('expected_adapter_source_sha256') != current
                         or request.get('expected_checkpoint') != str(checkpoint)
                         or not isinstance(request.get('reason'),str) or not request['reason'].strip()):
@@ -1280,7 +1286,8 @@ class V12TrainingManager:
                             optimizer_step=identity['optimizer_step'],notes=plan['request']['notes'],
                             adapter_source_sha256=current,engineering_revision=changed,
                             discarded_unsaved_steps=max(steps)-identity['optimizer_step'],
-                            enqueue=bool(request.get('enqueue')))
+                            enqueue=bool(request.get('enqueue')),
+                            **({'hardware_resume':hardware, 'batch':apply_hardware_resume(plan, hardware)['batch']} if hardware is not None else {}))
             if request.get('preview', False) is not False:
                 raise ValueError('preview must be boolean')
             if unsaved:
@@ -1305,7 +1312,13 @@ class V12TrainingManager:
                     training_state_sha256=identity['training_state_sha256'],
                     reason=request.get('reason','strict checkpoint resume'),
                     previous_adapter_source_sha256=plan['adapter_source_sha256'],adapter_source_sha256=current))+'\n')
-            if changed:
+            if changed or hardware is not None:
+                if hardware is not None:
+                    with (job / 'hardware_resume_events.jsonl').open('a') as stream:
+                        stream.write(json.dumps(dict(step=identity['optimizer_step'], checkpoint=str(checkpoint),
+                            before=plan.get('hardware_resume', plan['batch']), after=hardware,
+                            recipe_sha256=plan['recipe_sha256'], recorded_at=time.time()))+'\n')
+                    plan = apply_hardware_resume(plan, hardware)
                 plan = dict(plan,adapter_root=str(self.root),adapter_source_sha256=current)
                 atomic(job / 'job.json',plan)
             if (job / 'pause.request').exists():

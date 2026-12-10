@@ -302,7 +302,7 @@ class Operations:
             fail("invalid control parameters")
         if operation == "resume" and kind == "training":
             request={"operation":"resume","run_id":job_id,**parameters}
-            if set(parameters)-{"reason","discard_unsaved_steps"}:
+            if set(parameters)-{"reason","discard_unsaved_steps","hardware_resume"}:
                 fail("unsupported resume parameters")
             return (await self.jobs.preview(kind,request) if preview else
                     await self.jobs.start(kind,request,preview_sha256))

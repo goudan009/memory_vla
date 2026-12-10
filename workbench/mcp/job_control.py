@@ -369,7 +369,7 @@ class JobControl:
         """Use the existing native resume contract, never caller-defined paths.
         Resume the same training identity, not a new recipe or run.
         """
-        if (set(request) - {"operation", "run_id", "reason", "discard_unsaved_steps"}
+        if (set(request) - {"operation", "run_id", "reason", "discard_unsaved_steps", "hardware_resume"}
                 or request.get("operation") != "resume"
                 or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02)__train[0-9]{3,}(?:__preflight[0-9]{3,})?", str(request.get("run_id", "")))):
             raise _fail("resume requires one canonical existing B1K2026 training ID")
@@ -396,8 +396,16 @@ class JobControl:
         enqueue = resume.get("default_enqueue", True)
         if type(enqueue) is not bool:
             raise _fail("native resume returned an invalid queue default")
+        hardware = request.get("hardware_resume")
+        if hardware is not None:
+            if (not isinstance(hardware, dict) or set(hardware) != {"microbatch", "gradient_accumulation_steps", "data_preparation_workers", "data_prefetch_shards"}
+                    or any(type(v) is not int for v in hardware.values()) or discard or detail.get("state") != "paused"):
+                raise _fail("hardware resume requires explicit integers and an exact paused checkpoint")
+            enqueue = False
         payload = {"run": run, "device": "a100", "benchmark": BENCHMARK,
                    "enqueue": enqueue, "preview": True, "reason": reason}
+        if hardware is not None:
+            payload["hardware_resume"] = hardware
         # Only use the checkpoint and source hashes returned by the exact native
         # job's own recovery affordance. No caller-supplied paths or source edits.
         for key in ("expected_checkpoint", "expected_adapter_source_sha256"):
@@ -413,6 +421,11 @@ class JobControl:
         receipt = await self._post("training", "resume", payload)
         if receipt.get("state") != "preview" or receipt.get("run") != run:
             raise _fail("native resume preview identity mismatch", "invalid_response")
+        if hardware is not None:
+            if receipt.get("hardware_resume") != hardware or not receipt.get("checkpoint") or not receipt.get("adapter_source_sha256"):
+                raise _fail("native hardware preview lacks exact checkpoint and source", "invalid_response")
+            payload["expected_checkpoint"] = receipt["checkpoint"]
+            payload["expected_adapter_source_sha256"] = receipt["adapter_source_sha256"]
         digest = hashlib.sha256(_json({"kind": "training_resume", "request": request,
             "native_request": payload, "native_preview": receipt})).hexdigest()
         return {"ok": True, "status": "preview", "kind": "training", "operation": "resume",

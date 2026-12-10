@@ -225,6 +225,11 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
     for key in ('shard_size', 'episode_sampling_rate', 'num_shards_per_epoch'):
         setattr(config.data, key, getattr(ft, key))
     config.training.gradient_checkpointing = request['gradient_checkpointing']
+    if plan.get('hardware_resume'):
+        from benchmarks.b1k2026.training.resume import hardware_resume_options
+        hardware = hardware_resume_options(plan, plan['hardware_resume'])
+        config.training.global_batch_size = hardware['microbatch']
+        config.training.gradient_accumulation_steps = hardware['gradient_accumulation_steps']
     return config, ft
 
 
@@ -297,7 +302,7 @@ def train(job, resume_checkpoint=None):
         observation_stride=stride, sampling_phase=phase, video_decode_threads=decode_threads(request),
         **({'sampling_mode': request['sampling_mode']} if request.get('sampling_mode') == 'global_random' else {}))
     factory.ShardedMixtureDataset = resumable_type(factory.ShardedMixtureDataset, prefetch=True,
-        **preparation_options(request))
+        **preparation_options({**request, **plan.get('hardware_resume', {})}))
     continuation = plan.get('continuation', {})
     previous_world = len(continuation.get('parent_gpus', request.get('gpus', [0])))
     parent_world = continuation.get('cursor_parent_world', previous_world)
@@ -534,7 +539,7 @@ def train(job, resume_checkpoint=None):
 
         def train(self, resume_from_checkpoint=None, **kwargs):
             checkpoint = resume_checkpoint
-            if plan.get('continuation') and starting_phase:
+            if (plan.get('continuation') and starting_phase) or (resume_checkpoint and plan.get('hardware_resume')):
                 from benchmarks.b1k2026.training.continuation import phase_resume_view
                 if rank == 0:
                     phase_resume_view(job, resume_checkpoint, plan['batch']['microbatch'])
@@ -644,6 +649,8 @@ def train(job, resume_checkpoint=None):
                     fk_calibration=json.loads((job/'v02_fk_calibration.json').read_text()))
             if quantile_receipt is not None:
                 identity['action_normalization'] = quantile_receipt
+            if plan.get('hardware_resume'):
+                identity['hardware_resume'] = plan['hardware_resume']
             write_json(checkpoint / 'b1k2026_training.json', identity)
             step_directory = job / f'step{state.global_step:06d}'
             step_directory.mkdir(exist_ok=True)

@@ -201,3 +201,34 @@ def resumable_type(native_type, *, prefetch=False, preparation_workers=1, prefet
                 super().close()
 
     return CursorMixture
+
+
+def hardware_resume_options(plan, options):
+    """Same scientific recipe and optimizer schedule; runtime controls only."""
+    from .quantile_baseline import selected
+    request = plan["request"]
+    if (not selected(request) or plan.get("continuation") or not plan.get("formal_training")
+            or len(request.get("gpus", [])) != 1):
+        raise ValueError("hardware resume currently supports the single-card relative quantile baseline")
+    if not isinstance(options, dict) or set(options) != {
+            "microbatch", "gradient_accumulation_steps", "data_preparation_workers", "data_prefetch_shards"}:
+        raise ValueError("explicit microbatch, accumulation, workers and prefetch depth required")
+    micro, accum = options["microbatch"], options["gradient_accumulation_steps"]
+    if type(micro) is not int or type(accum) is not int or micro not in (8, 16, 32) or accum < 1:
+        raise ValueError("hardware resume supports microbatch 8, 16 or 32")
+    ft = request["finetune"]
+    effective = ft["global_batch_size"] * ft["gradient_accumulation_steps"]
+    if micro * accum != effective or effective != 64:
+        raise ValueError("hardware resume must preserve effective batch 64")
+    preparation_options(options)
+    return dict(options)
+
+
+def apply_hardware_resume(plan, options):
+    """Keep original request and recipe hash; record runtime controls separately."""
+    options = hardware_resume_options(plan, options)
+    result = copy.deepcopy(plan)
+    result["hardware_resume"] = options
+    result["batch"] = dict(world_size=1, microbatch=options["microbatch"],
+                           accumulation=options["gradient_accumulation_steps"], effective=64)
+    return result
