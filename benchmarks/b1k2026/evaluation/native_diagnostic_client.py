@@ -15,9 +15,9 @@ import numpy as np
 from . import native_diagnostics as nd
 from .decision_binding import action_signature
 
-MAX_JOURNAL=2*1024*1024
+MAX_JOURNAL=4*1024*1024
 MAX_TRACE=32*1024*1024
-MAX_PUBLISHED=8*1024*1024
+MAX_PUBLISHED=16*1024*1024
 MAX_FETCH=32
 
 MAX_REPLAY_BYTES=4*1024*1024
