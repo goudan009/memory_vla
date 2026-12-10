@@ -82,6 +82,39 @@ def compact(data):
             status=p.get("status"),reason=p.get("reason"),prefix=p.get("prefix"),
             repeat_floor=p.get("repeat_floor"),
             cameras=[{k:c.get(k) for k in ("name","rows","cols","groups")} for c in p.get("cameras",[])]))
+    network=[];actions=[];replay=[]
+    for s in samples:
+        cap=s.get("capture") or {}
+        base=dict(control_tick=s["control_tick"],request_id=s.get("request_id"),
+                  observation_sha256=s.get("observation_sha256"))
+        for name,stats in cap.get("layers",{}).items():
+            network.append(dict(base,layer=name,calls=(cap.get("calls") or {}).get(name),**stats))
+        for name,stats in cap.get("decoded_action_groups",{}).items():
+            actions.append(dict(base,group=name,**stats))
+        if s.get("raw_observation") or s.get("raw_observation_error") or s.get("observation_fields"):
+            replay.append(dict(base,receipt=s.get("raw_observation"),error=s.get("raw_observation_error"),
+                               fields=s.get("observation_fields")))
+    cfg=data.get("native_capture_configuration",journal.get("configuration"))
+    steps=(data.get("summary") or {}).get("control_steps")
+    ticks=[s["control_tick"] for s in samples]
+    expected=None
+    if isinstance(cfg,dict) and type(steps) is int and steps>=0:
+        expected=min(cfg["max_samples"],(steps+cfg["stride"]-1)//cfg["stride"])
+    counts=dict(vlm=sum(any(a["layer"].startswith("language.") for a in s["capture"].get("attention",[])) for s in samples),
+        dit=sum(any(a["layer"].startswith("dit.") for a in s["capture"].get("attention",[])) for s in samples),
+        l3=sum(bool(s["capture"].get("layers")) for s in samples),
+        decoded=sum(any("values" in a for a in s["capture"].get("decoded_action_groups",{}).values()) for s in samples),
+        raw=sum(bool(s.get("raw_observation")) for s in samples),
+        masks=sum(bool(s.get("target_masks")) for s in samples))
+    coverage=dict(configuration=cfg,control_steps=steps,expected_scheduled=expected,
+        requested=journal.get("requested"),published=len(samples),first_tick=min(ticks) if ticks else None,
+        last_tick=max(ticks) if ticks else None,
+        last_tick_fraction=(max(ticks)/max(1,steps-1)) if ticks and type(steps) is int and steps>0 else None,
+        cap_ends_before_terminal=bool(isinstance(cfg,dict) and type(steps) is int and steps>cfg["stride"]*cfg["max_samples"]),
+        counts=counts,missing_reasons=sorted({str(reason)[:240] for s in samples for reason in
+            [*s["capture"].get("errors",[]),s.get("target_mask_error"),s.get("raw_observation_error")] if reason}),
+        capture_status=data.get("native_capture_status"),
+        note="Scheduled ticks are not proof of model forwards; uncollected frames and unsupported components stay missing. Raw observation alone is not full stochastic/temporal replay.")
     # A single frame can contain no VLM even if there is DiT evidence.
     status=dict(native_samples=len(samples),native_requested=journal.get("requested"),
         native_capture_status=data.get("native_capture_status"),
@@ -98,7 +131,8 @@ def compact(data):
            for x in r["first_decision"]["metrics"]]
     return dict(schema="l2-evidence-v1",identity=data.get("identity"),status=status,
                 layers=layers,sampling=sampling,first_decision=first,
-                statistics=stats,frames=per_frame,legacy=legacy,sensitivity=sensitivity,calibration=calibration)
+                statistics=stats,frames=per_frame,legacy=legacy,sensitivity=sensitivity,calibration=calibration,
+                coverage=coverage,network=network,decoded_actions=actions,replay=replay)
 
 
 def attach(data):
