@@ -26,3 +26,8 @@ Train009 仅支持从通用 N1.7 初始化、Task40 完整、stride1、global_ra
 每个训练内按保存点顺序；不同训练可并行使用两张仿真卡，启动事务串行。等待或运行的自动评估保护权重不被删除。暂停/未知收据进入人工核对，不阻塞其他计划。去重至少匹配权重、任务、阶段、seed、有效回合和实例；完整任务多环境历史结果不自动假定等价。
 Train009 global_random 改为每个 epoch 重新全局洗牌、DDP rank 无交集等长消费，最多丢弃 world_size-1 个随机尾锚点（双卡 Task40 为1）；解码按 episode 分组后恢复原始样本顺序。全局采样断点带独立协议版本，不可继承旧随机分片游标。
 第三张卡暂不新增正式训练编号。仅在确认真实评估与安全显存后决定是否继续训练。8GiB 是启动最低门槛，不是并行训练显存安全保证。
+
+## 已有训练按需挂接
+训练详情的「挂接推理评估队列」只处理用户明确选择的已发布或未来保存点，不默认评估每个 checkpoint。POST /api/training/auto-evaluation/attach 传 {run,config,preview:true}，确认后传同请求 preview:false 和 expected_revision。不同范围或不重叠步数可独立挂接；同协议重叠项拒绝重复；既有计划不静默覆盖。队列由原控制器持久化并调度，原 GET 和 /cancel 查询与取消。
+
+MCP 使用 kind=evaluation 的 preview_job/control_job start，parameters 为 {operation:"queue_checkpoint",run,config}；get_experiments view=options kind=evaluation field=auto_evaluation_queue 查看队列；control_job kind=evaluation operation=cancel job_id=计划ID parameters={step:步数}。提交继续使用 preview_sha256 和唯一 request_id。评估范围、回合、种子由用户选择；require_dual_environment:true 表示仅双环境，普通模式也优先从所有空闲4090选择双环境。本次只提供 checkpoint→推理→评估依赖链，不创建独立常驻推理的排队服务。
