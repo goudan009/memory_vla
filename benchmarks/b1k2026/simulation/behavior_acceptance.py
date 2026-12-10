@@ -61,7 +61,81 @@ def train_row(root,episode):
     return dict(episode=episode,raw=ep['raw_hdf5'],occurrence=occ[0],split='train')
 
 
+
+def prepare_scope_source(manager,request):
+    """Use the same readback and native certification for any registered split."""
+    from .single_arm_pilot import gpu_available
+    from .behavior_capture import asset_identity
+    from benchmarks.b1k2026.data.control_scope_sources import source_row,MODE
+    from benchmarks.b1k2026.evaluation.behavior_batch import sha
+    from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
+    if (set(request)!={'kind','mode','gpu','episode','split','seed','notes'}
+            or request['kind']!='b1k2026_stage_restore' or request['mode']!=MODE
+            or type(request['gpu']) is not int or request['gpu'] not in (0,1)
+            or type(request['episode']) is not int
+            or request['split'] not in ('train','validation')
+            or type(request['seed']) is not int or request['seed']!=42
+            or not isinstance(request['notes'],str) or not 1<=len(request['notes'])<=500):
+        raise ValueError('invalid registered original source request')
+    row=source_row(manager.root,request['episode'],request['split'])
+    for path in manager.runs.glob('*/control-source-spec.json'):
+        prior=json.loads(path.read_text())
+        state=json.loads((path.parent/'state.json').read_text())
+        if (prior.get('train')==row and prior.get('seed')==request['seed']
+                and state.get('status') in ('starting','running','stopping','complete')):
+            raise ValueError('source already running or certified; reuse registered result')
+    native=B1K2026EvaluationMixin._v12_config()
+    gpu,uuid=gpu_available(request['gpu'])
+    files=[SOURCE,'benchmarks/b1k2026/data/control_scope_sources.py',
+        'benchmarks/b1k2026/simulation/behavior_capture.py','benchmarks/b1k2026/simulation/semantic_trace.py',
+        'benchmarks/b1k2026/simulation/stage_scene.py','benchmarks/b1k2026/simulation/stage_states.py',
+        'benchmarks/b1k2026/simulation/official_stage_store.py','benchmarks/b1k2026/simulation/official_replay.py',
+        'benchmarks/b1k2026/evaluation/task40_predicates.py','benchmarks/b1k2026/stages/registry.py',
+        'benchmarks/b1k2026/evaluation/behavior_diagnostics.py']
+    spec=dict(train=row,source_mode=MODE,seed=request['seed'],gpu=request['gpu'],
+        source_sha256={f:sha(manager.root/f) for f in files},assets=asset_identity(),
+        simulation_gpu_uuid=uuid,behavior_root=str(native['behavior_root']),python=str(native['behavior_python']))
+    return dict(config=dict(request,category='engineering_test'),title='Data · original expert source',
+        gpu=gpu,ready=gpu['free_mb']>=16000,required_free_mb=16000,source_files=files,
+        stages=[dict(name=f"Original source {request['episode']} ({request['split']})",
+            argv=['python3','-m','benchmarks.b1k2026.simulation.behavior_acceptance',
+                  '--spec','{run}/control-source-spec.json','--output','{run}/source-readback.json'],
+            report='source-trace.json',spec=spec,spec_file='control-source-spec.json')])
+
+
+def write_scope_trace(output,spec,report,trace,result,entry,dest,readback_path):
+    """Export only successful, aligned original native transitions for retarget."""
+    from benchmarks.b1k2026.evaluation.behavior_batch import sha
+    from workbench.jobs.benchmarks import atomic_json
+    valid=bool(result and result.get('restore_verified') is True and not report['errors'])
+    n=len(trace)-1 if trace else 0
+    if valid:
+        proof=result['verification']
+        valid=(n==proof['replayed_actions'] and n>=3
+               and [r['control_tick'] for r in trace]==list(range(n+1))
+               and trace[0]['event']=='restored'
+               and all(r.get('goal') is True for r in trace[-proof['hold_steps']:]))
+    path=output.parent/'source-trace.json'
+    trace_path=path.with_suffix('.jsonl')
+    with trace_path.open('x') as stream:
+        for row in trace+[dict(event='terminal',control_tick=n,success=valid,valid=valid)]:
+            stream.write(json.dumps(row,allow_nan=False)+'\n')
+    cert=None
+    if valid:
+        cert=dict(entry=dict(result),snapshot_path=str(dest),native_report=str(output),
+                  native_report_sha256=sha(output),readback_sha256=sha(readback_path))
+    info=dict(source_episode_id=spec['train']['episode'],split=spec['train']['split'],
+              certificate=cert,seed=spec['seed'])
+    atomic_json(path,dict(schema='control-scope-original-source-v1',spec=info,passed=valid,
+        valid=valid,success=valid,actual_control_actions=n,errors=report['errors'],
+        original_control=dict(goal_hold=result['verification']['hold_steps'] if valid else 0),
+        trace_sha256=sha(trace_path),training_ready=False))
+    return valid
+
+
 def prepare(manager,request):
+    if request.get('mode')=='control_scope_source':
+        return prepare_scope_source(manager,request)
     from workbench.jobs.benchmarks import local_gpus
     from benchmarks.b1k2026.evaluation.behavior_batch import sha
     from benchmarks.b1k2026.evaluation.workbench import B1K2026EvaluationMixin
@@ -207,7 +281,8 @@ def native_worker(spec,output):
         task_instance_id=episode['task_instance_id'],raw_path=row['raw']['path'],raw_sha256=row['raw']['sha256'],
         raw_group=row['raw']['group'],stage_id=occ['stage_id'],occurrence_id=occ['occurrence_id'],
         start_action_index=occ['start'],end_action_index_exclusive=occ['end'],source_action_length=episode['length'])
-    readback_path=output.with_name(f"train-{row['episode']}.json")
+    generic=spec.get('source_mode')=='control_scope_source'
+    readback_path=output.with_name('source-readback.json' if generic else f"train-{row['episode']}.json")
     readback=json.loads(readback_path.read_text())
     if not readback['passed'] or readback['source']!=row or readback['source_sha256']!=spec['source_sha256']:
         raise ValueError('completed bound train readback required')
@@ -218,8 +293,9 @@ def native_worker(spec,output):
         semantics='fresh original-frequency native remainder; one initial exact-source restore, no per-control state loads',
         reference_thresholds=None,reference_scales=None,restore_verified=False)
     atomic_json(output,report)
+    trace=[];result=None;entry=None;dest=None
     try:
-        seed_everything(42)
+        seed_everything(spec.get('seed',42))
         env,robot,identity,actions,_=load_raw_scene(request,spec['behavior_root'],sha(registry),B1K2026_BEHAVIOR_REVISION)
         dt=dict(control=og.sim.get_sim_step_dt(),physics=og.sim.get_physics_dt(),render=og.sim.get_rendering_dt())
         if abs(dt['control']-1/30)>1e-9 or abs(dt['physics']-1/120)>1e-9:
@@ -236,11 +312,15 @@ def native_worker(spec,output):
         goals={'goal:train':dict(stage_id=occ['stage_id'])}
         def predicates():return Task40Predicates(env.scene,robot,goals)
         index=occ['start']
-        selection=pregrasp_selection(row,actions)
+        selection=None if generic else pregrasp_selection(row,actions)
         boundary_entry=None
         active_report,active_output,active_start=report,output,occ['start']
         def step(action):
             nonlocal index,boundary_entry
+            if generic and not trace:
+                initial=physical_observation(env,index);m=measure(env,robot)
+                initial.update({k:m[k] for k in ('grasp_frames','physical_contacts','joint_mapping')})
+                trace.append(dict(event='restored',control_tick=0,physical_state=initial))
             _,_,terminated,truncated,_=env.step(action)
             index+=1
             physical=physical_observation(env,index)
@@ -249,6 +329,9 @@ def native_worker(spec,output):
             active_report['samples'].append(dict(frame=index,source_action_index=index-1,phase='after_native_action',
                 elapsed_control_seconds=(index-active_start)*dt['control'],action=action.detach().cpu().tolist(),
                 physical_state=physical,gaps=measured['gaps']))
+            if generic:
+                trace.append(dict(event='step',control_tick=index-occ['start'],source_action_index=index-1,
+                    action=action.detach().cpu().tolist(),physical_state=physical,goal=bool(predicates().goal('goal:train'))))
             if selection and active_report is report and index==selection['frame']:
                 boundary_path=output.parent/'pregrasp-candidate.scene.json'
                 truth=save_observed_candidate(env,robot,index,boundary_path,og.sim.save,physical_observation)
@@ -299,8 +382,9 @@ def native_worker(spec,output):
         import traceback
         report['errors'].append(dict(error=str(exc),traceback=traceback.format_exc()))
     atomic_json(output,report)
+    passed=write_scope_trace(output,spec,report,trace,result,entry,dest,readback_path) if generic else report['passed']
     og.shutdown(due_to_signal=True)
-    return 0 if report['passed'] else 1
+    return 0 if passed else 1
 
 
 def main():
@@ -324,14 +408,19 @@ def main():
         if sha(ROOT/f)!=digest:raise ValueError('capture source changed: '+f)
     from .behavior_capture import asset_identity
     if asset_identity()!=spec['assets']:raise ValueError('capture assets changed')
-    if train_row(ROOT,spec['train']['episode'])!=spec['train']:raise ValueError('train identity changed')
+    generic=spec.get('source_mode')=='control_scope_source'
+    if generic:
+        from benchmarks.b1k2026.data.control_scope_sources import source_row
+        if source_row(ROOT,spec['train']['episode'],spec['train']['split'])!=spec['train']:
+            raise ValueError('registered source identity changed')
+    elif train_row(ROOT,spec['train']['episode'])!=spec['train']:raise ValueError('train identity changed')
     if a.native:return native_worker(spec,a.output)
     if a.worker:return worker(spec,a.output)
     # Same registered environment preparation as native restore_probe, fresh process.
     from .environment import prepare_isolated_isaac_apps
     behavior=Path(spec['behavior_root'])
     env=dict(os.environ,OMNIGIBSON_DATA_PATH='/nvme3/datasets/b1k2026-assets/data',
-        OMNIGIBSON_NO_OMNI_LOGS='True',CUDA_VISIBLE_DEVICES='0')
+        OMNIGIBSON_NO_OMNI_LOGS='True',CUDA_VISIBLE_DEVICES=str(spec['gpu']))
     env['PYTHONPATH']=os.pathsep.join([str(Path(spec['python']).parent.parent/'lib/python3.11/site-packages'),
         str(behavior/'OmniGibson'),str(behavior),str(behavior/'bddl3'),str(behavior/'joylo'),
         str(ROOT/'evaluation/V_1_2/runtime_compat'),'/nvme3/projects/GR00T/lerobot-b1k-py311/src',
@@ -349,7 +438,11 @@ def main():
         native_path=a.output.with_name(f"native-{spec['train']['episode']}.json")
         if not native_path.is_file() or json.loads(native_path.read_text()).get('passed') is not True:
             return 1
-        if spec['train']['episode']==8000:
+        if generic:
+            trace_path=a.output.with_name('source-trace.json')
+            if not trace_path.is_file() or json.loads(trace_path.read_text()).get('passed') is not True:
+                return 1
+        elif spec['train']['episode']==8000:
             boundary_path=a.output.with_name('pregrasp-native-8000.json')
             if not boundary_path.is_file() or json.loads(boundary_path.read_text()).get('passed') is not True:
                 return 1
