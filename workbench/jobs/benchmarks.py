@@ -121,6 +121,13 @@ class BenchmarkManager:
             gpus, gpu_error = local_gpus(), None
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             gpus, gpu_error = [], str(error)
+        from benchmarks.b1k2026.diagnostics.offline_workbench import DATASETS, PYTHON, KIND, MODES
+        offline_needed = [PYTHON, DATASETS['task40_native']/'data_manifest.json']
+        catalog.append(dict(id=KIND, title='B1K2026 · 离线动作与专家标签诊断',
+                            available=all(p.is_file() for p in offline_needed),
+                            missing=[str(p) for p in offline_needed if not p.is_file()],
+                            modes=list(MODES), dataset_ids=list(DATASETS),
+                            model_host='local_checkpoint_only'))
         catalog += [dict(id=key,title=title,available=self.python.is_file(),missing=[])
                     for key,title in libero_dashboard.TITLES.items()]
         return dict(catalog=catalog, gpus=gpus, gpu_error=gpu_error, libero=libero_dashboard.catalog(self),
@@ -130,6 +137,9 @@ class BenchmarkManager:
                     checkpoint=str(self.root/'checkpoints/groot_n1d6_base'))
 
     def prepare(self, request):
+        if isinstance(request, dict) and request.get('kind') == 'b1k2026_offline_diagnostic':
+            from benchmarks.b1k2026.diagnostics.offline_workbench import prepare
+            return prepare(self, request)
         if isinstance(request,dict) and request.get('kind') == 'b1k2026_action_diagnostic':
             from benchmarks.b1k2026.diagnostics.action_prediction import prepare
             return prepare(self,request)
@@ -349,7 +359,7 @@ class BenchmarkManager:
                 files.extend(Path(current)/name for name in names if name.endswith('.py'))
             if plan['config']['kind'] in ('v2_training_smoke','v2_train','v2_evaluate'):
                 files.extend((self.root/'src/v2_groot_memoryvla').rglob('*.py'))
-            if plan['config']['kind'] not in ('n17_validation', 'b1k2026_action_diagnostic'):
+            if plan['config']['kind'] not in ('n17_validation', 'b1k2026_action_diagnostic', 'b1k2026_offline_diagnostic'):
                 from benchmarks.libero import workbench as libero_dashboard
                 files += [self.root/'scripts/libero_smoke.py', self.root/'scripts/libero_rollout.py',
                           Path(__file__), REPOSITORY/'workbench/jobs/benchmark_worker.py', Path(libero_dashboard.__file__)]
@@ -389,7 +399,7 @@ class BenchmarkManager:
             env.update(plan.get('environment',{}))
             try:
                 with (directory/'worker.log').open('ab') as log:
-                    worker_root=self.root if plan['config']['kind'] in ('n17_validation', 'b1k2026_action_diagnostic') else REPOSITORY
+                    worker_root=self.root if plan['config']['kind'] in ('n17_validation', 'b1k2026_action_diagnostic', 'b1k2026_offline_diagnostic') else REPOSITORY
                     process = subprocess.Popen([sys.executable, str(worker_root/'workbench/jobs/benchmark_worker.py'),
                         '--root', str(self.root), '--run', str(directory)], cwd=self.root, env=env,
                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
