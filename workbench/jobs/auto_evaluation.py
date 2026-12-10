@@ -6,6 +6,7 @@ import re
 import threading
 import time
 from pathlib import Path
+from workbench.maintenance import maintenance_guard, MaintenanceBusy
 
 TERMINAL = {"complete", "failed", "review", "cancelled", "existing"}
 ACTIVE = {"queued", "starting", "loading", "initializing"}
@@ -344,8 +345,13 @@ class AutoEvaluation:
             self.stop_event.wait(self.interval)
 
     def tick(self):
-        with self.resource_lock:
-            self._tick()
+        # A durable wait is safe across a reload. Serialize only the actual
+        # controller tick against the exclusive service maintenance gate.
+        try:
+            with maintenance_guard(Path(__file__).resolve().parents[2]), self.resource_lock:
+                self._tick()
+        except MaintenanceBusy:
+            return
 
     def _tick(self):
         plans = self.snapshot()["plans"]
