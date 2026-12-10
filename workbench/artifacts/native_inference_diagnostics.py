@@ -42,6 +42,10 @@ def _validate_capture(capture):
             if len(raw)>12000 or not raw.startswith(b"\xff\xd8") or not raw.endswith(b"\xff\xd9"):
                 raise ValueError("invalid processed JPEG")
         cameras[cam["name"]]=rows*cols
+    sensitivity=capture.get("action_sensitivity")
+    if sensitivity is not None:
+        from benchmarks.b1k2026.evaluation.action_sensitivity import validate_result
+        validate_result(sensitivity)
     attention=capture.get("attention",[])
     if not isinstance(attention,list) or len(attention)>9:
         raise ValueError("native attention layer budget exceeded")

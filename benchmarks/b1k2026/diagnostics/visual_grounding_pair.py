@@ -81,14 +81,17 @@ def _seed(seed):
     import torch
     random.seed(seed);np.random.seed(seed);torch.manual_seed(seed);torch.cuda.manual_seed_all(seed)
 
-def paired_forward(wrapper,conditions,seed):
+def paired_forward(wrapper,conditions,seed,*,grid_probe=False,act=None):
     """One isolated pre-TE state shared across all conditions.
     The native wrapper and its own output decoder remain unmodified;
     record decoded pre-TE chunks as well as returned controller actions.
     Caller must ensure a clean wrapper with actual native inference on each call.
     """
     import torch
-    if set(conditions) not in ({"A","C"},{"A","C","D"},{"A","B","C","D"}):
+    if grid_probe:
+        if "A" not in conditions or len(conditions)!=28 or set(conditions)!={"A"}|{f"p{i:02d}" for i in range(27)}:
+            raise ValueError("invalid bounded grid probe")
+    elif set(conditions) not in ({"A","C"},{"A","C","D"},{"A","B","C","D"}):
         raise ValueError("invalid diagnostic condition set")
     if wrapper.policy.model.training:
         raise ValueError("model not in eval mode")
@@ -122,7 +125,7 @@ def paired_forward(wrapper,conditions,seed):
                     return value
                 return f
             with patch.object(wrapper.policy,"get_action",side_effect=get),patch.object(torch,"randn",side_effect=observe(old_randn)),patch.object(torch,"randn_like",side_effect=observe(old_like)):
-                action=array(wrapper.act(copy.deepcopy(obs))).copy()
+                action=array((act or wrapper.act)(copy.deepcopy(obs))).copy()
             if len(chunks)!=1 or not noise or action.shape[-1]!=23 or not np.isfinite(action).all():
                 raise ValueError("expected exactly one actual native forward and captured noise")
             rows[name]=dict(input=fields(obs),chunk=chunks[0],controller=action,noise=noise)

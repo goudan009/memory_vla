@@ -574,6 +574,9 @@ class B1K2026EvaluationMixin:
         native_capture = diagnostic_config(request.get('native_diagnostics', default_capture))
         if native_capture and (spec.get('native_diagnostics_capability')!=CAPABILITY or request.get('diagnostic_capture')):
             raise ValueError('请选择支持通用诊断的新推理服务，且不要与旧专项诊断混用')
+        if native_capture and native_capture.get('action_sensitivity'):
+            if existing or continuation or rollouts!=1 or version not in ('V_0_0','V_0_2') or request.get('policy_endpoints') is not None:
+                raise ValueError('动作敏感性仅限新建独立 V0.0/V0.2 单回合诊断服务，不复用服务或续跑')
         bound_capture = request.get('diagnostic_capture', False)
         if type(bound_capture) is not bool:
             raise ValueError('diagnostic_capture must be a boolean')

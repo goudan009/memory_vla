@@ -45,7 +45,7 @@ def safe_name(value):
 
 
 def check_identity(value):
-    if not isinstance(value,dict) or set(value)!=IDENTITY:
+    if not isinstance(value,dict) or not IDENTITY<=set(value)<=IDENTITY|{"action_sensitivity"}:
         raise ValueError("invalid diagnostic identity")
     for k in ("job_id","scope","episode","nonce"):
         safe_name(value[k])
@@ -53,7 +53,7 @@ def check_identity(value):
         raise ValueError("invalid attempt nonce")
     if not isinstance(value["checkpoint_sha256"],str) or not HEX.fullmatch(value["checkpoint_sha256"]):
         raise ValueError("invalid checkpoint identity")
-    c=config({k:value[k] for k in ("stride","max_samples")})
+    c=config({k:value[k] for k in ("stride","max_samples","action_sensitivity") if k in value})
     if (type(value["tick"]) is not int or value["tick"]<0 or value["tick"]%c["stride"]
             or value["tick"]//c["stride"]>=c["max_samples"]
             or type(value["attempt"]) is not int or not 1<=value["attempt"]<=1000):
@@ -432,6 +432,14 @@ def install(wrapper,output,checkpoint,budget):
             seen.add(request["request_id"]);budget["samples"]+=1
         except Exception:
             return original(obs)
+        sensitivity=None
+        if request["identity"].get("action_sensitivity") is True and request["identity"]["tick"]==0 and not budget.get("action_sensitivity_claimed"):
+            budget["action_sensitivity_claimed"]=True
+            try:
+                from .action_sensitivity import probe
+                sensitivity=probe(wrapper,obs,original)
+            except Exception as exc:
+                sensitivity={"schema":"raw-rgb-occlusion-v1","status":"unavailable","reason":type(exc).__name__+": "+str(exc)[:180]}
         observer=Observer(wrapper)
         try:
             observer.start()
@@ -444,6 +452,7 @@ def install(wrapper,output,checkpoint,budget):
             observer.close()
         try:
             capture=observer.finish(obs)
+            if sensitivity is not None:capture["action_sensitivity"]=sensitivity
             record=dict(schema=SCHEMA,request=request,connection=connection,
                         returned_action=action_signature(action),capture=capture)
             raw=encode(record)
