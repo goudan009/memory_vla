@@ -4606,7 +4606,7 @@
     renderDiagnosticEpisodeStrip(r,episode,!!target);
     if(diagnosticSelection?.key===key&&key!==null){
       const s=diagnosticSelection;
-      if(s.loaded&&!s.pending&&diagAwaitingNative(s.data)&&Date.now()-(s.lastFetchAt||0)>30000)loadEpisodeDiagnostic(true);
+      if(s.loaded&&!s.pending&&(diagAwaitingNative(s.data)||(s.tab==='visual'&&!diagHasVisual(s.data)))&&Date.now()-(s.lastFetchAt||0)>30000)loadEpisodeDiagnostic(true);
       return;
     }
     if(diagnosticAbort)diagnosticAbort.abort();
@@ -5181,7 +5181,11 @@
 
     const structured=data.presentation||[],legacy=(data.frames||[]).filter(f=>f.kind==='attention');
     const ticks=[...new Set([...structured.map(f=>f.control_tick),...legacy.map(f=>f.control_tick)])].sort((a,b)=>a-b);
-    if(!ticks.length){diagEmpty(body,(data.native_capture ? '该时刻未取得可核验的诊断数据' : data.native_capture_status)||'本回合未采集 L2 视觉注意力。');return;}
+    if(!ticks.length){
+      diagEmpty(body,(data.native_capture ? '已有诊断记录，但没有可用视觉注意力权重' : data.native_capture_status)||'当前尚未读取到 L2 视觉采样。');
+      const retry=diagnosticNode('button','重新读取 L2');retry.type='button';retry.onclick=()=>loadEpisodeDiagnostic(true);body.append(retry);
+      body.append(diagnosticNode('div','只读取该回合已有诊断数据，不会重新执行评估；没有实际采样时不生成热图。','diag-l2-status'));return;
+    }
     diagTimeline(body,ticks,s,draw);
     const frameTick=nearestDiagnosticTick(ticks,s.tick);
     const p=structured.find(f=>f.control_tick===frameTick);
@@ -6185,6 +6189,10 @@ function diagCommonPose(data,s){
   s.updateCommonPose=paint;paint();
 }
 
+  function diagHasVisual(data){
+    return !!(data?.native_capture?.samples||[]).some(r=>r.capture?.attention?.length)
+      || !!data?.presentation?.length || !!(data?.frames||[]).some(f=>f.kind==='attention');
+  }
   function diagAwaitingNative(data){return typeof data?.native_capture_status==='string'&&data.native_capture_status.includes('暂无可核验的发布数据');}
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
@@ -6227,6 +6235,7 @@ function diagCommonPose(data,s){
   document.querySelectorAll('[data-diag-tab]').forEach(b=>b.onclick=()=>{
     if(!diagnosticSelection)return;
     diagnosticSelection.tab=b.dataset.diagTab;diagnosticSelection.draw?.();
+    if(diagnosticSelection.tab==='visual'&&diagnosticSelection.loaded&&!diagHasVisual(diagnosticSelection.data)&&Date.now()-(diagnosticSelection.lastFetchAt||0)>3000)loadEpisodeDiagnostic(true);
   });
   async function loadEpisodeDiagnostic(refresh=false){
     const selection=diagnosticSelection;if(!selection||(!refresh&&selection.loaded)||selection.pending)return;
