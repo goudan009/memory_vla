@@ -1817,6 +1817,7 @@
                   
                   
                   <label id="inference-native-task-field" hidden>任务<select id="inference-native-task"></select><span id="inference-fixed-task" class="launch-fixed-value" hidden></span></label>
+                  <label id="inference-lifecycle-field" class="wide">服务生命周期<select id="inference-lifecycle"><option value="temporary">临时推理 · 评估结束后自动释放</option><option value="persistent">常驻推理 · 手动关闭</option></select></label>
                   <label id="inference-native-language-field" hidden>任务指令<select id="inference-native-language"><option value="task_description">任务原文</option><option value="official_default">官方默认（复现原始服务）</option></select><span id="inference-fixed-language" class="launch-fixed-value" hidden></span></label>
                 </div>
                 <div id="inference-native-parameters" class="inference-contract" hidden>
@@ -2963,6 +2964,7 @@
     if(window.benchmarkWorkbench?.current()==='b1k2026'){
       delete result.history_mode;delete result.seed;
       result.task=$('inference-native-task').value;result.language_mode=$('inference-native-language').value;
+      result.lifecycle=$('inference-lifecycle').value;
       if(!result.task)throw Error('请选择该权重支持的任务');
       return result;
     }
