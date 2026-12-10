@@ -1424,52 +1424,6 @@
     #page-results #episode-common-pose .diag-common-note{font-size:11px}
     @media(max-width:540px){#page-results .diag-focus-metric{grid-template-columns:1fr}}
 
-    /* One episode, one playback index. No second event timeline or duplicate video. */
-    #page-results #episode-analysis-grid:has(#episode-diagnostic-panel:not([hidden])){grid-template-columns:minmax(0,1fr);gap:10px}
-    #page-results #episode-analysis-grid:has(#episode-diagnostic-panel:not([hidden]))>.media-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:8px}
-    #page-results #episode-analysis-grid>.media-grid>#episode-common-pose{grid-column:2;grid-row:1}
-    #page-results #episode-analysis-grid>.media-grid>#episode-shared-timeline,
-    #page-results #episode-analysis-grid>.media-grid>#preview-panel,
-    #page-results #episode-analysis-grid>.media-grid>#episode-note-panel,
-    #page-results #episode-analysis-grid>.media-grid>#episode-video-events{grid-column:1/-1}
-    #page-results #episode-diagnostic-panel .diag-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
-    /* Bound height by the viewport, not by the width of the inspector. */
-    #page-results #episode-diagnostic-body{container-type:inline-size;min-width:0}
-    #page-results #episode-diagnostic-body .diag-chart>svg,
-    #page-results #episode-diagnostic-body .diag-focus-chart>svg{width:100%;height:clamp(112px,15vh,152px);min-height:0;max-height:152px;display:block}
-    #page-results #episode-diagnostic-body .diag-channel-grid .diag-chart>svg{height:64px;max-height:64px}
-    #page-results #episode-diagnostic-body .diag-motion-grid{height:auto;max-height:220px;min-height:0}
-    #page-results #episode-diagnostic-body .diag-chart{padding:5px 8px;margin:3px 0}
-    #page-results #episode-diagnostic-body .diag-focus-facts{margin:3px 0 6px;gap:4px}
-    #page-results #episode-diagnostic-body .diag-focus-fact{padding:5px 7px}
-    #page-results #episode-diagnostic-body .diag-focus-metric{margin:4px 0 6px}
-    #page-results #episode-diagnostic-body .diag-advanced{margin-top:5px;padding-top:5px}
-    #page-results #episode-diagnostic-body .diag-spatial-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:start}
-    #page-results #episode-diagnostic-body .diag-spatial-layout>*{min-width:0}
-    @container (min-width:660px){#page-results #episode-diagnostic-body .diag-spatial-layout{grid-template-columns:minmax(0,38fr) minmax(0,62fr)}}
-    #page-results #pane-media #video-player{max-height:clamp(150px,24vh,225px)}
-    #page-results #episode-common-pose:not(.pose-large) canvas{max-height:clamp(130px,20vh,190px)}
-    #page-results #episode-common-pose.pose-large canvas{max-height:400px}
-    #page-results #episode-shared-timeline{padding:5px 8px;gap:2px}
-    #page-results #episode-diagnostic-body .diag-camera-card img,
-    #page-results #episode-diagnostic-body .diag-native-map{height:clamp(104px,16vh,165px);max-height:165px;object-fit:contain}
-    #page-results #episode-diagnostic-body .diag-camera-card .diag-key{font-size:11px;line-height:1.35}
-    #page-results #episode-diagnostic-status{display:flex;align-items:center;gap:5px;white-space:normal;font-size:11px;line-height:1.3}
-    #page-results #episode-diagnostic-status button{font-size:11px;min-height:23px;padding:2px 6px}
-    #page-results #episode-diagnostic-body .diag-missing-image{height:clamp(104px,16vh,165px);display:grid;place-items:center;background:var(--wb-subtle);color:var(--muted);font-size:11px;text-align:center;border-radius:4px}
-    #page-results #episode-diagnostic-body .diag-spatial-values .diag-spatial-table>*{padding:4px 5px}
-    #page-results #episode-diagnostic-body .diag-spatial-values .diag-spatial-table{grid-template-columns:minmax(70px,1.2fr) repeat(3,minmax(0,1fr));font-size:11px}
-    #page-results #episode-diagnostic-body .diag-spatial-values .diag-subheading{font-size:11px;margin:3px 0 5px}
-    #page-results #episode-diagnostic-body .diag-native-toolbar{margin:3px 0 5px}
-    #page-results .diag-native-toolbar{flex-wrap:wrap;justify-content:flex-start}
-    #page-results .diag-spatial-table{display:grid;grid-template-columns:minmax(90px,1.15fr) repeat(3,minmax(0,1fr));gap:1px;background:var(--wb-border,var(--line));border-radius:5px;overflow:hidden;font-size:12px;font-variant-numeric:tabular-nums}
-    #page-results .diag-spatial-table>*{background:var(--wb-surface);padding:7px;min-width:0;overflow-wrap:anywhere}
-    #page-results .diag-spatial-table>strong{background:var(--wb-subtle);font-size:11px}
-    #page-results .diag-shared-events{display:flex;gap:6px;flex-wrap:wrap}
-    #page-results .diag-shared-events button{font-size:11px;padding:3px 8px;min-height:24px}
-    #page-results #episode-diagnostic-body .diag-camera-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-    @media(max-width:1050px){#page-results #episode-analysis-grid:has(#episode-diagnostic-panel:not([hidden]))>.media-grid{grid-template-columns:minmax(0,1fr)}#page-results #episode-analysis-grid>.media-grid>#episode-common-pose{grid-column:1;grid-row:auto}}
-    @media(max-width:540px){#page-results #episode-diagnostic-panel .diag-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
     /* Launch management: direct service controls, visible blockers, consistent compact navigation. */
     #page-launch .launch-sidebar>.section-head{padding:14px 14px 0}
     #page-launch .launch-nav{padding:10px 12px 8px}
@@ -2037,8 +1991,7 @@
         </div>
         <section id="episode-diagnostic-panel" aria-label="回合诊断" hidden>
           <div class="diag-heading"><div class="diag-tabs" role="group" aria-label="诊断视图">
-            <button type="button" data-diag-tab="behavior" aria-pressed="true">L1 全身运动</button>
-            <button type="button" data-diag-tab="spatial" aria-pressed="false">L1 空间定位</button>
+            <button type="button" data-diag-tab="behavior" aria-pressed="true">L1 行为执行</button>
             <button type="button" data-diag-tab="visual" aria-pressed="false">L2 视觉感知</button>
             <button type="button" data-diag-tab="network" aria-pressed="false">L3 网络分析</button>
           </div><span class="subtle" id="episode-diagnostic-status" role="status"></span></div>
@@ -4643,8 +4596,6 @@
     renderDiagnosticEpisodeStrip(r,episode,!!target);
     if(diagnosticSelection?.key===key&&key!==null){
       const s=diagnosticSelection;
-      // A completed episode can precede publication of its diagnostic sidecar.
-      // Reuse the existing page refresh cadence; no extra polling loop.
       if(s.loaded&&!s.pending&&diagAwaitingNative(s.data)&&Date.now()-(s.lastFetchAt||0)>30000)loadEpisodeDiagnostic(true);
       return;
     }
@@ -4654,8 +4605,11 @@
     const prefs=previous?{tab:previous.tab,behaviorView:previous.behaviorView,jointView:previous.jointView,
       actionGroup:previous.actionGroup,query:previous.query,mode:previous.mode,showOriginal:!!previous.showOriginal,
       poseNetworkGroup:previous.poseNetworkGroup,networkAdvanced:previous.networkAdvanced===true,
-      visualHelp:previous.visualHelp===true}: {};
-    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'quality',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta',...prefs}:null;
+      visualHelp:previous.visualHelp===true,r1group:previous.r1group,r1id:previous.r1id,
+      qualityMetric:previous.qualityMetric,spatialArm:previous.spatialArm,
+      nativeAttentionLayer:previous.nativeAttentionLayer,nativeOriginal:previous.nativeOriginal,
+      nativeMask:previous.nativeMask,nativeTargetKey:previous.nativeTargetKey}: {};
+    diagnosticSelection=target?{key,target,loaded:false,pending:false,tab:'behavior',behaviorView:'task',jointView:'action',actionGroup:'right_arm',actionChannel:0,jointChannel:0,query:'right_arm',mode:'fused',tick:0,flow:'effective_delta',...prefs}:null;
     document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===(diagnosticSelection?.tab||'behavior'))));
     panel.hidden=!target;overview.hidden=true;overview.replaceChildren();body.replaceChildren();diagCommonPoseReset();
     $('episode-video-events').hidden=true;$('episode-video-events').replaceChildren();
@@ -4803,8 +4757,7 @@
     const time=Math.max(0,Math.min(p.duration,tick/end*p.duration));
     if(Math.abs(p.currentTime-time)>.015){try{p.currentTime=time;}catch{}}
   }
-  function diagUpdateLive(s){
-    s.updateR1Pro?.();s.updateFocusPlot?.();s.updateSpatialValues?.();s.updateMotionValue?.();
+  function diagUpdateQuality(s){
     const body=$('episode-diagnostic-body');
     for(const cursor of body.querySelectorAll('[data-motion-cursor]')){
       const end=Number(cursor.dataset.motionEnd);if(!(end>0))continue;
@@ -4817,6 +4770,7 @@
       const x=43+Math.max(0,Math.min(1,s.tick/end))*369;
       cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);
     }
+    s.updateR1Pro?.();s.updateFocusPlot?.();s.updateMotionValue?.();
   }
   function diagnosticFromVideo(){
     const s=diagnosticSelection,host=$('episode-shared-timeline');
@@ -4831,10 +4785,9 @@
     // Redraw curves at a bounded rate and avoid reloading identical sparse
     // diagnostic images as the player advances.
     const now=performance.now();
-    if(s.tab==='behavior'||s.tab==='spatial'){
-      // Reuse the SVG and table, including while paused or seeking.
-      if(s.updateSpatialValues||s.updateFocusPlot||s.updateR1Pro||s.updateMotionValue){
-        diagUpdateLive(s);return;
+    if(s.tab==='behavior'){
+      if(s.behaviorView==='quality'&&(s.updateR1Pro||s.updateFocusPlot||s.updateMotionValue)){
+        diagUpdateQuality(s);return;
       }
       if(!p.paused&&!p.seeking&&now-(s.lastPlaybackDraw||0)<140)return;
     }else{
@@ -4853,7 +4806,7 @@
   }
   function updateDiagnosticVideoLabel(s){
     const host=$('episode-shared-timeline'),note=host.querySelector('.diag-time-label');
-    if(note){note.textContent=diagnosticVideo(s)?'录像与控制步近似联动':'录像未就绪';note.title='录像与控制步按进度近似联动，非逐帧标定；热图取最近采集帧。';}
+    if(note){note.textContent=diagnosticVideo(s)?'':'录像未就绪';note.title='录像与控制步按进度近似联动，非逐帧标定；热图取最近采集帧。';}
   }
   function renderSharedDiagnosticTimeline(data,s,draw){
     const host=$('episode-shared-timeline');
@@ -4872,19 +4825,12 @@
     range.oninput=()=>{
       s.scrubbing=true;s.tick=Number(range.value);s.updateCommonPose?.();out.textContent='Step '+s.tick+' / '+end;
       diagnosticSeekVideo(s,s.tick);
-      if(s.tab==='behavior'||s.tab==='spatial')diagUpdateLive(s);
+      if(s.tab==='behavior'&&s.behaviorView==='quality'&&(s.updateR1Pro||s.updateFocusPlot||s.updateMotionValue))diagUpdateQuality(s);
       else {const now=performance.now();if(now-(s.lastScrubDraw||0)>150){s.lastScrubDraw=now;draw();}}
     };
     const finish=()=>{s.tick=Number(range.value);diagnosticSeekVideo(s,s.tick);s.scrubbing=false;draw();};
     range.onchange=()=>{if(s.scrubbing)finish();};range.onpointerup=()=>{if(s.scrubbing)finish();};range.onpointercancel=()=>{if(s.scrubbing)finish();};range.onblur=()=>{if(s.scrubbing)finish();};
     bar.append(label,range,out);host.append(bar,diagnosticNode('div','','diag-time-label'));updateDiagnosticVideoLabel(s);
-    const events=diagnosticNode('div',null,'diag-shared-events');
-    const held=(data.held_events||[]).find(e=>e.held===true);
-    for(const [t,label] of [[data.summary?.first_reference_region_tick,'进入参考区'],[held?.tick,'首次抓持']]){
-      if(!Number.isInteger(t)||t<0||t>end)continue;
-      const b=diagnosticNode('button',label+' · '+t);b.type='button';b.onclick=()=>{s.tick=t;diagnosticSeekVideo(s,t);draw();};events.append(b);
-    }
-    if(events.children.length)host.append(events);
   }
   function diagTimeline(parent,ticks,selection,draw){
     if(!ticks.length)return;
@@ -5045,7 +4991,7 @@
     select.setAttribute('aria-label','注意力层');
     for(const layer of layers){const option=diagnosticNode('option',layer.layer.startsWith('dit.')?'DiT · '+layer.layer.split('.').at(-1):'VLM · '+layer.layer.split('.').at(-1));option.value=layer.layer;select.append(option);}
     select.value=s.nativeAttentionLayer;select.onchange=()=>{s.nativeAttentionLayer=select.value;draw();};label.append(select);bar.append(label);
-    body.append(bar);
+    const toggle=diagnosticNode('button',s.nativeOriginal?'显示注意力':'显示处理图像');toggle.type='button';toggle.onclick=()=>{s.nativeMask=false;s.nativeOriginal=!s.nativeOriginal;draw();};bar.append(toggle);body.append(bar);
     const layer=layers.find(r=>r.layer===s.nativeAttentionLayer),max=Math.max(1e-12,...layer.maps.flatMap(m=>m.weights));
     const targetEvidence=(data.native_capture?.samples||[]).find(r=>r.capture===sample)?.target_masks;
     let evidence=targetEvidence;
@@ -5057,15 +5003,15 @@
       choose.value=s.nativeTargetKey;choose.onchange=()=>{s.nativeTargetKey=choose.value;draw();};bar.append(choose);
       evidence=targetEvidence.candidates[s.nativeTargetKey];
     }
-    const modes=[['heat','注意力'],['rgb','原图'],...(evidence?.cameras?[['mask','实例真值']]:[])];
-    if(!modes.some(v=>v[0]===s.nativeVisualMode))s.nativeVisualMode='heat';
-    s.nativeOriginal=s.nativeVisualMode==='rgb';s.nativeMask=s.nativeVisualMode==='mask';
-    diagSwitch(bar,modes,s.nativeVisualMode,v=>{s.nativeVisualMode=v;draw();},'图像模式');
+    if(!evidence?.cameras)s.nativeMask=false;
+    if(evidence?.cameras){
+      const m=diagnosticNode('button',s.nativeMask?'返回注意力':'实例真值');m.type='button';m.onclick=()=>{s.nativeMask=!s.nativeMask;s.nativeOriginal=false;draw();};bar.append(m);
+    }
     const grid=diagnosticNode('div',null,'diag-camera-grid');body.append(grid);
     for(const cam of sample.cameras){
       const map=layer.maps.find(m=>m.name===cam.name);if(!map)continue;
       const card=diagnosticNode('div',null,'diag-camera-card'),head=diagnosticNode('div',null,'diag-camera-head');
-      head.append(diagnosticNode('span',diagNativeCameraName(cam.name),'diag-camera-title'));
+      head.append(diagnosticNode('span',diagNativeCameraName(cam.name),'diag-camera-title'),diagnosticNode('span',(map.mass*100).toFixed(1)+'%','diag-camera-mass'));
       const canvas=diagnosticNode('canvas');canvas.width=cam.cols*8;canvas.height=cam.rows*8;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',diagNativeCameraName(cam.name)+'实际视觉 token 注意力');canvas.className='diag-native-map';
       const paint=image=>{
         const ctx=canvas.getContext('2d');if(!ctx)return;
@@ -5075,11 +5021,11 @@
           map.weights.forEach((v,i)=>{const x=v/max;if(!image||x>.002){ctx.fillStyle='rgba('+Math.round(20+235*x)+','+Math.round(75+115*(1-x))+','+Math.round(150*(1-x))+','+(image?Math.min(.83,.10+.73*x):1)+')';ctx.fillRect((i%cam.cols)*8,Math.floor(i/cam.cols)*8,8,8);}});
         }
       };
-      const rawKey=cam.wire_key||cam.name; // Exact recorded camera identity; no suffix guesses.
+      const rawKey=cam.wire_key||cam.name;
       const mask=evidence?.cameras?.[rawKey];
       const metric=evidence?.metrics?.find(v=>v.camera===cam.name&&v.layer===layer.layer);
       card.append(head);
-      const missing=label=>diagnosticNode('div',label,'diag-missing-image');
+      const missing=label=>diagnosticNode('div',label,'diag-key');
       if(s.nativeMask){
         if(mask&&typeof mask.png==='string'){
           const img=diagnosticNode('img');img.src='data:image/png;base64,'+mask.png;img.alt='原生实例分割 · '+evidence.target;img.className='diag-native-map';
@@ -5090,11 +5036,10 @@
         card.append(canvas);paint(null);
         if(cam.thumbnail){const image=new Image();image.onload=()=>{if(canvas.isConnected)paint(image);};image.onerror=()=>{if(canvas.isConnected&&s.nativeOriginal)canvas.replaceWith(missing('原图读取失败'));};image.src='data:image/jpeg;base64,'+cam.thumbnail;}
       }
-      const validMetric=diagFinite(metric?.camera_conditioned_mass)&&diagFinite(metric?.enrichment);
-      card.append(diagnosticNode('small',!mask?'目标真值未采集':mask.pixels===0?'目标不可见':validMetric?'目标内 '+(100*metric.camera_conditioned_mass).toFixed(1)+'% · '+metric.enrichment.toFixed(2)+'×'+(diagFinite(metric.peak_hit)?' · 峰值 '+(100*metric.peak_hit).toFixed(0)+'%':''):'真值已采集 · 统计未对齐','diag-key'));
+      card.append(diagnosticNode('small',!mask?'目标真值未采集':mask.pixels===0?'目标不可见':diagFinite(metric?.enrichment)&&diagFinite(metric?.camera_conditioned_mass)?'目标 '+(100*metric.camera_conditioned_mass).toFixed(1)+'% · 富集 '+metric.enrichment.toFixed(2)+'×'+(diagFinite(metric.peak_hit)?' · 峰值命中 '+(100*metric.peak_hit).toFixed(0)+'%':''):'已采集真值 · 未核对输入几何','diag-key'));
       grid.append(card);
     }
-    body.append(diagnosticNode('div',(evidence?'目标 '+diagSpatialName(evidence.target_key)+' · ':'')+'相机内目标权重 · 富集度（1× 为均匀） · 峰值命中','diag-key'));
+    body.append(diagnosticNode('div','实际 token 权重 · '+layer.query_count+' 个采样 Query · 同帧共用色标'+(evidence?' · 目标 '+(({microwave:'微波炉',bag:'爆米花袋'})[evidence.target_key]||evidence.target):''),'diag-key'));
     diagExplain(body,'原生 Q/K 注意力经过实际输出一致性检查。VLM 使用序列末尾有效 token，DiT 使用选定动作 Query；相机百分比不是目标覆盖率。图像为实际预处理输入，不是原始像素标定结果。');
     return true;
   }
@@ -5427,7 +5372,7 @@
   // results-diagnostics-v2-20261208: actual recorded spatial evidence, no guessed TCP.
   function diagRecordedSpatial(body,data,s,draw){
     const p=data.recorded_spatial;
-    if(!p||!Array.isArray(p.ticks)){
+    if(!p||!Array.isArray(p.ticks)||!p.ticks.length){
       diagEmpty(body,data.recorded_spatial_error?'历史空间记录未通过核验：'+data.recorded_spatial_error:'本回合没有可恢复的目标/末端时序；需要评估采集。');
       return;
     }
@@ -5443,7 +5388,7 @@
         diagFactRow(body,[['末端 XYZ (m)',fmt(pos)],['末端姿态 XYZW',fmt(q)],['底盘 XYZ (m)',fmt(base)],['底盘姿态 XYZW',fmt(bq)]]);
         const target=p.stage_targets?.[i];
         if(target)diagFactRow(body,[['当前阶段',target.stage],['目标 XYZ (m)',fmt(target.world_m)],['目标姿态 XYZW',fmt(target.quaternion_xyzw)],['目标类型',target.reference==='simulator_toggle_marker'?'仿真开关标记':'物体原点（操作点未标定）']]);
-        else if(p.candidate_targets?.[i])diagFactRow(body,Object.entries(p.candidate_targets[i]).map(([k,v])=>[k+' XYZ (m)',fmt(v.position)]));
+        else if(p.candidate_targets?.[i])diagFactRow(body,Object.entries(p.candidate_targets[i]).map(([k,v])=>[k+' XYZ (m)',fmt(v?.position)]));
       }
       if(Array.isArray(a.distance_m)&&Array.isArray(a.base_error_m)){
       diagFactRow(body,[['最近',diagnosticNumber(a.min_distance_m,100)+' cm'],['最近步','Step '+a.nearest_tick],['终态',diagFinite(a.final_distance_m)?diagnosticNumber(a.final_distance_m,100)+' cm':null],['有效记录',a.valid_samples+'/'+a.total_samples]]);
@@ -5547,7 +5492,7 @@
     });
     hit.addEventListener('keydown',e=>{
       if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
-      e.preventDefault();seek(ticks[Math.max(0,Math.min(ticks.length-1,idx+(e.key==='ArrowRight'?1:-1)))]);
+      e.preventDefault();const current=ticks.indexOf(nearestDiagnosticTick(ticks,s.tick));seek(ticks[Math.max(0,Math.min(ticks.length-1,current+(e.key==='ArrowRight'?1:-1)))]);
     });
     const legend=diagnosticNode('div',null,'diag-focus-legend'),live=[];
     for(const line of series){
@@ -5634,101 +5579,17 @@
     if(Array.isArray(data.held_events)&&data.held_events.length)
       diagFocusDetails(body,s,'focusHeldOpen','查看抓持状态时间轴',h=>diagHeld(h,data.held_events,summary.control_steps));
   }
-  // The recorded world pose, not a reconstructed FK tip, is the spatial truth.
-  function diagSpatialVec(v,n=3){return Array.isArray(v)&&v.length===n&&v.every(diagFinite);}
-  function diagSpatialName(key){return ({bag:'爆米花袋',microwave:'微波炉',bar:'台面',toggle_marker:'开关标记'})[key]||key;}
-  const diagSpatialCache=new WeakMap();
-  function diagSpatialTargets(p,s){
-    if(!p||typeof p!=='object')return [];
-    const ticks=p.ticks||[],stage=p.stage_targets||[];
-    let cache=diagSpatialCache.get(p);
-    if(!cache){cache={};diagSpatialCache.set(p,cache);}
-    const store=(key,make)=>{if(!Object.prototype.hasOwnProperty.call(cache,key))cache[key]=make();return cache[key];};
-    if(!cache.hasStage)cache.hasStage=stage.some(v=>diagSpatialVec(v?.world_m))?'yes':'no';
-    if(cache.hasStage==='yes')return store('stage',()=>ticks.map((_,i)=>stage[i]||null));
-    const candidates=p.candidate_targets||[];
-    const keys=store('keys',()=>[...new Set(candidates.flatMap(v=>Object.keys(v||{})))].filter(k=>candidates.some(v=>diagSpatialVec(v?.[k]?.position))));
-    if(keys.length){
-      if(!keys.includes(s.spatialTargetKey))s.spatialTargetKey=keys.includes('bag')?'bag':keys[0];
-      const key=s.spatialTargetKey;
-      return store('candidate:'+key,()=>ticks.map((_,i)=>{const v=candidates[i]?.[key];return v?{key,world_m:v.position,quaternion_xyzw:v.quaternion,reference:v.reference,stage:null}:null;}));
-    }
-    // Historical traces only: explicit bag origin, not a certified active task target.
-    return store('fallback',()=>p.bag_world_m?.some(v=>diagSpatialVec(v))?ticks.map((_,i)=>({key:'bag',world_m:p.bag_world_m[i],reference:'object_origin',stage:null})):ticks.map(()=>null));
-  }
-  function diagSpatialDelta(eef,target,q){
-    if(!diagSpatialVec(eef)||!diagSpatialVec(target)||!diagSpatialVec(q,4))return null;
-    const norm=Math.hypot(...q);if(Math.abs(norm-1)>.001)return null;
-    const [x,y,z,w]=q.map(v=>v/norm),d=eef.map((v,i)=>v-target[i]);
-    const R=[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)];
-    return [0,1,2].map(i=>R[i]*d[0]+R[3+i]*d[1]+R[6+i]*d[2]);
-  }
-  function diagSpatialFocus(body,data,s,draw){
-    s.behaviorView='spatial';
-    const p=data.recorded_spatial||{},ticks=p.ticks||[];
-    if(!ticks.length){diagEmpty(body,'本回合未采集空间真值');return;}
-    const targets=diagSpatialTargets(p,s);
-    const candidates=p.candidate_targets||[],keys=[...new Set(candidates.flatMap(v=>Object.keys(v||{})))].filter(k=>candidates.some(v=>diagSpatialVec(v?.[k]?.position)));
-    if(!p.stage_targets?.some(v=>diagSpatialVec(v?.world_m))&&keys.length>1)diagSwitch(body,keys.map(k=>[k,diagSpatialName(k)]),s.spatialTargetKey,v=>{s.spatialTargetKey=v;draw();},'候选操作目标');
-    const layout=diagnosticNode('div',null,'diag-spatial-layout'),values=diagnosticNode('div',null,'diag-spatial-values'),plot=diagnosticNode('div',null,'diag-spatial-plot');
-    layout.append(values,plot);body.append(layout);
-    const title=diagnosticNode('div','','diag-subheading');values.append(title);
-    const arms=['left','right'],names={left:'左末端',right:'右末端'},colors={left:'#548bd0',right:'#8776ab'};
-    const table=diagnosticNode('div',null,'diag-spatial-table');table.setAttribute('aria-label','世界坐标位置（m）');
-    ['世界坐标 (m)','X','Y','Z'].forEach(v=>table.append(diagnosticNode('strong',v)));
-    const rowNames=['底盘',...arms.map(k=>names[k]),'目标'],cells=[],orientationNodes=[];
-    for(const name of rowNames){
-      table.append(diagnosticNode('span',name));const row=[];
-      for(let j=0;j<3;j++){const el=diagnosticNode('span','—');row.push(el);table.append(el);}
-      cells.push(row);
-    }
-    values.append(table);
-    const update=()=>{
-      if(!table.isConnected)return;
-      const at=nearestDiagnosticTick(ticks,s.tick),i=ticks.indexOf(at),target=targets[i];
-      const label=target?diagSpatialName(target.key):'未采集';
-      const ref=target?.reference==='simulator_toggle_marker'?'仿真开关标记':target?.reference==='simulator_door_link'?'门体坐标系（非把手）':target?'物体原点（非操作接触点）':'';
-      title.textContent=(target?.stage?target.stage+' · ':target?'候选目标 · ':'')+label+(ref?' · '+ref:'')+(at!==s.tick?' · 采样 '+at:'');
-      const pos=[p.base_world_m?.[i],...arms.map(k=>p.arms?.[k]?.eef_world_m?.[i]),target?.world_m];
-      const orientation=[p.base_quaternion_xyzw?.[i],...arms.map(k=>p.arms?.[k]?.eef_quaternion_xyzw?.[i]),target?.quaternion_xyzw];
-      pos.forEach((v,n)=>cells[n].forEach((el,j)=>{el.textContent=diagSpatialVec(v)?v[j].toFixed(3):'—';}));
-      orientationNodes.forEach((el,n)=>{const v=orientation[n];el.textContent=rowNames[n]+' · '+(diagSpatialVec(v,4)?v.map(x=>x.toFixed(4)).join(', '):'未采集');});
-    };
-    s.updateSpatialValues=update;
-    const validArms=arms.filter(k=>p.arms?.[k]?.eef_world_m?.some(v=>diagSpatialVec(v)));
-    const distance=validArms.map(k=>({name:names[k],color:colors[k],values:ticks.map((_,j)=>{const a=p.arms[k].eef_world_m[j],b=targets[j]?.world_m;return diagSpatialVec(a)&&diagSpatialVec(b)?100*Math.hypot(...a.map((v,n)=>v-b[n])):null;})}));
-    const choices=[];
-    if(distance.some(v=>v.values.some(diagFinite)))choices.push(['distance','末端距离']);
-    if(validArms.length&&targets.some(v=>diagSpatialVec(v?.world_m))&&p.base_quaternion_xyzw?.some(v=>diagSpatialVec(v,4)))choices.push(['xyz','XYZ 偏差']);
-    if(p.base_world_m?.some(v=>diagSpatialVec(v)))choices.push(['base','底盘位移']);
-    if(choices.length){
-      if(!choices.some(v=>v[0]===s.spatialMetric))s.spatialMetric=choices[0][0];
-      diagFocusSelect(plot,'空间指标',choices,s.spatialMetric,v=>{s.spatialMetric=v;draw();});
-      if(s.spatialMetric==='distance')diagFocusPlot(plot,'末端到记录目标的距离（cm）',ticks,distance,s,draw,{unit:'cm'});
-      else if(s.spatialMetric==='xyz'){
-        if(!validArms.includes(s.spatialArm))s.spatialArm=validArms.includes('right')?'right':validArms[0];
-        if(validArms.length>1)diagSwitch(plot,validArms.map(k=>[k,names[k]]),s.spatialArm,v=>{s.spatialArm=v;draw();},'末端选择');
-        const d=ticks.map((_,j)=>diagSpatialDelta(p.arms[s.spatialArm].eef_world_m[j],targets[j]?.world_m,p.base_quaternion_xyzw?.[j]));
-        if(!diagFocusPlot(plot,'底盘坐标系 · 末端减目标（cm）',ticks,['X','Y','Z'].map((name,j)=>({name,color:['#548bd0','#b17f53','#8776ab'][j],values:d.map(v=>v?v[j]*100:null)})),s,draw,{unit:'cm',symmetric:true}))diagEmpty(plot,'缺少同一时刻的位姿记录');
-      }else{
-        const base=p.initial_base_world_m||p.base_world_m.find(v=>diagSpatialVec(v));
-        diagFocusPlot(plot,'底盘世界坐标相对初始位置（cm）',ticks,['X','Y','Z'].map((name,j)=>({name,color:['#548bd0','#b17f53','#8776ab'][j],values:p.base_world_m.map(v=>diagSpatialVec(v)&&diagSpatialVec(base)?(v[j]-base[j])*100:null)})),s,draw,{unit:'cm',symmetric:true});
-      }
-    }
-    if(!validArms.length)diagEmpty(plot,'历史回合缺少实测末端位姿，不以 FK 重建值代替真值。');
-    diagFocusDetails(values,s,'spatialOrientationOpen','世界姿态（XYZW）',h=>{
-      for(const name of rowNames){const el=diagnosticNode('div',name+' · —','diag-key');orientationNodes.push(el);h.append(el);}
-      update();
-    });
-    update();
-    diagExplain(body,'所有坐标来自已绑定的记录；+X 前、+Y 左、+Z 上。物体原点或门体坐标系的距离不是抓取/接触误差；候选目标不代表已识别当前阶段。');
-  }
   function diagBehavior(body,data,s,draw){
     if(!data.r1pro_control?.controls?.length&&Array.isArray(data.summary?.joint_mapping))return diagMappedBehavior(body,data,s,draw);
-    s.behaviorView='quality';
-    diagR1Quality(body,data,s,draw);
-    const terminal=data.task_conditions||[];
-    if(terminal.length)diagFocusDetails(body,s,'focusConditionsOpen','任务条件',h=>diagFullConditions(h,data,s,draw));
+    const quality=s.behaviorView==='quality';
+    const header=diagnosticNode('div',null,'diag-focus-tabs');body.append(header);
+    for(const [key,label] of [['task','任务与定位'],['quality','动作质量']]){
+      const b=diagnosticNode('button',label);b.type='button';
+      b.setAttribute('aria-pressed',String(key==='quality'?quality:!quality));
+      b.onclick=()=>{s.behaviorView=key;draw();};header.append(b);
+    }
+    if(quality)diagR1Quality(body,data,s,draw);
+    else diagFocusTask(body,data,s,draw);
   }
 
   // R1Pro: one view per actual policy control, no raw state index selector.
@@ -5931,7 +5792,7 @@ function diagCommonPose(data,s){
   const regionByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.bag_base_m?.[i]]));
   const stageTargetByTick=new Map((spatial?.ticks||[]).map((t,i)=>[t,spatial.stage_targets?.[i]]));
   const stageTargetsReady=Array.from(stageTargetByTick.values()).some(v=>v?.world_m);
-  const regionReady=modelFrameMatches()||stageTargetsReady||(spatial?.candidate_targets||[]).some(v=>Object.values(v||{}).some(o=>diagSpatialVec(o?.position)));
+  const regionReady=modelFrameMatches()||stageTargetsReady;
   function modelFrameMatches(){return view.pose_model?.frame==='robot_base_local'&&region?.frame==='robot_base_local'&&region?.kind==='approximate_bag_origin_neighborhood'&&diagFinite(region.radius_m)&&region.radius_m>0&&regionByTick.size>0;}
   const frameToggle=diagnosticNode('select');frameToggle.setAttribute('aria-label','姿态坐标系');
   for(const [value,label] of [['fixed','初始底盘系'],['local','随动底盘系']]){const option=diagnosticNode('option',label);option.value=value;frameToggle.append(option);}
@@ -6079,7 +5940,7 @@ function diagCommonPose(data,s){
         indices=group.endsWith('_gripper')?(controls.find(m=>m.id===group)?.state_indices||[]):groupIndices(group);
         label='网络残差分组 · '+names[group]+'（采集 Step '+p.control_tick+'）';
       }
-    }else if(s.tab==='spatial'){
+    }else if(s.tab==='behavior'&&s.behaviorView==='spatial'){
       label='末端轨迹 · 双指关节中心';
     }
     return {indices:new Set(indices),label,axes};
@@ -6095,13 +5956,11 @@ function diagCommonPose(data,s){
     // instead use the requested step, identical to the control buttons.
     const sel=highlight(),target=targetState(q[i],tick),over=diagLimitAt(data,s.tick);
     if(target?.pose)target.pose=transformPose(target.pose,tick);
-    const spatialIndex=(spatial?.ticks||[]).indexOf(tick);
-    const stageTarget=stageTargetByTick.get(tick)||(spatialIndex>=0?diagSpatialTargets(spatial||{},s)[spatialIndex]:null);
-    const targetWorld=stageTarget?.world_m||(!stageTargetsReady?worldTargetByTick.get(tick):null);
-    const baseWorld=spatial?.base_world_m?.[spatialIndex],baseQuat=spatial?.base_quaternion_xyzw?.[spatialIndex];
-    const targetLocal=stageTarget?.base_m||(diagSpatialVec(targetWorld)&&diagSpatialVec(baseWorld)?diagSpatialDelta(targetWorld,baseWorld,baseQuat):null)||(!stageTargetsReady&&!stageTarget?regionByTick.get(tick):null);
+    const stageTarget=stageTargetByTick.get(tick);
+    const targetWorld=stageTargetsReady?stageTarget?.world_m:worldTargetByTick.get(tick);
+    const targetLocal=stageTargetsReady?stageTarget?.base_m:regionByTick.get(tick);
     const center=regionReady&&s.r1ShowGraspRegion?(fixedFrame()?(vec(targetWorld,3)?mv(initialInverse,sub(targetWorld,origin)):null):targetLocal):null;
-    const targetRadius=stageTarget?.reference==='simulator_toggle_marker'||stageTarget?.key!=='bag'?0:(region?.radius_m||0);
+    const targetRadius=stageTarget&&stageTarget.key!=='bag'?0:(region?.radius_m||0);
     const showRegion=Array.isArray(center)&&center.length===3&&center.every(diagFinite);
     canvas.dataset.limitIndices=[...over.indices].join(',');
     canvas.dataset.limitGroups=[...over.groups].join(',');
@@ -6216,54 +6075,21 @@ function diagCommonPose(data,s){
 }
 
   function diagAwaitingNative(data){return typeof data?.native_capture_status==='string'&&data.native_capture_status.includes('暂无可核验的发布数据');}
-  function diagEvidenceStatus(data,s){
-    const host=$('episode-diagnostic-status');host.replaceChildren();
-    const c=data.curves||{},p=data.recorded_spatial||{},samples=data.native_capture?.samples||[];
-    const count=(a,n)=>Array.isArray(a)?a.filter(v=>diagSpatialVec(v,n)).length:0;
-    let label='',detail='';
-    if(!data.available){label='未采集';detail=data.reason||'';}
-    else if(s.tab==='spatial'){
-      const n=p.ticks?.length||0,fields=[['底盘',p.base_world_m,3],['底盘姿态',p.base_quaternion_xyzw,4],['左末端',p.arms?.left?.eef_world_m,3],['右末端',p.arms?.right?.eef_world_m,3],['左末端姿态',p.arms?.left?.eef_quaternion_xyzw,4],['右末端姿态',p.arms?.right?.eef_quaternion_xyzw,4]];
-      const complete=fields.filter(([,v,k])=>n>0&&count(v,k)===n).length;
-      const targetCount=n?diagSpatialTargets(p,s).filter(v=>diagSpatialVec(v?.world_m)).length:0;
-      label=n?'位姿 '+complete+'/6 · 目标 '+targetCount+'/'+n:'空间未采集';
-      detail=fields.map(([name,v,k])=>name+' '+count(v,k)+'/'+n).join('；')+'。分母为显示采样点，不代表所有原始控制步；目标原点不等于操作接触点。';
-    }else if(s.tab==='visual'){
-      const native=samples.filter(v=>v.capture?.attention?.length),legacy=new Set([...(data.presentation||[]).map(v=>v.control_tick),...(data.frames||[]).filter(v=>v.kind==='attention').map(v=>v.control_tick)]);
-      const masks=native.filter(v=>v.target_masks?.cameras||Object.values(v.target_masks?.candidates||{}).some(x=>x?.cameras)).length;
-      label=native.length?'注意力 '+native.length+'/'+(data.native_capture?.requested??native.length)+' · 真值 '+masks+'/'+native.length:legacy.size?'历史采样 '+legacy.size+' · 真值 '+(data.target_attention?.length||0):diagAwaitingNative(data)?'等待数据发布':'视觉未采集';
-      detail=data.native_capture_status||'采样数量，非任务成功率。';
-    }else if(s.tab==='network'){
-      const n=samples.filter(v=>Object.keys(v.capture?.layers||{}).length||Object.keys(v.capture?.decoded_action_groups||{}).length).length;
-      label=n?'原生采样 '+n+'/'+(data.native_capture?.requested??n):diagAwaitingNative(data)?'等待数据发布':(data.presentation||[]).some(v=>v.network)?'历史网络记录':'网络未采集';detail=data.native_capture_status||'';
-    }else{
-      const a=c.applied_physical_action?.length||0,q=c.joint_positions?.length||0;
-      label=a||q?'指令 '+a+' · 实测 '+q:'运动未采集';detail='显示采样数；指令与关节状态各自保留控制步索引。';
-    }
-    const status=diagnosticNode('span',label);status.title=detail;host.append(status);
-    if(!data.available||diagAwaitingNative(data)||!data.native_capture&&data.native_capture_status){
-      const b=diagnosticNode('button','刷新');b.type='button';b.title='重新读取该回合已发布诊断数据';b.onclick=()=>loadEpisodeDiagnostic(true);host.append(b);
-    }
-  }
   function renderEpisodeDiagnostic(data,selection){
     if(diagnosticSelection!==selection)return;
     if(selection.data!==data){diagCommonPoseReset();selection.updateCommonPose=null;$('episode-shared-timeline')._selection=null;}
-    selection.data=data;
-    $('episode-diagnostic-overview').hidden=true;$('episode-diagnostic-overview').replaceChildren();
-    $('episode-video-events').hidden=true;$('episode-video-events').replaceChildren();
+    selection.data=data;diagOverview(data);diagEvents(data);
 
     function draw(){
       if(diagnosticSelection!==selection)return;
       const body=$('episode-diagnostic-body'),active=document.activeElement;
       const focusKey=active&&body.contains(active)?active.dataset?.diagFocus:null;
-      body.replaceChildren();selection.updateR1Pro=null;selection.updateMotionValue=null;selection.updateFocusPlot=null;selection.updateSpatialValues=null;
+      body.replaceChildren();selection.updateR1Pro=null;selection.updateMotionValue=null;selection.updateFocusPlot=null;
       document.querySelectorAll('[data-diag-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.diagTab===selection.tab)));
       renderSharedDiagnosticTimeline(data,selection,draw);
-      diagEvidenceStatus(data,selection);
       if(!data.available){diagEmpty(body,data.reason||'本回合未采集');diagCommonPoseReset();return;}
       if(selection.tab==='visual')diagVisual(body,data,selection,draw);
       else if(selection.tab==='network')diagNetwork(body,data,selection,draw);
-      else if(selection.tab==='spatial')diagSpatialFocus(body,data,selection,draw);
       else diagBehavior(body,data,selection,draw);
       diagCommonPose(data,selection);
       if(focusKey){
@@ -6281,7 +6107,11 @@ function diagCommonPose(data,s){
       note.append(diagnosticNode('div','三维目标区为真实物体原点周围10 cm半径示意，不代表物体尺寸或标定抓取容差；红色仅表示当前记录步实测位置或送入控制器的指令越界；夹爪实测位置容差为0.001 mm（仅诊断显示，不修改数据或控制器）。','diag-key'));body.append(note);
     }
     selection.draw=draw;draw();diagnosticFromVideo();
-    diagEvidenceStatus(data,selection);
+    const status=$('episode-diagnostic-status');
+    status.textContent=data.available?(diagAwaitingNative(data)?'诊断数据待发布':''):'未采集';
+    if(!data.available||diagAwaitingNative(data)){
+      const b=diagnosticNode('button','刷新');b.type='button';b.onclick=()=>loadEpisodeDiagnostic(true);status.append(b);
+    }
   }
   document.querySelectorAll('[data-diag-tab]').forEach(b=>b.onclick=()=>{
     if(!diagnosticSelection)return;
@@ -6304,9 +6134,8 @@ function diagCommonPose(data,s){
       if(generation!==diagnosticGeneration)return;
       $('episode-diagnostic-status').textContent='读取失败';
       const retry=diagnosticNode('button','重试');retry.type='button';retry.onclick=()=>loadEpisodeDiagnostic(true);
-      if(refresh&&selection.loaded){
-        $('episode-diagnostic-status').replaceChildren(diagnosticNode('span','更新失败，保留已有数据'),retry);
-      }else $('episode-diagnostic-body').replaceChildren(diagnosticNode('span',String(error.message||error),'subtle'),retry);
+      if(refresh&&selection.loaded)$('episode-diagnostic-status').replaceChildren(diagnosticNode('span','更新失败，保留已有数据'),retry);
+      else $('episode-diagnostic-body').replaceChildren(diagnosticNode('span',String(error.message||error),'subtle'),retry);
     }finally{
       clearTimeout(timer);selection.pending=false;
       if(diagnosticAbort===controller)diagnosticAbort=null;

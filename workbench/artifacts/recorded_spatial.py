@@ -106,7 +106,7 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
                 targets.append(None);continue
             key,label=b[2:]
             obj=records[t]["physical_state"].get("object_poses",{}).get(key,{})
-            truth=records[t].get("spatial_truth",{}).get("stage_target") or {}
+            truth=mapping(mapping(records[t].get("spatial_truth")).get("stage_target"))
             actual=truth.get("operation_pose") if truth.get("key")==key and truth.get("operation")=="toggle" and label=="开机" else None
             if isinstance(actual,dict) and actual.get("reference")=="simulator_toggle_marker":
                 obj=actual
@@ -118,14 +118,14 @@ def recover_spatial(trace,identity,ticks,steps,stages=None):
         out["stage_targets"]=targets
     for arm in ("left","right"):
         samples=[]
-        direct=[(r.get("spatial_truth",{}).get("eef_poses",{}).get(arm) or {}) for r in records]
+        direct=[mapping(mapping(mapping(r.get("spatial_truth")).get("eef_poses")).get(arm)) for r in records]
         direct_p=[vector(v.get("position"),3) for v in direct]
         direct_q=[quaternion(v.get("quaternion")) for v in direct]
         for i,r in enumerate(records):
-            g=r.get("grasp_kinematics") or {}
+            g=mapping(r.get("grasp_kinematics"))
             if g.get("reference")!="bag object origin, not a demonstrated grasp contact target" or g.get("robot_axes")!="base frame: +x forward, +y left, +z up":
                 samples.append(None);continue
-            a=(g.get("arms") or {}).get(arm) or {}
+            a=mapping(mapping(g.get("arms")).get(arm))
             p=vector(a.get("eef_world_m"),3)
             err=vector(a.get("eef_minus_bag_robot_m"),3)
             if p is None or err is None or bag[i] is None:

@@ -239,3 +239,10 @@ def test_partial_spatial_truth_does_not_discard_valid_eef(tmp_path):
     assert "right" not in p["arms"]
     assert p["candidate_targets"][1]["bag"]["reference"]=="object_origin"
     assert not d["curves"].get("joint_positions")
+
+
+def test_optional_spatial_values_are_independent():
+    from workbench.artifacts.recorded_spatial import target_poses, quaternion
+    assert target_poses(None)=={}
+    assert target_poses({"bad":None,"bag":{"position":[1,2,3],"quaternion":[0,0,0,0]}})=={"bag":{"position":[1,2,3],"quaternion":None}}
+    assert quaternion([0,0,0,1])==[0,0,0,1]
