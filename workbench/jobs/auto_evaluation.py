@@ -395,6 +395,32 @@ class AutoEvaluation:
                             continue
                 if item['state'] == 'review' and item.get('pipeline_id'):
                     receipt = pipelines.get(item['pipeline_id']) or {}
+                    # One specific pre-submit validation bug is safely
+                    # recoverable after the version-routing fix. Never replay
+                    # an unknown evaluation_start/receipt or a running worker.
+                    req = (receipt.get('request') or {}).get('evaluation') or {}
+                    job = next((j for j in jobs if plan['run'] in (j.get('id'), j.get('run'))), None)
+                    version = job.get('version') if job else None
+                    if (not item.get('retry_generation') and not item.get('evaluation_id')
+                            and receipt.get('state') == 'failed'
+                            and receipt.get('error_phase') == 'evaluation_prepare'
+                            and not receipt.get('evaluation_id')
+                            and 'canonical Output/B1k2026 checkpoint' in str(receipt.get('message', ''))
+                            and version in ('V_0_1', 'V_0_2')
+                            and req.get('version') == 'V_0_0'
+                            and self._pipeline_for_step(receipt, job, int(step))
+                            and req.get('checkpoint_sha256') == item.get('checkpoint_sha256')
+                            and not any(e.get('checkpoint') == req.get('checkpoint')
+                                        or e.get('checkpoint_sha256') == req.get('checkpoint_sha256')
+                                        for e in evaluations)
+                            and not any(p.get('id') != receipt.get('id')
+                                        and self._pipeline_for_step(p, job, int(step))
+                                        and p.get('state') not in ('failed', 'deleted')
+                                        for p in pipelines.values())):
+                        self._update(plan['id'], step, state='waiting_checkpoint',
+                                     previous_pipeline_id=item['pipeline_id'], pipeline_id=None,
+                                     retry_generation=1, message='修复模型版本路由后重试；原评估未启动')
+                        continue
                     resumed = next((e for e in evaluations if e.get('id') == receipt.get('evaluation_id')
                                     and e.get('state') == 'running'), None)
                     if receipt.get('state') == 'submitted' and resumed:
