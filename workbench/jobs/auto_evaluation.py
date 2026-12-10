@@ -70,6 +70,7 @@ class AutoEvaluation:
         self.pipeline, self.adapter, self.resource_lock = pipeline, adapter, resource_lock
         self.interval = interval
         self.lock = threading.RLock()
+        self.tick_lock = threading.Lock()
         self.stop_event = threading.Event()
         self.plans = {}
         self.last_error = None
@@ -345,21 +346,27 @@ class AutoEvaluation:
             self.stop_event.wait(self.interval)
 
     def tick(self):
-        with self.resource_lock:
-            self._tick()
+        with self.tick_lock:
+            plans = self.snapshot()["plans"]
+            if not any(
+                item["state"] not in TERMINAL or item["state"] == "review"
+                for plan in plans for item in plan["items"].values()
+            ):
+                return
+            # Catalog reads can take minutes because the native adapter checks
+            # remote training details. Poll outside the startup lock, then
+            # serialize all mutations and discard results if a reviewed plan
+            # changed while polling.
+            pipelines = {p["id"]: p for p in self.pipeline.snapshot("b1k2026")}
+            evaluations = self.adapter.evaluations()
+            jobs = self.adapter.training_jobs()
+            catalog = self.adapter.catalog()
+            with self.resource_lock:
+                if self.snapshot()["plans"] != plans:
+                    return
+                self._tick(plans, pipelines, evaluations, jobs, catalog)
 
-    def _tick(self):
-        plans = self.snapshot()["plans"]
-        if not any(
-            i["state"] not in TERMINAL
-            or i["state"] == "review"
-            for p in plans for i in p["items"].values()
-        ):
-            return
-        pipelines = {p["id"]: p for p in self.pipeline.snapshot("b1k2026")}
-        evaluations = self.adapter.evaluations()
-        jobs = self.adapter.training_jobs()
-        catalog = self.adapter.catalog()
+    def _tick(self, plans, pipelines, evaluations, jobs, catalog):
         # Reconcile durable receipts before attempting any new submission.
         for plan in plans:
             for step, item in plan["items"].items():

@@ -107,6 +107,27 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.auto.recover(dict(request, reason='different request'))
 
+    def test_remote_catalog_poll_does_not_hold_resource_start_lock(self):
+        started, unblock = threading.Event(), threading.Event()
+        original = self.adapter.catalog
+
+        def catalog():
+            started.set()
+            self.assertTrue(unblock.wait(2))
+            return original()
+
+        self.adapter.catalog = catalog
+        worker = threading.Thread(target=self.auto.tick)
+        worker.start()
+        self.assertTrue(started.wait(2))
+        acquired = self.auto.resource_lock.acquire(timeout=0.5)
+        if acquired:
+            self.auto.resource_lock.release()
+        unblock.set()
+        worker.join(2)
+        self.assertTrue(acquired)
+        self.assertFalse(worker.is_alive())
+
     def test_reject_stale_identity_dead_worker_and_unconfirmed(self):
         with self.assertRaises(ValueError):
             self.auto.recover(dict(self.request, confirm=True))
