@@ -831,7 +831,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             pass
         output = Path(plan["output"])
         evaluation = self.evaluation
-        status = {"id": job["id"], "pid": job["process"].pid,
+        status = {"id": job["id"], "pid": job["process"].pid, "process_start": job.get("process_start"),
                 "state": "running" if code is None else "complete" if code == 0 else "failed",
                 "returncode": code, "started_at": job["started_at"], "output": str(output),
                 "folder": (output.relative_to(self.root).as_posix()
@@ -1064,7 +1064,8 @@ class LaunchManager(B1K2026EvaluationMixin):
         canonical = output.is_relative_to(canonical_root) and is_evaluation_directory(
             output.relative_to(canonical_root).as_posix())
         management = dict(append=True, delete=True, pause=True) if canonical and plan.get('version') in v12_contracts.B1K2026_VERSIONS else {}
-        row.update(id=job['id'], kind='b1k2026_websocket', benchmark='b1k2026',
+        row.update(id=job['id'], pid=job['process'].pid, process_start=job.get('process_start'),
+            kind='b1k2026_websocket', benchmark='b1k2026',
             state=state, started_at=job['started_at'], output=str(output), folder=folder,
             returncode=code, gpus=sorted(job['gpus']), policy_identity=compact_identity,
             policy_host=plan.get('policy_host') or identity.get('host'),
