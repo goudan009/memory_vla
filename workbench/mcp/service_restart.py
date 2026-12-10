@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -200,17 +201,44 @@ def detached_evaluation(job, root=ROOT):
         if fields[0]=='Z' or int(fields[3])!=pid or not fields[19].isdigit():
             raise ValueError('evaluation is not a live independent session')
         return fields[19]
-    start=read_stat()
-    argv=(proc/'cmdline').read_bytes().decode().strip('\0').split('\0')
     runners={str(root/'evaluation/scripts/run_v12_b1k2026.py'),
              str(root/'benchmarks/b1k2026/evaluation/runner.py')}
+    try:
+        start=read_stat()
+        argv=(proc/'cmdline').read_bytes().decode().strip('\0').split('\0')
+        if read_stat()!=start:
+            raise ValueError('evaluation runner changed during verification')
+        verification='proc_session'
+    except (FileNotFoundError, PermissionError):
+        # MCP/Agent may run in a different PID namespace. The HTTP manager
+        # owns the real Popen/DetachedEvaluation handle, so its live API
+        # row + durable start token + systemd manager inventory jointly
+        # identify the runner. Never treat absence in our /proc as exit.
+        unit=unit_state(TARGETS['workbench'][0])
+        if (unit.get('kill_mode')!='process' or unit.get('stop_hooks_clear') is not True
+                or pid==unit.get('pid') or pid not in manager_cgroup_pids(unit['unit'],unit['control_group'])):
+            raise ValueError('evaluation host PID not independently protected')
+        saved_path=root/'outputs/shared/web_launch/evaluation_jobs.json'
+        if saved_path.is_symlink() or not saved_path.is_file():
+            raise ValueError('evaluation durable identity unavailable')
+        saved=json.loads(saved_path.read_text())
+        matches=[r for r in saved if r.get('id')==job['id'] and r.get('pid')==pid
+                 and r.get('output')==str(output) and r.get('kind')=='b1k2026_websocket']
+        if len(matches)!=1:
+            raise ValueError('evaluation durable PID identity mismatch')
+        row=matches[0]
+        start=str(job.get('process_start') or row.get('process_start') or '')
+        if not start.isdigit() or int(start)<=0 or str(row.get('process_start'))!=start:
+            raise ValueError('evaluation durable start token unavailable or changed')
+        argv=shlex.split(row.get('command') or '')
+        verification='workbench_live_handle_and_systemd'
     if (not runners.intersection(argv[1:3]) or argv.count('--output')!=1
             or argv.index('--output')+1>=len(argv)
             or argv[argv.index('--output')+1]!=str(output)
-            or read_stat()!=start or job.get('process_start') not in (None,'',start,int(start))):
+            or job.get('process_start') not in (None,'',start,int(start))):
         raise ValueError('evaluation runner process identity mismatch')
     return dict(id=job['id'],kind='evaluation',device='local',pid=pid,process_start=start,
-                output=str(output),checkpoint_sha256=job.get('checkpoint_sha256'),
+                output=str(output),verification=verification,checkpoint_sha256=job.get('checkpoint_sha256'),
                 recorded_episodes=(job.get('progress') or {}).get('recorded_episodes') or 0)
 
 
