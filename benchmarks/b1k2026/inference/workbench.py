@@ -87,9 +87,16 @@ class NativeInferenceManager:
         return gpus
 
     def prepare(self, request, *, check_port=True):
-        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding'}
+        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
+        diagnostic_mode = any(request.get(k) is not None and request.get(k) is not False
+                              for k in ("spatial_diagnostics", "residual_diagnostic", "behavior_seed", "visual_grounding"))
+        lifecycle = request.get("lifecycle", "persistent" if diagnostic_mode else "temporary")
+        if lifecycle not in ("temporary", "persistent"):
+            raise ValueError("推理生命周期须为 temporary 或 persistent")
+        if diagnostic_mode and lifecycle == "temporary":
+            raise ValueError("独立诊断服务尚不支持自动回收，请使用常驻模式")
         config = self.launch._v12_config()
         for field, key in [('source_dir', 'upstream'), ('python_path', 'python')]:
             if Path(request.get(field, '')).resolve() != config[key].resolve():
@@ -153,6 +160,7 @@ class NativeInferenceManager:
         # and upstream source/environment fields remain unchanged.
         spec['adapter_source'] = adapter_source
         return dict(command=shlex.join(argv), argv=argv, serve_spec=spec, host=self.bind_host,
+                    lifecycle=lifecycle,
                     adapter_source=adapter_source,
                     port=spec['port'], checkpoint=str(checkpoint), gpu_index=spec['gpu_index'],
                     log=str(self.record.parent / f"native-policy-{spec['port']}.log"))
@@ -210,7 +218,8 @@ class NativeInferenceManager:
                     stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
             spec = prepared['serve_spec']
             job = dict(prepared, pid=proc.pid, start_ticks=process_ticks(proc.pid), state='loading',
-                       evaluation_owned=evaluation is not None,
+                       evaluation_owned=evaluation is not None and prepared['lifecycle'] == 'temporary',
+                       created_epoch=time.time(),
                        version=spec['version'], benchmark='b1k2026', method=spec['method'],
                        task_name=spec['task_name'], language=spec['language'],
                        checkpoint_sha256=spec['checkpoint_sha256'],
