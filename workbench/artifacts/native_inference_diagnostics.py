@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 
 SCHEMA="native-inference-diagnostics-v1"
-MAX_PUBLISHED=8*1024*1024
+MAX_PUBLISHED=16*1024*1024
 
 
 def _number(x):
@@ -27,6 +27,17 @@ def _validate_capture(capture):
                 raise ValueError("invalid native layer")
             if not _number(stats.get("rms")) or not _number(stats.get("max_abs")) or min(stats["rms"],stats["max_abs"])<0:
                 raise ValueError("nonfinite layer statistics")
+    value_count=0
+    for stats in chunks.values():
+        if "values" not in stats:continue
+        values,shape=stats["values"],stats.get("shape")
+        if (not isinstance(values,list) or not isinstance(shape,list) or not shape
+                or any(type(x) is not int or x<1 for x in shape)
+                or len(values)!=math.prod(shape) or len(values)>2048
+                or any(not _number(x) for x in values)):
+            raise ValueError("invalid decoded physical action values")
+        value_count+=len(values)
+    if value_count>4096:raise ValueError("decoded action payload exceeds budget")
     cameras={}
     for cam in capture.get("cameras",[]):
         if len(cameras)>=3 or cam["name"] in cameras or not isinstance(cam["name"],str) or len(cam["name"])>220:
@@ -71,7 +82,10 @@ def attach(data,directory,row,terminal):
     try:
         job=_json(_file(directory,"job.json",4*1024*1024))
         configuration=job.get("native_diagnostics")
-        if not configuration:return data
+        data["native_capture_configuration"]=configuration or False
+        if not configuration:
+            data["native_capture_status"]="本次评估未开启原生诊断采样"
+            return data
         stride,cap=configuration["stride"],configuration["max_samples"]
         if type(stride) is not int or stride<1 or type(cap) is not int or not 1<=cap<=32:
             raise ValueError("invalid frozen native sampling configuration")
@@ -113,6 +127,7 @@ def attach(data,directory,row,terminal):
             _validate_capture(sample["capture"])
         data["native_capture"]=artifact
         data["native_capture_status"]="已发布" if samples else "无匹配的实际推理采样"
-    except (ValueError,OSError,KeyError,TypeError,OverflowError):
+    except (ValueError,OSError,KeyError,TypeError,OverflowError) as exc:
         data["native_capture_status"]="诊断数据未通过身份或完整性核验"
+        data["native_capture_error"]=type(exc).__name__+": "+str(exc)[:240]
     return data
