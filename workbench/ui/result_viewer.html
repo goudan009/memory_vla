@@ -5036,7 +5036,7 @@
       const missing=label=>diagnosticNode('div',label,'diag-key');
       if(s.nativeMask){
         if(mask&&typeof mask.png==='string'){
-          const img=diagnosticNode('img');img.src='data:image/png;base64,'+mask.png;img.alt='原生实例分割 · '+evidence.target;img.className='diag-native-map';
+          const img=diagnosticNode('img');img.src='data:image/png;base64,'+(mask.aligned_png||mask.png);img.alt=(mask.aligned_png?'已对齐实例分割':'原始实例分割（未对齐）')+' · '+evidence.target;img.className='diag-native-map';
           img.onerror=()=>{if(img.isConnected)img.replaceWith(missing('真值图像读取失败'));};card.append(img);
         }else card.append(missing('该相机未采集真值'));
       }else if(!cam.thumbnail){
@@ -5046,7 +5046,7 @@
         card.append(canvas);
         const image=new Image();image.onload=()=>{if(canvas.isConnected)paint(image);};image.onerror=()=>{if(canvas.isConnected)canvas.replaceWith(missing('处理后图像读取失败'));};image.src='data:image/jpeg;base64,'+cam.thumbnail;
       }
-      card.append(diagnosticNode('small',!mask?'目标真值未采集':mask.pixels===0?'目标不可见':diagFinite(metric?.enrichment)&&diagFinite(metric?.camera_conditioned_mass)?'目标 '+(100*metric.camera_conditioned_mass).toFixed(1)+'% · 富集 '+metric.enrichment.toFixed(2)+'×'+(diagFinite(metric.peak_hit)?' · 峰值命中 '+(100*metric.peak_hit).toFixed(0)+'%':''):'已采集真值 · 未核对输入几何','diag-key'));
+      card.append(diagnosticNode('small',!mask?'目标真值未采集':(mask.aligned_pixels??mask.pixels)===0?'目标不可见':diagFinite(metric?.enrichment)&&diagFinite(metric?.camera_conditioned_mass)?'目标 '+(100*metric.camera_conditioned_mass).toFixed(1)+'% · 富集 '+metric.enrichment.toFixed(2)+'×'+(diagFinite(metric.peak_hit)?' · 峰值命中 '+(100*metric.peak_hit).toFixed(0)+'%':''):'已采集真值 · 未核对输入几何','diag-key'));
       grid.append(card);
     }
     const shape=sample.cameras.map(c=>c.rows+'×'+c.cols);

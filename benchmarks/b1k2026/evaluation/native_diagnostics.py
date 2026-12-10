@@ -223,7 +223,9 @@ class Observer:
         for name in ("vlln","vl_self_attention","state_encoder","action_decoder"):
             self.hook(getattr(head,name,None),name)
         blocks=dit.transformer_blocks
-        selected=set(_selected(blocks,6))
+        from .native_visual_geometry import visual_dit_indices
+        selected=set(visual_dit_indices(dit,6))
+        if not selected:self.errors.add("visual_dit_layer_selection_unavailable")
         for i,m in enumerate(blocks):
             name="dit.%02d"%i
             self.hook(m,name)
@@ -346,12 +348,22 @@ class Observer:
                             if raw.ndim==4 and raw.shape[0]==1:raw=raw[0]
                             if raw.ndim!=3 or raw.shape[-1] not in (3,4):continue
                             raw=raw[...,:3]
+                            if wire_key!=str(name):continue
+                            patch_size=getattr(ip,"patch_size",None)
+                            if type(patch_size) is not int or patch_size<1:continue
+                            token_shape=(h*patch_size,w*patch_size)
+                            if tuple(processed.shape[:2])!=token_shape:continue
                             if raw.shape==processed.shape and (np.array_equal(raw,processed) or
                                 raw.dtype==np.uint8 and processed.dtype.kind=="f" and np.array_equal(raw.astype(processed.dtype)/255,processed)):
-                                matches.append(wire_key)
+                                matches.append((wire_key,None))
+                            else:
+                                from .native_visual_geometry import verified_geometry
+                                spec=verified_geometry(getattr(self.wrapper.policy.processor,"eval_image_transform",None),raw,processed,token_shape)
+                                if spec is not None:matches.append((wire_key,spec))
                         if len(matches)==1:
-                            cam["wire_key"]=matches[0]
-                            cam["raw_grid_aligned"]=True
+                            cam["wire_key"],spec=matches[0]
+                            if spec is None:cam["raw_grid_aligned"]=True
+                            else:cam["verified_rgb_geometry"]=spec
                     except Exception:pass
                 if self.images is not None:
                     try:
@@ -360,9 +372,13 @@ class Observer:
                         if im.dtype==np.float32 and 0<=im.min() and im.max()<=1:im=(im*255).astype(np.uint8)
                         if im.dtype==np.uint8:
                             image=Image.fromarray(im)
-                            image.thumbnail((144,144))
-                            stream=io.BytesIO();image.save(stream,format="JPEG",quality=70)
-                            if len(stream.getvalue())<=12000:cam["thumbnail"]=base64.b64encode(stream.getvalue()).decode()
+                            # Keep full processed pixels where the bounded record allows.
+                            for edge,quality in ((256,85),(224,80),(192,75),(144,70)):
+                                thumb=image.copy();thumb.thumbnail((edge,edge))
+                                stream=io.BytesIO();thumb.save(stream,format="JPEG",quality=quality)
+                                if len(stream.getvalue())<=12000:
+                                    cam["thumbnail"]=base64.b64encode(stream.getvalue()).decode()
+                                    break
                     except Exception:pass
                 cameras.append(cam)
             if offset!=len(ids):return result
@@ -376,8 +392,13 @@ class Observer:
                 for c in cameras:
                     values=weights[c["indices"]]
                     maps.append(dict(name=c["name"],mass=float(values.sum()),weights=np.round(values,7).tolist()))
+                if not any(v["mass"]>1e-8 for v in maps):continue
                 result["attention"].append(dict(layer=name,context_max_error=row["context_max_error"],
                     query_count=row["query_count"],maps=maps))
+            if not any(r["layer"].startswith("language.") for r in result["attention"]):
+                result["errors"].append("language_attention_unavailable")
+            if not any(r["layer"].startswith("dit.") for r in result["attention"]):
+                result["errors"].append("visual_dit_attention_unavailable")
         except Exception as exc:
             result["errors"].append(type(exc).__name__)
         return result

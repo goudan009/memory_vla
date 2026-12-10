@@ -235,7 +235,7 @@ class StageInstanceMasks:
         return dict(stage_id=stage_id,target=target,target_key=key,cameras=result,region_reference="object_instance")
 
 def aligned_target_metrics(capture,evidence,request):
-    """Only calculate overlap on a verified unchanged spatial grid."""
+    """Calculate overlap only on an exact RGB-verified spatial mapping."""
     import base64
     import io
     from PIL import Image
@@ -258,12 +258,29 @@ def aligned_target_metrics(capture,evidence,request):
             a=np.asarray(im)
             if list(a.shape)!=entry["shape"] or not np.isin(a,[0,255]).all() or int((a>0).sum())!=entry["pixels"]:return None
             decoded[key]=(a>0).astype(np.float32)
+    from .native_visual_geometry import token_coverage
     stats=[]
+    output_cameras={k:dict(v) for k,v in cameras.items()}
+    aligned_count=0
     for cam in capture.get("cameras",[]):
         key=cam.get("wire_key")
-        if cam.get("raw_grid_aligned") is not True or key not in decoded:continue
-        m=decoded[key]
-        grid=np.asarray(Image.fromarray(m).resize((cam["cols"],cam["rows"]),resample=Image.Resampling.BOX)).reshape(-1)
+        spec=cam.get("verified_rgb_geometry")
+        if key not in decoded or (cam.get("raw_grid_aligned") is not True and spec is None):continue
+        try:
+            processed,grid=token_coverage(decoded[key],spec,cam["rows"],cam["cols"])
+        except (ValueError,TypeError,KeyError,ImportError):continue
+        aligned_count+=1
+        entry=output_cameras[key]
+        entry["token_grid_shape"]=[cam["rows"],cam["cols"]]
+        entry["token_target_coverage"]=np.round(grid,6).tolist()
+        entry["alignment"]="exact_rgb_replayed_geometry" if spec is not None else "exact_rgb_identity"
+        stream=io.BytesIO()
+        Image.fromarray(processed.astype(np.uint8)*255).save(stream,format="PNG")
+        aligned_png=base64.b64encode(stream.getvalue()).decode("ascii")
+        if len(aligned_png)<=8000:
+            entry["aligned_png"]=aligned_png
+            entry["aligned_shape"]=list(processed.shape)
+            entry["aligned_pixels"]=int(processed.sum())
         area=float(grid.mean())
         for layer in capture.get("attention",[]):
             w=next((x for x in layer.get("maps",[]) if x["name"]==cam["name"]),None)
@@ -280,4 +297,5 @@ def aligned_target_metrics(capture,evidence,request):
                 enrichment=inside/mass/area if valid else None,
                 peak_hit=float((grid[maxima]>0).mean()) if valid else None,
                 peak_target_fraction=float(grid[maxima].mean()) if valid else None))
-    return dict(**evidence,metrics=stats,alignment="exact raw/processor RGB grid only")
+    return dict(evidence,cameras=output_cameras,metrics=stats,
+        alignment="exact RGB verified per camera",aligned_camera_count=aligned_count)
