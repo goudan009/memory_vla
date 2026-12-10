@@ -52,6 +52,35 @@ def replay_square(value,spec,*,mask=False):
     return cv2.resize(v[y0:y1,x0:x1],(spec["output"],)*2,interpolation=mode)
 
 
+def full_frame_token_geometry(processor, processed_hw, token_hw):
+    """Qwen image processors resize the complete image before patchification.
+
+    The observed image_grid_thw supplies the actual destination shape. Do
+    not infer a crop from an unequal pre-VLM and patchification resolution.
+    Restrict to known full-frame Qwen image processor implementations and
+    reject configured crop/pad operations. Unknown processors fail closed.
+    """
+    known={"Qwen2VLImageProcessor","Qwen2VLImageProcessorFast",
+           "Qwen2_5_VLImageProcessor","Qwen2_5_VLImageProcessorFast",
+           "Qwen3VLImageProcessor","Qwen3VLImageProcessorFast"}
+    if type(processor).__name__ not in known:return None
+    if any(getattr(processor,k,False) for k in ("do_center_crop","do_random_crop","do_pad")):return None
+    if len(processed_hw)!=2 or len(token_hw)!=2:return None
+    if any(type(x) is not int or not 0<x<=2048 for x in (*processed_hw,*token_hw)):return None
+    if tuple(processed_hw)!=tuple(token_hw) and not getattr(processor,"do_resize",False):return None
+    return dict(kind="qwen_full_frame_resize_v1",source_hw=list(processed_hw),token_hw=list(token_hw))
+
+
+def exact_uint8_rgb(value):
+    """Accept integer RGB or an exactly equivalent [0,1] float image."""
+    value=np.asarray(value)
+    if value.ndim!=3 or value.shape[-1]!=3:return None
+    if value.dtype==np.uint8:return value
+    if value.dtype.kind!="f" or not np.isfinite(value).all() or value.min()<0 or value.max()>1:return None
+    rgb=np.rint(value.astype(np.float64)*255).astype(np.uint8)
+    return rgb if np.array_equal(rgb.astype(value.dtype)/255,value) else None
+
+
 def verified_geometry(transform,raw,processed,token_image_shape):
     """Only the exact known square eval pipeline; compare actual RGB pixels."""
     import cv2
@@ -60,12 +89,17 @@ def verified_geometry(transform,raw,processed,token_image_shape):
     if processed.ndim!=3 or processed.shape[2]!=3 or processed.dtype!=np.uint8:return None
     if tuple(processed.shape[:2])!=tuple(token_image_shape):return None
     ts=getattr(transform,"transforms",None)
-    if not isinstance(ts,(list,tuple)) or [type(x).__name__ for x in ts]!=["LetterBoxPad","SmallestMaxSize","FractionalCenterCrop","SmallestMaxSize"]:return None
+    if not isinstance(ts,(list,tuple)):return None
+    # A square source is unchanged by optional letterboxing.
+    names=[type(x).__name__ for x in ts]
+    core=["SmallestMaxSize","FractionalCenterCrop","SmallestMaxSize"]
+    if names not in (core,["LetterBoxPad"]+core):return None
     if any(float(getattr(x,"p",0))!=1.0 for x in ts):return None
-    first,last=_square(getattr(ts[1],"max_size",None)),_square(getattr(ts[3],"max_size",None))
-    frac=getattr(ts[2],"crop_fraction",None)
+    first_resize,crop,last_resize=ts[-3:]
+    first,last=_square(getattr(first_resize,"max_size",None)),_square(getattr(last_resize,"max_size",None))
+    frac=getattr(crop,"crop_fraction",None)
     if not first or not last or not isinstance(frac,(int,float)) or not 0<frac<=1:return None
-    if any(getattr(x,"interpolation",None)!=cv2.INTER_AREA for x in (ts[1],ts[3])):return None
+    if any(getattr(x,"interpolation",None)!=cv2.INTER_AREA for x in (first_resize,last_resize)):return None
     cropped=int(first*frac)
     if cropped<1:return None
     start=(first-cropped)//2

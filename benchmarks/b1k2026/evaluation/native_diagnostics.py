@@ -337,34 +337,41 @@ class Observer:
                 if n>2048 or offset+n>len(ids):return result
                 cam=dict(name=str(name),rows=rows,cols=cols,indices=ids[offset:offset+n])
                 offset+=n
+                cam["geometry_status"]="raw_or_processed_rgb_unavailable"
                 if self.images is not None and raw_observation is not None:
                     try:
                         from .target_mask_capture import array
-                        processed=self.images[i].transpose(1,2,0)
-                        matches=[]
-                        for wire_key,raw in raw_observation.items():
-                            if not wire_key.endswith("::rgb"):continue
-                            raw=array(raw)
-                            if raw.ndim==4 and raw.shape[0]==1:raw=raw[0]
-                            if raw.ndim!=3 or raw.shape[-1] not in (3,4):continue
-                            raw=raw[...,:3]
-                            if wire_key!=str(name):continue
-                            patch_size=getattr(ip,"patch_size",None)
-                            if type(patch_size) is not int or patch_size<1:continue
+                        from .native_visual_geometry import exact_uint8_rgb, full_frame_token_geometry, verified_geometry
+                        processed=exact_uint8_rgb(self.images[i].transpose(1,2,0))
+                        patch_size=getattr(ip,"patch_size",None)
+                        cam["geometry_status"]="unsupported_processed_rgb_or_patch_size"
+                        if processed is not None and type(patch_size) is int and patch_size>0:
                             token_shape=(h*patch_size,w*patch_size)
-                            if tuple(processed.shape[:2])!=token_shape:continue
-                            if raw.shape==processed.shape and (np.array_equal(raw,processed) or
-                                raw.dtype==np.uint8 and processed.dtype.kind=="f" and np.array_equal(raw.astype(processed.dtype)/255,processed)):
-                                matches.append((wire_key,None))
-                            else:
-                                from .native_visual_geometry import verified_geometry
-                                spec=verified_geometry(getattr(self.wrapper.policy.processor,"eval_image_transform",None),raw,processed,token_shape)
-                                if spec is not None:matches.append((wire_key,spec))
-                        if len(matches)==1:
-                            cam["wire_key"],spec=matches[0]
-                            if spec is None:cam["raw_grid_aligned"]=True
-                            else:cam["verified_rgb_geometry"]=spec
-                    except Exception:pass
+                            mapping=full_frame_token_geometry(ip,tuple(processed.shape[:2]),token_shape)
+                            cam["geometry_status"]="unsupported_token_resize_geometry"
+                            if mapping is not None:
+                                cam["token_geometry"]=mapping
+                                # The raw mask and RGB must share this exact wire key.
+                                cam["geometry_status"]="raw_camera_key_missing"
+                                if str(name) in raw_observation:
+                                    raw=array(raw_observation[str(name)])
+                                    if raw.ndim==4 and raw.shape[0]==1:raw=raw[0]
+                                    cam["geometry_status"]="raw_to_processed_rgb_not_verified"
+                                    if raw.ndim==3 and raw.shape[-1] in (3,4):
+                                        raw=raw[...,:3]
+                                        if raw.dtype==np.uint8 and np.array_equal(raw,processed):
+                                            cam["wire_key"]=str(name)
+                                            cam["raw_grid_aligned"]=True
+                                            cam["geometry_status"]="verified_identity"
+                                        else:
+                                            spec=verified_geometry(getattr(self.wrapper.policy.processor,"eval_image_transform",None),
+                                                raw,processed,tuple(processed.shape[:2]))
+                                            if spec is not None:
+                                                cam["wire_key"]=str(name)
+                                                cam["verified_rgb_geometry"]=spec
+                                                cam["geometry_status"]="verified_replay"
+                    except Exception as exc:
+                        cam["geometry_status"]="verification_error:"+type(exc).__name__
                 if self.images is not None:
                     try:
                         from PIL import Image
