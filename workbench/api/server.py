@@ -88,10 +88,12 @@ class DetachedEvaluation:
 
     def poll(self):
         path=Path('/proc')/str(self.pid)/'stat'
-        if path.exists():
-            fields=path.read_text().split()
-            if fields[2]!='Z' and self.start==fields[21]:
+        try:
+            fields=path.read_text().rsplit(')',1)[1].split()
+            if fields[0]!='Z' and self.start and str(self.start)==fields[19]:
                 return None
+        except (OSError,IndexError):
+            pass
         if self.returncode is not None:
             return self.returncode
         if self.kind == 'b1k2026_websocket':
@@ -185,6 +187,13 @@ def restore_evaluation_jobs(manager, records):
         row = _normalize_migrated_evaluation(row)
         if row.get('kind') == 'b1k2026_websocket' and not Path(row['output']).is_dir():
             continue
+        # A saved active native row may predate persisted process_start.
+        # Let canonical runner discovery reattach it rather than poisoning
+        # the known-ID set with a stale handle.
+        if row.get('kind')=='b1k2026_websocket' and row.get('returncode') is None:
+            live_start=manager._process_start(row['pid']) if row.get('pid') else None
+            if not live_start or str(row.get('process_start'))!=str(live_start):
+                continue
         manager.jobs.append(dict(id=row['id'],process=DetachedEvaluation(row),gpus=set(row['gpus']),
             log_path=Path(row['log']),command=row['command'],started_at=row['started_at'],
             process_start=row.get('process_start'),
