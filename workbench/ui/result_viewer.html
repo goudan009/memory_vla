@@ -4986,13 +4986,16 @@
     const sample=diagNativeSample(body,data,s,draw,'visual');
     if(!sample)return false;
     const layers=sample.attention;
-    if(!layers.some(r=>r.layer===s.nativeAttentionLayer))s.nativeAttentionLayer=layers.find(r=>r.layer.startsWith('dit.'))?.layer||layers[0].layer;
+    const hasVisualMass=layer=>layer.maps.some(m=>diagFinite(m.mass)&&m.mass>1e-8&&m.weights.some(v=>diagFinite(v)&&v>0));
+    const visualLayers=layers.filter(hasVisualMass);
+    // Native text-only cross-attention is valid network evidence, not an image heatmap.
+    if(!visualLayers.some(r=>r.layer===s.nativeAttentionLayer))s.nativeAttentionLayer=visualLayers.find(r=>r.layer.startsWith('dit.'))?.layer||visualLayers[0]?.layer||layers[0].layer;
     const bar=diagnosticNode('div',null,'diag-native-toolbar'),label=diagnosticNode('label','原生注意力 '),select=diagnosticNode('select');
     select.setAttribute('aria-label','注意力层');
-    for(const layer of layers){const option=diagnosticNode('option',layer.layer.startsWith('dit.')?'DiT · '+layer.layer.split('.').at(-1):'VLM · '+layer.layer.split('.').at(-1));option.value=layer.layer;select.append(option);}
+    for(const layer of layers){const option=diagnosticNode('option',(layer.layer.startsWith('dit.')?'DiT · ':'VLM · ')+layer.layer.split('.').at(-1)+(hasVisualMass(layer)?'':' · 无视觉权重'));option.value=layer.layer;option.disabled=visualLayers.length>0&&!hasVisualMass(layer);select.append(option);}
     select.value=s.nativeAttentionLayer;select.onchange=()=>{s.nativeAttentionLayer=select.value;draw();};label.append(select);bar.append(label);
     const toggle=diagnosticNode('button',s.nativeOriginal?'显示注意力':'显示处理图像');toggle.type='button';toggle.onclick=()=>{s.nativeMask=false;s.nativeOriginal=!s.nativeOriginal;draw();};bar.append(toggle);body.append(bar);
-    const layer=layers.find(r=>r.layer===s.nativeAttentionLayer),max=Math.max(1e-12,...layer.maps.flatMap(m=>m.weights));
+    const layer=layers.find(r=>r.layer===s.nativeAttentionLayer),hasVisual=hasVisualMass(layer),max=Math.max(1e-12,...layer.maps.flatMap(m=>m.weights));
     const targetEvidence=(data.native_capture?.samples||[]).find(r=>r.capture===sample)?.target_masks;
     let evidence=targetEvidence;
     if(targetEvidence?.candidates){
@@ -5012,13 +5015,18 @@
       const map=layer.maps.find(m=>m.name===cam.name);if(!map)continue;
       const card=diagnosticNode('div',null,'diag-camera-card'),head=diagnosticNode('div',null,'diag-camera-head');
       head.append(diagnosticNode('span',diagNativeCameraName(cam.name),'diag-camera-title'),diagnosticNode('span',(map.mass*100).toFixed(1)+'%','diag-camera-mass'));
-      const canvas=diagnosticNode('canvas');canvas.width=cam.cols*8;canvas.height=cam.rows*8;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',diagNativeCameraName(cam.name)+'实际视觉 token 注意力');canvas.className='diag-native-map';
+      const canvas=diagnosticNode('canvas');canvas.width=cam.cols*24;canvas.height=cam.rows*24;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',diagNativeCameraName(cam.name)+'实际视觉 token 注意力');canvas.className='diag-native-map';
       const paint=image=>{
+        if(image){canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;}
         const ctx=canvas.getContext('2d');if(!ctx)return;
         ctx.fillStyle='#15283d';ctx.fillRect(0,0,canvas.width,canvas.height);
         if(image)ctx.drawImage(image,0,0,canvas.width,canvas.height);
-        if(!s.nativeOriginal){
-          map.weights.forEach((v,i)=>{const x=v/max;if(!image||x>.002){ctx.fillStyle='rgba('+Math.round(20+235*x)+','+Math.round(75+115*(1-x))+','+Math.round(150*(1-x))+','+(image?Math.min(.83,.10+.73*x):1)+')';ctx.fillRect((i%cam.cols)*8,Math.floor(i/cam.cols)*8,8,8);}});
+        if(!s.nativeOriginal&&hasVisual){
+          const w=canvas.width/cam.cols,h=canvas.height/cam.rows;
+          map.weights.forEach((v,i)=>{if(!diagFinite(v)||v<=0)return;const x=Math.min(1,v/max);
+            ctx.fillStyle='rgba(255,'+Math.round(195*(1-x))+',32,'+(image ? .65*x : x)+')';
+            ctx.fillRect((i%cam.cols)*w,Math.floor(i/cam.cols)*h,w,h);
+          });
         }
       };
       const rawKey=cam.wire_key||cam.name;
@@ -5031,15 +5039,20 @@
           const img=diagnosticNode('img');img.src='data:image/png;base64,'+mask.png;img.alt='原生实例分割 · '+evidence.target;img.className='diag-native-map';
           img.onerror=()=>{if(img.isConnected)img.replaceWith(missing('真值图像读取失败'));};card.append(img);
         }else card.append(missing('该相机未采集真值'));
-      }else if(s.nativeOriginal&&!cam.thumbnail)card.append(missing('原图未记录'));
-      else{
-        card.append(canvas);paint(null);
-        if(cam.thumbnail){const image=new Image();image.onload=()=>{if(canvas.isConnected)paint(image);};image.onerror=()=>{if(canvas.isConnected&&s.nativeOriginal)canvas.replaceWith(missing('原图读取失败'));};image.src='data:image/jpeg;base64,'+cam.thumbnail;}
+      }else if(!cam.thumbnail){
+        if(s.nativeOriginal||!hasVisual)card.append(missing('处理后图像未记录'));
+        else{card.append(canvas);paint(null);card.append(missing('仅 token 网格，未记录背景图像'));}
+      }else{
+        card.append(canvas);
+        const image=new Image();image.onload=()=>{if(canvas.isConnected)paint(image);};image.onerror=()=>{if(canvas.isConnected)canvas.replaceWith(missing('处理后图像读取失败'));};image.src='data:image/jpeg;base64,'+cam.thumbnail;
       }
       card.append(diagnosticNode('small',!mask?'目标真值未采集':mask.pixels===0?'目标不可见':diagFinite(metric?.enrichment)&&diagFinite(metric?.camera_conditioned_mass)?'目标 '+(100*metric.camera_conditioned_mass).toFixed(1)+'% · 富集 '+metric.enrichment.toFixed(2)+'×'+(diagFinite(metric.peak_hit)?' · 峰值命中 '+(100*metric.peak_hit).toFixed(0)+'%':''):'已采集真值 · 未核对输入几何','diag-key'));
       grid.append(card);
     }
-    body.append(diagnosticNode('div','实际 token 权重 · '+layer.query_count+' 个采样 Query · 同帧共用色标'+(evidence?' · 目标 '+(({microwave:'微波炉',bag:'爆米花袋'})[evidence.target_key]||evidence.target):''),'diag-key'));
+    const shape=sample.cameras.map(c=>c.rows+'×'+c.cols);
+    const gridLabel=[...new Set(shape)].join(' / ');
+    const aligned=evidence?.metrics?.some(v=>v.layer===layer.layer&&diagFinite(v.camera_conditioned_mass));
+    body.append(diagnosticNode('div',(hasVisual?'实际 '+gridLabel+' token 网格 · '+layer.query_count+' 个采样 Query · 同帧相对色标':'此采样无非零视觉权重，仅显示图像，不绘制热图')+(evidence?' · 目标 '+(({microwave:'微波炉',bag:'爆米花袋'})[evidence.target_key]||evidence.target)+(aligned?'':' · 目标统计未对齐'):'') ,'diag-key'));
     diagExplain(body,'原生 Q/K 注意力经过实际输出一致性检查。VLM 使用序列末尾有效 token，DiT 使用选定动作 Query；相机百分比不是目标覆盖率。图像为实际预处理输入，不是原始像素标定结果。');
     return true;
   }
