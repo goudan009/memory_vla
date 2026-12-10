@@ -12,15 +12,15 @@ def free_mib(row):
 
 
 def choose_sim(gpus, reserved, episodes, require_dual=False):
-    for index in (0, 1):
-        row = next((g for g in gpus if g["index"] == index), None)
-        if not row or index in reserved:
-            continue
-        free = free_mib(row)
+    candidates = [(index, free_mib(row)) for index in (0, 1)
+                  for row in gpus if row["index"] == index and index not in reserved]
+    for index, free in candidates:
         if free >= 32 * 1024 and episodes % 2 == 0:
             return index, 2
-        if not require_dual and free >= 10 * 1024:
-            return index, 1
+    if not require_dual:
+        for index, free in candidates:
+            if free >= 10 * 1024:
+                return index, 1
     return None
 
 
