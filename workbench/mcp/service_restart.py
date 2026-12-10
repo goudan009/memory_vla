@@ -360,7 +360,8 @@ async def preview(root, client, target, expected_commit):
                                       and http_unit.get('stop_hooks_clear') is True))
     keep = await inventory(client,root,allow_detached=allow_detached)
     bound = {'target':target,'expected_commit':expected_commit,'units':units,
-             'protected_ids':sorted(job['id'] for job in keep)}
+             'protected_ids':sorted(job['id'] for job in keep),
+             'worker_identities':sorted([{k:job[k] for k in ('id','kind','pid','process_start','start_ticks','port','output','checkpoint_sha256') if k in job} for job in keep],key=lambda j:j['id'])}
     sha = hashlib.sha256(json.dumps(bound,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     return dict(ok=True,status='preview',preview_sha256=sha,**bound,protected_jobs=keep,
                 observed_service_processes=observed,
@@ -452,7 +453,7 @@ def verify_protected_after(before, rows, root=ROOT):
                     or any(current.get(k)!=job[k] for k in
                            ('pid','start_ticks','port','checkpoint_sha256'))):
                 raise ValueError('protected inference not verified: '+job['id'])
-            verified.append(dict(id=job['id'],state='ready',kind=kind,pid=current['pid']))
+            verified.append(dict(id=job['id'],state=current['state'],kind=kind,pid=current['pid']))
             continue
         progress=current.get('progress') or {}
         state=current.get('state')
