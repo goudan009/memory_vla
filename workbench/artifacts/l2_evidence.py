@@ -3,7 +3,7 @@
 No raw images, no new job or file access, no guessed geometry. Native and
 legacy structural attention are separate measurements, never pooled.
 """
-from benchmarks.b1k2026.evaluation.l2_checkpoint_audit import measure, number, summarize
+from benchmarks.b1k2026.evaluation.l2_checkpoint_audit import measure, summarize
 
 
 def _rows(sample, target):
@@ -50,7 +50,10 @@ def compact(data):
     layers=sorted({a["layer"] for s in samples for a in s.get("capture",{}).get("attention",[])})
     sampling=[dict(control_tick=s["control_tick"],
         observation_sha256=s.get("observation_sha256"),request_id=s.get("request_id"),
-        layers=[dict(layer=a["layer"],query_count=a.get("query_count"),context_max_error=a.get("context_max_error")) for a in s.get("capture",{}).get("attention",[])]) for s in samples]
+        layers=[dict(layer=a["layer"],query_count=a.get("query_count"),context_max_error=a.get("context_max_error")) for a in s.get("capture",{}).get("attention",[])],
+        errors=s.get("capture",{}).get("errors",[]),
+        attention_status=s.get("capture",{}).get("attention_status",{}),
+        cameras=[dict(name=c.get("name"),rows=c.get("rows"),cols=c.get("cols"),wire_key=c.get("wire_key"),geometry_status=c.get("geometry_status")) for c in s.get("capture",{}).get("cameras",[])]) for s in samples]
     # Keep legacy evidence separately; omit decoded chunk/image IDs and
     # retain only numeric or short categorical fields from the bound reader.
     legacy=[]
