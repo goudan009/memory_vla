@@ -102,3 +102,43 @@ def displacement_response(target_delta, endpoint_delta, *, paired_verified=False
         return {"valid":False,"reason":"zero target displacement"}
     gain=float(p@t/denom)
     return {"valid":True,"gain":gain,"orthogonal_error_m":float(np.linalg.norm(p-gain*t))}
+
+
+def token_centers_raw(camera, raw_hw):
+    """Map native visual token centres to calibrated raw RGB pixel centres.
+
+    Only byte-verified identity or the existing square replay descriptor and
+    known full-frame Qwen resize are accepted. No camera calibration implied.
+    """
+    from .native_visual_geometry import _descriptor_ok
+    rows,cols=camera.get("rows"),camera.get("cols")
+    if type(rows) is not int or type(cols) is not int or min(rows,cols)<1 or rows*cols>2048:
+        raise ValueError("invalid token grid")
+    if len(raw_hw)!=2 or any(type(x) is not int or x<=0 for x in raw_hw):
+        raise ValueError("invalid raw RGB shape")
+    geom=camera.get("token_geometry") or {}
+    if geom.get("kind")!="qwen_full_frame_resize_v1":
+        raise ValueError("unverified token resize")
+    token_hw=geom.get("token_hw")
+    if not isinstance(token_hw,list) or len(token_hw)!=2 or any(type(x) is not int or x<=0 for x in token_hw):
+        raise ValueError("invalid token image shape")
+    if token_hw[0]%rows or token_hw[1]%cols:
+        raise ValueError("token grid does not tile processed image")
+    if token_hw[0]//rows != token_hw[1]//cols:
+        raise ValueError("inconsistent token patch size")
+    y,x=np.meshgrid((np.arange(rows)+.5)/rows,(np.arange(cols)+.5)/cols,indexing="ij")
+    spec=camera.get("verified_rgb_geometry")
+    if camera.get("raw_grid_aligned") is True and spec is None:
+        if geom.get("source_hw")!=list(raw_hw):
+            raise ValueError("identity RGB shape mismatch")
+        u=x*raw_hw[1]-.5
+        v=y*raw_hw[0]-.5
+    elif _descriptor_ok(spec):
+        if list(raw_hw)!=[spec["input"],spec["input"]] or geom.get("source_hw")!=[spec["output"],spec["output"]]:
+            raise ValueError("replayed RGB shape mismatch")
+        x0,y0,x1,y1=spec["crop_xyxy"]
+        u=(x0+x*(x1-x0))*spec["input"]/spec["first_resize"]-.5
+        v=(y0+y*(y1-y0))*spec["input"]/spec["first_resize"]-.5
+    else:
+        raise ValueError("raw RGB mapping not verified")
+    return np.stack([u,v],axis=-1).reshape(-1,2)
