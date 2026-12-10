@@ -7,6 +7,7 @@ the MCP process never implies successful completion of the restart.
 from __future__ import annotations
 
 import argparse
+from contextlib import asynccontextmanager, ExitStack
 import asyncio
 import hashlib
 import json
@@ -506,6 +507,25 @@ def verify_protected_after(before, rows, root=ROOT):
     return verified
 
 
+@asynccontextmanager
+async def acquire_maintenance(root, timeout=120):
+    """Wait for a short actual submission transaction, never for GPU jobs."""
+    deadline=time.monotonic()+timeout
+    stack=ExitStack()
+    while True:
+        try:
+            stack.enter_context(maintenance_guard(root,exclusive=True))
+            break
+        except MaintenanceBusy:
+            if time.monotonic()>=deadline:
+                raise
+            await asyncio.sleep(1)
+    try:
+        yield
+    finally:
+        stack.close()
+
+
 async def execute(root,request_id):
     row = read_receipt(root,request_id)
     if not row or row.get('status') != 'scheduled':
@@ -514,7 +534,7 @@ async def execute(root,request_id):
     write_receipt(root,row)
     client = WorkbenchClient('http://127.0.0.1:8765',timeout=45)
     try:
-        with maintenance_guard(root,exclusive=True):
+        async with acquire_maintenance(root):
             fresh = await preview(root,client,row['target'],row['expected_commit'])
             if fresh['preview_sha256'] != row['preview_sha256']:
                 raise ValueError('pre-restart service/job identity changed; no restart')
