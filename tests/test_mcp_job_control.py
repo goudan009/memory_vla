@@ -164,6 +164,45 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
             _request_config("evaluation", {"use_existing_policy": False})
 
 
+    def test_act_native_fields_are_scoped(self):
+        training = dict(method_family="ACT", version="ACT", task=40,
+            run_id="b1k2026__act__task40__engineering001", initiator="agent",
+            agent_plan={"version":"v001","node":"ACT-ENG003"}, dataset="/dataset",
+            checkpoint="from_scratch", steps=300, batch_size=16, gpu_index=0,
+            enqueue=False, notes="ACT engineering baseline")
+        self.assertEqual(_request_config("training",training)["device"],"a100")
+        for bad in (dict(training, whole_body_fk={}),dict(training, enqueue=True),
+                    dict(training,run_id="b1k2026__v0__v00__train009"),
+                    dict(training,method_family="V0"),dict(training,task=0)):
+            with self.assertRaises(WorkbenchError):
+                _request_config("training",bad)
+        req = dict(method_family="ACT",checkpoint="/checkpoint",gpu_index=0,
+                   port=5585,task=40,lifecycle="temporary")
+        self.assertEqual(_request_config("inference",req)["task"],40)
+        with self.assertRaises(WorkbenchError):
+            _request_config("inference",dict(req,source_dir="/unexpected"))
+
+    async def test_act_policy_family_binding_and_stop_route(self):
+        control = Fake()
+        req = dict(method_family="ACT",version="ACT",task="make_microwave_popcorn",
+                   protocol="b1k2026_websocket",use_existing_policy=True,
+                   gpu_index=0,rollouts=10,seed=42,policy_host="a100",policy_port=5585,
+                   model_role="act",language_mode="none",engineering_only=True,
+                   checkpoint="/checkpoint",checkpoint_sha256=control.sha)
+        with self.assertRaises(WorkbenchError):
+            await control.preview("evaluation",req)
+        control.rows["inference"][0]["method_family"]="ACT"
+        await control.preview("evaluation",req)
+        await control.stop("inference","123:456")
+        self.assertEqual(control.calls[-1][2]["method_family"],"ACT")
+        control.rows["evaluation"]=[dict(id="abcdef",state="running",method_family="ACT",
+            output="/nvme3/projects/memory_vla/Output/B1k2026/engineering/act-workbench-integration/runs/b1k2026__act__task40__engineering001/evaluations/step000300/task040/eval001")]
+        await control.stop("evaluation","abcdef")
+        self.assertIn("act-workbench-integration",control.calls[-1][2]["run"])
+        control.rows["evaluation"][0]["output"]="/tmp/other"
+        with self.assertRaises(WorkbenchError):
+            await control.stop("evaluation","abcdef")
+
     async def test_native_transport_uses_only_fixed_route_and_json(self):
         calls = []
 

@@ -47,6 +47,30 @@ ALLOWED = {
         video_steps_per_render engineering_smoke engineering_id
         diagnostic_capture native_diagnostics stage_selection device""".split()),
 }
+# The official LeRobot ACT engineering baseline has an independent native
+# contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
+ACT_RUN_ID = re.compile(r"b1k2026__act__task40__engineering\d{3,}")
+ACT_ALLOWED = {
+    "training": set("""method_family version benchmark device task dataset checkpoint
+        run_id initiator agent_plan notes enqueue steps batch_size num_workers
+        video_backend learning_rate save_freq log_freq seed gpu_index""".split()),
+    "inference": set("""method_family benchmark device checkpoint gpu_index port
+        task lifecycle""".split()),
+    "evaluation": set("""method_family version benchmark device protocol task
+        instance rollouts seed gpu_index policy_host policy_port use_existing_policy
+        video_steps_per_render record_video notes attempt model_role language_mode
+        engineering_only checkpoint checkpoint_sha256""".split()),
+}
+
+
+def _is_act(row: dict[str, Any]) -> bool:
+    spec = row.get("serve_spec")
+    spec = spec if isinstance(spec, dict) else {}
+    return (row.get("method_family") == "ACT" or row.get("version") == "ACT"
+            or row.get("model_role") == "act" or row.get("method") == "act"
+            or spec.get("method_family") == "ACT")
+
+
 # Only registered native B1K diagnostics, not arbitrary benchmark commands.
 BENCHMARK_KINDS = {"b1k2026_stage_restore", "b1k2026_action_diagnostic", "b1k2026_offline_diagnostic"}
 BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
@@ -128,7 +152,12 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
     kind = _kind(kind)
     if kind == "benchmark":
         return _benchmark_config(request)
-    if not isinstance(request, dict) or set(request) - ALLOWED[kind]:
+    if not isinstance(request, dict):
+        raise _fail("explicit native job request required")
+    act = request.get("method_family") == "ACT"
+    if not act and _is_act(request):
+        raise _fail("ACT requests require explicit method_family=ACT")
+    if set(request) - (ACT_ALLOWED[kind] if act else ALLOWED[kind]):
         raise _fail("unsupported native job fields")
     config = dict(request)
     if config.get("benchmark", BENCHMARK) != BENCHMARK:
@@ -143,14 +172,22 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         if (not isinstance(config.get("agent_plan"), dict)
                 or set(config["agent_plan"]) != {"version", "node"}):
             raise _fail("training requires agent_plan {version,node}")
-        if not re.fullmatch(r"b1k2026__v0__v(?:00|01|02)__train\d{3,}(?:__preflight\d{3,})?",
-                            str(config.get("run_id", ""))):
+        pattern = ACT_RUN_ID if act else re.compile(r"b1k2026__v0__v(?:00|01|02)__train\d{3,}(?:__preflight\d{3,})?")
+        if not pattern.fullmatch(str(config.get("run_id", ""))):
             raise _fail("explicit canonical training run_id required")
         if not config.get("gpus") and type(config.get("gpu_index")) is not int:
             raise _fail("explicit training GPU selection required")
+        if act and (config.get("version") != "ACT" or config.get("task") != 40
+                    or config.get("checkpoint") != "from_scratch"
+                    or config.get("enqueue") is not False
+                    or type(config.get("gpu_index")) is not int
+                    or type(config.get("steps")) is not int or config["steps"] <= 0):
+            raise _fail("ACT requires a single-GPU Task40 from-scratch engineering request")
     if kind == "inference":
         if type(config.get("gpu_index")) is not int or type(config.get("port")) is not int:
             raise _fail("explicit inference GPU and port required")
+        if act and config.get("task") != 40:
+            raise _fail("ACT inference currently supports Task40 only")
     if kind == "evaluation":
         if config.get("protocol") != "b1k2026_websocket":
             raise _fail("native b1k2026_websocket protocol required")
@@ -164,6 +201,13 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
             raise _fail("explicit evaluation seed required")
         if not isinstance(config.get("policy_host"), str) or type(config.get("policy_port")) is not int:
             raise _fail("explicit policy host and port required")
+        if act and (config.get("version") != "ACT"
+                    or config.get("task") != "make_microwave_popcorn"
+                    or config.get("model_role") != "act" or config.get("language_mode") != "none"
+                    or config.get("engineering_only") is not True
+                    or not isinstance(config.get("checkpoint"), str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", str(config.get("checkpoint_sha256", "")))):
+            raise _fail("ACT evaluation requires exact Task40 engineering checkpoint identity")
     if len(_json(config)) > MAX_BODY:
         raise _fail("native request exceeds 8192 bytes")
     return config
@@ -178,7 +222,10 @@ def _identity(kind: str, row: dict[str, Any]) -> str:
         if type(pid) is int and pid > 0 and str(ticks).isdigit() and int(ticks) > 0:
             return f"{pid}:{ticks}"
         return "unknown"
-    return _job_id(row)
+    identity = _job_id(row)
+    if kind == "training" and identity == "unknown" and ACT_RUN_ID.fullmatch(str(row.get("run_id", ""))):
+        return row["run_id"]
+    return identity
 
 
 def _evaluation_reference(row: dict[str, Any]) -> str:
@@ -191,9 +238,11 @@ def _evaluation_reference(row: dict[str, Any]) -> str:
             path = path.relative_to(PROJECT)
         except ValueError:
             raise _fail("evaluation output is outside the project") from None
-    if ".." in path.parts or not re.fullmatch(
-        r"Output/B1k2026/v0/v(?:00|01|02)/.+/eval/task\d{3}/eval\d+", str(path)
-    ):
+    pattern = (
+        r"Output/B1k2026/engineering/act-workbench-integration/runs/b1k2026__act__task40__engineering\d{3,}/evaluations/step\d{6,}/task040/eval\d+"
+        if _is_act(row) else r"Output/B1k2026/v0/v(?:00|01|02)/.+/eval/task\d{3}/eval\d+"
+    )
+    if ".." in path.parts or not re.fullmatch(pattern, str(path)):
         raise _fail("evaluation is not a canonical native task output")
     return str(path)
 
@@ -360,6 +409,8 @@ class JobControl:
                        and _identity("inference", r) != "unknown"]
             if len(matches) != 1:
                 raise _fail("policy endpoint must match one ready native A100 service")
+            if _is_act(matches[0]) != _is_act(config):
+                raise _fail("ready policy method family mismatch")
             expected = config.get("checkpoint_sha256")
             actual = _checkpoint_hash("inference", matches[0])
             if expected and actual != expected:
@@ -498,6 +549,8 @@ class JobControl:
         if kind == "benchmark" and _identity(kind, receipt) == "unknown":
             raise _fail("Native benchmark start receipt missing exact job identity; inspect inventory; do not retry",
                         "submission_unknown")
+        if config.get("method_family") == "ACT" and kind == "training" and _identity(kind, receipt) != config["run_id"]:
+            raise _fail("ACT receipt missing exact run identity; inspect inventory; do not retry", "submission_unknown")
         expected = _checkpoint_hash(kind, preview["native_preview"])
         actual = _checkpoint_hash(kind, receipt)
         if expected and actual and actual != expected:
@@ -580,6 +633,10 @@ class JobControl:
                 raise _fail("only a live training job may be paused at the next checkpoint")
             config.update(run=row.get("run") or row.get("training_run_id") or job_id,
                           next_checkpoint=True)
+            if _is_act(row):
+                # ACT currently has no scheduled checkpoint-boundary pause.
+                # Do not disguise an immediate stop as a GR00T safe pause.
+                raise _fail("ACT checkpoint-preserving pause is not yet supported")
         elif kind == "inference":
             if state not in ("ready", "loading"):
                 raise _fail("only a live inference service may be stopped")
@@ -587,6 +644,12 @@ class JobControl:
                 if row.get(key) is None:
                     raise _fail("native process identity incomplete")
                 config[key] = row[key]
+            if _is_act(row):
+                config["method_family"] = "ACT"
+                if isinstance(config["checkpoint"], dict):
+                    config["checkpoint"] = config["checkpoint"].get("path")
+                if not isinstance(config["checkpoint"], str) or not config["checkpoint"]:
+                    raise _fail("ACT checkpoint identity missing")
         elif kind == "benchmark":
             if state not in ("starting", "running", "stopping"):
                 raise _fail("only an active native benchmark may be stopped")
