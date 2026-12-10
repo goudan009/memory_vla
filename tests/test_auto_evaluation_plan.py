@@ -108,3 +108,32 @@ class CheckpointQueueAttachmentTests(unittest.TestCase):
             self.assertNotEqual(second["id"], plan["id"])
             self.assertEqual(len(reload.snapshot()["plans"]), 2)
             self.assertTrue(reload.protected("run010"))
+
+
+class VersionRouteRetryTests(unittest.TestCase):
+    def test_retries_only_definite_pre_submit_version_failure(self):
+        root = '/test/run002'
+        ckpt = root + '/step005000/checkpoint'
+        receipt = dict(id='old-pipe', state='failed', error_phase='evaluation_prepare',
+            message='new B1K-2026 evaluations require a canonical Output/B1k2026 checkpoint; legacy output is read-only',
+            request=dict(evaluation=dict(version='V_0_0', checkpoint=ckpt, checkpoint_sha256='sha')))
+        class Pipeline:
+            def snapshot(self, benchmark):
+                return [receipt]
+        class Adapter:
+            def training_jobs(self):
+                return [dict(id='run002', version='V_0_2', output=root, state='running', worker_alive=True)]
+            def evaluations(self):
+                return []
+            def catalog(self):
+                return dict(checkpoints=[])
+        with tempfile.TemporaryDirectory() as directory:
+            auto = AutoEvaluation(Path(directory), Pipeline(), Adapter(), threading.RLock())
+            auto.plans['plan'] = dict(id='plan', run='run002', config={}, items={
+                '5000': dict(step=5000, state='review', pipeline_id='old-pipe', checkpoint_sha256='sha')})
+            auto.tick()
+            item = auto.plans['plan']['items']['5000']
+            self.assertEqual(item['state'], 'waiting_checkpoint')
+            self.assertEqual(item['previous_pipeline_id'], 'old-pipe')
+            self.assertIsNone(item['pipeline_id'])
+            self.assertEqual(item['retry_generation'], 1)
