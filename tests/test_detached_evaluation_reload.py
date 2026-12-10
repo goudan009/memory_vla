@@ -84,3 +84,15 @@ def test_cross_namespace_uses_durable_live_identity(runner):
             s.detached_evaluation(dict(job,process_start='12346'),root)
     with patch.object(s,'unit_state',return_value=unit),patch.object(s,'manager_cgroup_pids',return_value={123}):
         with pytest.raises(ValueError): s.detached_evaluation(job,root)
+
+
+def test_cross_namespace_live_handle_without_historical_index(runner):
+    root,job=runner
+    script=root/'benchmarks/b1k2026/evaluation/runner.py'
+    job=dict(job,pid=900000001,process_start='12345',
+             runner_command=f'{sys.executable} {script} --output {job["output"]}')
+    unit=dict(unit=s.TARGETS['workbench'][0],pid=123,control_group='/test',kill_mode='process',stop_hooks_clear=True)
+    with patch.object(s,'unit_state',return_value=unit),patch.object(s,'manager_cgroup_pids',return_value={123,job['pid']}):
+        assert s.detached_evaluation(job,root)['process_start']=='12345'
+        with pytest.raises(ValueError):
+            s.detached_evaluation(dict(job,runner_command='python unrelated.py --output '+job['output']),root)
