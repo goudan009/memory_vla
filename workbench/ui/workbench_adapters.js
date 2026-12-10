@@ -94,13 +94,24 @@
     if(report?.training)return report.training;
     return (d?.log||'').split('\n').flatMap(line=>{try{const p=JSON.parse(line);return finite(p.step)&&finite(p.loss)?[p]:[];}catch{return [];}});
   }
+  // Legacy snapshots may expose only the scheduler horizon as max_steps.
+  // The current execution limit is the earlier of the configured budget and a manual pause.
+  function nativeBudget(j={},c={}){
+    const positive=n=>Number.isInteger(n)&&n>0;
+    const horizon=[j.scheduler_max_steps,c.optimizer_steps,c.request?.finetune?.max_steps,j.max_steps].find(positive);
+    const limits=[horizon,j.planned_stop_steps,c.request?.stop_after_steps].filter(positive);
+    const planned=limits.length?Math.min(...limits):null;
+    const targets=[planned,j.stop_after_step,j.max_steps].filter(positive);
+    const target=targets.length?Math.min(...targets):null;
+    return {max_steps:target,planned_stop_steps:planned,scheduler_max_steps:horizon??null};
+  }
   function nativeJob(j,d){
     if(j.benchmark!=='b1k2026')throw Error('训练记录 Benchmark 不匹配');
     const c=d?.configuration||{},f=c.request?.finetune||{},last=d?.metrics?.at(-1),loss=d?.metrics?.filter(m=>finite(m.loss)).at(-1);
     return {...readonly,...j,training_id:j.run,train_number:j.formal_training_number||j.train_number,model_version:j.version,method:'baseline',status:j.state,
       category:j.category==='engineering_test'?'engineering_preflight':j.category,
       tasks:c.tasks||j.tasks,task:(c.tasks||j.tasks||[]).join('_')||j.task,
-      gpus:Array.isArray(j.gpus)?j.gpus.join(','):j.gpu_index==null?null:String(j.gpu_index),max_steps:c.optimizer_steps??j.max_steps,
+      gpus:Array.isArray(j.gpus)?j.gpus.join(','):j.gpu_index==null?null:String(j.gpu_index),...nativeBudget(j,c),
       last:last?{loss:loss?.loss,loss_step:loss?.step,seconds:last.step_seconds,decisions_per_second_end_to_end:last.samples_per_second,throughput_unit:'样本 / 秒',peak_allocated_gib:finite(last.cuda_peak_bytes)?last.cuda_peak_bytes/1024**3:null}:j.last,
       parameter_summary:d?{learning_rate:f.learning_rate,global_decisions:c.batch?.effective,checkpoint:c.request?.base_checkpoint}:j.parameter_summary,
       delete_block_reason:j.delete_block_reason||''};
@@ -115,15 +126,16 @@
     for(const key of ['base','torso','left_arm','right_arm','left_gripper','right_gripper'])diagnostic_series[key]=series(m=>m.flow_loss?.[key]);
     const checkpoints=d.checkpoints??(i?.complete===true&&i.run_id===(d.job?.training_run_id||d.job?.run)&&typeof i.checkpoint==='string'?[{path:i.checkpoint,step:i.optimizer_step,sha:i.checkpoint_sha256,tasks:i.tasks,language_mode:i.language_mode}]:[]);
     const recent=(d.metrics||[]).filter(m=>finite(m.step_seconds)&&m.step_seconds>0).slice(-20),last=d.metrics?.at(-1),average=mean(recent.map(m=>m.step_seconds));
-    const remaining=finite(c.optimizer_steps)&&finite(d.job?.step)?Math.max(0,c.optimizer_steps-d.job.step):null;
+    const budget=nativeBudget(d.job,c);
+    const remaining=finite(budget.max_steps)&&finite(d.job?.step)?Math.max(0,budget.max_steps-d.job.step):null;
     return {...d,config:c,notes:d.job?.notes,loss_series:points,curve:points,epochs:d.epochs||[],validation:d.validation||[],validation_scope:'fixed_heldout',
       curve_metadata:{has_epochs:!!d.epochs?.length,epochs_label:'Epoch 训练统计',
         epochs_curve_label:'完整 Epoch 训练 Loss 均值',include_partial_epochs:false,
         steps_label:'实际记录点 Loss',blocks_label:'实际记录点 Loss'},checkpoints,diagnostic_series,
       timing:{last_step_seconds:last?.step_seconds,elapsed_seconds:last?.elapsed_seconds,recent_mean_step_seconds:average,recent_samples:recent.length,
         remaining_steps:remaining,eta_seconds:live.has(d.job?.state)&&remaining!=null&&average!=null?remaining*average:null,scope:'recorded_training_intervals'},
-      training_parameters:{values:{steps:c.optimizer_steps,learning_rate:f.learning_rate,warmup_ratio:f.warmup_ratio,weight_decay:f.weight_decay,
-        accumulation:f.gradient_accumulation_steps,microbatch:c.batch?.microbatch,global_decisions:c.batch?.effective,seed:q.seed,gpus:q.gpus||[q.gpu_index],
+      training_parameters:{values:{steps:budget.planned_stop_steps,scheduler_steps:budget.scheduler_max_steps,stop_after_step:d.job?.stop_after_step,learning_rate:f.learning_rate,warmup_ratio:f.warmup_ratio,weight_decay:f.weight_decay,
+        accumulation:c.batch?.accumulation??f.gradient_accumulation_steps,microbatch:c.batch?.microbatch,global_decisions:c.batch?.effective,seed:q.seed,gpus:q.gpus||[q.gpu_index],
         tasks:c.tasks,checkpoint_interval:c.continuation?.checkpoint_policy?.mode==='steps'?null:f.save_steps,
         checkpoint_policy:c.continuation?.checkpoint_policy,dataset:q.data_manifest,gradient_checkpointing:q.gradient_checkpointing,
         observation_stride:q.observation_stride??1,sampling_phase:q.sampling_phase??0,

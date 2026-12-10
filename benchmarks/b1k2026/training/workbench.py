@@ -34,6 +34,7 @@ from benchmarks.b1k2026.capabilities import verified_engineering_run
 from benchmarks.b1k2026.artifact_paths import run_directory, find_run_directory, version_artifact_root
 from benchmarks.b1k2026.identity import allocate_train_number, run_id, preflight_id, validate_training_slot, parse_run_id
 from benchmarks.b1k2026.training.continuation import job_id, split_job_id, in_place, checkpoint_recipe
+from benchmarks.b1k2026.training.budget import execution_budget
 
 FINETUNE_REQUIRED = {'tune_llm', 'tune_visual', 'tune_projector', 'tune_diffusion_model',
     'state_dropout_prob', 'global_batch_size', 'gradient_accumulation_steps', 'dataloader_num_workers',
@@ -692,10 +693,13 @@ class V12TrainingManager:
                 state = dict(state, state='failed', error='worker exited before final state')
             state_for_row = dict(state)
             state_for_row.pop('checkpoint', None)
+            pause_target = (json.loads((marker.parent/'pause.request').read_text()).get('stop_after_step')
+                            if (marker.parent/'pause.request').is_file() else None)
+            budget = execution_budget(plan, pause_target)
             jobs.append(dict(id=job_id(plan), run=job_id(plan), training_run_id=plan['run_id'], benchmark='b1k2026',
                 version=plan.get('version'), display_version=plan.get('display_version'),
                 method_family=plan.get('method_family'), arm='baseline',
-                tasks=plan.get('tasks'),max_steps=plan.get('optimizer_steps'),training_scope=plan_scope(plan),
+                tasks=plan.get('tasks'),**budget,training_scope=plan_scope(plan),
                 initiator=plan['request'].get('initiator'),
                 parameter_summary=dict(learning_rate=(plan['request'].get('finetune') or {}).get('learning_rate'),
                     global_decisions=plan.get('batch',{}).get('effective'),
@@ -713,8 +717,7 @@ class V12TrainingManager:
                 queue=None if plan.get('continuation') else self._queue_state(plan['run_id']),
                 stop_step_editable=plan.get('stop_control')=='optimizer-step-v1',
                 stop_boundary='checkpoint' if plan.get('stop_control')=='optimizer-step-v1' else 'optimizer',
-                stop_after_step=(json.loads((marker.parent/'pause.request').read_text()).get('stop_after_step')
-                                 if (marker.parent/'pause.request').is_file() else None),
+                stop_after_step=pause_target,
                 can_delete_files=True, can_delete_checkpoint=True,delete_requires_preview=True,
                 checkpoint_interval=plan['request'].get('finetune',{}).get('save_steps'),
                 checkpoint_steps=plan['request'].get('checkpoint_steps'),
@@ -1160,12 +1163,13 @@ class V12TrainingManager:
             if not scheduled and request.get('step') is not None:
                 raise ValueError('此历史冻结 worker 只支持下一优化步保存暂停')
             target=request.get('step')
+            planned=execution_budget(plan)['planned_stop_steps']
             if scheduled and (request.get('next_checkpoint') is True or target is None):
                 interval=plan['request']['finetune']['save_steps']
-                target=min((step//interval+1)*interval,plan['optimizer_steps'])
+                target=min((step//interval+1)*interval,planned)
             if not scheduled:
                 target=step+1
-            if type(target) is not int or not step<target<=plan['optimizer_steps']:
+            if type(target) is not int or not step<target<=planned:
                 raise ValueError('停止步数须为未来整数步且不超过原训练预算')
             atomic(job / 'pause.request', dict(requested_at=datetime.datetime.now().isoformat(),stop_after_step=target))
             return dict(run=job_id(plan), state='pause_requested',stop_after_step=target, notes=plan['request']['notes'])

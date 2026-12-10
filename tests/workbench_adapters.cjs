@@ -361,3 +361,24 @@ test('N1.7 training diagnostics expose measured optimizer LR, global gradient an
  assert.deepEqual(detail.diagnostic_series.right_arm,[]);
  assert.deepEqual(detail.validation,[]);
 });
+
+test('native training budgets distinguish scheduler horizon, hard stop and manual pause',()=>{
+ const adapter=adapters.get('b1k2026').training;
+ for(const [limit,step] of [[120,48],[5000,1218]]){
+   const raw={job:{benchmark:'b1k2026',run:'fixture',state:'running',step,max_steps:20000},
+     configuration:{optimizer_steps:20000,request:{stop_after_steps:limit,finetune:{max_steps:20000,gradient_accumulation_steps:8}},batch:{microbatch:16,accumulation:4,effective:64}},
+     metrics:[{step,step_seconds:2.5}]};
+   const j=adapter.job(raw.job,raw),detail=adapter.detail(raw);
+   assert.equal(j.max_steps,limit);assert.equal(j.scheduler_max_steps,20000);
+   assert.equal(detail.training_parameters.values.steps,limit);
+   assert.equal(detail.training_parameters.values.scheduler_steps,20000);
+   assert.equal(detail.training_parameters.values.accumulation,4);
+   assert.equal(detail.timing.remaining_steps,limit-step);
+   assert.equal(detail.timing.eta_seconds,(limit-step)*2.5);
+   raw.job.stop_after_step=step+10;
+   assert.equal(adapter.job(raw.job,raw).max_steps,step+10);
+   assert.equal(adapter.detail(raw).timing.remaining_steps,10);
+ }
+ const summary=adapter.job({benchmark:'b1k2026',state:'running',max_steps:120,scheduler_max_steps:20000,planned_stop_steps:120});
+ assert.equal(summary.max_steps,120);assert.equal(summary.scheduler_max_steps,20000);
+});

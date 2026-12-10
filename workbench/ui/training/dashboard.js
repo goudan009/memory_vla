@@ -1830,7 +1830,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const tuningModes = {action_full:'动作头 / 记忆全参数微调',full:'全模型微调',lora:'LoRA 微调',custom:'自定义组件冻结'};
     el('train-recorded-params').innerHTML = parameterGroups([
       ['训练设置', [
-        ['训练总步数',steps(p.steps)],['学习率',p.learning_rate],['调度器',p.scheduler],['Warmup比例',p.warmup_ratio],['训练 GPU',p.gpus],
+        [p.scheduler_steps!=null?'实际训练预算':'训练总步数',steps(p.steps)],...(p.scheduler_steps!=null?[['学习率调度周期',steps(p.scheduler_steps)]]:[]),['学习率',p.learning_rate],['调度器',p.scheduler],['Warmup比例',p.warmup_ratio],['训练 GPU',p.gpus],
         ['梯度累积',p.accumulation??p.gradient_accumulation_steps],['有效Batch',p.global_decisions],['父checkpoint',p.parent_checkpoint?.checkpoint,true],['父累计步数',p.parent_cumulative_step],
         ['全局 Batch',p.global_windows_per_step == null ? null : p.global_windows_per_step + ' 窗口 / 优化步' +
           (p.global_decisions_max == null ? '' : '（最多 '+p.global_decisions_max+' 决策）')],
@@ -1992,12 +1992,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
     const epochValue=epoch?.current!=null?'第 '+epoch.current+' 轮':detail.epochs?.length?'第 '+detail.epochs.at(-1).epoch+' 轮':'未记录';
     const epochHint=epoch?.completed!=null?'已完成 '+epoch.completed+' 个完整 Epoch':'按实际数据遍历统计';
     const timing = detail.timing || {}, lastSeconds = timing.last_step_seconds ?? job?.last?.seconds;
-    const trainingEnded = ['completed','complete'].includes(job?.status) ||
-      (Number.isFinite(job?.step) && Number.isFinite(job?.max_steps) && job.max_steps > 0 && job.step >= job.max_steps);
+    const trainingEnded = ['completed','complete'].includes(job?.status);
+    const trainingPaused = job?.status==='paused';
     const trainingActive = ['training','running'].includes(job?.status);
-    const etaValue = trainingEnded ? '已结束' : trainingActive && Number.isFinite(timing.eta_seconds) && timing.eta_seconds > 0 ? timeSpan(timing.eta_seconds) : '—';
-    const etaHint = trainingEnded ? '独立验证另计' : trainingActive ? (etaValue==='—'?'等待计时记录':'按近期步耗时估算') : job?.status==='validating'?'验证中，暂不估算':'非训练中';
-    const metrics = [['训练步数', (job?.step ?? '—') + ' / ' + (job?.max_steps ?? '—'), '优化器更新次数'],
+    const etaValue = trainingEnded ? '已结束' : trainingPaused ? '已暂停' : trainingActive && Number.isFinite(timing.eta_seconds) && timing.eta_seconds > 0 ? timeSpan(timing.eta_seconds) : '—';
+    const etaHint = trainingEnded ? '独立验证另计' : trainingPaused ? '恢复后按剩余预算估算' : trainingActive ? (etaValue==='—'?'等待计时记录':'按近期步耗时估算') : job?.status==='validating'?'验证中，暂不估算':'非训练中';
+    const metrics = [['训练步数', (job?.step ?? '—') + ' / ' + (job?.max_steps ?? '—'), job?.scheduler_max_steps!=null&&job.scheduler_max_steps!==job.max_steps?'实际停止目标 · 调度 '+job.scheduler_max_steps+' 步':'优化器更新次数'],
       ['Epoch',epochValue,epochHint],
       ['训练 Loss', fmt(job?.last?.loss), job?.last?.loss_step!=null?'step '+job.last.loss_step+' · 日志记录值':'最近已记录的训练损失'],
       ['验证 Loss',latestValidation?fmt(latestValidation.validation_loss):'未验证',latestValidation?'checkpoint step '+latestValidation.step:'尚无有效验证结果'],
