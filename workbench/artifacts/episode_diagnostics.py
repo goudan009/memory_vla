@@ -481,4 +481,5 @@ def read(directory,row):
     from .target_mask_publish import read_target
     data=read_target(attach_spatial(data,directory,row,_terminal),directory,row)
     from .native_inference_diagnostics import attach as attach_native
-    return attach_native(data,directory,row,_terminal)
+    from .l2_evidence import attach as attach_l2
+    return attach_l2(attach_native(data,directory,row,_terminal))
