@@ -40,7 +40,7 @@ def target_mask(seg, labels, target):
     seg = array(seg)
     if seg.ndim==3 and seg.shape[-1]==1:
         seg=seg[...,0]
-    if seg.ndim!=2 or seg.dtype.kind not in "ui":
+    if seg.ndim!=2 or seg.size==0 or seg.dtype.kind not in "ui":
         raise ValueError("invalid instance segmentation")
     if not isinstance(labels,dict):
         raise ValueError("instance ID mapping unavailable")
@@ -51,45 +51,102 @@ def target_mask(seg, labels, target):
     matches = [i for i,name in ids.items() if name==target]
     return np.isin(seg,matches),matches
 
-class TargetMaskCapture:
-    def __init__(self, robot, predicates, output):
-        from omnigibson.sensors import VisionSensor
-        obj=predicates.objects["bag"]
-        if obj.name!=BAG:
-            raise ValueError("unexpected Task40 object identity")
-        self.target=obj.name
-        self.sensors=[s for s in robot.sensors.values() if isinstance(s,VisionSensor) and "rgb" in s.modalities]
-        if len(self.sensors)!=3:
-            raise ValueError("expected three RGB camera sensors")
-        self.output=Path(output)/"target_mask_sidecars"
-        self.output.mkdir(exist_ok=False)
-        self.count=0
-        self.originals=[]
+class DiagnosticMaskUnavailable(RuntimeError):
+    """Optional instance evidence is not ready for this rendered frame."""
+
+
+class _InstanceSensorReader:
+    """Read attached diagnostic buffers without touching the policy get_obs.
+
+    Pinned OmniGibson VisionSensor (a8247a8) separates the annotator backend
+    from its active modality set. Attach only the diagnostic annotators,
+    never add modalities to the policy's observation space. Read via the
+    native preprocessing/remapping path with a scoped modality set.
+    """
+    def __init__(self, sensor):
+        self.sensor = sensor
+        self.attached = []
+        self.closed = False
+        required = ("seg_semantic", "seg_instance")
+        if (not isinstance(getattr(sensor, "_modalities", None), set)
+                or not isinstance(getattr(sensor, "_annotators", None), dict)
+                or not all(callable(getattr(sensor, name, None)) for name in
+                           ("_add_modality_to_backend", "_remove_modality_from_backend", "_get_obs"))):
+            raise DiagnosticMaskUnavailable("unsupported native sensor backend")
         try:
-            for sensor in self.sensors:
-                original=sensor.get_obs
-                existing=set(sensor.modalities)
-                self.originals.append((sensor,original,existing))
-                for mode in ("seg_semantic","seg_instance"):
-                    if mode not in sensor.modalities:
-                        sensor.add_modality(mode)
-                # Suppress newly added modalities at the robot observation
-                # boundary. The native policy sees precisely its old fields.
-                def filtered(original=original,existing=existing):
-                    obs,info=original()
-                    return ({k:v for k,v in obs.items() if k in existing},
-                            {k:v for k,v in info.items() if k in existing})
-                sensor.get_obs=filtered
+            for mode in required:
+                if sensor._annotators.get(mode) is None:
+                    self.attached.append(mode)
+                    sensor._add_modality_to_backend(mode)
         except Exception:
             self.close()
             raise
+
+    def read(self):
+        if self.closed:
+            raise DiagnosticMaskUnavailable("diagnostic reader closed")
+        sensor = self.sensor
+        original = sensor._modalities
+        try:
+            # This runs synchronously at the existing pack boundary. No
+            # extra render/physics step or policy observation/noise sampling.
+            sensor._modalities = {"rgb", "seg_semantic", "seg_instance"}
+            try:
+                obs, info = sensor._get_obs()
+            except Exception as error:
+                raise DiagnosticMaskUnavailable(
+                    f"diagnostic sensor {sensor.name}: {type(error).__name__}: {error}") from error
+        finally:
+            sensor._modalities = original
+        if any(k not in obs or array(obs[k]).size == 0 for k in ("rgb", "seg_semantic", "seg_instance")):
+            raise DiagnosticMaskUnavailable(f"empty diagnostic frame: {sensor.name}")
+        return obs, info
+
     def close(self):
-        for sensor,original,existing in reversed(self.originals):
-            sensor.get_obs=original
-            for mode in ("seg_instance","seg_semantic"):
-                if mode not in existing and mode in sensor.modalities:
-                    sensor.remove_modality(mode)
-        self.originals.clear()
+        self.closed = True
+        for mode in reversed(self.attached):
+            # Do not detach an annotator now owned by a native policy modality.
+            if mode not in self.sensor.modalities:
+                try:
+                    self.sensor._remove_modality_from_backend(mode)
+                except Exception as error:
+                    print("NATIVE_TARGET_MASK_DETACH_UNAVAILABLE " + type(error).__name__, flush=True)
+        self.attached.clear()
+
+
+def _readers(robot):
+    from omnigibson.sensors import VisionSensor
+    sensors = [s for s in robot.sensors.values()
+               if isinstance(s, VisionSensor) and "rgb" in s.modalities]
+    if len(sensors) != 3:
+        raise ValueError("expected three native RGB sensors")
+    readers = []
+    try:
+        for sensor in sensors:
+            readers.append(_InstanceSensorReader(sensor))
+    except Exception:
+        for reader in reversed(readers):
+            reader.close()
+        raise
+    return readers
+
+
+class TargetMaskCapture:
+    def __init__(self, robot, predicates, output):
+        obj = predicates.objects["bag"]
+        if obj.name != BAG:
+            raise ValueError("unexpected Task40 object identity")
+        self.target = obj.name
+        self.output = Path(output) / "target_mask_sidecars"
+        self.output.mkdir(exist_ok=False)
+        self.count = 0
+        self.readers = _readers(robot)
+
+    def close(self):
+        for reader in reversed(self.readers):
+            reader.close()
+        self.readers.clear()
+
     def capture(self, request):
         if self.count>=MAX_SAMPLES:
             raise ValueError("target mask capture budget exceeded")
@@ -101,10 +158,11 @@ class TargetMaskCapture:
             raise ValueError("expected three actual wire RGB fields")
         records=[]
         arrays={}
-        for sensor,original,_ in self.originals:
+        for reader in self.readers:
             # Read the same rendered sensor buffers immediately at pack.
             # The exact RGB hash is independently verified below.
-            obs,info=original()
+            sensor=reader.sensor
+            obs,info=reader.read()
             rgb=array(obs["rgb"])
             keys=[k for k,v in fields.items() if rgb_match(rgb,v)]
             if len(keys)!=1 or keys[0] in arrays:
@@ -131,27 +189,10 @@ class TargetMaskCapture:
 
 # Native stage instance evidence: same-render RGB identity, never policy input.
 class StageInstanceMasks:
-    def __init__(self,robot):
-        from omnigibson.sensors import VisionSensor
-        self.originals=[]
-        sensors=[s for s in robot.sensors.values() if isinstance(s,VisionSensor) and "rgb" in s.modalities]
-        if len(sensors)!=3:raise ValueError("expected three native RGB sensors")
-        try:
-            for sensor in sensors:
-                original=sensor.get_obs
-                existing=set(sensor.modalities)
-                self.originals.append((sensor,original,existing))
-                for mode in ("seg_semantic","seg_instance"):
-                    if mode not in sensor.modalities:sensor.add_modality(mode)
-                def filtered(original=original,existing=existing):
-                    obs,info=original()
-                    return ({k:v for k,v in obs.items() if k in existing},
-                            {k:v for k,v in info.items() if k in existing})
-                sensor.get_obs=filtered
-        except Exception:
-            self.close()
-            raise
-    close=TargetMaskCapture.close
+    def __init__(self, robot):
+        self.readers = _readers(robot)
+
+    close = TargetMaskCapture.close
 
     def capture(self,request,stage_id):
         import base64
@@ -177,8 +218,9 @@ class StageInstanceMasks:
         fields={k:v for k,v in request["fields"].items() if k.endswith("::rgb")}
         if len(fields)!=3:raise ValueError("three wire RGB fields required")
         result={}
-        for sensor,original,_ in self.originals:
-            obs,info=original()
+        for reader in self.readers:
+            sensor=reader.sensor
+            obs,info=reader.read()
             rgb=array(obs["rgb"])
             keys=[k for k,v in fields.items() if rgb_match(rgb,v)]
             if len(keys)!=1 or keys[0] in result:raise ValueError("ambiguous wire RGB match")
