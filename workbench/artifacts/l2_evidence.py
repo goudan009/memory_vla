@@ -16,7 +16,7 @@ def _targets(samples):
         e=s.get("target_masks") or {}
         if isinstance(e.get("candidates"),dict):
             values.update(k for k in e["candidates"] if isinstance(k,str))
-        elif e:
+        else:
             values.add(e.get("target_key") or e.get("target") or "unbound")
     return sorted(values)
 
@@ -62,6 +62,18 @@ def compact(data):
             legacy.append(dict(control_tick=s["control_tick"],request_id=s.get("request_id"),
                 **{k:row.get(k) for k in ("camera","group","kind","head","active","target_visible",
                     "target_pixels","uniform_target_mass","camera_mass","target_mass","enrichment","entropy","peak_hit")}))
+    calibration=[]
+    for s in samples:
+        e=s.get("target_masks") or {}
+        # Camera geometry is target independent. Use the first available
+        # candidate; no geometry is certified merely because RGB is bound.
+        if "candidates" in e:
+            e=next(iter(e["candidates"].values()),{})
+        for cam,entry in (e.get("cameras") or {}).items():
+            if isinstance(entry.get("camera_geometry"),dict):
+                calibration.append(dict(control_tick=s["control_tick"],camera=cam,
+                    request_id=s.get("request_id"),observation_sha256=s.get("observation_sha256"),
+                    rgb_fingerprint=entry.get("rgb_fingerprint"),**entry["camera_geometry"]))
     sensitivity=[]
     for s in samples:
         p=s.get("capture",{}).get("action_sensitivity")
@@ -76,7 +88,7 @@ def compact(data):
         vlm="recorded" if any(k.startswith("language.") for k in layers) else "not_recorded",
         dit="recorded" if any(k.startswith("dit.") for k in layers) else "not_recorded",
         legacy_rows=len(legacy),target_valid_rows=sum(x["status"]=="valid" for x in per_frame),
-        geometry="not_verified_same_frame_calibration_and_patch_mapping",
+        geometry="raw_calibration_captured_unverified" if any(x.get("status")=="captured_unverified" for x in calibration) else "not_verified_same_frame_calibration_and_patch_mapping",
         displacement="requires_registered_paired_intervention",
         noise="not_proven_by_episode_seed",
         note="Observed attention is not causal attribution. Legacy structural weights are not VLM attention.")
@@ -86,7 +98,7 @@ def compact(data):
            for x in r["first_decision"]["metrics"]]
     return dict(schema="l2-evidence-v1",identity=data.get("identity"),status=status,
                 layers=layers,sampling=sampling,first_decision=first,
-                statistics=stats,frames=per_frame,legacy=legacy,sensitivity=sensitivity)
+                statistics=stats,frames=per_frame,legacy=legacy,sensitivity=sensitivity,calibration=calibration)
 
 
 def attach(data):
