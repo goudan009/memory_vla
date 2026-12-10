@@ -112,9 +112,79 @@ class AutoEvaluation:
             self.plans[key] = plan
             return copy.deepcopy(plan)
 
+    def attach(self, run, config, *, preview=True, expected_revision=None):
+        """Attach explicit checkpoint evaluations to an existing formal run."""
+        if type(preview) is not bool:
+            raise ValueError("预览必须为布尔值")
+        config = validate_config(config)
+        with self.resource_lock, self.lock:
+            jobs = [j for j in self.adapter.training_jobs()
+                    if run in (j.get("id"), j.get("run"))]
+            if len(jobs) != 1 or jobs[0].get("category") not in ("formal_training", "additive_training"):
+                raise ValueError("请选择唯一正式训练")
+            job = jobs[0]
+            total, interval = job.get("max_steps"), job.get("checkpoint_interval")
+            explicit = job.get("checkpoint_steps")
+            if type(total) is not int or any(s > total for s in config["steps"]):
+                raise ValueError("评估步数超出训练预算")
+            def scheduled(step):
+                return step == total or (step in explicit if isinstance(explicit, list)
+                    else type(interval) is int and interval > 0 and step % interval == 0)
+            unscheduled = [s for s in config["steps"] if not scheduled(s)]
+            if unscheduled:
+                published = {c.get("optimizer_step") for c in self.adapter.catalog().get("checkpoints", [])
+                             if c.get("job_id") == run and c.get("published") is True}
+                if not set(unscheduled) <= published:
+                    raise ValueError("请选择已发布或明确配置的保存点")
+            from benchmarks.b1k2026.training_scope import enforce_scope
+            scope = job.get("training_scope")
+            if not scope or scope.get("kind") == "unknown":
+                raise ValueError("训练数据范围待核实")
+            if config["scope"] != "training":
+                enforce_scope(scope, config.get("stage_selection"), 40)
+
+            def protocol(c):
+                selection = c.get("stage_selection")
+                if c["scope"] == "training" and scope.get("kind") == "stage":
+                    selection = dict(stage_ids=scope["stage_ids"], registry_sha256=scope["registry_sha256"],
+                                     language=scope["language"], execution="independent")
+                if selection:
+                    selection = copy.deepcopy(selection)
+                    selection["stage_ids"] = sorted(selection.get("stage_ids", []))
+                return dict(selection=selection, episodes=c["episodes"], seed=c["seed"])
+
+            key = hashlib.sha256(json.dumps([run, config], sort_keys=True).encode()).hexdigest()[:24]
+            existing = None
+            for p in self.plans.values():
+                if p["run"] != run:
+                    continue
+                if p["config"] == config:
+                    existing, key = p, p["id"]
+                    break
+                if protocol(p["config"]) == protocol(config) and any(
+                        str(s) in p["items"] and p["items"][str(s)]["state"] != "cancelled"
+                        for s in config["steps"]):
+                    raise ValueError("已有相同权重及协议的排队项，请查看原计划")
+            identity = dict(run=run, output=job.get("output"), max_steps=total,
+                            checkpoint_interval=interval, checkpoint_steps=explicit, training_scope=scope)
+            result = dict(plan_id=key, run=run, config=config, training_identity=identity,
+                          already_registered=existing is not None)
+            revision = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+            if preview:
+                return dict(result, expected_revision=revision)
+            if expected_revision != revision:
+                raise ValueError("训练或计划身份已变化，请重新检查配置")
+            if existing is not None:
+                return copy.deepcopy(existing)
+            plan = dict(id=key, run=run, config=config, created_at=time.time(),
+                        items={str(s): dict(step=s, state="waiting_checkpoint") for s in config["steps"]})
+            self._save(plan)
+            self.plans[key] = plan
+            return copy.deepcopy(plan)
+
     def snapshot(self):
         with self.lock:
-            return dict(available=True, last_error=self.last_error, plans=copy.deepcopy(list(self.plans.values())))
+            return dict(available=True, last_error=self.last_error, plans=copy.deepcopy(sorted(self.plans.values(), key=lambda p: (p.get("created_at", 0), p["id"]))))
 
     def recover(self, request):
         """Explicit reviewed transition, never an overwrite or submission replay.
