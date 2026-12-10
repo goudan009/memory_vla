@@ -369,20 +369,107 @@ async def inventory(client, root=ROOT, *, allow_detached=False):
     return keep
 
 
-def source_check(root, expected_commit):
-    if not re.fullmatch(r'[0-9a-f]{40}',expected_commit):
-        raise ValueError('expected_commit must be a full SHA')
-    state = get_status(Path(root))
-    if (state.get('head') != expected_commit or state.get('clean') is not True
-            or state.get('refs_stable') is not True or state.get('operation_markers')
-            or state.get('conflicts')):
-        raise ValueError('source must be clean, stable and synchronized to the requested commit')
+def service_source_path(path, target):
+    """Only bind files which may affect the requested service at reload.
+
+    Documentation, tests and UI assets do not prevent reloading Python service
+    processes. The Workbench imports benchmark/runner/config code dynamically;
+    include those paths conservatively. MCP has a smaller dependency surface.
+    """
+    if path.startswith(('tests/', 'docs/', 'workbench/ui/')) or path.endswith(('.md', '.rst')):
+        return False
+    shared = (path == 'workbench/maintenance.py' or path == 'workbench/__init__.py'
+              or path.startswith('configs/') or path.startswith('workbench/systemd/')
+              or path.endswith(('.service', '.timer', '.socket')))
+    mcp = (path.startswith('workbench/mcp/') or shared
+           or path == 'benchmarks/b1k2026/diagnostics/offline_workbench.py'
+           or path in ('benchmarks/__init__.py', 'benchmarks/b1k2026/__init__.py',
+                       'benchmarks/b1k2026/diagnostics/__init__.py'))
+    web = (shared or (path.startswith('workbench/') and not path.startswith('workbench/mcp/'))
+           or path.startswith(('benchmarks/', 'evaluation/', 'src/', 'scripts/'))
+           or '/' not in path)
+    return (target in ('mcp', 'both') and mcp) or (target in ('workbench', 'both') and web)
+
+
+def source_check(root, expected_commit, target):
+    """Pin the actual target runtime, including stable in-progress edits.
+
+    This is not a force restart: Git must be synchronized and conflict-free.
+    A relevant dirty source is permitted only when it is a regular in-repo
+    file and Python syntax is valid. Every byte is bound to the preview and
+    checked again before and after restart. No Git mutations are performed.
+    """
+    from workbench.mcp.git_reader import _git
+    if target not in TARGETS or not re.fullmatch(r'[0-9a-f]{40}', expected_commit):
+        raise ValueError('registered target and full expected_commit SHA required')
+    root = Path(root).resolve(strict=True)
+
+    def assert_refs():
+        state = get_status(root)
+        if (state.get('head') != expected_commit or state.get('origin_main_cached') != expected_commit
+                or state.get('refs_stable') is not True or state.get('operation_markers')
+                or state.get('conflicts')):
+            raise ValueError('source must be synchronized, stable and conflict-free')
+        return state
+
+    def capture():
+        # Expand untracked directories to files instead of hashing their names.
+        raw = _git(root, 'status', '--porcelain=v1', '-z', '--no-renames',
+                   '--untracked-files=all')
+        entries = []
+        for entry in raw.decode('utf-8', 'strict').split('\0'):
+            if not entry:
+                continue
+            status, relative = entry[:2], entry[3:]
+            if status in {'DD','AU','UD','UA','DU','AA','UU'}:
+                raise ValueError('unmerged source: '+relative)
+            if not service_source_path(relative, target):
+                continue
+            p = root / relative
+            if (p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(root)
+                    or p.resolve() != p):
+                raise ValueError('target source missing, unsafe or not a regular file: '+relative)
+            before = p.stat()
+            if before.st_size > 8 * 1024 * 1024:
+                raise ValueError('changed target source exceeds audit budget: '+relative)
+            data = p.read_bytes()
+            after = p.stat()
+            if (before.st_ino, before.st_size, before.st_mtime_ns, before.st_mode) != (
+                    after.st_ino, after.st_size, after.st_mtime_ns, after.st_mode):
+                raise ValueError('target source changed during verification: '+relative)
+            if relative.endswith('.py'):
+                try:
+                    compile(data, relative, 'exec')
+                except (SyntaxError, ValueError) as error:
+                    raise ValueError('target Python syntax invalid: '+relative) from error
+            entries.append({'path':relative,'status':status,'mode':after.st_mode,
+                            'sha256':hashlib.sha256(data).hexdigest()})
+            if len(entries) > 500:
+                raise ValueError('target source change inventory exceeds audit budget')
+        return sorted(entries,key=lambda row:row['path'])
+
+    assert_refs()
+    first = capture()
+    second = capture()
+    assert_refs()
+    if first != second:
+        raise ValueError('target source changed during verification; obtain fresh preview')
+    identity = {'policy':'scoped-source-v2','expected_commit':expected_commit,
+                'target':target,'dirty_runtime_files':first}
+    identity['sha256'] = hashlib.sha256(json.dumps(identity,sort_keys=True,
+                                      separators=(',',':')).encode()).hexdigest()
+    return identity
+
+
+def require_same_source(root, expected_commit, target, expected):
+    if source_check(root,expected_commit,target) != expected:
+        raise ValueError('target runtime source changed since preview; obtain a fresh preview')
 
 
 async def preview(root, client, target, expected_commit):
     if target not in TARGETS:
         raise ValueError('target must be workbench, mcp or both')
-    source_check(root,expected_commit)
+    source_identity = source_check(root,expected_commit,target)
     # The HTTP unit deliberately uses process-only stop semantics to
     # preserve detached children. Verify installed semantics on every pass.
     # Other units must have no children. Do not bind transient query PIDs.
@@ -399,13 +486,15 @@ async def preview(root, client, target, expected_commit):
     allow_detached=(http_unit is None or (http_unit.get('kill_mode')=='process'
                                       and http_unit.get('stop_hooks_clear') is True))
     keep = await inventory(client,root,allow_detached=allow_detached)
+    require_same_source(root,expected_commit,target,source_identity)
     bound = {'target':target,'expected_commit':expected_commit,'units':units,
+             'source_identity':source_identity,
              'protected_ids':sorted(job['id'] for job in keep),
              'worker_identities':sorted([{k:job[k] for k in ('id','kind','pid','process_start','start_ticks','port','output','checkpoint_sha256') if k in job} for job in keep],key=lambda j:j['id'])}
     sha = hashlib.sha256(json.dumps(bound,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     return dict(ok=True,status='preview',preview_sha256=sha,**bound,protected_jobs=keep,
                 observed_service_processes=observed,
-                note='Verified independent evaluation runners, remote training/inference and durable waits are protected. Unknown workers or in-flight submission may block restart.')
+                note='Stable target source is fingerprinted; unrelated edits are allowed. Verified independent workers are protected. Unknown workers, source changes or in-flight submissions may block restart.')
 
 
 async def schedule(root,client,request_id,target,expected_commit,preview_sha256):
@@ -541,7 +630,7 @@ async def execute(root,request_id):
             row['protected_before'] = fresh['protected_jobs']
             for unit in fresh['units']:
                 # Check the actual cgroup immediately before this restart.
-                source_check(root,row['expected_commit'])
+                require_same_source(root,row['expected_commit'],row['target'],fresh['source_identity'])
                 if restart_identity(unit_state(unit['unit'])) != unit:
                     raise ValueError('service cgroup changed before restart: '+unit['unit'])
                 row['restart_attempted'] = unit['unit']
@@ -550,7 +639,7 @@ async def execute(root,request_id):
                                check=True,timeout=90,capture_output=True,text=True)
                 row['services_after'].append(await ready(unit['unit'],unit['pid']))
                 write_receipt(root,row)
-            source_check(root,row['expected_commit'])
+            require_same_source(root,row['expected_commit'],row['target'],fresh['source_identity'])
             after = await client.get_experiments(benchmark='b1k2026',limit=100)
             if after.get('status') != 'ok' or after.get('read_errors'):
                 raise ValueError('post-restart training inventory incomplete')
