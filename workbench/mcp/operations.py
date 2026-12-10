@@ -45,7 +45,7 @@ UNITS = ("memory-vla-web-8765.service", "memory-vla-mcp.service",
 DIAGNOSTIC_FIELDS = {"summary", "curves", "motion_variation", "recorded_spatial",
     "target_attention", "r1pro_control", "task_conditions", "condition_events",
     "held_events", "frames", "notes", "presentation", "identity",
-    "native_capture", "native_capture_status"}
+    "native_capture", "native_capture_status", "l2_evidence"}
 MAX_RESULT = 64000
 
 
