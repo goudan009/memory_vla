@@ -212,25 +212,36 @@ def detached_evaluation(job, root=ROOT):
     except (FileNotFoundError, PermissionError):
         # MCP/Agent may run in a different PID namespace. The HTTP manager
         # owns the real Popen/DetachedEvaluation handle, so its live API
-        # row + durable start token + systemd manager inventory jointly
+        # row + canonical job metadata + systemd manager inventory jointly
         # identify the runner. Never treat absence in our /proc as exit.
         unit=unit_state(TARGETS['workbench'][0])
         if (unit.get('kill_mode')!='process' or unit.get('stop_hooks_clear') is not True
                 or pid==unit.get('pid') or pid not in manager_cgroup_pids(unit['unit'],unit['control_group'])):
             raise ValueError('evaluation host PID not independently protected')
-        saved_path=root/'outputs/shared/web_launch/evaluation_jobs.json'
-        if saved_path.is_symlink() or not saved_path.is_file():
-            raise ValueError('evaluation durable identity unavailable')
-        saved=json.loads(saved_path.read_text())
-        matches=[r for r in saved if r.get('id')==job['id'] and r.get('pid')==pid
-                 and r.get('output')==str(output) and r.get('kind')=='b1k2026_websocket']
-        if len(matches)!=1:
-            raise ValueError('evaluation durable PID identity mismatch')
-        row=matches[0]
-        start=str(job.get('process_start') or row.get('process_start') or '')
-        if not start.isdigit() or int(start)<=0 or str(row.get('process_start'))!=start:
-            raise ValueError('evaluation durable start token unavailable or changed')
-        argv=shlex.split(row.get('command') or '')
+        # The canonical plan above is durable. The live HTTP handle is
+        # authoritative for PID/start/argv; its historical dashboard index
+        # can lag a native pipeline submission and is not a restart gate.
+        start=str(job.get('process_start') or '')
+        command=job.get('runner_command')
+        if job.get('state')!='running':
+            raise ValueError('evaluation live handle is not running')
+        if not start.isdigit() or int(start)<=0 or not isinstance(command,str) or not command:
+            # Compatibility for an older server which did not expose the
+            # live token/argv. Require a unique matching persisted handle.
+            saved_path=root/'outputs/shared/web_launch/evaluation_jobs.json'
+            if saved_path.is_symlink() or not saved_path.is_file():
+                raise ValueError('evaluation live or durable identity unavailable')
+            saved=json.loads(saved_path.read_text())
+            matches=[r for r in saved if r.get('id')==job['id'] and r.get('pid')==pid
+                     and r.get('output')==str(output) and r.get('kind')=='b1k2026_websocket']
+            if len(matches)!=1:
+                raise ValueError('evaluation live or durable PID identity unavailable')
+            row=matches[0]
+            start=str(job.get('process_start') or row.get('process_start') or '')
+            if not start.isdigit() or int(start)<=0 or str(row.get('process_start'))!=start:
+                raise ValueError('evaluation start token unavailable or changed')
+            command=row.get('command') or ''
+        argv=shlex.split(command)
         verification='workbench_live_handle_and_systemd'
     if (not runners.intersection(argv[1:3]) or argv.count('--output')!=1
             or argv.index('--output')+1>=len(argv)
