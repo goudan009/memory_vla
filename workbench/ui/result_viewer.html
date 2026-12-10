@@ -1885,8 +1885,8 @@
                 </div></div>
                 <div class="form-block"><h3>录像</h3><div class="launch-fields">
                   <label class="switch launch-video-switch"><input id="launch-video" type="checkbox" checked>保存回合录像</label>
-                  <label id="launch-native-diagnostic-rate" hidden>L2/L3 采样<select id="launch-native-diagnostic-stride"><option value="0">关闭</option><option value="10">每 10 步</option><option value="30">每 30 步</option><option value="60" selected>每 60 步</option><option value="120">每 120 步</option></select></label>
-                  <label id="launch-native-diagnostic-cap-field" hidden>每回合采样上限<select id="launch-native-diagnostic-cap"><option value="8">8 次</option><option value="16" selected>16 次</option><option value="32">32 次</option></select></label>
+                  <label id="launch-native-diagnostic-rate" hidden>L2/L3 采样<select id="launch-native-diagnostic-stride"><option value="auto" selected>科研默认（自动覆盖）</option><option value="0">关闭（纯基线）</option><option value="10">每 10 步</option><option value="30">每 30 步</option><option value="60">每 60 步</option><option value="120">每 120 步</option></select></label>
+                  <label id="launch-native-diagnostic-cap-field" hidden>每回合采样上限<select id="launch-native-diagnostic-cap"><option value="8">8 次</option><option value="16">16 次</option><option value="32" selected>32 次</option></select></label>
                   <label id="launch-native-sensitivity-field" hidden><input type="checkbox" id="launch-native-sensitivity">首帧动作敏感性（单回合专用，额外29次前向）</label>
                   <label>录像速度<select id="launch-video-steps"><option value="3">2 倍速</option><option value="12">8 倍速</option><option value="24" selected>16 倍速（默认）</option><option value="48">32 倍速</option><option value="96">64 倍速</option></select></label>
                 </div></div>
@@ -3937,7 +3937,7 @@
     $('launch-tag').placeholder=native?'填写版本和本次评估目的':'可选';
     for(const id of ['launch-native-instances','launch-ready-state','launch-native-diagnostic-rate','launch-native-diagnostic-cap-field','launch-native-sensitivity-field'])$(id).hidden=!native;
     $('launch-native-diagnostic-stride').disabled=!native;
-    $('launch-native-diagnostic-cap').disabled=!native||$('launch-native-diagnostic-stride').value==='0';
+    $('launch-native-diagnostic-cap').disabled=!native||['0','auto'].includes($('launch-native-diagnostic-stride').value);
     $('launch-native-sensitivity').disabled=!native||$('launch-native-diagnostic-stride').value==='0';
     $('launch-attempt-field').hidden=true;
     for(const id of ['launch-instance','launch-instance2','launch-attempt'])$(id).disabled=!native;
@@ -4025,11 +4025,14 @@
         episodes:$('launch-total-episodes').value,video_steps_per_render:$('launch-video-steps').value},
         {policy:draft?.policy||selectedNativePolicy(),identity:draft?draft.identity:nativeCheckpointIdentity,services:draft?[]:managedPolicies()});
       if(stageSelection)nativeRequest.stage_selection=stageSelection;
-      const stride=Number($('launch-native-diagnostic-stride').value),max_samples=Number($('launch-native-diagnostic-cap').value);
+      const profile=$('launch-native-diagnostic-stride').value;
+      const stride=Number(profile),max_samples=Number($('launch-native-diagnostic-cap').value);
       const policy=draft?.policy||selectedNativePolicy();
-      if(stride&&!draft&&policy?.serve_spec?.native_diagnostics_capability!=='native-inference-diagnostics-v1'&&policy?.native_diagnostics_capability!=='native-inference-diagnostics-v1')
-        throw Error('所选推理服务为旧版；请启动新版服务，或关闭 L2/L3 采样。');
-      nativeRequest.native_diagnostics=stride?{stride,max_samples,...($('launch-native-sensitivity').checked?{action_sensitivity:true}:{})}:false;
+      if(profile!=='0'&&!draft&&policy?.serve_spec?.native_diagnostics_capability!=='native-inference-diagnostics-v1'&&policy?.native_diagnostics_capability!=='native-inference-diagnostics-v1')
+        throw Error('所选推理服务为旧版；请启动新版服务，或显式关闭 L2/L3 作为纯基线。');
+      if(profile==='auto'){
+        if($('launch-native-sensitivity').checked) nativeRequest.native_diagnostics={stride:60,max_samples:32,action_sensitivity:true};
+      }else nativeRequest.native_diagnostics=stride?{stride,max_samples,...($('launch-native-sensitivity').checked?{action_sensitivity:true}:{})}:false;
       return nativeRequest;
     }
     if($('launch-kind').value==='forward'){
