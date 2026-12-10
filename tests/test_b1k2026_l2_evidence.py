@@ -80,3 +80,67 @@ class NativeGeometryTests(unittest.TestCase):
         reader.geometry_attach_error=None
         assert reader.camera_evidence([80,100,3])["status"]=="captured_unverified"
         assert reader.camera_evidence([80,90,3])["status"]=="unavailable"
+
+
+
+class RoutineCaptureTests(unittest.TestCase):
+    def test_default_new_and_existing(self):
+        from benchmarks.b1k2026.evaluation.native_diagnostic_contract import CAPABILITY, evaluation_config
+        self.assertEqual(evaluation_config({}, {}, existing=False),dict(stride=120,max_samples=32))
+        self.assertEqual(evaluation_config({}, {"native_diagnostics_capability":CAPABILITY}, existing=True,stage=True),
+                         dict(stride=30,max_samples=32))
+        with self.assertRaises(ValueError):
+            evaluation_config({}, {}, existing=True)
+        self.assertIsNone(evaluation_config({"native_diagnostics":False},{},existing=True))
+        self.assertIsNone(evaluation_config({},{"residual_diagnostic":"bound"},existing=True))
+
+    def test_resume_and_stage_coverage(self):
+        from benchmarks.b1k2026.evaluation.native_diagnostic_contract import CAPABILITY, evaluation_config, routine_config
+        self.assertIsNone(evaluation_config({},{"native_diagnostics_capability":CAPABILITY},existing=True,continuation={}))
+        old=dict(stride=60,max_samples=16)
+        self.assertEqual(evaluation_config({},{"native_diagnostics_capability":CAPABILITY},existing=True,continuation={"native_diagnostics":old}),old)
+        cfg=routine_config(stage=True,horizon=5000)
+        self.assertGreaterEqual(cfg["stride"]*31,4999)
+        self.assertEqual(cfg["max_samples"],32)
+
+    def test_coverage_missing_and_network_actions(self):
+        s=sample()
+        s["capture"]["layers"]={"backbone":dict(shape=[1,2],rms=1.,max_abs=2.)}
+        s["capture"]["decoded_action_groups"]={"right_arm":dict(shape=[1,2],values=[.1,.2],rms=.15,max_abs=.2)}
+        s["raw_observation"]=dict(relative="diagnostics/native_observations/x.npz",sha256="a"*64)
+        r=compact(dict(summary={"control_steps":4000},native_capture=dict(
+            configuration=dict(stride=60,max_samples=32),requested=2,samples=[s])))
+        q=r["coverage"]
+        self.assertEqual(q["expected_scheduled"],32)
+        self.assertEqual(q["published"],1)
+        self.assertTrue(q["cap_ends_before_terminal"])
+        self.assertEqual(q["counts"],dict(vlm=0,dit=1,l3=1,decoded=1,raw=1,masks=1))
+        self.assertEqual(r["decoded_actions"][0]["values"],[.1,.2])
+        self.assertEqual(r["network"][0]["layer"],"backbone")
+
+    def test_no_samples_distinguishes_disabled(self):
+        r=compact(dict(summary={"control_steps":100},native_capture_configuration=False))
+        self.assertIs(r["coverage"]["configuration"],False)
+        self.assertIsNone(r["coverage"]["expected_scheduled"])
+        self.assertEqual(r["coverage"]["published"],0)
+
+
+@unittest.skipUnless(HAS_NUMPY, 'native NumPy environment required')
+class ReplayTests(unittest.TestCase):
+    def test_wire_replay_integrity(self):
+        import tempfile
+        from pathlib import Path
+        import numpy as np
+        from benchmarks.b1k2026.evaluation.native_diagnostic_client import _save_replay, _verified_replay
+        from benchmarks.b1k2026.evaluation.decision_binding import fingerprint
+        obs={**{f"cam{i}::rgb":np.zeros((4,4,3),dtype=np.uint8) for i in range(3)},
+             "r::proprio":np.zeros(61,dtype=np.float32),"r::cam_rel_poses":np.zeros(21,dtype=np.float32)}
+        req=dict(fingerprint(obs),request_id="a"*64)
+        with tempfile.TemporaryDirectory() as td:
+            receipt=_save_replay(td,req,obs,1024*1024)
+            self.assertIsNotNone(_verified_replay(td,req,receipt))
+            path=Path(td)/receipt["relative"]
+            with np.load(path,allow_pickle=False) as stored:
+                self.assertEqual(fingerprint({k:stored[k] for k in stored.files}),fingerprint(obs))
+            with path.open("ab") as f:f.write(b"tamper")
+            self.assertIsNone(_verified_replay(td,req,receipt))
