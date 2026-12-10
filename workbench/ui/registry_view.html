@@ -779,7 +779,21 @@ load(false);
  let current=null,seq=0;
  function render(){
   result.replaceChildren();
-  if(!current?.available)return;
+  if(!current)return;
+  const records=current.recording_catalog;
+  if(records){
+    const summary=document.createElement('p');summary.className='hint';
+    const match=(records.recordings||[]).filter(r=>r.scope===scope.value);
+    summary.textContent='已验收回放 '+match.length+' 条 · '+match.reduce((n,r)=>n+r.frame_count,0)+' 帧 · 未发布训练数据'+(records.rejected?' · 失效证书 '+records.rejected:'');
+    result.append(summary);
+    if(match.length){
+      const details=document.createElement('details');const title=document.createElement('summary');
+      title.textContent='回放证书';details.append(title);
+      for(const r of match){const p=document.createElement('p');p.className='hint';p.textContent=r.job_id+' · 源 '+r.source_episode_id+' · '+r.frame_count+' 帧 · '+r.windows+' 个窗口 · '+r.certificate_sha256.slice(0,12);details.append(p);}
+      result.append(details);
+    }
+  }
+  if(!current.available)return;
   const rows=current.summary.filter(r=>r.scope===scope.value);
   const table=document.createElement('table');table.className='ledger-table';
   function row(values,head=false){const tr=document.createElement('tr');values.forEach(v=>{const cell=document.createElement(head?'th':'td');cell.textContent=String(v);tr.append(cell)});table.append(tr)}
@@ -791,7 +805,7 @@ load(false);
     row([stage.label,a?a.candidates+'/'+a.occurrences:'—',b?b.candidates+'/'+b.occurrences:'—',a?.windows??'—',rejects||'—']);
   }
   result.append(table);
-  const note=document.createElement('p');note.className='hint';note.textContent='候选筛选 ≠ 专家回放验证。当前不允许作为受限训练数据发布。';result.append(note);
+  const note=document.createElement('p');note.className='hint';note.textContent='筛选候选与已验收回放分别统计；未通过数据集发布验收前不得用于训练。';result.append(note);
  }
  async function load(selected=false){
   const n=++seq;status.textContent='读取报告…';
@@ -804,7 +818,7 @@ load(false);
    current=data;report.replaceChildren();
    for(const id of data.reports||[]){const option=document.createElement('option');option.value=id;option.textContent=id;report.append(option)}
    if(data.available)report.value=data.report_id;
-   status.textContent=data.available?'真实示教 '+data.source_episodes+' 条 · '+data.native_horizon+' 步窗口 · 候选尚未通过回放':data.reason;
+   status.textContent=data.available?'真实示教 '+data.source_episodes+' 条 · '+data.native_horizon+' 步窗口 · 原始示教候选筛选':data.reason;
    render();
   }catch(e){if(n===seq){current=null;result.replaceChildren();status.textContent='报告读取失败：'+e.message}}
  }
