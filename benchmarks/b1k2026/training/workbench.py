@@ -330,7 +330,10 @@ class V12TrainingManager:
                 or not enqueue or not all(isinstance(r,str) for r in request['depends_on'])):
             raise ValueError('depends_on requires an explicit enqueue and run ID list')
         for dependency in request.get('depends_on', []):
-            validate_run_identity(dependency, B1K2026_VERSION, preflight='__preflight' in dependency)
+            # Dependencies may belong to another registered B1K2026 method.
+            dependency_identity = parse_run_id(dependency)
+            validate_run_identity(dependency, dependency_identity['model_version_id'],
+                                  preflight=bool(dependency_identity['preflight_id']))
             if dependency == request.get('run_id'):
                 raise ValueError('a training cannot depend on itself')
             self._job({'run':dependency})
