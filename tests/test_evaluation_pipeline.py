@@ -282,3 +282,23 @@ def test_temporary_policy_startup_grace_and_unclassified_legacy(tmp_path):
     assert not m.stopped
     pipe.reap_managed_services(lambda: m, lambda: [], lambda: [], now=1000)
     assert [s['pid'] for s in m.stopped] == [101]
+
+
+def test_old_pipeline_on_reused_port_does_not_hold_new_service(tmp_path):
+    pipe = build(tmp_path, Policy(), Evaluation())
+    new = dict(host='a100', port=5580, pid=102, start_ticks=202)
+    old = dict(service=dict(host='a100', port=5580, pid=101, start_ticks=201),
+               request=dict(evaluation=dict(policy_host='a100', policy_port=5580)))
+    assert not pipe._pipeline_uses_service(old, new)
+    old.pop('service')
+    assert pipe._pipeline_uses_service(old, new)  # unknown identity remains conservative
+
+
+def test_bound_eval_does_not_keep_all_duplicate_services(tmp_path):
+    pipe = build(tmp_path, Policy(), Evaluation())
+    service = dict(checkpoint_sha256='sha', serve_spec=dict(training_identity=dict(run_id='run', optimizer_step=5000)))
+    plan = dict(run='run', items={'5000': dict(step=5000, state='evaluating',
+                checkpoint_sha256='sha', evaluation_id='bound')})
+    assert not pipe._pending_weight(service, lambda: [plan])
+    plan['items']['5000']['state'] = 'waiting_resources'
+    assert pipe._pending_weight(service, lambda: [plan])
