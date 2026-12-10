@@ -1,0 +1,237 @@
+"""Registered Workbench diagnostic jobs: expert labels or local native policy.
+
+No CloudCLI, free-form commands, arbitrary paths, or simulator. Only the
+registered Task40 LeRobot v3 split is accepted. Policy weights must already be
+published locally; A100-only checkpoints are deliberately rejected here.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+
+KIND = "b1k2026_offline_diagnostic"
+MODES = ("expert_labels", "offline_policy", "state_perturbation")
+DATASETS = {
+    "task40_native": Path("/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001"),
+}
+UPSTREAM = Path("/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9")
+PYTHON = UPSTREAM / ".venv/bin/python"
+SOURCE = "benchmarks/b1k2026/diagnostics/offline_workbench.py"
+WORKER = "benchmarks/b1k2026/offline_policy_diagnostic.py"
+SOURCES = [SOURCE, WORKER, "benchmarks/b1k2026/data/audit.py",
+           "benchmarks/b1k2026/contracts.py", "benchmarks/b1k2026/data/manifest.py",
+           "workbench/jobs/benchmark_worker.py", "workbench/jobs/benchmarks.py"]
+FIELDS = {"kind", "mode", "gpu", "dataset_id", "split", "episode", "start",
+          "count", "stride", "notes", "run_id", "step", "checkpoint_sha256",
+          "repeats", "seed", "group", "joint", "perturb_deg"}
+GROUPS = {"left_arm": (3, 7, 7), "right_arm": (28, 15, 7),
+          "torso": (53, 3, 4)}
+REPORT = "offline-diagnostic.json"
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def validate_request(request):
+    if not isinstance(request, dict) or set(request) - FIELDS or request.get("kind") != KIND:
+        raise ValueError("unsupported offline diagnostic fields")
+    r = dict(request)
+    if r.get("mode") not in MODES or r.get("dataset_id") not in DATASETS or r.get("split") not in ("train", "validation"):
+        raise ValueError("registered mode, dataset and split required")
+    r.setdefault("count", 100)
+    r.setdefault("stride", 1)
+    r.setdefault("notes", "")
+    r.setdefault("group", "left_arm")
+    r.setdefault("joint", 6)
+    for k, low, high in (("gpu", 0, 15), ("episode", 0, 10**7),
+                         ("start", 0, 10**6), ("count", 1, 200),
+                         ("stride", 1, 100)):
+        if type(r.get(k)) is not int or not low <= r[k] <= high:
+            raise ValueError("invalid diagnostic " + k)
+    if r["group"] not in GROUPS or type(r["joint"]) is not int or not 1 <= r["joint"] <= GROUPS[r["group"]][2]:
+        raise ValueError("invalid joint")
+    if not isinstance(r["notes"], str) or len(r["notes"]) > 500:
+        raise ValueError("invalid notes")
+    model_fields = {"run_id", "step", "checkpoint_sha256", "repeats", "seed", "perturb_deg"}
+    if r["mode"] == "expert_labels":
+        if set(r) & model_fields:
+            raise ValueError("label audit cannot accept model parameters")
+    else:
+        if not re.fullmatch(r"b1k2026__v0__v(?:00|01|02)__train[0-9]{3,5}", str(r.get("run_id", ""))):
+            raise ValueError("canonical registered training run required")
+        if type(r.get("step")) is not int or not 1 <= r["step"] <= 99999999:
+            raise ValueError("explicit checkpoint step required")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(r.get("checkpoint_sha256", ""))):
+            raise ValueError("exact checkpoint digest required")
+        r.setdefault("repeats", 1)
+        r.setdefault("seed", 42)
+        if type(r["repeats"]) is not int or not 1 <= r["repeats"] <= 16 or r["repeats"] * r["count"] > 400:
+            raise ValueError("inference budget exceeded")
+        if type(r["seed"]) is not int or not 0 <= r["seed"] < 2**31 - 1000:
+            raise ValueError("invalid seed")
+        if r["mode"] == "state_perturbation":
+            delta = r.get("perturb_deg")
+            if type(delta) not in (int, float) or not 0 < abs(delta) <= 10 or r["repeats"] * r["count"] > 200:
+                raise ValueError("bounded nonzero perturbation required")
+        elif "perturb_deg" in r:
+            raise ValueError("perturbation requires its own mode")
+    return r
+
+
+def dataset_view(r):
+    root = DATASETS[r["dataset_id"]].resolve(strict=True)
+    manifest_path = root / "data_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    if manifest.get("benchmark") != "b1k2026" or manifest.get("schema") != "native-v3-split-v1":
+        raise ValueError("invalid registered split manifest")
+    info = manifest["views"][r["split"]]
+    view = (root / r["split"]).resolve(strict=True)
+    if Path(info["path"]).resolve(strict=True) != view or r["episode"] not in info["episodes"]:
+        raise ValueError("episode absent from registered split")
+    return view, manifest_path, info
+
+
+def checkpoint_path(root, r):
+    # Resolve only canonical registered artifact paths, never a caller path.
+    _, _, version, train = r["run_id"].split("__")
+    base = (root / "Output/B1k2026/v0").resolve(strict=True)
+    target = base / version / train / ("step%06d" % r["step"]) / "checkpoint"
+    if not target.is_dir():
+        raise ValueError("checkpoint not present on this host; A100-only model requires remote diagnostic support")
+    checkpoint = target.resolve(strict=True)
+    if not checkpoint.is_relative_to(base):
+        raise ValueError("checkpoint escapes registered output root")
+    meta = json.loads((checkpoint / "checkpoint_manifest.json").read_text())
+    if meta.get("run_id") != r["run_id"] or meta.get("optimizer_step") != r["step"] or meta.get("checkpoint_sha256") != r["checkpoint_sha256"]:
+        raise ValueError("checkpoint identity mismatch")
+    return checkpoint
+
+
+def prepare(manager, request):
+    from workbench.jobs.benchmarks import local_gpus
+    r = validate_request(request)
+    view, manifest_path, _ = dataset_view(r)
+    if not PYTHON.is_file():
+        raise ValueError("pinned local native Python environment unavailable")
+    gpu = next((g for g in local_gpus() if g["index"] == r["gpu"]), None)
+    if gpu is None:
+        raise ValueError("explicit registered local device required")
+    spec = {**r, "dataset_manifest_sha256": digest(manifest_path),
+            "source_sha256": hashlib.sha256("".join(digest(manager.root / p) for p in SOURCES).encode()).hexdigest()}
+    # The CPU audit uses the standard benchmark lifecycle, but no CUDA work.
+    if r["mode"] != "expert_labels":
+        checkpoint_path(manager.root, r)
+    budget = 0 if r["mode"] == "expert_labels" else 22000
+    argv = [str(PYTHON), "-m", "benchmarks.b1k2026.diagnostics.offline_workbench",
+            "--spec", "{run}/offline-spec.json", "--output", "{run}/" + REPORT]
+    return dict(config={**r, "benchmark": "b1k2026", "category": "research_diagnostic"},
+        title="B1K2026 · 离线诊断 · " + r["mode"], gpu=gpu,
+        required_free_mb=budget, ready=gpu["free_mb"] >= budget,
+        source_files=SOURCES, commands=[argv],
+        stages=[dict(name="离线诊断", argv=argv, report=REPORT, steps=r["count"],
+                     spec_file="offline-spec.json", spec=spec)],
+        environment=dict(PYTHONPATH=os.pathsep.join((str(manager.root), str(UPSTREAM))),
+                         HF_HUB_CACHE="/nvme3/models/.hf-cache/hub",
+                         GROOT_HF_LOCAL_FIRST="1", GROOT_PATCH_MISTRAL="1"))
+
+
+def label_audit(r, view, info):
+    import numpy as np
+    import pyarrow.parquet as pq
+    from benchmarks.b1k2026.data.audit import episode_rows
+    from benchmarks.b1k2026.offline_policy_diagnostic import summarize
+
+    episode = next((e for e in episode_rows(view) if e["episode_index"] == r["episode"]), None)
+    if episode is None:
+        raise ValueError("physical episode absent")
+    length = int(episode["length"])
+    frames = np.arange(r["start"], r["start"] + r["count"] * r["stride"], r["stride"])
+    if frames[-1] + 15 >= length:
+        raise ValueError("full label horizon unavailable")
+    meta = json.loads((view / "meta/info.json").read_text())
+    rel = meta["data_path"].format(chunk_index=episode["data/chunk_index"],
+                                    file_index=episode["data/file_index"])
+    path = (view / rel).resolve(strict=True)
+    if not path.is_relative_to(view) or digest(path) != info["files"].get(rel):
+        raise ValueError("registered physical parquet digest mismatch")
+    table = pq.read_table(path, columns=["frame_index", "episode_index", "task_index",
+                                         "observation.state", "action"],
+                          filters=[("episode_index", "=", r["episode"])])
+    if len(table) != length or table["frame_index"].to_pylist() != list(range(length)) or set(table["task_index"].to_pylist()) != {40}:
+        raise ValueError("unexpected physical episode ordering/task")
+    q = np.asarray(table["observation.state"].to_pylist(), dtype=np.float64)
+    a = np.asarray(table["action"].to_pylist(), dtype=np.float64)
+    if q.shape != (length, 61) or a.shape != (length, 23) or not np.isfinite(q).all() or not np.isfinite(a).all():
+        raise ValueError("invalid physical state/action layout")
+    result = {}
+    for g, (s, p, d) in GROUPS.items():
+        target = a[frames[:, None] + np.arange(16), p:p+d]
+        anchor = q[frames, s:s+d]
+        residual = target[:, None] - anchor[:, None, None]
+        stat = summarize(residual)
+        result[g] = {
+            "mean_deg": stat["mean_deg"][0],
+            "std_deg": stat["std_deg"][0],
+            "positive_fraction": stat["positive_fraction"][0],
+            "negative_fraction": stat["negative_fraction"][0],
+            "static_target_anchor_count_per_joint": (np.ptp(np.rad2deg(target), axis=1) <= .1).sum(axis=0).tolist(),
+        }
+    g = r["group"]
+    s, p, d = GROUPS[g]
+    j = r["joint"] - 1
+    target = a[frames[:, None] + np.arange(16), p+j:p+j+1]
+    anchor = q[frames, s+j:s+j+1]
+    mask = np.ptp(np.rad2deg(target), axis=1)[:, 0] <= .1
+    static = summarize((target[:, None] - anchor[:, None, None])[mask]) if mask.any() else None
+    return {
+        "passed": True, "mode": "expert_labels", "episode": r["episode"],
+        "split": r["split"], "frame_start": int(frames[0]), "frame_end": int(frames[-1]),
+        "anchor_count": len(frames), "group": g, "joint": r["joint"],
+        "groups_first_step": result,
+        "static_anchor_count": int(mask.sum()),
+        "static_selected_joint_first_step": None if static is None else
+          {k: static[k][0][0] for k in ("mean_deg", "std_deg", "positive_fraction", "negative_fraction")},
+        "physical_parquet_sha256": info["files"][rel],
+        "semantics": "expert absolute command minus observed joint position; static means command range <= 0.1 degree across 16 frames",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--spec", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    spec = json.loads(args.spec.read_text())
+    r = validate_request({k: v for k, v in spec.items() if k in FIELDS})
+    view, manifest_path, info = dataset_view(r)
+    if digest(manifest_path) != spec["dataset_manifest_sha256"]:
+        raise ValueError("dataset manifest changed after preview")
+    if r["mode"] == "expert_labels":
+        result = label_audit(r, view, info)
+        result["dataset_manifest_sha256"] = spec["dataset_manifest_sha256"]
+        temporary = args.output.with_suffix(".tmp")
+        temporary.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False) + "\n")
+        os.replace(temporary, args.output)
+    else:
+        from benchmarks.b1k2026.offline_policy_diagnostic import run
+        root = Path(__file__).resolve().parents[3]
+        cp = checkpoint_path(root, r)
+        run(argparse.Namespace(checkpoint=str(cp), checkpoint_sha=r["checkpoint_sha256"],
+            dataset=str(view), episode=r["episode"], start=r["start"], count=r["count"],
+            stride=r["stride"], repeats=r["repeats"], seed=r["seed"], device="cuda:0",
+            deadband_deg=.01, static_deg=.1, perturb_deg=r.get("perturb_deg", 0),
+            group=r["group"], joint=r["joint"], output=str(args.output.with_name("offline-evidence.json")),
+            summary=str(args.output)))
+
+
+if __name__ == "__main__":
+    main()
