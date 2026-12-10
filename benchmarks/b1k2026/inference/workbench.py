@@ -218,7 +218,7 @@ class NativeInferenceManager:
                     stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
             spec = prepared['serve_spec']
             job = dict(prepared, pid=proc.pid, start_ticks=process_ticks(proc.pid), state='loading',
-                       evaluation_owned=evaluation is not None and prepared['lifecycle'] == 'temporary',
+                       evaluation_owned=evaluation is not None and prepared.get('lifecycle', 'temporary') == 'temporary',
                        created_epoch=time.time(),
                        version=spec['version'], benchmark='b1k2026', method=spec['method'],
                        task_name=spec['task_name'], language=spec['language'],
