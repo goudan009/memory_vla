@@ -5041,6 +5041,123 @@
     }
     box.append(diagnosticNode('div','原始相机像素 3×3 网格，固定同一噪声和状态，遮挡一个区域后比较解码动作。色标跨三相机一致；不超过重复基线不着色。不是末端米制位移，也不代表真实物体移动。','diag-l2-status'));
   }
+
+  // L2 checkpoint diagnostics: use only real aligned target measurements.
+  function diagL2Evidence(row,target){
+    const e=row?.target_masks;
+    return e?.candidates?e.candidates[target]:e;
+  }
+  function diagL2Rows(row,layerName,target){
+    const c=row?.capture,e=diagL2Evidence(row,target);
+    const layer=c?.attention?.find(x=>x.layer===layerName);
+    if(!layer)return [];
+    return (c.cameras||[]).flatMap(cam=>{
+      const map=layer.maps.find(m=>m.name===cam.name);
+      if(!map||!Array.isArray(map.weights)||map.weights.length!==cam.rows*cam.cols||!map.weights.every(v=>Number.isFinite(v)&&v>=0))return [];
+      const spatial=diagVisualMapStats(map.weights,cam.rows,cam.cols);
+      const mask=e?.cameras?.[cam.wire_key||cam.name];
+      const coverage=mask?.token_target_coverage;
+      const aligned=!!mask?.alignment&&Array.isArray(coverage)&&coverage.length===map.weights.length&&coverage.every(v=>Number.isFinite(v)&&v>=0&&v<=1);
+      const metric=e?.metrics?.find(m=>m.camera===cam.name&&m.layer===layerName);
+      const visible=aligned&&metric?.target_visible===true;
+      const valid=visible&&spatial.mass>1e-8&&Number.isFinite(metric.enrichment)&&metric.enrichment>=0;
+      return [{camera:cam.name,mass:spatial.mass,spread:spatial.spread,edge:spatial.edgeEnrichment,
+        enrichment:valid?metric.enrichment:null,area:valid?metric.target_area:null,visible,
+        status:!mask?'缺少掩码':!aligned?'未对齐':!metric?'缺少指标':!visible?'不可见':!valid?'无有效权重':'有效'}];
+    });
+  }
+  function diagL2Median(xs){
+    const a=xs.filter(Number.isFinite).sort((a,b)=>a-b);
+    return a.length?(a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2:null;
+  }
+  function diagL2Table(host,heads,rows){
+    const wrap=diagnosticNode('div');wrap.style.overflowX='auto';
+    const t=diagnosticNode('table');t.style.cssText='width:100%;font-size:10px;text-align:left;font-variant-numeric:tabular-nums;border-collapse:collapse';
+    const add=(tag,values)=>{const tr=diagnosticNode('tr');for(const v of values){const td=diagnosticNode(tag,String(v??'—'));td.style.cssText='padding:4px 6px;border-bottom:1px solid var(--wb-subtle);white-space:nowrap';tr.append(td);}t.append(tr);};
+    add('th',heads);rows.forEach(r=>add('td',r));wrap.append(t);host.append(wrap);
+  }
+  function diagL2EpisodeSummary(body,data,s,layerName){
+    const rows=(data.native_capture?.samples||[]).filter(r=>r.capture?.attention?.some(a=>a.layer===layerName)).sort((a,b)=>a.control_tick-b.control_tick);
+    const panel=diagnosticNode('details',null,'diag-advanced');panel.open=s.l2SummaryOpen===true;
+    panel.addEventListener('toggle',()=>{if(panel.isConnected)s.l2SummaryOpen=panel.open;});
+    panel.append(diagnosticNode('summary','目标关注统计 · '+rows.length+' 帧'));body.append(panel);
+    const all=rows.map(r=>diagL2Rows(r,layerName,s.nativeTargetKey));
+    const cameras=[...new Set(all.flatMap(x=>x.map(v=>v.camera)))];
+    const fmt=(x,scale=1,suffix='')=>Number.isFinite(x)?(x*scale).toFixed(2)+suffix:'—';
+    diagL2Table(panel,['相机','首帧目标','全程中位','有效/采样','边缘中位','视觉权重中位'],cameras.map(cam=>{
+      const a=all.map(x=>x.find(v=>v.camera===cam)).filter(Boolean);
+      const first=all[0]?.find(x=>x.camera===cam);
+      return [diagNativeCameraName(cam),Number.isFinite(first?.enrichment)?fmt(first.enrichment,1,'×'):first?.status,
+        fmt(diagL2Median(a.map(v=>v.enrichment)),1,'×'),a.filter(v=>Number.isFinite(v.enrichment)).length+'/'+rows.length,
+        fmt(diagL2Median(a.map(v=>v.edge)),1,'×'),fmt(diagL2Median(a.map(v=>v.mass)),100,'%')];
+    }));
+    if(!rows.length)diagEmpty(panel,'本层没有真实采样');
+    panel.append(diagnosticNode('div','首帧必须为 step 0 才能用作严格首决策；这里首个采样为 '+(rows[0]?.control_tick??'—')+'。缺失及不可见不按零计；轨迹分叉后的全程统计仅描述本回合。','diag-key'));
+  }
+  function diagL2PairPanel(body,data,s,layerName){
+    const panel=diagnosticNode('details',null,'diag-advanced');panel.open=s.l2PairsOpen===true;
+    panel.addEventListener('toggle',()=>{if(panel.isConnected)s.l2PairsOpen=panel.open;});
+    panel.append(diagnosticNode('summary','Checkpoint 首决策配对'));body.append(panel);
+    const identity=data.identity||{}, anchor=(s.target?.episode_key||'').match(/ep\d+-f\d+-f\d+/)?.[0];
+    if(!anchor||!identity.state_ref||!Number.isFinite(identity.seed)){
+      panel.append(diagnosticNode('div','缺少原生起点或 seed 身份，不能严格配对。','diag-key'));return;
+    }
+    const first=d=>(d.native_capture?.samples||[]).find(r=>r.control_tick===0);
+    const original=first(data);
+    if(!original){panel.append(diagnosticNode('div','当前 checkpoint 缺少 step 0 原生采样。','diag-key'));return;}
+    const status=diagnosticNode('div','只比较相同恢复状态、seed、实际层及目标；观测哈希不同单独标注。','diag-key');
+    const button=diagnosticNode('button','查找配对 checkpoint');button.type='button';panel.append(button,status);
+    const output=diagnosticNode('div');panel.append(output);
+    button.onclick=async()=>{
+      button.disabled=true;output.replaceChildren();
+      try{
+        const candidates=[];
+        for(const r of runs){
+          if(r._benchmark!=='b1k2026'||!resultIsStage(r))continue;
+          for(const ep of mediaEpisodes(r)){
+            const t=diagnosticTarget(r,ep);
+            if(!t||t.run===s.target.run||!t.episode_key.includes(anchor))continue;
+            const seed=ep.seed??ep._raw?.seed;
+            if(Number.isFinite(seed)&&seed!==identity.seed)continue;
+            if(!candidates.some(x=>x.target.run===t.run))candidates.push({target:t,label:resultShort(r.version+' / '+(r.checkpoint||r._folder),64)});
+          }
+        }
+        const selected=candidates.slice(0,12),items=[{label:'当前',d:data}];
+        status.textContent='读取 '+selected.length+' 个候选评估（最多12个）…';
+        for(const x of selected){
+          if(!panel.isConnected)return;
+          try{
+            const res=await fetch('/api/episode-diagnostics?'+new URLSearchParams(x.target),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+            if(!res.ok)continue;const d=await res.json();
+            if(d.identity?.state_ref===identity.state_ref&&d.identity?.seed===identity.seed&&d.identity?.checkpoint_sha256)items.push({label:x.label,d});
+          }catch(_){/* unavailable candidate is not zero */}
+        }
+        if(!panel.isConnected)return;
+        const seen=new Set(),table=[];
+        for(const {label,d} of items){
+          const sha=d.identity?.checkpoint_sha256||'current';
+          if(seen.has(sha))continue;seen.add(sha);
+          const row=first(d), sameObs=!!row?.observation_sha256&&row.observation_sha256===original.observation_sha256;
+          const evidence=diagL2Evidence(row,s.nativeTargetKey);
+          const refEvidence=diagL2Evidence(original,s.nativeTargetKey);
+          const targetId=e=>e?.target_key||e?.target||null;
+          const sameTarget=!!targetId(evidence)&&targetId(evidence)===targetId(refEvidence);
+          const maps=sameTarget?diagL2Rows(row,layerName,s.nativeTargetKey):[];
+          if(!maps.length)table.push([label,sha.slice(0,8),sameObs?'相同':row?'不同/未知':'缺采样','—',sameTarget?'缺层/采样':'目标未绑定或不同']);
+          else for(const m of maps)table.push([label,sha.slice(0,8),sameObs?'相同':'不同/未知',diagNativeCameraName(m.camera),Number.isFinite(m.enrichment)?m.enrichment.toFixed(2)+'×':m.status]);
+        }
+        diagL2Table(output,['权重','SHA','观测','相机','目标富集度'],table);
+        status.textContent='已核实 '+seen.size+' 个不同权重；候选 '+candidates.length+'，实际读取上限12。观测不一致不能用于严格因果对照。';
+      }finally{button.disabled=false;}
+    };
+  }
+  function diagL2GeometryStatus(body,data,s){
+    const panel=diagnosticNode('details',null,'diag-advanced');
+    panel.append(diagnosticNode('summary','空间射线与视觉—动作响应'));
+    panel.append(diagnosticNode('div','未采集可核验的同帧相机射线、目标特征及配对位移动作时，不计算空间误差或响应系数。已有 recorded_spatial 仅描述机器人与目标轨迹，不能替代射线标定或反事实干预。','diag-key'));
+    body.append(panel);
+  }
+
   function diagNativeVisual(body,data,s,draw){
     const sample=diagNativeSample(body,data,s,draw,'visual');
     if(!sample)return false;
@@ -5184,6 +5301,9 @@
     if(key.childNodes.length)body.append(key);
     const help=diagnosticNode('details',null,'diag-advanced');help.open=s.visualHelp===true;
     help.addEventListener('toggle',()=>{if(help.isConnected)s.visualHelp=help.open;});
+    diagL2EpisodeSummary(body,data,s,layer.layer);
+    diagL2PairPanel(body,data,s,layer.layer);
+    diagL2GeometryStatus(body,data,s);
     diagSensitivityPanel(body,data,s,draw);
     help.append(diagnosticNode('summary','采集范围与指标说明'),diagnosticNode('div','实际 '+shapes+' token 网格；'+layer.query_count+' 个 Query 抽样。相机内聚焦用于看位置，全相机分布同时受相机权重影响。扩散度不等于目标正确性。DiT 为首个去噪调用，VLM 为序列末尾有效 token。注意力不是动作因果贡献。','diag-l2-status'));body.append(help);
     return true;
