@@ -46,7 +46,10 @@ def task40_targets(scene):
         if key=="microwave":
             try:
                 from omnigibson.object_states import ToggledOn
-                marker=obj.states[ToggledOn].visual_marker
+                state=obj.states[ToggledOn]
+                marker=getattr(state,"marker",None)
+                if marker is None:marker=getattr(state,"visual_marker",None)
+                if marker is None:raise AttributeError("toggle marker unavailable")
                 actual=read_pose(marker.get_position_orientation)
                 if actual is not None:
                     result["toggle_marker"]=dict(**actual,reference="simulator_toggle_marker",object_name=name)
