@@ -1341,9 +1341,79 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       showDetailLoading();selectView('detail');selectDetailTab('curve');await loadDetail().catch(reportError);
     });
   }
+  let queueStages=null, queueBusy=false, queueReadBusy=false, queueLastRead=0;
+  function updateQueueAttachment(job){
+    const panel=el('train-queue-attach');if(!panel)return;
+    const eligible=is2026()&&job&&['formal_training','additive_training'].includes(job.category);
+    panel.hidden=!eligible;
+    if(panel.dataset.run!==(eligible?job.run:'')){
+      panel.dataset.run=eligible?job.run:'';panel.open=false;queueLastRead=0;
+      el('train-queue-steps').value='';el('train-queue-status').textContent='';
+      el('train-queue-scope').value='training';queueStages?.dispose();
+    }
+    el('train-queue-submit').disabled=queueBusy||!eligible;
+    if(eligible&&panel.open&&!queueBusy&&Date.now()-queueLastRead>15000)void refreshAttachedQueue();
+  }
+  async function queueFetch(payload){
+    const url='/api/training/auto-evaluation'+(payload?'/attach':'');
+    const r=await fetch(url,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'});
+    const d=await r.json();if(!r.ok||d.error||d.available===false)throw Error(d.error||'队列服务未就绪');return d;
+  }
+  const queueLabels={waiting_checkpoint:'等待权重',waiting_resources:'等待资源',waiting_previous_evaluation:'等待前序评估',submitting:'提交中',evaluating:'评估中',review:'待核对',complete:'已完成',existing:'已有等价结果',cancelled:'已取消',failed:'失败'};
+  async function refreshAttachedQueue(){
+    const panel=el('train-queue-attach'),run=panel.dataset.run,status=el('train-queue-status');
+    if(!run||queueReadBusy)return;
+    queueReadBusy=true;queueLastRead=Date.now();
+    try{
+      const d=await queueFetch();if(panel.dataset.run!==run)return;
+      status.replaceChildren();
+      const plans=(d.plans||[]).filter(p=>p.run===run);
+      if(!plans.length){status.textContent='暂无评估队列';return;}
+      for(const p of plans)for(const i of Object.values(p.items)){
+        const line=document.createElement('div');
+        const scope=p.config.scope==='stage'?(p.config.stage_selection?.stage_ids||[]).join(' / '):p.config.scope==='full'?'完整任务':'训练范围';
+        line.textContent='Step '+i.step+' · '+scope+' · '+p.config.episodes+' 回合 · '+(queueLabels[i.state]||i.state)+(i.message?' · '+i.message:'');
+        if(!i.pipeline_id&&['waiting_checkpoint','waiting_resources','waiting_previous_evaluation','review'].includes(i.state)){
+          const b=document.createElement('button');b.type='button';b.textContent='取消';
+          b.onclick=async()=>{
+            if(!await confirmTrainingAction('取消排队','仅取消该评估项，不影响训练和权重。'))return;
+            if(panel.dataset.run!==run)return;
+            b.disabled=true;
+            try{
+              const r=await fetch('/api/training/auto-evaluation/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan_id:p.id,step:i.step})});
+              const result=await r.json();if(!r.ok||result.error)throw Error(result.error||'取消失败');await refreshAttachedQueue();
+            }catch(e){if(panel.dataset.run===run)status.textContent=e.message;}
+            finally{b.disabled=false;}
+          };
+          line.append(' ',b);
+        }
+        status.append(line);
+      }
+    }catch(e){if(panel.dataset.run===run)status.textContent=e.message;}
+    finally{queueReadBusy=false;}
+  }
+  async function attachQueue(){
+    const job=currentJob(),panel=el('train-queue-attach'),status=el('train-queue-status');
+    if(queueBusy||!job||panel.hidden||panel.dataset.run!==job.run)return;
+    queueBusy=true;updateQueueAttachment(job);
+    try{
+      const scope=el('train-queue-scope').value;
+      const config={steps:el('train-queue-steps').value.split(',').map(s=>Number(s.trim())),episodes:Number(el('train-queue-episodes').value),seed:Number(el('train-queue-seed').value),scope,require_dual_environment:el('train-queue-dual').checked};
+      if(scope==='stage'){const selection=queueStages?.request();if(!selection)throw Error('请选择具体阶段');config.stage_selection=selection;}
+      const request={run:job.run,config,preview:true};
+      const p=await queueFetch(request);
+      if(panel.dataset.run!==job.run)return;
+      if(!await confirmTrainingAction('挂接评估队列',job.run+' · Step '+p.config.steps.join(', ')+' · '+p.config.episodes+' 回合；仅在完整权重和资源就绪后启动。','加入队列'))return;
+      if(panel.dataset.run!==job.run)return;
+      await queueFetch({...request,preview:false,expected_revision:p.expected_revision});
+      await refreshAttachedQueue();
+    }catch(e){if(panel.dataset.run===job.run)status.textContent=e.message;}
+    finally{queueBusy=false;updateQueueAttachment(currentJob());}
+  }
   function currentJob() { return jobs.find(job => job.run === chosen?.run && job.arm === chosen?.arm); }
   function updateJobActions() {
     const job = currentJob();
+    updateQueueAttachment(job);
     const resume = job?.resume;
     if(!el('train-additional-open')){
       const button=document.createElement('button');button.id='train-additional-open';button.type='button';button.textContent='追加训练';
@@ -2293,6 +2363,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = {recommend
       if(await confirmTrainingAction('启动训练','确认提交当前已检查配置？')&&key===checkedTrainingKey)void submit(true);
     };
     el('train-check').onclick = () => void submit(false);
+    el('train-queue-submit').onclick=()=>void attachQueue();
+    el('train-queue-refresh').onclick=()=>void refreshAttachedQueue();
+    el('train-queue-attach').ontoggle=()=>{if(el('train-queue-attach').open)void refreshAttachedQueue();};
+    el('train-queue-scope').onchange=()=>{
+      if(!window.workbenchStageScope)return;
+      if(!queueStages)queueStages=window.workbenchStageScope.create(el('train-queue-stages'),'eval',()=>{});
+      if(el('train-queue-scope').value==='stage')void queueStages.setScope({task:40,device:'local'});else queueStages.dispose();
+    };
     el('train-auto-evaluation-refresh').onclick=async()=>{
       const status=el('train-auto-evaluation-status');status.hidden=false;
       try{const r=await fetch('/api/training/auto-evaluation',{cache:'no-store'});const d=await r.json();if(!r.ok||!d.available)throw Error(d.error||'自动评估未初始化');
