@@ -91,8 +91,9 @@ def analyze_group(state, expert, prediction, deadband_deg=0.01, static_deg=0.1):
 
 
 def batched_observation(step, configs):
+    from gr00t.eval.eval_b1k_wrapper import resize_with_pad
     obs = {
-        "video": {key: np.stack(step.images[key])[None].astype(np.uint8)
+        "video": {key: resize_with_pad(np.asarray(step.images[key]), 224, 224)[None].astype(np.uint8)
                   for key in configs["video"].modality_keys},
         "state": {key: np.asarray(step.states[key], dtype=np.float32)[None]
                   for key in configs["state"].modality_keys},
@@ -123,6 +124,10 @@ def run(args):
     from gr00t.data.dataset.sharded_single_step_dataset import extract_step_data
     from gr00t.data.embodiment_tags import EmbodimentTag
     from gr00t.policy.gr00t_policy import Gr00tPolicy
+    from gr00t.eval.eval_b1k_wrapper import load_modality_config
+    from benchmarks.b1k2026.contracts import checkpoint_digest
+    upstream = Path("/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9")
+    load_modality_config(str(upstream / "examples/b1k/r1pro.py"))
 
     if not 1 <= args.count <= MAX_ANCHORS or not 1 <= args.repeats <= MAX_REPEATS:
         raise ValueError("anchor/repeat budget exceeded")
@@ -139,7 +144,7 @@ def run(args):
     checkpoint_sha = manifest.get("checkpoint_sha256")
     if not isinstance(checkpoint_sha, str) or len(checkpoint_sha) != 64:
         raise ValueError("registered checkpoint manifest required")
-    if args.checkpoint_sha != checkpoint_sha:
+    if args.checkpoint_sha != checkpoint_sha or checkpoint_digest(str(checkpoint)) != checkpoint_sha:
         raise ValueError("checkpoint identity mismatch")
     set_seed(args.seed, torch)
     policy = Gr00tPolicy(EmbodimentTag.NEW_EMBODIMENT, str(checkpoint),
@@ -148,7 +153,7 @@ def run(args):
     # Match the trained checkpoint rather than the currently installed default
     # modality representation. This is essential for absolute Train010.
     configs.pop("rl_info", None)
-    if configs["state"].delta_indices != [0] or configs["action"].delta_indices != list(range(16)):
+    if list(configs["state"].delta_indices) != [0] or list(configs["action"].delta_indices) != list(range(16)):
         raise ValueError("unexpected R1Pro temporal contract")
     if len(configs["language"].modality_keys) != 1:
         raise ValueError("unexpected language contract")
@@ -197,10 +202,11 @@ def run(args):
                 })
         for g in GROUPS:
             predictions[g].append(draws[g])
-        print(json.dumps({"event": "anchor_complete", "done": i+1,
-                          "total": len(frames)}, ensure_ascii=False), flush=True)
+        print(json.dumps({"event": "anchor_complete", "step": i+1,
+                          "steps": len(frames)}, ensure_ascii=False), flush=True)
     report = {
         "schema": SCHEMA,
+        "passed": True,
         "checkpoint_manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
         "checkpoint_sha256": checkpoint_sha,
         "run_id": manifest.get("run_id"),
@@ -229,6 +235,31 @@ def run(args):
     tmp = destination.with_suffix(destination.suffix + ".tmp")
     tmp.write_text(json.dumps(report, ensure_ascii=False, allow_nan=False) + "\n")
     os.replace(tmp, destination)
+    if args.summary:
+        compact = {
+            "schema": SCHEMA, "passed": True, "episode": args.episode,
+            "checkpoint_sha256": checkpoint_sha, "run_id": manifest.get("run_id"),
+            "anchor_count": len(frames), "repeats": args.repeats,
+            "group": args.group, "joint": args.joint,
+            "first_step": {g: {key: {metric: v[metric][0] for metric in
+                ("mean_deg", "std_deg", "positive_fraction", "negative_fraction")}
+                for key, v in report["groups"][g].items()
+                if key in ("expert_residual", "predicted_residual", "prediction_error")}
+                for g in GROUPS},
+            "static_selected_joint": {key: (None if v is None else
+                {metric: v[metric][0] for metric in ("mean_deg", "std_deg", "positive_fraction", "negative_fraction")})
+                for key, v in report["groups"][args.group]["static_target_per_joint"][args.joint-1].items()
+                if key in ("expert_residual", "predicted_residual", "prediction_error")},
+            "static_anchor_count": report["groups"][args.group]["static_target_per_joint"][args.joint-1]["static_anchor_count"],
+            "perturbation": None if not perturb_results else {
+                "delta_deg": args.perturb_deg,
+                "mean_first_absolute_target_change_deg": float(np.mean([r["absolute_target_change_deg"][0] for r in perturb_results])),
+                "mean_first_relative_command_change_deg": float(np.mean([r["relative_command_change_deg"][0] for r in perturb_results])),
+                "state_only_counterfactual": True,
+            },
+            "evidence_file": destination.name,
+        }
+        Path(args.summary).write_text(json.dumps(compact, ensure_ascii=False, allow_nan=False) + "\n")
 
 
 def self_test():
@@ -273,6 +304,7 @@ def main():
     parser.add_argument("--group", choices=GROUPS, default="left_arm")
     parser.add_argument("--joint", type=int, default=6)
     parser.add_argument("--output")
+    parser.add_argument("--summary")
     args = parser.parse_args()
     if args.self_test:
         self_test()
