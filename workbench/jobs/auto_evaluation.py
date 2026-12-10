@@ -345,13 +345,8 @@ class AutoEvaluation:
             self.stop_event.wait(self.interval)
 
     def tick(self):
-        # A durable wait is safe across a reload. Serialize only the actual
-        # controller tick against the exclusive service maintenance gate.
-        try:
-            with maintenance_guard(Path(__file__).resolve().parents[2]), self.resource_lock:
-                self._tick()
-        except MaintenanceBusy:
-            return
+        with self.resource_lock:
+            self._tick()
 
     def _tick(self):
         plans = self.snapshot()["plans"]
@@ -494,9 +489,15 @@ class AutoEvaluation:
                         if "existing" in request:
                             self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
                             continue
-                        self._update(plan["id"], step, state="submitting", pipeline_id=request["id"], checkpoint_sha256=ckpt["checkpoint_sha256"])
-                        receipt = self.pipeline.submit(request)
-                        self._update(plan["id"], step, state="evaluating", pipeline_id=receipt["id"])
+                        # Only the actual submit transaction competes with
+                        # maintenance, not catalog polling or durable waits.
+                        try:
+                            with maintenance_guard(Path(__file__).resolve().parents[2]):
+                                self._update(plan["id"], step, state="submitting", pipeline_id=request["id"], checkpoint_sha256=ckpt["checkpoint_sha256"])
+                                receipt = self.pipeline.submit(request)
+                                self._update(plan["id"], step, state="evaluating", pipeline_id=receipt["id"])
+                        except MaintenanceBusy:
+                            return
                         return
                 except ValueError as error:
                     self._update(plan["id"], step, state="review", message=str(error)[:1000])
