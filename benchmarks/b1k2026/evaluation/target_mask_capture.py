@@ -63,7 +63,7 @@ class _InstanceSensorReader:
     never add modalities to the policy's observation space. Read via the
     native preprocessing/remapping path with a scoped modality set.
     """
-    def __init__(self, sensor):
+    def __init__(self, sensor, *, capture_geometry=False):
         self.sensor = sensor
         self.attached = []
         self.closed = False
@@ -81,6 +81,41 @@ class _InstanceSensorReader:
         except Exception:
             self.close()
             raise
+        self.geometry_attach_error=None
+        if capture_geometry and sensor._annotators.get("camera_params") is None:
+            try:
+                sensor._add_modality_to_backend("camera_params")
+                self.attached.append("camera_params")
+            except Exception as error:
+                self.geometry_attach_error=type(error).__name__
+
+    def camera_evidence(self, rgb_shape):
+        # camera_parameters / intrinsic_matrix may invoke extra renders when
+        # the annotator is absent. Never call those properties at pack time.
+        # Raw matrices are candidates until convention and reprojection are
+        # independently certified. No camera coordinates enter policy input.
+        try:
+            annotator=self.sensor._annotators.get("camera_params")
+            if annotator is None:
+                return dict(status="unavailable",reason=self.geometry_attach_error or "annotator_absent")
+            raw=annotator.get_data()
+            resolution=array(raw["renderProductResolution"]).reshape(-1)
+            if resolution.shape!=(2,) or not np.array_equal(resolution,[rgb_shape[1],rgb_shape[0]]):
+                raise ValueError("camera resolution differs from RGB")
+            projection=array(raw["cameraProjection"]).astype(float).reshape(4,4)
+            view=array(raw["cameraViewTransform"]).astype(float).reshape(4,4)
+            scale=float(array(raw["metersPerSceneUnit"]).item())
+            if not np.isfinite(projection).all() or not np.isfinite(view).all() or not np.isfinite(scale) or scale<=0:
+                raise ValueError("invalid camera parameters")
+            if np.linalg.matrix_rank(view)<4 or np.linalg.matrix_rank(projection)<4:
+                raise ValueError("degenerate camera matrices")
+            return dict(status="captured_unverified",source="native_camera_params_annotator",
+                camera_model=str(raw.get("cameraModel","unknown"))[:80],
+                projection=projection.tolist(),view_transform=view.tolist(),
+                resolution_wh=resolution.astype(int).tolist(),meters_per_scene_unit=scale,
+                note="raw native matrix layout; independent reprojection required")
+        except Exception as error:
+            return dict(status="unavailable",reason=type(error).__name__+":"+str(error)[:120])
 
     def read(self):
         if self.closed:
@@ -114,7 +149,7 @@ class _InstanceSensorReader:
         self.attached.clear()
 
 
-def _readers(robot):
+def _readers(robot, *, capture_geometry=False):
     from omnigibson.sensors import VisionSensor
     sensors = [s for s in robot.sensors.values()
                if isinstance(s, VisionSensor) and "rgb" in s.modalities]
@@ -123,7 +158,7 @@ def _readers(robot):
     readers = []
     try:
         for sensor in sensors:
-            readers.append(_InstanceSensorReader(sensor))
+            readers.append(_InstanceSensorReader(sensor,capture_geometry=capture_geometry))
     except Exception:
         for reader in reversed(readers):
             reader.close()
@@ -190,7 +225,7 @@ class TargetMaskCapture:
 # Native stage instance evidence: same-render RGB identity, never policy input.
 class StageInstanceMasks:
     def __init__(self, robot):
-        self.readers = _readers(robot)
+        self.readers = _readers(robot,capture_geometry=True)
 
     close = TargetMaskCapture.close
 
@@ -230,7 +265,8 @@ class StageInstanceMasks:
             Image.fromarray(m.astype(np.uint8)*255).save(stream,format="PNG")
             payload=base64.b64encode(stream.getvalue()).decode("ascii")
             if len(payload)>8000:raise ValueError("mask exceeds bounded journal budget")
-            result[keys[0]]=dict(shape=list(m.shape),png=payload,pixels=int(m.sum()),rgb_fingerprint=fields[keys[0]])
+            result[keys[0]]=dict(shape=list(m.shape),png=payload,pixels=int(m.sum()),rgb_fingerprint=fields[keys[0]],
+                camera_geometry=reader.camera_evidence(rgb.shape))
         if set(result)!=set(fields):raise ValueError("incomplete mask evidence")
         return dict(stage_id=stage_id,target=target,target_key=key,cameras=result,region_reference="object_instance")
 
