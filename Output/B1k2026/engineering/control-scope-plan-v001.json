@@ -1,7 +1,7 @@
 {
   "schema": "engineering-work-plan-v1",
   "goal": "受限自由度学习：资源准备、专家回放、训练及评估",
-  "status": "phase2_recording_audit_pending_live_acceptance",
+  "status": "phase2_single_recording_certified_batch_generalization_pending",
   "steps": [
     {
       "id": "E01",
@@ -16,12 +16,12 @@
     {
       "id": "E03",
       "title": "专家回放与可达性证书",
-      "status": "native_single_replay_passed_recording_audit_pending"
+      "status": "native_single_replay_and_recording_certified"
     },
     {
       "id": "E04",
       "title": "派生数据登记与资源页/MCP",
-      "status": "read_only_catalog_verified_recording_audit_implemented_derived_publish_pending"
+      "status": "recording_certificate_catalog_implemented_pending_live_acceptance_derived_publish_pending"
     },
     {
       "id": "E05",
@@ -142,12 +142,41 @@
     "recording_audit": {
       "commit": "0e98bbc3a88eaf8a6c68a438d1cc888d5c9e6b86",
       "request_id": "20261210-control-recording-real-audit",
-      "status": "live_test_submitted",
+      "status": "passed_real_recording",
+      "training_ready": false,
+      "cpu_tests_passed": 10,
+      "frame_count": 533,
+      "native_windows": 518,
+      "certificate_sha256": "d79022c058e7a1c75953fd0f44fde289f7a6c46502e90151e7d80c655109074a",
+      "camera_shapes": {
+        "rgb.head": [
+          224,
+          224,
+          3
+        ],
+        "rgb.left_wrist": [
+          224,
+          224,
+          3
+        ],
+        "rgb.right_wrist": [
+          224,
+          224,
+          3
+        ]
+      },
+      "initial_clearance_m": 0.29714144198465386,
+      "max_base_drift_m": 0.000001480098669748189,
+      "max_frozen_joint_drift_rad": 0.00010579824447631836,
+      "max_base_rotation_rad": 0.0000024191660391690506
+    },
+    "recording_catalog": {
+      "commit": "f216bc6000a0d4dec16577ada151e8b95b9f0dff",
+      "status": "implemented_pending_live_acceptance",
       "training_ready": false
     }
   },
   "next_steps": [
-    "Verify existing recording without simulation; reject inconsistent physical23/raw61/RGB or hashes",
     "Generalize native source selection and retargeting beyond episode8000/seed42; keep original source split and noncontact clearance gate",
     "Register physically validated derived recordings; publish only after train/validation and processor schema checks",
     "Wire control scope into action loss and rollout enforcement; test right_only before expanding"
