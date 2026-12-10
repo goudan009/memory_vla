@@ -39,6 +39,9 @@ SOURCES = [
 
 
 def prepare(manager, request):
+    if request.get('mode') == 'control_scope_source':
+        from .behavior_acceptance import prepare_scope_source
+        return prepare_scope_source(manager,request)
     if request.get('mode') == 'control_scope_replay':
         from .control_scope_replay import prepare as prepare_scope
         return prepare_scope(manager,request)
