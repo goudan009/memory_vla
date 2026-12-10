@@ -48,7 +48,7 @@ ALLOWED = {
         diagnostic_capture native_diagnostics stage_selection device""".split()),
 }
 # Only registered native B1K diagnostics, not arbitrary benchmark commands.
-BENCHMARK_KINDS = {"b1k2026_stage_restore", "b1k2026_action_diagnostic"}
+BENCHMARK_KINDS = {"b1k2026_stage_restore", "b1k2026_action_diagnostic", "b1k2026_offline_diagnostic"}
 BENCHMARK_ID = re.compile(r"\d{8}-\d{6}-[a-f0-9]{8}")
 RESTORE_FIELDS = set("""kind mode gpu notes episode max_actions certification capture_job
     phase seed max_steps snapshot_sha256 lock_mode attempt model port positive_job
@@ -90,8 +90,17 @@ def _benchmark_config(request: dict[str, Any]) -> dict[str, Any]:
         raise _fail("benchmark must be native b1k2026 on a local GPU")
     if type(config.get("gpu")) is not int or config["gpu"] < 0:
         raise _fail("explicit local benchmark GPU required")
+    if config.get("kind") == "b1k2026_offline_diagnostic":
+        from benchmarks.b1k2026.diagnostics.offline_workbench import validate_request
+        try:
+            validated = validate_request(config)
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
+        if len(_json(validated)) > MAX_BODY:
+            raise _fail("native request exceeds 8192 bytes")
+        return validated
     if config.get("kind") != "b1k2026_stage_restore":
-        raise _fail("start supports registered b1k2026_stage_restore modes; action diagnostics currently read/stop only")
+        raise _fail("start supports registered restore and offline diagnostic modes; legacy action diagnostics read/stop only")
     if set(config) - RESTORE_FIELDS or config.get("mode") not in RESTORE_MODES:
         raise _fail("unsupported native restore mode or fields")
     # The native typed prepare() remains authoritative for mode-specific
@@ -221,6 +230,8 @@ def _preview_digest(kind: str, config: dict[str, Any], receipt: dict[str, Any]) 
                 "policy_process": {k: policy.get(k) for k in
                     ("pid", "start_ticks", "checkpoint_sha256", "port")},
             })
+            if spec.get("dataset_manifest_sha256") is not None:
+                identity["stages"][-1]["dataset_manifest_sha256"] = spec["dataset_manifest_sha256"]
         if not identity["stages"]:
             raise _fail("native benchmark preview lacks stages", "invalid_response")
     return hashlib.sha256(_json({"kind": kind, "request": config,
