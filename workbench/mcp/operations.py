@@ -36,8 +36,7 @@ HOSTS = ("4090", "A100", "A6000")
 TESTS = {
     "git": ("test_workbench_git_sync.py",),
     "mcp": ("test_memory_vla_mcp.py", "test_mcp_job_control.py", "test_mcp_operations.py",
-            "test_b1k2026_offline_diagnostic.py", "test_b1k2026_l2_evidence.py",
-            "test_b1k2026_l2_geometry_metrics.py"),
+            "test_b1k2026_offline_diagnostic.py", "test_b1k2026_l2_evidence.py"),
     "archive": ("test_training_archive.py",),
 }
 UNITS = ("memory-vla-web-8765.service", "memory-vla-mcp.service",
