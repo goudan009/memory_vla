@@ -346,14 +346,16 @@ class V12TrainingManager:
             raise ValueError('explicit B1K-2026 V0_0 training category required')
         from .paired_baseline import selected as paired_selected
         paired = paired_selected(request)
-        if 'paired_baseline' in request and not paired:
+        from .quantile_baseline import selected as quantile_selected
+        quantile_baseline = quantile_selected(request)
+        if 'paired_baseline' in request and not (paired or quantile_baseline):
             raise ValueError('unknown explicitly approved paired baseline recipe')
         if candidate and 'paired_baseline' in request:
             raise ValueError('paired baseline marker belongs only to V0.0')
         if not fk_candidate and 'whole_body_fk' in request:
             raise ValueError('FK loss requires independent V0.2 identity')
         if not candidate and (any(k in request for k in ('kinematic_geometry','geometry_acceptance','calibration_decision'))
-                              or ('checkpoint_steps' in request and not paired and not fk_candidate)):
+                              or ('checkpoint_steps' in request and not paired and not fk_candidate and not quantile_baseline)):
             raise ValueError('geometry/save policy is restricted to distinct V0.1 identity')
         formal = request['engineering_only'] is False
         absolute_joint = 'action_representation' in request
@@ -375,6 +377,9 @@ class V12TrainingManager:
             validate_recipe(request)
             if not self.device or self.device_id!='a100':
                 raise ValueError('V0.1 requires authorized A100 device')
+        elif quantile_baseline:
+            from .quantile_baseline import validate_recipe
+            validate_recipe(dict(request,version=identity['model_version']), device=self.device_id)
         elif distributed or formal or stage_preflight_requested:
             if (not self.device or self.device_id != 'a100' or len(gpus) not in (1,2,4) or len(set(gpus)) != len(gpus)
                     or any(type(g) is not int or g < 0 for g in gpus)):
@@ -403,7 +408,7 @@ class V12TrainingManager:
         artifact_number = (identity['train_number'] if identity.get('benchmark') == 'b1k2026'
                            else request.get('formal_training_number') if formal else None)
         if identity.get('benchmark') == 'b1k2026':
-            if candidate or fk_candidate:
+            if candidate or fk_candidate or quantile_baseline:
                 parent=run_directory(self.experiment_root,request['run_id'])
                 reserved=parent if not identity.get('preflight_id') else parent.parent
                 if (parent/'job.json').exists() or ((reserved/'job.json').exists()
@@ -548,7 +553,11 @@ class V12TrainingManager:
             from .paired_baseline import SOURCE, verify_reference
             plan['adapter_source_sha256'][SOURCE] = digest(self.root/SOURCE)
             plan['paired_baseline'] = verify_reference(plan)
-        if formal and not candidate and not fk_candidate:
+        if quantile_baseline:
+            from .quantile_baseline import SOURCE, ADAPTER, verify_plan
+            plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in (SOURCE,ADAPTER)})
+            plan['action_normalization'] = verify_plan(plan, self.device_id)
+        if formal and not candidate and not fk_candidate and not quantile_baseline:
             if stage_binding is not None:
                 from benchmarks.b1k2026.training.stage_acceptance import collect_stage_acceptance
                 prior, _ = self._job({'run':request.get('accept_preflight')})
@@ -881,6 +890,10 @@ class V12TrainingManager:
                     validate_recipe(plan['request'], device=self.device_id)
                     verify_data(plan)
                     verify_parent(plan['request'], verify_weights=True)
+                elif plan.get('action_normalization', {}).get('mode') == 'relative_quantile_v1':
+                    from .quantile_baseline import verify_plan
+                    if verify_plan(plan, self.device_id) != plan['action_normalization']:
+                        raise ValueError('relative quantile recipe changed')
                 else:
                     from benchmarks.b1k2026.training.acceptance import accepted_preflight
                     accepted_preflight(plan, self.training)

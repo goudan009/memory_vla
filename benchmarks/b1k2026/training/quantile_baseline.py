@@ -1,0 +1,110 @@
+"""Explicit V0.0 control: relative joint quantiles, native flow loss only."""
+import hashlib
+import json
+from pathlib import Path
+import numpy as np
+from benchmarks.b1k2026.relative_quantile import (
+    MODE, GROUPS, TAG, effective_statistics, verify_effective,
+)
+
+RECIPE = "train009-relative-quantile-v1"
+SOURCE = "benchmarks/b1k2026/training/quantile_baseline.py"
+ADAPTER = "benchmarks/b1k2026/relative_quantile.py"
+BASE = "/nvme3/models/GR00T-N1.7-3B-b1k2026"
+BASE_SHA = "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d"
+DATA_SHA = "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786"
+REFERENCE = Path("/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train009/step020000/checkpoint/statistics.json")
+REFERENCE_SHA = "57fd54b62217da1ce12fbf8011ff65e2129b0d85638637c8d00f6a9e156c5d59"
+DEPENDENCY = "b1k2026__v0__v02__train002"
+
+
+def selected(request):
+    return request.get("paired_baseline") == RECIPE
+
+
+def validate_recipe(request, device="a100"):
+    from benchmarks.b1k2026.identity import parse_run_id
+    ident = parse_run_id(request["run_id"])
+    if (not selected(request) or device != "a100" or request["version"] != "V_0_0"
+            or ident["model_version_id"] != "V_0_0" or ident["preflight_id"]
+            or request.get("engineering_only") is not False
+            or request.get("formal_training_number") != ident["train_number"]):
+        raise ValueError("relative quantile requires independent V0.0 formal run")
+    if any(k in request for k in ("whole_body_fk", "action_representation", "stage_selection",
+            "kinematic_geometry", "geometry_acceptance", "calibration_decision",
+            "accept_preflight", "preflight_only", "pause_after_steps", "supersedes_run",
+            "performance_only", "gpu_sharing_group", "auto_resume_preflight")):
+        raise ValueError("relative quantile is native flow matching only")
+    ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
+        state_dropout_prob=.2,global_batch_size=8,gradient_accumulation_steps=8,
+        dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
+        max_steps=20000,save_steps=2000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
+    tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
+        bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
+        save_only_model=False,eval_strategy="no",use_ddp=False)
+    if request.get("finetune") != ft or request.get("training") != tr:
+        raise ValueError("relative quantile baseline requires native single-card Batch64")
+    if (request.get("base_checkpoint") != BASE or request.get("base_sha256") != BASE_SHA
+            or request.get("enqueue") is not True or request.get("depends_on") != [DEPENDENCY]
+            or request.get("gpus") != [0] or request.get("microbatch") != 8
+            or request.get("effective_batch") != 64 or request.get("minimum_free_mib",0)<44000
+            or request.get("seed") != 42 or request.get("gradient_checkpointing") is not True
+            or request.get("sampling_mode") != "global_random" or request.get("observation_stride") != 1
+            or request.get("sampling_phase",0) != 0 or request.get("video_backend") != "torchcodec"
+            or request.get("decode_only_used_frames") is not True
+            or request.get("checkpoint_steps") != [2000,5000] or request.get("stop_after_steps") != 5000):
+        raise ValueError("relative quantile baseline differs from approved single-GPU control")
+
+
+def reference_statistics():
+    data = REFERENCE.read_bytes()
+    if hashlib.sha256(data).hexdigest() != REFERENCE_SHA:
+        raise ValueError("Train009 statistics reference changed")
+    return json.loads(data)
+
+
+def verify_plan(plan, device="a100"):
+    validate_recipe(plan["request"], device)
+    if plan["data_manifest_sha256"] != DATA_SHA:
+        raise ValueError("relative quantile requires original Train009 split")
+    reference_statistics()
+    return dict(mode=MODE, reference=str(REFERENCE), reference_sha256=REFERENCE_SHA,
+                loss="native_flow_matching", comparison="Train009")
+
+
+def install_processor():
+    # Process-local training-only patch; native serialization contains effective
+    # bounds, so inference uses the original unmodified GR00T processor.
+    from gr00t.data.state_action.state_action_processor import StateActionProcessor
+    original = StateActionProcessor.set_statistics
+    if getattr(original, "_relative_quantile_v1", False):
+        return
+    def set_statistics(self, statistics, override=False):
+        return original(self, effective_statistics(statistics), override=override)
+    set_statistics._relative_quantile_v1 = True
+    StateActionProcessor.set_statistics = set_statistics
+
+
+def verify_processor(processor):
+    proc = processor.state_action_processor
+    reference = reference_statistics()
+    receipt = verify_effective(proc.statistics, reference)
+    if not (proc.use_relative_action and proc.use_percentiles and proc.clip_outliers):
+        raise ValueError("native relative percentile flags changed")
+    config = proc.modality_configs[TAG]["action"]
+    for key, item in zip(config.modality_keys, config.action_configs):
+        if str(item.rep.value).lower() != ("relative" if key in GROUPS else "absolute"):
+            raise ValueError("unexpected action representation: " + key)
+    expected = effective_statistics(reference)[TAG]["relative_action"]
+    for key in GROUPS:
+        for b in ("min", "max"):
+            if not np.array_equal(np.asarray(proc.norm_params[TAG]["action"][key][b]),
+                                  np.asarray(expected[key][b])):
+                raise ValueError("native relative quantile bounds mismatch: " + key)
+    return dict(mode=MODE, effective_bounds_sha256=receipt, loss="native_flow_matching")
+
+
+def verify_saved(checkpoint):
+    stats = json.loads((checkpoint/"statistics.json").read_text())
+    return dict(mode=MODE, effective_bounds_sha256=verify_effective(stats, reference_statistics()),
+                loss="native_flow_matching")

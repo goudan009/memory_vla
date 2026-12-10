@@ -187,6 +187,12 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
     config.model.reproject_vision = False
     config.model.backbone_trainable_params_fp32 = True
     config.model.use_relative_action = True
+    from benchmarks.b1k2026.training.quantile_baseline import selected as quantile_selected
+    if quantile_selected(request):
+        from benchmarks.b1k2026.training.quantile_baseline import install_processor, verify_plan
+        verify_plan(plan)
+        config.data.override_pretraining_statistics = True
+        install_processor()
     if 'action_representation' in request:
         from benchmarks.b1k2026.training.absolute_joint import configure, validate_recipe, validate_continuation
         if plan.get('continuation'):
@@ -330,6 +336,11 @@ def train(job, resume_checkpoint=None):
                 evidence = verify_processor(holder['trainer'].train_dataset.processor)
                 if rank == 0:
                     write_json(job / 'absolute_joint_processor.json', evidence)
+            from benchmarks.b1k2026.training.quantile_baseline import selected, verify_processor as verify_quantile
+            if selected(request):
+                evidence = verify_quantile(holder['trainer'].train_dataset.processor)
+                if rank == 0:
+                    write_json(job / 'relative_quantile_processor.json', evidence)
             if plan.get('version') == 'V_0_2':
                 from benchmarks.b1k2026.v02_fk_runtime import verify_actual_processor
                 verify_actual_processor(holder['trainer'].train_dataset.processor)
@@ -599,6 +610,9 @@ def train(job, resume_checkpoint=None):
             if any(not (checkpoint / name).is_file() for name in required):
                 raise RuntimeError('native checkpoint is missing complete training state')
             quantile_receipt = None
+            from benchmarks.b1k2026.training.quantile_baseline import selected, verify_saved
+            if selected(request):
+                quantile_receipt = verify_saved(checkpoint)
             if plan.get('version') == 'V_0_2':
                 from benchmarks.b1k2026.training.v02_fk_submission import quantile_recipe, STAT_REFERENCE
                 if quantile_recipe(request):

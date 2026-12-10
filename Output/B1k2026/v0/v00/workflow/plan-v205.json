@@ -1,0 +1,48 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v205",
+  "created_at": "2026-12-10",
+  "author": "ChatGPT",
+  "goal": "V0.0 native relative joints Q01/Q99 only, no FK-Loss",
+  "reason": "用户纠正 Train003 不应含 FK-Loss；错误任务已取消0步",
+  "approval": {
+    "status": "approved",
+    "source": "用户本轮明确要求相对关节且不加FK loss",
+    "constraints": "单A100，Task40原数据，Train002完成后5k快速迭代"
+  },
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "相对动作分位数归一化",
+      "after": [],
+      "acceptance": "仅改变相对组统计边界，保留原生Flow Matching Loss"
+    },
+    {
+      "id": "train",
+      "title": "V0.0 单卡相对动作训练",
+      "after": [
+        "source"
+      ],
+      "acceptance": "Train022，GPU0，Train002结束后启动，5k停止，2k/5k保存"
+    },
+    {
+      "id": "report",
+      "title": "闭环评估",
+      "after": [
+        "train"
+      ],
+      "acceptance": "与Train009比较关节漂移和超限，不加入FK"
+    }
+  ],
+  "research_scope": {
+    "baseline": "b1k2026__v0__v00__train009",
+    "candidate": "b1k2026__v0__v00__train022",
+    "mode": "relative_quantile_v1"
+  },
+  "parent_plan": "v204"
+}
