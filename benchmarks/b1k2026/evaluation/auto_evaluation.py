@@ -253,25 +253,44 @@ class B1K2026AutoAdapter:
         unrelated = {g for peer in active_training if peer.get('id') != job.get('id') for g in peer.get('gpus', [])}
         authorized = c.get('inference_gpus')
         reusable = None
+        compatible = []
+        allowed_pool = (authorized if authorized is not None else
+                        [c["inference_gpu"]] if "inference_gpu" in c else None)
+        from benchmarks.b1k2026.inference.sessions import check_capacity
         for service in policy_jobs:
-            spec = service.get('serve_spec') or {}
-            if (service.get('state') != 'ready' or service.get('gpu_index') not in (authorized if authorized is not None else [c.get('inference_gpu')])
-                    or service.get('checkpoint') != checkpoint['path'] or service.get('checkpoint_sha256') != sha
-                    or service.get('task_name') != 'make_microwave_popcorn'
-                    or service.get('language', {}).get('mode') != checkpoint['language_mode']
-                    or spec.get('source', {}).get('root') != catalog['source_dir']
-                    or not service.get('argv') or service['argv'][0] != catalog['python_path']):
+            spec = service.get("serve_spec") or {}
+            if (service.get("state") not in ("ready", "loading", "stopping")
+                    or (allowed_pool is not None and service.get("gpu_index") not in allowed_pool)
+                    or service.get("checkpoint") != checkpoint["path"]
+                    or service.get("checkpoint_sha256") != sha
+                    or service.get("task_name") != "make_microwave_popcorn"
+                    or service.get("language", {}).get("mode") != checkpoint["language_mode"]
+                    or spec.get("source", {}).get("root") != catalog["source_dir"]
+                    or not service.get("argv") or service["argv"][0] != catalog["python_path"]
+                    or any(k in spec for k in ("spatial_diagnostics", "residual_diagnostic",
+                                              "behavior_seed", "visual_grounding"))):
                 continue
-            # The formal prepare also verifies session capacity and live identity.
-            from benchmarks.b1k2026.inference.sessions import check_capacity
+            # Reuse ordinary compatible shared policies only. A transient
+            # health/readiness miss must not load a second copy of a model.
+            if spec.get("session_isolation") != "connection-v1":
+                continue
+            compatible.append(service)
+            if (service.get("state") != "ready" or not service.get("pid")
+                    or not service.get("start_ticks")):
+                continue
             try:
-                check_capacity([dict(spec, host=catalog['host'], port=service['port'],
-                                     pid=service.get('pid'), start_ticks=service.get('start_ticks'))] * sim[1],
-                               [e for e in evaluations if e.get('state') in ('running','starting','queued','stopping')])
+                check_capacity([dict(spec, host=catalog["host"], port=service["port"],
+                                     pid=service["pid"], start_ticks=service["start_ticks"])] * sim[1],
+                               [e for e in evaluations if e.get("state") in
+                                ("running", "starting", "queued", "stopping", "paused", "interrupted")])
             except ValueError:
                 continue
             reusable = service
             break
+        if reusable is None and compatible:
+            # Wait for capacity, readiness, or a verified stop before a
+            # new model load. The queue controller will retry naturally.
+            return None
         # N1.7 models measured ~6.6GiB resident in this setup; retain at least
         # 8GiB plus 2GiB loading/allocator headroom for a newly loaded model.
         minimum_free = (10 if authorized is not None else 8) * 1024
