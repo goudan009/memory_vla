@@ -1,0 +1,37 @@
+{
+  "version": "v004",
+  "goal": "相对关节动作 Q01/Q99 归一化单卡快速迭代",
+  "reason": "用户授权保留相对动作，修复相对组 min/max 覆盖，Train002 完成后单卡训练；不改变 FK 或数据",
+  "author": "云端科研助手",
+  "created_at": "2026-12-10",
+  "run_id": "b1k2026__v0__v02__train003",
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "版本化相对动作分位数归一化",
+      "after": [],
+      "acceptance": "训练和原生推理解码一致、旧checkpoint不变；CPU最小测试通过，Git commit 部署快照固定"
+    },
+    {
+      "id": "train",
+      "title": "单A100 5k对照训练",
+      "after": [
+        "source"
+      ],
+      "acceptance": "Train002完成后单卡GPU0；官方N1.7初始化，Task40 180/20，Batch64，LR1e-4原20k cosine warmup5%前段，FK初始15%，2k和5k保存，5k停止"
+    },
+    {
+      "id": "report",
+      "title": "配对闭环评估",
+      "after": [
+        "train"
+      ],
+      "acceptance": "2k和5k checkpoint分别10回合，比较关节有符号漂移、超限、抓取效果；不擅自延长训练"
+    }
+  ]
+}
