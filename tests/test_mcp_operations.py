@@ -225,8 +225,45 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
                     with maintenance_guard(root):
                         self.fail('unexpected shared lock')
 
+    def test_scoped_source_allows_dirty_unrelated_and_pins_runtime(self):
+        from workbench.mcp import git_reader
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'workbench/mcp').mkdir(parents=True)
+            (root/'benchmarks').mkdir()
+            runtime=root/'workbench/mcp/example.py'
+            runtime.write_text('value = 1\\n'.replace('\\n','\n'))
+            state={'head':'a'*40,'origin_main_cached':'a'*40,'refs_stable':True,
+                   'clean':False,'operation_markers':[],'conflicts':[]}
+            status=b' M benchmarks/example.py\x00?? tests/new_test.py\x00 M workbench/mcp/example.py\x00'
+            with patch.object(s,'get_status',return_value=state), patch.object(git_reader,'_git',return_value=status):
+                first=s.source_check(root,'a'*40,'mcp')
+                self.assertEqual([r['path'] for r in first['dirty_runtime_files']],['workbench/mcp/example.py'])
+                runtime.write_text('value = 2\\n'.replace('\\n','\n'))
+                with self.assertRaisesRegex(ValueError,'changed since preview'):
+                    s.require_same_source(root,'a'*40,'mcp',first)
+                runtime.write_text('def broken(:')
+                with self.assertRaisesRegex(ValueError,'syntax invalid'):
+                    s.source_check(root,'a'*40,'mcp')
+
+    def test_source_still_rejects_unsynced_conflicts_and_missing_runtime(self):
+        from workbench.mcp import git_reader
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            state={'head':'a'*40,'origin_main_cached':'a'*40,'refs_stable':True,
+                   'clean':False,'operation_markers':[],'conflicts':[]}
+            for bad in (dict(state,origin_main_cached='b'*40),
+                        dict(state,conflicts=['workbench/mcp/server.py']),
+                        dict(state,operation_markers=['MERGE_HEAD'])):
+                with patch.object(s,'get_status',return_value=bad):
+                    with self.assertRaisesRegex(ValueError,'synchronized'):
+                        s.source_check(root,'a'*40,'both')
+            with patch.object(s,'get_status',return_value=state), patch.object(git_reader,'_git',return_value=b' D workbench/mcp/server.py\x00'):
+                with self.assertRaisesRegex(ValueError,'missing'):
+                    s.source_check(root,'a'*40,'mcp')
+
     async def test_preview_rejects_child_processes_and_unknown_target(self):
-        with patch.object(s,'source_check'), patch.object(s,'inventory',new=AsyncMock(return_value=[])), \
+        with patch.object(s,'source_check',return_value={'sha256':'stable'}), patch.object(s,'inventory',new=AsyncMock(return_value=[])), \
                 patch.object(s,'unit_state',return_value={'pid':1,'child_pids':[2]}):
             with self.assertRaisesRegex(ValueError,'child processes'):
                 await s.preview('/tmp',None,'both','a'*40)
@@ -256,7 +293,7 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
     async def test_process_only_web_reload_binds_stop_policy_not_query_pids(self):
         unit={'unit':s.TARGETS['workbench'][0],'pid':1,'child_pids':[2],
               'kill_mode':'process','stop_hooks_clear':True}
-        with patch.object(s,'source_check'),patch.object(s,'inventory',new=AsyncMock(return_value=[])), \
+        with patch.object(s,'source_check',return_value={'sha256':'stable'}),patch.object(s,'inventory',new=AsyncMock(return_value=[])), \
                 patch.object(s,'unit_state',side_effect=[unit,dict(unit,child_pids=[3,4])]):
             one=await s.preview('/tmp',None,'workbench','a'*40)
             two=await s.preview('/tmp',None,'workbench','a'*40)
@@ -269,7 +306,7 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_preview_stable_as_remote_step_advances(self):
         unit={'unit':s.TARGETS['workbench'][0],'pid':1,'child_pids':[]}
-        with patch.object(s,'source_check'),patch.object(s,'unit_state',return_value=unit), \
+        with patch.object(s,'source_check',return_value={'sha256':'stable'}),patch.object(s,'unit_state',return_value=unit), \
                 patch.object(s,'inventory',new=AsyncMock(side_effect=[
                     [{'id':'train','step':6001}],[{'id':'train','step':6002}]])):
             one=await s.preview('/tmp',None,'workbench','a'*40)
@@ -306,14 +343,15 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as root:
             unit={'unit':s.TARGETS['workbench'][0],'pid':1,'child_pids':[]}
             keep=[{'id':'train','step':6001}]
-            preview={'preview_sha256':'same','units':[unit],'protected_jobs':keep}
+            preview={'preview_sha256':'same','units':[unit],'protected_jobs':keep,
+                     'source_identity':{'sha256':'stable'}}
             s.write_receipt(root,{'request_id':'request-01','status':'scheduled',
                 'target':'workbench','expected_commit':'a'*40,'preview_sha256':'same'})
             client=AsyncMock()
             client.get_experiments.return_value={'status':'ok','read_errors':[],
                 'jobs':[{'id':'train','state':'running','progress':{'step':6002}}]}
             with patch.object(s,'preview',new=AsyncMock(return_value=preview)), \
-                    patch.object(s,'source_check'),patch.object(s,'unit_state',return_value=unit), \
+                    patch.object(s,'source_check',return_value={'sha256':'stable'}),patch.object(s,'unit_state',return_value=unit), \
                     patch.object(s,'WorkbenchClient',return_value=client), \
                     patch.object(s,'ready',new=AsyncMock(return_value={'pid':2})), \
                     patch.object(s.subprocess,'run') as run:
