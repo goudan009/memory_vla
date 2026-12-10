@@ -411,7 +411,9 @@ class V12TrainingManager:
             if candidate or fk_candidate or quantile_baseline:
                 parent=run_directory(self.experiment_root,request['run_id'])
                 reserved=parent if not identity.get('preflight_id') else parent.parent
-                if (parent/'job.json').exists() or ((reserved/'job.json').exists()
+                attached_performance = (performance and quantile_baseline and identity.get('preflight_id')
+                    and (reserved/'job.json').is_file() and json.loads((reserved/'job.json').read_text()).get('run_id') == 'b1k2026__v0__v00__train011')
+                if (parent/'job.json').exists() or (((reserved/'job.json').exists() and not attached_performance)
                         or (not reserved.exists() and identity['train_number']!=allocate_train_number(
                         version_artifact_root(self.experiment_root,request['run_id']),
                         identity_root=self.device.get('identity_root', self.experiment_root),

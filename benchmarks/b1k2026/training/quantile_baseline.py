@@ -25,6 +25,8 @@ def selected(request):
 def validate_recipe(request, device="a100"):
     from benchmarks.b1k2026.identity import parse_run_id
     ident = parse_run_id(request["run_id"])
+    if request.get("performance_only") is True:
+        return validate_performance_recipe(request, device, ident)
     if (not selected(request) or device != "a100" or request["version"] != "V_0_0"
             or ident["model_version_id"] != "V_0_0" or ident["preflight_id"]
             or request.get("engineering_only") is not False
@@ -108,3 +110,35 @@ def verify_saved(checkpoint):
     stats = json.loads((checkpoint/"statistics.json").read_text())
     return dict(mode=MODE, effective_bounds_sha256=verify_effective(stats, reference_statistics()),
                 loss="native_flow_matching")
+
+
+def validate_performance_recipe(request, device, ident):
+    """Bounded engineering child of Train011; no formal weights or new Train slot."""
+    from .performance import validate_performance
+    validate_performance(request)
+    micro = request.get("microbatch")
+    effective = request.get("effective_batch")
+    if (not selected(request) or device != "a100" or ident["model_version_id"] != "V_0_0"
+            or ident["train_number"] != 11 or not ident["preflight_id"]
+            or request.get("gpus") != [1] or micro not in (32,64)
+            or effective not in (64,128) or effective % micro
+            or request.get("formal_training_number") is not None
+            or any(k in request for k in ("whole_body_fk","action_representation","stage_selection",
+                   "checkpoint_steps","depends_on","gpu_sharing_group","accept_preflight"))):
+        raise ValueError("quantile performance test requires Train011 engineering child on GPU1")
+    ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
+        state_dropout_prob=.2,global_batch_size=micro,gradient_accumulation_steps=effective//micro,
+        dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
+        max_steps=20000,save_steps=2000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
+    tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
+        bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
+        save_only_model=False,eval_strategy="no",use_ddp=False)
+    if (request.get("finetune") != ft or request.get("training") != tr
+            or request.get("base_checkpoint") != BASE or request.get("base_sha256") != BASE_SHA
+            or request.get("minimum_free_mib",0)<70000 or request.get("seed") != 42
+            or request.get("gradient_checkpointing") is not True
+            or request.get("sampling_mode") != "global_random" or request.get("observation_stride") != 1
+            or request.get("sampling_phase",0) != 0 or request.get("video_backend") != "torchcodec"
+            or request.get("decode_only_used_frames") is not True
+            or request.get("data_preparation_workers") != 2 or request.get("data_prefetch_shards") != 3):
+        raise ValueError("quantile performance test must retain Train011 scientific recipe and prefetch")

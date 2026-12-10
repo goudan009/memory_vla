@@ -1,0 +1,55 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v207",
+  "created_at": "2026-12-10",
+  "author": "ChatGPT",
+  "goal": "V0.0 native relative joints Q01/Q99 only, no FK-Loss",
+  "reason": "用户授权用空闲GPU1测试单卡更大batch，不中断GPU0 Train011；正式训练编号不增加",
+  "approval": {
+    "status": "approved",
+    "source": "用户明确授权 Batch64 单卡 Q01/Q99 基线、取消022并接Train010",
+    "constraints": "单A100，Task40原数据，Train002完成后5k快速迭代"
+  },
+  "mainline": [
+    "source",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "相对动作分位数归一化",
+      "after": [],
+      "acceptance": "仅改变相对组统计边界，保留原生Flow Matching Loss"
+    },
+    {
+      "id": "train",
+      "title": "V0.0 单卡相对动作训练",
+      "after": [
+        "source"
+      ],
+      "acceptance": "Train011（相对关节 Q01/Q99，全Task40，原生Flow Matching，无FK），GPU0，micro8×accum8=64，Train002结束后启动，5k停止，2k/5k保存；保留历史预检证据"
+    },
+    {
+      "id": "report",
+      "title": "闭环评估",
+      "after": [
+        "train"
+      ],
+      "acceptance": "与Train009比较关节漂移和超限，不加入FK"
+    },
+    {
+      "id": "eng-throughput",
+      "title": "ENG 单卡吞吐 Microbatch32/64",
+      "after": [],
+      "acceptance": "Train011/preflight901与902为独立无权重性能作业；GPU1，120步，去掉前20步；同归一化、全局采样、双预处理三预取，比较micro32×2与micro64×1；若需要另测effective128，不改变正式Train011"
+    }
+  ],
+  "research_scope": {
+    "baseline": "b1k2026__v0__v00__train009",
+    "candidate": "b1k2026__v0__v00__train011",
+    "mode": "relative_quantile_v1",
+    "superseded": "b1k2026__v0__v00__train022"
+  },
+  "parent_plan": "v206"
+}
