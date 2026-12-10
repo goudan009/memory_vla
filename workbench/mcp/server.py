@@ -621,7 +621,7 @@ async def resources_query(view: Literal["gpu","storage","health","data"]="gpu",
 
 
 @mcp.tool(name="get_experiments", title="Experiment and native job queries",
-    description="view=list (default): active/recent jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
+    description="view=list (default): active/recent jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         view: Literal["list","detail","options","benchmarks"]="list",
@@ -675,7 +675,7 @@ async def git_query(view: Literal["status","diff"]="status",
 
 
 @mcp.tool(name="control_job", title="Unified native job lifecycle",
-    description="kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes). Preview is default; explicit preview=false submits. Native validation and durable dedup retained. No force kill/delete.",
+    description="kind=training/inference/evaluation/benchmark. operation=start: parameters is exact native request, or kind=evaluation with parameters {operation:queue_checkpoint,run,config} for opt-in checkpoint evaluation; preview=true by default; preview=false requires matching preview_sha256 and unique request_id. For existing jobs use exact job_id: stop, resume, additional_training, cancel, stop_at(step), append(additional_episodes); evaluation cancel accepts queue plan id and parameters {step}. Preview is default; explicit preview=false submits. Native validation and durable dedup retained. No force kill/delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def job_action(kind: Literal["training","inference","evaluation","benchmark"],
         operation: Literal["start","stop","resume","additional_training","cancel","stop_at","append"],
