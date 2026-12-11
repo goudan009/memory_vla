@@ -41,7 +41,11 @@ def validate_config(config, training=None):
             raise ValueError("自动评估只绑定 B1K-2026 正式训练")
         ft = training.get("finetune", {})
         total, interval = ft.get("max_steps"), ft.get("save_steps")
-        if type(total) is not int or type(interval) is not int or interval < 1 or any(s > total or (s % interval and s != total) for s in steps):
+        explicit = training.get("checkpoint_steps")
+        def scheduled(step):
+            return step == total or (step in explicit if isinstance(explicit, list)
+                else type(interval) is int and interval > 0 and step % interval == 0)
+        if type(total) is not int or any(s > total or not scheduled(s) for s in steps):
             raise ValueError("评估步数必须是正式训练保存点")
         trained = training.get("stage_selection")
         if trained and scope == "full":
@@ -72,6 +76,7 @@ class AutoEvaluation:
         self.lock = threading.RLock()
         self.tick_lock = threading.Lock()
         self.stop_event = threading.Event()
+        self.wake_event = threading.Event()
         self.plans = {}
         self.last_error = None
         for path in self.directory.glob("*.json"):
@@ -112,6 +117,7 @@ class AutoEvaluation:
                         items={str(s): dict(step=s, state="waiting_checkpoint") for s in config["steps"]})
             self._save(plan)
             self.plans[key] = plan
+            self.wake_event.set()
             return copy.deepcopy(plan)
 
     def attach(self, run, config, *, preview=True, expected_revision=None):
@@ -182,6 +188,7 @@ class AutoEvaluation:
                         items={str(s): dict(step=s, state="waiting_checkpoint") for s in config["steps"]})
             self._save(plan)
             self.plans[key] = plan
+            self.wake_event.set()
             return copy.deepcopy(plan)
 
     def snapshot(self):
@@ -335,15 +342,17 @@ class AutoEvaluation:
 
     def close(self):
         self.stop_event.set()
+        self.wake_event.set()
 
     def _loop(self):
         while not self.stop_event.is_set():
+            self.wake_event.clear()
             try:
                 self.tick()
                 self.last_error = None
             except Exception as error:
                 self.last_error = str(error)[:1000]
-            self.stop_event.wait(self.interval)
+            self.wake_event.wait(self.interval)
 
     def tick(self):
         with self.tick_lock:
@@ -358,9 +367,20 @@ class AutoEvaluation:
             # serialize all mutations and discard results if a reviewed plan
             # changed while polling.
             pipelines = {p["id"]: p for p in self.pipeline.snapshot("b1k2026")}
-            evaluations = self.adapter.evaluations()
             jobs = self.adapter.training_jobs()
-            catalog = self.adapter.catalog()
+            wanted = {plan["run"]: set() for plan in plans}
+            for plan in plans:
+                wanted[plan["run"]].update(int(step) for step, item in plan["items"].items()
+                    if item["state"] not in TERMINAL or item["state"] == "review")
+            wanted = {run: steps for run, steps in wanted.items() if steps}
+            # The native adapter accepts scoped snapshots; legacy adapters keep
+            # their original contract. No full historical detail scan.
+            if getattr(self.adapter, "scoped_dispatch", False):
+                evaluations = self.adapter.evaluations(run_ids=wanted, jobs=jobs)
+                catalog = self.adapter.catalog(run_ids=wanted, jobs=jobs)
+            else:
+                evaluations = self.adapter.evaluations()
+                catalog = self.adapter.catalog()
             with self.resource_lock:
                 if self.snapshot()["plans"] != plans:
                     return
@@ -491,9 +511,28 @@ class AutoEvaluation:
                         state="waiting_previous_evaluation",
                         message="Checkpoint 已发布，等待同训练较早步数评估完成",
                     )
-        # Serialize startup only (port/remote process record), not running evaluation.
-        if any(p["state"] in ACTIVE for p in pipelines.values()):
+        # Reserve resources of in-flight starts instead of blocking every GPU.
+        # Legacy adapters without reservation support retain serial startup.
+        scoped = getattr(self.adapter, "scoped_dispatch", False)
+        if not scoped and any(p["state"] in ACTIVE for p in pipelines.values()):
             return
+        if scoped:
+            catalog = dict(catalog)
+            catalog["startup_sim_gpus"] = set()
+            catalog["startup_inference_gpus"] = set()
+            catalog["startup_ports"] = set()
+            for p in self.pipeline.snapshot("b1k2026"):
+                if p.get("state") not in ACTIVE:
+                    continue
+                req = p.get("request") or {}
+                ev, inf = req.get("evaluation") or {}, req.get("inference") or {}
+                if req.get("device") == "local":
+                    catalog["startup_sim_gpus"].update(g for g in (ev.get("environment_gpus") or [ev.get("gpu_index")]) if type(g) is int)
+                if req.get("inference_device") == "a100":
+                    if type(inf.get("gpu_index")) is int:
+                        catalog["startup_inference_gpus"].add(inf["gpu_index"])
+                    if type(ev.get("policy_port")) is int:
+                        catalog["startup_ports"].add(ev["policy_port"])
         for plan in self.snapshot()["plans"]:
             # Preserve per-training checkpoint order but allow other plans on the other GPU.
             if any(i.get('pipeline_id') and i['state'] not in TERMINAL for i in plan['items'].values()):
@@ -515,9 +554,9 @@ class AutoEvaluation:
                     with self.resource_lock:
                         if plan.get('training_identity') and self.adapter.recovery_identity(job) != plan['training_identity']:
                             raise ValueError('审核后的训练来源或数据身份已变化，请重新核对')
-                        request = self.adapter.request(plan, job, ckpt, catalog, self.adapter.evaluations())
+                        request = self.adapter.request(plan, job, ckpt, catalog, evaluations)
                         if request is None:
-                            self._update(plan["id"], step, state="waiting_resources", message="等待可用 GPU")
+                            self._update(plan["id"], step, state="waiting_resources", message="权重已发布，等待可用推理或仿真 GPU")
                             break
                         if "existing" in request:
                             self._update(plan["id"], step, state="existing", message="已有同范围、协议及回合数的完成评估", evaluation_id=request["existing"])
