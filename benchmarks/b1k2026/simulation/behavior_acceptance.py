@@ -4,7 +4,6 @@ This is engineering recorded-state readback, NOT a policy evaluation or native
 30Hz contact-success certification. No test sample is used to build references.
 """
 import argparse
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -169,7 +168,7 @@ def worker(spec,output):
     from omnigibson.macros import gm
     from omnigibson.envs import HDF5PlaybackWrapper
     from omnigibson.eval.utils.eval_utils import PROPRIOCEPTION_INDICES
-    from .official_replay import EndProbe,pose_inventory,scene_bindings
+    from .official_replay import EndProbe,pose_inventory,scene_bindings,official_scene_spec
     from .semantic_trace import physical_observation
     from .behavior_capture import measure
     from benchmarks.b1k2026.evaluation.behavior_batch import sha
@@ -179,15 +178,11 @@ def worker(spec,output):
         source_sha256=spec['source_sha256'],assets=spec['assets'],
         semantics='official recorded-state playback; contact readback after 1000Hz propagation, NOT native closed-loop 30Hz contact')
     atomic_json(output,report)
-    script=Path(spec['behavior_root'])/'OmniGibson/scripts/learning/replay_obs.py'
-    s=importlib.util.spec_from_file_location('behavior_official_replay',script)
-    official=importlib.util.module_from_spec(s);s.loader.exec_module(official)
-    task=official._get_task_name_from_task_id(40)
-    scene=official._load_challenge_available_tasks()[task][0]['scene_model']
+    scene_spec=official_scene_spec(spec['behavior_root'],40)
     gm.HEADLESS=True;gm.ENABLE_TRANSITION_RULES=False;gm.VISUAL_ONLY=False
     env=HDF5PlaybackWrapper.create_from_hdf5(input_path=row['raw']['path'],
-        output_path=str(output.with_suffix('.hdf5')),full_scene_file=official._find_full_scene_file(task,scene),
-        load_room_instances=official._load_room_instances(task),robot_obs_modalities=['proprio'],
+        output_path=str(output.with_suffix('.hdf5')),full_scene_file=scene_spec['full_scene_file'],
+        load_room_instances=scene_spec['load_room_instances'],robot_obs_modalities=['proprio'],
         robot_proprio_keys=list(PROPRIOCEPTION_INDICES['R1Pro'].keys()),
         include_contacts=True,include_robot_control=True,n_render_iterations=0,
         include_task=True,overwrite=False,flush_every_n_traj=1,flush_every_n_steps=0)
