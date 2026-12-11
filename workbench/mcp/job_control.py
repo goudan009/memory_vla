@@ -36,7 +36,7 @@ ALLOWED = {
         video_decode_threads stage_selection gpu_sharing_group performance_only
         sampling_mode kinematic_geometry geometry_acceptance checkpoint_steps
         calibration_decision paired_baseline whole_body_fk agent_plan device
-        action_representation auto_resume_preflight auto_evaluation""".split()),
+        action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
         visual_grounding lifecycle benchmark device""".split()),
@@ -172,7 +172,7 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         if (not isinstance(config.get("agent_plan"), dict)
                 or set(config["agent_plan"]) != {"version", "node"}):
             raise _fail("training requires agent_plan {version,node}")
-        pattern = ACT_RUN_ID if act else re.compile(r"b1k2026__v0__v(?:00|01|02)__train\d{3,}(?:__preflight\d{3,})?")
+        pattern = ACT_RUN_ID if act else re.compile(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}(?:__preflight\d{3,})?")
         if not pattern.fullmatch(str(config.get("run_id", ""))):
             raise _fail("explicit canonical training run_id required")
         if not config.get("gpus") and type(config.get("gpu_index")) is not int:
@@ -240,7 +240,7 @@ def _evaluation_reference(row: dict[str, Any]) -> str:
             raise _fail("evaluation output is outside the project") from None
     pattern = (
         r"Output/B1k2026/engineering/act-workbench-integration/runs/b1k2026__act__task40__engineering\d{3,}/evaluations/step\d{6,}/task040/eval\d+"
-        if _is_act(row) else r"Output/B1k2026/v0/v(?:00|01|02)/.+/eval/task\d{3}/eval\d+"
+        if _is_act(row) else r"Output/B1k2026/v0/v(?:00|01|02|03)/.+/eval/task\d{3}/eval\d+"
     )
     if ".." in path.parts or not re.fullmatch(pattern, str(path)):
         raise _fail("evaluation is not a canonical native task output")
@@ -422,7 +422,7 @@ class JobControl:
         """
         if (set(request) - {"operation", "run_id", "reason", "discard_unsaved_steps", "hardware_resume"}
                 or request.get("operation") != "resume"
-                or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02)__train[0-9]{3,}(?:__preflight[0-9]{3,})?", str(request.get("run_id", "")))):
+                or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train[0-9]{3,}(?:__preflight[0-9]{3,})?", str(request.get("run_id", "")))):
             raise _fail("resume requires one canonical existing B1K2026 training ID")
         reason = request.get("reason")
         if not isinstance(reason, str) or not reason.strip() or len(reason) > 300:
@@ -489,7 +489,7 @@ class JobControl:
     async def _queue_preview(self, request):
         if (set(request) != {"operation", "run", "config"}
                 or request.get("operation") != "queue_checkpoint"
-                or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02)__train[0-9]{3,}(?:__append[0-9]{3,})?", str(request.get("run", "")))
+                or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train[0-9]{3,}(?:__append[0-9]{3,})?", str(request.get("run", "")))
                 or not isinstance(request.get("config"), dict)):
             raise _fail("queue_checkpoint requires an exact formal run and selected checkpoint config")
         receipt = await self._post("training", "auto-evaluation/attach",

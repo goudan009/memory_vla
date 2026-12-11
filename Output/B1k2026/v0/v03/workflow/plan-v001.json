@@ -1,0 +1,55 @@
+{
+  "version": "v001",
+  "goal": "V0.3 动态运动学视觉引导独立验收与20k对照",
+  "reason": "用户授权推进原图像token零初始化残差，先完成严格GPU预检，不改变已有训练",
+  "author": "云端科研助手",
+  "created_at": "2026-12-11",
+  "run_id": "b1k2026__v0__v03__train001",
+  "mainline": [
+    "source",
+    "gpu_preflight",
+    "inference",
+    "train",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "真实几何与原生overlay绑定",
+      "after": [],
+      "acceptance": "已验收源码精确入库，真实三相机、FK、processor及图像token掩码核对"
+    },
+    {
+      "id": "gpu_preflight",
+      "title": "GPU0 四步原生预检",
+      "after": [
+        "source"
+      ],
+      "acceptance": "Batch64、原20k调度，2步保存暂停、严格恢复至4步；有限梯度、实际adapter更新及完整权重/优化器状态"
+    },
+    {
+      "id": "inference",
+      "title": "权重和推理一致性验收",
+      "after": [
+        "gpu_preflight"
+      ],
+      "acceptance": "严格加载已训练adapter，真实观测推理，不允许退化为V0.0"
+    },
+    {
+      "id": "train",
+      "title": "正式单A100 20k",
+      "after": [
+        "inference"
+      ],
+      "acceptance": "与Train011匹配数据、Q01/Q99、dropout20%、优化器；2k/5k/10k/15k/20k保存"
+    },
+    {
+      "id": "report",
+      "title": "闭环与目标变位对照",
+      "after": [
+        "train"
+      ],
+      "acceptance": "每个checkpoint十回合，固定及变位，分析抓取、越限、视觉条件依赖"
+    }
+  ]
+}
