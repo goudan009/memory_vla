@@ -15,6 +15,10 @@ MODEL_VERSIONS = {
                   display_name='V0_1', family='V0',
                   description='B1K-2026 / V0_1：真实运动学结构与相机射线残差对照',
                   launch_ready=False),
+    'V_0_3': dict(prefix='v0_3', backend='b1k2026', benchmark='b1k2026',
+                  display_name='V0_3', family='V0',
+                  description='V0.3 observation-only kinematic visual residual on native image tokens; GPU and native runtime acceptance pending',
+                  launch_ready=False),
     'V_1': dict(prefix='v1', backend='v1', description='V1 方法及其已记录的历史适配'),
     'V_2': dict(prefix='v2', backend='v1', description='历史 V2；新任务仍须锁定具体方法配置'),
     'V_2_1': dict(prefix='v2_1', backend='v2_1', description='V2.1 方法；使用专用训练入口'),
@@ -66,7 +70,7 @@ def run_fields(run):
 
 def validate_run_identity(run, version, preflight=False):
     version = registered_version(version)
-    if version in ('V_0_0', 'V_0_1', 'V_0_2') and isinstance(run, str) and run.startswith('b1k2026__'):
+    if version in ('V_0_0', 'V_0_1', 'V_0_2', 'V_0_3') and isinstance(run, str) and run.startswith('b1k2026__'):
         from benchmarks.b1k2026.identity import parse_run_id
         fields = parse_run_id(run)
         if fields['model_version_id'] != version or bool(fields['preflight_id']) != preflight:

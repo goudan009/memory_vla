@@ -341,6 +341,8 @@ class V12TrainingManager:
         if request.get('auto_resume_preflight') and (not enqueue or not preflight):
             raise ValueError('automatic strict recovery is restricted to queued engineering preflights')
         identity = validate_run_identity(request.get('run_id'), request.get('version'), preflight=preflight)
+        if identity['model_version'] == 'V_0_3':
+            raise ValueError('V0.3 identity is registered, but native training/checkpoint/inference GPU acceptance is pending; launch disabled')
         candidate = identity['model_version']=='V_0_1'
         fk_candidate = identity['model_version']=='V_0_2'
         if identity['model_version'] not in (B1K2026_VERSION,'V_0_1','V_0_2') or type(request.get('engineering_only')) is not bool:

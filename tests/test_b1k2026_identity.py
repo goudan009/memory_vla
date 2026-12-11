@@ -77,3 +77,27 @@ def test_new_training_reserves_parent_and_binds_formal_to_its_preflight(tmp_path
     (parent / 'job.json').write_text('{}')
     with pytest.raises(ValueError, match='already'):
         validate_training_slot(tmp_path, run_id(2) + '__preflight002', engineering=True)
+
+
+@pytest.mark.parametrize('version,model_version', [('v00','V_0_0'), ('v01','V_0_1'), ('v02','V_0_2'), ('v03','V_0_3')])
+def test_version_scoped_artifact_and_checkpoint_roundtrip(tmp_path, version, model_version):
+    from benchmarks.b1k2026.identity import preflight_id
+    from benchmarks.b1k2026.artifact_paths import run_directory, artifact_root_from_output
+    from train.run_identity import validate_run_identity, MODEL_VERSIONS
+    run = run_id(1, version)
+    preflight = preflight_id(1, 1, version)
+    assert parse_run_id(run)['model_version_id'] == model_version
+    assert parse_checkpoint_id(checkpoint_id(run, 50))['model_version_id'] == model_version
+    assert validate_run_identity(preflight, model_version, preflight=True)['train_number'] == 1
+    root = tmp_path / 'Output/B1k2026/v0' / version
+    assert run_directory(tmp_path, preflight) == root / 'train001/preflight001'
+    assert artifact_root_from_output(root / 'train001/step000050/checkpoint') == root
+    if version == 'v03':
+        assert MODEL_VERSIONS[model_version]['launch_ready'] is False
+        with pytest.raises(ValueError, match='match'):
+            validate_run_identity(run, 'V_0_0')
+
+
+def test_unregistered_future_version_stays_rejected():
+    with pytest.raises(ValueError):
+        run_id(1, 'v04')

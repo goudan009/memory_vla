@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ARTIFACT_ROOT = Path("Output/B1k2026/v0/v00")
-RUN_ID = re.compile(r"^b1k2026__v0__(?P<version>v00|v01|v02)__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
+RUN_ID = re.compile(r"^b1k2026__v0__(?P<version>v00|v01|v02|v03)__train(?P<train>\d{3,})(?:__preflight(?P<preflight>\d{3,}))?$")
 LEGACY_RUN_ID = re.compile(r"^v0_0__test(?P<test>\d{2})__exp(?P<exp>\d{2})__run(?P<run>\d{3,})(?:__preflight(?P<preflight>\d{3}))?$")
 TRAIN_DIR = re.compile(r"train\d{3,}")
 STEP_DIR = re.compile(r"step\d{6,}")
@@ -46,7 +46,7 @@ def project_root_from_output(output) -> Path:
 def artifact_root_from_output(output) -> Path:
     project = project_root_from_output(output)
     relative = Path(output).resolve().relative_to(project)
-    if relative.parts[:3] == ("Output", "B1k2026", "v0") and len(relative.parts)>=4 and relative.parts[3] in ("v01","v02"):
+    if relative.parts[:3] == ("Output", "B1k2026", "v0") and len(relative.parts)>=4 and relative.parts[3] in ("v01","v02","v03"):
         return project / "Output/B1k2026/v0" / relative.parts[3]
     return project / ARTIFACT_ROOT
 
