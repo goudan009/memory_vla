@@ -1,0 +1,57 @@
+{
+  "version": "v101",
+  "continues": "v100",
+  "category": "research",
+  "created_at": "2026-12-11",
+  "author": "Cloud ChatGPT",
+  "approval": "用户确认继续启动，GPU1 50% state dropout 对照",
+  "benchmark": "b1k2026",
+  "method_family": "V0",
+  "model_version": "V_0_0",
+  "run_id": "b1k2026__v0__v00__train023",
+  "goal": "完整Task40，检验提高state dropout是否增强视觉动作依赖；Train011参考对照",
+  "training": {
+    "tasks": [
+      40
+    ],
+    "train_episodes": 180,
+    "validation_episodes": 20,
+    "gpus": [
+      1
+    ],
+    "optimizer_steps": 20000,
+    "effective_batch": 64,
+    "microbatch": 32,
+    "state_dropout_prob": 0.5,
+    "action_normalization": "relative_quantile_v1",
+    "checkpoint_steps": [
+      2000,
+      5000,
+      10000,
+      15000,
+      20000
+    ]
+  },
+  "mainline": [
+    "dropout-train",
+    "paired-evaluation"
+  ],
+  "nodes": [
+    {
+      "id": "dropout-train",
+      "title": "50% state dropout原生相对分位归一化20k训练",
+      "after": [],
+      "parallel_branches": [],
+      "acceptance": "原生训练真实step推进、正常保存完整checkpoint；不加入FK或几何分支。"
+    },
+    {
+      "id": "paired-evaluation",
+      "title": "与Train011比较视觉位移响应及闭环成功率",
+      "after": [
+        "dropout-train"
+      ],
+      "parallel_branches": [],
+      "acceptance": "同起点、种子和协议，每条件10回合，比较物体位移响应、成功率及超限。"
+    }
+  ]
+}
