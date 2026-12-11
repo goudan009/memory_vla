@@ -5,7 +5,6 @@ Only native, successful TRAIN replays are eligible to fit the reference.
 Evaluation traces and validation demos are never used for fitting.
 """
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -14,11 +13,8 @@ from benchmarks.b1k2026.evaluation.behavior_diagnostics import (
     array, relative_pose, rotation, reference_distances, load_trace, write_report,
 )
 
-STAGE = "task040_1967bff4ce71"
-
-
-def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+from benchmarks.b1k2026.data.manifest import digest
+from benchmarks.b1k2026.data.control_scope_sources import GRASP as STAGE, registry_rows
 
 
 def quaternion(matrix):
@@ -42,18 +38,20 @@ def arm_held(state, arm):
     # The audited capture stringifies the IsGraspingState enum. Never infer
     # a particular arm from the any-arm held flag.
     value = state.get("grasp_by_arm", {}).get(arm)
-    if value is True or value == "IsGraspingState.TRUE":
+    # Python 3.11 IntEnum.__str__ returns numeric text; earlier versions
+    # return the qualified enum name. Pinned post2 values: -1/0/1.
+    if value is True or value in ("IsGraspingState.TRUE", "TRUE", "1") or type(value) is int and value == 1:
         return True
-    if value is False or value == "IsGraspingState.FALSE":
+    if value is False or value in ("IsGraspingState.FALSE", "FALSE", "-1") or type(value) is int and value == -1:
         return False
     return None
 
 
-def pose_sample(state, arm):
+def pose_sample(state, arm, object_key="bag"):
     grasp = state.get("grasp_frames", {}).get(arm)
     if not grasp or not grasp.get("frame_id"):
         raise ValueError("missing measured grasp frame")
-    p, r = relative_pose(state["object_poses"]["bag"], grasp)
+    p, r = relative_pose(state["object_poses"][object_key], grasp)
     return {"position": p.tolist(), "quaternion": quaternion(r),
             "frame_id": grasp["frame_id"]}
 
@@ -96,6 +94,65 @@ def extract(report, registry, arm="right", split="train"):
     return {"episode":episode,"split":split,"frame":frames[event],
             "pre_hold_frame":frames[event-1],"pre_hold_pose":pre,
             **pose}
+
+
+def trajectory(report, registry, *, arm="right", object_key="bag"):
+    """Cache complete available object-relative trajectories, not only hold onset.
+
+    The recorded-state readback and certified native replay are separate
+    evidence populations; only native replay enters fit(). A recorded-state
+    sample includes the existing playback propagation, not exact raw state.
+    """
+    source=report["source"]
+    episode=source["episode"]
+    row=registry[episode]
+    if source["split"] not in ("train","validation") or source["split"]!=row["split"]:
+        raise ValueError("trajectory source split mismatch")
+    if source["raw"]!=row["raw_hdf5"]:
+        raise ValueError("trajectory raw identity mismatch")
+    occ=source["occurrence"]
+    if occ not in row["occurrences"] or occ["stage_id"]!=STAGE:
+        raise ValueError("trajectory occurrence mismatch")
+    semantics=report.get("semantics","")
+    if report.get("passed") is not True or report.get("errors"):
+        raise ValueError("incomplete or failed trajectory report")
+    if report.get("restore_verified") is True and np.isclose(
+            report.get("runtime_dt",{}).get("control",0),1/30,atol=1e-9,rtol=0):
+        mode="certified_native"
+        first,last=occ["start"]+1,occ["end"]
+    elif semantics.startswith("official recorded-state playback;"):
+        mode="recorded_state_readback"
+        first,last=occ["start"],occ["end"]-1
+    else:
+        raise ValueError("unrecognized trajectory provenance")
+    samples=report["samples"]
+    frames=[s["frame"] for s in samples]
+    if not frames or frames[0]!=first or frames[-1]>last or any(b!=a+1 for a,b in zip(frames,frames[1:])):
+        raise ValueError("unaligned trajectory frames")
+    if mode=="recorded_state_readback" and frames[-1]!=last:
+        raise ValueError("incomplete recorded-state readback")
+    positions=[]; quaternions=[]; frame_ids=[]; held=[]; gaps=[]
+    for sample in samples:
+        state=sample["physical_state"]
+        held.append(arm_held(state,arm))
+        grasp=state.get("grasp_frames",{}).get(arm)
+        try:
+            pose=pose_sample(state,arm,object_key)
+        except (ValueError,KeyError,TypeError) as exc:
+            positions.append(None);quaternions.append(None);frame_ids.append(None)
+            gaps.append(dict(frame=sample["frame"],reason=str(exc)))
+        else:
+            positions.append(pose["position"]);quaternions.append(pose["quaternion"])
+            frame_ids.append(pose["frame_id"])
+    if len({v for v in frame_ids if v is not None})>1:
+        raise ValueError("mixed measured grasp frame identity")
+    return dict(episode=episode,split=source["split"],mode=mode,
+        source_semantics=semantics,arm=arm,object_key=object_key,
+        occurrence_id=occ["occurrence_id"],start=occ["start"],end_exclusive=occ["end"],
+        frames=frames,position_m=positions,quaternion_xyzw=quaternions,
+        frame_id=next((v for v in frame_ids if v is not None),None),
+        held=held,measured_frames=sum(v is not None for v in positions),
+        missing_geometry=gaps)
 
 
 def fit(samples, position_scale_m, angle_scale_rad, min_demos=5):
@@ -194,11 +251,12 @@ def main():
     p.add_argument("--angle-scale-deg",type=float)
     p.add_argument("--min-demos",type=int,default=5)
     p.add_argument("--trace",type=Path,action="append",default=[])
+    p.add_argument("--trajectory-output",type=Path,help="optional complete available trajectory cache, separate by evidence mode")
     a=p.parse_args()
-    rows=json.loads(a.registry.read_text())["episodes"]
-    registry={e["source_episode_id"]:e for e in rows}
-    eligible={e["source_episode_id"]:e["split"] for e in rows
-              if any(o.get("stage_id")==STAGE for o in e["occurrences"])}
+    payload=json.loads(a.registry.read_text())
+    _,by_split=registry_rows(payload)
+    registry={e["source_episode_id"]:e for e in payload["episodes"]}
+    eligible={r["episode"]:split for split,rows in by_split.items() for r in rows}
     chosen={}; rejected=[]
     for path in sorted(a.reports_root.rglob("native-*.json")):
         try:
@@ -215,6 +273,25 @@ def main():
             chosen[ep]=sample
         except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:
             rejected.append(dict(path=str(path),reason=str(exc)))
+    if a.trajectory_output:
+        cached={}; cache_rejected=[]
+        paths=set(a.reports_root.rglob("native-*.json"))|set(a.reports_root.rglob("train-*.json"))|set(a.reports_root.rglob("source-readback.json"))
+        for path in sorted(paths):
+            try:
+                item=trajectory(json.loads(path.read_text()),registry)
+                key=(item["mode"],item["episode"])
+                if key in cached:
+                    raise ValueError("duplicate episode in evidence mode")
+                item.update(report=str(path),report_sha256=digest(path))
+                cached[key]=item
+            except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:
+                cache_rejected.append(dict(path=str(path),reason=str(exc)))
+        coverage={mode:{split:sum(k[0]==mode and v["split"]==split and v["measured_frames"]>0 for k,v in cached.items()) for split in by_split}
+                  for mode in ("certified_native","recorded_state_readback")}
+        write_report(a.trajectory_output,dict(schema="task40-object-relative-trajectories-v1",
+            registry_sha256=digest(a.registry),eligible_counts={s:len(v) for s,v in by_split.items()},
+            coverage=coverage,trajectories=list(cached.values()),rejected=cache_rejected,
+            warning="recorded-state playback geometry is not certified native contact truth; do not pool modes"))
     train=[v for v in chosen.values() if v["split"]=="train"]
     val=[v for v in chosen.values() if v["split"]=="validation"]
     ref=None; reason=None
