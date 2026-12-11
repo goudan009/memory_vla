@@ -46,7 +46,7 @@ def validate_recipe(request, *, device):
                 or request.get("accept_preflight") != expected_preflight
                 or request.get("depends_on") != [expected_preflight]
                 or request.get("enqueue") is not True
-                or request.get("cleanup_preflight") is not False
+                or request.get("cleanup_preflight", False) is not False
                 or "pause_after_steps" in request or request.get("auto_resume_preflight")):
             raise ValueError("V0.3 formal training requires its own completed, retained preflight")
     elif (not ident["preflight_id"] or request.get("engineering_only") is not True
