@@ -24,6 +24,7 @@ let graphFocus=null,graphObserver=null,wireFrame=0;
 let researchGraph=null, revealResearch=false;
 let directoryMode='physical',comparisonGroup=null,comparisonOverview=false,comparisonData=null,comparisonError='',comparisonReading=false,comparisonReadAt=0;
 const comparisonExpanded=new Set();
+let comparisonBatches=[],comparisonBatchError='',comparisonSaving=false;
 
 const nodeTypes={family:'版本系列',version:'小版本',train:'训练',checkpoint:'权重',task:'任务',eval:'评估',group:'分组',document:'文档',research:'科研实验',engineering:'工程实验',engineering_run:'工程记录'};
 const display=window.workbenchBenchmarks.display;
@@ -214,18 +215,20 @@ function treeHTML(ids){return '<ul>'+ids.filter(matchesBranch).map(id=>{const n=
 function comparisonGroups(){return (comparisonData?.comparisons||[]).filter(g=>(benchmark==='all'||g.scope===benchmark)&&(experimentKind==='all'||benchmark!=='b1k2026'||g.kind===experimentKind));}
 function comparisonBranchKey(group,id){return JSON.stringify([group,id]);}
 function comparisonVisible(id){const n=nodes.get(id);return !!n&&(benchmark==='all'||!n.benchmark||n.benchmark===benchmark);}
+function comparisonRecordName(id){const k=JSON.parse(id);return k[0]==='train'?k[2]:k.slice(-1)[0];}
+function comparisonBatchForEval(n){const eid=n?.run||n?.raw?.id;return comparisonBatches.find(p=>Object.values(p.items||{}).some(i=>i.evaluation_id===eid));}
 function comparisonTitle(n){return n.kind==='train'?n.version+' / '+n.title:n.kind==='eval'?[(getTrain(n)?.version||n.version),(getTrain(n)?.title),getWeight(n)?.title,n.title].filter(Boolean).join(' / '):n.title;}
 function comparisonRow(group,id,member=null,depth=0){
- const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(JSON.parse(id).slice(-1)[0])+'（记录待读取）</small></li>':'';
+ const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(comparisonRecordName(id))+'（记录待读取）</small></li>':'';
  const key=comparisonBranchKey(group,id),open=comparisonExpanded.has(key),children=n.children.filter(comparisonVisible);
  const expandable=children.length||n.kind==='train',purpose=member?.note||n.raw?.notes||n.description||n.title;
- return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'"><span class="tree-name">'+esc(member?member.role+' · '+comparisonTitle(n):n.kind==='eval'?n.title+' · '+(n.evaluationPresentation?.stage?'阶段':'全程'):n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
+ return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'"><span class="tree-name">'+esc(member?member.role+' · '+comparisonTitle(n):n.kind==='eval'?n.title+' · '+(n.evaluationPresentation?.stage?'阶段':'全程')+(comparisonBatchForEval(n)?' · 自动批次':''):n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
 }
 function comparisonTreeHTML(){
  if(comparisonReading&&!comparisonData)return '<div class="empty">读取科研分组…</div>';
  if(!comparisonData)return '<div class="empty">'+esc(comparisonError||'暂无科研分组')+' <button data-compare-refresh>重试</button></div>';
  const groups=comparisonGroups();
- return (comparisonError?'<small>'+esc(comparisonError)+'</small>':'')+'<ul>'+groups.map(g=>{
+ return (comparisonError?'<small>'+esc(comparisonError)+'</small>':'')+'<div class="comparison-tree-actions"><button data-compare-new>＋ 新建对照</button><button data-compare-refresh aria-label="刷新科研对照">↻</button></div><ul>'+groups.map(g=>{
  const open=comparisonExpanded.has(g.id);
  return '<li><div class="tree-row"><button class="toggle" data-compare-group-toggle="'+esc(g.id)+'" aria-expanded="'+open+'">'+(open?'▾':'▸')+'</button><button class="pick '+(comparisonOverview&&comparisonGroup===g.id?'active':'')+'" data-compare-group="'+esc(g.id)+'"><span class="tree-name">'+esc(g.title)+'</span><span class="count">'+g.members.length+'</span></button></div>'+(open?'<ul>'+g.members.map(m=>comparisonRow(g.id,m.record,m)).join('')+'</ul>':'')+'</li>';
  }).join('')+'</ul>'+(groups.length?'':'<div class="empty">当前筛选下暂无科研分组</div>')+'<p class="folder-hint">同一记录可被多组引用；原目录保留全部记录。</p>';
@@ -234,22 +237,47 @@ function drawTree(){const el=$('tree'),html=(directoryMode==='comparison'?compar
 async function readComparisons(force=false){
  if(comparisonReading||(!force&&Date.now()-comparisonReadAt<40000))return;
  comparisonReading=true;drawTree();
- try{const next=await api('/api/research-graph');if(!Array.isArray(next.comparisons))throw Error('服务未加载科研对照索引');comparisonData=next;comparisonError='';comparisonReadAt=Date.now();
+ try{const [next,batches]=await Promise.all([api('/api/research-graph'),api('/api/training/auto-evaluation').catch(e=>({error:e.message}))]);comparisonBatches=Array.isArray(batches.plans)?batches.plans:[];comparisonBatchError=batches.error||'';if(!Array.isArray(next.comparisons))throw Error('服务未加载科研对照索引');comparisonData=next;comparisonError='';comparisonReadAt=Date.now();
  if(directoryMode==='comparison'&&(!comparisonGroup||!comparisonGroups().some(g=>g.id===comparisonGroup))){const firstGroup=comparisonGroups()[0];comparisonGroup=firstGroup?.id||null;comparisonOverview=!!firstGroup;if(firstGroup)comparisonExpanded.add(firstGroup.id);}
  }catch(e){comparisonError=e.message;}finally{comparisonReading=false;if(directoryMode==='comparison')render();}
+}
+
+async function saveComparisons(draft){
+ if(comparisonSaving||!comparisonData)return false;comparisonSaving=true;
+ try{comparisonData=await post('/api/research-graph',draft);comparisonReadAt=Date.now();comparisonError='';$('comparison-content').dataset.group='';render();status('科研对照已保存');return true;}
+ catch(e){status('未保存：'+e.message+'；请刷新后核对',true);return false;}
+ finally{comparisonSaving=false;}
+}
+function groupBatches(group){
+ const runs=new Set(group.members.map(m=>nodes.get(m.record)).filter(Boolean).map(n=>getTrain(n)?.run).filter(Boolean));
+ const selectedEvals=new Set(group.members.map(m=>nodes.get(m.record)).filter(n=>n?.kind==='eval').map(n=>n.run));
+ return comparisonBatches.filter(p=>runs.has(p.run)||[...runs].some(r=>p.run?.startsWith(r+'__'))||Object.values(p.items||{}).some(i=>selectedEvals.has(i.evaluation_id)));
+}
+function batchHTML(group){
+ const batches=groupBatches(group);
+ if(!batches.length)return comparisonBatchError?'<p class="folder-hint">自动评估批次暂不可查：'+esc(comparisonBatchError)+'</p>':'';
+ return '<h3 class="comparison-section-title">已有自动评估批次</h3><div class="comparison-members">'+batches.map(p=>{
+ const cfg=p.config||{},steps=Object.values(p.items||{}).sort((a,b)=>a.step-b.step),name=p.run?.split('__').slice(-2).join(' / ')||p.id;
+ return '<div class="comparison-batch"><b>'+esc(name)+' · '+esc(p.id.slice(0,8))+'</b><small>'+esc((cfg.scope==='stage'?'阶段':'完整任务')+' · Seed '+(cfg.seed??'未记录')+' · '+(cfg.episodes??'未记录')+' 回合')+'</small><div class="comparison-batch-steps">'+steps.map(i=>{const id=jsonKey('eval','b1k2026',i.evaluation_id);return nodes.has(id)?'<button data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group.id)+'">'+esc(i.step+' · '+stateLabel(i.state))+'</button>':'<span>'+esc(i.step+' · '+stateLabel(i.state))+'</span>';}).join('')+'</div></div>';
+ }).join('')+'</div><p class="folder-hint">批次来自实际自动评估计划 ID，不表示跨批次已经满足严格配对条件。</p>';
 }
 function comparisonSummary(group){
  const rows=group.members.map(m=>{
  const n=nodes.get(m.record),available=n&&comparisonVisible(m.record);
- return '<div class="comparison-member"><div><b>'+esc(m.role)+'</b><small>'+esc(m.note)+'</small></div><div>'+ (available?'<button data-compare-node="'+esc(m.record)+'" data-compare-owner="'+esc(group.id)+'">'+esc(comparisonTitle(n))+'</button><small>'+esc(nodeStatus(n))+'</small>':'<small>记录待读取 · '+esc(JSON.parse(m.record).slice(-1)[0])+'</small>')+'</div></div>';
+ return '<div class="comparison-member"><div><b>'+esc(m.role)+'</b><small>'+esc(m.note)+'</small></div><div>'+ (available?'<button data-compare-node="'+esc(m.record)+'" data-compare-owner="'+esc(group.id)+'">'+esc(comparisonTitle(n))+'</button><small>'+esc(nodeStatus(n))+'</small>':'<small>记录待读取 · '+esc(comparisonRecordName(m.record))+'</small>')+'</div></div>';
  }).join('');
  const fields=[['科研目的','purpose'],['变化变量','variable'],['评估协议','protocol'],['评价指标','metrics'],['阶段结论','conclusion']];
- $('comparison-content').innerHTML='<div class="comparison-heading"><h2>'+esc(group.title)+'</h2><small>'+ (group.kind==='engineering'?'工程验收 · 不计正式成绩':'科研对照 · 配对条件需核验')+'</small></div><dl class="kv comparison-kv">'+fields.map(([label,key])=>'<dt>'+label+'</dt><dd>'+esc(group[key]||'待补充')+'</dd>').join('')+'</dl><h3>实验成员与证据</h3><div class="comparison-members">'+rows+'</div><p class="folder-hint">展开左侧训练可查看原有 checkpoint 与评估。成员引用不意味着全部历史评估均为严格配对。</p><details class="comparison-edit"><summary>编辑对照说明</summary><form id="comparison-form">'+fields.map(([label,key])=>'<label>'+label+'<textarea name="'+key+'" rows="2">'+esc(group[key])+'</textarea></label>').join('')+'<button type="submit">保存说明</button></form></details>';
+ const options=[...nodes.values()].filter(n=>['train','checkpoint','eval','engineering_run'].includes(n.kind)&&(!n.benchmark||n.benchmark===group.scope)&&!group.members.some(m=>m.record===n.id)).sort(compareNodes);
+ $('comparison-content').innerHTML='<div class="comparison-heading"><h2>'+esc(group.title)+'</h2><small>'+ (group.kind==='engineering'?'工程验收 · 不计正式成绩':'科研对照 · 配对条件需核验')+'</small></div><dl class="kv comparison-kv">'+fields.map(([label,key])=>'<dt>'+label+'</dt><dd>'+esc(group[key]||'待补充')+'</dd>').join('')+'</dl><h3>实验成员与证据</h3><div class="comparison-members">'+rows+'</div><p class="folder-hint">展开左侧训练可查看原有 checkpoint 与评估。成员引用不意味着全部历史评估均为严格配对。</p>'+batchHTML(group)+'<details class="comparison-edit"><summary>编辑对照说明与成员</summary><form id="comparison-form"><label>标题<input name="title" maxlength="120" value="'+esc(group.title)+'" required></label>'+fields.map(([label,key])=>'<label>'+label+'<textarea name="'+key+'" rows="2">'+esc(group[key])+'</textarea></label>').join('')+'<button type="submit">保存说明</button></form><form id="comparison-member-form"><label>关联已有记录<select name="record" required><option value="">选择训练、权重或评估</option>'+options.map(n=>'<option value="'+esc(n.id)+'">'+esc(comparisonTitle(n))+'</option>').join('')+'</select></label><label>实验角色<input name="role" placeholder="对照组 / 实验组 / 诊断证据" maxlength="80" required></label><label>备注<input name="note" maxlength="4000"></label><button type="submit">添加引用</button></form><div class="comparison-removals">'+group.members.map(m=>'<button data-compare-remove="'+esc(m.record)+'" data-compare-owner="'+esc(group.id)+'">移除 '+esc(m.role+' · '+(nodes.has(m.record)?comparisonTitle(nodes.get(m.record)):comparisonRecordName(m.record)))+'</button>').join('')+'</div></details>';
  $('inspector').innerHTML='<div class="identity"><h3>'+esc(group.title)+'</h3><small>'+esc(group.id)+' · '+group.members.length+' 条直接引用</small></div><p class="folder-hint">此视图仅引用真实记录。点击左侧训练、权重或评估，仍进入原有详情。</p>';
- $('comparison-form').onsubmit=async e=>{e.preventDefault();if(mutationBusy||!comparisonData)return;const form=e.currentTarget;const input=Object.fromEntries(new FormData(form));const draft=JSON.parse(JSON.stringify(comparisonData));const target=draft.comparisons.find(g=>g.id===group.id);if(!target)return;for(const [,key] of fields)target[key]=String(input[key]||'').trim();const b=form.querySelector('button');b.disabled=true;try{comparisonData=await post('/api/research-graph',draft);comparisonReadAt=Date.now();render();status('对照说明已保存');}catch(error){b.disabled=false;status('未保存：'+error.message+'；请刷新后核对',true);}};
+ $('comparison-form').onsubmit=async e=>{e.preventDefault();if(mutationBusy||!comparisonData)return;const form=e.currentTarget;const input=Object.fromEntries(new FormData(form));const draft=JSON.parse(JSON.stringify(comparisonData));const target=draft.comparisons.find(g=>g.id===group.id);if(!target)return;for(const [,key] of fields)target[key]=String(input[key]||'').trim();target.title=String(input.title||'').trim();if(!target.title)return;const b=form.querySelector('button');b.disabled=true;if(!await saveComparisons(draft))b.disabled=false;};
+ $('comparison-member-form').onsubmit=async e=>{e.preventDefault();if(mutationBusy||!comparisonData)return;const input=Object.fromEntries(new FormData(e.currentTarget));const record=String(input.record||''),role=String(input.role||'').trim();if(!nodes.has(record)||!role)return;const draft=JSON.parse(JSON.stringify(comparisonData));const target=draft.comparisons.find(g=>g.id===group.id);if(!target||target.members.some(m=>m.record===record))return;target.members.push({record,role,note:String(input.note||'').trim()});await saveComparisons(draft);};
 }
 function pickComparisonRecord(id,group){if(!nodes.has(id)||mutationBusy)return;comparisonGroup=group;comparisonOverview=false;comparisonExpanded.add(group);if(!scope(id)&&benchmark==='b1k2026'&&comparisonVisible(id)){experimentKind='all';}choose(id);}
 function comparisonClick(e){
+ const remove=e.target.closest('[data-compare-remove]');
+ if(remove){if(comparisonSaving||!comparisonData||!confirm('仅移除此科研引用，不删除任何训练、权重或评估。'))return;const draft=JSON.parse(JSON.stringify(comparisonData)),group=draft.comparisons.find(g=>g.id===remove.dataset.compareOwner);if(group){group.members=group.members.filter(m=>m.record!==remove.dataset.compareRemove);void saveComparisons(draft);}return;}
+ if(e.target.closest('[data-compare-new]')){if(comparisonSaving||!comparisonData)return;const title=prompt('新科研对照名称（例如 运动学损失对照）')?.trim();if(!title||title.length>120)return;const id='cmp-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));const draft=JSON.parse(JSON.stringify(comparisonData));draft.comparisons.push({id,scope:benchmark==='all'?'b1k2026':benchmark,title,kind:experimentKind==='engineering'?'engineering':'research',purpose:'',variable:'',protocol:'',metrics:'',conclusion:'',members:[]});void saveComparisons(draft).then(ok=>{if(ok){comparisonGroup=id;comparisonOverview=true;comparisonExpanded.add(id);render();}});return;}
  const toggle=e.target.closest('[data-compare-group-toggle]'),branch=e.target.closest('[data-compare-expand]'),g=e.target.closest('[data-compare-group]'),n=e.target.closest('[data-compare-node]');
  if(toggle){const id=toggle.dataset.compareGroupToggle;comparisonExpanded.has(id)?comparisonExpanded.delete(id):comparisonExpanded.add(id);drawTree();return;}
  if(branch){const key=branch.dataset.compareExpand,[group,id]=JSON.parse(key);if(comparisonExpanded.has(key))comparisonExpanded.delete(key);else{comparisonExpanded.add(key);if(nodes.get(id)?.kind==='train')void loadCheckpoints(nodes.get(id));}drawTree();return;}
