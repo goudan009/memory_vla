@@ -43,14 +43,14 @@ class TaskProgressMetric:
                 self.native_journal=Journal(self.output,cfg['job_id'],
                     f'full-i{int(self.episode.instance_id)}-r{int(self.rollout())}',1,
                     cfg['checkpoint_sha256'],cfg['configuration'])
-                robot=getattr(self.env_accessor,'robot',None)
-                if robot is not None:
-                    from .spatial_truth import task40_targets
-                    targets=task40_targets(getattr(robot,'scene',None))
-                    if {'microwave','bag'} <= set(targets):
-                        from .target_mask_capture import StageInstanceMasks
-                        self.native_masks=StageInstanceMasks(robot)
-                        self.native_journal.mask_capture=self.native_masks.capture_candidates
+                # Full-task evaluation must not mutate the live render graph.
+                # Instance/semantic annotators are reserved for isolated,
+                # explicitly requested stage/target-mask diagnostic runs.
+                # Keep native requests, RGB observations, motion and other
+                # diagnostics; do not fabricate unavailable target evidence.
+                def full_task_mask_unavailable(_request):
+                    raise RuntimeError("full-task target masks disabled: renderer isolation")
+                self.native_journal.mask_capture=full_task_mask_unavailable
             except Exception as error:
                 print('NATIVE_DIAGNOSTIC_JOURNAL_UNAVAILABLE '+type(error).__name__,flush=True)
         task = self.env_accessor.shared_env.task
