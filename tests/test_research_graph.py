@@ -54,3 +54,48 @@ class ResearchGraphTest(unittest.TestCase):
             data = store.read()
             data['styles'] = [dict(graph['styles'][0], note_set=True)]
             self.assertEqual(store.save(data)['styles'][0]['note_set'], True)
+
+
+    def test_comparison_migration_preserves_existing_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            default=root/'defaults.json'
+            graph=root/'graph.json'
+            record=json.dumps(['train','a100','run','baseline'],separators=(',',':'))
+            member=dict(record=record,role='对照组',note='same real training')
+            def group(key):
+                return dict(id=key,scope='b1k2026',title=key,kind='research',
+                    purpose='test',variable='FK',protocol='paired',metrics='error',
+                    conclusion='',members=[dict(member)])
+            original=dict(revision=4,items=[],links=[],styles=[
+                dict(scope='b1k2026',record=record,color=0,note='用户原备注')])
+            graph.write_text(json.dumps(original))
+            default.write_text(json.dumps(dict(revision=0,items=[],links=[],styles=[],
+                comparisons=[group('cmp-1'),group('cmp-2')])))
+            store=ResearchGraph(graph,default)
+            migrated=store.read()
+            self.assertEqual(migrated['revision'],4)
+            self.assertEqual(migrated['styles'],original['styles'])
+            self.assertEqual(len(migrated['comparisons']),2)
+            self.assertEqual(json.loads(graph.read_text()),original)
+            legacy=dict(migrated);legacy.pop('comparisons')
+            saved=store.save(legacy)
+            self.assertEqual(saved['revision'],5)
+            self.assertEqual(saved['comparisons'],migrated['comparisons'])
+            self.assertEqual(store.read(),saved)
+            with self.assertRaises(GraphConflict):
+                store.save(migrated)
+            saved['comparisons'][0]['members'].append(dict(member))
+            with self.assertRaises(ValueError):
+                store.save(saved)
+            self.assertEqual(store.read()['revision'],5)
+
+    def test_bundled_comparisons_have_valid_references(self):
+        root=Path(__file__).resolve().parents[1]
+        value=json.loads((root/'Output/B1k2026/engineering/graph_defaults.json').read_text())
+        ResearchGraph.validate(value)
+        groups=value['comparisons']
+        self.assertGreaterEqual(len(groups),6)
+        fk=next(g for g in groups if g['id']=='cmp-003')
+        ids=[json.loads(m['record'])[2] for m in fk['members']]
+        self.assertEqual(ids,['b1k2026__v0__v00__train011','b1k2026__v0__v02__train005'])
