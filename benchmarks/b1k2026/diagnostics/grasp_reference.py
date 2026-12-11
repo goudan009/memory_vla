@@ -135,7 +135,6 @@ def trajectory(report, registry, *, arm="right", object_key="bag"):
     for sample in samples:
         state=sample["physical_state"]
         held.append(arm_held(state,arm))
-        grasp=state.get("grasp_frames",{}).get(arm)
         try:
             pose=pose_sample(state,arm,object_key)
         except (ValueError,KeyError,TypeError) as exc:
@@ -309,9 +308,9 @@ def main():
                 validation_distances.append(dict(episode=sample["episode"],error="frame mismatch"));continue
             p=array([v["position"] for v in ref["object_from_grasp"]]);r=np.stack([rotation(v["quaternion"]) for v in ref["object_from_grasp"]])
             d=np.linalg.norm(p-array(sample["position"]),axis=1)
-            a=np.arccos(np.clip((np.einsum("ijk,jk->i",r,rotation(sample["quaternion"]))-1)/2,-1,1))
-            i=int(np.argmin((d/ref["position_scale_m"])**2+(a/ref["angle_scale_rad"])**2))
-            validation_distances.append(dict(episode=sample["episode"],distance_m=float(d[i]),angle_deg=float(np.degrees(a[i])),in_reference_region=bool(d[i]<=ref["position_scale_m"] and a[i]<=ref["angle_scale_rad"])))
+            angles=np.arccos(np.clip((np.einsum("ijk,jk->i",r,rotation(sample["quaternion"]))-1)/2,-1,1))
+            i=int(np.argmin((d/ref["position_scale_m"])**2+(angles/ref["angle_scale_rad"])**2))
+            validation_distances.append(dict(episode=sample["episode"],distance_m=float(d[i]),angle_deg=float(np.degrees(angles[i])),in_reference_region=bool(d[i]<=ref["position_scale_m"] and angles[i]<=ref["angle_scale_rad"])))
     evaluations=[]
     for path in a.trace:
         try:
