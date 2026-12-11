@@ -119,17 +119,46 @@ def fit(samples, position_scale_m, angle_scale_rad, min_demos=5):
         tolerance_semantics="user-supplied diagnostic tolerance, not grasp-success guarantee")
 
 
+def calibrate(samples, min_demos=5, quantile=.90):
+    """Exploratory leave-one-demo-out tolerances, never fit to evaluation."""
+    if len(samples)<min_demos or min_demos<2:
+        raise ValueError("insufficient independent train demonstrations")
+    p=array([s["position"] for s in samples],(len(samples),3))
+    r=np.stack([rotation(s["quaternion"]) for s in samples])
+    d=np.linalg.norm(p[:,None,:]-p[None,:,:],axis=-1)
+    angle=np.arccos(np.clip((np.einsum("ijk,ljk->il",r,r)-1)/2,-1,1))
+    off=~np.eye(len(samples),dtype=bool)
+    pd=float(np.median(d[off])); ad=float(np.median(angle[off]))
+    if min(pd,ad)<=1e-9:
+        raise ValueError("degenerate demo variation: cannot calibrate both scales")
+    score=(d/pd)**2+(angle/ad)**2
+    np.fill_diagonal(score,np.inf)
+    nearest=np.argmin(score,axis=1)
+    ii=np.arange(len(samples))
+    ps=float(np.quantile(d[ii,nearest],quantile))
+    a_s=float(np.quantile(angle[ii,nearest],quantile))
+    ref=fit(samples,ps,a_s,min_demos)
+    ref.update(tolerance_semantics="exploratory marginal quantiles of paired leave-one-demo-out neighbors; not certified grasp-success bounds",
+               calibration_quantile=quantile, calibration_count=len(samples))
+    return ref
+
+
 def describe(samples):
     if not samples:
         return None
     p = array([s["position"] for s in samples],(len(samples),3))
-    return dict(n=len(samples), median_m=np.median(p,axis=0).tolist(),
+    r=np.stack([rotation(s["quaternion"]) for s in samples])
+    angles=np.arccos(np.clip((np.einsum("ijk,ljk->il",r,r)-1)/2,-1,1))
+    medoid=int(np.argmin(angles.sum(axis=1)))
+    return dict(n=len(samples), rotation_medoid_xyzw=samples[medoid]["quaternion"],
+                rotation_deviation_p95_deg=float(np.degrees(np.quantile(angles[medoid],.95))),
+                median_m=np.median(p,axis=0).tolist(),
                 p05_m=np.quantile(p,.05,axis=0).tolist(),
                 p95_m=np.quantile(p,.95,axis=0).tolist(),
                 std_m=np.std(p,axis=0).tolist())
 
 
-def compare(states, reference):
+def compare(states, reference, actions=None):
     distances=reference_distances(states,reference)
     measured=[(i,v) for i,v in enumerate(distances) if v is not None]
     nearest=min(measured,key=lambda x:(x[1]["distance_m"]/reference["position_scale_m"])**2
@@ -137,7 +166,16 @@ def compare(states, reference):
     entries=[i for i,v in measured if v["in_reference_region"]]
     held=[arm_held(s,reference["arm"]) for s in states]
     onset=next((i for i in range(1,len(held)) if held[i-1] is False and held[i] is True),None)
+    # A closing command is an observable controller event, not physical contact.
+    # The verified native R1Pro physical23 trace uses right gripper index 22;
+    # only negative crossing from nonnegative is reported, no hold inference.
+    close_ticks=[]
+    if actions is not None:
+        a=array(actions,(len(states)-1,23))[:,22]
+        close_ticks=[i+1 for i in range(1,len(a)) if a[i-1]>=0 and a[i]<0]
     return dict(measured_frames=len(measured),total_frames=len(states),
+                closing_command_ticks=close_ticks if actions is not None else None,
+                at_closing_command=[dict(tick=i,geometry=distances[i]) for i in close_ticks] if actions is not None else None,
                 nearest=dict(tick=nearest[0],**nearest[1]) if nearest else None,
                 first_region_tick=entries[0] if entries else None,
                 entered_region=True if entries else (False if len(measured)==len(states) else None),
@@ -183,13 +221,26 @@ def main():
     if a.position_scale_m is not None and a.angle_scale_deg is not None:
         try: ref=fit(train,a.position_scale_m,np.radians(a.angle_scale_deg),a.min_demos)
         except ValueError as exc: reason=str(exc)
-    else: reason="explicit diagnostic tolerances not provided"
+    elif a.position_scale_m is None and a.angle_scale_deg is None:
+        try: ref=calibrate(train,a.min_demos)
+        except ValueError as exc: reason=str(exc)
+    else: reason="supply both explicit tolerances or neither"
+    validation_distances=[]
+    if ref:
+        for sample in val:
+            if sample["frame_id"]!=ref["frame_id"]:
+                validation_distances.append(dict(episode=sample["episode"],error="frame mismatch"));continue
+            p=array([v["position"] for v in ref["object_from_grasp"]]);r=np.stack([rotation(v["quaternion"]) for v in ref["object_from_grasp"]])
+            d=np.linalg.norm(p-array(sample["position"]),axis=1)
+            a=np.arccos(np.clip((np.einsum("ijk,jk->i",r,rotation(sample["quaternion"]))-1)/2,-1,1))
+            i=int(np.argmin((d/ref["position_scale_m"])**2+(a/ref["angle_scale_rad"])**2))
+            validation_distances.append(dict(episode=sample["episode"],distance_m=float(d[i]),angle_deg=float(np.degrees(a[i])),in_reference_region=bool(d[i]<=ref["position_scale_m"] and a[i]<=ref["angle_scale_rad"])))
     evaluations=[]
     for path in a.trace:
         try:
-            identity,states,_,_=load_trace(path)
+            identity,states,actions,_=load_trace(path)
             evaluations.append(dict(path=str(path),trace_sha256=digest(path),identity=identity,
-                result=compare(states,ref) if ref else None,reason=reason if not ref else None))
+                result=compare(states,ref,actions) if ref else None,reason=reason if not ref else None))
         except (OSError,ValueError,KeyError,TypeError) as exc:
             evaluations.append(dict(path=str(path),error=str(exc)))
     write_report(a.output,dict(schema="task40-grasp-reference-audit-v1",
@@ -198,7 +249,7 @@ def main():
         missing_episodes=sorted(set(eligible)-set(chosen)),rejected=rejected,
         train_statistics=describe(train),validation_statistics=describe(val),
         samples=list(chosen.values()),reference=ref,reference_unavailable_reason=reason,
-        evaluations=evaluations))
+        validation_distances=validation_distances,evaluations=evaluations))
 
 
 if __name__=="__main__":
