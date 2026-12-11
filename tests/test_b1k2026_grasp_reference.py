@@ -2,7 +2,7 @@ import unittest
 import numpy as np
 
 from benchmarks.b1k2026.diagnostics.grasp_reference import (
-    STAGE, arm_held, compare, describe, extract, fit, quaternion,
+    STAGE, arm_held, calibrate, compare, describe, extract, fit, quaternion,
 )
 from benchmarks.b1k2026.evaluation.behavior_diagnostics import rotation
 
@@ -62,6 +62,27 @@ class GraspReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError): fit([train[0]]*5,.02,.2)
         train[-1]["split"]="validation"
         with self.assertRaises(ValueError): fit(train,.02,.2)
+
+    def test_calibration_and_closing_command(self):
+        train=[]
+        for ep in range(8000,8010):
+            report,registry=self.fixture(ep)
+            for sample in report["samples"]:
+                g=sample["physical_state"]["grasp_frames"]["right"]
+                x=(ep-8000)*.01
+                g["position"][0]+=x
+                g["quaternion"]=[0,0,np.sin(x/2),np.cos(x/2)]
+            train.append(extract(report,registry))
+        ref=calibrate(train)
+        self.assertGreater(ref["position_scale_m"],0)
+        self.assertGreater(ref["angle_scale_rad"],0)
+        self.assertEqual(ref["calibration_count"],10)
+        states=[s["physical_state"] for s in report["samples"]]
+        actions=np.zeros((len(states)-1,23))
+        actions[:,22]=[1,-1,-1,1]
+        result=compare(states,ref,actions)
+        self.assertEqual(result["closing_command_ticks"],[2])
+        self.assertIsNotNone(result["at_closing_command"][0]["geometry"])
 
     def test_world_rigid_transform_invariance(self):
         report,registry=self.fixture()
