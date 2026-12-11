@@ -613,6 +613,18 @@ class JobControl:
                         "data": summary, "truncated": True, "original_bytes": size})
             result["report_count"] = len(detail.get("reports") or [])
         elif kind == "evaluation":
+            try:
+                from .evaluation_logs import read_evaluation_logs
+            except ImportError:
+                from evaluation_logs import read_evaluation_logs
+            try:
+                runtime = read_evaluation_logs(PROJECT, row, job_id)
+            except OSError:
+                runtime = None
+            if runtime:
+                if not runtime["log_tail"]:
+                    runtime.pop("log_tail")
+                result.update(runtime)
             records = row.get("stage_records")
             if not isinstance(records, list):
                 records = row.get("native_metrics")
