@@ -393,3 +393,35 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data['read_errors'][0]['message'],'unreachable')
         with self.assertRaisesRegex(ValueError,'inference/a100'):
             s.protected_jobs(data)
+
+class ActSourceHandoffTests(unittest.TestCase):
+    def test_exact_untracked_source_only(self):
+        import subprocess
+        from workbench.mcp.git_reader import get_diff
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            def git(*args):
+                subprocess.run(["git", "-C", folder, *args], check=True,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            git("init")
+            git("-c", "user.email=test@example.invalid", "-c", "user.name=Test",
+                "commit", "--allow-empty", "-m", "base")
+            name = "benchmarks/b1k2026/act/runtime.py"
+            file = root / name
+            file.parent.mkdir(parents=True)
+            file.write_text("VALUE = 1\n")
+            (root / "private.py").write_text("PRIVATE = 2\n")
+            source = get_diff(root, [name])["untracked_source"]
+            self.assertEqual(source["content"], "VALUE = 1\n")
+            self.assertEqual(len(source["git_blob_sha1"]), 40)
+            self.assertIsNone(get_diff(root, ["private.py"])["untracked_source"])
+            self.assertIsNone(get_diff(root, [name, "private.py"])["untracked_source"])
+            self.assertIsNone(get_diff(root, [name], "staged")["untracked_source"])
+            file.unlink()
+            file.symlink_to(root / "private.py")
+            with self.assertRaises(OSError):
+                get_diff(root, [name])
+            file.unlink()
+            file.write_text("VALUE = 1\n")
+            git("add", name)
+            self.assertIsNone(get_diff(root, [name])["untracked_source"])

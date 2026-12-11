@@ -1,7 +1,9 @@
 """Read-only Git snapshots for the fixed MemoryVLA project."""
 from __future__ import annotations
 
+import hashlib
 import os
+import stat
 import subprocess
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -9,6 +11,50 @@ from pathlib import Path, PurePosixPath
 REMOTE = 'refs/remotes/origin/main'
 MAX_FILES = 500
 MAX_PATCH = 60_000
+# Explicit handoff of new ACT source only. No arbitrary untracked file read,
+# directory expansion, ignored files, symlinks, credentials or artifacts.
+ACT_HANDOFF = frozenset(
+    ["benchmarks/b1k2026/act/" + name + ".py" for name in (
+        "__init__", "inference", "remote", "remote_inference",
+        "remote_workbench", "runtime", "server", "workbench")]
+    + ["benchmarks/b1k2026/data/act_view.py"]
+    + ["tests/test_b1k2026_act_" + name + ".py" for name in (
+        "dataset", "evaluation", "remote", "runtime", "server", "view", "workbench")]
+)
+
+
+def _new_act_source(root: Path, path: str) -> dict | None:
+    if path not in ACT_HANDOFF:
+        return None
+    untracked = _git(root, 'ls-files', '--others', '--exclude-standard', '-z', '--', path)
+    if untracked != path.encode('utf-8') + b'\0':
+        return None
+    # Open each path component without following symlinks; even a concurrent
+    # directory replacement cannot redirect the read outside this tree.
+    parts = PurePosixPath(path).parts
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for part in parts[:-1]:
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        child = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        with os.fdopen(child, 'rb') as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_PATCH:
+                raise ValueError('ACT handoff requires a bounded regular source file.')
+            raw = stream.read(MAX_PATCH + 1)
+            after = os.fstat(stream.fileno())
+        if len(raw) > MAX_PATCH or len(raw) != before.st_size or (
+                before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+                after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            raise ValueError('ACT source changed during read; retry exact path.')
+        return dict(path=path, content=raw.decode('utf-8', 'strict'),
+                    sha256=hashlib.sha256(raw).hexdigest(),
+                    git_blob_sha1=hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest(),
+                    bytes=len(raw))
+    finally:
+        os.close(fd)
 
 
 def _git(root: Path, *args: str, optional: bool = False) -> bytes | None:
@@ -122,9 +168,11 @@ def get_diff(root: Path, paths: list[str], scope: str = 'working') -> dict:
         raise ValueError('scope must be working, staged, unstaged or local_commits.')
     raw = _git(root, 'diff', '--no-ext-diff', '--no-textconv', '--no-color',
                '--no-renames', *refs, '--', *paths)
+    source = _new_act_source(root, paths[0]) if scope == 'working' and len(paths) == 1 else None
     return dict(ok=True, status='ok', project_path=str(root), sampled_at=_now(),
                 head=head, origin_main_cached=remote, scope=scope, paths=paths,
+                untracked_source=source,
                 patch=raw[:MAX_PATCH].decode('utf-8', 'replace'),
                 patch_bytes=len(raw), truncated=len(raw)>MAX_PATCH,
                 refs_stable=head==_head(root) and remote==_text(_git(root, 'rev-parse', '--verify', REMOTE, optional=True)),
-                note='Tracked changes only; untracked contents are not read. LFS filters disabled. Snapshot is not a write lock.')
+                note='Tracked diff; exact single allowlisted ACT Python file may include a bounded untracked source handoff. LFS filters disabled. Snapshot is not a write lock.')
