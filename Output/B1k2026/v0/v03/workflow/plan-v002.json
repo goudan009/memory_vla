@@ -1,0 +1,62 @@
+{
+  "schema": "memory-vla-agent-plan-v1",
+  "version": "v002",
+  "parent_plan": "v001",
+  "created_at": "2026-12-11",
+  "author": "ChatGPT",
+  "goal": "V0.3 Train001 20k native full-task training after real four-step recovery",
+  "reason": "用户要求直接推进训练；四步训练及严格恢复已实测通过，在线推理验收保留为评估前置而非训练前置，避免闲置GPU。",
+  "approval": {
+    "status": "approved",
+    "source": "用户要求继续启动V0.3并由云端编写代码",
+    "constraints": "不改模型结构及原Train011配方，保留预检权重与证据"
+  },
+  "mainline": [
+    "source",
+    "gpu-preflight",
+    "train",
+    "inference",
+    "report"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "真实几何与原生overlay绑定",
+      "after": [],
+      "acceptance": "真实三相机、FK和token对齐已验收"
+    },
+    {
+      "id": "gpu-preflight",
+      "title": "2→4步严格恢复",
+      "after": [
+        "source"
+      ],
+      "acceptance": "step4完整checkpoint及参数更新，原始数据游标256样本；SHA 86ad6d45ecaf09eb7fb0258101e4d5bccdf3e63341583e4575273cbc2f99e497"
+    },
+    {
+      "id": "train",
+      "title": "V0.3 Train001 单A100正式20k",
+      "after": [
+        "gpu-preflight"
+      ],
+      "acceptance": "从官方N1.7 step0，原Train011 Q01/Q99、state dropout 20%、batch64，2k/5k/10k/15k/20k保存，保留独立预检"
+    },
+    {
+      "id": "inference",
+      "title": "独立V0.3推理端验收",
+      "after": [
+        "gpu-preflight"
+      ],
+      "acceptance": "真实观测推理、严格加载adapter，禁止静默退化为V0.0；未验收前不计模型评估"
+    },
+    {
+      "id": "report",
+      "title": "闭环及目标变位对照",
+      "after": [
+        "train",
+        "inference"
+      ],
+      "acceptance": "同起点同种子，每条件10回合"
+    }
+  ]
+}
