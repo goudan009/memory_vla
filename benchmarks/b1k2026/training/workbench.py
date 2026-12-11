@@ -192,7 +192,7 @@ class V12TrainingManager:
         versions['V_0_2']=dict(MODEL_VERSIONS['V_0_2'],launch_ready=False,
             reason='支持原 Train009 FK pilot 与独立 generic 20k FK 队列，显式配方逐请求核验')
         versions['V_0_3']=dict(MODEL_VERSIONS['V_0_3'],launch_ready=False,
-             reason='V0.3 native bounded GPU preflight available; formal launch gated')
+             reason='V0.3: 正式20k需同编号4步真实恢复验收；推理另行验收')
         visual_number = allocate_train_number(self.experiment_root / 'Output/B1k2026/v0/v03',
              identity_root=self.device.get('identity_root', self.experiment_root))
         datasets = [dict(path='/nvme3/datasets/b1k2026-task0-task40',tasks=[0,40],ready=False,
@@ -575,7 +575,7 @@ class V12TrainingManager:
             from .quantile_baseline import SOURCE, ADAPTER, verify_plan
             plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in (SOURCE,ADAPTER)})
             plan['action_normalization'] = verify_plan(plan, self.device_id)
-        if formal and not candidate and not fk_candidate and not quantile_baseline:
+        if formal and not candidate and not fk_candidate and not quantile_baseline and not visual_candidate:
             if stage_binding is not None:
                 from benchmarks.b1k2026.training.stage_acceptance import collect_stage_acceptance
                 prior, _ = self._job({'run':request.get('accept_preflight')})
@@ -910,6 +910,10 @@ class V12TrainingManager:
                     validate_recipe(plan['request'], device=self.device_id)
                     verify_data(plan)
                     verify_parent(plan['request'], verify_weights=True)
+                elif plan.get('version') == 'V_0_3':
+                    from .v03_visual_submission import verify_plan
+                    if verify_plan(plan) != plan['kinematic_visual']:
+                        raise ValueError('V0.3 formal preflight binding changed')
                 elif plan.get('action_normalization', {}).get('mode') == 'relative_quantile_v1':
                     from .quantile_baseline import verify_plan
                     if verify_plan(plan, self.device_id) != plan['action_normalization']:
