@@ -1,8 +1,12 @@
 import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import numpy as np
 
 from benchmarks.b1k2026.diagnostics.grasp_reference import (
-    STAGE, arm_held, calibrate, compare, describe, extract, fit, quaternion, trajectory,
+    STAGE, arm_held, calibrate, compare, describe, extract, fit, quaternion, trajectory, main,
 )
 from benchmarks.b1k2026.evaluation.behavior_diagnostics import rotation
 
@@ -109,6 +113,31 @@ class GraspReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError): extract(report,registry)
         report["samples"].pop()
         with self.assertRaises(ValueError): trajectory(report,registry)
+
+    def test_cli_with_validation_reference(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            rows=[]
+            for episode,split in ((8000,"train"),(8001,"train"),(8002,"validation")):
+                report,registry=self.fixture(episode,split)
+                row=registry[episode]
+                row.update(source_episode_id=episode,length=15,task_instance_id=episode)
+                row["raw_hdf5"].update(path=str(root/"demo.hdf5"),sha256="a"*64)
+                rows.append(row)
+                (root/f"native-{episode}.json").write_text(json.dumps(report))
+            registry_path=root/"registry.json"
+            registry_path.write_text(json.dumps(dict(schema_version=1,task_id=40,
+                dataset_revision="fixture",annotation_revision="fixture",task_prompt="fixture",
+                stages=[dict(stage_id=STAGE,label="grasp")],episodes=rows)))
+            output=root/"result.json"
+            with patch("sys.argv",["grasp_reference","--registry",str(registry_path),
+                    "--reports-root",str(root),"--output",str(output),
+                    "--position-scale-m","0.02","--angle-scale-deg","10","--min-demos","2"]):
+                main()
+            result=json.loads(output.read_text())
+            self.assertEqual(result["observed_counts"],{"train":2,"validation":1})
+            self.assertEqual(len(result["validation_distances"]),1)
+            self.assertTrue(result["validation_distances"][0]["in_reference_region"])
 
     def test_world_rigid_transform_invariance(self):
         report,registry=self.fixture()
