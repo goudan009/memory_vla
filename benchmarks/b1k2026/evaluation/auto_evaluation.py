@@ -80,75 +80,109 @@ class B1K2026AutoAdapter:
                 or (e.get('_run_id', e.get('run_id')) == plan['run']
                     and e.get('_optimizer_step', e.get('optimizer_step')) == int(step))]
 
-    def catalog(self):
-        catalog = dict(self.inference.options())
-        checkpoints = list(catalog.get("checkpoints") or [])
-        seen = set()
-        for value in checkpoints:
-            if not isinstance(value, dict):
-                continue
-            seen.add((value.get("job_id") or value.get("run"), value.get("optimizer_step") or value.get("step"), value.get("checkpoint_sha256")))
+    def catalog(self, run_ids=None, jobs=None):
+        """Resolve published weights from the existing native catalog first.
 
-        def add_checkpoint(raw, fallback_job_id=None):
-            if not isinstance(raw, dict):
+        The native inference catalog exposes only complete checkpoint identities.
+        Never scan all training details merely to submit a single evaluation.
+        A mapping of run -> steps restricts fallback to missing requested weights.
+        """
+        focus = None if run_ids is None else set(run_ids)
+        wanted = run_ids if isinstance(run_ids, dict) else {}
+        catalog = dict(self.inference.options())
+        snapshot = self.training.snapshot() if jobs is None else {"jobs": jobs}
+        jobs = rows(snapshot)
+        by_output = {str(Path(j["output"])): j for j in jobs
+                     if isinstance(j, dict) and j.get("output")}
+        checkpoints = {}
+        conflicts = set()
+
+        def add_checkpoint(raw, job, *, native=False):
+            if not isinstance(raw, dict) or not isinstance(job, dict):
                 return
             item = dict(raw)
-            if item.get("checkpoint_sha256") is None and item.get("sha"):
-                item["checkpoint_sha256"] = item["sha"]
-            if item.get("published") is None and item.get("complete") is True:
-                item["published"] = True
-            if item.get("published") is not True:
+            run = job.get("id") or job.get("run")
+            step = item.get("optimizer_step", item.get("step"))
+            sha = item.get("checkpoint_sha256") or item.get("sha")
+            path = item.get("path") or item.get("checkpoint")
+            scope = item.get("training_scope") or job.get("training_scope")
+            if (not run or type(step) is not int or step <= 0
+                    or not isinstance(sha, str) or len(sha) != 64
+                    or any(c not in "0123456789abcdef" for c in sha)
+                    or not isinstance(path, str) or not job.get("output")
+                    or Path(path) != Path(job["output"]) / f"step{step:06d}" / "checkpoint"
+                    or not isinstance(scope, dict) or scope.get("kind") not in ("full", "stage")):
                 return
-            item.setdefault("job_id", item.get("run") or item.get("training_run") or fallback_job_id)
-            if item.get("optimizer_step") is None:
-                item["optimizer_step"] = item.get("step")
-            key = (item.get("job_id"), item.get("optimizer_step"), item.get("checkpoint_sha256"))
-            if key not in seen:
-                checkpoints.append(item)
-                seen.add(key)
+            if native:
+                if item.get("model_role") != "self_trained":
+                    return
+                # A continuation can publish the parent model identity; its
+                # canonical output path still binds the exact continuation job.
+                if item.get("run_id") not in (run, run.split("__append")[0], run.split("__correction")[0]):
+                    return
+            elif item.get("published") is not True and item.get("complete") is not True:
+                return
+            version = item.get("version") or job.get("version")
+            if job.get("version") and version != job["version"]:
+                return
+            item.update(job_id=run, optimizer_step=step, checkpoint_sha256=sha,
+                        path=path, published=True, training_scope=scope, version=version)
+            key = (run, step)
+            if key in conflicts:
+                return
+            if key in checkpoints and checkpoints[key]["checkpoint_sha256"] != sha:
+                # Never silently pick a different published weight.
+                checkpoints.pop(key)
+                conflicts.add(key)
+                return
+            checkpoints[key] = item
 
-        # The model runs on A100, while the evaluator orchestrates from the
-        # 4090 workbench.  Do not rely on the inference catalog alone: a newly
-        # published remote-training checkpoint may not be visible there yet.
-        # Merge the authoritative training snapshot before checkpoint matching.
-        snapshot = self.training.snapshot()
-        if isinstance(snapshot, dict):
-            for value in snapshot.get("checkpoints") or []:
-                add_checkpoint(value)
-        for job in rows(snapshot):
+        for item in catalog.get("checkpoints") or []:
+            if isinstance(item, dict) and isinstance(item.get("path"), str):
+                job = by_output.get(str(Path(item["path"]).parent.parent))
+                if job:
+                    add_checkpoint(item, job, native=True)
+        for job in jobs:
             if not isinstance(job, dict):
                 continue
-            job_id = job.get("id") or job.get("run")
+            run = job.get("id") or job.get("run")
+            if not run or (focus is not None and run not in focus):
+                continue
             for field in ("checkpoints", "published_checkpoints"):
-                for value in job.get(field) or []:
-                    add_checkpoint(value, job_id)
+                for item in job.get(field) or []:
+                    add_checkpoint(item, job)
+            requested = wanted.get(run)
+            if requested is not None and all((run, step) in checkpoints for step in requested):
+                continue
+            # No requested run means catalog-only: do not query every historical
+            # training job. Targeted requests may fall back to its own detail.
+            if focus is None:
+                continue
             detail_fn = getattr(self.training, "detail", None)
-            if detail_fn is not None and job_id:
-                detail = None
-                request = dict(device=getattr(self.training, "device_id", "a100"), run=job_id, arm=job.get("arm", "baseline"))
-                for args in ((request,),):
-                    try:
-                        detail = detail_fn(*args)
-                        break
-                    except TypeError:
-                        continue
+            if detail_fn is not None:
+                detail = detail_fn(dict(device=getattr(self.training, "device_id", "a100"),
+                                        run=run, arm=job.get("arm", "baseline")))
                 if isinstance(detail, dict):
-                    for value in detail.get("checkpoints") or []:
-                        published = dict(value)
-                        published["published"] = True
-                        add_checkpoint(published, job_id)
-        catalog["checkpoints"] = checkpoints
+                    for item in detail.get("checkpoints") or []:
+                        add_checkpoint(dict(item, published=True), job)
+        if conflicts:
+            catalog["checkpoint_conflicts"] = sorted(conflicts)
+        catalog["checkpoints"] = list(checkpoints.values())
+        catalog["training_jobs"] = jobs
         return catalog
 
-    def evaluations(self):
+    def evaluations(self, run_ids=None, jobs=None):
+        focus = None if run_ids is None else set(run_ids)
         records = rows(self.evaluation.snapshot())
         seen = {value.get("id") for value in records if isinstance(value, dict)}
         # Some older B1K evaluations were completed through the native runner
         # before a launch receipt was persisted.  Treat their canonical output
         # artifacts as read-only evaluation records so auto-evaluation can
         # safely reconcile them without relaunching anything.
-        for training in self.training_jobs():
-            output = training.get("output") if isinstance(training, dict) else None
+        for training in (self.training_jobs() if jobs is None else jobs):
+            if not isinstance(training, dict) or (focus is not None and (training.get("id") or training.get("run")) not in focus):
+                continue
+            output = training.get("output")
             if not output:
                 continue
             root = Path(output)
@@ -235,7 +269,7 @@ class B1K2026AutoAdapter:
                 return dict(existing=e.get('id'))
         if plan.get('training_identity') and self.associated_evaluations(plan, checkpoint['optimizer_step'], job, evaluations):
             raise ValueError('该步已有评估记录，人工核对原作业；不重复启动')
-        reserved = set()
+        reserved = set(catalog.get("startup_sim_gpus", []))
         for e in evaluations:
             if e.get("state") in ("queued", "starting", "running", "stopping"):
                 reserved.update(int(g) for g in e.get("gpus", []) if str(g).isdigit())
@@ -247,7 +281,7 @@ class B1K2026AutoAdapter:
         # Only the explicitly authorized pool may colocate models. Never use
         # another training run's GPU implicitly. Prefer cards without training.
         own = set(job.get('gpus', [])) if job.get('worker_alive') else set()
-        active_training = [peer for peer in self.training_jobs()
+        active_training = [peer for peer in (catalog["training_jobs"] if "training_jobs" in catalog else self.training_jobs())
                            if peer.get('worker_alive') or peer.get('state') in ('queued','waiting_for_gpus','starting','running')]
         training_gpus = {g for peer in active_training for g in peer.get('gpus', [])} | own
         unrelated = {g for peer in active_training if peer.get('id') != job.get('id') for g in peer.get('gpus', [])}
@@ -295,6 +329,7 @@ class B1K2026AutoAdapter:
         # 8GiB plus 2GiB loading/allocator headroom for a newly loaded model.
         minimum_free = (10 if authorized is not None else 8) * 1024
         candidates = [g for g in catalog['gpus'] if free_mib(g) >= minimum_free
+                      and g['index'] not in catalog.get('startup_inference_gpus', [])
                       and (g['index'] not in occupied_gpus or authorized is not None)
                       and (g['index'] not in unrelated or g['index'] in own)]
         if "inference_gpu" in c:
@@ -316,6 +351,7 @@ class B1K2026AutoAdapter:
             key_data.append({"retry_generation": generation})
         key = "auto-" + hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()[:32]
         occupied = {j.get("port") for j in policy_jobs if j.get("state") not in ("failed", "stopped")}
+        occupied.update(catalog.get("startup_ports", []))
         port = reusable['port'] if reusable else next((p for p in range(5580, 5680) if p not in occupied), None)
         if port is None:
             return None
