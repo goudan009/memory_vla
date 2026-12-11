@@ -140,7 +140,9 @@ class AutoEvaluation:
                     else type(interval) is int and interval > 0 and step % interval == 0)
             unscheduled = [s for s in config["steps"] if not scheduled(s)]
             if unscheduled:
-                published = {c.get("optimizer_step") for c in self.adapter.catalog().get("checkpoints", [])
+                catalog = (self.adapter.catalog(run_ids={run: set(unscheduled)}, jobs=[job])
+                           if getattr(self.adapter, "scoped_dispatch", False) else self.adapter.catalog())
+                published = {c.get("optimizer_step") for c in catalog.get("checkpoints", [])
                              if c.get("job_id") == run and c.get("published") is True}
                 if not set(unscheduled) <= published:
                     raise ValueError("请选择已发布或明确配置的保存点")
