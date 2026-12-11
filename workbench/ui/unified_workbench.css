@@ -28,3 +28,18 @@ button.danger{color:var(--wb-danger);border-color:var(--wb-danger-border);backgr
 .inspector .group-title{border-top:0;padding-top:0;margin:14px 0 7px}.inspector .raw-record{border-top:0;padding-top:0;margin-top:12px}.inspector .node-actions button{flex:1 1 auto}.inspector .node-actions button.primary{background:var(--wb-selected);color:var(--wb-accent);border-color:var(--wb-selected-border)}.inspector .node-actions button.primary:active{background:var(--wb-accent);color:var(--wb-surface)}
 
 
+
+/* Two directory organizations share the same real node inspector. */
+.directory-mode{display:grid!important;grid-template-columns:1fr 1fr;gap:3px;margin:0 0 10px}
+.directory-mode button{padding:6px 4px;white-space:nowrap;font-size:12px}
+.directory-mode button[aria-pressed=true]{background:var(--wb-selected);color:var(--wb-accent);border-color:var(--wb-selected-border);font-weight:600}
+.comparison-unavailable{padding:5px 3px 5px 16px;overflow-wrap:anywhere}
+#comparison-content{padding:16px;min-width:0}
+.comparison-heading{margin-bottom:16px}.comparison-heading h2{font-size:17px;margin-bottom:4px}
+.comparison-kv{grid-template-columns:78px minmax(0,1fr);gap:12px 10px;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.comparison-members{margin-top:10px;border:1px solid var(--line);border-radius:var(--wb-radius-control);overflow:hidden}
+.comparison-member{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px;border-bottom:1px solid var(--line)}
+.comparison-member:last-child{border-bottom:0}.comparison-member b,.comparison-member small{display:block;overflow-wrap:anywhere}.comparison-member button{padding:5px 7px;font-size:12px;max-width:100%;text-align:left;overflow-wrap:anywhere}.comparison-member small{font-size:11px;margin-top:3px}
+.comparison-edit{border-top:1px solid var(--line);padding-top:12px;margin-top:16px;color:var(--muted);font-size:12px}
+.comparison-edit form{display:grid;gap:10px;margin-top:12px}.comparison-edit label{display:grid;gap:4px}.comparison-edit textarea{font:inherit;color:var(--ink);background:var(--wb-surface);border:1px solid var(--line);border-radius:var(--wb-radius-control);padding:7px;resize:vertical;width:100%}.comparison-edit button{justify-self:start}
+@media(max-width:620px){.comparison-member{grid-template-columns:1fr}.comparison-kv{grid-template-columns:64px minmax(0,1fr)}}
