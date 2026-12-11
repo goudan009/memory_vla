@@ -2,14 +2,14 @@ import unittest
 import numpy as np
 
 from benchmarks.b1k2026.diagnostics.grasp_reference import (
-    STAGE, arm_held, calibrate, compare, describe, extract, fit, quaternion,
+    STAGE, arm_held, calibrate, compare, describe, extract, fit, quaternion, trajectory,
 )
 from benchmarks.b1k2026.evaluation.behavior_diagnostics import rotation
 
 
 class GraspReferenceTests(unittest.TestCase):
     def fixture(self, episode=8000, split="train"):
-        occ = {"stage_id":STAGE,"start":10,"end":15}
+        occ = {"stage_id":STAGE,"occurrence_id":"grasp","start":10,"end":15}
         raw = {"path":"demo.hdf5","group":"demo_0","sha256":"test"}
         registry={episode:{"split":split,"raw_hdf5":raw,"occurrences":[occ]}}
         samples=[]
@@ -83,6 +83,32 @@ class GraspReferenceTests(unittest.TestCase):
         result=compare(states,ref,actions)
         self.assertEqual(result["closing_command_ticks"],[2])
         self.assertIsNotNone(result["at_closing_command"][0]["geometry"])
+
+    def test_historical_grasp_enum_serialization(self):
+        for v in ("1",1,"TRUE","IsGraspingState.TRUE",True):
+            self.assertIs(arm_held({"grasp_by_arm":{"right":v}},"right"),True)
+        for v in ("-1",-1,"FALSE","IsGraspingState.FALSE",False):
+            self.assertIs(arm_held({"grasp_by_arm":{"right":v}},"right"),False)
+        for v in ("0",0,"UNKNOWN","IsGraspingState.UNKNOWN",None):
+            self.assertIsNone(arm_held({"grasp_by_arm":{"right":v}},"right"))
+
+    def test_trajectory_evidence_and_missing_geometry(self):
+        report,registry=self.fixture()
+        report["samples"][0]["physical_state"]["grasp_frames"]["right"]=None
+        result=trajectory(report,registry)
+        self.assertEqual(result["mode"],"certified_native")
+        self.assertEqual(result["measured_frames"],4)
+        self.assertIsNone(result["position_m"][0])
+        self.assertEqual(result["frames"],[11,12,13,14,15])
+        report["restore_verified"]=False
+        report["semantics"]="official recorded-state playback; contact readback"
+        for sample in report["samples"]: sample["frame"]-=1
+        result=trajectory(report,registry)
+        self.assertEqual(result["mode"],"recorded_state_readback")
+        self.assertEqual(result["frames"],[10,11,12,13,14])
+        with self.assertRaises(ValueError): extract(report,registry)
+        report["samples"].pop()
+        with self.assertRaises(ValueError): trajectory(report,registry)
 
     def test_world_rigid_transform_invariance(self):
         report,registry=self.fixture()
