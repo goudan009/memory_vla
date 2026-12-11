@@ -7,7 +7,7 @@
   "run_id": "b1k2026__v0__v03__train001",
   "mainline": [
     "source",
-    "gpu_preflight",
+    "gpu-preflight",
     "inference",
     "train",
     "report"
@@ -20,7 +20,7 @@
       "acceptance": "已验收源码精确入库，真实三相机、FK、processor及图像token掩码核对"
     },
     {
-      "id": "gpu_preflight",
+      "id": "gpu-preflight",
       "title": "GPU0 四步原生预检",
       "after": [
         "source"
@@ -31,7 +31,7 @@
       "id": "inference",
       "title": "权重和推理一致性验收",
       "after": [
-        "gpu_preflight"
+        "gpu-preflight"
       ],
       "acceptance": "严格加载已训练adapter，真实观测推理，不允许退化为V0.0"
     },
