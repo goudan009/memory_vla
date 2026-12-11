@@ -8,6 +8,8 @@ from benchmarks.b1k2026.relative_quantile import (
 )
 
 RECIPE = "train009-relative-quantile-v1"
+DROPOUT_RECIPE = "train011-relative-quantile-dropout50-v1"
+DROPOUT_DEPENDENCY = "b1k2026__v0__v00__train011"
 SOURCE = "benchmarks/b1k2026/training/quantile_baseline.py"
 ADAPTER = "benchmarks/b1k2026/relative_quantile.py"
 BASE = "/nvme3/models/GR00T-N1.7-3B-b1k2026"
@@ -19,12 +21,14 @@ DEPENDENCY = "b1k2026__v0__v02__train002"
 
 
 def selected(request):
-    return request.get("paired_baseline") == RECIPE
+    return request.get("paired_baseline") in (RECIPE, DROPOUT_RECIPE)
 
 
 def validate_recipe(request, device="a100"):
     from benchmarks.b1k2026.identity import parse_run_id
     ident = parse_run_id(request["run_id"])
+    if request.get("paired_baseline") == DROPOUT_RECIPE:
+        return validate_dropout_recipe(request, device, ident)
     if request.get("performance_only") is True:
         return validate_performance_recipe(request, device, ident)
     if (not selected(request) or device != "a100" or request["version"] != "V_0_0"
@@ -58,6 +62,45 @@ def validate_recipe(request, device="a100"):
         raise ValueError("relative quantile baseline differs from approved single-GPU control")
 
 
+
+def validate_dropout_recipe(request, device, ident):
+    """Independent 20k control: change only state dropout from 0.2 to 0.5."""
+    if (device != "a100" or request.get("version") != "V_0_0"
+            or ident["model_version_id"] != "V_0_0" or ident["preflight_id"]
+            or request.get("engineering_only") is not False
+            or request.get("formal_training_number") != ident["train_number"]):
+        raise ValueError("dropout control requires independent V0.0 formal run")
+    if any(k in request for k in ("whole_body_fk", "action_representation",
+            "stage_selection", "kinematic_geometry", "geometry_acceptance",
+            "calibration_decision", "accept_preflight", "preflight_only",
+            "pause_after_steps", "supersedes_run", "performance_only",
+            "gpu_sharing_group", "auto_resume_preflight")):
+        raise ValueError("dropout control must be native relative quantile only")
+    ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
+        state_dropout_prob=.5,global_batch_size=32,gradient_accumulation_steps=2,
+        dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
+        max_steps=20000,save_steps=2000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
+    tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
+        bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
+        save_only_model=False,eval_strategy="no",use_ddp=False)
+    if request.get("finetune") != ft or request.get("training") != tr:
+        raise ValueError("dropout control must match Train011 native optimizer and Batch64")
+    if (request.get("base_checkpoint") != BASE or request.get("base_sha256") != BASE_SHA
+            or request.get("enqueue") is not True
+            or request.get("depends_on") != [DROPOUT_DEPENDENCY]
+            or request.get("gpus") not in ([0], [1])
+            or request.get("microbatch") != 32 or request.get("effective_batch") != 64
+            or request.get("minimum_free_mib",0)<44000 or request.get("seed") != 42
+            or request.get("gradient_checkpointing") is not True
+            or request.get("sampling_mode") != "global_random" or request.get("observation_stride") != 1
+            or request.get("sampling_phase",0) != 0 or request.get("video_backend") != "torchcodec"
+            or request.get("decode_only_used_frames") is not True
+            or request.get("data_preparation_workers") != 2
+            or request.get("data_prefetch_shards") != 3
+            or request.get("checkpoint_steps") != [2000,5000,10000,15000,20000]
+            or request.get("stop_after_steps") != 20000):
+        raise ValueError("dropout control differs from authorized 20k recipe")
+
 def reference_statistics():
     data = REFERENCE.read_bytes()
     if hashlib.sha256(data).hexdigest() != REFERENCE_SHA:
@@ -71,7 +114,7 @@ def verify_plan(plan, device="a100"):
         raise ValueError("relative quantile requires original Train009 split")
     reference_statistics()
     return dict(mode=MODE, reference=str(REFERENCE), reference_sha256=REFERENCE_SHA,
-                loss="native_flow_matching", comparison="Train009")
+                loss="native_flow_matching", comparison=("Train011" if plan["request"].get("paired_baseline") == DROPOUT_RECIPE else "Train009"))
 
 
 def install_processor():
