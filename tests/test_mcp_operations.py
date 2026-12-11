@@ -305,6 +305,47 @@ class MaintenanceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 s.restart_identity(bad)
 
+    async def test_mcp_only_preview_does_not_depend_on_gpu_inventory(self):
+        unit={'unit':s.TARGETS['mcp'][0],'pid':123,'child_pids':[],
+              'kill_mode':'control-group','stop_hooks_clear':True,'stop_dependents':[]}
+        with patch.object(s,'source_check',return_value={'sha256':'stable'}), \
+                patch.object(s,'unit_state',return_value=unit), \
+                patch.object(s,'inventory',new=AsyncMock(side_effect=ValueError('offline GPU'))) as inventory:
+            plan=await s.preview('/tmp',None,'mcp','a'*40)
+            self.assertEqual(plan['safety_scope'],'mcp_unit_only')
+            self.assertEqual(plan['protected_jobs'],[])
+            inventory.assert_not_awaited()
+            with self.assertRaisesRegex(ValueError,'offline GPU'):
+                await s.preview('/tmp',None,'both','a'*40)
+        for bad in (dict(unit,child_pids=[456]),dict(unit,stop_hooks_clear=False),
+                    dict(unit,stop_dependents=['memory-vla-web-8765.service'])):
+            with self.assertRaises(ValueError):
+                s.restart_identity(bad)
+
+    async def test_mcp_only_receipt_does_not_require_gpu_inventory(self):
+        with tempfile.TemporaryDirectory() as root:
+            unit={'unit':s.TARGETS['mcp'][0],'pid':123,'child_pids':[],
+                  'kill_mode':'control-group','stop_hooks_clear':True,'stop_dependents':[]}
+            plan={'preview_sha256':'same','units':[unit],'protected_jobs':[],
+                  'source_identity':{'sha256':'stable'}}
+            s.write_receipt(root,{'request_id':'request-01','status':'scheduled',
+                'target':'mcp','expected_commit':'a'*40,'preview_sha256':'same'})
+            client=AsyncMock()
+            client.get_experiments.side_effect=ValueError('offline GPU')
+            with patch.object(s,'preview',new=AsyncMock(return_value=plan)), \
+                    patch.object(s,'source_check',return_value={'sha256':'stable'}), \
+                    patch.object(s,'unit_state',return_value=unit), \
+                    patch.object(s,'WorkbenchClient',return_value=client), \
+                    patch.object(s,'ready',new=AsyncMock(return_value={'pid':456})), \
+                    patch.object(s.subprocess,'run') as run:
+                await s.execute(root,'request-01')
+                run.assert_called_once_with(['systemctl','--user','restart',unit['unit']],
+                    check=True,timeout=90,capture_output=True,text=True)
+                client.get_experiments.assert_not_awaited()
+            row=s.read_receipt(root,'request-01')
+            self.assertEqual(row['status'],'completed')
+            self.assertEqual(row['worker_verification'],'not_applicable_mcp_unit_only')
+
     async def test_preview_stable_as_remote_step_advances(self):
         unit={'unit':s.TARGETS['workbench'][0],'pid':1,'child_pids':[]}
         with patch.object(s,'source_check',return_value={'sha256':'stable'}),patch.object(s,'unit_state',return_value=unit), \
