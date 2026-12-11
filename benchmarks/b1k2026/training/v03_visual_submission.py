@@ -1,7 +1,7 @@
-"""V0.3 isolated native GPU preflight, no paired-FK objective or privileged target data.
+"""V0.3 observation-only visual encoding, matched Train011 recipe.
 
-Formal launch remains disabled until native model/optimizer reload and inference
-have been verified.  The GPU experiment uses the matched Train011 recipe.
+Formal training requires actual completed GPU checkpoint/optimizer recovery.
+Online inference acceptance remains a separate evaluation prerequisite.
 """
 import hashlib
 import json
@@ -36,13 +36,25 @@ TR = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
 
 def validate_recipe(request, *, device):
     ident = parse_run_id(request["run_id"])
-    if (device != "a100" or ident["model_version_id"] != "V_0_3"
-            or not ident["preflight_id"] or request.get("engineering_only") is not True
+    formal = request.get("engineering_only") is False
+    if device != "a100" or ident["model_version_id"] != "V_0_3":
+        raise ValueError("V0.3 requires an independent A100 identity")
+    if formal:
+        expected_preflight = request["run_id"] + "__preflight001"
+        if (ident["preflight_id"] or request.get("preflight_only", False) is not False
+                or request.get("formal_training_number") != ident["train_number"]
+                or request.get("accept_preflight") != expected_preflight
+                or request.get("depends_on") != [expected_preflight]
+                or request.get("enqueue") is not True
+                or request.get("cleanup_preflight") is not False
+                or "pause_after_steps" in request or request.get("auto_resume_preflight")):
+            raise ValueError("V0.3 formal training requires its own completed, retained preflight")
+    elif (not ident["preflight_id"] or request.get("engineering_only") is not True
             or request.get("preflight_only") is not True):
-        raise ValueError("V0.3 currently permits only bounded GPU engineering preflight")
+        raise ValueError("V0.3 engineering route requires a bounded preflight")
     for key in ("whole_body_fk","paired_baseline","action_representation","kinematic_geometry",
                 "stage_selection","performance_only","gpu_sharing_group","geometry_acceptance",
-                "calibration_decision","accept_preflight","supersedes_run","cleanup_preflight"):
+                "calibration_decision","supersedes_run"):
         if key in request:
             raise ValueError("V0.3 preflight cannot mix recipes: " + key)
     if request.get("kinematic_visual") != {"model_spec":VISUAL,"geometry_reference":REFERENCE_GEOMETRY}:
@@ -53,10 +65,15 @@ def validate_recipe(request, *, device):
                  effective_batch=64,seed=42,gradient_checkpointing=True,video_backend="torchcodec",
                  decode_only_used_frames=True,data_preparation_workers=2,data_prefetch_shards=3,
                  video_decode_threads=0,sampling_mode="global_random",sampling_phase=0,observation_stride=1,
-                 stop_after_steps=4,checkpoint_steps=[2,4],pause_after_steps=2)
+                 stop_after_steps=20000 if formal else 4,
+                 checkpoint_steps=[2000,5000,10000,15000,20000] if formal else [2,4])
+    if not formal:
+        fixed["pause_after_steps"] = 2
+        if "accept_preflight" in request or "cleanup_preflight" in request:
+            raise ValueError("engineering preflight cannot consume another preflight")
     if any(request.get(k)!=v for k,v in fixed.items()) or request.get("minimum_free_mib",0)<44000:
-        raise ValueError("V0.3 requires exact bounded 4-step matched GPU recipe")
-    if request.get("enqueue") is not False or request.get("depends_on") or request.get("auto_resume_preflight"):
+        raise ValueError("V0.3 requires exact matched GPU recipe")
+    if not formal and (request.get("enqueue") is not False or request.get("depends_on") or request.get("auto_resume_preflight")):
         raise ValueError("V0.3 preflight must be manually checked before resume")
 
 def verify_plan(plan):
@@ -69,7 +86,49 @@ def verify_plan(plan):
     provider=load_reference(REFERENCE_GEOMETRY)
     if visual_model_spec(provider)!=VISUAL or [provider.link_indices[n] for n in VISUAL["hand_links"]] != [44,46]:
         raise ValueError("verified hand transforms changed")
+    if plan["request"]["engineering_only"] is False:
+        verify_formal_preflight(plan)
     return dict(model_spec=VISUAL, geometry_reference=REFERENCE_GEOMETRY)
+
+
+def verify_formal_preflight(plan):
+    """Require the actual four-step preflight with strict continuation evidence."""
+    from benchmarks.b1k2026.contracts import inspect_training_checkpoint
+    from .quantile_baseline import verify_saved
+    job = Path(plan["output"]) / "preflight001"
+    saved = json.loads((job / "job.json").read_text())
+    status = json.loads((job / "status.json").read_text())
+    expected = plan["request"]["accept_preflight"]
+    validate_recipe(saved["request"], device="a100")
+    if (saved["run_id"] != expected or saved["request"]["engineering_only"] is not True
+            or status.get("state") != "complete" or status.get("step") != 4
+            or saved["data_manifest_sha256"] != plan["data_manifest_sha256"]
+            or saved["source_revision"] != plan["source_revision"]):
+        raise ValueError("V0.3 requires complete matching 2-to-4-step recovery")
+    # Only the submission/manager policy changed; all executable model, processor,
+    # worker, sampler and normalization implementation must match the preflight.
+    excluded = {"benchmarks/b1k2026/training/v03_visual_submission.py",
+                "benchmarks/b1k2026/training/workbench.py"}
+    for name, sha in saved["adapter_source_sha256"].items():
+        if name not in excluded and plan["adapter_source_sha256"].get(name) != sha:
+            raise ValueError("V0.3 preflight source changed: " + name)
+    checkpoint = job / "step000004" / "checkpoint"
+    if Path(status["checkpoint"]).resolve() != checkpoint.resolve():
+        raise ValueError("V0.3 preflight checkpoint mismatch")
+    identity = inspect_training_checkpoint(checkpoint)
+    if (identity["run_id"] != expected or identity["optimizer_step"] != 4
+            or identity.get("parameter_update_verified") is not True
+            or identity["recipe_sha256"] != saved["recipe_sha256"]):
+        raise ValueError("V0.3 preflight checkpoint identity mismatch")
+    verify_saved_visual(checkpoint, dict(model_spec=VISUAL, geometry_reference=REFERENCE_GEOMETRY))
+    verify_saved(checkpoint)
+    metrics = [json.loads(line) for line in (job / "metrics.jsonl").read_text().splitlines() if line.strip()]
+    by_step = {row["step"]: row for row in metrics if row.get("rank", 0) == 0}
+    if any(step not in by_step or by_step[step].get("samples") != step * 64 for step in (1,2,3,4)):
+        raise ValueError("V0.3 preflight cursor continuity missing")
+    if not (job / "resume_attempts.jsonl").is_file():
+        raise ValueError("V0.3 preflight strict resume receipt missing")
+    return dict(run_id=expected, checkpoint_sha256=identity["checkpoint_sha256"], optimizer_step=4)
 
 def prepare_worker(job,plan):
     verify_plan(plan)
