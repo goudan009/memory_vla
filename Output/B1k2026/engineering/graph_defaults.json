@@ -995,5 +995,160 @@
       "color": null,
       "note": "建立原专家Stage1训练对照"
     }
+  ],
+  "comparisons": [
+    {
+      "id": "cmp-001",
+      "scope": "b1k2026",
+      "title": "01 相对 / 绝对动作表示",
+      "kind": "research",
+      "purpose": "相对关节误差是否随闭环执行累积，绝对表示能否减少越限？",
+      "variable": "动作表示（相对 / 绝对）；其余训练配方及评估协议待核对。",
+      "protocol": "同一 Task40、相同起始快照/seed、相同步数与回合数；区分抓袋阶段和全任务。",
+      "metrics": "关节越限、静止臂漂移、抖动、末端误差、成功率",
+      "conclusion": "待核对正式配对评估，不将观察到的现象直接视作因果结论。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train009\",\"baseline\"]",
+          "role": "历史基线",
+          "note": "相对动作，Task40 通用训练"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train010\",\"baseline\"]",
+          "role": "实验组",
+          "note": "绝对关节独立重训；实际已至20k"
+        }
+      ]
+    },
+    {
+      "id": "cmp-002",
+      "scope": "b1k2026",
+      "title": "02 相对动作归一化修正",
+      "kind": "research",
+      "purpose": "检验 Q01/Q99 修正是否降低系统性偏差及累积漂移。",
+      "variable": "动作归一化；训练初始化、数据、批次等需逐项核对。",
+      "protocol": "同 Task40、同 checkpoint 步数、同阶段/种子/回合数。",
+      "metrics": "关节漂移、越限、末端偏差、闭环成功率",
+      "conclusion": "Train011 仍需正式配对评估。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train009\",\"baseline\"]",
+          "role": "历史基线",
+          "note": "原相对动作基线"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train011\",\"baseline\"]",
+          "role": "修正组",
+          "note": "相对关节 Q01/Q99，无 FK-Loss"
+        }
+      ]
+    },
+    {
+      "id": "cmp-003",
+      "scope": "b1k2026",
+      "title": "03 全身 FK-Loss 主对照",
+      "kind": "research",
+      "purpose": "在修正归一化条件下检验全身运动学损失的贡献。",
+      "variable": "是否加入全身 FK-Loss；实际训练配方差异尚须核对。",
+      "protocol": "相同步数、同一数据和初始权重、相同评估起始状态/seed/回合数；分阶段与完整任务分别比较。",
+      "metrics": "末端位置和姿态误差、全身协调、越限、闭环成功率",
+      "conclusion": "待训练和正式配对评估；暂不声称是严格单因素对照。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train011\",\"baseline\"]",
+          "role": "对照组",
+          "note": "Q01/Q99 相对关节，无 FK-Loss"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v02__train005\",\"baseline\"]",
+          "role": "实验组",
+          "note": "Q01/Q99 相对关节 + 全身 FK-Loss，替代 Train004"
+        }
+      ]
+    },
+    {
+      "id": "cmp-004",
+      "scope": "b1k2026",
+      "title": "04 早期 FK 探索",
+      "kind": "research",
+      "purpose": "记录早期 FK 配方及各 checkpoint 的表现，辅助主对照选型。",
+      "variable": "早期 FK 配方与初始化策略；不假设两组为严格单变量。",
+      "protocol": "各 checkpoint 原有评估按阶段和回合数分别显示，不合并成功率。",
+      "metrics": "末端误差、越限、动作抖动、抓袋成功率",
+      "conclusion": "现有记录为探索性证据。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v02__train001\",\"baseline\"]",
+          "role": "探索组",
+          "note": "早期 FK 训练"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v02__train002\",\"baseline\"]",
+          "role": "探索组",
+          "note": "官方 N1.7 初始化、相对关节、全身 FK 20k"
+        }
+      ]
+    },
+    {
+      "id": "cmp-005",
+      "scope": "b1k2026",
+      "title": "05 视觉空间与动作响应",
+      "kind": "research",
+      "purpose": "检查目标感知、空间定位与预测动作是否一致。",
+      "variable": "固定输入时目标位置/遮挡及模型 checkpoint；不同观测不可直接作严格对照。",
+      "protocol": "目标位移/遮挡独立干预；固定本体状态、语言、随机噪声。",
+      "metrics": "目标注意力富集度、末端位移响应增益、横向偏差",
+      "conclusion": "已有目标位移实验提示响应较弱，具体机制仍待验证。",
+      "members": [
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v00__train009\",\"baseline\"]",
+          "role": "诊断对象",
+          "note": "历史基线权重"
+        },
+        {
+          "record": "[\"train\",\"a100\",\"b1k2026__v0__v02__train002\",\"baseline\"]",
+          "role": "诊断对象",
+          "note": "FK 权重"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"37a7ab383d3e\"]",
+          "role": "采集证据",
+          "note": "旧 eng031 四阶段诊断，不计正式成绩"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"2cd14fd80394\"]",
+          "role": "历史评估",
+          "note": "Train002 20k 抓袋10回合"
+        }
+      ]
+    },
+    {
+      "id": "cmp-006",
+      "scope": "b1k2026",
+      "title": "06 L1–L4 采集验收",
+      "kind": "engineering",
+      "purpose": "验证行为、视觉、网络、动作采集完整性及身份对齐；不评价科研成功率。",
+      "variable": "旧版与新版诊断采集能力。",
+      "protocol": "已有 Train002 20k，Task40抓袋，seed42，单回合；与旧采集证据区分。",
+      "metrics": "采样覆盖、VLM/DiT、原始观测、动作序列、相机参数、缺失原因",
+      "conclusion": "新验收已启动，真实采集结果待核验。",
+      "members": [
+        {
+          "record": "[\"engineering_run\",\"b1k2026\",\"eng031\"]",
+          "role": "工程记录",
+          "note": "原采集验收"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"37a7ab383d3e\"]",
+          "role": "历史证据",
+          "note": "原四阶段验收"
+        },
+        {
+          "record": "[\"eval\",\"b1k2026\",\"bfcfc09edf02\"]",
+          "role": "本次验收",
+          "note": "Train002 20k Eval002，单回合，非正式成绩"
+        }
+      ]
+    }
   ]
 }
