@@ -54,6 +54,8 @@ def local_gpus():
 
 
 class B1K2026AutoAdapter:
+    scoped_dispatch = True
+
     def __init__(self, root, training, inference, evaluation):
         self.root = Path(root)
         self.training, self.inference, self.evaluation = training, inference, evaluation
