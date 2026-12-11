@@ -114,7 +114,7 @@ def unit_state(name, *, inspect_children=True):
     if name not in PORTS:
         raise ValueError('service not registered')
     result = subprocess.run(['systemctl','--user','show','--all',name,
-        '--property=LoadState,ActiveState,SubState,MainPID,ControlGroup,Result,KillMode,ExecStop,ExecStopPost'],
+        '--property=LoadState,ActiveState,SubState,MainPID,ControlGroup,Result,KillMode,ExecStop,ExecStopPost,ConsistsOf,BoundBy,RequiredBy,PropagatesStopTo'],
         capture_output=True,text=True,timeout=5,check=True)
     values = dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
     pid = int(values.get('MainPID') or 0)
@@ -143,7 +143,9 @@ def unit_state(name, *, inspect_children=True):
     return {'unit':name,'pid':pid,'control_group':values.get('ControlGroup'),
             'child_pids':children,'kill_mode':values.get('KillMode'),
             'stop_hooks_clear': (values.get('ExecStop')=='' and values.get('ExecStopPost')=='')
-            or (name==TARGETS['workbench'][0] and values.get('KillMode')=='process' and stop_hooks_clear(name))}
+            or ((name==TARGETS['mcp'][0] or (name==TARGETS['workbench'][0] and values.get('KillMode')=='process')) and stop_hooks_clear(name)),
+            'stop_dependents':sorted({dep for key in ('ConsistsOf','BoundBy','RequiredBy','PropagatesStopTo')
+                                      for dep in values.get(key,'').split()})}
 
 
 def restart_identity(unit):
@@ -160,6 +162,9 @@ def restart_identity(unit):
         identity['child_pids']=[]
     elif unit.get('child_pids'):
         raise ValueError('target service contains child processes; refusing restart')
+    if unit.get('unit')==TARGETS['mcp'][0]:
+        if unit.get('stop_hooks_clear') is not True or unit.get('stop_dependents') != []:
+            raise ValueError('MCP stop hooks or stop propagation are not verified clear')
     return identity
 
 
@@ -485,16 +490,24 @@ async def preview(root, client, target, expected_commit):
     http_unit=next((u for u in units if u.get('unit')==TARGETS['workbench'][0]),None)
     allow_detached=(http_unit is None or (http_unit.get('kill_mode')=='process'
                                       and http_unit.get('stop_hooks_clear') is True))
-    keep = await inventory(client,root,allow_detached=allow_detached)
+    # MCP is a control-plane client, not the owner of Workbench/GPU workers.
+    # A child-free unit with no stop hooks or stop propagation is independent.
+    # Its mutation transactions are drained by the exclusive maintenance lock
+    # in execute(). Do not require unrelated job APIs or offline GPU hosts.
+    scope = 'mcp_unit_only' if target == 'mcp' else 'workbench_worker_inventory'
+    keep = [] if target == 'mcp' else await inventory(client,root,allow_detached=allow_detached)
     require_same_source(root,expected_commit,target,source_identity)
-    bound = {'target':target,'expected_commit':expected_commit,'units':units,
+    bound = {'target':target,'expected_commit':expected_commit,'units':units,'safety_scope':scope,
              'source_identity':source_identity,
              'protected_ids':sorted(job['id'] for job in keep),
              'worker_identities':sorted([{k:job[k] for k in ('id','kind','pid','process_start','start_ticks','port','output','checkpoint_sha256') if k in job} for job in keep],key=lambda j:j['id'])}
     sha = hashlib.sha256(json.dumps(bound,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     return dict(ok=True,status='preview',preview_sha256=sha,**bound,protected_jobs=keep,
                 observed_service_processes=observed,
-                note='Stable target source is fingerprinted; unrelated edits are allowed. Verified independent workers are protected. Unknown workers, source changes or in-flight submissions may block restart.')
+                note=('MCP-only: verified child-free unit with no stop hooks or stop propagation; '
+                      'exclusive maintenance lock drains submissions. GPU job inventory is not required.'
+                      if target=='mcp' else
+                      'Stable target source is fingerprinted; unrelated edits are allowed. Verified independent workers are protected. Unknown workers, source changes or in-flight submissions may block restart.'))
 
 
 async def schedule(root,client,request_id,target,expected_commit,preview_sha256):
@@ -640,12 +653,18 @@ async def execute(root,request_id):
                 row['services_after'].append(await ready(unit['unit'],unit['pid']))
                 write_receipt(root,row)
             require_same_source(root,row['expected_commit'],row['target'],fresh['source_identity'])
-            after = await client.get_experiments(benchmark='b1k2026',limit=100)
-            if after.get('status') != 'ok' or after.get('read_errors'):
-                raise ValueError('post-restart training inventory incomplete')
-            rows = {j['id']:j for j in after.get('jobs',[])}
-            row.update(status='completed',ok=True,
-                       protected_after=verify_protected_after(row['protected_before'],rows,root))
+            if row['target']=='mcp':
+                # ready() verified the new MCP PID and protocol handshake.
+                # No GPU job state is asserted by this target-scoped receipt.
+                row.update(status='completed',ok=True,protected_after=[],
+                           worker_verification='not_applicable_mcp_unit_only')
+            else:
+                after = await client.get_experiments(benchmark='b1k2026',limit=100)
+                if after.get('status') != 'ok' or after.get('read_errors'):
+                    raise ValueError('post-restart training inventory incomplete')
+                rows = {j['id']:j for j in after.get('jobs',[])}
+                row.update(status='completed',ok=True,
+                           protected_after=verify_protected_after(row['protected_before'],rows,root))
     except Exception as error:
         row.update(ok=False,status='failed' if row.get('restart_attempted') else 'blocked',
                    error=str(error)[:500] if isinstance(error,(ValueError,MaintenanceBusy)) else type(error).__name__)
