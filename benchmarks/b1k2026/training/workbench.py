@@ -932,6 +932,8 @@ class V12TrainingManager:
         return False
 
     def _cleanup_accepted_preflight(self, job, plan, state):
+        if plan.get('version') == 'V_0_3':
+            return  # Keep real recovery evidence for formal V0.3 checks and inference acceptance.
         if (not plan.get('formal_training') or state.get('step',0) < 1
                 or not plan['request'].get('cleanup_preflight', True)):
             return
