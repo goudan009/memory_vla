@@ -15,7 +15,6 @@
     "source",
     "gpu-preflight",
     "train",
-    "inference",
     "report"
   ],
   "nodes": [
