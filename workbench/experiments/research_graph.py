@@ -24,12 +24,18 @@ class ResearchGraph:
                 value = {'revision': 0, 'items': [], 'links': [], 'styles': []}
             if (self.defaults and self.defaults.is_file() and value == {'revision': 0, 'items': [], 'links': [], 'styles': []}):
                 value = json.loads(self.defaults.read_text(encoding='utf-8'))
+            # Migrate only the new comparison index, never overwrite existing
+            # user topics, notes or links. Once saved, edits are authoritative.
+            if 'comparisons' not in value and self.defaults and self.defaults.is_file():
+                seed = json.loads(self.defaults.read_text(encoding='utf-8'))
+                if 'comparisons' in seed:
+                    value['comparisons'] = seed['comparisons']
             self.validate(value)
             return value
 
     @staticmethod
     def validate(value):
-        if not isinstance(value, dict) or set(value) != {'revision', 'items', 'links', 'styles'}:
+        if not isinstance(value, dict) or not {'revision', 'items', 'links', 'styles'} <= set(value) <= {'revision', 'items', 'links', 'styles', 'comparisons'}:
             raise ValueError('图谱格式不正确')
         if type(value['revision']) is not int or value['revision'] < 0:
             raise ValueError('图谱版本不正确')
@@ -82,6 +88,34 @@ class ResearchGraph:
             if key in seen:
                 raise ValueError('同一实验不能重复归类')
             seen.add(key)
+        comparisons = value.get('comparisons', [])
+        if not isinstance(comparisons, list) or len(comparisons) > 500:
+            raise ValueError('科研对照记录超出限制')
+        compare_ids = set()
+        for group in comparisons:
+            if not isinstance(group, dict) or set(group) != {
+                    'id','scope','title','kind','purpose','variable','protocol','metrics','conclusion','members'}:
+                raise ValueError('科研对照格式不正确')
+            if (not string(group['id'], 100) or not group['id'].startswith('cmp-')
+                    or group['id'] in compare_ids or not scope(group['scope'])
+                    or group['kind'] not in ('research','engineering')
+                    or not string(group['title'],120)
+                    or any(not isinstance(group[k],str) or len(group[k])>4000
+                           for k in ('purpose','variable','protocol','metrics','conclusion'))):
+                raise ValueError('科研对照属性不正确')
+            compare_ids.add(group['id'])
+            members = group['members']
+            if not isinstance(members,list) or len(members)>200:
+                raise ValueError('科研对照成员超出限制')
+            records=set()
+            for member in members:
+                if (not isinstance(member,dict) or set(member)!={'record','role','note'}
+                        or not record(member['record']) or member['record'] in records
+                        or json.loads(member['record'])[0] not in ('train','checkpoint','eval','engineering_run')
+                        or not string(member['role'],80) or not isinstance(member['note'],str)
+                        or len(member['note'])>4000):
+                    raise ValueError('科研对照成员格式不正确')
+                records.add(member['record'])
         seen = set()
         for style in value['styles']:
             if (not isinstance(style, dict) or not {'scope','record','color','note'} <= set(style) <= {'scope','record','color','note','note_set'}
@@ -101,6 +135,8 @@ class ResearchGraph:
             if value['revision'] != current['revision']:
                 raise GraphConflict('研究图谱已被其他客户端更新，请重新读取后再修改')
             data = {**value, 'revision': current['revision'] + 1}
+            if 'comparisons' not in data and 'comparisons' in current:
+                data['comparisons'] = current['comparisons']
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.path.parent, delete=False) as handle:
                 temp = Path(handle.name)
