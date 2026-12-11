@@ -59,7 +59,11 @@ def validate_recipe(request, *, device):
             raise ValueError("V0.3 preflight cannot mix recipes: " + key)
     if request.get("kinematic_visual") != {"model_spec":VISUAL,"geometry_reference":REFERENCE_GEOMETRY}:
         raise ValueError("exact reviewed observation-only geometry required")
-    if request.get("action_normalization") != NORMALIZATION or request.get("finetune") != FT or request.get("training") != TR:
+    # Explicit checkpoint_steps control actual writes. The 1000-step nominal
+    # interval keeps legacy auto-evaluation metadata compatible with 5k/15k.
+    # It does not change the optimizer, schedule or actual save points.
+    expected_ft = dict(FT, save_steps=1000) if formal else FT
+    if request.get("action_normalization") != NORMALIZATION or request.get("finetune") != expected_ft or request.get("training") != TR:
         raise ValueError("V0.3 must match Train011 optimizer and normalization")
     fixed = dict(base_checkpoint=BASE,base_sha256=BASE_SHA,gpus=[0],microbatch=32,
                  effective_batch=64,seed=42,gradient_checkpointing=True,video_backend="torchcodec",
