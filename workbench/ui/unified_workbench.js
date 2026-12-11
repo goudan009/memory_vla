@@ -22,6 +22,9 @@ const checkpointErrors=new Map();
 let deletion=null,mutationBusy=false,checkpointUndo=null;
 let graphFocus=null,graphObserver=null,wireFrame=0;
 let researchGraph=null, revealResearch=false;
+let directoryMode='physical',comparisonGroup=null,comparisonOverview=false,comparisonData=null,comparisonError='',comparisonReading=false,comparisonReadAt=0;
+const comparisonExpanded=new Set();
+
 const nodeTypes={family:'版本系列',version:'小版本',train:'训练',checkpoint:'权重',task:'任务',eval:'评估',group:'分组',document:'文档',research:'科研实验',engineering:'工程实验',engineering_run:'工程记录'};
 const display=window.workbenchBenchmarks.display;
 const pathValue=v=>typeof v==='string'?v:typeof v?.path==='string'?v.path:typeof v?.checkpoint==='string'?v.checkpoint:typeof v?.directory==='string'?v.directory:null;
@@ -207,7 +210,54 @@ function nav(){
  $('page-tab-ai').href='/workbench?'+new URLSearchParams({benchmark,...(selected?{node:selected}:{})});
 }
 function treeHTML(ids){return '<ul>'+ids.filter(matchesBranch).map(id=>{const n=nodes.get(id),children=n.children.filter(matchesBranch),open=expanded.has(id);return '<li><div class="tree-row kind-'+n.kind+'"><button class="toggle" data-expand="'+esc(id)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!children.length&&n.kind!=='train'?'disabled':'')+'>'+(children.length||n.kind==='train'?(open?'▾':'▸'):'·')+'</button><button class="pick '+(selected===id?'active':'')+'" data-kind="'+n.kind+'" data-node="'+esc(id)+'" '+(selected===id?'aria-current="true"':'')+' title="'+esc((n.description||n.title)+' · '+nodeStatus(n))+'"><span class="tree-name">'+esc(n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?treeHTML(children):'')+'</li>';}).join('')+'</ul>';}
-function drawTree(){const el=$('tree'),html=treeHTML(roots)||'<div class="empty">暂无记录</div>';if(el._treeHTML===html)return;const scroll=el.scrollTop;el.innerHTML=html;el._treeHTML=html;el.scrollTop=scroll;}
+
+function comparisonGroups(){return (comparisonData?.comparisons||[]).filter(g=>(benchmark==='all'||g.scope===benchmark)&&(experimentKind==='all'||benchmark!=='b1k2026'||g.kind===experimentKind));}
+function comparisonBranchKey(group,id){return JSON.stringify([group,id]);}
+function comparisonVisible(id){const n=nodes.get(id);return !!n&&(benchmark==='all'||!n.benchmark||n.benchmark===benchmark);}
+function comparisonTitle(n){return n.kind==='train'?n.version+' / '+n.title:n.kind==='eval'?[(getTrain(n)?.version||n.version),(getTrain(n)?.title),getWeight(n)?.title,n.title].filter(Boolean).join(' / '):n.title;}
+function comparisonRow(group,id,member=null,depth=0){
+ const n=nodes.get(id);if(!n||!comparisonVisible(id))return member?'<li class="comparison-unavailable"><small>'+esc(member.role)+' · '+esc(JSON.parse(id).slice(-1)[0])+'（记录待读取）</small></li>':'';
+ const key=comparisonBranchKey(group,id),open=comparisonExpanded.has(key),children=n.children.filter(comparisonVisible);
+ const expandable=children.length||n.kind==='train',purpose=member?.note||n.raw?.notes||n.description||n.title;
+ return '<li><div class="tree-row kind-'+esc(n.kind)+'"><button class="toggle" data-compare-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-label="'+(open?'收起':'展开')+esc(n.title)+'" '+(!expandable?'disabled':'')+'>'+(expandable?(open?'▾':'▸'):'·')+'</button><button class="pick '+(!comparisonOverview&&selected===id&&comparisonGroup===group?'active':'')+'" data-compare-node="'+esc(id)+'" data-compare-owner="'+esc(group)+'" title="'+esc(purpose)+'"><span class="tree-name">'+esc(member?member.role+' · '+comparisonTitle(n):n.kind==='eval'?n.title+' · '+(n.evaluationPresentation?.stage?'阶段':'全程'):n.title)+'</span>'+(children.length?'<span class="count">'+children.length+'</span>':'')+'</button></div>'+(open&&children.length?'<ul>'+children.map(k=>comparisonRow(group,k,null,depth+1)).join('')+'</ul>':'')+'</li>';
+}
+function comparisonTreeHTML(){
+ if(comparisonReading&&!comparisonData)return '<div class="empty">读取科研分组…</div>';
+ if(!comparisonData)return '<div class="empty">'+esc(comparisonError||'暂无科研分组')+' <button data-compare-refresh>重试</button></div>';
+ const groups=comparisonGroups();
+ return (comparisonError?'<small>'+esc(comparisonError)+'</small>':'')+'<ul>'+groups.map(g=>{
+ const open=comparisonExpanded.has(g.id);
+ return '<li><div class="tree-row"><button class="toggle" data-compare-group-toggle="'+esc(g.id)+'" aria-expanded="'+open+'">'+(open?'▾':'▸')+'</button><button class="pick '+(comparisonOverview&&comparisonGroup===g.id?'active':'')+'" data-compare-group="'+esc(g.id)+'"><span class="tree-name">'+esc(g.title)+'</span><span class="count">'+g.members.length+'</span></button></div>'+(open?'<ul>'+g.members.map(m=>comparisonRow(g.id,m.record,m)).join('')+'</ul>':'')+'</li>';
+ }).join('')+'</ul>'+(groups.length?'':'<div class="empty">当前筛选下暂无科研分组</div>')+'<p class="folder-hint">同一记录可被多组引用；原目录保留全部记录。</p>';
+}
+function drawTree(){const el=$('tree'),html=(directoryMode==='comparison'?comparisonTreeHTML():treeHTML(roots))||'<div class="empty">暂无记录</div>';if(el._treeHTML===html)return;const scroll=el.scrollTop;el.innerHTML=html;el._treeHTML=html;el.scrollTop=scroll;}
+async function readComparisons(force=false){
+ if(comparisonReading||(!force&&Date.now()-comparisonReadAt<40000))return;
+ comparisonReading=true;drawTree();
+ try{const next=await api('/api/research-graph');if(!Array.isArray(next.comparisons))throw Error('服务未加载科研对照索引');comparisonData=next;comparisonError='';comparisonReadAt=Date.now();
+ if(directoryMode==='comparison'&&(!comparisonGroup||!comparisonGroups().some(g=>g.id===comparisonGroup))){const firstGroup=comparisonGroups()[0];comparisonGroup=firstGroup?.id||null;comparisonOverview=!!firstGroup;if(firstGroup)comparisonExpanded.add(firstGroup.id);}
+ }catch(e){comparisonError=e.message;}finally{comparisonReading=false;if(directoryMode==='comparison')render();}
+}
+function comparisonSummary(group){
+ const rows=group.members.map(m=>{
+ const n=nodes.get(m.record),available=n&&comparisonVisible(m.record);
+ return '<div class="comparison-member"><div><b>'+esc(m.role)+'</b><small>'+esc(m.note)+'</small></div><div>'+ (available?'<button data-compare-node="'+esc(m.record)+'" data-compare-owner="'+esc(group.id)+'">'+esc(comparisonTitle(n))+'</button><small>'+esc(nodeStatus(n))+'</small>':'<small>记录待读取 · '+esc(JSON.parse(m.record).slice(-1)[0])+'</small>')+'</div></div>';
+ }).join('');
+ const fields=[['科研目的','purpose'],['变化变量','variable'],['评估协议','protocol'],['评价指标','metrics'],['阶段结论','conclusion']];
+ $('comparison-content').innerHTML='<div class="comparison-heading"><h2>'+esc(group.title)+'</h2><small>'+ (group.kind==='engineering'?'工程验收 · 不计正式成绩':'科研对照 · 配对条件需核验')+'</small></div><dl class="kv comparison-kv">'+fields.map(([label,key])=>'<dt>'+label+'</dt><dd>'+esc(group[key]||'待补充')+'</dd>').join('')+'</dl><h3>实验成员与证据</h3><div class="comparison-members">'+rows+'</div><p class="folder-hint">展开左侧训练可查看原有 checkpoint 与评估。成员引用不意味着全部历史评估均为严格配对。</p><details class="comparison-edit"><summary>编辑对照说明</summary><form id="comparison-form">'+fields.map(([label,key])=>'<label>'+label+'<textarea name="'+key+'" rows="2">'+esc(group[key])+'</textarea></label>').join('')+'<button type="submit">保存说明</button></form></details>';
+ $('inspector').innerHTML='<div class="identity"><h3>'+esc(group.title)+'</h3><small>'+esc(group.id)+' · '+group.members.length+' 条直接引用</small></div><p class="folder-hint">此视图仅引用真实记录。点击左侧训练、权重或评估，仍进入原有详情。</p>';
+ $('comparison-form').onsubmit=async e=>{e.preventDefault();if(mutationBusy||!comparisonData)return;const form=e.currentTarget;const input=Object.fromEntries(new FormData(form));const draft=JSON.parse(JSON.stringify(comparisonData));const target=draft.comparisons.find(g=>g.id===group.id);if(!target)return;for(const [,key] of fields)target[key]=String(input[key]||'').trim();const b=form.querySelector('button');b.disabled=true;try{comparisonData=await post('/api/research-graph',draft);comparisonReadAt=Date.now();render();status('对照说明已保存');}catch(error){b.disabled=false;status('未保存：'+error.message+'；请刷新后核对',true);}};
+}
+function pickComparisonRecord(id,group){if(!nodes.has(id)||mutationBusy)return;comparisonGroup=group;comparisonOverview=false;comparisonExpanded.add(group);if(!scope(id)&&benchmark==='b1k2026'&&comparisonVisible(id)){experimentKind='all';}choose(id);}
+function comparisonClick(e){
+ const toggle=e.target.closest('[data-compare-group-toggle]'),branch=e.target.closest('[data-compare-expand]'),g=e.target.closest('[data-compare-group]'),n=e.target.closest('[data-compare-node]');
+ if(toggle){const id=toggle.dataset.compareGroupToggle;comparisonExpanded.has(id)?comparisonExpanded.delete(id):comparisonExpanded.add(id);drawTree();return;}
+ if(branch){const key=branch.dataset.compareExpand,[group,id]=JSON.parse(key);if(comparisonExpanded.has(key))comparisonExpanded.delete(key);else{comparisonExpanded.add(key);if(nodes.get(id)?.kind==='train')void loadCheckpoints(nodes.get(id));}drawTree();return;}
+ if(g){comparisonGroup=g.dataset.compareGroup;comparisonOverview=true;comparisonExpanded.add(comparisonGroup);invalidateDeletion();render();return;}
+ if(n){pickComparisonRecord(n.dataset.compareNode,n.dataset.compareOwner);return;}
+ if(e.target.closest('[data-compare-refresh]'))void readComparisons(true);
+}
+
 function descendants(n,kind){return n?(n.kind===kind?[n]:[]).concat(n.children.flatMap(id=>descendants(nodes.get(id),kind))).filter(x=>visibleSelf(x)):[];}
 function ancestors(n){const rows=[];for(let x=n;x;x=nodes.get(x.parent))rows.unshift(x);return rows;}
 function getTrain(n){return n?.kind==='train'?n:ancestors(n).find(x=>x.kind==='train');}
@@ -400,7 +450,11 @@ function details(n){
  if(management.length)$('inspector').insertAdjacentHTML('beforeend','<div class="node-management"><div class="node-actions">'+actionButtons(management)+'</div>'+(reason?'<p class="folder-hint">'+esc(reason)+'</p>':'')+'</div>');
 }
 function checkpointNotice(n){const tr=getTrain(n);if(!tr){status('');return;}const error=checkpointErrors.get(tr.id);status(error?tr.title+' · '+error+(checkpointByTraining.has(tr.id)?' 已保留上次读取的权重列表，操作前请重新读取核验。':' 可点击“重新读取权重”重试。'):'',!!error);}
-function render(){nav();drawTree();const n=nodes.get(selected);$('title').textContent='实验谱系';$('crumb').innerHTML=n?ancestors(n).map(x=>'<button data-node="'+esc(x.id)+'">'+esc(x.title)+'</button>').join('<span> / </span>'):'';
+function render(){nav();drawTree();const n=nodes.get(selected);const group=directoryMode==='comparison'&&comparisonOverview?comparisonGroups().find(g=>g.id===comparisonGroup):null;
+ $('directory-mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.directoryMode===directoryMode)));
+ $('comparison-content').hidden=!group;$('content').hidden=!!group;
+ if(group){$('title').textContent='科研对照';$('crumb').textContent=group.title;if(!$('comparison-content').contains(document.activeElement)||$('comparison-content').dataset.group!==group.id){$('comparison-content').dataset.group=group.id;comparisonSummary(group);}return;}
+ $('title').textContent='实验谱系';$('crumb').innerHTML=n?ancestors(n).map(x=>'<button data-node="'+esc(x.id)+'">'+esc(x.title)+'</button>').join('<span> / </span>'):'';
  if(window.ResearchGraph&&params.get('view')!=='legacy'){
    if(!researchGraph)researchGraph=window.ResearchGraph.create($('content'),{choose,load:loadCheckpoints,inspector:()=>$('inspector'),virtual:()=>{invalidateDeletion();},blocked:()=>mutationBusy||$('delete-dialog').open,newTraining:scheme=>navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(nodes.get(selected)),research_scheme:scheme},nodes.get(selected))});
    const editing=$('inspector').contains(document.activeElement)&&document.activeElement?.closest('.rg-editor,.rg-membership');
@@ -409,7 +463,7 @@ function render(){nav();drawTree();const n=nodes.get(selected);$('title').textCo
  }else{$('content').innerHTML=lineage(n)+(n?'<details class="folder-secondary"><summary>当前节点下级目录 · '+n.children.filter(scope).length+' 项</summary>'+folderView(n)+'</details>':'');observeGraph();details(n);}
  checkpointNotice(n);$('undo-checkpoint').hidden=!checkpointUndo;
 }
-function choose(id){const n=nodes.get(id);if(!n||!scope(id)||mutationBusy)return;invalidateDeletion();selected=id;revealResearch=true;ancestors(n).forEach(x=>expanded.add(x.id));const old=nodes.get(graphFocus);if(!old||!ancestors(old).some(x=>x.id===id))graphFocus=id;saveSelection();status('');render();const tr=getTrain(n);if(tr)void loadCheckpoints(tr);}
+function choose(id){const n=nodes.get(id);if(!n||!scope(id)||mutationBusy)return;comparisonOverview=false;invalidateDeletion();selected=id;revealResearch=true;ancestors(n).forEach(x=>expanded.add(x.id));const old=nodes.get(graphFocus);if(!old||!ancestors(old).some(x=>x.id===id))graphFocus=id;saveSelection();status('');render();const tr=getTrain(n);if(tr)void loadCheckpoints(tr);}
 async function loadCheckpoints(n,{force=false}={}){if(detailRequests.has(n.id))return detailRequests.get(n.id);if(!force&&checkpointByTraining.has(n.id)&&!checkpointErrors.has(n.id)&&Date.now()-(detailLoadedAt.get(n.id)||0)<45000)return;const generation=detailVersions.get(n.id)||0,identity=trainingIdentity(n);const stillCurrent=()=>generation===(detailVersions.get(n.id)||0)&&nodes.has(n.id)&&identity===trainingIdentity(nodes.get(n.id));const promise=(async()=>{try{const executions=n.executions||[n.raw];
  const parts=await Promise.all(executions.map(async j=>{
    const d=await api('/api/training/detail?'+new URLSearchParams({device:n.device,run:j.run||n.run,...(n.benchmark==='b1k'?{arm:n.arm}:{benchmark:'b1k2026'})}),60000);
@@ -511,15 +565,17 @@ async function undoCheckpoint(){const target=checkpointUndo;if(!target||mutation
  catch(e){$('operation-result').textContent='恢复失败：'+e.message;}finally{mutationBusy=false;$('undo-checkpoint').disabled=false;$('undo-checkpoint').hidden=!checkpointUndo;}}
 $('open-device-dialog').onclick=()=>{$('device-dialog').showModal();void window.workbenchShell.devices.refresh();};$('close-device-dialog').onclick=()=>$('device-dialog').close();
 $('nav').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&b.dataset.page!=='experiment')navigate(b.dataset.page);};
-$('benchmark-choice').onchange=e=>{invalidateDeletion();benchmark=e.target.value;revealResearch=true;if(selected&&!scope(selected))selected=null;rebuild();if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();void refresh();};
-$('tree').onclick=e=>{const exp=e.target.closest('[data-expand]');if(exp){const id=exp.dataset.expand,n=nodes.get(id);if(expanded.has(id))expanded.delete(id);else{expanded.add(id);if(n?.kind==='train')void loadCheckpoints(n);}drawTree();return;}const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
+$('benchmark-choice').onchange=e=>{invalidateDeletion();benchmark=e.target.value;revealResearch=true;if(directoryMode==='comparison'){comparisonGroup=null;comparisonOverview=false;void readComparisons(true);}if(selected&&!scope(selected))selected=null;rebuild();if(selected)ancestors(nodes.get(selected)).forEach(x=>expanded.add(x.id));saveSelection();render();void refresh();};
+$('tree').onclick=e=>{if(directoryMode==='comparison'){comparisonClick(e);return;}const exp=e.target.closest('[data-expand]');if(exp){const id=exp.dataset.expand,n=nodes.get(id);if(expanded.has(id))expanded.delete(id);else{expanded.add(id);if(n?.kind==='train')void loadCheckpoints(n);}drawTree();return;}const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
 $('content').onclick=e=>{const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
 $('crumb').onclick=e=>{const b=e.target.closest('[data-node]');if(b)choose(b.dataset.node);};
-$('experiment-kind').onclick=e=>{const b=e.target.closest('[data-experiment-kind]');if(!b||mutationBusy||$('delete-dialog').open||b.dataset.experimentKind===experimentKind)return;invalidateDeletion();experimentKind=b.dataset.experimentKind;if(selected&&!scope(selected))selected=null;rebuild();revealResearch=true;if(selected)ancestors(nodes.get(selected)).forEach(n=>expanded.add(n.id));saveSelection();render();};
+$('experiment-kind').onclick=e=>{const b=e.target.closest('[data-experiment-kind]');if(!b||mutationBusy||$('delete-dialog').open||b.dataset.experimentKind===experimentKind)return;invalidateDeletion();experimentKind=b.dataset.experimentKind;if(directoryMode==='comparison'&&!comparisonGroups().some(g=>g.id===comparisonGroup)){comparisonGroup=null;comparisonOverview=false;void readComparisons(true);}if(selected&&!scope(selected))selected=null;rebuild();revealResearch=true;if(selected)ancestors(nodes.get(selected)).forEach(n=>expanded.add(n.id));saveSelection();render();};
 $('engineering').onchange=e=>{invalidateDeletion();includeEngineering=e.target.checked;if(selected&&!scope(selected)){selected=null;rebuild();revealResearch=true;}render();};
-$('collapse').onclick=()=>{expanded.clear();drawTree();};$('refresh').onclick=()=>void refresh();
+$('directory-mode').onclick=e=>{const b=e.target.closest('[data-directory-mode]');if(!b||mutationBusy||$('delete-dialog').open||directoryMode===b.dataset.directoryMode)return;invalidateDeletion();directoryMode=b.dataset.directoryMode;if(directoryMode==='comparison'){comparisonOverview=!!comparisonGroup;render();void readComparisons(true);}else{comparisonOverview=false;revealResearch=true;render();}};
+$('comparison-content').onclick=comparisonClick;
+$('collapse').onclick=()=>{if(directoryMode==='comparison')comparisonExpanded.clear();else expanded.clear();drawTree();};$('refresh').onclick=()=>void refresh();
 $('delete-close').onclick=invalidateDeletion;$('delete-dialog').onclose=()=>{if(!$('delete-dialog').open)deletion=null;};$('delete-dialog').oncancel=e=>{if(mutationBusy)e.preventDefault();else deletion=null;};$('delete-permanent').onchange=deleteMode;$('delete-children').onchange=()=>{deleteMode();void previewDelete();};$('delete-form').onsubmit=e=>void confirmDelete(e);$('undo-checkpoint').onclick=()=>void undoCheckpoint();
-$('inspector').onclick=async e=>{const button=e.target.closest('[data-action]'),a=button?.dataset.action,n=nodes.get(selected);if(!a||!n||button.disabled||mutationBusy||researchGraph?.isVirtual())return;const tr=getTrain(n),w=getWeight(n);
+$('inspector').onclick=async e=>{const button=e.target.closest('[data-action]'),a=button?.dataset.action,n=nodes.get(selected);if(!a||!n||button.disabled||mutationBusy||comparisonOverview&&directoryMode==='comparison'||researchGraph?.isVirtual())return;const tr=getTrain(n),w=getWeight(n);
  if(a==='eng-report'){try{const d=await api('/api/engineering-catalog?'+new URLSearchParams({report:n.engEntry.eng_id}));download(d.report,n.engEntry.eng_id+'_report.md','text/markdown;charset=utf-8');}catch(e){status(e.message,true);}return;}
  if(a==='eng-related'){const target=[...nodes.values()].find(x=>x.kind==='train'&&!x.engineering&&x.run===n.engEntry?.target_train_id);if(target){experimentKind='all';const id=target.id;rebuild();choose(id);}else status('关联正式训练暂未读取',true);return;}
  if(a==='delete'){void openDelete(n);return;}
@@ -538,6 +594,6 @@ $('inspector').onclick=async e=>{const button=e.target.closest('[data-action]'),
  if(a==='new-training')navigate('training',{type:'new',page:'training',benchmark:currentBenchmark(n)},n);
 };
 window.addEventListener('checkpoint-notes-updated',()=>{if(researchGraph)render();});
-render();void refresh();setInterval(()=>void refresh({automatic:true}),45000);
+render();void refresh();setInterval(()=>{void refresh({automatic:true});if(directoryMode==='comparison'&&!document.hidden&&!$('comparison-content').contains(document.activeElement))void readComparisons();},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh({automatic:true});});
 })();
