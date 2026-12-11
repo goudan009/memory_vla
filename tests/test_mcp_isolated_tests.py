@@ -1,0 +1,77 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from workbench.mcp import isolated_tests as runner
+
+
+class IsolatedTests(unittest.TestCase):
+    def setUp(self):
+        self.branch="refactor/demo"
+        self.commit="a"*40
+        self.files=["tests/test_grasp.py"]
+
+    def test_preview_binds_exact_plan(self):
+        a=runner.preview(self.branch,self.commit,self.files)
+        b=runner.preview(self.branch,"b"*40,self.files)
+        self.assertNotEqual(a["preview_sha256"],b["preview_sha256"])
+        self.assertEqual(a["plan"]["test_files"],self.files)
+        self.assertEqual(a["plan"]["timeout_seconds"],60)
+
+    def test_rejects_unsafe_arguments(self):
+        for name in ("../main","--main","a//b","a/.b","a.lock","a..b"):
+            with self.subTest(name=name),self.assertRaises(ValueError):
+                runner.validate(name,self.commit,self.files)
+        for name in ("../test_x.py","tests/../test_x.py","tests/test_x.py::test","tests/test_*.py","-k"):
+            with self.subTest(name=name),self.assertRaises(ValueError):
+                runner.validate(self.branch,self.commit,[name])
+        with self.assertRaises(ValueError):
+            runner.validate(self.branch,"abc",self.files)
+        with self.assertRaises(ValueError):
+            runner.validate(self.branch,self.commit,self.files*2)
+
+    def test_counts_include_skips_failures_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"junit.xml"
+            path.write_text("<testsuites><testsuite><testcase/><testcase><failure/></testcase>"
+                            "<testcase><error/></testcase><testcase><skipped/></testcase>"
+                            "</testsuite></testsuites>")
+            self.assertEqual(runner.counts(path),
+                dict(tests=4,passed=1,failed=1,errors=1,skipped=1))
+
+    def test_no_sandbox_no_execution_and_durable_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(runner.shutil,"which",return_value=None),patch.object(runner,"checkout") as checkout:
+                p=runner.preview(self.branch,self.commit,self.files)
+                r=runner.execute(tmp,"request-test-01",self.branch,self.commit,self.files,p["preview_sha256"])
+                self.assertFalse(r["ok"])
+                self.assertEqual(r["status"],"execution_error")
+                self.assertIn("no unsafe fallback",r["error"])
+                checkout.assert_not_called()
+                self.assertEqual(runner.read_receipt(tmp,"request-test-01"),r)
+                self.assertEqual(runner.execute(tmp,"request-test-01",self.branch,self.commit,self.files,p["preview_sha256"]),r)
+
+    def test_refuses_changed_remote_head(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch=Path(tmp)
+            with patch.object(runner,"git",side_effect=[
+                "https://github.com/goudan009/memory_vla.git","","","b"*40]) as git:
+                with self.assertRaisesRegex(ValueError,"remote branch HEAD"):
+                    runner.checkout(scratch,scratch,runner.validate(self.branch,self.commit,self.files))
+                self.assertEqual(git.call_count,4)
+
+    def test_sandbox_does_not_mount_live_data(self):
+        with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"):
+            argv=runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),self.files)
+        self.assertIn("--unshare-all",argv)
+        self.assertIn("--clearenv",argv)
+        self.assertIn("--die-with-parent",argv)
+        self.assertNotIn("/nvme3",argv)
+        self.assertNotIn("/home",argv)
+        self.assertEqual(argv[-1],self.files[0])
+
+
+if __name__=="__main__":
+    unittest.main()
