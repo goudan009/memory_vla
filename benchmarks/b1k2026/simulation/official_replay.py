@@ -111,6 +111,21 @@ def capture_rgb(env,root,frame):
     return files
 
 
+def official_scene_spec(behavior_root, task_id):
+    """Delegate scene and room selection to the pinned official replay script."""
+    from benchmarks.b1k2026.data.manifest import digest
+    script=Path(behavior_root)/"OmniGibson/scripts/learning/replay_obs.py"
+    module_spec=importlib.util.spec_from_file_location("b1k_official_replay_obs",script)
+    official=importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(official)
+    task=official._get_task_name_from_task_id(task_id)
+    scene=official._load_challenge_available_tasks()[task][0]["scene_model"]
+    full=official._find_full_scene_file(task,scene)
+    rooms=official._load_room_instances(task)
+    return dict(full_scene_file=full,load_room_instances=rooms,
+                upstream_script_sha256=digest(script),full_scene_sha256=digest(full))
+
+
 def run_replay(spec,output,write,mode):
     import omnigibson as og
     from omnigibson.macros import gm
@@ -122,15 +137,9 @@ def run_replay(spec,output,write,mode):
     row=spec["requests"]["requests"][0]
     raw=spec["official_source"]["path"]
     group=matching_group(raw,row["raw_path"],row["raw_group"])
-    # Reuse upstream scene selection and task rooms, not a hand-built scene.
-    script=Path(spec["behavior_root"])/"OmniGibson/scripts/learning/replay_obs.py"
-    module_spec=importlib.util.spec_from_file_location("b1k_official_replay_obs",script)
-    official=importlib.util.module_from_spec(module_spec)
-    module_spec.loader.exec_module(official)
-    task=official._get_task_name_from_task_id(40)
-    scene=official._load_challenge_available_tasks()[task][0]["scene_model"]
-    full=official._find_full_scene_file(task,scene)
-    rooms=official._load_room_instances(task)
+    scene_spec=official_scene_spec(spec["behavior_root"],40)
+    full=scene_spec["full_scene_file"]
+    rooms=scene_spec["load_room_instances"]
     dynamic=mode==CAPTURE
     gm.ENABLE_TRANSITION_RULES=False
     gm.VISUAL_ONLY=not dynamic
@@ -140,7 +149,7 @@ def run_replay(spec,output,write,mode):
     report=dict(mode=mode,passed=False,execution_verified=False,
         physical_equivalence_verified=False,official_source=spec["official_source"],
         matched_group=group,source_episode_id=8180,registry_sha256=spec["registry_sha256"],
-        upstream_script_sha256=digest(script),full_scene_sha256=digest(full),
+        upstream_script_sha256=scene_spec["upstream_script_sha256"],full_scene_sha256=scene_spec["full_scene_sha256"],
         room_instances=rooms,include_contacts=dynamic,include_robot_control=dynamic,
         source_sha256=spec["source_sha256"],frames={},snapshots={})
     write(output,report)
