@@ -282,11 +282,11 @@ def inspect_inference_checkpoint(checkpoint):
     identity = read(checkpoint / 'b1k2026_training.json')
     run_id = identity.get('run_id', '')
     version = identity.get('version')
-    prefix = {'V_0_0': 'v00', 'V_0_1': 'v01', 'V_0_2': 'v02'}.get(version)
+    prefix = {'V_0_0': 'v00', 'V_0_1': 'v01', 'V_0_2': 'v02', 'V_0_3': 'v03'}.get(version)
     valid_run_id = (re.fullmatch(r'b1k2026__v0__' + str(prefix) + r'__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)
                     or (version == B1K2026_VERSION and re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)))
     invalid_identity = [name for name, valid in (
-        ('version', version in B1K2026_VERSIONS),
+        ('version', version in (*B1K2026_VERSIONS, 'V_0_3')),
         ('benchmark', identity.get('benchmark') == 'b1k2026'),
         ('complete', identity.get('complete') is True),
         ('parameter_update_verified', identity.get('parameter_update_verified') is True),
@@ -310,6 +310,13 @@ def inspect_inference_checkpoint(checkpoint):
             raise ValueError('V0.1 checkpoint missing matching model/processor geometry')
     elif ref is not None or spatial is not None or processor.get('kinematic_geometry_spec') is not None:
         raise ValueError('geometry checkpoint may not masquerade as V0.0')
+    visual = config.get('kinematic_visual_config')
+    visual_ref = config.get('kinematic_visual_geometry_spec')
+    if version == 'V_0_3':
+        from benchmarks.b1k2026.training.v03_visual_submission import verify_saved_visual
+        verify_saved_visual(checkpoint, identity.get('kinematic_visual'))
+    elif visual is not None or visual_ref is not None or processor.get('kinematic_visual_geometry_spec') is not None:
+        raise ValueError('visual geometry checkpoint may not masquerade as another version')
     return identity
 
 
@@ -369,6 +376,8 @@ def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
                        task_index, verified_sha256):
     from benchmarks.b1k2026.data.audit import TASKS
     identity = inspect_inference_checkpoint(checkpoint)
+    if identity.get('version') == 'V_0_3':
+        raise ValueError('V0.3 inference runtime acceptance pending; never load with native baseline')
     if identity['checkpoint_sha256'] != verified_sha256:
         raise ValueError('published checkpoint identity mismatch')
     if task_index not in identity['tasks']:

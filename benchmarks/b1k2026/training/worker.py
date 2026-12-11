@@ -167,6 +167,9 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
     if plan.get('version') == 'V_0_2':
         from benchmarks.b1k2026.training.v02_fk_submission import prepare_worker
         upstream = prepare_worker(job, plan)
+    if plan.get('version') == 'V_0_3':
+        from benchmarks.b1k2026.training.v03_visual_submission import prepare_worker
+        upstream = prepare_worker(job, plan)
     request = plan['request']
     sys.path.insert(0, str(upstream))
     from gr00t.configs.base_config import get_default_config
@@ -193,6 +196,13 @@ def native_config(job, plan, manifest, resume_checkpoint=None):
         verify_plan(plan)
         config.data.override_pretraining_statistics = True
         install_processor()
+    if plan.get('version') == 'V_0_3':
+        from benchmarks.b1k2026.training.quantile_baseline import install_processor
+        config.data.override_pretraining_statistics = True
+        install_processor()
+        config.model.kinematic_visual_geometry_spec = request['kinematic_visual']['geometry_reference']
+        # Leave the model spec unset until the official weights are loaded.
+        # The overlay attaches the zero-output adapter after that load.
     if 'action_representation' in request:
         from benchmarks.b1k2026.training.absolute_joint import configure, validate_recipe, validate_continuation
         if plan.get('continuation'):
@@ -352,6 +362,12 @@ def train(job, resume_checkpoint=None):
                 evidence = verify_quantile(holder['trainer'].train_dataset.processor)
                 if rank == 0:
                     write_json(job / 'relative_quantile_processor.json', evidence)
+            if plan.get('version') == 'V_0_3':
+                evidence = verify_quantile(holder['trainer'].train_dataset.processor)
+                if not any('action_head.kinematic_visual.' in n and p.requires_grad for n,p in model.named_parameters()):
+                    raise RuntimeError('V0.3 adapter missing from trainable model')
+                if rank == 0:
+                    write_json(job / 'relative_quantile_processor.json', evidence)
             if plan.get('version') == 'V_0_2':
                 from benchmarks.b1k2026.v02_fk_runtime import verify_actual_processor
                 verify_actual_processor(holder['trainer'].train_dataset.processor)
@@ -410,6 +426,9 @@ def train(job, resume_checkpoint=None):
                         observed_modules.add(module)
             if not snapshots:
                 raise RuntimeError('no nonzero trainable gradient')
+            if plan.get('version') == 'V_0_3' and not any(
+                    'action_head.kinematic_visual.' in name for name in snapshots):
+                raise RuntimeError('V0.3 adapter received no nonzero gradient')
 
         def on_step_end(self, args, state, control, **kwargs):
             nonlocal paused
@@ -475,7 +494,7 @@ def train(job, resume_checkpoint=None):
             if plan.get('continuation', {}).get('checkpoint_policy'):
                 from benchmarks.b1k2026.training.continuation import checkpoint_due
                 control.should_save = checkpoint_due(plan['continuation'], state.global_step)
-            if (plan.get('version') in ('V_0_1','V_0_2') or request.get('paired_baseline')) and request.get('checkpoint_steps'):
+            if (plan.get('version') in ('V_0_1','V_0_2','V_0_3') or request.get('paired_baseline')) and request.get('checkpoint_steps'):
                 control.should_save = state.global_step in request['checkpoint_steps']
             if plan.get('schedule_resume'):
                 control.should_save = state.global_step in plan['schedule_resume']['checkpoint_steps']
@@ -624,8 +643,11 @@ def train(job, resume_checkpoint=None):
                 raise RuntimeError('native checkpoint is missing complete training state')
             quantile_receipt = None
             from benchmarks.b1k2026.training.quantile_baseline import selected, verify_saved
-            if selected(request):
+            if selected(request) or plan.get('version') == 'V_0_3':
                 quantile_receipt = verify_saved(checkpoint)
+            if plan.get('version') == 'V_0_3':
+                from benchmarks.b1k2026.training.v03_visual_submission import verify_saved_visual
+                verify_saved_visual(checkpoint, plan['kinematic_visual'])
             if plan.get('version') == 'V_0_2':
                 from benchmarks.b1k2026.training.v02_fk_submission import quantile_recipe, STAT_REFERENCE
                 if quantile_recipe(request):
@@ -655,6 +677,8 @@ def train(job, resume_checkpoint=None):
                 from benchmarks.b1k2026.training.v02_fk_submission import initialization
                 identity['weight_initialization'] = dict(initialization(request),
                     fk_calibration=json.loads((job/'v02_fk_calibration.json').read_text()))
+            if plan.get('version') == 'V_0_3':
+                identity['kinematic_visual'] = plan['kinematic_visual']
             if quantile_receipt is not None:
                 identity['action_normalization'] = quantile_receipt
             if plan.get('hardware_resume'):

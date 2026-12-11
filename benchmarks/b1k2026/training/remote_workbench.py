@@ -57,7 +57,7 @@ class V12RemoteTrainingManager(TrainingManager):
         for task in [*(self.root/'Output').glob('test_*/experiment_*/task.md'),
                      self.root/'Output/B1k2026/v0/v00/task.md',
                      self.root/'Output/B1k2026/v0/v01/task.md',
-                     self.root/'Output/B1k2026/v0/v02/task.md']:
+                     self.root/'Output/B1k2026/v0/v02/task.md', self.root/'Output/B1k2026/v0/v03/task.md']:
             if task.is_file():
                 paths.append(task)
                 paths.extend((task.parent/'workflow').glob('plan-v*.json'))
@@ -158,7 +158,7 @@ if ACTION in ('resume','stop','cancel','pause','detail','evidence','delete','del
     base_run=append_match[1] if append_match else run
     marker=Path(SETTINGS['training'])/run/'job.json'
     if not marker.is_file():
-        artifact_root=Path(SETTINGS['experiment_root'])/'Output/B1k2026/v0'/('v02' if '__v02__' in base_run else 'v01' if '__v01__' in base_run else 'v00')
+        artifact_root=Path(SETTINGS['experiment_root'])/'Output/B1k2026/v0'/('v03' if '__v03__' in base_run else 'v02' if '__v02__' in base_run else 'v01' if '__v01__' in base_run else 'v00')
         candidates=list(artifact_root.glob('train*/job.json'))+list(artifact_root.glob('train*/preflight*/job.json'))
         candidates=[p for p in candidates if json.loads(p.read_text()).get('run_id')==base_run]
         if len(candidates)>1: raise ValueError('duplicate run identity in B1K-2026 artifact paths')
