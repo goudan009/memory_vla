@@ -16,6 +16,28 @@ STAGE_IDS = (
 OBJECTS = dict(microwave='microwave_hjjxmi_0', bag='popcorn_bag_73', bar='bar_byvbuc_0')
 
 
+def read_candidate_grasps(robot, candidate):
+    """Read native per-arm grasp enums, never cast an enum to bool."""
+    return {str(arm): robot.is_grasping(arm, candidate_obj=candidate)
+            for arm in robot.arm_names}
+
+
+def read_object_truth(objects, grasps, states, grasp_state):
+    """Common read-only adapter for native OmniGibson state APIs.
+
+    Stage checks reject unknown grasp state separately; diagnostic traces
+    preserve it. This is not a new grasp detector or a policy input.
+    """
+    Open, Inside, OnTop, ToggledOn = states
+    microwave, bag, bar = (objects[k] for k in ('microwave', 'bag', 'bar'))
+    return dict(open=bool(microwave.states[Open].get_value()),
+        inside=bool(bag.states[Inside].get_value(microwave)),
+        on_bar=bool(bag.states[OnTop].get_value(bar)),
+        toggled_on=bool(microwave.states[ToggledOn].get_value()),
+        held=any(v == grasp_state.TRUE for v in grasps.values()),
+        grasp_unknown=any(v == grasp_state.UNKNOWN for v in grasps.values()))
+
+
 def _index(stage_id):
     try:
         return STAGE_IDS.index(stage_id)
@@ -97,21 +119,16 @@ class Task40Predicates:
             goal = self.goals[goal_ref]
             stage_id = goal['stage_id']
             index = _index(stage_id)
-            Open, Inside, OnTop, ToggledOn = self.states
-            microwave, bag, bar = (self.objects[k] for k in ('microwave', 'bag', 'bar'))
-            grasps = [self.robot.is_grasping(arm, candidate_obj=bag) for arm in self.robot.arm_names]
-            if any(v == self.grasp_state.UNKNOWN for v in grasps):
+            grasps = read_candidate_grasps(self.robot, self.objects['bag'])
+            if any(v == self.grasp_state.UNKNOWN for v in grasps.values()):
                 raise InvalidStageState('unknown candidate-specific grasp truth')
             at_target = False
             if index in (0, 2, 4):
                 position, quaternion = self.robot.get_position_orientation()
                 at_target = navigation_reached(position.tolist(), quaternion.tolist(), goal['navigation'])
-            return dict(open=bool(microwave.states[Open].get_value()),
-                inside=bool(bag.states[Inside].get_value(microwave)),
-                on_bar=bool(bag.states[OnTop].get_value(bar)),
-                toggled_on=bool(microwave.states[ToggledOn].get_value()),
-                held=any(v == self.grasp_state.TRUE for v in grasps),
-                at_navigation_target=at_target)
+            truth = read_object_truth(self.objects, grasps, self.states, self.grasp_state)
+            truth.pop('grasp_unknown')
+            return dict(truth, at_navigation_target=at_target)
         except InvalidStageState:
             raise
         except (KeyError, AttributeError, TypeError, ValueError, RuntimeError) as exc:
