@@ -28,6 +28,7 @@ class EvaluationPipeline:
         self.records = {}
         self.release_event = threading.Event()
         self.release_thread = None
+        self.reaper_health = {"state":"not_started","checks":{}}
         if directory.exists():
             for path in directory.glob("*.json"):
                 try:
@@ -98,9 +99,13 @@ class EvaluationPipeline:
                 if old.get("state") == "deleted":
                     raise ValueError("启动记录已删除，请使用新的提交标识")
                 return copy.deepcopy(old)
-            # Reject a second in-flight copy even if a browser generated another ID.
+            # Uncertain receipts are not safe to replay under a new ID.
+            # Only an exact equivalent request is held; unrelated work proceeds.
             for job in self.records.values():
-                if job["state"] in ACTIVE and all(job["request"].get(k) == v for k, v in request.items() if k != "id"):
+                uncertain=(job["state"]=="interrupted" or
+                    (job["state"]=="failed" and job.get("error_phase") in ("inference_start","evaluation_start","evaluation_receipt")))
+                if (job["state"] in ACTIVE or uncertain) and all(
+                        job["request"].get(k) == v for k,v in request.items() if k!="id"):
                     return copy.deepcopy(job)
             job = dict(id=key, kind="evaluation_pipeline", benchmark=request["benchmark"],
                        state="queued", message="等待配置检查", request=request,
@@ -219,15 +224,31 @@ class EvaluationPipeline:
                 phase = "evaluation_start"
                 receipt = manager.start(evaluation)
                 phase = "evaluation_receipt"
+                if not isinstance(receipt,dict):
+                    raise ValueError("评估提交结果未知：无有效回执，禁止重复提交")
+                nested=receipt.get("job") or {}
+                identity=receipt.get("id") or (nested.get("id") if isinstance(nested,dict) else None)
+                if not isinstance(identity,str) or not identity.strip() or identity=="unknown" or receipt.get("error") or receipt.get("ok") is False:
+                    raise ValueError("评估提交结果未知：缺少真实作业编号，禁止重复提交")
                 # Record the actual receipt before leaving the resource lock.
                 self._update(key, state="submitted", message="评估已提交",
-                             evaluation_id=receipt.get("id") or (receipt.get("job") or {}).get("id"),
-                             receipt=receipt)
+                             evaluation_id=identity,receipt=receipt)
         except Exception as error:
             self._update(key, state="failed", message=str(error)[:2000] or type(error).__name__,
                          error_phase=phase, error_type=type(error).__name__,
                          error_traceback=traceback.format_exc()[-12000:])
 
+
+    def reaper_snapshot(self):
+        with self.lock:
+            return copy.deepcopy(self.reaper_health)
+
+    def _reaper_observe(self,key,error=None):
+        with self.lock:
+            checks=self.reaper_health["checks"]
+            checks[key]={"checked_at":time.time(),"state":"error" if error else "checked",
+                         "error":str(error)[:500] if error else None}
+            self.reaper_health["state"]="degraded" if any(v["state"]=="error" for v in checks.values()) else "checked"
 
     def start_reaper(self, evaluation_snapshots, interval=30, *, pending_plans=None, managed_manager=None, other_consumers=None, additional_managers=()):
         """Use the existing control-plane lock and persistent pipeline records.
@@ -242,14 +263,17 @@ class EvaluationPipeline:
             while not self.release_event.wait(interval):
                 try:
                     self.reap_native_services(evaluation_snapshots, pending_plans=pending_plans)
-                except Exception:
+                    self._reaper_observe("pipeline")
+                except Exception as exc:
                     # One failed backend must not prevent checking another.
-                    pass
-                for factory in ([managed_manager] if managed_manager is not None else []) + list(additional_managers):
+                    self._reaper_observe("pipeline",exc)
+                for index,factory in enumerate(([managed_manager] if managed_manager is not None else []) + list(additional_managers)):
+                    label="managed_"+str(index)
                     try:
                         self.reap_managed_services(factory, evaluation_snapshots, pending_plans, other_consumers)
-                    except Exception:
-                        continue
+                        self._reaper_observe(label)
+                    except Exception as exc:
+                        self._reaper_observe(label,exc)
         self.release_thread=threading.Thread(target=loop,daemon=True,name="native-policy-release")
         self.release_thread.start()
 
@@ -478,6 +502,7 @@ class EvaluationPipeline:
                     continue
                 try:
                     manager.stop({k: service[k] for k in ("pid", "start_ticks", "port", "checkpoint")})
-                except Exception:
-                    # Re-observe on next tick; never force kill.
-                    continue
+                except Exception as exc:
+                    # Re-observe on next tick; never force kill. Make the
+                    # backend failure visible to the periodic health receipt.
+                    raise RuntimeError("temporary service release failed: "+str(exc)[:500]) from exc
