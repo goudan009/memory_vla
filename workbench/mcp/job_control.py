@@ -45,7 +45,7 @@ ALLOWED = {
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
         benchmark use_existing_policy policy_endpoints instances environment_gpus
         video_steps_per_render engineering_smoke engineering_id
-        diagnostic_capture native_diagnostics stage_selection device""".split()),
+        diagnostic_capture native_diagnostics stage_selection execution_steps device""".split()),
 }
 # The official LeRobot ACT engineering baseline has an independent native
 # contract. Never pass GR00T recipe/diagnostic fields to ACT or vice versa.
@@ -195,6 +195,14 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
             except ValueError as exc:
                 raise _fail(str(exc)) from exc
     if kind == "evaluation":
+        if "execution_steps" in config:
+            from benchmarks.b1k2026.inference.action_chunk import validate_execution_steps
+            try:
+                validate_execution_steps(config["execution_steps"])
+            except ValueError as exc:
+                raise _fail(str(exc)) from exc
+            if config.get("native_diagnostics") is not False or config.get("engineering_only") is not True or config.get("stage_selection") is not None:
+                raise _fail("action chunk engineering evaluation requires explicit native_diagnostics=false and no stage selection")
         if config.get("protocol") != "b1k2026_websocket":
             raise _fail("native b1k2026_websocket protocol required")
         if config.get("use_existing_policy") is not True:
@@ -417,6 +425,12 @@ class JobControl:
                 raise _fail("policy endpoint must match one ready native A100 service")
             if _is_act(matches[0]) != _is_act(config):
                 raise _fail("ready policy method family mismatch")
+            if not _is_act(config):
+                from benchmarks.b1k2026.inference.action_chunk import execution_identity
+                spec = matches[0].get("serve_spec") or matches[0]
+                expected_execution = ("receeding_horizon", config["execution_steps"]) if "execution_steps" in config else ("temporal_ensemble", None)
+                if execution_identity(spec) != expected_execution:
+                    raise _fail("ready policy action execution mismatch; explicitly select matching execution_steps")
             expected = config.get("checkpoint_sha256")
             actual = _checkpoint_hash("inference", matches[0])
             if expected and actual != expected:
