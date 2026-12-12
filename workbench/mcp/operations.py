@@ -195,10 +195,10 @@ class Operations:
     async def file_management(self, host, req, preview=True, preview_sha256=""):
         if host not in HOSTS or not isinstance(req,dict):
             fail("one registered file host and structured request required")
-        if set(req)-{"op","path","destination","text","trash_token","offset","limit","token","transaction_id","source_id","transfer_token"}:
+        if set(req)-{"op","path","destination","text","trash_token","offset","limit","token","transaction_id","source_id","transfer_token","expected_sha256"}:
             fail("unknown file management fields")
         op=req.get("op")
-        if op not in ("roots","list","read","status","mkdir","write","copy","move","trash","restore","purge","tree_copy","tree_continue","tree_status","tree_run","source_options","tree_attest","resource_adopt","resource_adopt_status"):
+        if op not in ("roots","list","read","status","mkdir","write","edit","copy","move","trash","restore","purge","tree_copy","tree_continue","tree_status","tree_run","source_options","tree_attest","resource_adopt","resource_adopt_status"):
             fail("unknown file management operation")
         payload=dict(req)
         if op not in ("roots","list","read","status","tree_status","source_options","tree_attest","resource_adopt_status"):
