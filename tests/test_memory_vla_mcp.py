@@ -503,7 +503,37 @@ class RequestLedgerTests(unittest.TestCase):
             self.assertEqual(conflict["status"], "request_id_conflict")
 
 
+    def test_training_target_survives_ledger_reload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ledger.json"
+            run = "b1k2026__v0__v00__train012"
+            ledger = RequestLedger(path)
+            ledger.begin("request-012", {"tool":"start_training","request":{"run_id":run}})
+            self.assertEqual(RequestLedger(path).lookup("request-012")["native_target"],
+                             {"kind":"training","job_id":run})
+            ledger.begin("request-013", {"tool":"start_training","request":{"run_id":"../bad"}})
+            self.assertNotIn("native_target", ledger.lookup("request-013"))
+
+
 class PublicFacadeTests(unittest.IsolatedAsyncioTestCase):
+
+    async def test_uncertain_training_receipt_observes_exact_job_without_replay(self):
+        from workbench.mcp import server
+        run = "b1k2026__v0__v00__train012"
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = RequestLedger(Path(directory)/"ledger.json")
+            ledger.begin("request-012", {"tool":"start_training","request":{"run_id":run}})
+            with patch.object(server,"ledger",ledger), patch.object(server.job_control,"detail",new_callable=AsyncMock) as detail:
+                detail.return_value={"ok":True,"job":{"id":run,"state":"running","progress":{"step":5}}}
+                row=await server.get_request_status("request-012")
+                self.assertEqual(row["status"],"in_progress")
+                self.assertEqual(row["native_observation"]["progress"],{"step":5})
+                detail.assert_awaited_once_with("training",run)
+                detail.return_value={"ok":True,"job":{"id":"wrong"}}
+                row=await server.get_request_status("request-012")
+                self.assertEqual(row["native_observation"]["status"],"unconfirmed")
+                self.assertEqual(ledger.lookup("request-012")["status"],"in_progress")
+
     async def test_http_runner_starts_process_level_jwt_keepalive(self) -> None:
         from workbench.mcp import server
 
