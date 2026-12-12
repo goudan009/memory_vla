@@ -170,6 +170,60 @@ class Operations:
         return dict(ok=ok, status="ok" if ok else "partial", hosts=rows,
                     note="Directory sizes are on demand; no recursive scan of all storage.")
 
+    async def checkpoint_metadata(self, host, path, checkpoint_sha256):
+        """Read only selected fields of a canonical published checkpoint manifest.
+
+        This checks the recorded identity, not the underlying tensor bytes.
+        Storage browse remains metadata-only for arbitrary resource paths.
+        """
+        if host not in ("4090","A100"):
+            fail("checkpoint metadata requires 4090 or A100")
+        if not isinstance(path,str) or len(path)>512 or not path.startswith("/") or ".." in Path(path).parts:
+            fail("canonical absolute checkpoint path required")
+        m=re.fullmatch(r"/nvme3/projects/memory_vla/Output/B1k2026/(v[0-9]+)/(v[0-9]+)/(train[0-9]{3,5})/step([0-9]{6,8})/checkpoint",path)
+        if not m or not re.fullmatch(r"[0-9a-f]{64}",str(checkpoint_sha256 or "")):
+            fail("canonical B1K2026 checkpoint and expected SHA-256 required")
+        family,version,train,step=m.groups()
+        run_id="b1k2026__"+family+"__"+version+"__"+train
+        async def read_json(name):
+            target=path+"/"+name
+            result=await self.workbench._request("/api/registry/storage",
+                params={"host":host,"action":"browse","path":target,"offset":0,"limit":1})
+            if (not isinstance(result,dict) or result.get("error") or
+                result.get("path")!=target or result.get("type")!="file" or
+                result.get("is_symlink") is not False or result.get("truncated") is not False):
+                fail("checkpoint metadata file unavailable or unsafe")
+            raw=result.get("preview")
+            if not isinstance(raw,str) or len(raw.encode("utf-8"))>65536:
+                fail("checkpoint metadata preview unavailable")
+            try:
+                data=json.loads(raw)
+            except (ValueError,TypeError):
+                fail("invalid checkpoint metadata JSON")
+            if not isinstance(data,dict):
+                fail("checkpoint metadata must be a JSON object")
+            return data,hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        manifest,manifest_hash=await read_json("checkpoint_manifest.json")
+        if (manifest.get("run_id")!=run_id or type(manifest.get("optimizer_step")) is not int or
+            manifest["optimizer_step"]!=int(step) or manifest.get("checkpoint_sha256")!=checkpoint_sha256):
+            fail("recorded checkpoint identity mismatch","checkpoint_identity_mismatch")
+        config,config_hash=await read_json("config.json")
+        _,after_hash=await read_json("checkpoint_manifest.json")
+        if after_hash!=manifest_hash:
+            fail("checkpoint manifest changed during read","checkpoint_identity_mismatch")
+        # Only explicit non-sensitive scalars; no raw file content or arbitrary paths.
+        identity={k:manifest[k] for k in ("schema","run_id","optimizer_step","checkpoint_sha256",
+                    "source_sha256","source_commit","dataset_manifest_sha256","created_at")
+                  if k in manifest and type(manifest[k]) in (str,int,float,bool) and
+                  len(str(manifest[k]))<=256}
+        fields={k:config[k] for k in ("model_type","action_dim","state_dim","action_horizon",
+                    "hidden_size","max_action_dim","max_state_dim","torch_dtype","num_inference_timesteps")
+                if k in config and type(config[k]) in (str,int,float,bool) and len(str(config[k]))<=128}
+        return dict(ok=True,status="ok",host=host,path=path,identity=identity,
+                    manifest_sha256=manifest_hash,config_sha256=config_hash,config=fields,
+                    recorded_identity_verified=True,weights_rehashed=False,
+                    note="Recorded identity verified; tensor files not read or rehashed.")
+
     def health(self):
         units = [_unit(name) for name in UNITS]
         try:

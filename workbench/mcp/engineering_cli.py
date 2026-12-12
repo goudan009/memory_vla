@@ -14,10 +14,12 @@ URL = "http://127.0.0.1:8767/mcp"
 MAX_RESPONSE = 2_000_000
 
 
-def call(arguments):
+def call(arguments, tool="engineering_action"):
+    if tool not in ("engineering_action","get_resources"):
+        raise ValueError("unsupported tool")
     request=urllib.request.Request(URL,data=json.dumps({
         "jsonrpc":"2.0","id":1,"method":"tools/call",
-        "params":{"name":"engineering_action","arguments":arguments}}).encode(),
+        "params":{"name":tool,"arguments":arguments}}).encode(),
         headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream",
                  "MCP-Protocol-Version":"2025-03-26"})
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -41,6 +43,8 @@ def call(arguments):
 
 
 def request_for(args):
+    if args.command=="checkpoint":
+        return dict(view="storage",action="browse",host=args.host,path=args.path,checkpoint_sha256=args.sha256)
     if args.command in ("preview","submit"):
         with Path(args.file).open("rb") as stream:
             raw=stream.read(65537)
@@ -85,8 +89,13 @@ def main():
     p=sub.add_parser("cancel")
     p.add_argument("request_id")
     p.add_argument("--confirm",action="store_true")
+    p=sub.add_parser("checkpoint")
+    p.add_argument("--host",choices=["4090","A100"],required=True)
+    p.add_argument("--path",required=True)
+    p.add_argument("--sha256",required=True)
     try:
-        data=call(request_for(parser.parse_args()))
+        args=parser.parse_args()
+        data=call(request_for(args),tool="get_resources" if args.command=="checkpoint" else "engineering_action")
         print(json.dumps(data,ensure_ascii=False,indent=2))
         return 0 if data.get("ok") or data.get("status") in ("running","scheduled","cancelled") else 1
     except (OSError,ValueError,TypeError) as exc:

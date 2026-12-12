@@ -70,6 +70,29 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         self.wb.responses["/api/registry/storage"] = {"preview":"private contents","entries":[]}
         self.assertNotIn("preview",(await self.ops.storage("4090","browse","/data"))["hosts"][0])
 
+    async def test_checkpoint_metadata_exact_identity_and_no_raw_contents(self):
+        import json
+        path="/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train011/step020000/checkpoint"
+        sha="b"*64
+        manifest={"run_id":"b1k2026__v0__v00__train011","optimizer_step":20000,
+                  "checkpoint_sha256":sha,"private":"not returned"}
+        config={"model_type":"gr00t","hidden_size":1024,"private":"not returned"}
+        async def read(route, *, params):
+            self.assertEqual(route,"/api/registry/storage")
+            name=params["path"]
+            data=manifest if name.endswith("checkpoint_manifest.json") else config
+            return dict(path=name,type="file",is_symlink=False,truncated=False,preview=json.dumps(data))
+        with patch.object(self.wb,"_request",side_effect=read):
+            result=await self.ops.checkpoint_metadata("A100",path,sha)
+            self.assertTrue(result["recorded_identity_verified"])
+            self.assertFalse(result["weights_rehashed"])
+            self.assertEqual(result["config"]["hidden_size"],1024)
+            self.assertNotIn("private",json.dumps(result))
+            with self.assertRaises(WorkbenchError):
+                await self.ops.checkpoint_metadata("A100",path,"a"*64)
+            with self.assertRaises(WorkbenchError):
+                await self.ops.checkpoint_metadata("A100","/etc",sha)
+
     async def test_options_and_paged_training_metrics(self):
         self.wb.responses["/api/training/options"] = {"gpus":[0,1,2,3]}
         result = await self.ops.options("training","gpus",1,2)

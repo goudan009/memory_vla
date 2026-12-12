@@ -597,12 +597,20 @@ def _missing(message: str) -> dict[str, Any]:
 
 
 @mcp.tool(name="get_resources", title="Resource and service queries",
-    description="view=gpu (default): GPU/device inventory; storage: registered disk/inode/browse/size; health: service status; data: registered physical control-scope candidate scan reports (task_id, optional report_id). Candidate counts are not certified training data. All read-only.",
+    description="view=gpu (default): GPU/device inventory; storage: registered disk/inode/browse/size; browse plus expected checkpoint_sha256 reads only canonical published B1K2026 checkpoint identity/config metadata; health: service status; data: registered physical control-scope candidate scan reports (task_id, optional report_id). Candidate counts are not certified training data. All read-only.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def resources_query(view: Literal["gpu","storage","health","data"]="gpu",
                           host: str="all", action: Literal["disks","browse","size"]="disks",
                           path: str | None=None, offset: int=0, limit: int=50,
-                          task_id: int=40, report_id: str | None=None) -> dict[str,Any]:
+                          task_id: int=40, report_id: str | None=None,
+                          checkpoint_sha256: str | None=None) -> dict[str,Any]:
+    if checkpoint_sha256 is not None:
+        if view!="storage" or action!="browse":
+            return _missing("checkpoint metadata requires storage browse")
+        try:
+            return await operations.checkpoint_metadata(host,path,checkpoint_sha256)
+        except Exception as exc:
+            return _error_result(exc)
     if view=="data":
         try:
             params={"task":task_id}
