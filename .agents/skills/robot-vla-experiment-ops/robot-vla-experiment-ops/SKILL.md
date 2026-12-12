@@ -51,6 +51,8 @@ create 使用前三行即可；范围是稳定的 ASCII 任务标识，不用训
 
 职责目录由已确认的 MCP 派发回执建立，`agent_query(action="list")` 返回 role_directory 与各会话 role_binding；未绑定的历史会话不得凭名称自动视为已登记，目录不是实时可用性保证。范围前缀建议 mcp、workbench、data、action、git、training、evaluation。每个职责可存在多个已绑定会话，但只根据实际当前任务选择，不自动发任务。
 
+Agent 命名：按职责使用固定递增编号，例如工作台优化-1、工作台优化-2；同一会话同职责继续任务时不改编号，接替时自动登记旧、新编号与原始 session_id。编号由 MCP 台账分配，失败预留编号不复用。查询 role_directory.version_history 可回溯，禁止仅凭名称派发写操作；原生标题单独保留 native_name，新建时在初始摘要中带编号。
+
 ## 资源管理（下载、登记、删除、恢复）
 
 先读 [统一资源管理](../../../../docs/workbench/resource_management.md)。GUI 与 Agent 使用同一资源 API；先 hosts/disks/browse，再复用已存在资源。下载按 download-options → status → preview → start → status → register；仅管理员登记的固定 revision/清单、目标设备及环境。未配置、预检失败、目标已存在或响应不明时先查状态，不绕过工作台、不自行安装环境/切换下载源。回收前核对授权和依赖；训练 checkpoint 走受保护入口。历史测试产物永久清理仅走固定预览/摘要确认/回执流程，不扩展任意路径删除器；普通回收仍不释放磁盘。已运行的旧下载保留，不擅自接管。
