@@ -100,3 +100,54 @@ def test_recreate_identical_file_has_new_transaction(tmp_path):
     apply("trash",path=str(p))
     second=apply("write",path=str(p),text="same")
     assert first["token"]!=second["token"] and p.read_text()=="same"
+
+
+def test_edit_exact_hash_and_backup(tmp_path):
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    p=a/"folder"/"notes.txt"
+    apply("write",path=str(p),text="old")
+    old=call("read",path=str(p))["sha256"]
+    with pytest.raises(ValueError,match="SHA-256"):
+        call("edit",path=str(p),text="new",transaction_id="edit-wrong-001",expected_sha256="0"*64)
+    r=apply("edit",path=str(p),text="new",expected_sha256=old)
+    assert p.read_text()=="new"
+    backup=a/".mcp-versions"/r["token"]
+    assert backup.read_text()=="old"
+    assert r["backup_fingerprint"]["sha256"]==old
+    assert call("status",path=str(p),token=r["token"])["state"]=="complete"
+
+def test_edit_stale_preview(tmp_path):
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    p=a/"folder"/"notes.txt"
+    apply("write",path=str(p),text="old")
+    req=dict(path=str(p),text="new",transaction_id="edit-stale-001",expected_sha256=call("read",path=str(p))["sha256"])
+    preview=call("edit",**req)
+    p.write_text("other writer")
+    with pytest.raises(ValueError,match="SHA-256"):
+        call("edit",**req,preview=False,token=preview["token"])
+    assert p.read_text()=="other writer"
+
+def test_edit_receipt_loss_after_replace(tmp_path,monkeypatch):
+    from workbench.resources import file_management as m
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    p=a/"folder"/"notes.txt"
+    apply("write",path=str(p),text="old")
+    req=dict(path=str(p),text="new",transaction_id="edit-loss-001",expected_sha256=call("read",path=str(p))["sha256"])
+    preview=call("edit",**req)
+    original=m.atomic_json
+    def fail(path,value):
+        if value.get("op")=="edit" and value.get("state")=="complete":
+            raise OSError("lost final receipt")
+        return original(path,value)
+    monkeypatch.setattr(m,"atomic_json",fail)
+    with pytest.raises(OSError,match="lost final receipt"):
+        call("edit",**req,preview=False,token=preview["token"])
+    assert p.read_text()=="new"
+    r=call("status",path=str(p),token=preview["token"])
+    assert r["state"]=="complete" and r["reconciled"]
+    p.write_text("later edit")
+    assert call("status",path=str(p),token=preview["token"])["state"]=="conflict"
+    assert p.read_text()=="later edit"
