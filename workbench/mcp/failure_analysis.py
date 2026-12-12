@@ -11,7 +11,7 @@ def classify_error(code):
         return dict(category="agent_session_missing",next_action="refresh_directory_and_review_replacement",automatic_retry=False)
     if code=="rollover_already_recorded":
         return dict(category="agent_successor_exists",next_action="observe_prior_rollover_without_redispatch",automatic_retry=False)
-    if code in ("context_required","context_changed","context_scope_mismatch","context_unavailable","context_archived","context_provider_mismatch","context_model_unavailable","context_running_handoff"):
+    if code in ("context_required","context_superseded","context_changed","context_scope_mismatch","context_unavailable","context_archived","context_provider_mismatch","context_model_unavailable","context_running_handoff"):
         return dict(category="agent_context_precondition",next_action="review_exact_session_context_before_dispatch",automatic_retry=False)
     if code in ("cloudcli_auth_expired","cloudcli_auth_unavailable","cloudcli_websocket_auth_failed"):
         return dict(category="agent_auth_or_connection",next_action="check_cloudcli_health_and_existing_authentication",automatic_retry=False)
