@@ -7,6 +7,10 @@ TERMINAL={"complete","completed","failed","cancelled","stopped","exited","interr
 def classify_error(code):
     if code in ("submission_unknown","SUBMISSION_UNCONFIRMED","duplicate_in_progress"):
         return dict(category="submission_uncertain",next_action="observe_exact_request_and_job",automatic_retry=False)
+    if code in ("SESSION_NOT_FOUND","session_not_found"):
+        return dict(category="agent_session_missing",next_action="refresh_directory_and_review_replacement",automatic_retry=False)
+    if code=="rollover_already_recorded":
+        return dict(category="agent_successor_exists",next_action="observe_prior_rollover_without_redispatch",automatic_retry=False)
     if code in ("context_required","context_changed","context_scope_mismatch","context_unavailable","context_archived","context_provider_mismatch","context_model_unavailable","context_running_handoff"):
         return dict(category="agent_context_precondition",next_action="review_exact_session_context_before_dispatch",automatic_retry=False)
     if code in ("cloudcli_auth_expired","cloudcli_auth_unavailable","cloudcli_websocket_auth_failed"):
@@ -31,6 +35,8 @@ def classify_job(row):
     failures=[]
     if -11 in codes or row.get("failure_reason")=="native_evaluator_sigsegv":
         failures.append("native_evaluator_sigsegv")
+    if "Fatal Python error: Segmentation fault" in errors and "_post_process_graph_tick" in errors:
+        failures.append("isaac_syntheticdata_step_crash")
     if "FrameTimestampError" in errors:
         failures.append("video_timestamp_mismatch")
     if "CUDA out of memory" in errors or "OutOfMemoryError" in errors:
