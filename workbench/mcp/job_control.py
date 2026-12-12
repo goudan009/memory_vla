@@ -577,8 +577,8 @@ class JobControl:
         if preview["preview_sha256"] != preview_sha256:
             raise _fail("request or checkpoint changed; obtain a fresh preview", "preview_mismatch")
         receipt = await self._post(kind, "start", config)
-        if kind == "benchmark" and _identity(kind, receipt) == "unknown":
-            raise _fail("Native benchmark start receipt missing exact job identity; inspect inventory; do not retry",
+        if kind in ("benchmark","evaluation","inference") and _identity(kind, receipt) == "unknown":
+            raise _fail("Native start receipt missing exact job identity; inspect inventory; do not retry",
                         "submission_unknown")
         if kind == "training" and _identity(kind, receipt) != config["run_id"]:
             raise _fail("Native training receipt missing exact run identity; inspect inventory; do not retry", "submission_unknown")
@@ -669,6 +669,10 @@ class JobControl:
                            "physical_steps", "steps", "task_progress")
                 result["episodes"] = [{k: r[k] for k in allowed if k in r}
                     for r in records[-100:] if isinstance(r, dict)]
+        from workbench.mcp.failure_analysis import classify_job
+        failure=classify_job(result)
+        if failure is not None:
+            result["failure_analysis"]=failure
         return {"ok": True, "status": "ok", "job": result}
 
     async def stop(self, kind: str, job_id: str) -> dict[str, Any]:
