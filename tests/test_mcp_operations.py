@@ -94,6 +94,31 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         value=await self.ops.artifact("evaluation","eval123","log_tail")
         self.assertEqual(value["value"],"evaluation error")
 
+    async def test_full_native_evaluation_log_pages(self):
+        import json
+        output=self.ops.root/"Output"/"B1k2026"/"eval"
+        (output/"env01").mkdir(parents=True)
+        (output/"job.json").write_text(json.dumps({"job_id":"eval123"}))
+        payload="a"*127+"汉"+"b"*300
+        (output/"env01"/"evaluator.log").write_text(payload,encoding="utf-8")
+        (output/"env01"/"evaluator-parent.log").symlink_to("/etc/passwd")
+        self.jobs.row={"output":str(output)}
+        catalog=await self.ops.artifact("evaluation","eval123","log_pages")
+        self.assertEqual([r["field"] for r in catalog["logs"]],["env01/evaluator.log"])
+        chunks=[]
+        offset=0
+        while offset is not None:
+            page=await self.ops.artifact("evaluation","eval123","log_pages",
+                "env01/evaluator.log",offset,1)
+            chunks.append(page["value"])
+            offset=page["next_offset"]
+        self.assertEqual("".join(chunks),payload)
+        with self.assertRaises(WorkbenchError):
+            await self.ops.artifact("evaluation","eval123","log_pages","../../etc/passwd")
+        with self.assertRaises(WorkbenchError):
+            await self.ops.artifact("evaluation","eval123","log_pages","env01/evaluator.log",9999)
+        self.assertFalse((await self.ops.artifact("evaluation","wrong","log_pages"))["available"])
+
     async def test_checkpoint_metadata_exact_identity_and_no_raw_contents(self):
         import json
         path="/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train011/step020000/checkpoint"

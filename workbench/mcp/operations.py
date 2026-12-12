@@ -374,6 +374,17 @@ class Operations:
                 fail("unsupported benchmark artifact")
             value = data["job"].get(artifact)
         elif kind == "evaluation":
+            if artifact == "log_pages":
+                from workbench.mcp.evaluation_logs import read_evaluation_log_page
+                try:
+                    page = await asyncio.to_thread(read_evaluation_log_page,
+                        self.root,row,job_id,field,offset,limit)
+                except ValueError as exc:
+                    fail(str(exc))
+                except OSError:
+                    fail("registered evaluation log unavailable","artifact_unavailable")
+                return dict(ok=True,kind=kind,job_id=job_id,artifact=artifact,
+                            available=page is not None,**(page or {}))
             if artifact in ("episodes","job","log_tail"):
                 value = (await self.jobs.detail(kind,job_id))["job"]
                 if artifact in ("episodes","log_tail"):

@@ -162,3 +162,7 @@ Checkpoint metadata query: get_resources(view=storage, action=browse, host=A100 
 
 Local CUDA engineering: specify runtime_profile=gr00t_gpu and gpu_index=<explicit local index> with script, artifacts and exact commit in existing preview/submit. Preview binds GPU UUID/minor. No additional GPU allocation lock; use only trusted project scripts. Existing CPU profile remains unchanged. A100 remote generic scripts are not yet supported.
 Storage compatibility: action=receipt, storage_operation=transfer_list/transfer_status/transfer_start (recipe_id; submit with matching preview digest), cleanup_preview/cleanup_status (cleanup_job_id). Transfer copies and verifies; does not clear source. No permanent deletion via MCP.
+
+### Native evaluation full log pages
+
+Use `get_results(view="artifact",kind="evaluation",job_id="<exact native ID>",artifact="log_pages")` to enumerate recorded evaluator and parent logs. Use `field` from that catalog, `offset=0`, `limit=50`; follow `next_offset` until null. Offsets are bytes and limit units are 128 bytes (1..200). Pages retain UTF-8 boundaries; logs can grow while running. Only fixed native log filenames within the registered job output are accepted. `log_tail` remains unchanged. No new tool schema required.

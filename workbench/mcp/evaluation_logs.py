@@ -39,8 +39,8 @@ def _tail(root, path, limit=2600):
         return ""
 
 
-def read_evaluation_logs(project, row, job_id):
-    """Read only fixed filenames beneath the registered native job output."""
+def _registered_output(project, row, job_id):
+    """Resolve only the output of the exact registered job."""
     if not isinstance(row.get("output"), str):
         return None
     try:
@@ -52,6 +52,55 @@ def read_evaluation_logs(project, row, job_id):
         return None
     job = _json_file(output, output / "job.json")
     if job.get("job_id", job.get("id")) != job_id:
+        return None
+    return output
+
+
+def read_evaluation_log_page(project, row, job_id, field=None, offset=0, limit=50):
+    """Catalog and page fixed evaluator logs; offset is bytes, limit in 128-byte units."""
+    import codecs
+    import os
+    if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 200:
+        raise ValueError("offset >= 0 and limit 1..200 required")
+    output = _registered_output(project, row, job_id)
+    if output is None:
+        return None
+    allowed = {}
+    for folder in ("", "env01/", "env02/", "env03/", "env04/"):
+        for filename in ("evaluator.log", "evaluator-parent.log"):
+            key = folder + filename
+            # Reject symlinks that alias another file, even within this job.
+            raw = output / key
+            path = _inside(output, raw)
+            if path == raw and path.is_file():
+                allowed[key] = path
+    if field is None:
+        return {"logs": [{"field": key, "bytes": path.stat().st_size}
+                         for key, path in allowed.items()],
+                "offset_unit": "bytes", "limit_unit": "128 bytes"}
+    if field not in allowed:
+        raise ValueError("select an exact registered evaluator log from the catalog")
+    with allowed[field].open("rb") as stream:
+        size = os.fstat(stream.fileno()).st_size
+        if offset > size:
+            raise ValueError("offset exceeds current log size")
+        stream.seek(offset)
+        data = stream.read(min(limit * 128, size - offset))
+    # Keep incomplete UTF-8 codepoints for the next page, not replacement characters.
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    value = decoder.decode(data, final=offset + len(data) >= size)
+    pending, _ = decoder.getstate()
+    end = offset + len(data) - len(pending)
+    return {"field": field, "value": value, "offset": offset,
+            "next_offset": end if end < size else None,
+            "bytes": size, "read_bytes": end - offset,
+            "offset_unit": "bytes", "limit_unit": "128 bytes"}
+
+
+def read_evaluation_logs(project, row, job_id):
+    """Read only fixed filenames beneath the registered native job output."""
+    output = _registered_output(project, row, job_id)
+    if output is None:
         return None
     parent = _json_file(output, output / "runner.json")
     folders = [output]
