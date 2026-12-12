@@ -150,8 +150,8 @@ def allocate_agent_identity(records,target):
         if session:
             by_session[session]=identity
         return identity
-    if target.get("predecessor_session_id"):
-        target.setdefault("predecessor_identity",reserve(target["predecessor_session_id"]))
+    if target.get("predecessor_session_id") and not target.get("predecessor_identity"):
+        target["predecessor_identity"]=reserve(target["predecessor_session_id"])
     if not target.get("identity"):
         target["identity"]=reserve(target.get("session_id"))
     return target
@@ -197,6 +197,12 @@ def role_directory(records):
     for predecessor,successor in successors.items():
         if predecessor in bindings:
             bindings[predecessor]["successor_session_id"]=successor
+        if successor in bindings:
+            bindings[successor]["predecessor_session_id"]=predecessor
+            previous=next((v for v in history.values() if v["session_id"]==predecessor
+                           and v["role_key"]==bindings[successor].get("role_key")),None)
+            if previous:
+                bindings[successor]["predecessor_display_name"]=previous["display_name"]
     for row in history.values():
         row["successor_session_id"]=successors.get(row["session_id"])
         row["status"]="superseded" if row["successor_session_id"] else "registered"
