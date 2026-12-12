@@ -702,11 +702,18 @@ class CloudCLIClient:
         websocket: Any,
         session_id: str,
     ) -> None:
+        idle_observations=0
         try:
             while True:
                 try:
                     event = await asyncio.wait_for(websocket.recv(), timeout=60)
                 except asyncio.TimeoutError:
+                    try:
+                        idle_observations=0 if await self._is_running(session_id) else idle_observations+1
+                        if idle_observations>=2:
+                            break
+                    except CloudCLIError:
+                        idle_observations=0
                     continue
                 if isinstance(event, bytes):
                     event = event.decode("utf-8", errors="replace")
@@ -716,8 +723,9 @@ class CloudCLIClient:
                     continue
                 if not isinstance(payload, dict):
                     continue
-                if payload.get("sessionId") not in {None, session_id}:
+                if payload.get("sessionId") != session_id:
                     continue
+                idle_observations=0
                 if payload.get("kind") == "complete":
                     break
         except Exception:
@@ -736,44 +744,69 @@ class CloudCLIClient:
         expected_ack: str | None = None,
         wait_seconds: float = 2.0,
     ) -> tuple[bool, dict[str, Any] | None]:
+        # Snapshot existing user message identities before dispatch. A welcome,
+        # heartbeat, unrelated frame or pre-existing message is not acceptance.
+        content = frame.get("content", "")
+        def matches(message):
+            return (message.get("role") == "user" and
+                    message.get("content") == _message_text(content) and
+                    isinstance(message.get("id"),str) and bool(message["id"]))
+        try:
+            before = await self.get_agent_messages(session_id,limit=100)
+            prior_ids = {m["id"] for m in before["messages"] if matches(m)}
+        except (CloudCLIError, KeyError, TypeError):
+            # Without the baseline, a repeated identical message cannot
+            # establish that this attempt was accepted.
+            prior_ids = None
         websocket = await self._connect_chat()
         accepted = False
+        sent = False
         try:
+            # A transport exception during send may still mean delivery.
+            sent = True
             await websocket.send(
                 json.dumps(frame, ensure_ascii=False, separators=(",", ":"))
             )
-            deadline = asyncio.get_running_loop().time() + wait_seconds
+            deadline = asyncio.get_running_loop().time() + max(2.0,wait_seconds)
             while asyncio.get_running_loop().time() < deadline:
                 remaining = deadline - asyncio.get_running_loop().time()
                 try:
                     event = await asyncio.wait_for(
                         self._receive_json(websocket),
-                        timeout=max(0.05, remaining),
+                        timeout=min(0.5,max(0.05,remaining)),
                     )
                 except asyncio.TimeoutError:
-                    break
-                if event.get("sessionId") not in {None, session_id}:
-                    continue
-                if event.get("kind") == "protocol_error":
-                    return False, event
-                if expected_ack is not None:
-                    if event.get("kind") == expected_ack:
+                    event = {}
+                if event.get("sessionId") == session_id:
+                    if event.get("kind") == "protocol_error":
+                        # Do not expose arbitrary event payloads.
+                        return False, {"kind":"protocol_error","code":"CLOUDCLI_REJECTED","sessionId":session_id}
+                    if expected_ack and event.get("kind") == expected_ack and (
+                            not event.get("messageId") or event.get("messageId")==frame.get("messageId")):
                         accepted = True
                         break
-                    continue
-                accepted = True
-                break
-            if not accepted:
-                accepted = await self._is_running(session_id)
+                if prior_ids is not None:
+                    try:
+                        history = await asyncio.wait_for(self.get_agent_messages(session_id,limit=100),
+                                                        timeout=max(0.05,deadline-asyncio.get_running_loop().time()))
+                        if any(matches(m) and m["id"] not in prior_ids for m in history["messages"]):
+                            accepted = True
+                            break
+                    except (CloudCLIError, asyncio.TimeoutError, KeyError, TypeError):
+                        pass
             if accepted:
                 self._retain_until_complete(websocket, session_id)
                 websocket = None
                 return True, None
-            return False, {
-                "kind": "protocol_error",
-                "code": "SUBMISSION_UNCONFIRMED",
-                "sessionId": session_id,
-            }
+            # Keep the socket alive for an in-flight turn, but do not assert
+            # delivery based solely on process liveness.
+            self._retain_until_complete(websocket,session_id)
+            websocket = None
+            return False, {"kind":"submission_uncertain","code":"SUBMISSION_UNCONFIRMED","sessionId":session_id}
+        except Exception:
+            if sent:
+                return False, {"kind":"submission_uncertain","code":"SUBMISSION_UNCONFIRMED","sessionId":session_id}
+            raise
         finally:
             if websocket is not None:
                 try:
@@ -862,8 +895,8 @@ class CloudCLIClient:
             "model": settings.model,
             "effort": settings.effort,
             "permission_mode": "acceptEdits",
-            "submitted": submitted,
-            "status": "submitted" if submitted else "not_submitted",
+            "submitted": submitted if not (error or {}).get("kind") == "submission_uncertain" else None,
+            "status": "submitted" if submitted else "submission_unknown" if (error or {}).get("kind") == "submission_uncertain" else "not_submitted",
             "error": error,
         }
 
@@ -916,8 +949,8 @@ class CloudCLIClient:
                 return {
                     "ok": submitted,
                     "session_id": session_id,
-                    "submitted": submitted,
-                    "status": "steered" if submitted else "not_submitted",
+                    "submitted": submitted if not (error or {}).get("kind") == "submission_uncertain" else None,
+                    "status": "steered" if submitted else "submission_unknown" if (error or {}).get("kind") == "submission_uncertain" else "not_submitted",
                     "error": error,
                 }
 
@@ -934,8 +967,8 @@ class CloudCLIClient:
                 "model": settings.model,
                 "effort": settings.effort,
                 "permission_mode": "acceptEdits",
-                "submitted": submitted,
-                "status": "submitted" if submitted else "not_submitted",
+                "submitted": submitted if not (error or {}).get("kind") == "submission_uncertain" else None,
+                "status": "submitted" if submitted else "submission_unknown" if (error or {}).get("kind") == "submission_uncertain" else "not_submitted",
                 "error": error,
             }
 
@@ -986,10 +1019,13 @@ class CloudCLIClient:
                 and m["content"].split("\n", 1)[0] == marker
             ]
             latest["running"] = running
+            latest["history_total"] = history.get("total")
+            latest["history_visible"] = len(messages)
             if len(matches) > 1:
                 return {**latest, "ok": False, "status": "ambiguous_request"}
             if not matches:
                 latest["status"] = "request_not_visible"
+                latest["observation"] = "empty_history" if not messages else "marker_not_in_visible_page"
                 idle_signature = None
             else:
                 index = matches[0]
