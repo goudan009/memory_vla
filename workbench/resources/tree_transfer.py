@@ -163,8 +163,16 @@ def advance(state,record):
             observed=stamp(target)
             if (observed["dev"],observed["ino"])!=(expected["dev"],expected["ino"]):
                 raise ValueError("published destination identity mismatch")
+            # Rename can alter root ctime, but never the child identities.
+            actual=inventory(target)
+            verified=state["verified_inventory"]
+            if len(actual)!=len(verified) or any(
+                    {k:v for k,v in a.items() if not (a["path"]=="." and k=="ctime")} !=
+                    {k:v for k,v in b.items() if not (b["path"]=="." and k=="ctime")}
+                    for a,b in zip(actual,verified)):
+                raise ValueError("published tree changed before receipt recovery")
         elif present(payload) and not present(target):
-            if stamp(payload)!=expected:
+            if stamp(payload)!=expected or inventory(payload)!=state["verified_inventory"]:
                 raise ValueError("staged publication identity changed")
             if inventory(source)!=rows:
                 raise ValueError("source changed before publication")
@@ -177,7 +185,7 @@ def advance(state,record):
     if present(target):
         raise ValueError("destination occupied; no overwrite")
     if state["phase"]=="allocate":
-        stage.mkdir(exist_ok=True)
+        stage.mkdir(mode=0o700,exist_ok=True)
         for row in rows:
             if row["kind"]=="dir":
                 item_path(payload,row).mkdir(exist_ok=True)
@@ -219,13 +227,20 @@ def advance(state,record):
                 os.fsync(out.fileno())
             state["copied_bytes"]+=amount
         elif state["phase"]=="verify":
-            if stamp(dst)["size"]!=row["size"]:
+            current=stamp(dst)
+            if current["size"]!=row["size"]:
                 raise ValueError("staged size mismatch")
+            previous=state.get("verify_stamp")
+            if off and current!=previous:
+                raise ValueError("staged file changed during verification")
+            state["verify_stamp"]=current
             with src.open("rb") as inp,dst.open("rb") as out:
                 inp.seek(off);out.seek(off)
                 a,b=inp.read(amount),out.read(amount)
             if len(a)!=amount or a!=b:
                 raise ValueError("staged content mismatch")
+            if stamp(dst)!=current:
+                raise ValueError("staged file changed during verification")
             state["chunk_hashes"].append([row["path"],off,amount,hashlib.sha256(a).hexdigest()])
             state["verified_bytes"]+=amount
         else:
@@ -239,6 +254,7 @@ def advance(state,record):
                 dst.chmod(row["mode"])
             else:
                 state["verified_files"][row["path"]]=stamp(dst)
+                state.pop("verify_stamp",None)
             state["index"]+=1
             state["offset"]=0
         atomic(record,state)
@@ -254,7 +270,7 @@ def advance(state,record):
             for row in actual:
                 if row["kind"]=="file" and source_stamp(row)!=state["verified_files"].get(row["path"]):
                     raise ValueError("staged file changed after verification")
-            state.update(phase="publish",publish_identity=stamp(payload),
+            state.update(phase="publish",publish_identity=stamp(payload),verified_inventory=actual,
                          content_manifest_sha256=digest(state["chunk_hashes"]))
         atomic(record,state)
     return state
