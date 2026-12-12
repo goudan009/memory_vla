@@ -49,7 +49,7 @@ def _behavior_metadata(behavior):
     return dict(behavior_seed=42, behavior_seed_schedule=BEHAVIOR_SEED_SCHEDULE)
 
 
-def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None):
+def session_server_class(upstream_server, wrapper_class, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None):
     visual_seen = set()
     native_budget = dict(samples=0, bytes=0)
     if native_diagnostic and any((diagnostic, residual, behavior, visual, state_drift)):
@@ -90,6 +90,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
                     modality_config=template.modality_config, text_prompt=template.text_prompt,
                     control_mode=template.control_mode, obs_size=template.obs_size,
                     action_horizon=template.action_horizon)
+                if execution_steps is not None:
+                    from benchmarks.b1k2026.inference.action_chunk import install_action_chunk
+                    install_action_chunk(wrapper, execution_steps)
                 if diagnostic:
                     from benchmarks.b1k2026.evaluation.spatial_runtime import install_observer
                     install_observer(wrapper, *diagnostic)
@@ -141,9 +144,9 @@ def session_server_class(upstream_server, wrapper_class, diagnostic=None, residu
 
 
 @contextmanager
-def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None):
+def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=None, behavior=None, visual=None, state_drift=None, native_diagnostic=None, execution_steps=None):
     original = server_module.WebsocketPolicyServer
-    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic)
+    server_module.WebsocketPolicyServer = session_server_class(original, wrapper_module.B1KPolicyWrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, execution_steps)
     try:
         yield
     finally:
@@ -153,6 +156,7 @@ def isolated_sessions(server_module, wrapper_module, diagnostic=None, residual=N
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--official-script', required=True)
+    parser.add_argument('--execution-steps', type=int)
     parser.add_argument('--text-prompt')
     parser.add_argument('--kinematic-runtime')
     parser.add_argument('--spatial-diagnostics')
@@ -165,6 +169,16 @@ def main():
     parser.add_argument('--visual-grounding')
     parser.add_argument('--visual-grounding-output')
     args, upstream_args = parser.parse_known_args()
+    if args.execution_steps is not None:
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        from benchmarks.b1k2026.inference.action_chunk import validate_execution_steps
+        validate_execution_steps(args.execution_steps)
+        gate = argparse.ArgumentParser(add_help=False)
+        gate.add_argument('--control-mode')
+        native, _ = gate.parse_known_args(upstream_args)
+        if native.control_mode != 'receeding_horizon' or any((args.spatial_diagnostics, args.residual_diagnostic, args.behavior_seed is not None, args.visual_grounding)):
+            raise ValueError('explicit action chunk cannot combine isolated temporal diagnostics')
     visual = None
     state_drift = None
     if args.visual_grounding is not None:
@@ -257,7 +271,7 @@ def main():
                 or output.parent.name != 'native_diagnostics' or not output.name.endswith('-'+args.diagnostic_checkpoint_sha)):
             raise ValueError('invalid native diagnostic output identity')
         native_diagnostic = (str(output), args.diagnostic_checkpoint_sha)
-    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic):
+    with isolated_sessions(websocket_b1k_server, eval_b1k_wrapper, diagnostic, residual, behavior, visual, state_drift, native_diagnostic, args.execution_steps):
         if args.text_prompt is None:
             runpy.run_path(args.official_script, run_name='__main__')
         else:
