@@ -525,23 +525,13 @@ class CloudCLIClient:
             if full_path != self.project_path:
                 return None
 
-            model: str | None = None
-            model_error: str | None = None
-            if details.get("provider") == self.provider:
-                try:
-                    active = await self._active_model(session_id)
-                    value = active.get("model")
-                    model = value if isinstance(value, str) else None
-                except CloudCLIError as exc:
-                    model_error = exc.code
-
             running_entry = running_by_id.get(session_id)
             return {
                 "id": session_id,
                 "name": details.get("summary") or "Untitled Session",
                 "provider": details.get("provider"),
-                "model": model,
-                "model_error": model_error,
+                "model": None,
+                "model_error": None,
                 "status": (
                     "running"
                     if running_entry is not None
@@ -564,6 +554,18 @@ class CloudCLIClient:
             reverse=True,
         )
         owned.sort(key=lambda agent: 0 if agent.get("status") == "running" else 1)
+        selected=owned[:limit]
+        async def attach_model(row):
+            if row.get("provider")!=self.provider:
+                return
+            async with semaphore:
+                try:
+                    active=await self._active_model(row["id"])
+                    value=active.get("model")
+                    row["model"]=value if isinstance(value,str) else None
+                except CloudCLIError as exc:
+                    row["model_error"]=exc.code
+        await asyncio.gather(*(attach_model(row) for row in selected))
         resolved = len(ordered_ids) - len(read_errors)
         return {
             "ok": not ordered_ids or resolved > 0,
@@ -575,8 +577,11 @@ class CloudCLIClient:
                 else "error"
             ),
             "project_path": self.project_path,
-            "agents": owned[:limit],
+            "agents": selected,
             "total": len(owned),
+            "inventory_scope":"recent_100_plus_running",
+            "recent_has_more":recent.get("hasMore") if isinstance(recent.get("hasMore"),bool) else None,
+            "returned":len(selected),
             "read_errors": read_errors,
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         }
