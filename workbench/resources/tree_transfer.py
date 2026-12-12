@@ -228,6 +228,43 @@ def acknowledge_control(state,record):
         return True
     return state["state"]=="paused"
 
+def residue(state,record):
+    plan=state["plan"]
+    target=Path(plan["target"])
+    stage=target.parent/(".mcp-stage-tree-"+state["token"])
+    if stage.resolve()!=stage or target.parent.resolve()!=target.parent:
+        raise ValueError("unsafe staging path")
+    busy=worker_active(record)
+    logical=allocated=count=0
+    errors=0
+    if present(stage):
+        if not stage.is_dir() or stage.is_symlink():
+            raise ValueError("staging root is not a directory")
+        device=stage.stat().st_dev
+        for base,dirs,files in os.walk(stage,followlinks=False):
+            for name in dirs+files:
+                p=Path(base)/name
+                try:
+                    info=p.lstat()
+                    if info.st_dev!=device or stat.S_ISLNK(info.st_mode):
+                        errors+=1
+                        if name in dirs:dirs.remove(name)
+                        continue
+                    if stat.S_ISREG(info.st_mode):
+                        count+=1
+                        logical+=info.st_size
+                        allocated+=info.st_blocks*512
+                    elif not stat.S_ISDIR(info.st_mode):
+                        errors+=1
+                except OSError:
+                    errors+=1
+    active_after=worker_active(record)
+    return dict(state="ok",token=state["token"],transfer_state=state["state"],source=plan["source"],
+                destination=plan["target"],stage_exists=present(stage),logical_bytes=logical,
+                allocated_file_bytes=allocated,file_count=count,read_errors=errors,
+                worker_active=busy or active_after,stable_observation=not (busy or active_after or errors),
+                cleanup_authorized=False,source_retained=True)
+
 def observed(state,record):
     active=worker_active(record)
     command=desired(record)
@@ -516,6 +553,8 @@ def operate(request):
                     destination_inventory_sha256=digest(actual))
     if op=="tree_status":
         return observed(load(record,token,source),record)
+    if op=="tree_residue":
+        return residue(load(record,token,source),record)
     if op in ("tree_pause","tree_cancel","tree_resume"):
         if req.get("preview") is not False:
             raise ValueError("explicit transfer control required")
