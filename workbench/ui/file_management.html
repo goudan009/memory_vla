@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文件管理 · MemoryVLA</title>
+<style>
+:root{color-scheme:light;--ink:#18334e;--muted:#64778b;--line:#d7e1eb;--blue:#2165a7;--bg:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:20px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 12px}
+a{color:var(--blue)}section{background:white;border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}.wide{grid-column:1/-1}
+label{display:grid;gap:4px;color:var(--muted);font-size:12px}input,select,textarea,button{font:inherit;border:1px solid var(--line);border-radius:5px;padding:8px;background:white;color:var(--ink);min-width:0}
+input,select,textarea{width:100%}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}.primary{background:var(--blue);color:white;border-color:var(--blue)}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.row label{flex:1 1 100px}.stack{display:grid;gap:10px}
+.muted{color:var(--muted);font-size:12px}.path{overflow-wrap:anywhere}.entries{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:5px}
+.entry{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;overflow-wrap:anywhere}.entry:hover{background:#eef5fc}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;padding:10px;background:#f5f8fc;border-radius:5px;font-size:12px}
+progress{width:100%;height:12px;accent-color:var(--blue)}textarea{min-height:130px;resize:vertical}
+[hidden]{display:none!important}@media(max-width:760px){.grid{grid-template-columns:1fr}main{padding:10px}}
+</style></head><body><main>
+<header><div><h1>文件管理</h1><div class="muted">工作台存储后端 · 受管目录 · 复制保留源文件</div></div><a href="/?page=registry" target="_top">返回资源管理</a></header>
+<div class="grid">
+<section class="stack"><h2>目录与文件</h2><div class="row"><label>设备<select id="host"><option>4090</option><option>A100</option><option>A6000</option></select></label><button id="roots">刷新根目录</button></div>
+<label>受管根目录<select id="root"></select></label><label>目录路径<input id="dir"></label><div class="row"><button id="browse">浏览</button><button id="up">上一级</button><button id="prev">上一页</button><button id="next">下一页</button></div>
+<div id="entries" class="entries" aria-label="文件列表"></div><div id="selection" class="muted path"></div>
+</section>
+<section class="stack"><h2>文件操作</h2><label>操作<select id="op">
+<option value="read">读取文件</option><option value="mkdir">新建目录</option><option value="write">创建文本</option><option value="edit">编辑文本</option><option value="versions">历史版本</option><option value="version_read">读取历史版本</option><option value="version_restore">恢复历史版本</option><option value="copy">复制文件</option><option value="move">移动文件</option><option value="tree_copy">同机目录 / 大文件复制</option><option value="cross_register">跨设备目录复制</option></select></label>
+<label>文件 / 源路径<input id="path"></label><label id="dest-field" hidden>目标路径<input id="destination"></label><label id="target-field" hidden>目标设备<select id="target-host"><option>4090</option><option>A100</option><option>A6000</option></select></label>
+<label id="text-field" hidden>文本内容<textarea id="content"></textarea></label><label id="hash-field" hidden>当前文件 SHA-256<input id="hash" readonly></label><label id="version-field" hidden>历史版本<select id="version"></select></label>
+<div class="row"><button id="prepare" class="primary">查询 / 预览</button><button id="commit" disabled>执行已预览操作</button></div><pre id="result" role="status">选择目录或文件后操作。</pre>
+</section>
+<section class="stack"><h2>同机迁移事务</h2><label>源路径<input id="tree-path"></label><label>资源 ID（已注册资源可填）<input id="tree-source-id"></label><label>事务摘要<input id="tree-token"></label>
+<div class="row"><button id="tree-status">刷新</button><button id="tree-run">启动 Worker</button><button id="tree-pause">暂停</button><button id="tree-resume">恢复</button><button id="tree-cancel">取消</button><button id="tree-residue">暂存占用</button></div><progress id="tree-progress" max="100" value="0"></progress><pre id="tree-result" role="status">从复制提交自动填入，或输入已有事务摘要。</pre></section>
+<section class="stack"><h2>跨设备迁移</h2><label>已登记传输任务<select id="recipe"></select></label><div class="row"><button id="recipe-refresh">刷新任务列表</button><button id="recipe-status">查询状态</button><button id="recipe-preview">传输预检</button><button id="recipe-start" disabled class="primary">启动 / 续传</button></div><progress id="cross-progress" max="100" value="0"></progress><pre id="cross-result" role="status">复用已登记的 SHA-256 清单及现有传输 Worker。</pre><p class="muted">跨设备传输需要 4090 为其中一端；目标由资源清单确定。此页面不执行永久删除。</p></section>
+</div></main><script src="/file_management.js"></script></body></html>
