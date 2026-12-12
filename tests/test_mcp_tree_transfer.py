@@ -24,11 +24,12 @@ def finish(call,source,token):
 
 def test_multibatch_file_and_resume_tail(tmp_path,monkeypatch):
     a,b,call=setup_transfer(tmp_path)
-    monkeypatch.setattr(tree,"BATCH",4*1024*1024)
+    monkeypatch.setattr(tree,"BATCH",32*1024)
+    monkeypatch.setattr(tree,"CHUNK",8*1024)
     source=a/"big.bin";target=b/"big.bin"
     with source.open("wb") as f:
-        f.truncate(12*1024*1024+17)
-        f.seek(11*1024*1024);f.write(b"end")
+        f.truncate(96*1024+17)
+        f.seek(95*1024);f.write(b"end")
     p,r=begin(call,source,target)
     assert r["copied_bytes"]==16*1024*1024 and not target.exists()
     # Simulate bytes written before the durable offset update.
