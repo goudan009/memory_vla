@@ -36,9 +36,48 @@ FETCH_TIMEOUT = 180
 CHECKOUT_TIMEOUT = 120
 GIT_TIMEOUT = 45
 MAX_LOG = 12000
+# Only installed, operator-registered B1K environments; never a caller path.
+B1K_CPU_PREFIXES = (Path("/nvme3/envs/b1k2026-sim"), Path("/nvme3/envs/b1k2025-policy"))
+B1K_CPU_TESTS = {"tests/test_b1k2026_action_chunk.py"}
 
 
-def validate(branch, commit, tests):
+def select_runtime(tests, profile="auto"):
+    if profile not in ("auto", "service", "b1k_cpu"):
+        raise ValueError("unknown isolated CPU runtime profile")
+    if profile != "auto":
+        return profile
+    return "b1k_cpu" if tests and set(tests) <= B1K_CPU_TESTS else "service"
+
+
+def registered_b1k_runtime():
+    """Mount only interpreter and library tree of a registered installed environment.
+
+    No environment activation, home, model/data, conda metadata or GPU devices.
+    The process remains in the same offline bubblewrap sandbox.
+    """
+    for prefix in B1K_CPU_PREFIXES:
+        try:
+            root = prefix.resolve(strict=True)
+            if root not in B1K_CPU_PREFIXES:
+                continue
+            exe = (prefix / "bin/python").resolve(strict=True)
+            lib = (prefix / "lib").resolve(strict=True)
+            if not exe.is_file() or not lib.is_dir() or not lib.is_relative_to(root):
+                continue
+            if not (exe.is_relative_to(root) or exe.is_relative_to("/usr/bin")):
+                continue
+            argv = ["--ro-bind", str(exe), str(prefix / "bin/python"),
+                    "--ro-bind", str(lib), str(prefix / "lib")]
+            cfg = prefix / "pyvenv.cfg"
+            if cfg.is_file() and not cfg.is_symlink():
+                argv += ["--ro-bind", str(cfg), str(cfg)]
+            return str(prefix / "bin/python"), argv
+        except OSError:
+            continue
+    raise RuntimeError("registered B1K CPU Python environment unavailable")
+
+
+def validate(branch, commit, tests, runtime_profile="auto"):
     if not isinstance(branch,str) or not BRANCH.fullmatch(branch) or any(
             not p or p in (".","..") or p.endswith(".lock") or p.startswith(".")
             for p in branch.split("/")) or ".." in branch or branch.endswith("."):
@@ -51,16 +90,23 @@ def validate(branch, commit, tests):
     if len(set(tests))!=len(tests):
         raise ValueError("duplicate test path")
     return dict(branch=branch,expected_commit=commit,test_files=tests,timeout_seconds=TIMEOUT,
-                fetch_timeout_seconds=FETCH_TIMEOUT,checkout_timeout_seconds=CHECKOUT_TIMEOUT)
+                fetch_timeout_seconds=FETCH_TIMEOUT,checkout_timeout_seconds=CHECKOUT_TIMEOUT,
+                runtime_profile=select_runtime(tests, runtime_profile))
 
 
-def preview(branch, commit, tests):
-    plan=validate(branch,commit,tests)
+def preview(branch, commit, tests, runtime_profile="auto"):
+    plan=validate(branch,commit,tests,runtime_profile)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    try:
+        interpreter = (registered_b1k_runtime()[0] if plan["runtime_profile"] == "b1k_cpu"
+                       else trusted_python_dependencies()[0])
+        python_ready = Path(interpreter).is_file()
+    except (RuntimeError, OSError):
+        python_ready = False
     return dict(ok=True,status="preview",plan=plan,preview_sha256=sha,
                 sandbox="bubblewrap, offline, CPU only",
                 prerequisites={"bubblewrap":bool(shutil.which("bwrap")),
-                               "python":Path("/usr/bin/python3").is_file()})
+                               "python":python_ready})
 
 
 def receipt_path(root, request_id):
@@ -215,7 +261,7 @@ def runtime_mounts():
     return argv
 
 
-def sandbox_command(work, result, files):
+def sandbox_command(work, result, files, runtime_profile="service"):
     bwrap=shutil.which("bwrap")
     if not bwrap:
         raise RuntimeError("bubblewrap unavailable; no unsafe fallback")
@@ -231,8 +277,15 @@ def sandbox_command(work, result, files):
             argv += ["--symlink",os.readlink(p),p]
         elif Path(p).is_dir():
             argv += ["--ro-bind",p,p]
-    interpreter, deps = trusted_python_dependencies()
     argv += runtime_mounts()
+    if runtime_profile == "b1k_cpu":
+        interpreter, mounts = registered_b1k_runtime()
+        argv += mounts
+        deps = []
+    elif runtime_profile == "service":
+        interpreter, deps = trusted_python_dependencies()
+    else:
+        raise ValueError("invalid resolved runtime profile")
     dependency_paths = []
     for i, path in enumerate(deps):
         destination = "/opt/mcp-test-deps/" + str(i)
@@ -249,9 +302,9 @@ def sandbox_command(work, result, files):
     return argv
 
 
-def execute(root, request_id, branch, commit, tests, preview_sha256):
-    plan=validate(branch,commit,tests)
-    if preview(branch,commit,tests)["preview_sha256"]!=preview_sha256:
+def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto"):
+    plan=validate(branch,commit,tests,runtime_profile)
+    if preview(branch,commit,tests,runtime_profile)["preview_sha256"]!=preview_sha256:
         raise ValueError("matching isolated test preview required")
     p=receipt_path(root,request_id)
     p.parent.mkdir(parents=True,exist_ok=True)
@@ -277,7 +330,7 @@ def execute(root, request_id, branch, commit, tests, preview_sha256):
                 result=scratch/"result"
                 result.mkdir()
                 log=scratch/"test.log"
-                argv=sandbox_command(work,result,plan["test_files"])
+                argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"])
                 # Fixed resource limit, no arbitrary user arguments.
                 limiter=shutil.which("prlimit")
                 if not limiter:
