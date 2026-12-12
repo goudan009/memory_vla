@@ -12,6 +12,8 @@ RECIPES = {
         runtime_profile="gr00t_gpu",artifacts=["cuda.json"],timeout_seconds=120),
     "dataset_integrity": dict(title="Task40 数据完整性和维度",script="tests/engineering/dataset_probe.py",
         runtime_profile="gr00t_cpu",artifacts=["dataset.json"],timeout_seconds=120,data_id="task40_native"),
+    "full_action_distribution": dict(title="Task40 全量原始动作分位数",script="tests/engineering/full_action_distribution.py",
+        runtime_profile="gr00t_cpu",artifacts=["full_distribution.json"],timeout_seconds=240,data_id="task40_native"),
     "action_distribution": dict(title="Task40 动作分布抽样",script="tests/engineering/action_distribution.py",
         runtime_profile="gr00t_cpu",artifacts=["distribution.json"],timeout_seconds=120,data_id="task40_native"),
 }

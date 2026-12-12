@@ -9,6 +9,13 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(cfg["runtime_profile"],"gr00t_cpu")
         with self.assertRaises(ValueError):
             resolve("action_distribution","../tmp")
+    def test_full_raw_action_recipe(self):
+        cfg=resolve("full_action_distribution","train")
+        self.assertEqual(cfg["script_args"],["--split","train"])
+        self.assertEqual(cfg["artifacts"],["full_distribution.json"])
+        self.assertEqual(cfg["runtime_profile"],"gr00t_cpu")
+        with self.assertRaises(ValueError):
+            resolve("full_action_distribution","train",gpu_index=0)
     def test_gpu_explicit_and_no_cpu_gpu_mix(self):
         self.assertEqual(resolve("cuda_autograd",gpu_index=1)["gpu_index"],1)
         for name,kwargs in [("cuda_autograd",{}),("cpu_autograd",{"gpu_index":1}),("unknown",{})]:
@@ -18,4 +25,4 @@ class CatalogTest(unittest.TestCase):
         rows=list_recipes()
         rows[0]["artifacts"].clear()
         self.assertTrue(list_recipes()[0]["artifacts"])
-        self.assertEqual(len(rows),4)
+        self.assertEqual(len(rows),5)
