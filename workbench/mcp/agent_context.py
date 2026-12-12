@@ -6,6 +6,10 @@ import re
 
 SCOPE=re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{1,95}$")
 DIGEST=re.compile(r"^[a-f0-9]{64}$")
+SESSION=re.compile(r"^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$")
+ROLE_CATALOG={"mcp":"MCP工程管理","workbench":"工作台工程","data":"数据管理","action":"动作分析","git":"Git管理","training":"训练工程","evaluation":"评估工程"}
+# Message count is a review signal, not a measurement of the model context window.
+ROLLOVER_REVIEW_MESSAGES=1000
 MARKER=re.compile(r"^\[MemoryVLA request_id=([A-Za-z0-9._:-]+)\]$")
 
 def _headers(text):
@@ -15,13 +19,15 @@ def _headers(text):
     if lines and MARKER.fullmatch(lines[0]):
         lines=lines[1:]
     result={}
-    for line in lines[:8]:
-        match=re.fullmatch(r"【(任务|目的|范围|衔接|上下文)】(.*)",line)
+    for line in lines[:9]:
+        match=re.fullmatch(r"【(任务|目的|范围|衔接|上下文|前序会话|前序上下文|交接摘要)】(.*)",line)
         if match:
             key,value=match.groups()
             if key in result:
                 raise ValueError("duplicate dispatch header")
             result[key]=value.strip()
+        else:
+            break
     return result
 
 def parse_dispatch(text, *, creating=False):
@@ -34,9 +40,21 @@ def parse_dispatch(text, *, creating=False):
         if h.get("衔接") not in (None,"new") or h.get("上下文"):
             raise ValueError("new session has no previous context")
         h["衔接"]="new"
+        rollover=any(k in h for k in ("前序会话","前序上下文","交接摘要"))
+        if rollover:
+            if (not SESSION.fullmatch(h.get("前序会话","")) or not DIGEST.fullmatch(h.get("前序上下文",""))
+                or not 20<=len(h.get("交接摘要",""))<=1500):
+                raise ValueError("rollover requires predecessor session, current digest and 20..1500 character handoff summary")
+            h["衔接"]="rollover"
     elif h.get("衔接") not in ("continue","handoff") or not DIGEST.fullmatch(h.get("上下文","")):
         raise ValueError("require 【衔接】continue or handoff and exact 【上下文】 digest from session messages")
+    if not creating and any(k in h for k in ("前序会话","前序上下文","交接摘要")):
+        raise ValueError("predecessor fields are only for a new session")
     return h
+
+def role_for(scope):
+    role=scope.split(".",1)[0] if isinstance(scope,str) else None
+    return {"key":role,"name":ROLE_CATALOG.get(role,role)} if role else None
 
 def context_snapshot(history):
     messages=history.get("messages")
@@ -66,7 +84,10 @@ def context_snapshot(history):
             "last_task":h.get("任务"),"last_user_id":last_user.get("id"),
             "last_request_id":marker.group(1) if marker else None,
             "tail_id":tail_id,"history_total":total,"history_visible":len(messages),
-            "scope_evidence":"explicit_header" if scope else "unbound"}
+            "scope_evidence":"explicit_header" if scope else "unbound",
+            "role":role_for(scope),"rollover_review":total>=ROLLOVER_REVIEW_MESSAGES,
+            "rollover_reason":"long_message_history" if total>=ROLLOVER_REVIEW_MESSAGES else None,
+            "history_count_is_not_token_count":True}
 
 def check_dispatch(headers, snapshot):
     if snapshot.get("sha256") is None:
@@ -77,3 +98,48 @@ def check_dispatch(headers, snapshot):
         if snapshot.get("scope")!=headers.get("范围"):
             return "context_scope_mismatch"
     return None
+
+
+def check_rollover(headers,snapshot,*,running,archived=False):
+    if snapshot.get("sha256") is None or snapshot.get("state")!="visible":
+        return "context_unavailable"
+    if headers.get("前序上下文")!=snapshot["sha256"]:
+        return "context_changed"
+    if running:
+        return "context_running_handoff"
+    if archived:
+        return "context_archived"
+    if snapshot.get("scope") and snapshot["scope"]!=headers.get("范围"):
+        return "context_scope_mismatch"
+    return None
+
+def ledger_target(headers,session_id=None):
+    target={"scope":headers["范围"],"mode":headers["衔接"]}
+    if session_id is not None:
+        target.update(session_id=session_id,context_sha256=headers["上下文"])
+    if headers["衔接"]=="rollover":
+        target.update(predecessor_session_id=headers["前序会话"],predecessor_context_sha256=headers["前序上下文"],
+                      handoff_sha256=hashlib.sha256(headers["交接摘要"].encode()).hexdigest())
+    return target
+
+def role_directory(records):
+    # Only persisted, positively confirmed dispatches establish a binding.
+    # Order by completion time, then creation time; no inference from names.
+    bindings={}
+    successors={}
+    for request_id,record in sorted(records.items(),key=lambda item:(item[1].get("updated_at",""),item[1].get("created_at",""),item[0])):
+        target=record.get("agent_target") or {}
+        result=record.get("result") or {}
+        session=target.get("session_id")
+        if not session or result.get("submitted") is not True or result.get("ok") is not True:
+            continue
+        bindings[session]={"session_id":session,"scope":target["scope"],"role":role_for(target["scope"]),
+                           "request_id":request_id,"mode":target["mode"],"updated_at":record.get("updated_at")}
+        predecessor=target.get("predecessor_session_id")
+        if predecessor:
+            successors[predecessor]=session
+    for predecessor,successor in successors.items():
+        if predecessor in bindings:
+            bindings[predecessor]["successor_session_id"]=successor
+    return {"catalog":ROLE_CATALOG,"bindings":list(bindings.values()),"successors":successors,
+            "source":"confirmed_mcp_dispatch_receipts","not_live_availability":True}
