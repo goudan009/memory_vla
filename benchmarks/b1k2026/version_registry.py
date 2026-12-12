@@ -14,8 +14,8 @@ VERSION_SPECS={
 if len({s["folder"] for s in VERSION_SPECS.values()})!=len(VERSION_SPECS):
     raise ValueError("duplicate model artifact namespace")
 FOLDER_VERSIONS={spec["folder"]:version for version,spec in VERSION_SPECS.items()}
-VERSION_FOLDERS=tuple(FOLDER_VERSIONS)
-REGISTERED_VERSIONS=tuple(VERSION_SPECS)
+VERSION_FOLDERS=tuple(sorted(FOLDER_VERSIONS))
+REGISTERED_VERSIONS=tuple(FOLDER_VERSIONS[folder] for folder in VERSION_FOLDERS)
 
 def version_folder(version):
     try:
@@ -35,6 +35,32 @@ def runtime_profile(version):
 
 def catalog_status(version):
     profile=runtime_profile(version)
+    available=profile in ("native","geometry")
     return {"version":version,"runtime_profile":profile,
-            "launch_ready":profile!="visual_pending",
-            "launch_reason":"V0.3 strict real-observation inference acceptance pending" if profile=="visual_pending" else "subject to exact checkpoint and native preview"}
+            "launch_ready":available,
+            "launch_reason":"subject to exact checkpoint and native preview" if available else "strict model-specific inference runtime acceptance pending"}
+
+
+def validate_registered_training(version,request,device):
+    """Dispatch the registered scientific recipe through one explicit hook table.
+
+    Native base configuration still has its existing per-request validator.
+    Unknown adapter profiles are rejected instead of falling back to V0.0.
+    """
+    hook=VERSION_SPECS[version]["training_validator"]
+    if hook is None:
+        if version!="V_0_0":
+            raise ValueError("registered version requires an explicit training implementation")
+        return False
+    if hook=="geometry_submission":
+        from benchmarks.b1k2026.training.geometry_submission import validate_recipe
+        validate_recipe(request)
+    elif hook=="v02_fk_submission":
+        from benchmarks.b1k2026.training.v02_fk_submission import validate_recipe
+        validate_recipe(dict(request,version=version),device=device)
+    elif hook=="v03_visual_submission":
+        from benchmarks.b1k2026.training.v03_visual_submission import validate_recipe
+        validate_recipe(request,device=device)
+    else:
+        raise ValueError("registered training validator is not implemented: "+str(hook))
+    return True
