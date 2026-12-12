@@ -455,6 +455,17 @@ class Operations:
     async def options(self, kind, field=None, offset=0, limit=50):
         if kind not in ROUTES:
             fail("kind must be training/inference/evaluation/benchmark")
+        if kind == "evaluation" and field in ("pipeline_status","inference_reaper"):
+            data=await self.workbench._request("/api/launch/pipeline",params={"benchmark":BENCHMARK})
+            if not isinstance(data,dict) or data.get("available") is not True:
+                fail("evaluation pipeline unavailable")
+            if field=="inference_reaper":
+                return dict(ok=True,kind=kind,value=data.get("reaper_health") or {"state":"unavailable"})
+            rows=[]
+            for row in data.get("jobs") or []:
+                if isinstance(row,dict):
+                    rows.append({k:row[k] for k in ("id","state","message","stage","evaluation_id","service","error_phase","error_type","service_released","service_release_state","service_release_error","updated_at") if k in row})
+            return dict(ok=True,kind=kind,**bounded(rows,offset,limit,None))
         if kind == "evaluation" and field == "auto_evaluation_queue":
             data = await self.workbench._request("/api/training/auto-evaluation")
             return dict(ok=True, kind=kind, **bounded(data, offset, limit, None))
