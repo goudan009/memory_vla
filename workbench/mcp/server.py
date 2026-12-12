@@ -806,6 +806,22 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         data_split=cfg.get("data_split")
         gpu_index=cfg.get("gpu_index")
         background=True
+    if storage_operation == 'file_manage':
+        # Compatibility with installed connector schema: script_args contains
+        # exactly one JSON object, not shell arguments or executable content.
+        if action!='receipt' or receipt_view!='detail' or not isinstance(script_args,list) or len(script_args)!=1:
+            return _missing('file_manage uses action=receipt, recipe_id=host, script_args=[JSON object]')
+        try:
+            req=json.loads(script_args[0])
+            if not isinstance(req,dict):
+                raise ValueError('file request must be object')
+            async def file_call():
+                return await operations.file_management(recipe_id,req,preview,preview_sha256)
+            if req.get('op') not in ('roots','list','read','status') and not preview:
+                return await _run_write(request_id,{'tool':'file_management','host':recipe_id,'request':req,'preview_sha256':preview_sha256},file_call)
+            return await file_call()
+        except Exception as exc:
+            return _error_result(exc)
     if storage_operation is not None:
         if action != 'receipt' or receipt_view != 'detail':
             return _missing('storage operation uses action=receipt compatibility route')
