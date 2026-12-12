@@ -74,6 +74,8 @@ class NativeInferenceManager:
         return dict(benchmark='b1k2026', host=self.bind_host, gpus=self._gpus(),
             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
             session_isolation='connection-v1', max_envs_per_service=4,
+            action_execution=dict(default='temporal_ensemble', modes=['temporal_ensemble','receeding_horizon'],
+                                  execution_steps=dict(min=1,max=16,default=None),engineering_only=True),
             checkpoints=[dict(c, version=c.get('version','V_0_0'), method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
 
     @staticmethod
