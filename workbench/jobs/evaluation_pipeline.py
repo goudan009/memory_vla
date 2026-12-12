@@ -456,6 +456,7 @@ class EvaluationPipeline:
             if not isinstance(services, list) or any(not isinstance(s, dict) for s in services):
                 raise ValueError("inference inventory unavailable")
             by_id = {e.get("id"): e for e in evaluations if e.get("id")}
+            release_errors=[]
             for service in services:
                 if service.get("state") not in ("ready", "loading") or service.get("lifecycle") == "persistent":
                     continue
@@ -505,4 +506,7 @@ class EvaluationPipeline:
                 except Exception as exc:
                     # Re-observe on next tick; never force kill. Make the
                     # backend failure visible to the periodic health receipt.
-                    raise RuntimeError("temporary service release failed: "+str(exc)[:500]) from exc
+                    release_errors.append(str(exc)[:200])
+                    continue
+            if release_errors:
+                raise RuntimeError("temporary service release failed: "+"; ".join(release_errors[:5]))
