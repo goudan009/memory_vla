@@ -198,7 +198,7 @@ class Operations:
         if set(req)-{"op","path","destination","text","trash_token","offset","limit","token","transaction_id"}:
             fail("unknown file management fields")
         op=req.get("op")
-        if op not in ("roots","list","read","status","mkdir","write","copy","move","trash","restore","purge","tree_copy","tree_continue","tree_status"):
+        if op not in ("roots","list","read","status","mkdir","write","copy","move","trash","restore","purge","tree_copy","tree_continue","tree_status","tree_run"):
             fail("unknown file management operation")
         payload=dict(req)
         if op not in ("roots","list","read","status","tree_status"):
