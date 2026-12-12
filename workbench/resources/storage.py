@@ -217,6 +217,27 @@ class StorageService:
                 # Only explicit registrations, not the full discovered catalog.
                 return {'state':'ok','host':host,'sources':[{'id':r['id'],'path':clean_path(r['path']),'kind':r['kind'],'name':r.get('name')}
                     for r in self.registered() if r.get('host')==host and r.get('kind') in ('dataset','weights') and r.get('registered') is True]}
+            if isinstance(req,dict) and req.get('op')=='resource_dependencies':
+                if set(req)-{'op','path','source_id'}:
+                    raise ValueError('exact registered resource required')
+                matches=[r for r in self.registered() if r.get('host')==host and r.get('id')==req.get('source_id')
+                    and r.get('registered') is True and r.get('kind') in ('dataset','weights')]
+                if len(matches)!=1 or req.get('path') not in (clean_path(matches[0]['path']), (matches[0].get('relocation') or {}).get('previous_path')):
+                    raise ValueError('exact registered resource or previous relocation path required')
+                audit_request={'path':req['path'],'project':project,'training':paths.get('training',project+'/training')}
+                if host=='4090':
+                    from workbench.resources.resource_dependencies import audit
+                    result=audit(audit_request)
+                else:
+                    source=Path(__file__).with_name('resource_dependencies.py').read_text()
+                    completed=subprocess.run(['ssh','-o','BatchMode=yes','-o','ConnectTimeout=5',device['host'],
+                        'python3 -c '+shlex.quote(source)],input=json.dumps(audit_request),text=True,capture_output=True,timeout=60)
+                    if completed.returncode:
+                        raise ValueError('resource dependency host unavailable')
+                    result=json.loads(completed.stdout)
+                    if result.get('error'):
+                        raise ValueError(result['error'])
+                return {**result,'host':host,'source_id':req['source_id']}
             if isinstance(req,dict) and req.get('op') in ('resource_adopt','resource_adopt_status'):
                 from workbench.resources.resource_adoption import adopt
                 return {**adopt(self,host,req),'host':host}
