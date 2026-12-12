@@ -7,7 +7,7 @@
   const finite=value=>typeof value==='number'&&Number.isFinite(value);
   const endpoint=(prefix,action,device,benchmark)=>prefix+action+(action.includes('?')?'&':'?')+new URLSearchParams({device,...(benchmark?{benchmark}:{})});
   const readonly={can_stop:false,can_cancel:false,can_delete:false,resume:{available:false}};
-  const versionLabel=value=>String(value??'未登记版本').replace(/^V_?(\d+(?:_\d+)*)$/i,(_,v)=>'V'+v.replaceAll('_','.'));
+  const versionLabel=value=>String(value??'未登记版本').toUpperCase()==='ACT'?'ACT':String(value??'未登记版本').replace(/^V_?(\d+(?:_\d+)*)$/i,(_,v)=>'V'+v.replaceAll('_','.'));
   function continuationIdentity(job){
     if(job?.benchmark!=='b1k2026'||job.category!=='additive_training'||typeof job.training_run_id!=='string')return null;
     const m=String(job.run||'').match(/^(b1k2026__v0__v00__train\d{3,})__(append|correction)(\d{3})$/);
@@ -38,6 +38,10 @@
   // Display aliases only: identity, navigation keys and on-disk paths stay unchanged.
   function directory(record,mode='eval'){
     const raw=record._raw||record,p=record.policy_identity||raw.policy_identity||record.configuration?.policy_identity||{},ti=p.training_identity||raw.training_identity||raw.serve_spec?.training_identity||{};
+    if(raw.method_family==='ACT'||raw.version==='ACT'){
+      const engineering=String(raw.run||raw.training_id||raw.id||'ACT').match(/engineering\d+$/)?.[0]||'工程训练';
+      return [{kind:'family',label:'ACT'},{kind:'version',label:'ACT 工程'},{kind:'train',label:engineering}];
+    }
     const path=v=>typeof v==='string'?v:v?.path;
     const paths=[raw.folder,raw.output,raw.artifact_path,record.path,record._folder,ti.run_id,p.training_id,raw.run,raw.run_id,path(p.checkpoint),path(raw.checkpoint)].filter(v=>typeof v==='string');
     const number=kind=>paths.map(v=>v.match(new RegExp('(?:^|/|__)'+kind+'_?(\\d+)(?=/|__|$)','i'))).find(Boolean)?.[1];
@@ -114,7 +118,7 @@
       gpus:Array.isArray(j.gpus)?j.gpus.join(','):j.gpu_index==null?null:String(j.gpu_index),...nativeBudget(j,c),
       last:last?{loss:loss?.loss,loss_step:loss?.step,seconds:last.step_seconds,decisions_per_second_end_to_end:last.samples_per_second,throughput_unit:'样本 / 秒',peak_allocated_gib:finite(last.cuda_peak_bytes)?last.cuda_peak_bytes/1024**3:null}:j.last,
       parameter_summary:d?{learning_rate:f.learning_rate,global_decisions:c.batch?.effective,checkpoint:c.request?.base_checkpoint}:j.parameter_summary,
-      delete_block_reason:j.delete_block_reason||''};
+      method:j.method_family==='ACT'?'ACT':'baseline',delete_block_reason:j.delete_block_reason||''};
   }
   function nativeDetail(d){
     const c=d.configuration||{},q=c.request||{},f=q.finetune||{},i=d.checkpoint_index;
@@ -445,6 +449,7 @@
     if(!task||task!==policy.task_name)throw Error('评估任务必须与所选推理服务一致');
     if(!['single1','single2','dual1','dual2'].includes(values.mode))throw Error('请选择有效运行方式');
     const count=nativeEnvironmentCount(values.mode),selfTrained=policy.method==='self_trained';
+    const act=policy.method_family==='ACT'||policy.version==='ACT'||policy.method==='act'||identity?.method_family==='ACT';
     const stage=values.stage_selection;
     const scope=identity?.training_scope||policy?.serve_spec?.training_scope||policy?.training_scope;
     if(selfTrained&&scope?.kind==='unknown')throw Error('训练数据范围待核实，无法评估');
@@ -466,6 +471,17 @@
     if(!Number.isInteger(attempt)||attempt<1||attempt>99)throw Error('尝试编号须为 1–99 的整数');
     if(values.gpu_index===''||!Number.isInteger(gpu)||gpu<0||!notes)throw Error('请选择 GPU 并填写简短版本备注');
     if(!Number.isInteger(port)||port<1024||port>65535)throw Error('策略端口须为 1024–65535 的整数');
+    if(act){
+      if(task!=='make_microwave_popcorn'||count!==1)throw Error('ACT 当前只支持 Task40 单卡单环境评估');
+      const checkpoint=identity?.checkpoint||(typeof policy.checkpoint==='string'?policy.checkpoint:policy.checkpoint?.path);
+      const sha=identity?.checkpoint_sha256||policy.checkpoint_sha256;
+      if(!checkpoint||!sha||sha!==policy.checkpoint_sha256)throw Error('ACT 权重、SHA256 与推理服务不一致');
+      return {method_family:'ACT',version:'ACT',benchmark:'b1k2026',protocol:'b1k2026_websocket',task,
+        instance,seed,rollouts,gpu_index:gpu,policy_host:policy.host,policy_port:port,
+        use_existing_policy:true,video_steps_per_render:videoSteps,record_video:values.record_video,
+        notes,attempt,model_role:'act',language_mode:'none',engineering_only:true,
+        checkpoint,checkpoint_sha256:sha};
+    }
     if(selfTrained&&(!identity?.checkpoint||!identity.checkpoint_sha256||
         identity.checkpoint!==policy.checkpoint||identity.checkpoint_sha256!==policy.checkpoint_sha256||!identity.tasks?.includes(Number(values.task))))
       throw Error('训练权重、SHA256 与任务必须匹配所选推理服务');

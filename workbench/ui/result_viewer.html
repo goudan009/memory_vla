@@ -2613,8 +2613,13 @@
         if(!known?.checkpoint_sha256||!known?.model_role)throw Error('请选择已登记、具有 SHA256 的模型权重');
         const taskId=({turning_on_radio:0,make_microwave_popcorn:40})[inference.task];
         if(!known.tasks?.includes(taskId))throw Error('所选权重不支持此任务');
-        draft.policy={benchmark,state:'ready',host:draft.host,port:draft.port,checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,method:known.model_role,task_name:inference.task,language:{mode:inference.language_mode},session_isolation:inferenceOptions.session_isolation};
-        draft.identity=known.model_role==='self_trained'?{checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,tasks:known.tasks,language_mode:known.language_mode||inference.language_mode}:null;
+        const act=known.method_family==='ACT'||known.version==='ACT';
+        draft.policy={benchmark,state:'ready',host:draft.host,port:draft.port,checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,method:known.model_role,
+          method_family:act?'ACT':known.method_family,version:act?'ACT':known.version,task_name:inference.task,
+          language:{mode:act?'none':inference.language_mode},session_isolation:inferenceOptions.session_isolation};
+        draft.identity=act?{checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,tasks:known.tasks,
+          language_mode:'none',method_family:'ACT',run:known.run_id,optimizer_step:known.step}:
+          known.model_role==='self_trained'?{checkpoint:known.path,checkpoint_sha256:known.checkpoint_sha256,tasks:known.tasks,language_mode:known.language_mode||inference.language_mode}:null;
         draft.task=taskId;
       }
     }else{
@@ -2967,6 +2972,13 @@
     if(lineageCheckpointError)throw Error(lineageCheckpointError);
     if($('inference-gpu').value==='') throw Error('请选择推理 GPU');
     if(!validInferencePort($('inference-port').value))throw Error('请选择 1–65535 之间的整数服务端口');
+    const known=inferenceOptions?.checkpoints?.find(c=>c.path===$('inference-checkpoint').value.trim());
+    if(window.benchmarkWorkbench?.current()==='b1k2026'&&(known?.method_family==='ACT'||known?.version==='ACT')){
+      if(!known?.checkpoint_sha256||!known.tasks?.includes(40))throw Error('ACT 权重缺少 SHA256 或 Task40 映射');
+      if($('inference-native-task').value!=='make_microwave_popcorn')throw Error('ACT 当前只支持 Task40');
+      return {method_family:'ACT',benchmark:'b1k2026',checkpoint:known.path,gpu_index:Number($('inference-gpu').value),
+        port:Number($('inference-port').value),task:40,lifecycle:$('inference-lifecycle').value};
+    }
     const result={checkpoint:$('inference-checkpoint').value.trim(),gpu_index:Number($('inference-gpu').value),
       port:Number($('inference-port').value),source_dir:$('inference-source').value.trim(),
       python_path:$('inference-python').value.trim(),seed:Number($('inference-seed').value),
@@ -3192,7 +3204,8 @@
       if(!actual)throw Error('服务身份已变化，未发送关闭请求');
       if(scope!==window.benchmarkWorkbench?.current()||activePage!=='launch'||Object.keys(launchDeviceErrors).length||pipelineStatusError||linkedEvaluations(actual.host,actual.port).length)throw Error('关联评估状态变化，未发送关闭请求');
       if(!['ready','loading'].includes(actual.state))throw Error('服务状态已变化，未发送关闭请求');
-      const result=await inferenceAPI('stop',{pid:actual.pid,port:Number(actual.port),checkpoint:actual.checkpoint,start_ticks:actual.start_ticks},device);
+      const result=await inferenceAPI('stop',{pid:actual.pid,port:Number(actual.port),checkpoint:actual.checkpoint,start_ticks:actual.start_ticks,
+        method_family:actual.method_family||actual.serve_spec?.method_family},device);
       launchMessage(result.state==='stopped'?'服务 '+actual.port+' 已关闭':'已发送关闭请求，等待设备确认端口 '+actual.port+' 退出','info');
       await refreshAllInference();void refreshServices();
     }catch(e){launchMessage('关闭失败：'+e.message,'error');}
@@ -3703,7 +3716,8 @@
     const message=$('inference-manage-message');message.textContent='正在关闭端口 '+job.port+' 的推理服务…';
     try{
       inferenceStopTarget=pid;
-      const result=await inferenceAPI('stop',{pid:job.pid,port:Number(job.port),checkpoint:job.checkpoint,start_ticks:job.start_ticks});
+      const result=await inferenceAPI('stop',{pid:job.pid,port:Number(job.port),checkpoint:job.checkpoint,start_ticks:job.start_ticks,
+        method_family:job.method_family||job.serve_spec?.method_family});
       if($('launch-host').value===job.host && $('launch-port').value===String(job.port)){
         pendingInference={...job,...result};updateLaunchAvailability();
       }
@@ -3740,8 +3754,10 @@
     if(!job) return;
     if(window.benchmarkWorkbench?.current()==='b1k2026'){
       const ti=job.serve_spec?.training_identity;
-      nativeCheckpointIdentity=ti?{checkpoint:job.checkpoint,checkpoint_sha256:job.checkpoint_sha256,
-        tasks:ti.tasks,language_mode:ti.language_mode,run:ti.run_id,training_scope:job.serve_spec?.training_scope}:null;
+      const checkpoint=typeof job.checkpoint==='string'?job.checkpoint:job.checkpoint?.path||job.serve_spec?.checkpoint?.path;
+      nativeCheckpointIdentity=ti?{checkpoint,checkpoint_sha256:job.checkpoint_sha256,
+        tasks:ti.tasks,language_mode:ti.language_mode,run:ti.run_id,optimizer_step:ti.optimizer_step,
+        method_family:ti.method_family||job.serve_spec?.method_family,training_scope:job.serve_spec?.training_scope}:null;
       updateLaunchIdentity();
       embeddedPreviewKey=null;
     }
