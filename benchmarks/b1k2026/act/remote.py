@@ -351,8 +351,12 @@ def _with_lifecycle_controls(job: dict) -> dict:
 
 def _refresh_job(settings: dict, job: dict) -> dict:
     pid = job.get("pid")
-    ticks = _process_ticks(pid) if isinstance(pid, int) else None
-    if job.get("state") in {"starting", "training"} and ticks != job.get("process_start"):
+    ticks = _process_ticks(pid) if type(pid) is int and pid>0 else None
+    recorded_ticks=job.get("process_start")
+    identity_known=type(pid) is int and pid>0 and type(recorded_ticks) is int and recorded_ticks>0
+    worker_alive=(ticks==recorded_ticks) if identity_known else None
+    job["worker_alive"]=worker_alive
+    if job.get("state") in {"starting", "training"} and worker_alive is False:
         final = Path(job["output"]) / "checkpoints" / f"{int(job['config']['steps']):06d}"
         if (final / "pretrained_model").is_dir() and (final / "training_state").is_dir():
             job.update(state="complete", status="complete")
@@ -361,8 +365,10 @@ def _refresh_job(settings: dict, job: dict) -> dict:
             text = log.read_text(errors="replace") if log.is_file() else ""
             state = "failed" if "Traceback (most recent call last)" in text else "stopped"
             job.update(state=state, status=state)
-    _with_lifecycle_controls(job)
     metrics = _metrics(Path(job.get("log", "")))
+    if job.get("state")=="starting" and worker_alive is True and metrics and metrics[-1]["step"]>0:
+        job.update(state="training",status="training")
+    _with_lifecycle_controls(job)
     if metrics:
         job["step"] = metrics[-1]["step"]
         job["last"] = metrics[-1]
@@ -372,6 +378,7 @@ def _refresh_job(settings: dict, job: dict) -> dict:
             "step": job["step"],
             "max_steps": int(job["config"]["steps"]),
             "eta_seconds": remaining * step_seconds if step_seconds else None,
+            "worker_alive":worker_alive,
         }
     output = Path(job.get("output", ""))
     if output.is_dir() and not output.is_symlink():
