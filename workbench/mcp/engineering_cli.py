@@ -8,37 +8,64 @@ import argparse
 import json
 import sys
 from pathlib import Path
-import urllib.request
+import asyncio
+from datetime import timedelta
 
 URL = "http://127.0.0.1:8767/mcp"
 MAX_RESPONSE = 2_000_000
+READ_TOOLS = frozenset(("get_resources","get_experiments","get_results","get_git_status","agent_query"))
+EXPECTED_TOOLS = READ_TOOLS | {"preview_job","control_job","sync_git","engineering_action","agent_control"}
+
+
+def _result_value(result):
+    if result.isError:
+        raise ValueError("MCP tool returned isError")
+    value=result.structuredContent
+    if not isinstance(value,dict):
+        blocks=result.content or []
+        if len(blocks)!=1 or getattr(blocks[0],"type",None)!="text":
+            raise ValueError("unexpected MCP response")
+        value=json.loads(blocks[0].text)
+    if not isinstance(value,dict):
+        raise ValueError("unexpected MCP result")
+    if len(json.dumps(value,ensure_ascii=False).encode("utf-8"))>MAX_RESPONSE:
+        raise ValueError("oversized MCP result")
+    return value
+
+
+async def _sdk_request(tool=None, arguments=None):
+    # Lazy imports preserve offline request-construction tests. Fixed loopback
+    # only; never fall back to another route or retry a mutation.
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamablehttp_client
+    import httpx
+    async with httpx.AsyncClient(trust_env=False,follow_redirects=False,
+                                 timeout=httpx.Timeout(150.0)) as client:
+        async with streamablehttp_client(URL,http_client=client) as (read,write,_):
+            async with ClientSession(read,write,read_timeout_seconds=timedelta(seconds=150)) as session:
+                await session.initialize()
+                if tool is None:
+                    result=await session.list_tools()
+                    if result.nextCursor:
+                        raise ValueError("unexpected paginated tool catalog")
+                    names=sorted(t.name for t in result.tools)
+                    return {"ok":len(names)==len(EXPECTED_TOOLS) and set(names)==EXPECTED_TOOLS,
+                            "tools":names,"count":len(names),"expected_count":len(EXPECTED_TOOLS)}
+                return _result_value(await session.call_tool(tool,arguments=arguments))
 
 
 def call(arguments, tool="engineering_action"):
-    if tool not in ("engineering_action","get_resources"):
+    if tool not in READ_TOOLS | {"engineering_action"}:
         raise ValueError("unsupported tool")
-    request=urllib.request.Request(URL,data=json.dumps({
-        "jsonrpc":"2.0","id":1,"method":"tools/call",
-        "params":{"name":tool,"arguments":arguments}}).encode(),
-        headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream",
-                 "MCP-Protocol-Version":"2025-03-26"})
-    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(request,timeout=20) as response:
-        raw=response.read(MAX_RESPONSE+1)
-    if len(raw)>MAX_RESPONSE:
-        raise ValueError("oversized MCP response")
-    data=json.loads(raw)
-    result=data.get("result") or {}
-    if data.get("error") or result.get("isError"):
-        raise ValueError("MCP rejected request: "+str(data.get("error") or result.get("content"))[:1000])
-    value=result.get("structuredContent")
+    return asyncio.run(_sdk_request(tool,arguments))
+
+
+def query_arguments(raw):
+    if len(raw.encode("utf-8"))>65536:
+        raise ValueError("query arguments too large")
+    value=json.loads(raw)
     if not isinstance(value,dict):
-        blocks=result.get("content") or []
-        if len(blocks)!=1 or blocks[0].get("type")!="text":
-            raise ValueError("unexpected MCP response")
-        value=json.loads(blocks[0]["text"])
-    if not isinstance(value,dict):
-        raise ValueError("unexpected MCP result")
+        raise ValueError("query arguments must be a JSON object")
     return value
 
 
@@ -99,6 +126,10 @@ def main():
     sub.add_parser("status").add_argument("request_id")
     sub.add_parser("catalog")
     sub.add_parser("runtimes")
+    sub.add_parser("tools",help="List the ten registered public MCP tools")
+    p=sub.add_parser("query",help="Call a read-only public MCP tool")
+    p.add_argument("tool",choices=sorted(READ_TOOLS))
+    p.add_argument("--args",default="{}",help="JSON object matching the public tool arguments")
     p=sub.add_parser("cancel")
     p.add_argument("request_id")
     p.add_argument("--confirm",action="store_true")
@@ -108,11 +139,20 @@ def main():
     p.add_argument("--sha256",required=True)
     try:
         args=parser.parse_args()
-        data=call(request_for(args),tool="get_resources" if args.command=="checkpoint" else "engineering_action")
+        if args.command=="tools":
+            data=asyncio.run(_sdk_request())
+        elif args.command=="query":
+            data=call(query_arguments(args.args),tool=args.tool)
+        else:
+            data=call(request_for(args),tool="get_resources" if args.command=="checkpoint" else "engineering_action")
         print(json.dumps(data,ensure_ascii=False,indent=2))
         return 0 if data.get("ok") or data.get("status") in ("running","scheduled","cancelled") else 1
-    except (OSError,ValueError,TypeError) as exc:
-        print(str(exc),file=sys.stderr)
+    except Exception as exc:
+        # SDK transport failures can be ExceptionGroups. A failed response
+        # does not establish whether a write reached the server.
+        print(json.dumps({"ok":False,"status":"client_error","error_type":type(exc).__name__,
+                          "message":str(exc)[:500],"note":"No automatic retry; reconcile any write by request_id."},
+                         ensure_ascii=False),file=sys.stderr)
         return 2
 
 
