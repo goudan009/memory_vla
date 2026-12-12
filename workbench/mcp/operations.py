@@ -198,6 +198,22 @@ class Operations:
         Transfer is copy/verify/publish, not source deletion. Cleanup preview
         does not authorize permanent deletion. No arbitrary route or path.
         """
+        if operation in ("training_release_status","training_cleanup_status","training_release_recover"):
+            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",recipe_id) or not re.fullmatch(r"[a-f0-9]{64}",str(preview_sha256)):
+                fail("exact run and original full preview digest required")
+            recover=operation=="training_release_recover"
+            if recover and preview:
+                fail("recovery requires explicit preview=false; use training_release_status first")
+            kind="cleanup" if operation=="training_cleanup_status" else "release"
+            async with httpx.AsyncClient(base_url=self.workbench.base_url,timeout=120,trust_env=False,follow_redirects=False) as client:
+                response=await client.post("/api/training/release-slot",json={"benchmark":"b1k2026","device":"a100","run":recipe_id,
+                    "mode":"recover" if recover else "status","kind":kind,"expected_cleanup_digest":preview_sha256})
+            value=response.json()
+            if response.status_code!=200 or not isinstance(value,dict) or value.get("error"):
+                fail(str(value.get("error","recovery unavailable"))[:1000] if isinstance(value,dict) else "invalid recovery response")
+            if value.get("run")!=recipe_id or value.get("token",value.get("expected_cleanup_digest"))!=preview_sha256:
+                fail("recovery identity mismatch")
+            return dict(ok=True,status=value["state"],recovery=value)
         if operation == "training_cleanup":
             if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",recipe_id):
                 fail("exact canonical historical training identity required")
