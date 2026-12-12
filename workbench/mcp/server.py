@@ -509,6 +509,10 @@ async def send_message(
         except ValueError as exc:
             return {"ok":False,"status":"context_required","submitted":False,"message":str(exc),
                     "next_action":"read agent_query messages limit=100 and supply task scope, mode and context digest"}
+        successor=ledger.agent_directory()["successors"].get(session_id)
+        if successor:
+            return {"ok":False,"status":"context_superseded","submitted":False,"session_id":session_id,
+                    "successor_session_id":successor,"next_action":"review_successor_context_before_dispatch"}
         outgoing = message
         if track_result:
             outgoing = f"[MemoryVLA request_id={request_id}]\n{message}"
