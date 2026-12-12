@@ -112,7 +112,10 @@ def plan(roots,req):
     if not p.parent.is_dir() and not (op=="mkdir" and p.parent==root):
         raise ValueError("parent directory does not exist")
     before=fingerprint(p)
-    result=dict(op=op,path=str(p),root=str(root),before=before)
+    generation=req.get("transaction_id")
+    if not isinstance(generation,str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,100}",generation):
+        raise ValueError("stable unique transaction_id required")
+    result=dict(op=op,path=str(p),root=str(root),before=before,transaction_id=generation)
     if op in ("mkdir","write"):
         if before is not None:
             raise ValueError("destination already exists; no overwrite")
@@ -200,7 +203,7 @@ def transact(roots,req):
         fcntl.flock(lock,fcntl.LOCK_EX)
         if record.exists():
             old=load(record)
-            if old.get("token")!=token or old.get("op")!=op or old.get("path")!=str(p):
+            if old.get("token")!=token or old.get("op")!=op or old.get("path")!=str(p) or old.get("transaction_id")!=req.get("transaction_id"):
                 raise ValueError("transaction identity mismatch")
             return old
         item=plan(roots,req)
@@ -246,7 +249,7 @@ def transact(roots,req):
 def operate(request):
     roots=[safe_root(r) for r in request["workspace_roots"]]
     req=request["file_request"]
-    if not isinstance(req,dict) or set(req)-{"op","path","destination","text","preview","token","trash_token","offset","limit"}:
+    if not isinstance(req,dict) or set(req)-{"op","path","destination","text","preview","token","trash_token","offset","limit","transaction_id"}:
         raise ValueError("invalid file request fields")
     op=req.get("op")
     if op=="roots":
