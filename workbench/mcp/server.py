@@ -296,11 +296,13 @@ async def get_resources() -> dict[str, Any]:
 async def get_experiments(
     benchmark: str = DEFAULT_BENCHMARK,
     limit: int = 30,
+    kind: str | None = None,
+    offset: int = 0,
 ) -> dict[str, Any]:
     try:
         return await workbench.get_experiments(
             benchmark=_validate_benchmark(benchmark),
-            limit=limit,
+            limit=limit,kind_filter=kind,offset=offset,
         )
     except Exception as exc:
         return _error_result(exc)
@@ -671,7 +673,7 @@ async def resources_query(view: Literal["gpu","storage","health","data"]="gpu",
 
 
 @mcp.tool(name="get_experiments", title="Experiment and native job queries",
-    description="view=list (default): active/recent jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
+    description="view=list (default): active/recent jobs, kind filter and offset for native jobs; detail: exact kind/job_id; options: native job options (kind, field, offset, limit; evaluation field=auto_evaluation_queue lists persistent plans); benchmarks: registered diagnostic inventory (mode filter optional). Kinds: training, inference, evaluation, benchmark.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         view: Literal["list","detail","options","benchmarks"]="list",
@@ -679,7 +681,13 @@ async def experiments_query(benchmark: str=DEFAULT_BENCHMARK, limit: int=30,
         job_id: str | None=None, field: str | None=None, offset: int=0,
         mode: str | None=None) -> dict[str,Any]:
     if view=="list":
-        return await get_experiments(benchmark,limit)
+        if kind=="benchmark":
+            if offset:
+                return _missing("benchmark inventory does not support offset")
+            return await list_benchmarks(limit,mode)
+        if kind is None and offset==0:
+            return await get_experiments(benchmark,limit)
+        return await get_experiments(benchmark,limit,kind,offset)
     if view=="benchmarks":
         return await list_benchmarks(limit,mode)
     if kind is None:
