@@ -174,22 +174,32 @@ def dataset_mounts(identity):
 def gpu_identity(index):
     if type(index) is not int or not 0 <= index <= 63:
         raise ValueError("explicit local GPU index required")
-    result=subprocess.run(["nvidia-smi","--query-gpu=index,uuid,minor_number",
+    result=subprocess.run(["nvidia-smi","--query-gpu=index,uuid",
         "--format=csv,noheader,nounits"], capture_output=True,text=True,timeout=5,check=True)
     import csv
     matches=[]
     for row in csv.reader(result.stdout.splitlines(),skipinitialspace=True):
-        if len(row)!=3:
+        if len(row)!=2:
             raise ValueError("GPU identity unavailable")
         if row[0].strip()==str(index):
-            uuid,minor=row[1].strip(),row[2].strip()
-            if not re.fullmatch(r"GPU-[0-9a-fA-F-]{36}",uuid) or not minor.isdigit():
-                raise ValueError("invalid GPU device identity")
-            matches.append(dict(index=index,uuid=uuid,minor=int(minor)))
+            uuid=row[1].strip()
+            if not re.fullmatch(r"GPU-[0-9a-fA-F-]{36}",uuid):
+                raise ValueError("invalid GPU UUID")
+            matches.append(uuid)
     if len(matches)!=1:
         raise ValueError("requested GPU unavailable")
-    return matches[0]
-
+    uuid=matches[0]
+    # Older nvidia-smi versions reject minor_number. Use the driver's
+    # read-only UUID -> device minor record instead, never assume index=minor.
+    minors=[]
+    for file in Path("/proc/driver/nvidia/gpus").glob("*/information"):
+        fields=dict((k.strip(),v.strip()) for line in file.read_text().splitlines()
+                    if ":" in line for k,v in [line.split(":",1)])
+        if fields.get("GPU UUID")==uuid and fields.get("Device Minor","").isdigit():
+            minors.append(int(fields["Device Minor"]))
+    if len(minors)!=1:
+        raise ValueError("NVIDIA driver GPU UUID/minor mapping unavailable")
+    return dict(index=index,uuid=uuid,minor=minors[0])
 
 def gpu_mounts(identity):
     if not identity:

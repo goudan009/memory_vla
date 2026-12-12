@@ -178,3 +178,15 @@ class EngineeringScriptTests(unittest.TestCase):
             self.assertNotIn("/dev/nvidia0",argv)
             self.assertIn(identity["uuid"],argv)
             self.assertIn("--unshare-all",argv)
+
+
+    def test_driver_minor_identity_is_not_gpu_index(self):
+        identity="GPU-12345678-1234-1234-1234-123456789abc"
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"information"
+            p.write_text("GPU UUID: "+identity+"\nDevice Minor: 4\n")
+            with patch.object(runner.subprocess,"run",return_value=SimpleNamespace(stdout="1, "+identity+"\n")), \
+                 patch.object(runner.Path,"glob",return_value=[p]):
+                self.assertEqual(runner.gpu_identity(1),dict(index=1,uuid=identity,minor=4))
+                with self.assertRaises(ValueError):
+                    runner.gpu_identity(2)
