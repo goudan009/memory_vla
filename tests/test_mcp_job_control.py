@@ -122,7 +122,7 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         control = Fake()
         request = dict(inference(), execution_steps=8)
         preview = await control.preview("inference", request)
-        self.assertEqual(preview["native_request"]["execution_steps"], 8)
+        self.assertEqual(preview["request"]["execution_steps"], 8)
         with self.assertRaises(WorkbenchError):
             await control.start("inference", dict(request, execution_steps=4), preview["preview_sha256"])
         result = await control.start("inference", request, preview["preview_sha256"])
