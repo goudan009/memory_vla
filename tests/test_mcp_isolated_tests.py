@@ -152,6 +152,7 @@ class IsolatedTests(unittest.TestCase):
         with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"), \
                 patch.object(runner,"registered_b1k_runtime",
                              return_value=(exe,["--ro-bind",exe,exe,"--ro-bind",lib,lib])), \
+                patch.object(runner,"pytest_bootstrap_mounts",return_value=["--ro-bind","/trusted/pytest","/opt/mcp-pytest-bootstrap/pytest"]), \
                 patch.object(runner,"runtime_mounts",return_value=[]):
             argv=runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),self.files,"b1k_cpu")
         self.assertIn("--unshare-all",argv)
@@ -160,6 +161,9 @@ class IsolatedTests(unittest.TestCase):
         self.assertNotIn("/nvme3",argv)
         self.assertNotIn("/home",argv)
         self.assertEqual(argv[argv.index("--chdir")+2],exe)
+        self.assertIn("/opt/mcp-pytest-bootstrap/pytest",argv)
+        self.assertIn("sys.path.append",argv[argv.index("-c")+1])
+        self.assertNotIn("/trusted",argv)
 
     def test_sandbox_does_not_mount_live_data(self):
         with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"):
