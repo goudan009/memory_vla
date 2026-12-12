@@ -1061,7 +1061,16 @@ class Handler(BaseHTTPRequestHandler):
         checkpoint = request.get('checkpoint', '')
         if self.auto_evaluation is not None and self.auto_evaluation.protected(request.get('run'), None if delete_run else checkpoint):
             raise ValueError('该权重仍有待执行或待核对的自动评估；暂不可删除')
-        output = manager.detail(request)['job'].get('output') if delete_run else None
+        # Hidden historical runs do not appear in normal detail. Their exact
+        # native disposal preview validates the actual artifact identity.
+        canonical = delete_run and re.fullmatch(r'b1k2026__v0__v(?:00|01|02|03)__train\d{3,}', str(request.get('run','')))
+        if canonical:
+            disposal = manager.delete({**request,'preview':True})
+            output = disposal.get('expected_output')
+            if disposal.get('run') != request['run'] or not output:
+                raise ValueError('native historical cleanup identity mismatch')
+        else:
+            output = manager.detail(request)['job'].get('output') if delete_run else None
         def uses(path):
             if isinstance(path,dict):
                 path=path.get('path')
