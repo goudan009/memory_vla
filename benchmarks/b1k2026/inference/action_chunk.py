@@ -1,0 +1,51 @@
+"""Opt-in action chunk execution over the native decoded R1Pro policy.
+No upstream source modification, no repeated relative-to-absolute conversion.
+One cache per websocket wrapper; the historical TE path is untouched.
+"""
+import numpy as np
+
+
+def validate_execution_steps(steps, valid_steps=16):
+    if type(steps) is not int or not 1 <= steps <= valid_steps:
+        raise ValueError("execution_steps must be an integer within the valid action horizon")
+    return steps
+
+
+def install_action_chunk(wrapper, execution_steps):
+    """Install on a fresh connection-local wrapper, not the shared model."""
+    steps = validate_execution_steps(execution_steps)
+    import torch
+    native_reset = wrapper.reset
+    cache = None
+    cursor = 0
+
+    def reset():
+        nonlocal cache, cursor
+        cache, cursor = None, 0
+        return native_reset()
+
+    def act(obs):
+        nonlocal cache, cursor
+        if cache is None or cursor == steps:
+            inputs, batch = wrapper.process_input(obs)
+            if batch != 1:
+                raise ValueError("action chunk adapter requires one logical environment per connection")
+            # Native get_action already returns physical absolute joint targets
+            # anchored to the observation used to generate this whole chunk.
+            actions, _ = wrapper.policy.get_action(inputs)
+            keys = wrapper.robot["action"].modality_keys
+            arrays = [np.asarray(actions[k]) for k in keys]
+            if any(a.ndim != 3 or a.shape[:2] != (1, 16) for a in arrays):
+                raise ValueError("unexpected native decoded action horizon")
+            candidate = np.concatenate(arrays, axis=-1)
+            if candidate.shape != (1, 16, 23) or not np.isfinite(candidate).all():
+                raise ValueError("invalid native decoded physical action")
+            cache = candidate[:, :steps].copy()
+            cursor = 0
+        action = torch.from_numpy(cache[:, cursor].copy())
+        cursor += 1
+        return action
+
+    wrapper.reset = reset
+    wrapper.act = act
+    return wrapper
