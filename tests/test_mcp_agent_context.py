@@ -93,3 +93,34 @@ class AgentRolloverTests(unittest.TestCase):
             self.assertEqual(directory["bindings"][0]["role"]["key"],"mcp")
             self.assertEqual(recovered.begin("rollover-test-003",payload)["status"],"rollover_already_recorded")
             self.assertNotIn("已验证服务",path.read_text())
+
+
+    def test_uncertain_rollover_reconciles_only_exact_stable_reply(self):
+        import tempfile
+        from pathlib import Path
+        previous="11111111-1111-1111-1111-111111111111"
+        successor="22222222-2222-2222-2222-222222222222"
+        snap=context_snapshot(history(total=13000,session=previous))
+        task=("【任务】接替工程验收\n【目的】避免长上下文污染\n【范围】mcp.reliability\n"
+              f"【前序会话】{previous}\n【前序上下文】{snap['sha256']}\n"
+              "【交接摘要】已验证服务和固定客户端；只读检查实际状态，禁止执行旧任务。")
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"ledger.json"
+            ledger=server.RequestLedger(path)
+            rid="rollover-reconcile-01"
+            self.assertIsNone(ledger.begin(rid,{"tool":"create_agent","task":task}))
+            ledger.finish(rid,{"ok":False,"submitted":None,"status":"submission_unknown","session_id":successor})
+            self.assertEqual(ledger.agent_directory()["successors"],{})
+            observation={"ok":True,"finished":True,"running":False,"request_id":rid,"session_id":successor,
+                         "user_message_id":"u1","reply_id":"a1",
+                         "completion_evidence":"tracked_user_message_and_stable_idle_reply"}
+            self.assertFalse(ledger.reconcile_agent_observation(rid,dict(observation,session_id=previous)))
+            self.assertFalse(ledger.reconcile_agent_observation(rid,dict(observation,finished=False)))
+            self.assertTrue(ledger.reconcile_agent_observation(rid,observation))
+            restored=server.RequestLedger(path)
+            self.assertEqual(restored.agent_directory()["successors"][previous],successor)
+            receipt=restored.lookup(rid)
+            self.assertEqual(receipt["status"],"completed")
+            self.assertEqual(receipt["initial_agent_result"]["status"],"submission_unknown")
+            self.assertIsNone(receipt["value"]["task_success"])
+            self.assertFalse(restored.reconcile_agent_observation(rid,observation))
