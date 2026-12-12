@@ -798,8 +798,8 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
             return _missing('storage operation uses action=receipt compatibility route')
         async def storage_call():
             return await operations.storage_workflow(storage_operation,recipe_id,cleanup_job_id,preview,preview_sha256)
-        if storage_operation == 'transfer_start' and not preview:
-            return await _run_write(request_id,{'tool':'registered_transfer','recipe_id':recipe_id,'preview_sha256':preview_sha256},storage_call)
+        if storage_operation in ('transfer_start','training_release') and not preview:
+            return await _run_write(request_id,{'tool':'registered_transfer' if storage_operation=='transfer_start' else 'native_training_release','recipe_id':recipe_id,'preview_sha256':preview_sha256},storage_call)
         try:
             return await storage_call()
         except Exception as exc:
