@@ -102,13 +102,18 @@ MAX_ARTIFACT = 16384
 
 
 def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None,
-                   timeout_seconds=TIMEOUT):
+                   timeout_seconds=TIMEOUT, background=False):
+    if type(background) is not bool:
+        raise ValueError("background must be boolean")
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 300:
         raise ValueError("execution timeout must be 1..300 seconds")
     if script is None:
         if args is not None or artifacts is not None:
             raise ValueError("script arguments and artifacts require script mode")
-        return dict(validate(branch, commit, tests, runtime_profile), timeout_seconds=timeout_seconds)
+        plan = dict(validate(branch, commit, tests, runtime_profile), timeout_seconds=timeout_seconds)
+        if background:
+            plan["background"] = True
+        return plan
     if tests is not None:
         raise ValueError("script and test_files are mutually exclusive")
     if not isinstance(script, str) or not SCRIPT.fullmatch(script):
@@ -125,11 +130,13 @@ def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, a
         raise ValueError("at most four distinct flat JSON/CSV/text artifact names")
     plan = validate(branch, commit, ["tests/test_engineering_placeholder.py"], runtime_profile)
     plan.update(test_files=[script], mode="script", args=args, artifacts=artifacts, timeout_seconds=timeout_seconds)
+    if background:
+        plan["background"] = True
     return plan
 
 
-def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT):
-    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds)
+def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     try:
         interpreter = (registered_b1k_runtime()[0] if plan["runtime_profile"] == "b1k_cpu"
@@ -197,7 +204,7 @@ def history(root, offset=0, limit=20):
 def read_log(root, request_id, offset=0, limit=12000):
     if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 32768:
         raise ValueError("invalid log page")
-    row = read_receipt(root, request_id)
+    row = status_receipt(root, request_id)
     if row is None:
         raise ValueError("unknown engineering request")
     p = receipt_path(root, request_id).with_suffix(".log")
@@ -219,7 +226,7 @@ def request_cancel(root, request_id):
     row = read_receipt(root, request_id)
     if row is None:
         raise ValueError("unknown engineering request")
-    if row["status"] != "running":
+    if row["status"] not in ("scheduled","running"):
         return dict(ok=False, status=row["status"], request_id=request_id)
     receipt_path(root, request_id).with_suffix(".cancel").touch()
     return dict(ok=True, status="cancel_requested", request_id=request_id)
@@ -487,9 +494,9 @@ def collect_artifacts(result, names):
 
 
 def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
-            script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT):
-    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds)
-    if preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds)["preview_sha256"]!=preview_sha256:
+            script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background)
+    if preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background)["preview_sha256"]!=preview_sha256:
         raise ValueError("matching isolated test preview required")
     p=receipt_path(root,request_id)
     p.parent.mkdir(parents=True,exist_ok=True)
@@ -502,10 +509,17 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
         if previous:
             if previous.get("plan")!=plan:
                 raise ValueError("request ID already used with different test plan")
-            return previous
-        row=dict(ok=False,status="running",phase="checkout",request_id=request_id,plan=plan)
+            if not (background and previous["status"]=="scheduled"):
+                return previous
+        if background and previous is None:
+            raise ValueError("background execution requires a scheduled receipt")
+        row=dict(previous or {},ok=False,status="running",phase="checkout",request_id=request_id,plan=plan)
         write_receipt(root,row)
         start=time.monotonic()
+        if p.with_suffix(".cancel").exists():
+            row.update(status="cancelled",phase="finished",elapsed_seconds=0.0)
+            write_receipt(root,row)
+            return row
         try:
             if not shutil.which("bwrap"):
                 raise RuntimeError("bubblewrap unavailable; no unsafe fallback")
@@ -555,3 +569,86 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
         row["elapsed_seconds"]=round(time.monotonic()-start,3)
         write_receipt(root,row)
         return row
+
+
+def worker_digest():
+    digest = hashlib.sha256()
+    for p in (Path(__file__), Path(__file__).with_name("engineering_worker.py")):
+        digest.update(p.read_bytes())
+    return digest.hexdigest()
+
+
+def unit_name(root, request_id):
+    return "memory-vla-engineering-" + receipt_path(root, request_id).stem[:24]
+
+
+def status_receipt(root, request_id):
+    row = read_receipt(root, request_id)
+    if not row or not row.get("plan", {}).get("background") or row["status"] not in ("scheduled","running"):
+        return row
+    # Do not confuse a transient submission or unavailable user manager with failure.
+    if time.time() - row.get("submitted_at", time.time()) < 10:
+        return row
+    try:
+        proc = subprocess.run(["systemctl","--user","show",unit_name(root,request_id),
+                               "--property=ActiveState","--value"],capture_output=True,text=True,timeout=3)
+        if proc.stdout.strip() in ("inactive","failed"):
+            latest=read_receipt(root,request_id)
+            if latest and latest["status"] in ("scheduled","running"):
+                return dict(latest,ok=False,status="interrupted",phase="finished",
+                            error="independent worker exited without terminal receipt")
+            return latest
+    except (OSError,subprocess.SubprocessError):
+        pass
+    return row
+
+
+def submit(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
+           script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT):
+    p = receipt_path(root,request_id)
+    prepared = preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,True)
+    plan = prepared["plan"]
+    if prepared["preview_sha256"] != preview_sha256:
+        raise ValueError("matching background preview required")
+    p.parent.mkdir(parents=True,exist_ok=True)
+    with (p.parent/"submit.lock").open("a+b") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        previous=read_receipt(root,request_id)
+        if previous:
+            if previous.get("plan")!=plan:
+                raise ValueError("request ID already used with different test plan")
+            return status_receipt(root,request_id)
+        # Single isolated runner: reject rather than silently queue behind a live job.
+        with (p.parent/"runner.lock").open("a+b") as runner_lock:
+            try:
+                fcntl.flock(runner_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:
+                return dict(ok=False,status="busy",request_id=request_id)
+            # A newly submitted job may not yet have taken runner.lock.
+            for prior in history(root,0,100)["jobs"]:
+                if prior.get("plan",{}).get("background") and prior["status"] in ("scheduled","running"):
+                    live=status_receipt(root,prior["request_id"])
+                    if live and live["status"] in ("scheduled","running"):
+                        return dict(ok=False,status="busy",request_id=request_id,active_request_id=prior["request_id"])
+            row=dict(ok=True,status="scheduled",phase="dispatch",request_id=request_id,plan=plan,
+                     submitted_at=time.time(),preview_sha256=preview_sha256,worker_digest=worker_digest(),
+                     unit=unit_name(root,request_id))
+            write_receipt(root,row)
+        try:
+            subprocess.run(["systemd-run","--user","--collect","--unit="+row["unit"],
+                "--property=Type=exec","--property=KillMode=control-group",
+                "--property=RuntimeMaxSec="+str(timeout_seconds+FETCH_TIMEOUT+CHECKOUT_TIMEOUT+60),
+                "--working-directory="+str(Path(root).resolve()),sys.executable,"-m",
+                "workbench.mcp.engineering_worker","--request-id",request_id],
+                capture_output=True,text=True,timeout=10,check=True)
+        except (OSError,subprocess.CalledProcessError) as exc:
+            latest=read_receipt(root,request_id)
+            if latest and latest["status"]=="scheduled":
+                row.update(ok=False,status="execution_error",phase="finished",error="worker scheduling failed: "+type(exc).__name__)
+                write_receipt(root,row)
+                return row
+            return latest
+        except subprocess.TimeoutExpired:
+            # Submission may have reached systemd. Never automatically replay.
+            return dict(row,note="dispatch response timed out; inspect receipt, do not replay")
+        return read_receipt(root,request_id)

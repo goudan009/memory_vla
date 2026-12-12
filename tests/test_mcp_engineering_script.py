@@ -86,3 +86,23 @@ class EngineeringScriptTests(unittest.TestCase):
             with patch.object(runner.os,"killpg") as kill:
                 self.assertEqual(runner.wait_process(proc,30,marker),(-9,False,True))
                 kill.assert_called_once_with(123,runner.signal.SIGKILL)
+
+    def test_background_preview_and_schedule(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request="engineering-bg-01"
+            args=dict(root=tmp,request_id=request,branch="feature/runner",commit="a"*40,tests=None,
+                      script="tests/engineering/probe.py",args=["--count","5"],artifacts=["metrics.json"])
+            p=runner.preview(args["branch"],args["commit"],None,script=args["script"],args=args["args"],artifacts=args["artifacts"],background=True)
+            q=runner.preview(args["branch"],args["commit"],None,script=args["script"],args=args["args"],artifacts=args["artifacts"])
+            self.assertNotEqual(p["preview_sha256"],q["preview_sha256"])
+            with patch.object(runner.subprocess,"run") as run:
+                row=runner.submit(**args,preview_sha256=p["preview_sha256"])
+                self.assertEqual(row["status"],"scheduled")
+                self.assertTrue(row["plan"]["background"])
+                self.assertIn("workbench.mcp.engineering_worker",run.call_args.args[0])
+                self.assertEqual(runner.submit(**args,preview_sha256=p["preview_sha256"])["status"],"scheduled")
+                self.assertEqual(run.call_count,1)
+                self.assertEqual(runner.request_cancel(tmp,request)["status"],"cancel_requested")
+                result=runner.execute(tmp,request,args["branch"],args["commit"],None,p["preview_sha256"],
+                     script=args["script"],args=args["args"],artifacts=args["artifacts"],background=True)
+                self.assertEqual(result["status"],"cancelled")
