@@ -137,3 +137,7 @@ tunnel-client run --embedded-stateless-mcp-stub \
 
 Use `tunnel-client run --help` on the installed client to confirm additional
 control-plane flags.
+
+### Isolated engineering scripts
+
+Use engineering_action action=test, suite=isolated, exact branch and expected_commit, script=tests/engineering/probe.py, script_args=["--count","5"], artifacts=["metrics.json"]. Preview first and submit with matching hash and request ID. The CPU sandbox is offline with no host data/GPU mounts; write requested UTF-8 JSON/CSV/text outputs under MEMORY_VLA_RESULT_DIR. Four files maximum, 16 KiB each. Exit zero and all requested artifacts present are required for success. Retrieve the durable receipt by request ID. No GPU, live log streaming, cancellation or arbitrary host path access is introduced by this change.

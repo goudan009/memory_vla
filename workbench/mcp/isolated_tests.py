@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import sysconfig
@@ -95,8 +96,37 @@ def validate(branch, commit, tests, runtime_profile="auto"):
                 runtime_profile=select_runtime(tests, runtime_profile))
 
 
-def preview(branch, commit, tests, runtime_profile="auto"):
-    plan=validate(branch,commit,tests,runtime_profile)
+SCRIPT = re.compile(r"tests/engineering/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.py")
+ARTIFACT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(?:json|csv|txt|log)")
+MAX_ARTIFACT = 16384
+
+
+def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None):
+    if script is None:
+        if args is not None or artifacts is not None:
+            raise ValueError("script arguments and artifacts require script mode")
+        return validate(branch, commit, tests, runtime_profile)
+    if tests is not None:
+        raise ValueError("script and test_files are mutually exclusive")
+    if not isinstance(script, str) or not SCRIPT.fullmatch(script):
+        raise ValueError("script must be a committed tests/engineering/*.py path")
+    args = [] if args is None else args
+    artifacts = [] if artifacts is None else artifacts
+    if not isinstance(args, list) or len(args) > 32 or any(
+            not isinstance(arg, str) or len(arg) > 512 or "\x00" in arg or
+            any(ord(ch) < 32 for ch in arg) for arg in args):
+        raise ValueError("at most 32 bounded printable script arguments")
+    if not isinstance(artifacts, list) or len(artifacts) > 4 or any(
+            not isinstance(name, str) or not ARTIFACT.fullmatch(name)
+            for name in artifacts) or len(set(artifacts)) != len(artifacts):
+        raise ValueError("at most four distinct flat JSON/CSV/text artifact names")
+    plan = validate(branch, commit, ["tests/test_engineering_placeholder.py"], runtime_profile)
+    plan.update(test_files=[script], mode="script", args=args, artifacts=artifacts)
+    return plan
+
+
+def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     try:
         interpreter = (registered_b1k_runtime()[0] if plan["runtime_profile"] == "b1k_cpu"
@@ -304,7 +334,7 @@ def pytest_bootstrap_mounts():
     return argv
 
 
-def sandbox_command(work, result, files, runtime_profile="service"):
+def sandbox_command(work, result, files, runtime_profile="service", script_args=None):
     bwrap=shutil.which("bwrap")
     if not bwrap:
         raise RuntimeError("bubblewrap unavailable; no unsafe fallback")
@@ -324,7 +354,8 @@ def sandbox_command(work, result, files, runtime_profile="service"):
     if runtime_profile == "b1k_cpu":
         interpreter, mounts = registered_b1k_runtime()
         argv += mounts
-        argv += pytest_bootstrap_mounts()
+        if script_args is None:
+            argv += pytest_bootstrap_mounts()
         deps = []
     elif runtime_profile == "service":
         interpreter, deps = trusted_python_dependencies()
@@ -340,7 +371,11 @@ def sandbox_command(work, result, files, runtime_profile="service"):
     argv += ["--setenv", "PYTHONNOUSERSITE", "1"]
     argv += ["--proc","/proc","--dev","/dev","--tmpfs","/tmp",
              "--bind",str(work),"/source","--bind",str(result),"/result",
+             "--setenv","MEMORY_VLA_RESULT_DIR","/result",
              "--chdir","/source",interpreter]
+    if script_args is not None:
+        # The first argument is a validated relative script path, not an option.
+        return argv + [files[0], *script_args]
     if runtime_profile == "b1k_cpu":
         # Append rather than prepend: the registered environment keeps its own
         # dependency versions, and the bootstrap supplies only missing modules.
@@ -352,9 +387,35 @@ def sandbox_command(work, result, files, runtime_profile="service"):
     return argv
 
 
-def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto"):
-    plan=validate(branch,commit,tests,runtime_profile)
-    if preview(branch,commit,tests,runtime_profile)["preview_sha256"]!=preview_sha256:
+def collect_artifacts(result, names):
+    """Read only requested flat regular files, without following symlinks."""
+    output = {}
+    for name in names:
+        try:
+            fd = os.open(result / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as stream:
+                info = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_ARTIFACT:
+                    output[name] = {"status": "rejected", "reason": "not a bounded regular file"}
+                    continue
+                data = stream.read(MAX_ARTIFACT + 1)
+                if len(data) > MAX_ARTIFACT:
+                    output[name] = {"status": "rejected", "reason": "artifact too large"}
+                    continue
+                output[name] = {"status": "ok", "size": len(data),
+                                "sha256": hashlib.sha256(data).hexdigest(),
+                                "content": data.decode("utf-8")}
+        except FileNotFoundError:
+            output[name] = {"status": "missing"}
+        except (OSError, UnicodeError):
+            output[name] = {"status": "rejected", "reason": "unreadable or not UTF-8"}
+    return output
+
+
+def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
+            script=None, args=None, artifacts=None):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts)
+    if preview(branch,commit,tests,runtime_profile,script,args,artifacts)["preview_sha256"]!=preview_sha256:
         raise ValueError("matching isolated test preview required")
     p=receipt_path(root,request_id)
     p.parent.mkdir(parents=True,exist_ok=True)
@@ -380,7 +441,7 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                 result=scratch/"result"
                 result.mkdir()
                 log=scratch/"test.log"
-                argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"])
+                argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"))
                 # Fixed resource limit, no arbitrary user arguments.
                 limiter=shutil.which("prlimit")
                 if not limiter:
@@ -402,13 +463,20 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                 with log.open("rb") as stream:
                     stream.seek(max(0,log.stat().st_size-MAX_LOG))
                     tail=stream.read(MAX_LOG).decode("utf-8","replace")
-                xml=result/"junit.xml"
-                stats=counts(xml) if xml.is_file() and not xml.is_symlink() and xml.stat().st_size<=8388608 else None
-                ok=bool(code==0 and not timed_out and stats and stats["passed"]>0
-                        and not stats["failed"] and not stats["errors"])
-                row.update(ok=ok,status="passed" if ok else "timeout" if timed_out else
-                    "failed" if stats else "execution_error",exit_code=code,
-                    counts=stats,log_tail=tail)
+                if plan.get("mode") == "script":
+                    returned = collect_artifacts(result, plan["artifacts"])
+                    ok = code == 0 and not timed_out and all(
+                        value["status"] == "ok" for value in returned.values())
+                    row.update(ok=ok,status="passed" if ok else "timeout" if timed_out else "failed",
+                               exit_code=code,log_tail=tail,artifacts=returned)
+                else:
+                    xml=result/"junit.xml"
+                    stats=counts(xml) if xml.is_file() and not xml.is_symlink() and xml.stat().st_size<=8388608 else None
+                    ok=bool(code==0 and not timed_out and stats and stats["passed"]>0
+                            and not stats["failed"] and not stats["errors"])
+                    row.update(ok=ok,status="passed" if ok else "timeout" if timed_out else
+                        "failed" if stats else "execution_error",exit_code=code,
+                        counts=stats,log_tail=tail)
         except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,ET.ParseError) as exc:
             row.update(ok=False,status="execution_error",error=str(exc)[:1000])
         row["elapsed_seconds"]=round(time.monotonic()-start,3)
