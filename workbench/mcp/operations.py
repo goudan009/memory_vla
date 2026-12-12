@@ -143,8 +143,25 @@ class Operations:
                 result = await self.workbench._request("/api/registry/storage", params=params)
                 if not isinstance(result, dict) or result.get("error"):
                     fail("storage response unavailable")
-                # Resource browser can return file preview; this tool only returns metadata.
-                result.pop("preview", None)
+                # The native browser already checks registered roots. Return
+                # content only for explicit, canonical training metadata files.
+                raw = result.pop("preview", None)
+                if action == "browse" and isinstance(path, str) and re.fullmatch(
+                        r"/nvme3/projects/memory_vla/Output/B1k2026/v0/v(?:00|01|02|03)/train\d{3,}/(?:run|status|checkpoint_index)\.json", path):
+                    if (result.get("path") == path and result.get("type") == "file"
+                            and result.get("is_symlink") is False and result.get("truncated") is False
+                            and isinstance(raw, str) and len(raw.encode("utf-8")) <= 65536):
+                        try:
+                            metadata = json.loads(raw)
+                            if not isinstance(metadata, dict):
+                                raise ValueError("expected object")
+                            result["metadata"] = metadata
+                            result["metadata_sha256"] = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+                            result["metadata_status"] = "complete"
+                        except (ValueError, TypeError):
+                            result["metadata_status"] = "invalid_json"
+                    else:
+                        result["metadata_status"] = "unavailable_or_truncated"
                 if action == "disks":
                     for disk in result.get("disks", []):
                         if isinstance(disk, dict):
@@ -215,7 +232,17 @@ class Operations:
                         note="Copy only; does not release source disk space.")
         if preview_sha256!=binding:
             fail("matching transfer preview required")
-        receipt=await post({"action":"start","recipe_id":recipe_id,"expected_job_id":job_id})
+        try:
+            receipt=await post({"action":"start","recipe_id":recipe_id,"expected_job_id":job_id})
+        except (httpx.HTTPError, WorkbenchError, ValueError) as exc:
+            # A failed response can follow an accepted native mutation.
+            # Never replay; the stable recipe/job identity supports status readback.
+            return dict(ok=False,status="submission_unknown",recipe_id=recipe_id,
+                        expected_job_id=job_id,error=str(exc)[:500],
+                        note="Query transfer_status for this recipe; do not resubmit blindly.")
+        if receipt.get("job_id") != job_id or receipt.get("id") != recipe_id:
+            return dict(ok=False,status="submission_unknown",recipe_id=recipe_id,
+                        expected_job_id=job_id,note="Native transfer receipt identity mismatch; query transfer_status.")
         return dict(ok=True,status="submitted",transfer=receipt)
 
     async def checkpoint_metadata(self, host, path, checkpoint_sha256):
@@ -305,6 +332,29 @@ class Operations:
             return dict(ok=True, kind=kind, **bounded(data, offset, limit, None))
         params = {} if kind == "benchmark" else {"benchmark": BENCHMARK, "device": DEVICES[kind]}
         data = await self.workbench._request(ROUTES[kind]+"/options", params=params)
+        if kind == "training" and isinstance(data, dict):
+            # Reuse the same catalog validator as the native HTTP start path.
+            # Publish bindings, never silently choose a scientific plan node.
+            if field in (None, "agent_plan_bindings"):
+                from workbench.experiments.catalog import workflow_plans, experiment_record
+                plans = {}
+                for version, folder in (("V_0_0","v00"),("V_0_1","v01"),("V_0_2","v02"),("V_0_3","v03")):
+                    directory = self.root / "Output/B1k2026/v0" / folder
+                    entry = {"ready":False,"nodes":[]}
+                    if directory.is_dir() and directory.resolve() == directory.absolute():
+                        files = sorted((directory/"workflow").glob("plan-v[0-9][0-9][0-9].json"))
+                        catalog = workflow_plans(directory)
+                        versions = catalog["versions"]
+                        if files and versions and versions[-1]["version"] == files[-1].stem.removeprefix("plan-"):
+                            plan = versions[-1]
+                            gates = experiment_record(directory.parent,directory.name)["gates"]
+                            entry = {"ready":True,"version":plan["version"],"nodes":[
+                                {**{key:node[key] for key in ("id","title","status","acceptance","review_experiment") if key in node},
+                                 "review_gate_passed":not node.get("review_experiment") or gates.get(node["review_experiment"])=="true"}
+                                for node in plan["nodes"]]}
+                    plans[version] = entry
+                data = {**data,"agent_plan_bindings":plans,
+                        "submission_contract":"Use initiator=agent, exact run_id, notes and explicit latest agent_plan {version,node}. Legacy formal_training_available describes the historical generic preflight gate only; explicitly registered recipes are validated per request."}
         return dict(ok=True, kind=kind, **bounded(data,offset,limit,field))
 
     async def deploy(self, expected_commit, device="a100"):
