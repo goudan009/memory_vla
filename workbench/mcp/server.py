@@ -718,7 +718,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         target: Literal["workbench","mcp","both"]="workbench",
         preview: bool=True, preview_sha256: str="", branch: str="",
         test_files: list[str] | None=None,
-        runtime_profile: Literal["auto","service","b1k_cpu","gr00t_cpu","gr00t_gpu","a100_cpu","a100_gpu"]="auto",
+        runtime_profile: Literal["auto","service","b1k_cpu","gr00t_cpu","gr00t_gpu","a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu"]="auto",
         script: str | None=None, script_args: list[str] | None=None,
         artifacts: list[str] | None=None, timeout_seconds: int=60,
         offset: int=0, limit: int=20,
@@ -740,10 +740,10 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
                 request_id,artifacts[0],offset,limit)
         except Exception as exc:
             return _error_result(exc)
-    if diagnostic_id in ("a100_script","a100_gpu_script"):
+    if diagnostic_id in ("a100_script","a100_gpu_script","a100_repo_script","a100_repo_gpu_script"):
         if action!="test" or suite!="isolated" or script is None or runtime_profile!="auto" or not background:
             return _missing("A100 standalone script requires isolated background test")
-        runtime_profile="a100_gpu" if diagnostic_id=="a100_gpu_script" else "a100_cpu"
+        runtime_profile={"a100_script":"a100_cpu","a100_gpu_script":"a100_gpu","a100_repo_script":"a100_repo_cpu","a100_repo_gpu_script":"a100_repo_gpu"}[diagnostic_id]
         diagnostic_id=None
     if diagnostic_id is not None:
         from workbench.mcp.diagnostic_catalog import list_recipes, resolve

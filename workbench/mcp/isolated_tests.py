@@ -46,7 +46,7 @@ B1K_CPU_TESTS = {"tests/test_b1k2026_action_chunk.py"}
 
 
 def select_runtime(tests, profile="auto"):
-    if profile not in ("auto", "service", "b1k_cpu", "gr00t_cpu", "gr00t_gpu", "a100_cpu", "a100_gpu"):
+    if profile not in ("auto", "service", "b1k_cpu", "gr00t_cpu", "gr00t_gpu", "a100_cpu", "a100_gpu", "a100_repo_cpu", "a100_repo_gpu"):
         raise ValueError("unknown isolated CPU runtime profile")
     if profile != "auto":
         return profile
@@ -224,9 +224,9 @@ def gpu_mounts(identity):
 def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None,
                    timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None, gpu_index=None):
     identity=dataset_identity(data_id,data_split)
-    if runtime_profile in ("a100_cpu","a100_gpu") and (script is None or identity is not None or not background):
+    if runtime_profile in ("a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu") and (script is None or identity is not None or not background):
         raise ValueError("A100 requires a standalone script, background=true, no local data")
-    if runtime_profile=="a100_gpu":
+    if runtime_profile in ("a100_gpu","a100_repo_gpu"):
         from workbench.mcp.remote_execution import remote_gpu_identity
         gpu=remote_gpu_identity(gpu_index)
     elif runtime_profile=="gr00t_gpu":
@@ -264,7 +264,7 @@ def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, a
         raise ValueError("at most four distinct flat JSON/CSV/text/PNG artifact names")
     plan = validate(branch, commit, ["tests/test_engineering_placeholder.py"], runtime_profile)
     plan.update(test_files=[script], mode="script", args=args, artifacts=artifacts, timeout_seconds=timeout_seconds)
-    if runtime_profile in ("a100_cpu","a100_gpu"):
+    if runtime_profile in ("a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu"):
         from workbench.mcp.remote_execution import identity as remote_identity
         plan["remote_identity"]=remote_identity()
     if identity is not None:
@@ -279,7 +279,7 @@ def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, a
 def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None, gpu_index=None):
     plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split,gpu_index)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
-    if plan["runtime_profile"] in ("a100_cpu","a100_gpu"):
+    if plan["runtime_profile"] in ("a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu"):
         return dict(ok=True,status="preview",plan=plan,preview_sha256=sha,sandbox="A100 offline bubblewrap, selected GPU" if gpu_index is not None else "A100 offline bubblewrap, CPU only",prerequisites={"remote_config":True},note="Remote prerequisites checked at execution; standalone script only.")
     try:
         profile=plan["runtime_profile"]
@@ -771,7 +771,7 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                     return row
                 row.update(phase="execution")
                 write_receipt(root,row)
-                if plan["runtime_profile"] in ("a100_cpu","a100_gpu"):
+                if plan["runtime_profile"] in ("a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu"):
                     from workbench.mcp.remote_execution import run
                     code,timed_out,cancelled=run(work,result,log,plan,cancel_file,wait_process)
                 else:

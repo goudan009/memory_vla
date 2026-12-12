@@ -15,6 +15,7 @@ from workbench.mcp.runtime_inventory import configured_remote
 
 MAX_SCRIPT=262144
 MAX_RESPONSE=36*1024*1024
+MAX_REQUEST=18*1024*1024
 ROOT=Path(__file__).resolve().parents[2]
 
 def identity():
@@ -61,7 +62,9 @@ REMOTE = r'''
 import base64,hashlib,json,os,select,shutil,signal,stat,subprocess,sys,tempfile,time
 from pathlib import Path
 def main():
-    raw=sys.stdin.buffer.readline(1024*1024)
+    raw=sys.stdin.buffer.readline(18*1024*1024+1)
+    if len(raw)>18*1024*1024 or not raw.endswith(b"\n"):
+        raise ValueError("remote source payload exceeds budget")
     p=json.loads(raw)
     script=base64.b64decode(p["script"],validate=True)
     if len(script)>262144 or hashlib.sha256(script).hexdigest()!=p["script_sha256"]:
@@ -84,7 +87,27 @@ def main():
         result=work/"result"
         source.mkdir()
         result.mkdir()
-        (source/"probe.py").write_bytes(script)
+        entry="probe.py"
+        bundle=p.get("source_bundle")
+        if bundle is None:
+            (source/entry).write_bytes(script)
+        else:
+            entry=p["entry"]
+            if not isinstance(bundle,dict) or len(bundle)>1800 or entry not in bundle:
+                raise ValueError("invalid source bundle")
+            size=0
+            for name,item in bundle.items():
+                if not valid_source_name(name):
+                    raise ValueError("invalid source member")
+                data=base64.b64decode(item["content"],validate=True)
+                size+=len(data)
+                if len(data)>1024*1024 or size>12*1024*1024 or hashlib.sha256(data).hexdigest()!=item["sha256"]:
+                    raise ValueError("source bundle integrity or size mismatch")
+                target=source/name
+                target.parent.mkdir(parents=True,exist_ok=True)
+                target.write_bytes(data)
+            if (source/entry).read_bytes()!=script:
+                raise ValueError("entry identity mismatch")
         argv=[bwrap,"--unshare-all","--die-with-parent","--new-session","--clearenv",
               "--setenv","PATH","/usr/bin:/bin","--setenv","HOME","/tmp",
               "--setenv","CUDA_VISIBLE_DEVICES","","--setenv","PYTHONNOUSERSITE","1",
@@ -123,7 +146,10 @@ def main():
                 argv+=["--dev-bind",str(uvm),str(uvm)]
         argv+=["--ro-bind",str(source),"/source","--bind",str(result),"/result",
                "--setenv","MEMORY_VLA_RESULT_DIR","/result","--chdir","/source",str(python),
-               "/source/probe.py",*p["args"]]
+               "/source/"+entry,*p["args"]]
+        if bundle is not None:
+            at=argv.index("--chdir")
+            argv[at:at]=["--setenv","PYTHONPATH","/source:/source/src"]
         log=work/"log"
         native_probe=None
         if p.get("cuda_environment_diagnostic"):
@@ -204,15 +230,24 @@ def run(work,result,log,plan,cancel_file,wait_process):
     raw=script.read_bytes()
     payload=dict(script=base64.b64encode(raw).decode("ascii"),script_sha256=hashlib.sha256(raw).hexdigest(),
         python=profiles["native"],args=plan["args"],artifacts=plan["artifacts"],timeout=plan["timeout_seconds"],gpu=plan.get("gpu_input"))
+    if plan["runtime_profile"] in ("a100_repo_cpu","a100_repo_gpu"):
+        from workbench.mcp.remote_source import build
+        payload["source_bundle"]=build(work,plan["test_files"][0])
+        payload["entry"]=plan["test_files"][0]
     if plan["runtime_profile"]=="a100_gpu" and plan["test_files"]==["tests/engineering/cuda_environment_probe.py"]:
         payload["cuda_environment_diagnostic"]=True
-    remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+REMOTE
+    from workbench.mcp.remote_source import valid_source_name,SOURCE_ROOTS,SOURCE_PATH
+    source_policy="SOURCE_ROOTS="+repr(SOURCE_ROOTS)+"\nSOURCE_PATH=re.compile("+repr(SOURCE_PATH.pattern)+")\n"+inspect.getsource(valid_source_name)+"\n"
+    remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+source_policy+REMOTE
+    encoded=(json.dumps(payload)+"\n").encode()
+    if len(encoded)>MAX_REQUEST:
+        raise ValueError("remote source request exceeds budget")
     argv=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=5","-o","ServerAliveInterval=5",
           "-o","ServerAliveCountMax=2",host,"python3 -c "+shlex.quote(remote_code)]
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=out,stderr=err,start_new_session=True)
         try:
-            proc.stdin.write((json.dumps(payload)+"\n").encode())
+            proc.stdin.write(encoded)
             proc.stdin.flush()
             code,timed_out,cancelled=wait_process(proc,plan["timeout_seconds"]+45,cancel_file)
         finally:
