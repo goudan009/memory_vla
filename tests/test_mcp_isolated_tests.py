@@ -61,14 +61,33 @@ class IsolatedTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             scratch=Path(tmp)
             with patch.object(runner,"git",side_effect=[
-                "https://github.com/goudan009/memory_vla.git","http://127.0.0.1:7897","","","b"*40]) as git:
+                "https://github.com/goudan009/memory_vla.git","http://127.0.0.1:7897","","","b"*40]) as git, \
+                    patch.object(runner,"seed_objects",return_value="a"*40) as seed:
                 with self.assertRaisesRegex(ValueError,"remote branch HEAD"):
                     runner.checkout(scratch,scratch,runner.validate(self.branch,self.commit,self.files))
                 self.assertEqual(git.call_count,5)
+                seed.assert_called_once_with(scratch,scratch/"repo.git")
                 origin="https://github.com/goudan009/memory_vla.git"
                 git.assert_any_call(scratch,"config","--get-urlmatch","http.proxy",origin,missing_ok=True)
-                git.assert_any_call(scratch/"repo.git","fetch","--depth=1","--no-tags",origin,
+                git.assert_any_call(scratch/"repo.git","fetch","--no-tags","--no-auto-maintenance",
+                                    "--no-recurse-submodules","--negotiation-tip=refs/heads/seed-main",origin,
                                     "refs/heads/"+self.branch,fetch_proxy="http://127.0.0.1:7897",fetch_origin=origin)
+
+    def test_seed_only_trusted_cached_main_objects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"main"
+            objects=root/".git"/"objects"
+            objects.mkdir(parents=True)
+            bare=Path(tmp)/"scratch.git"
+            bare.mkdir()
+            with patch.object(runner,"git",side_effect=[str(objects),"a"*40,""]) as git:
+                self.assertEqual(runner.seed_objects(root,bare),"a"*40)
+                git.assert_any_call(root,"rev-parse","--verify","refs/remotes/origin/main^{commit}")
+                git.assert_any_call(bare,"update-ref","refs/heads/seed-main","a"*40)
+            self.assertEqual((bare/"objects"/"info"/"alternates").read_text(),str(objects)+"\n")
+            self.assertFalse((root/".git"/"objects"/"info"/"alternates").exists())
+            with patch.object(runner,"git",return_value=str(Path(tmp)/"other")), self.assertRaises(ValueError):
+                runner.seed_objects(root,bare)
 
     def test_proxy_environment_is_scoped_to_registered_fetch(self):
         origin="https://github.com/goudan009/memory_vla.git"
