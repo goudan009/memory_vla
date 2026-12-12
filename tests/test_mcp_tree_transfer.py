@@ -222,3 +222,18 @@ def test_cancel_after_publication_reconciles_not_undoes(tmp_path,monkeypatch):
     monkeypatch.setattr(tree,"no_replace",original)
     r=call("tree_cancel",path=str(src),token=t,preview=False)
     assert r["state"]=="complete" and dst.read_bytes()==src.read_bytes()
+
+
+def test_residue_report_keeps_cancelled_data(tmp_path,monkeypatch):
+    a,b,call=setup_transfer(tmp_path)
+    monkeypatch.setattr(tree,"BATCH",4)
+    src=a/"x";dst=b/"x";src.write_bytes(b"abcdefgh")
+    p,r=begin(call,src,dst)
+    token=p["token"]
+    call("tree_cancel",path=str(src),token=token,preview=False)
+    result=call("tree_residue",path=str(src),token=token)
+    assert result["transfer_state"]=="cancelled"
+    assert result["logical_bytes"]==4 and result["file_count"]==1
+    assert result["allocated_file_bytes"]>=4
+    assert not result["cleanup_authorized"] and result["source_retained"]
+    assert src.read_bytes()==b"abcdefgh" and not dst.exists()
