@@ -702,7 +702,7 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. No arbitrary command or delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. No arbitrary command or delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
@@ -714,7 +714,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         script: str | None=None, script_args: list[str] | None=None,
         artifacts: list[str] | None=None, timeout_seconds: int=60,
         offset: int=0, limit: int=20,
-        receipt_view: Literal["detail","history","log","cancel_test"]="detail", background: bool=False) -> dict[str,Any]:
+        receipt_view: Literal["detail","history","log","cancel_test"]="detail", background: bool=False, data_id: str | None=None, data_split: str | None=None) -> dict[str,Any]:
     # Older connector sessions cache the original action enum. Preserve a
     # compatible route via the already published receipt action.
     if receipt_view!="detail":
@@ -740,7 +740,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         if suite=="isolated":
             from workbench.mcp import isolated_tests
             try:
-                plan=isolated_tests.preview(branch,expected_commit,test_files,runtime_profile,script,script_args,artifacts,timeout_seconds,background)
+                plan=isolated_tests.preview(branch,expected_commit,test_files,runtime_profile,script,script_args,artifacts,timeout_seconds,background,data_id,data_split)
                 if preview:
                     return plan
                 if preview_sha256!=plan["preview_sha256"]:
@@ -750,11 +750,11 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
             if background:
                 return await _run_write(request_id,{"tool":"isolated_cpu_test",**plan["plan"]},
                     lambda: asyncio.to_thread(isolated_tests.submit,REPO_ROOT,request_id,
-                        branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds))
+                        branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds,data_id,data_split))
             return await _run_write(request_id,{"tool":"isolated_cpu_test",**plan["plan"]},
                 lambda: asyncio.to_thread(isolated_tests.execute,REPO_ROOT,request_id,
-                    branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds))
-        if script is not None or script_args is not None or artifacts is not None:
+                    branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds,False,data_id,data_split))
+        if script is not None or script_args is not None or artifacts is not None or data_id is not None or data_split is not None:
             return _missing("script execution requires suite=isolated")
         return await run_tests(suite,request_id)
     if action=="receipt":

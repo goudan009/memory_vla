@@ -100,16 +100,57 @@ SCRIPT = re.compile(r"tests/engineering/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.py")
 ARTIFACT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(?:json|csv|txt|log)")
 MAX_ARTIFACT = 16384
 
+# Only existing operator-registered native data roots are exposed. A split is
+# read-only, in the offline sandbox, and bound to the exact manifest bytes.
+DATA_INPUTS = {"task40_native": Path("/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001")}
+
+
+def dataset_identity(data_id, data_split):
+    if data_id is None:
+        if data_split is not None:
+            raise ValueError("data_split requires a registered data_id")
+        return None
+    if not isinstance(data_id, str) or data_id not in DATA_INPUTS or data_split not in ("train","validation"):
+        raise ValueError("registered data_id and train/validation split required")
+    root = DATA_INPUTS[data_id]
+    manifest = root / "data_manifest.json"
+    view = root / data_split
+    if root.resolve(strict=True) != root or view.resolve(strict=True) != view or not view.is_dir():
+        raise ValueError("registered dataset root or view is missing or redirected")
+    if manifest.is_symlink() or not manifest.is_file() or manifest.stat().st_size > 16*1024*1024:
+        raise ValueError("registered manifest unavailable")
+    raw = manifest.read_bytes()
+    meta = json.loads(raw)
+    if meta.get("benchmark") != "b1k2026" or meta.get("schema") != "native-v3-split-v1":
+        raise ValueError("registered manifest schema mismatch")
+    info = meta["views"][data_split]
+    if Path(info["path"]).resolve(strict=True) != view:
+        raise ValueError("registered manifest split path mismatch")
+    return dict(data_id=data_id, split=data_split, manifest_sha256=hashlib.sha256(raw).hexdigest())
+
+
+def dataset_mounts(identity):
+    if not identity:
+        return []
+    if dataset_identity(identity["data_id"],identity["split"]) != identity:
+        raise ValueError("registered data manifest changed since preview")
+    root = DATA_INPUTS[identity["data_id"]]
+    return ["--dir","/inputs",
+            "--ro-bind",str(root/"data_manifest.json"),"/inputs/data_manifest.json",
+            "--ro-bind",str(root/identity["split"]),"/inputs/"+identity["split"],
+            "--setenv","MEMORY_VLA_INPUT_DIR","/inputs"]
+
 
 def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None,
-                   timeout_seconds=TIMEOUT, background=False):
+                   timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None):
+    identity=dataset_identity(data_id,data_split)
     if type(background) is not bool:
         raise ValueError("background must be boolean")
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 300:
         raise ValueError("execution timeout must be 1..300 seconds")
     if script is None:
-        if args is not None or artifacts is not None:
-            raise ValueError("script arguments and artifacts require script mode")
+        if args is not None or artifacts is not None or identity is not None:
+            raise ValueError("script arguments, artifacts and data inputs require script mode")
         plan = dict(validate(branch, commit, tests, runtime_profile), timeout_seconds=timeout_seconds)
         if background:
             plan["background"] = True
@@ -130,13 +171,15 @@ def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, a
         raise ValueError("at most four distinct flat JSON/CSV/text artifact names")
     plan = validate(branch, commit, ["tests/test_engineering_placeholder.py"], runtime_profile)
     plan.update(test_files=[script], mode="script", args=args, artifacts=artifacts, timeout_seconds=timeout_seconds)
+    if identity is not None:
+        plan["data_input"]=identity
     if background:
         plan["background"] = True
     return plan
 
 
-def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False):
-    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background)
+def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     try:
         interpreter = (registered_b1k_runtime()[0] if plan["runtime_profile"] == "b1k_cpu"
@@ -415,7 +458,7 @@ def pytest_bootstrap_mounts():
     return argv
 
 
-def sandbox_command(work, result, files, runtime_profile="service", script_args=None):
+def sandbox_command(work, result, files, runtime_profile="service", script_args=None, data_input=None):
     bwrap=shutil.which("bwrap")
     if not bwrap:
         raise RuntimeError("bubblewrap unavailable; no unsafe fallback")
@@ -449,6 +492,7 @@ def sandbox_command(work, result, files, runtime_profile="service", script_args=
         dependency_paths.append(destination)
     if dependency_paths:
         argv += ["--setenv", "PYTHONPATH", ":".join(dependency_paths)]
+    argv += dataset_mounts(data_input)
     argv += ["--setenv", "PYTHONNOUSERSITE", "1"]
     argv += ["--proc","/proc","--dev","/dev","--tmpfs","/tmp",
              "--bind",str(work),"/source","--bind",str(result),"/result",
@@ -494,9 +538,9 @@ def collect_artifacts(result, names):
 
 
 def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
-            script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False):
-    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background)
-    if preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background)["preview_sha256"]!=preview_sha256:
+            script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split)
+    if preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split)["preview_sha256"]!=preview_sha256:
         raise ValueError("matching isolated test preview required")
     p=receipt_path(root,request_id)
     p.parent.mkdir(parents=True,exist_ok=True)
@@ -536,7 +580,7 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                     return row
                 row.update(phase="execution")
                 write_receipt(root,row)
-                argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"))
+                argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"),plan.get("data_input"))
                 # Fixed resource limit, no arbitrary user arguments.
                 limiter=shutil.which("prlimit")
                 if not limiter:
@@ -604,9 +648,9 @@ def status_receipt(root, request_id):
 
 
 def submit(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
-           script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT):
+           script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, data_id=None, data_split=None):
     p = receipt_path(root,request_id)
-    prepared = preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,True)
+    prepared = preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,True,data_id,data_split)
     plan = prepared["plan"]
     if prepared["preview_sha256"] != preview_sha256:
         raise ValueError("matching background preview required")

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import subprocess
 from types import SimpleNamespace
@@ -106,3 +107,23 @@ class EngineeringScriptTests(unittest.TestCase):
                 result=runner.execute(tmp,request,args["branch"],args["commit"],None,p["preview_sha256"],
                      script=args["script"],args=args["args"],artifacts=args["artifacts"],background=True)
                 self.assertEqual(result["status"],"cancelled")
+
+    def test_registered_dataset_manifest_and_mount(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            (root/"validation").mkdir()
+            m=root/"data_manifest.json"
+            m.write_text(json.dumps({"schema":"native-v3-split-v1","benchmark":"b1k2026",
+                  "views":{"validation":{"path":str(root/"validation")}}}))
+            with patch.object(runner,"DATA_INPUTS",{"task40_native":root}):
+                identity=runner.dataset_identity("task40_native","validation")
+                mounts=runner.dataset_mounts(identity)
+                self.assertIn("--ro-bind",mounts)
+                self.assertIn("/inputs/validation",mounts)
+                self.assertNotIn("--bind",mounts)
+                self.assertNotIn(str(root),mounts)
+                m.write_text(m.read_text()+"\n")
+                with self.assertRaises(ValueError):
+                    runner.dataset_mounts(identity)
+                with self.assertRaises(ValueError):
+                    runner.dataset_identity("/etc","validation")
