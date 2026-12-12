@@ -10,12 +10,13 @@ import math
 import re
 import subprocess
 from pathlib import Path
+from benchmarks.b1k2026.version_registry import REGISTERED_VERSIONS, version_folder, runtime_profile
 
 VERSION = "V_1_2"
 # VERSION remains the historical identity imported by the retired 2025 candidates.
 # New native 2026 jobs use the user's concrete version within the V0 family.
 B1K2026_VERSION = "V_0_0"
-B1K2026_VERSIONS = ("V_0_0", "V_0_1", "V_0_2")
+B1K2026_VERSIONS = REGISTERED_VERSIONS
 B1K2026_DISPLAY_VERSION = "V0_0"
 B1K2026_FAMILY = "V0"
 FORK_URL = "https://github.com/wensi-ai/Isaac-GR00T"
@@ -282,11 +283,11 @@ def inspect_inference_checkpoint(checkpoint):
     identity = read(checkpoint / 'b1k2026_training.json')
     run_id = identity.get('run_id', '')
     version = identity.get('version')
-    prefix = {'V_0_0': 'v00', 'V_0_1': 'v01', 'V_0_2': 'v02', 'V_0_3': 'v03'}.get(version)
+    prefix = version_folder(version) if version in REGISTERED_VERSIONS else None
     valid_run_id = (re.fullmatch(r'b1k2026__v0__' + str(prefix) + r'__train[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)
                     or (version == B1K2026_VERSION and re.fullmatch(r'v0_0__test[0-9]{2}__exp[0-9]{2}__run(?!0{3,}$)[0-9]{3,}(?:__preflight[0-9]{3,})?', run_id)))
     invalid_identity = [name for name, valid in (
-        ('version', version in (*B1K2026_VERSIONS, 'V_0_3')),
+        ('version', version in B1K2026_VERSIONS),
         ('benchmark', identity.get('benchmark') == 'b1k2026'),
         ('complete', identity.get('complete') is True),
         ('parameter_update_verified', identity.get('parameter_update_verified') is True),
@@ -376,7 +377,7 @@ def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
                        task_index, verified_sha256):
     from benchmarks.b1k2026.data.audit import TASKS
     identity = inspect_inference_checkpoint(checkpoint)
-    if identity.get('version') == 'V_0_3':
+    if runtime_profile(identity['version']) == 'visual_pending':
         raise ValueError('V0.3 inference runtime acceptance pending; never load with native baseline')
     if identity['checkpoint_sha256'] != verified_sha256:
         raise ValueError('published checkpoint identity mismatch')
