@@ -39,7 +39,7 @@ ALLOWED = {
         action_representation auto_resume_preflight auto_evaluation kinematic_visual action_normalization""".split()),
     "inference": set("""checkpoint gpu_index port source_dir python_path task
         language_mode spatial_diagnostics residual_diagnostic behavior_seed
-        visual_grounding lifecycle benchmark device""".split()),
+        visual_grounding lifecycle execution_steps benchmark device""".split()),
     "evaluation": set("""version protocol task instance rollouts seed gpu_index
         policy_host policy_port run_tag notes record_video wait_for_gpu attempt
         language_mode model_role checkpoint checkpoint_sha256 engineering_only
