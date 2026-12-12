@@ -9,6 +9,7 @@ from benchmarks.b1k2026.relative_quantile import (
 
 RECIPE = "train009-relative-quantile-v1"
 DROPOUT_RECIPE = "train011-relative-quantile-dropout50-v1"
+QNEXT_RECIPE = "train011-realized-qnext-v001"
 DROPOUT_DEPENDENCY = "b1k2026__v0__v00__train011"
 SOURCE = "benchmarks/b1k2026/training/quantile_baseline.py"
 ADAPTER = "benchmarks/b1k2026/relative_quantile.py"
@@ -21,13 +22,13 @@ DEPENDENCY = "b1k2026__v0__v02__train002"
 
 
 def selected(request):
-    return request.get("paired_baseline") in (RECIPE, DROPOUT_RECIPE)
+    return request.get("paired_baseline") in (RECIPE, DROPOUT_RECIPE, QNEXT_RECIPE)
 
 
 def validate_recipe(request, device="a100"):
     from benchmarks.b1k2026.identity import parse_run_id
     ident = parse_run_id(request["run_id"])
-    if request.get("paired_baseline") == DROPOUT_RECIPE:
+    if request.get("paired_baseline") in (DROPOUT_RECIPE, QNEXT_RECIPE):
         return validate_dropout_recipe(request, device, ident)
     if request.get("performance_only") is True:
         return validate_performance_recipe(request, device, ident)
@@ -64,7 +65,12 @@ def validate_recipe(request, device="a100"):
 
 
 def validate_dropout_recipe(request, device, ident):
-    """Independent 20k control: change only state dropout from 0.2 to 0.5."""
+    """Independent 20k controls: dropout or realized-action labels."""
+    qnext = request.get("paired_baseline") == QNEXT_RECIPE
+    if qnext:
+        from benchmarks.b1k2026.data.realized_a100 import MANIFEST
+        if request.get("data_manifest") != str(MANIFEST):
+            raise ValueError("qnext recipe requires corrected A100 data manifest")
     if (device != "a100" or request.get("version") != "V_0_0"
             or ident["model_version_id"] != "V_0_0" or ident["preflight_id"]
             or request.get("engineering_only") is not False
@@ -77,7 +83,7 @@ def validate_dropout_recipe(request, device, ident):
             "gpu_sharing_group", "auto_resume_preflight")):
         raise ValueError("dropout control must be native relative quantile only")
     ft = dict(tune_llm=False,tune_visual=False,tune_projector=True,tune_diffusion_model=True,
-        state_dropout_prob=.5,global_batch_size=32,gradient_accumulation_steps=2,
+        state_dropout_prob=.2 if qnext else .5,global_batch_size=32,gradient_accumulation_steps=2,
         dataloader_num_workers=0,learning_rate=1e-4,weight_decay=1e-5,warmup_ratio=.05,
         max_steps=20000,save_steps=2000,shard_size=1024,episode_sampling_rate=.1,num_shards_per_epoch=100000)
     tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
@@ -101,7 +107,11 @@ def validate_dropout_recipe(request, device, ident):
             or request.get("stop_after_steps") != 20000):
         raise ValueError("dropout control differs from authorized 20k recipe")
 
-def reference_statistics():
+def reference_statistics(request=None):
+    if (request or {}).get("paired_baseline") == QNEXT_RECIPE:
+        from benchmarks.b1k2026.data.realized_a100 import accepted, reference_statistics as qnext_reference
+        accepted()
+        return qnext_reference()
     data = REFERENCE.read_bytes()
     if hashlib.sha256(data).hexdigest() != REFERENCE_SHA:
         raise ValueError("Train009 statistics reference changed")
@@ -110,6 +120,15 @@ def reference_statistics():
 
 def verify_plan(plan, device="a100"):
     validate_recipe(plan["request"], device)
+    if plan["request"].get("paired_baseline") == QNEXT_RECIPE:
+        from benchmarks.b1k2026.data.realized_a100 import accepted, MANIFEST, RECEIPT
+        receipt = accepted()
+        if plan["data_manifest_sha256"] != receipt["manifest_sha256"]:
+            raise ValueError("qnext manifest mismatch")
+        return dict(mode=MODE, reference=str(MANIFEST.parent/"train/meta/relative_stats.json"),
+                    effective_bounds_sha256=receipt["effective_bounds_sha256"],
+                    data_receipt_sha256=hashlib.sha256(RECEIPT.read_bytes()).hexdigest(),
+                    loss="native_flow_matching", comparison="Train011", dataset_version="task40-realized-qnext-v001")
     if plan["data_manifest_sha256"] != DATA_SHA:
         raise ValueError("relative quantile requires original Train009 split")
     reference_statistics()
@@ -130,9 +149,9 @@ def install_processor():
     StateActionProcessor.set_statistics = set_statistics
 
 
-def verify_processor(processor):
+def verify_processor(processor, request=None):
     proc = processor.state_action_processor
-    reference = reference_statistics()
+    reference = reference_statistics(request)
     receipt = verify_effective(proc.statistics, reference)
     if not (proc.use_relative_action and proc.use_percentiles and proc.clip_outliers):
         raise ValueError("native relative percentile flags changed")
@@ -149,9 +168,9 @@ def verify_processor(processor):
     return dict(mode=MODE, effective_bounds_sha256=receipt, loss="native_flow_matching")
 
 
-def verify_saved(checkpoint):
+def verify_saved(checkpoint, request=None):
     stats = json.loads((checkpoint/"statistics.json").read_text())
-    return dict(mode=MODE, effective_bounds_sha256=verify_effective(stats, reference_statistics()),
+    return dict(mode=MODE, effective_bounds_sha256=verify_effective(stats, reference_statistics(request)),
                 loss="native_flow_matching")
 
 
