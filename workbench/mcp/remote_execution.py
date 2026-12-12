@@ -126,10 +126,18 @@ def main():
             # The only host-side code is the fixed driver/prerequisite probe.
             # The submitted script remains isolated and cannot change this code.
             env={"PATH":"/usr/bin:/bin","LANG":"C","CUDA_VISIBLE_DEVICES":p["gpu"]["uuid"]}
+            tracer=shutil.which("strace",path="/usr/bin:/bin")
+            trace_args=["-f","-qq","-s","128","-e","trace=%file,ioctl,connect,prctl"]
+            native_argv=[str(python),"-c",CUDA_ENVIRONMENT_PROBE]
+            if tracer and Path(tracer).is_relative_to("/usr"):
+                native_argv=[tracer,*trace_args,"-o",str(result/"native-trace.log"),*native_argv]
+                # Trace inside the existing namespace, not outside it.
+                at=argv.index("--chdir")+2
+                argv[at:at]=[tracer,*trace_args,"-o","/result/isolated-trace.log"]
             try:
-                native=subprocess.run([str(python),"-c",CUDA_ENVIRONMENT_PROBE],
+                native=subprocess.run(native_argv,
                     stdin=subprocess.DEVNULL,capture_output=True,text=True,env=env,timeout=12)
-                native_probe={"exit_code":native.returncode,"stdout":native.stdout[:8192],"stderr":native.stderr[:2000]}
+                native_probe={"exit_code":native.returncode,"stdout":native.stdout[:8192],"stderr":native.stderr[:2000],"strace_available":bool(tracer)}
             except (OSError,subprocess.SubprocessError) as exc:
                 native_probe={"error":type(exc).__name__}
             assert_idle(p["gpu"])
