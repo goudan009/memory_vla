@@ -182,3 +182,7 @@ Use isolated script mode, background=true, runtime_profile=a100_cpu (older tool 
 A100 GPU standalone scripts use runtime_profile=a100_gpu (compatibility diagnostic_id=a100_gpu_script), explicit gpu_index. Selected physical UUID and driver minor are bound in preview and revalidated; existing compute processes on the selected GPU cause rejection. This is an idle check, not a new resource lock or guarantee against concurrent native dispatch. No live dataset mount, multi-file source import or arbitrary environment change.
 
 A100 CUDA compatibility uses read-only PCI topology and NVIDIA driver metadata plus optional NVIDIA UVM tools character device, without exposing other GPU device nodes or a host filesystem root. Real CUDA acceptance is required.
+
+### A100 CUDA environment diagnostic
+
+For persistent CUDA initialization errors run the committed `tests/engineering/cuda_environment_probe.py` as a100_gpu with one explicitly idle GPU and background=true. The trusted runner runs a fixed host-side initialization probe (not caller code) and the committed isolated probe, recording both in the job log. It checks cuInit/visible device count, AppArmor label, Seccomp, own thread comm write, memfd and private shared-memory access. No model or training, no relaxation of isolation. A successful script exit is diagnostic transport success, not necessarily CUDA success; inspect both cuInit return codes.

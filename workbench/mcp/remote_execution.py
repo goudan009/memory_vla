@@ -53,6 +53,10 @@ def remote_gpu_identity(index):
         raise ValueError("remote GPU identity mismatch")
     return value
 
+# This fixed host-side probe is compiled into the trusted runner. Never run
+# the caller's committed script outside bubblewrap.
+CUDA_ENVIRONMENT_PROBE = "\"\"\"Fixed CUDA driver initialization diagnostic; no model or tensor allocation.\"\"\"\nimport ctypes\nimport json\nimport os\nfrom pathlib import Path\nimport tempfile\nimport threading\n\ndef collect():\n    out={}\n    def check(name,fn):\n        try: out[name]={\"ok\":True,\"value\":fn()}\n        except (OSError,ValueError,RuntimeError) as exc:\n            out[name]={\"ok\":False,\"error\":type(exc).__name__,\"errno\":getattr(exc,\"errno\",None)}\n    def read_comm():\n        tid=threading.get_native_id()\n        path=Path(\"/proc/self/task\")/str(tid)/\"comm\"\n        current=path.read_text()\n        path.write_text(current)\n        return True\n    def memfd():\n        fd=os.memfd_create(\"mcp-cuda-probe\")\n        try: os.write(fd,b\"x\");return True\n        finally: os.close(fd)\n    def shm():\n        with tempfile.TemporaryFile(dir=\"/dev/shm\") as f:\n            f.write(b\"x\")\n            return True\n    def cuda():\n        lib=ctypes.CDLL(\"libcuda.so.1\")\n        lib.cuInit.argtypes=[ctypes.c_uint]\n        lib.cuInit.restype=ctypes.c_int\n        code=lib.cuInit(0)\n        count=ctypes.c_int()\n        count_code=lib.cuDeviceGetCount(ctypes.byref(count)) if code==0 else None\n        return {\"cuInit\":code,\"cuDeviceGetCount\":count_code,\"device_count\":count.value if count_code==0 else None}\n    check(\"apparmor\",lambda:Path(\"/proc/self/attr/current\").read_text().strip()[:200])\n    check(\"process_security\",lambda:{k:v.strip() for k,v in (line.split(\":\",1) for line in Path(\"/proc/self/status\").read_text().splitlines() if \":\" in line) if k in (\"Seccomp\",\"Seccomp_filters\",\"NoNewPrivs\")})\n    check(\"self_thread_comm_write\",read_comm)\n    check(\"memfd_create\",memfd)\n    check(\"private_shm_write\",shm)\n    check(\"cuda_driver\",cuda)\n    out[\"device_nodes\"]={p.name:os.access(p,os.R_OK|os.W_OK) for p in Path(\"/dev\").glob(\"nvidia*\") if p.is_char_device()}\n    out[\"cuda_visible_devices\"]=os.environ.get(\"CUDA_VISIBLE_DEVICES\")\n    return out\n\nif __name__==\"__main__\":\n    print(json.dumps(collect(),sort_keys=True))\n"
+
 REMOTE = r'''
 import base64,hashlib,json,os,select,shutil,signal,stat,subprocess,sys,tempfile,time
 from pathlib import Path
@@ -114,6 +118,21 @@ def main():
                "--setenv","MEMORY_VLA_RESULT_DIR","/result","--chdir","/source",str(python),
                "/source/probe.py",*p["args"]]
         log=work/"log"
+        native_probe=None
+        if p.get("cuda_environment_diagnostic"):
+            if not p.get("gpu"):
+                raise ValueError("CUDA environment diagnostic requires a selected GPU")
+            assert_idle(p["gpu"])
+            # The only host-side code is the fixed driver/prerequisite probe.
+            # The submitted script remains isolated and cannot change this code.
+            env={"PATH":"/usr/bin:/bin","LANG":"C","CUDA_VISIBLE_DEVICES":p["gpu"]["uuid"]}
+            try:
+                native=subprocess.run([str(python),"-c",CUDA_ENVIRONMENT_PROBE],
+                    stdin=subprocess.DEVNULL,capture_output=True,text=True,env=env,timeout=12)
+                native_probe={"exit_code":native.returncode,"stdout":native.stdout[:8192],"stderr":native.stderr[:2000]}
+            except (OSError,subprocess.SubprocessError) as exc:
+                native_probe={"error":type(exc).__name__}
+            assert_idle(p["gpu"])
         timeout=False
         disconnected=False
         with log.open("wb") as stream:
@@ -149,8 +168,11 @@ def main():
                         artifacts[name]=base64.b64encode(data).decode("ascii")
             except OSError:
                 pass
+        rawlog=log.read_bytes()
+        if native_probe is not None:
+            rawlog=(("NATIVE CUDA PROBE: "+json.dumps(native_probe)+"\nISOLATED CUDA PROBE:\n").encode()+rawlog)[:8388608]
         print(json.dumps({"exit_code":proc.returncode,"timed_out":timeout,
-            "log":base64.b64encode(log.read_bytes()).decode("ascii"),"artifacts":artifacts}))
+            "log":base64.b64encode(rawlog).decode("ascii"),"artifacts":artifacts}))
 if __name__=="__main__":
     try: main()
     except Exception as exc:
@@ -167,14 +189,17 @@ def run(work,result,log,plan,cancel_file,wait_process):
     raw=script.read_bytes()
     payload=dict(script=base64.b64encode(raw).decode("ascii"),script_sha256=hashlib.sha256(raw).hexdigest(),
         python=profiles["native"],args=plan["args"],artifacts=plan["artifacts"],timeout=plan["timeout_seconds"],gpu=plan.get("gpu_input"))
+    if plan["runtime_profile"]=="a100_gpu" and plan["test_files"]==["tests/engineering/cuda_environment_probe.py"]:
+        payload["cuda_environment_diagnostic"]=True
+    remote_code="CUDA_ENVIRONMENT_PROBE = "+repr(CUDA_ENVIRONMENT_PROBE)+"\n"+gpu_helpers()+REMOTE
     argv=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=5","-o","ServerAliveInterval=5",
-          "-o","ServerAliveCountMax=2",host,"python3 -c "+shlex.quote(gpu_helpers()+REMOTE)]
+          "-o","ServerAliveCountMax=2",host,"python3 -c "+shlex.quote(remote_code)]
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=out,stderr=err,start_new_session=True)
         try:
             proc.stdin.write((json.dumps(payload)+"\n").encode())
             proc.stdin.flush()
-            code,timed_out,cancelled=wait_process(proc,plan["timeout_seconds"]+30,cancel_file)
+            code,timed_out,cancelled=wait_process(proc,plan["timeout_seconds"]+45,cancel_file)
         finally:
             proc.stdin.close()
             if proc.poll() is None:
