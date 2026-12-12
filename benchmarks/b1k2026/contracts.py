@@ -377,8 +377,9 @@ def trained_serve_spec(*, python, upstream, checkpoint, host, port, gpu_index,
                        task_index, verified_sha256):
     from benchmarks.b1k2026.data.audit import TASKS
     identity = inspect_inference_checkpoint(checkpoint)
-    if runtime_profile(identity['version']) == 'visual_pending':
-        raise ValueError('V0.3 inference runtime acceptance pending; never load with native baseline')
+    profile=runtime_profile(identity['version'])
+    if profile not in ('native','geometry') or (profile=='geometry' and identity['version']!='V_0_1'):
+        raise ValueError('model-specific inference runtime acceptance pending; never load with native baseline')
     if identity['checkpoint_sha256'] != verified_sha256:
         raise ValueError('published checkpoint identity mismatch')
     if task_index not in identity['tasks']:
