@@ -83,3 +83,28 @@ def test_file_management_ui_wired_to_native_routes():
     assert "window.open('/file-management'" in entry
     assert "'/api/registry/storage'" in js and "'/api/resources/transfers'" in js
     assert "version_restore" in html and "tree-resume" in html
+
+
+def test_file_management_dom_interactions():
+    import shutil
+    import subprocess
+    node=shutil.which("node")
+    if not node:
+        pytest.skip("Node runtime not installed in engineering sandbox")
+    root=Path(__file__).resolve().parents[1]
+    r=subprocess.run([node,"tests/file_management_ui.cjs"],cwd=root,capture_output=True,text=True,timeout=20)
+    assert r.returncode==0,r.stdout+r.stderr
+
+def test_cross_transfer_staging_hidden_from_file_apis(tmp_path):
+    from workbench.resources.file_management import operate
+    from workbench.resources import tree_transfer
+    root=tmp_path/"managed";root.mkdir()
+    stage=root/".workbench-transfers";stage.mkdir()
+    (stage/"file.txt").write_text("partial")
+    def call(op,path):
+        return operate({"workspace_roots":[str(root)],"file_request":{"op":op,"path":str(path)}})
+    assert call("list",root)["entries"]==[]
+    with pytest.raises(ValueError,match="reserved"):
+        call("read",stage/"file.txt")
+    with pytest.raises(ValueError,match="reserved"):
+        tree_transfer.safe(str(stage/"file.txt"),[root])
