@@ -155,3 +155,5 @@ python3 -m workbench.mcp.engineering_cli log REQUEST_ID
 python3 -m workbench.mcp.engineering_cli cancel REQUEST_ID --confirm
 ```
 Config fields: request_id, branch, expected_commit, script/test_files, script_args, artifacts, runtime_profile, timeout_seconds and optional registered data_id/data_split. CLI uses the same engineering_action endpoint and durable receipts; background mode is mandatory for CLI submissions. Preview and explicit digest required. No changes to Agent sandbox/network permissions; report denied loopback access instead of bypassing. Workbench top-right Engineering Status shows the latest 30 generic job metadata records; raw logs and artifacts remain in authorized MCP/CLI receipt access, not public browser status.
+
+PNG test artifacts: flat `.png` names, up to 32 KiB per raster and 1024x1024 dimensions; receipt exposes base64, SHA-256, size and dimensions. Text limit remains 16 KiB. This is a small-image transport, not general video transport. Use the same MCP receipt or local CLI; do not create another artifact endpoint.

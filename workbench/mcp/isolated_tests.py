@@ -6,6 +6,8 @@ A detached worktree is not itself a security sandbox.
 """
 from __future__ import annotations
 
+import base64
+import struct
 import fcntl
 import hashlib
 from importlib.machinery import PathFinder
@@ -124,8 +126,9 @@ def validate(branch, commit, tests, runtime_profile="auto"):
 
 
 SCRIPT = re.compile(r"tests/engineering/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.py")
-ARTIFACT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(?:json|csv|txt|log)")
+ARTIFACT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(?:json|csv|txt|log|png)")
 MAX_ARTIFACT = 16384
+MAX_IMAGE_ARTIFACT = 32768
 
 # Only existing operator-registered native data roots are exposed. A split is
 # read-only, in the offline sandbox, and bound to the exact manifest bytes.
@@ -195,7 +198,7 @@ def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, a
     if not isinstance(artifacts, list) or len(artifacts) > 4 or any(
             not isinstance(name, str) or not ARTIFACT.fullmatch(name)
             for name in artifacts) or len(set(artifacts)) != len(artifacts):
-        raise ValueError("at most four distinct flat JSON/CSV/text artifact names")
+        raise ValueError("at most four distinct flat JSON/CSV/text/PNG artifact names")
     plan = validate(branch, commit, ["tests/test_engineering_placeholder.py"], runtime_profile)
     plan.update(test_files=[script], mode="script", args=args, artifacts=artifacts, timeout_seconds=timeout_seconds)
     if identity is not None:
@@ -555,16 +558,33 @@ def collect_artifacts(result, names):
             fd = os.open(result / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             with os.fdopen(fd, "rb") as stream:
                 info = os.fstat(stream.fileno())
-                if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_ARTIFACT:
+                binary = name.endswith(".png")
+                limit = MAX_IMAGE_ARTIFACT if binary else MAX_ARTIFACT
+                if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
                     output[name] = {"status": "rejected", "reason": "not a bounded regular file"}
                     continue
-                data = stream.read(MAX_ARTIFACT + 1)
-                if len(data) > MAX_ARTIFACT:
+                data = stream.read(limit + 1)
+                if len(data) > limit:
                     output[name] = {"status": "rejected", "reason": "artifact too large"}
                     continue
-                output[name] = {"status": "ok", "size": len(data),
-                                "sha256": hashlib.sha256(data).hexdigest(),
-                                "content": data.decode("utf-8")}
+                item = {"status": "ok", "size": len(data),
+                        "sha256": hashlib.sha256(data).hexdigest()}
+                if binary:
+                    # Bounded raster only. No SVG, HTML, executable or arbitrary path.
+                    if (len(data) < 33 or data[:8] != b"\x89PNG\r\n\x1a\n"
+                        or data[8:16] != b"\x00\x00\x00\x0dIHDR"
+                        or data[-12:] != b"\x00\x00\x00\x00IEND\xaeB`\x82"):
+                        output[name] = {"status":"rejected","reason":"invalid PNG header or trailer"}
+                        continue
+                    w,h=struct.unpack(">II",data[16:24])
+                    if not (1 <= w <= 1024 and 1 <= h <= 1024):
+                        output[name] = {"status":"rejected","reason":"PNG dimensions exceed budget"}
+                        continue
+                    item.update(media_type="image/png",encoding="base64",width=w,height=h,
+                                content=base64.b64encode(data).decode("ascii"))
+                else:
+                    item.update(encoding="utf-8",content=data.decode("utf-8"))
+                output[name] = item
         except FileNotFoundError:
             output[name] = {"status": "missing"}
         except (OSError, UnicodeError):

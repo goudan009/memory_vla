@@ -1,4 +1,7 @@
 import json
+import base64
+import struct
+import zlib
 import tempfile
 import subprocess
 from types import SimpleNamespace
@@ -138,3 +141,19 @@ class EngineeringScriptTests(unittest.TestCase):
             self.assertIn("/registered/lib",argv)
             with self.assertRaises(ValueError):
                 runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),["tests/test_x.py"],"gr00t_cpu")
+
+    def test_png_artifact_bounded_and_binary(self):
+        def chunk(kind,body):
+            return struct.pack(">I",len(body))+kind+body+struct.pack(">I",zlib.crc32(kind+body)&0xffffffff)
+        raw=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"\x00\xff\x00\x00"))+chunk(b"IEND",b"")
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/"frame.png").write_bytes(raw)
+            (p/"fake.png").write_text("<svg/>")
+            (p/"large.png").write_bytes(b"x"*(runner.MAX_IMAGE_ARTIFACT+1))
+            a=runner.collect_artifacts(p,["frame.png","fake.png","large.png"])
+            self.assertEqual(a["frame.png"]["media_type"],"image/png")
+            self.assertEqual(base64.b64decode(a["frame.png"]["content"]),raw)
+            self.assertEqual(a["frame.png"]["width"],1)
+            self.assertEqual(a["fake.png"]["status"],"rejected")
+            self.assertEqual(a["large.png"]["status"],"rejected")
