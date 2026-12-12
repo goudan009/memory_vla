@@ -81,6 +81,9 @@ def workspace_manifest(path, roots):
     if not root.is_absolute() or root.resolve()!=root or not root.is_dir() or not any(
             root!=Path(r) and root.is_relative_to(Path(r)) for r in roots):
         raise ValueError('select a real directory within the managed file workspace')
+    allowed=next(Path(r) for r in roots if root!=Path(r) and root.is_relative_to(Path(r)))
+    if any(n.startswith(('.mcp-','.workbench-')) for n in root.relative_to(allowed).parts):
+        raise ValueError('internal workspace entries cannot be transferred')
     rows=[];directories=[];seen=0
     owner=os.getuid()
     device=root.stat().st_dev
@@ -356,6 +359,8 @@ class TransferService:
         return roots
 
     def workspace_preview(self,source_host,source,target_host):
+        if not isinstance(source,str) or len(source)>1024 or not source.startswith('/') or '\x00' in source or '..' in Path(source).parts:
+            raise ValueError('exact managed workspace source required')
         if source_host not in ('4090','A100','A6000') or target_host not in ('4090','A100','A6000') or source_host==target_host or '4090' not in (source_host,target_host):
             raise ValueError('select distinct configured hosts, one must be 4090')
         roots=self.workspace_roots(source_host)
