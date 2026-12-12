@@ -43,6 +43,8 @@ def call(arguments, tool="engineering_action"):
 
 
 def request_for(args):
+    if args.command=="runtimes":
+        return dict(action="receipt",request_id="runtime-inventory",diagnostic_id="runtime_inventory")
     if args.command=="catalog":
         return dict(action="receipt",request_id="diagnostic-catalog",diagnostic_id="list")
     if args.command=="checkpoint":
@@ -96,6 +98,7 @@ def main():
     p.add_argument("--limit",type=int,default=16384)
     sub.add_parser("status").add_argument("request_id")
     sub.add_parser("catalog")
+    sub.add_parser("runtimes")
     p=sub.add_parser("cancel")
     p.add_argument("request_id")
     p.add_argument("--confirm",action="store_true")

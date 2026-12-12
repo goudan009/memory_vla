@@ -170,3 +170,7 @@ Use `get_results(view="artifact",kind="evaluation",job_id="<exact native ID>",ar
 ### Durable engineering output pages
 
 Committed scripts may declare up to four existing allowed flat output names. Small outputs remain inline; larger UTF-8 text/JSON/CSV/log or PNG outputs up to 4 MiB each are retained in a per-request directory outside the sandbox, with SHA-256 and size in the receipt. PNG dimensions are limited to 4096×4096. Read exact declared output using `engineering_action(action="receipt",request_id=...,artifacts=["result.txt"],offset=0,limit=16384)`; follow `next_offset` until null. Each page is base64 of raw bytes (not independent UTF-8 text); concatenate decoded bytes and verify SHA-256. Local CLI: `python -m workbench.mcp.engineering_cli artifact REQUEST_ID result.txt --offset 0 --limit 16384`. Historical inline artifacts work too. No arbitrary host files, video, or browser rendering added. Retention is explicit; no automatic research output deletion.
+
+### Runtime prerequisite inventory
+
+`engineering_action(action="receipt",request_id="runtime-inventory",diagnostic_id="runtime_inventory")` or local CLI `runtimes` checks registered local and A100 Python profiles, executables and actual bubblewrap namespace smoke. It uses only the configured A100 host, no caller-supplied command or path. A successful inventory does not certify remote execution.
