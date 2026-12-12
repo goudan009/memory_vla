@@ -151,3 +151,42 @@ def test_edit_receipt_loss_after_replace(tmp_path,monkeypatch):
     p.write_text("later edit")
     assert call("status",path=str(p),token=preview["token"])["state"]=="conflict"
     assert p.read_text()=="later edit"
+
+
+def test_version_restore_is_reversible_and_exact(tmp_path):
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    p=a/"folder"/"notes.txt"
+    apply("write",path=str(p),text="first")
+    first=call("read",path=str(p))["sha256"]
+    edit=apply("edit",path=str(p),text="second",expected_sha256=first)
+    second=call("read",path=str(p))["sha256"]
+    versions=call("versions",path=str(p))
+    assert versions["total"]==1
+    assert call("version_read",path=str(p),version_token=edit["token"])["text"]=="first"
+    r=apply("version_restore",path=str(p),version_token=edit["token"],expected_sha256=second)
+    assert p.read_text()=="first"
+    assert call("version_read",path=str(p),version_token=r["token"])["text"]=="second"
+    assert call("versions",path=str(p))["total"]==2
+    other=a/"folder"/"other.txt"
+    apply("write",path=str(other),text="other")
+    with pytest.raises(ValueError,match="does not belong"):
+        call("version_read",path=str(other),version_token=edit["token"])
+    assert call("version_read",path=str(p),version_token=edit["token"])["sha256"]==first
+
+def test_version_restore_refuses_changed_backup_and_current(tmp_path):
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    p=a/"folder"/"notes.txt"
+    apply("write",path=str(p),text="first")
+    edit=apply("edit",path=str(p),text="second",expected_sha256=call("read",path=str(p))["sha256"])
+    req=dict(path=str(p),version_token=edit["token"],expected_sha256=call("read",path=str(p))["sha256"],transaction_id="restore-stale-001")
+    preview=call("version_restore",**req)
+    p.write_text("third")
+    with pytest.raises(ValueError,match="SHA-256"):
+        call("version_restore",**req,preview=False,token=preview["token"])
+    assert p.read_text()=="third"
+    (a/".mcp-versions"/edit["token"]).write_text("tampered")
+    with pytest.raises(ValueError,match="backup missing or changed"):
+        call("version_read",path=str(p),version_token=edit["token"])
+    assert call("versions",path=str(p))["unavailable_records"]==1
