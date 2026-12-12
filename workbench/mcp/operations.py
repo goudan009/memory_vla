@@ -198,7 +198,7 @@ class Operations:
         if set(req)-{"op","path","destination","text","trash_token","offset","limit","token","transaction_id","source_id","transfer_token","expected_sha256"}:
             fail("unknown file management fields")
         op=req.get("op")
-        if op not in ("roots","list","read","status","mkdir","write","edit","copy","move","trash","restore","purge","tree_copy","tree_continue","tree_status","tree_run","source_options","tree_attest","resource_adopt","resource_adopt_status","resource_dependencies"):
+        if op not in ("roots","list","read","status","mkdir","write","edit","copy","move","trash","restore","purge","tree_copy","tree_continue","tree_status","tree_run","tree_pause","tree_cancel","tree_resume","source_options","tree_attest","resource_adopt","resource_adopt_status","resource_dependencies"):
             fail("unknown file management operation")
         payload=dict(req)
         if op not in ("roots","list","read","status","tree_status","source_options","tree_attest","resource_adopt_status","resource_dependencies"):
@@ -241,7 +241,7 @@ class Operations:
                         coverage_limit="Exact structured absolute paths; native MCP inventories and owned host processes; aliases, unregistered consumers and future jobs may be missed.",
                         cleanup_authorized=False)
         state=value["state"]
-        result=dict(ok=state in ("ok","preview","complete","running","busy","attested"),status=state,file=value)
+        result=dict(ok=state in ("ok","preview","complete","running","busy","attested","paused","cancelled"),status=state,file=value)
         if state=="preview":
             result["preview_sha256"]=value["token"]
         return result
