@@ -198,10 +198,10 @@ class Operations:
         if set(req)-{"op","path","destination","text","trash_token","offset","limit","token","transaction_id"}:
             fail("unknown file management fields")
         op=req.get("op")
-        if op not in ("roots","list","read","status","mkdir","write","copy","move","trash","restore","purge"):
+        if op not in ("roots","list","read","status","mkdir","write","copy","move","trash","restore","purge","tree_copy","tree_continue","tree_status"):
             fail("unknown file management operation")
         payload=dict(req)
-        if op not in ("roots","list","read","status"):
+        if op not in ("roots","list","read","status","tree_status"):
             payload.update(preview=preview)
             if not preview:
                 if not re.fullmatch(r"[a-f0-9]{64}",str(preview_sha256)):
@@ -213,7 +213,7 @@ class Operations:
         if response.status_code not in (200,202) or not isinstance(value,dict) or not value.get("state"):
             fail(str(value.get("error","file management unavailable"))[:1000] if isinstance(value,dict) else "invalid file response")
         state=value["state"]
-        result=dict(ok=state in ("ok","preview","complete"),status=state,file=value)
+        result=dict(ok=state in ("ok","preview","complete","running","busy"),status=state,file=value)
         if state=="preview":
             result["preview_sha256"]=value["token"]
         return result
