@@ -45,7 +45,7 @@ MCP 固定维护五类共10个公共工具（见 [MCP 手册](workbench/mcp/READ
 
 ### 通用工程作业：云端和本地 Agent 共用
 
-云端通过 engineering_action；本地 Agent 优先通过已授权的同一个 MCP，或在仓库根目录用 `python3 -m workbench.mcp.engineering_cli`。两者共用预览、提交、状态、日志、取消、回执和注册数据输入；不要自建 Python/Shell 启动器、测试队列或日志目录。先查历史复用同用途脚本；缺少诊断脚本由云端写入明确版本的 tests/engineering/，缺少通用能力由云端补公共接口。本地 Agent 只按授权的工程测试任务提交，不独立决定科研配方或启动正式训练、推理、评估。不新增 Agent、权限或网络放行；若本机沙箱拒绝 8767，记录阻塞，不绕过。具体命令见 MCP 手册。
+云端通过 engineering_action；本地 Agent 优先通过已授权的同一个 MCP，或在仓库根目录用上述专用解释器运行 `workbench.mcp.engineering_cli`。两者共用预览、提交、状态、日志、取消、回执和注册数据输入；不要自建 Python/Shell 启动器、测试队列或日志目录。先查历史复用同用途脚本；缺少诊断脚本由云端写入明确版本的 tests/engineering/，缺少通用能力由云端补公共接口。本地 Agent 只按授权的工程测试任务提交，不独立决定科研配方或启动正式训练、推理、评估。不新增 Agent、权限或网络放行；若本机沙箱拒绝 8767，记录阻塞，不绕过。具体命令见 MCP 手册。
 
 ### 云端提交后的主动同步
 
