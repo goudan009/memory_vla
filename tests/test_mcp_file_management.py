@@ -7,7 +7,9 @@ def setup_roots(tmp_path):
     roots=[tmp_path/"project",tmp_path/"archive"]
     def call(op, **kwargs):
         return operate({"workspace_roots":[str(p) for p in roots],"file_request":{"op":op,**kwargs}})
+    import uuid
     def apply(op, **kwargs):
+        kwargs.setdefault("transaction_id",uuid.uuid4().hex)
         preview=call(op,**kwargs)
         result=call(op,**kwargs,preview=False,token=preview["token"])
         assert result["state"]=="complete", result
@@ -43,17 +45,17 @@ def test_idempotent_replay_and_stale_preview(tmp_path):
     apply("mkdir",path=str(a/"folder"))
     p=a/"folder"/"x"
     apply("write",path=str(p),text="one")
-    preview=call("trash",path=str(p))
+    preview=call("trash",path=str(p),transaction_id="stale-preview")
     p.write_text("two")
     with pytest.raises(ValueError,match="preview changed"):
-        call("trash",path=str(p),preview=False,token=preview["token"])
+        call("trash",path=str(p),preview=False,token=preview["token"],transaction_id="stale-preview")
     assert p.read_text()=="two"
     trash=apply("trash",path=str(p))
     p.write_text("new generation")
-    old=call("trash",path=str(p),preview=False,token=trash["token"])
+    old=call("trash",path=str(p),preview=False,token=trash["token"],transaction_id=trash["transaction_id"])
     assert old["state"]=="complete" and p.read_text()=="new generation"
     with pytest.raises(ValueError,match="already exists"):
-        call("restore",path=str(p),trash_token=trash["token"])
+        call("restore",path=str(p),trash_token=trash["token"],transaction_id="restore-check")
 
 def test_scope_links_and_no_overwrite(tmp_path):
     (a,b),call,apply=setup_roots(tmp_path)
@@ -63,13 +65,13 @@ def test_scope_links_and_no_overwrite(tmp_path):
     outside=tmp_path/"outside"
     outside.write_text("protected")
     with pytest.raises(ValueError,match="outside"):
-        call("trash",path=str(outside))
+        call("trash",path=str(outside),transaction_id="outside-check")
     link=a/"folder"/"link"
     link.symlink_to(outside)
     with pytest.raises(ValueError,match="symlink"):
         call("read",path=str(link))
     with pytest.raises(ValueError,match="already exists"):
-        call("write",path=str(p),text="replacement")
+        call("write",path=str(p),text="replacement",transaction_id="overwrite-check")
     assert outside.read_text()=="protected"
     assert p.read_text()=="one"
 
@@ -80,11 +82,21 @@ def test_copy_failure_keeps_source_and_records_status(tmp_path,monkeypatch):
     p=a/"folder"/"x"
     q=b/"folder"/"y"
     apply("write",path=str(p),text="one")
-    preview=call("move",path=str(p),destination=str(q))
+    preview=call("move",path=str(p),destination=str(q),transaction_id="move-failure")
     def fail(*args,**kwargs):
         raise OSError("simulated copy failure")
     monkeypatch.setattr("workbench.resources.file_management.os.link",fail)
-    result=call("move",path=str(p),destination=str(q),preview=False,token=preview["token"])
+    result=call("move",path=str(p),destination=str(q),preview=False,token=preview["token"],transaction_id="move-failure")
     assert result["state"]=="incomplete"
     assert p.read_text()=="one" and not q.exists()
     assert call("status",path=str(p),token=preview["token"])["state"]=="incomplete"
+
+
+def test_recreate_identical_file_has_new_transaction(tmp_path):
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    p=a/"folder"/"x"
+    first=apply("write",path=str(p),text="same")
+    apply("trash",path=str(p))
+    second=apply("write",path=str(p),text="same")
+    assert first["token"]!=second["token"] and p.read_text()=="same"
