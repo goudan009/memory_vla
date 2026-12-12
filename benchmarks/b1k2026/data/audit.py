@@ -34,6 +34,25 @@ def modality_metadata():
     }
 
 
+def official_modality_source(upstream):
+    """Use the verified challenge fork's actual R1Pro modality artifact.
+
+    Local constants remain assertions of the established physical contract,
+    not the source of generated dataset metadata.
+    """
+    identity = inspect_upstream(upstream)
+    relative = 'examples/b1k/r1pro.json'
+    payload = (Path(identity['root']) / relative).read_bytes()
+    blob = hashlib.sha1(("blob %d\0" % len(payload)).encode() + payload).hexdigest()
+    if blob != identity['verified_files'][relative]:
+        raise ValueError('official modality file changed after upstream verification')
+    metadata = json.loads(payload)
+    expected = modality_metadata()
+    if metadata != expected or any(list(metadata[k]) != list(expected[k]) for k in expected):
+        raise ValueError('official R1Pro modality differs from the established physical contract')
+    return identity, payload
+
+
 def validate_annotation(annotation):
     """Skill ranges use raw frame coordinates, not offsets from valid start."""
     metadata = annotation['meta_data']
@@ -173,9 +192,10 @@ def probe_native_loader(view, upstream):
     prepares data nor overwrites language or statistics and never loads a model.
     """
     import sys
-    root = Path(inspect_upstream(upstream)['root'])
+    identity, payload = official_modality_source(upstream)
+    root = Path(identity['root'])
     view = Path(view).resolve(strict=True)
-    if json.loads((view / 'meta/modality.json').read_text()) != modality_metadata():
+    if json.loads((view / 'meta/modality.json').read_text()) != json.loads(payload):
         raise ValueError('loader view must use the pinned official R1Pro modality')
     sys.path.insert(0, str(root))
     spec = importlib.util.spec_from_file_location('v12_native_r1pro', root / 'examples/b1k/r1pro.py')
@@ -197,7 +217,7 @@ def probe_native_loader(view, upstream):
                 image_shapes=images, text=frame['language.annotation.human.task_description'].iloc[0],
                 state_widths={key: len(frame['state.' + key].iloc[0]) for key in STATE_GROUPS_2026},
                 action_widths={key: len(frame['action.' + key].iloc[0]) for key in ACTION_GROUPS}))
-    return dict(status='PASS', upstream_revision=inspect_upstream(upstream)['revision'],
+    return dict(status='PASS', upstream_revision=identity['revision'],
                 view=str(view), episodes=len(loader), video_backend='opencv',
                 decoded_frames=sum(len(s['frames']) * len(CAMERAS) for s in samples), samples=samples,
                 model_forward_backward_verified=False, training_ready=False)
