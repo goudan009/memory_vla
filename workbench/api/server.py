@@ -1947,6 +1947,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         ai_assets = {
+            '/file-management': ('file_management.html', 'text/html'),
+            '/file_management.js': ('file_management.js', 'application/javascript'),
             '/workbench_adapters.js': ('workbench_adapters.js', 'application/javascript'),
             '/stage_selector.js': ('stage_selector.js', 'application/javascript'),
             '/stage_selector.css': ('stage_selector.css', 'text/css'),
