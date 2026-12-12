@@ -21,6 +21,8 @@ class IsolatedTests(unittest.TestCase):
         self.assertNotEqual(a["preview_sha256"],b["preview_sha256"])
         self.assertEqual(a["plan"]["test_files"],self.files)
         self.assertEqual(a["plan"]["timeout_seconds"],60)
+        self.assertEqual(a["plan"]["fetch_timeout_seconds"],180)
+        self.assertEqual(a["plan"]["checkout_timeout_seconds"],120)
 
     def test_rejects_unsafe_arguments(self):
         for name in ("../main","--main","a//b","a/.b","a.lock","a..b"):
@@ -77,12 +79,16 @@ class IsolatedTests(unittest.TestCase):
             runner.git("/tmp","fetch",origin,fetch_proxy=proxy,fetch_origin=origin)
             argv=run.call_args.args[0]
             env=run.call_args.kwargs["env"]
+            self.assertEqual(run.call_args.kwargs["timeout"],180)
             self.assertEqual(env["GIT_CONFIG_COUNT"],"1")
             self.assertEqual(env["GIT_CONFIG_KEY_0"],f"http.{origin}.proxy")
             self.assertEqual(env["GIT_CONFIG_VALUE_0"],proxy)
             self.assertNotIn(proxy,argv)
             runner.git("/tmp","rev-parse","HEAD")
             self.assertNotIn("GIT_CONFIG_COUNT",run.call_args.kwargs["env"])
+            self.assertEqual(run.call_args.kwargs["timeout"],45)
+            runner.git("/tmp","worktree","add","--detach","/tmp/source","a"*40)
+            self.assertEqual(run.call_args.kwargs["timeout"],120)
             with self.assertRaises(ValueError):
                 runner.git("/tmp","fetch","https://example.invalid/repo",fetch_proxy=proxy,
                            fetch_origin="https://example.invalid/repo")
