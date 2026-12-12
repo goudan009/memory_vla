@@ -33,8 +33,8 @@
     if(seq!==browseSeq||host!==$('host').value)return;
     rootList=r.roots||[];
     $('root').replaceChildren(...rootList.map(row=>opt(row.path,row.path+(row.exists?'':'（未创建）'))));
-    $('dir').value=rootList[0]?.path||'';$('entries').replaceChildren();choose($('dir').value);offset=0;
-    if(rootList[0]?.exists)await browse();
+    $('dir').value=(rootList[0]&&rootList[0].path)||'';$('entries').replaceChildren();choose($('dir').value);offset=0;
+    if(rootList[0]&&rootList[0].exists)await browse();
   }
   async function browse(){
     const path=$('dir').value.trim(),host=$('host').value,page=offset,seq=++browseSeq;
