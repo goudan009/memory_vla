@@ -19,7 +19,7 @@ MAX_FILE=64*1024*1024
 MAX_WRITE=32768
 MAX_PAGE=32768
 INTERNAL={".mcp-journal",".mcp-trash",".mcp-versions"}
-OPS={"mkdir","write","edit","copy","move","trash","restore","purge"}
+OPS={"mkdir","write","edit","version_restore","copy","move","trash","restore","purge"}
 
 
 def hash_json(value):
@@ -106,6 +106,25 @@ def same_bytes(a,b):
     return a is not None and b is not None and a.get("kind")==b.get("kind")=="file" and a["size"]==b["size"] and a["sha256"]==b["sha256"]
 
 
+def version_data(root,p,token):
+    old=load(receipt_path(root,token))
+    if old.get("op") not in ("edit","version_restore") or old.get("path")!=str(p) or old.get("token")!=token:
+        raise ValueError("version does not belong to this file")
+    # A backup is usable even if an edit was interrupted after preparation.
+    expected=old.get("backup_fingerprint")
+    if not isinstance(expected,dict):
+        raise ValueError("version backup is not verified")
+    saved=internal(root,".mcp-versions")/token
+    if fingerprint(saved)!=expected or expected.get("sha256")!=(old.get("before") or {}).get("sha256"):
+        raise ValueError("version backup missing or changed")
+    if expected["size"]>MAX_WRITE:
+        raise ValueError("version exceeds editable size")
+    raw=saved.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=expected["sha256"] or b"\x00" in raw:
+        raise ValueError("version content changed or invalid")
+    return old,raw.decode("utf-8")
+
+
 def plan(roots,req):
     op=req["op"]
     root,p=scoped(roots,req.get("path"))
@@ -124,12 +143,16 @@ def plan(roots,req):
             if not isinstance(content,str) or len(content.encode())>MAX_WRITE:
                 raise ValueError("UTF-8 text up to 32 KiB required")
             result["content_sha256"]=hashlib.sha256(content.encode()).hexdigest()
-    elif op=="edit":
+    elif op in ("edit","version_restore"):
         if not before or before["kind"]!="file" or before["size"]>MAX_WRITE:
             raise ValueError("existing small regular UTF-8 file required")
         if p.lstat().st_uid!=os.getuid():
             raise ValueError("file must belong to the service user")
-        content=req.get("text")
+        if op=="version_restore":
+            old,content=version_data(root,p,req.get("version_token"))
+            result["version_token"]=old["token"]
+        else:
+            content=req.get("text")
         if not isinstance(content,str) or len(content.encode())>MAX_WRITE or "\x00" in content:
             raise ValueError("UTF-8 text up to 32 KiB required")
         if req.get("expected_sha256")!=before["sha256"]:
@@ -235,7 +258,7 @@ def edit_file(root,p,record,result,content):
 
 
 def edit_status(root,p,result):
-    if result.get("op")!="edit" or result.get("state")=="complete":
+    if result.get("op") not in ("edit","version_restore") or result.get("state")=="complete":
         return result
     stage=result.get("staged_fingerprint")
     backup=result.get("backup_fingerprint")
@@ -295,8 +318,9 @@ def transact(roots,req):
                 result["created"]=str(p)
             elif op=="write":
                 result["destination_fingerprint"]=publish_file(None,p,dict(token=token,text=req["text"],sha256=item["content_sha256"]))
-            elif op=="edit":
-                edit_file(root,p,record,result,req["text"])
+            elif op in ("edit","version_restore"):
+                content=req["text"] if op=="edit" else version_data(root,p,item["version_token"])[1]
+                edit_file(root,p,record,result,content)
             elif op in ("copy","move"):
                 dst=Path(item["destination"])
                 result["destination_fingerprint"]=publish_file(p,dst,dict(token=token,source=item["before"],sha256=item["before"]["sha256"]))
@@ -329,7 +353,7 @@ def transact(roots,req):
 def operate(request):
     roots=[safe_root(r) for r in request["workspace_roots"]]
     req=request["file_request"]
-    if not isinstance(req,dict) or set(req)-{"op","path","destination","text","preview","token","trash_token","offset","limit","transaction_id","expected_sha256"}:
+    if not isinstance(req,dict) or set(req)-{"op","path","destination","text","preview","token","trash_token","offset","limit","transaction_id","expected_sha256","version_token"}:
         raise ValueError("invalid file request fields")
     op=req.get("op")
     if op=="roots":
@@ -349,6 +373,34 @@ def operate(request):
         if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=100:
             raise ValueError("invalid directory page")
         return dict(state="ok",path=str(p),entries=rows[offset:offset+limit],total=len(rows))
+    if op=="versions":
+        journal=internal(root,".mcp-journal")
+        offset,limit=req.get("offset",0),req.get("limit",50)
+        if type(offset) is not int or offset<0 or type(limit) is not int or not 1<=limit<=100:
+            raise ValueError("invalid version page")
+        rows=[]
+        errors=0
+        for record in sorted(journal.glob("*.json")):
+            if not re.fullmatch(r"[0-9a-f]{64}",record.stem):
+                continue
+            try:
+                old=load(record)
+                if old.get("path")!=str(p) or old.get("op") not in ("edit","version_restore"):
+                    continue
+                backup=old.get("backup_fingerprint")
+                if not backup:
+                    continue
+                version_data(root,p,record.stem)
+                rows.append(dict(version_token=record.stem,sha256=backup["sha256"],size=backup["size"],
+                                 original_operation=old["op"],state=old["state"],recorded_at=record.stat().st_mtime))
+            except (OSError,ValueError,KeyError,TypeError):
+                errors+=1
+        rows.sort(key=lambda row:(row["recorded_at"],row["version_token"]),reverse=True)
+        return dict(state="ok",path=str(p),entries=rows[offset:offset+limit],total=len(rows),unavailable_records=errors)
+    if op=="version_read":
+        old,content=version_data(root,p,req.get("version_token"))
+        return dict(state="ok",path=str(p),version_token=old["token"],sha256=old["backup_fingerprint"]["sha256"],
+                    size=old["backup_fingerprint"]["size"],text=content)
     if op=="read":
         before=fingerprint(p)
         if not before or before["kind"]!="file":
