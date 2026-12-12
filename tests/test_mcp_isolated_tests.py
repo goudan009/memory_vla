@@ -122,6 +122,20 @@ class IsolatedTests(unittest.TestCase):
             self.assertEqual(runner.git("/tmp","config","--get-urlmatch","http.proxy",
                 "https://github.com/goudan009/memory_vla.git",missing_ok=True),"")
 
+    def test_sandbox_mounts_only_readonly_service_dependencies(self):
+        with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"), \
+                patch.object(runner,"trusted_python_dependencies",
+                             return_value=("/usr/bin/python3.10",[Path("/trusted/venv/lib/python3.10/site-packages")])), \
+                patch.object(runner,"runtime_mounts",return_value=[]):
+            argv=runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),self.files)
+        i=argv.index("/trusted/venv/lib/python3.10/site-packages")
+        self.assertEqual(argv[i-1],"--ro-bind")
+        self.assertEqual(argv[i+1],"/opt/mcp-test-deps/0")
+        self.assertIn("/usr/bin/python3.10",argv)
+        self.assertIn("PYTHONNOUSERSITE",argv)
+        self.assertNotIn("/trusted/venv",argv)
+        self.assertIn("--unshare-all",argv)
+
     def test_sandbox_does_not_mount_live_data(self):
         with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"):
             argv=runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),self.files)
