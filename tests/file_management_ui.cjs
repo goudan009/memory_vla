@@ -1,7 +1,10 @@
-const fs=require('node:fs');
-const vm=require('node:vm');
-const assert=require('node:assert/strict');
-const {webcrypto}=require('node:crypto');
+const fs=require('fs');
+const vm=require('vm');
+const assert=require('assert').strict;
+const {randomFillSync}=require('crypto');
+const {TextDecoder}=require('util');
+const webcrypto={getRandomValues:array=>randomFillSync(array)};
+const atob=value=>Buffer.from(value,'base64').toString('binary');
 const html=fs.readFileSync('workbench/ui/file_management.html','utf8');
 const script=fs.readFileSync('workbench/ui/file_management.js','utf8');
 class Node{
@@ -20,7 +23,7 @@ let handler=async (url,body)=>{
   throw Error('unexpected request '+req.op);
 };
 const fetch=async(url,init)=>{
-  const body=init?.body?JSON.parse(init.body):null;calls.push({url,body});
+  const body=init&&init.body?JSON.parse(init.body):null;calls.push({url,body});
   const data=await handler(url,body);
   return {ok:true,json:async()=>data};
 };
@@ -58,8 +61,8 @@ const path=p=>{nodes.path.value=p;nodes.path.events.input()};
   await click('prepare');
   handler=async()=>{throw Error('connection lost')};
   await click('commit');
-  assert.match(nodes['last-transaction'].textContent,/a{64}/);
-  assert.match(nodes.result.textContent,/连接|connection lost/);
+  assert.ok(/a{64}/.test(nodes['last-transaction'].textContent));
+  assert.ok(/连接|connection lost/.test(nodes.result.textContent));
   assert.equal(nodes.commit.disabled,true);
   console.log('file UI interaction checks passed');
 })().catch(error=>{console.error(error);process.exitCode=1});
