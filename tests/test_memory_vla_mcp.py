@@ -499,6 +499,28 @@ class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(options, {"model": "deepseek-v4.1-flash", "permissionMode": "acceptEdits"})
 
 
+class ScopedAgentSendTests(unittest.IsolatedAsyncioTestCase):
+    async def test_scoped_send_preserves_model_and_rejects_stale_context(self):
+        from workbench.mcp.agent_context import context_snapshot,parse_dispatch
+        client=FakeCloudCLIClient()
+        session="11111111-1111-1111-1111-111111111111"
+        h={"session_id":session,"total":2,"messages":[
+            {"id":"u","role":"user","content":"【任务】检查\n【目的】验收\n【范围】mcp.test"},
+            {"id":"a","role":"assistant","content":"done"}]}
+        h["dispatch_context"]=context_snapshot(h)
+        client.get_agent_messages=AsyncMock(return_value=h)
+        client._active_model=AsyncMock(return_value={"model":"existing-model"})
+        task="【任务】检查\n【目的】验收\n【范围】mcp.test\n【衔接】continue\n【上下文】"+h["dispatch_context"]["sha256"]
+        dispatch=parse_dispatch(task)
+        stale=dict(dispatch,**{"上下文":"f"*64})
+        result=await client.send_message(session,task,dispatch=stale)
+        self.assertEqual(result["status"],"context_changed")
+        self.assertEqual(client.submitted_frames,[])
+        result=await client.send_message(session,task,dispatch=dispatch)
+        self.assertTrue(result["submitted"])
+        self.assertEqual(result["model"],"existing-model")
+        self.assertEqual(client.submitted_frames[0][0]["options"],{"model":"existing-model","permissionMode":"acceptEdits"})
+
 class AgentReceiptEvidenceTests(unittest.IsolatedAsyncioTestCase):
     async def exercise(self, *, new_message=False, old_message=False, send_error=False):
         client=CloudCLIClient("http://127.0.0.1:3010",jwt_file=Path("/nonexistent"),codex_config=Path("/nonexistent"))
