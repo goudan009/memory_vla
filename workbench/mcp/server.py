@@ -411,9 +411,14 @@ async def sync_git(expected_commit: str, request_id: str) -> dict[str, Any]:
 
 async def create_agent(task: str, request_id: str) -> dict[str, Any]:
     async def submit():
-        if not task.strip():
-            raise ValueError("task must not be empty")
+        from workbench.mcp.agent_context import parse_dispatch
+        try:
+            dispatch=parse_dispatch(task,creating=True)
+        except ValueError as exc:
+            return {"ok":False,"status":"context_required","submitted":False,"message":str(exc)}
         result=await cloudcli.create_agent(f"[MemoryVLA request_id={request_id}]\n{task}")
+        result["task_scope"]=dispatch["范围"]
+        result["context_mode"]="new"
         if result.get("session_id") and (result.get("submitted") is True or result.get("status")=="submission_unknown"):
             result["tracked"]=True
             result["redispatch_safe"]=False
@@ -436,12 +441,18 @@ async def send_message(
     if track_result:
         payload["track_result"] = True
     async def submit():
+        from workbench.mcp.agent_context import parse_dispatch
+        try:
+            dispatch=parse_dispatch(message)
+        except ValueError as exc:
+            return {"ok":False,"status":"context_required","submitted":False,"message":str(exc),
+                    "next_action":"read agent_query messages limit=100 and supply task scope, mode and context digest"}
         outgoing = message
         if track_result:
-            if not message.strip():
-                raise ValueError("message must not be empty")
             outgoing = f"[MemoryVLA request_id={request_id}]\n{message}"
-        result = await cloudcli.send_message(session_id, outgoing)
+        if dispatch["衔接"]=="handoff":
+            outgoing+="\n\n【任务交接】本次为明确的新任务范围。旧任务只作历史参考，不继续执行未授权的旧待办。"
+        result = await cloudcli.send_message(session_id, outgoing,dispatch=dispatch)
         if track_result and (result.get("submitted") is True or result.get("status")=="submission_unknown"):
             result["tracked"] = True
             result["redispatch_safe"]=False
@@ -920,7 +931,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
 
 
 @mcp.tool(name="agent_query", title="Read local Agent sessions and results",
-    description="action=list: project sessions; messages: exact session_id; wait: exact session_id and tracked request_id, bounded 0-25 seconds, never redispatch. Read-only.",
+    description="action=list: project sessions; messages: exact session_id, limit=100 includes dispatch_context scope/digest; wait: exact session_id and tracked request_id, bounded 0-25 seconds, never redispatch. Read-only.",
     annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
 async def agent_query(action: Literal["list","running","messages","wait"]="list",
         session_id: str="", request_id: str="", limit: int=50,
@@ -940,7 +951,7 @@ async def agent_query(action: Literal["list","running","messages","wait"]="list"
 
 
 @mcp.tool(name="agent_control", title="Control one local Agent session",
-    description="action=send: existing session_id, message, unique request_id, track_result default true; stop: exact session_id and request_id; create: task and request_id (only when explicitly authorized). Use local Agents for tests/execution, not routine Git or native jobs.",
+    description="send requires exact session and message headers 【任务】【目的】【范围】stable scope,【衔接】continue or handoff,【上下文】digest from agent_query messages limit=100. create only when explicitly authorized, task headers 【任务】【目的】【范围】; stop exact session. Unique request_id, track_result default true. Use Agents for local tests, not routine Git/native jobs.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False))
 async def agent_control(action: Literal["send","stop","create"], request_id: str,
         session_id: str="", message: str="", task: str="",
