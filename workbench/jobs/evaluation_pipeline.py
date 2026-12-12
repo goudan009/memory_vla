@@ -154,6 +154,10 @@ class EvaluationPipeline:
             self._update(key, state="starting", message="检查配置与资源")
             manager = self.evaluation_for(request["device"])
             if inference is not None:
+                # Combined launch is evaluation-owned, regardless of old client defaults.
+                # Existing explicit manual services can still be selected via inference=None.
+                if benchmark == "b1k2026":
+                    inference = dict(inference, lifecycle="temporary")
                 method_family = inference.get("method_family")
                 policy_manager = (
                     self.inference_for(
@@ -225,7 +229,7 @@ class EvaluationPipeline:
                          error_traceback=traceback.format_exc()[-12000:])
 
 
-    def start_reaper(self, evaluation_snapshots, interval=30, *, pending_plans=None, managed_manager=None, other_consumers=None):
+    def start_reaper(self, evaluation_snapshots, interval=30, *, pending_plans=None, managed_manager=None, other_consumers=None, additional_managers=()):
         """Use the existing control-plane lock and persistent pipeline records.
 
         Only services actually created by a native pipeline are auto-owned.
@@ -238,11 +242,14 @@ class EvaluationPipeline:
             while not self.release_event.wait(interval):
                 try:
                     self.reap_native_services(evaluation_snapshots, pending_plans=pending_plans)
-                    if managed_manager is not None:
-                        self.reap_managed_services(managed_manager, evaluation_snapshots, pending_plans, other_consumers)
                 except Exception:
-                    # A failed observation never authorizes release.
-                    continue
+                    # One failed backend must not prevent checking another.
+                    pass
+                for factory in ([managed_manager] if managed_manager is not None else []) + list(additional_managers):
+                    try:
+                        self.reap_managed_services(factory, evaluation_snapshots, pending_plans, other_consumers)
+                    except Exception:
+                        continue
         self.release_thread=threading.Thread(target=loop,daemon=True,name="native-policy-release")
         self.release_thread.start()
 
@@ -431,7 +438,7 @@ class EvaluationPipeline:
                 if not all(service.get(k) is not None for k in ("pid", "start_ticks", "host", "port", "checkpoint")):
                     continue
                 spec = service.get("serve_spec") or {}
-                if any(k in spec for k in ("spatial_diagnostics", "residual_diagnostic", "behavior_seed", "visual_grounding")):
+                if service.get("lifecycle") != "temporary" and any(k in spec for k in ("spatial_diagnostics", "residual_diagnostic", "behavior_seed", "visual_grounding")):
                     continue
                 endpoint = (service["host"], service["port"])
                 used, busy = False, False

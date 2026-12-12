@@ -2483,7 +2483,8 @@ def main() -> int:
         all_evaluation_consumers, pending_plans=pending_native_plans,
         managed_manager=(lambda: Handler.native_inference_devices["a100"])
             if "a100" in Handler.native_inference_devices else None,
-        other_consumers=active_diagnostic_consumers)
+        other_consumers=active_diagnostic_consumers,
+        additional_managers=([lambda: Handler.act_inference] if Handler.act_inference is not None else []))
     url = f"http://{args.host}:{server.server_address[1]}/"
     print(f"GR00T 评估结果面板: {url}", flush=True)
     print(f"扫描目录: {root}", flush=True)

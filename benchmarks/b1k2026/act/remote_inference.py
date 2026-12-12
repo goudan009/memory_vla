@@ -104,7 +104,7 @@ class RemoteACTInferenceManager:
             raise ValueError("ACT 推理必须显式指定 method_family=ACT")
         if request.get("benchmark", "b1k2026") != "b1k2026" or request.get("task", 40) != 40:
             raise ValueError("ACT 当前只接入 B1K-2026 Task40")
-        lifecycle = request.get("lifecycle", "persistent")
+        lifecycle = request.get("lifecycle", "temporary")
         if lifecycle not in ("temporary", "persistent"):
             raise ValueError("推理生命周期须为 temporary 或 persistent")
         source = self.training._execution_source(refresh=True)
@@ -227,6 +227,7 @@ class RemoteACTInferenceManager:
                 or evaluation.get("method_family") != METHOD_FAMILY
             ):
                 raise ValueError("ACT 推理与评估 checkpoint 身份不一致")
+            prepared["evaluation_owned"] = evaluation is not None and prepared["lifecycle"] == "temporary"
             return self._call("inference_start", prepared, timeout=300)
 
     def start_for_evaluation(self, payload: dict) -> dict:

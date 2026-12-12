@@ -156,7 +156,7 @@ class ACTInferenceManager:
             raise ValueError("ACT 推理必须显式指定 method_family=ACT")
         if request.get("benchmark", "b1k2026") != "b1k2026" or request.get("task", 40) != 40:
             raise ValueError("ACT 当前只接入 B1K-2026 Task40")
-        lifecycle = request.get("lifecycle", "persistent")
+        lifecycle = request.get("lifecycle", "temporary")
         if lifecycle not in ("temporary", "persistent"):
             raise ValueError("推理生命周期须为 temporary 或 persistent")
         checkpoint = self._checkpoint_policy(request.get("checkpoint", ""))

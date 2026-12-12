@@ -612,7 +612,8 @@ def _inference_start(settings: dict, payload: dict) -> dict:
         existing = [row for row in _inference_jobs(settings)
                     if row.get("port") == port and row.get("state") in ("loading", "ready", "stopping")]
         if existing:
-            if len(existing) == 1 and existing[0].get("serve_spec") == serve:
+            if (len(existing) == 1 and existing[0].get("state") in ("ready", "loading")
+                    and existing[0].get("serve_spec") == serve):
                 return dict(existing[0], reused=True)
             raise ValueError("端口已有身份不一致的 ACT 推理服务")
         with socket.socket() as probe:

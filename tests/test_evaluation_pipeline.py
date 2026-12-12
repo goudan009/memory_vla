@@ -386,3 +386,51 @@ def test_bound_eval_does_not_keep_all_duplicate_services(tmp_path):
     assert not pipe._pending_weight(service, lambda: [plan])
     plan['items']['5000']['state'] = 'waiting_resources'
     assert pipe._pending_weight(service, lambda: [plan])
+
+
+def test_combined_pipeline_overrides_stale_persistent_default(tmp_path):
+    class RecordingPolicy(Policy):
+        def start(self, request):
+            self.lifecycle = request.get("lifecycle")
+            return super().start(request)
+    policy = RecordingPolicy()
+    pipe = build(tmp_path, policy, Evaluation())
+    req = request()
+    req["inference"]["lifecycle"] = "persistent"
+    pipe.submit(req)
+    assert finished(pipe)["state"] == "submitted"
+    assert policy.lifecycle == "temporary"
+
+
+def test_direct_temporary_diagnostic_service_reaped(tmp_path):
+    class Manager:
+        stopped = []
+        def snapshot(self):
+            return {"jobs": [dict(pid=5, start_ticks=6, host="a100", port=5582,
+                checkpoint="/diagnostic", state="ready", lifecycle="temporary",
+                created_epoch=100, serve_spec={"spatial_diagnostics":{}})]}
+        def stop(self, identity):
+            self.stopped.append(identity)
+    m = Manager()
+    pipe = build(tmp_path, Policy(), Evaluation())
+    pipe.reap_managed_services(lambda:m, lambda:[], lambda:[], lambda:True, now=1000)
+    assert not m.stopped
+    pipe.reap_managed_services(lambda:m, lambda:[], lambda:[], lambda:False, now=1000)
+    assert [s["pid"] for s in m.stopped] == [5]
+
+
+def test_reaper_checks_additional_manager_even_if_native_fails(tmp_path):
+    pipe = build(tmp_path, Policy(), Evaluation())
+    checked = threading.Event()
+    def fail():
+        raise ValueError("native unavailable")
+    class Manager:
+        def snapshot(self):
+            checked.set()
+            return {"jobs":[]}
+    pipe.start_reaper(lambda:[], interval=.01, managed_manager=fail,
+                      additional_managers=[lambda:Manager()])
+    try:
+        assert checked.wait(1)
+    finally:
+        pipe.close()

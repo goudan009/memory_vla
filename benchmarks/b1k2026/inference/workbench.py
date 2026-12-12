@@ -94,11 +94,9 @@ class NativeInferenceManager:
             raise ValueError('不支持的 N1.7 推理参数')
         diagnostic_mode = any(request.get(k) is not None and request.get(k) is not False
                               for k in ("spatial_diagnostics", "residual_diagnostic", "behavior_seed", "visual_grounding"))
-        lifecycle = request.get("lifecycle", "persistent" if diagnostic_mode else "temporary")
+        lifecycle = request.get("lifecycle", "temporary")
         if lifecycle not in ("temporary", "persistent"):
             raise ValueError("推理生命周期须为 temporary 或 persistent")
-        if diagnostic_mode and lifecycle == "temporary":
-            raise ValueError("独立诊断服务尚不支持自动回收，请使用常驻模式")
         config = self.launch._v12_config()
         for field, key in [('source_dir', 'upstream'), ('python_path', 'python')]:
             if Path(request.get(field, '')).resolve() != config[key].resolve():

@@ -524,3 +524,16 @@ def test_act_remote_verify_reads_project_registry_and_string_checkpoint(tmp_path
         with mock.patch.object(act_remote, "_process_ticks", return_value=457):
             with __import__("pytest").raises(ValueError, match="进程身份"):
                 act_remote.dispatch("inference_verify", payload, settings)
+
+
+def test_remote_act_start_records_evaluation_ownership():
+    from unittest.mock import patch
+    import threading
+    from types import SimpleNamespace
+    manager = RemoteACTInferenceManager(SimpleNamespace(root=None, host="a100", bind_host="a100", lock=threading.RLock()))
+    prepared = dict(checkpoint_sha256="sha", lifecycle="temporary")
+    with patch.object(manager, "prepare", return_value=prepared), patch.object(manager, "_call", return_value={"ok":True}) as call:
+        manager.start({}, evaluation={"checkpoint_sha256":"sha","method_family":"ACT"})
+        assert call.call_args.args[1]["evaluation_owned"] is True
+        manager.start({})
+        assert call.call_args.args[1]["evaluation_owned"] is False
