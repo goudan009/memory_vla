@@ -33,7 +33,8 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(launch, '_v12_paths_ready', lambda: True)
     request = dict(version='V_0_0', benchmark='b1k2026', protocol=contracts.B1K2026,
         model_role='official', task='turning_on_radio', policy_host='127.0.0.1', policy_port=8033,
-        language_mode='official_default', instance=1, attempt=1, gpu_index=1)
+        language_mode='official_default', instance=1, attempt=1, gpu_index=1,
+        native_diagnostics=False)
     return launch, request
 
 
