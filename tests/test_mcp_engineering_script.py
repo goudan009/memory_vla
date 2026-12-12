@@ -1,4 +1,6 @@
 import tempfile
+import subprocess
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -50,3 +52,37 @@ class EngineeringScriptTests(unittest.TestCase):
         self.assertIn("--unshare-all", argv)
         self.assertIn("MEMORY_VLA_RESULT_DIR", argv)
         self.assertEqual(argv[argv.index("CUDA_VISIBLE_DEVICES")+1], "")
+
+    def test_timeout_is_bounded_and_bound_to_plan(self):
+        p = self.plan(timeout_seconds=120)
+        self.assertEqual(p["timeout_seconds"],120)
+        for value in (0,301,True):
+            with self.assertRaises(ValueError):
+                self.plan(timeout_seconds=value)
+
+    def test_history_and_log_pagination_and_cancel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            request = "engineering-test-01"
+            runner.write_receipt(tmp, dict(request_id=request,status="running",plan=self.plan()))
+            p = runner.receipt_path(tmp,request)
+            p.with_suffix(".log").write_text("abcdef")
+            self.assertEqual(runner.history(tmp)["jobs"][0]["request_id"],request)
+            page=runner.read_log(tmp,request,2,2)
+            self.assertEqual(page["text"],"cd")
+            self.assertEqual(page["next_offset"],4)
+            self.assertFalse(page["eof"])
+            self.assertEqual(runner.request_cancel(tmp,request)["status"],"cancel_requested")
+            self.assertTrue(p.with_suffix(".cancel").exists())
+            runner.write_receipt(tmp, dict(request_id=request,status="passed"))
+            self.assertFalse(runner.request_cancel(tmp,request)["ok"])
+            with self.assertRaises(ValueError):
+                runner.read_log(tmp,"unknown-request")
+
+    def test_wait_process_cancel_is_scoped_to_owned_process(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            marker=Path(tmp)/"cancel"
+            marker.touch()
+            proc=SimpleNamespace(pid=123, poll=lambda:None, wait=lambda timeout:-9)
+            with patch.object(runner.os,"killpg") as kill:
+                self.assertEqual(runner.wait_process(proc,30,marker),(-9,False,True))
+                kill.assert_called_once_with(123,runner.signal.SIGKILL)

@@ -101,11 +101,14 @@ ARTIFACT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(?:json|csv|txt|log)")
 MAX_ARTIFACT = 16384
 
 
-def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None):
+def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None,
+                   timeout_seconds=TIMEOUT):
+    if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 300:
+        raise ValueError("execution timeout must be 1..300 seconds")
     if script is None:
         if args is not None or artifacts is not None:
             raise ValueError("script arguments and artifacts require script mode")
-        return validate(branch, commit, tests, runtime_profile)
+        return dict(validate(branch, commit, tests, runtime_profile), timeout_seconds=timeout_seconds)
     if tests is not None:
         raise ValueError("script and test_files are mutually exclusive")
     if not isinstance(script, str) or not SCRIPT.fullmatch(script):
@@ -121,12 +124,12 @@ def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, a
             for name in artifacts) or len(set(artifacts)) != len(artifacts):
         raise ValueError("at most four distinct flat JSON/CSV/text artifact names")
     plan = validate(branch, commit, ["tests/test_engineering_placeholder.py"], runtime_profile)
-    plan.update(test_files=[script], mode="script", args=args, artifacts=artifacts)
+    plan.update(test_files=[script], mode="script", args=args, artifacts=artifacts, timeout_seconds=timeout_seconds)
     return plan
 
 
-def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None):
-    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts)
+def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     try:
         interpreter = (registered_b1k_runtime()[0] if plan["runtime_profile"] == "b1k_cpu"
@@ -169,6 +172,77 @@ def write_receipt(root, value):
             os.replace(tmp,p)
         finally:
             tmp.unlink(missing_ok=True)
+
+
+def history(root, offset=0, limit=20):
+    if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("invalid engineering history page")
+    folder = receipt_path(root, "history-index").parent
+    paths = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    rows = []
+    for p in paths[offset:offset+limit]:
+        try:
+            if p.is_symlink() or p.stat().st_size > 262144:
+                continue
+            data = json.loads(p.read_text())
+            if receipt_path(root, data["request_id"]) != p:
+                continue
+            rows.append({k: data[k] for k in ("request_id", "status", "ok", "plan",
+                         "phase", "elapsed_seconds", "exit_code", "counts") if k in data})
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return dict(ok=True, status="ok", total=len(paths), offset=offset, jobs=rows)
+
+
+def read_log(root, request_id, offset=0, limit=12000):
+    if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 32768:
+        raise ValueError("invalid log page")
+    row = read_receipt(root, request_id)
+    if row is None:
+        raise ValueError("unknown engineering request")
+    p = receipt_path(root, request_id).with_suffix(".log")
+    if p.is_file() and not p.is_symlink():
+        with p.open("rb") as stream:
+            stream.seek(offset)
+            data = stream.read(limit)
+            size = os.fstat(stream.fileno()).st_size
+        scope = "full"
+    else:
+        raw = row.get("log_tail", "").encode("utf-8")
+        data, size, scope = raw[offset:offset+limit], len(raw), "tail_only"
+    return dict(ok=True, status=row["status"], request_id=request_id, scope=scope,
+                offset=offset, next_offset=offset+len(data), size=size,
+                eof=offset+len(data)>=size, text=data.decode("utf-8","replace"))
+
+
+def request_cancel(root, request_id):
+    row = read_receipt(root, request_id)
+    if row is None:
+        raise ValueError("unknown engineering request")
+    if row["status"] != "running":
+        return dict(ok=False, status=row["status"], request_id=request_id)
+    receipt_path(root, request_id).with_suffix(".cancel").touch()
+    return dict(ok=True, status="cancel_requested", request_id=request_id)
+
+
+def wait_process(proc, timeout_seconds, cancel_file):
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        code = proc.poll()
+        if code is not None:
+            return code, False, False
+        cancelled = cancel_file.exists()
+        remaining = deadline - time.monotonic()
+        if cancelled or remaining <= 0:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            return proc.wait(timeout=5), not cancelled, cancelled
+        try:
+            return proc.wait(timeout=min(0.25, remaining)), False, False
+        except subprocess.TimeoutExpired:
+            pass
 
 
 def git(cwd,*args, missing_ok=False, fetch_proxy=None, fetch_origin=None):
@@ -413,9 +487,9 @@ def collect_artifacts(result, names):
 
 
 def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
-            script=None, args=None, artifacts=None):
-    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts)
-    if preview(branch,commit,tests,runtime_profile,script,args,artifacts)["preview_sha256"]!=preview_sha256:
+            script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds)
+    if preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds)["preview_sha256"]!=preview_sha256:
         raise ValueError("matching isolated test preview required")
     p=receipt_path(root,request_id)
     p.parent.mkdir(parents=True,exist_ok=True)
@@ -429,7 +503,7 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
             if previous.get("plan")!=plan:
                 raise ValueError("request ID already used with different test plan")
             return previous
-        row=dict(ok=False,status="running",request_id=request_id,plan=plan)
+        row=dict(ok=False,status="running",phase="checkout",request_id=request_id,plan=plan)
         write_receipt(root,row)
         start=time.monotonic()
         try:
@@ -440,45 +514,44 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                 work=checkout(Path(root),scratch,plan)
                 result=scratch/"result"
                 result.mkdir()
-                log=scratch/"test.log"
+                log=p.with_suffix(".log")
+                cancel_file=p.with_suffix(".cancel")
+                if cancel_file.exists():
+                    row.update(status="cancelled",phase="finished",elapsed_seconds=round(time.monotonic()-start,3))
+                    write_receipt(root,row)
+                    return row
+                row.update(phase="execution")
+                write_receipt(root,row)
                 argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"))
                 # Fixed resource limit, no arbitrary user arguments.
                 limiter=shutil.which("prlimit")
                 if not limiter:
                     raise RuntimeError("prlimit unavailable; no unsafe fallback")
-                with log.open("wb") as stream:
+                with log.open("xb") as stream:
                     proc=subprocess.Popen([limiter,"--fsize=8388608","--",*argv],
                         stdin=subprocess.DEVNULL,stdout=stream,stderr=subprocess.STDOUT,
                         start_new_session=True)
-                    timed_out=False
-                    try:
-                        code=proc.wait(timeout=TIMEOUT)
-                    except subprocess.TimeoutExpired:
-                        timed_out=True
-                        try:
-                            os.killpg(proc.pid,signal.SIGKILL)
-                        except ProcessLookupError:
-                            pass
-                        code=proc.wait(timeout=5)
+                    code,timed_out,cancelled=wait_process(proc,plan["timeout_seconds"],cancel_file)
                 with log.open("rb") as stream:
                     stream.seek(max(0,log.stat().st_size-MAX_LOG))
                     tail=stream.read(MAX_LOG).decode("utf-8","replace")
                 if plan.get("mode") == "script":
                     returned = collect_artifacts(result, plan["artifacts"])
-                    ok = code == 0 and not timed_out and all(
+                    ok = code == 0 and not timed_out and not cancelled and all(
                         value["status"] == "ok" for value in returned.values())
-                    row.update(ok=ok,status="passed" if ok else "timeout" if timed_out else "failed",
+                    row.update(ok=ok,status="passed" if ok else "cancelled" if cancelled else "timeout" if timed_out else "failed",
                                exit_code=code,log_tail=tail,artifacts=returned)
                 else:
                     xml=result/"junit.xml"
                     stats=counts(xml) if xml.is_file() and not xml.is_symlink() and xml.stat().st_size<=8388608 else None
-                    ok=bool(code==0 and not timed_out and stats and stats["passed"]>0
+                    ok=bool(code==0 and not timed_out and not cancelled and stats and stats["passed"]>0
                             and not stats["failed"] and not stats["errors"])
-                    row.update(ok=ok,status="passed" if ok else "timeout" if timed_out else
+                    row.update(ok=ok,status="passed" if ok else "cancelled" if cancelled else "timeout" if timed_out else
                         "failed" if stats else "execution_error",exit_code=code,
                         counts=stats,log_tail=tail)
         except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,ET.ParseError) as exc:
             row.update(ok=False,status="execution_error",error=str(exc)[:1000])
+        row["phase"]="finished"
         row["elapsed_seconds"]=round(time.monotonic()-start,3)
         write_receipt(root,row)
         return row

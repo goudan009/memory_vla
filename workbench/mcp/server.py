@@ -702,9 +702,9 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. No arbitrary command or delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. Isolated CPU tests support timeout_seconds=1..300. action=history: paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. No arbitrary command or delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
-async def engineering_action(action: Literal["deploy","test","receipt","restart"],
+async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
         suite: Literal["git","mcp","archive","isolated"]="mcp",
         target: Literal["workbench","mcp","both"]="workbench",
@@ -712,14 +712,28 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         test_files: list[str] | None=None,
         runtime_profile: Literal["auto","service","b1k_cpu"]="auto",
         script: str | None=None, script_args: list[str] | None=None,
-        artifacts: list[str] | None=None) -> dict[str,Any]:
+        artifacts: list[str] | None=None, timeout_seconds: int=60,
+        offset: int=0, limit: int=20) -> dict[str,Any]:
+    if action in ("history","log","cancel_test"):
+        from workbench.mcp import isolated_tests
+        try:
+            if action=="history":
+                return await asyncio.to_thread(isolated_tests.history,REPO_ROOT,offset,limit)
+            if action=="log":
+                return await asyncio.to_thread(isolated_tests.read_log,REPO_ROOT,request_id,offset,limit)
+            if preview:
+                row=await asyncio.to_thread(isolated_tests.read_receipt,REPO_ROOT,request_id)
+                return {"ok":bool(row and row.get("status")=="running"),"status":"preview","request_id":request_id,"current_status":row.get("status") if row else "unknown"}
+            return await asyncio.to_thread(isolated_tests.request_cancel,REPO_ROOT,request_id)
+        except Exception as exc:
+            return _error_result(exc)
     if action=="deploy":
         return await deploy_source(expected_commit,request_id,device)
     if action=="test":
         if suite=="isolated":
             from workbench.mcp import isolated_tests
             try:
-                plan=isolated_tests.preview(branch,expected_commit,test_files,runtime_profile,script,script_args,artifacts)
+                plan=isolated_tests.preview(branch,expected_commit,test_files,runtime_profile,script,script_args,artifacts,timeout_seconds)
                 if preview:
                     return plan
                 if preview_sha256!=plan["preview_sha256"]:
@@ -728,7 +742,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
                 return _error_result(exc)
             return await _run_write(request_id,{"tool":"isolated_cpu_test",**plan["plan"]},
                 lambda: asyncio.to_thread(isolated_tests.execute,REPO_ROOT,request_id,
-                    branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts))
+                    branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds))
         if script is not None or script_args is not None or artifacts is not None:
             return _missing("script execution requires suite=isolated")
         return await run_tests(suite,request_id)
