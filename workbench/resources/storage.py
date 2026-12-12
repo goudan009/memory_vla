@@ -204,6 +204,28 @@ class StorageService:
             raise ValueError('未知存放设备')
         project = str(self.project) if host=='4090' else device.get('paths',{}).get('project', '/nvme3/projects/memory_vla')
         paths = (device or {}).get('paths',{})
+        if payload.get('action') == 'file_manage':
+            # Explicit owned workspaces, not arbitrary registered paths (some
+            # registered paths belong to other users). The archive parent is
+            # the existing MemoryVLA A100 archive, never the whole mount.
+            roots=[project+'/outputs/mcp_files']
+            if host=='A100':
+                roots.append('/nvme2/memory_vla_archive_20261209/mcp_files')
+            request={'workspace_roots':roots,'file_request':payload.get('file_request')}
+            if host=='4090':
+                from workbench.resources.file_management import operate as manage
+                result=manage(request)
+            else:
+                source=Path(__file__).with_name('file_management.py').read_text()
+                completed=subprocess.run(['ssh','-o','BatchMode=yes','-o','ConnectTimeout=5',device['host'],
+                    'python3 -c '+shlex.quote(source)],input=json.dumps(request),text=True,
+                    capture_output=True,timeout=90)
+                if completed.returncode:
+                    raise ValueError((completed.stderr or 'file host unavailable').strip()[-1000:])
+                result=json.loads(completed.stdout)
+                if result.get('error') and not result.get('state'):
+                    raise ValueError(result['error'])
+            return {**result,'host':host}
         # Keep experiment artifacts visible to the shared resource browser.  The
         # roots themselves remain protected; only their child resources may be
         # recovered after dependency checks.
