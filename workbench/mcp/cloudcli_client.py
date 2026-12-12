@@ -838,7 +838,7 @@ class CloudCLIClient:
             options["effort"] = settings.effort
         return settings, options
 
-    async def create_agent(self, task: str) -> dict[str, Any]:
+    async def create_agent(self, task: str, *, display_name: str | None = None) -> dict[str, Any]:
         task = task.strip()
         if not task:
             raise CloudCLIError("task_required", "task must not be empty.")
@@ -855,7 +855,7 @@ class CloudCLIClient:
             json_body={
                 "provider": self.provider,
                 "projectPath": self.project_path,
-                "initialMessage": task,
+                "initialMessage": f"{display_name} | {task}" if display_name else task,
             },
         )
         if not isinstance(data, dict):
