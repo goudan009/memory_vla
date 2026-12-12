@@ -1601,7 +1601,20 @@ class V12TrainingManager:
             archive = self.experiment_root / 'outputs' / archive_root / (plan['run_id'] + '-' + token[:12])
             archive.mkdir(parents=True, exist_ok=True)
             name, evidence = self.evidence(dict(run=job_id(plan)))
-            (archive / name).write_bytes(evidence)
+            evidence_path = archive / name
+            evidence_tmp = archive / (name+'.pending')
+            with evidence_tmp.open('wb') as stream:
+                stream.write(evidence)
+                stream.flush()
+                os.fsync(stream.fileno())
+            evidence_tmp.replace(evidence_path)
+            # Durable authorization and verified evidence precede deletion.
+            # Status can distinguish deleted-but-no-receipt from partial deletion.
+            evidence_sha256=hashlib.sha256(evidence).hexdigest()
+            if request.get('permanent') is True and authorized_reset:
+                from benchmarks.b1k2026.training.cleanup_recovery import atomic_json
+                atomic_json(archive/'cleanup_intent.json',dict(preview,state='deleting',
+                    evidence_archive=str(evidence_path),evidence_sha256=evidence_sha256,files_sha256=files))
             acceptance = None
             if (request.get('permanent') is True and '__preflight' in plan['run_id']
                     and status['state'] == 'complete' and not plan['request'].get('performance_only')):
@@ -1624,8 +1637,10 @@ class V12TrainingManager:
                            legacy_identity=dict(run_id=plan['run_id'], test_id=plan.get('test_id'),
                                experiment_id=plan.get('experiment_id'), version=plan.get('version')),
                            identity_status='discarded_by_user_authorized_b1k2026_reset' if authorized_reset else None,
-                           acceptance=acceptance, recorded_at=datetime.datetime.now().isoformat(), files_sha256=files)
-            atomic(archive / 'cleanup_receipt.json', receipt)
+                           acceptance=acceptance, recorded_at=datetime.datetime.now().isoformat(), files_sha256=files,
+                           evidence_sha256=evidence_sha256)
+            from benchmarks.b1k2026.training.cleanup_recovery import atomic_json
+            atomic_json(archive / 'cleanup_receipt.json', receipt)
             return receipt
 
     def delete_checkpoint(self, request):
