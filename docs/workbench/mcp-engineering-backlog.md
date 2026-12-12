@@ -5,7 +5,7 @@ Updated 2026-12-12. Scope: MemoryVLA only; keep existing native training/inferen
 | ID | Priority | Capability | Status / acceptance |
 |---|---|---|---|
 | MCP-E01 | P0 | CPU exact-commit tests and arbitrary committed diagnostic scripts | VERIFIED fd3423ac: 16/16 tests, smoke JSON sum=10, receipt persisted |
-| MCP-E02 | P0 | Bounded timeout, durable logs, history, scoped cancel | Implementation in this revision; require real smoke and regression; synchronous calls remain |
+| MCP-E02 | P0 | Bounded timeout, durable logs, history, scoped cancel | Regression VERIFIED c62545c: 19/19 tests, 15.726s, request eng-history-regress-20261212-01. Await live query/cancel verification; synchronous calls remain |
 | MCP-E03 | P0 | Independent durable job execution | OPEN: submit returns job ID promptly, status/log/cancel across reconnect, exact runner and script identity, restart recovery, no duplicate execution |
 | MCP-E04 | P0 | GPU tests on local 4090 and remote A100 | OPEN: registered runtime, exact snapshot, reservation shared with native scheduler, no interference with running jobs, CUDA forward/backward smoke and busy-GPU rejection |
 | MCP-E05 | P0 | Registered dataset/checkpoint access | OPEN: read-only exact paths from manifests, bounded slices/statistics, no arbitrary host or credential reads; HDF5/Parquet/NPZ and normalization roundtrip real tests |
@@ -15,3 +15,5 @@ Updated 2026-12-12. Scope: MemoryVLA only; keep existing native training/inferen
 | MCP-E09 | P1 | Official code/data/rollout consistency audit | OPEN: pinned upstream refs, preprocessing/action-chunk/control audit, report with exact file/line and evidence |
 
 Acceptance rules: distinguish interface exposure, mock regression, real local execution and real GPU/model execution. Record commit, request ID, elapsed time and result. Keep the live checkout and unrelated dirty files untouched. Stop only owned test processes, do not cancel training. Use registered read-only data and explicitly authorized GPU resources.
+
+Connector compatibility: existing sessions may cache the action enum. Use action=receipt with receipt_view=history/log/cancel_test and the corresponding pagination or request ID; cancellation requires preview=false. Preserve old receipts and old test defaults.
