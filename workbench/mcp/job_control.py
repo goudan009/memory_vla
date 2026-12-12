@@ -241,7 +241,8 @@ def _identity(kind: str, row: dict[str, Any]) -> str:
             return f"{pid}:{ticks}"
         return "unknown"
     identity = _job_id(row)
-    if kind == "training" and identity == "unknown" and ACT_RUN_ID.fullmatch(str(row.get("run_id", ""))):
+    if (kind == "training" and identity == "unknown" and not _is_act(row)
+            and ACT_RUN_ID.fullmatch(str(row.get("run_id", "")))):
         return row["run_id"]
     return identity
 
