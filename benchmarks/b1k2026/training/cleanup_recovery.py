@@ -33,6 +33,8 @@ def archive_dir(project, folder, run, token, length):
 
 
 def check_files(folder, expected):
+    if not isinstance(expected,dict) or folder.is_symlink():
+        return False
     for name,sha in expected.items():
         p=folder/name
         if Path(name).name!=name or p.is_symlink() or not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=sha:
@@ -81,6 +83,8 @@ def status(manager, request):
         raise ValueError("invalid cleanup receipt")
     evidence=Path(record.get("evidence_archive",""))
     good=evidence.parent==archive and evidence.is_file() and not evidence.is_symlink()
+    if not complete and not re.fullmatch(r"[0-9a-f]{64}",str(record.get("evidence_sha256",""))):
+        good=False
     if good and record.get("evidence_sha256"):
         with evidence.open("rb") as stream:
             h=hashlib.sha256()
