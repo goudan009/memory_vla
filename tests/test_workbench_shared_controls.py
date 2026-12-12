@@ -381,8 +381,6 @@ def test_native_live_progress_reuses_preview_publisher_without_extra_policy_step
     from benchmarks.b1k2026.evaluation.evaluator import configure_recording
     import groot_live_preview
     monkeypatch.setattr(groot_live_preview,'INTERVAL_SECONDS',0)
-    # This fake evaluator only publishes GPU metadata; it does not use CUDA.
-    monkeypatch.setenv('CUDA_VISIBLE_DEVICES','0')
     class Scalar:
         def item(self):return 40
     class Evaluator:

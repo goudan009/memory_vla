@@ -308,9 +308,6 @@ class B1K2026EvaluationMixin:
         plan = prepared['plan']
         if any(plan.get(k) != old.get(k) for k in ('checkpoint_sha256', 'protocol', 'task_id', 'language', 'source_revision')):
             raise ValueError('继续评估必须保留原 checkpoint、任务、指令和源码版本')
-        from benchmarks.b1k2026.inference.action_chunk import execution_identity
-        if execution_identity(plan['policy_identity']) != execution_identity(old['policy_identity']):
-            raise ValueError('不能将不同动作执行模式续跑到同一评估')
         if old.get('evaluation_data') and plan['evaluation_data'] != old['evaluation_data']:
             raise ValueError('原生仿真资产或任务实例身份已变化，不能追加到原评估')
         return prepared
@@ -346,9 +343,6 @@ class B1K2026EvaluationMixin:
                     observed.get(k)!=serve.get(k) for k in ('protocol','benchmark','version','method','task_name','checkpoint_sha256','language')):
                 raise ValueError('select a ready service with identical checkpoint/task/prompt')
             fresh=dict(observed['serve_spec'],external_process={k:observed[k] for k in ('pid','start_ticks','host','port')})
-            from benchmarks.b1k2026.inference.action_chunk import execution_identity
-            if execution_identity(fresh) != execution_identity(serve):
-                raise ValueError('diagnostic action execution identity changed')
             if fresh.get('source')!=serve.get('source'):
                 raise ValueError('diagnostic policy source changed')
             if observed.get('external_verifier'):
@@ -746,7 +740,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -898,21 +892,6 @@ class B1K2026EvaluationMixin:
         from .native_diagnostic_contract import CAPABILITY, evaluation_config, routine_config
         native_capture = evaluation_config(request, spec, existing=existing,
             stage=stage_selection is not None, continuation=continuation['old'] if continuation else None)
-        from benchmarks.b1k2026.inference.action_chunk import execution_identity, validate_execution_steps
-        if 'execution_steps' in request:
-            validate_execution_steps(request['execution_steps'])
-            if not existing or request.get('engineering_only') is not True:
-                raise ValueError('action chunk requires an existing ready engineering policy')
-            expected_execution = ('receeding_horizon', request['execution_steps'])
-        else:
-            expected_execution = ('temporal_ensemble', None)
-        if execution_identity(spec) != expected_execution:
-            raise ValueError('所选推理服务动作执行模式不匹配；请显式指定 execution_steps')
-        if spec.get('execution_steps') is not None:
-            if stage_selection is not None:
-                raise ValueError('action chunk stage evaluation requires independent stage certification')
-            if native_capture:
-                raise ValueError('action chunk engineering comparison requires explicit native_diagnostics=false until replan-aligned evidence is validated')
         if native_capture and not existing:
             spec['native_diagnostics_capability'] = CAPABILITY
             spec['native_diagnostic_output'] = str(self.root / 'outputs/shared/native_diagnostics' / (str(port)+'-'+spec['checkpoint_sha256']))
@@ -944,9 +923,6 @@ class B1K2026EvaluationMixin:
         eval_spec = (v12_contracts.trained_eval_spec if training else v12_contracts.official_eval_spec)(
             python=config['behavior_python'], behavior_root=config['behavior_root'], output=eval_output,
             endpoint=endpoint, instance=instance, rollouts=rollouts, seed=effective_seed)
-        eval_spec['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
-        if spec.get('execution_steps') is not None:
-            eval_spec['execution_steps'] = spec['execution_steps']
         eval_spec['evaluation_data'] = evaluation_data
         if native_capture:
             eval_spec.update(native_diagnostics=native_capture,owner_output=str(output))
@@ -968,10 +944,6 @@ class B1K2026EvaluationMixin:
                     checkpoint_sha256=spec['checkpoint_sha256'], rtc=False,
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
-        plan['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
-        if spec.get('execution_steps') is not None:
-            plan.update(execution_steps=spec['execution_steps'], category='engineering',
-                        engineering_only=True, research_denominator_eligible=False)
         if native_capture:
             plan['native_diagnostics'] = native_capture
         plan.update(attempt=attempt, seed=seed, evaluation_data=evaluation_data,
@@ -1027,9 +999,6 @@ class B1K2026EvaluationMixin:
                     service_spec = dict(spec)
                 else:
                     service_spec = dict(observed_policy['serve_spec'])
-                from benchmarks.b1k2026.inference.action_chunk import execution_identity
-                if execution_identity(service_spec) != execution_identity(spec):
-                    raise ValueError('所有环境必须使用同一动作执行模式和执行步数')
                 if native_capture and service_spec.get('native_diagnostics_capability')!=CAPABILITY:
                     raise ValueError('每个环境的推理服务均须支持通用诊断')
                 service_spec['external_process'] = {k: observed_policy[k]

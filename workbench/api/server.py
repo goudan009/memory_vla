@@ -880,11 +880,19 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(request,dict):
                 raise ValueError('启动参数必须是 JSON 对象')
             auto_config = None
-            if 'auto_evaluation' in request:
-                if route not in ('/api/training/preview', '/api/training/start') or self.auto_evaluation is None:
-                    raise ValueError('自动评估当前仅支持 B1K-2026 正式训练')
-                from workbench.jobs.auto_evaluation import validate_config
-                auto_config = validate_config(request.pop('auto_evaluation'), request)
+            auto_explicit = 'auto_evaluation' in request
+            if route in ('/api/training/preview', '/api/training/start'):
+                from workbench.jobs.auto_evaluation import resolve_training_config
+                requested_auto = request.pop('auto_evaluation', None)
+                if auto_explicit and self.auto_evaluation is None:
+                    raise ValueError('自动评估服务未初始化')
+                auto_config = resolve_training_config(
+                    request,
+                    requested_auto,
+                    explicit=auto_explicit,
+                )
+            elif auto_explicit:
+                raise ValueError('自动评估当前仅支持 B1K-2026 正式训练')
             binding = self._agent_training_binding(request) if route in ('/api/training/preview','/api/training/start') else None
             if route.startswith('/api/training/'):
                 device = request.pop('device', 'a100')
@@ -971,12 +979,38 @@ class Handler(BaseHTTPRequestHandler):
         if auto_config is not None and isinstance(value, dict):
             if route.endswith('/preview'):
                 value = {**value, 'auto_evaluation': auto_config}
-            else:
+            elif (action == 'start'
+                  and not value.get('error')
+                  and any(value.get(field) for field in ('job_id', 'run_id', 'run'))):
                 try:
-                    with RESOURCE_START_LOCK:
-                        value = {**value, 'auto_evaluation': self.auto_evaluation.register(request['run_id'], auto_config)}
+                    value = {
+                        **value,
+                        'auto_evaluation': self.auto_evaluation.register(
+                            request['run_id'], auto_config
+                        ),
+                    }
                 except Exception as error:
-                    value = {**value, 'auto_evaluation_error': str(error), 'auto_evaluation_config': auto_config}
+                    try:
+                        pending = self.auto_evaluation.queue_registration(
+                            request['run_id'],
+                            auto_config,
+                            training_receipt=value,
+                            error=error,
+                        )
+                    except Exception as pending_error:
+                        value = {
+                            **value,
+                            'auto_evaluation_error': str(error),
+                            'auto_evaluation_config': auto_config,
+                            'auto_evaluation_pending_error': str(pending_error),
+                        }
+                    else:
+                        value = {
+                            **value,
+                            'auto_evaluation_error': str(error),
+                            'auto_evaluation_config': auto_config,
+                            'auto_evaluation_pending': pending,
+                        }
         self._json(value, 200 if route.endswith("/preview") else 202)
 
     def _delete_training_checkpoint(self, manager, request, delete_run=False):
@@ -1545,7 +1579,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({'error':'作业数据源未完全初始化'},503)
                 return
             self._json({'schema':'workbench-job-sources-v1','benchmarks':{
-                'b1k2026':{'training':['a100'],
+                'b1k2026':{'training':['a100','local'],
                     'inference':sorted((self.native_inference_devices or {'local':self.native_inference_manager}).keys())},
                 'b1k':{'training':sorted((self.training_devices or {'a100':self.training_manager}).keys()),
                     'inference':sorted((self.inference_devices or {'a100':self.inference_manager}).keys())}}})
@@ -1589,6 +1623,21 @@ class Handler(BaseHTTPRequestHandler):
                                         query.get('report',[None])[0]))
             except (ValueError,OSError,TypeError,KeyError) as error:
                 self._json({'error':str(error)},400)
+            return
+        if route == '/api/resources/data-diagnostics':
+            from workbench.resources.data_diagnostics import catalog
+            try:
+                query = {
+                    key: values[0]
+                    for key, values in parse_qs(urlparse(self.path).query).items()
+                }
+                self._json(catalog(
+                    PROJECT_ROOT,
+                    int(query.get('task', '40')),
+                    query.get('report'),
+                ))
+            except (ValueError, OSError, TypeError, KeyError) as error:
+                self._json({'error': str(error)}, 400)
             return
         if route in ('/api/b1k2026/stages/options', '/api/b1k2026/stages/preview'):
             from benchmarks.b1k2026.stages.catalog import registry_options, sampling_preview
@@ -1863,6 +1912,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         ai_assets = {
             '/workbench_adapters.js': ('workbench_adapters.js', 'application/javascript'),
+            '/data_diagnostics.js': ('data_diagnostics.js', 'application/javascript'),
             '/stage_selector.js': ('stage_selector.js', 'application/javascript'),
             '/stage_selector.css': ('stage_selector.css', 'text/css'),
             '/stage_scope.js': ('stage_scope.js', 'application/javascript'),

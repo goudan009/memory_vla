@@ -94,13 +94,7 @@ def policy_command(serve):
             if serve['native_diagnostics_capability'] != CAPABILITY or not isolated or diagnostic or behavior or visual:
                 raise ValueError('incompatible native diagnostics capability')
             native = ['--native-diagnostic-output',serve['native_diagnostic_output'],'--diagnostic-checkpoint-sha',serve['checkpoint_sha256']]
-        chunk = []
-        if serve.get('execution_steps') is not None:
-            from benchmarks.b1k2026.inference.action_chunk import validate_execution_steps
-            if not isolated or serve.get('control_mode') != 'receeding_horizon' or diagnostic or behavior or visual:
-                raise ValueError('invalid action chunk service identity')
-            chunk = ['--execution-steps', str(validate_execution_steps(serve['execution_steps']))]
-        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *chunk, *argv[3:]]
+        argv = [argv[0], '-u', str(entry), '--official-script', script, *prompt, *geometry, *diagnostic, *behavior, *visual, *native, *argv[3:]]
     return argv
 
 
