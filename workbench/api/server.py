@@ -877,6 +877,23 @@ class Handler(BaseHTTPRequestHandler):
         from benchmarks.b1k2026.identity import parse_run_id, run_id
         run=request.get('run')
         ident=parse_run_id(run)
+        if request.get('mode') in ('status','recover'):
+            from workbench.jobs import slot_release_recovery as recovery
+            from benchmarks.b1k2026.training.cleanup_recovery import exact
+            token=request.get('expected_cleanup_digest')
+            exact(run,token)
+            if set(request)-{'run','mode','kind','expected_cleanup_digest'} or request.get('kind') not in ('release','cleanup'):
+                raise ValueError('exact recovery identity required')
+            if request['kind']=='cleanup':
+                if request['mode']!='status':
+                    raise ValueError('cleanup reconciliation is read-only')
+                return manager.cleanup_recovery_status(dict(run=run,token=token,kind='cleanup'))
+            with AGENT_BINDINGS_LOCK:
+                if request['mode']=='status':
+                    return recovery.inspect(EVALUATION_ROOT.parent,manager,run,token)
+                if self.auto_evaluation is not None and self.auto_evaluation.protected(run):
+                    raise ValueError('slot retained by auto evaluation')
+                return recovery.finish(EVALUATION_ROOT.parent,manager,run,token)
         if (ident['preflight_id'] or run!=run_id(ident['train_number'],ident['model_version'])
                 or set(request)-{'run','preview','expected_cleanup_digest'}
                 or type(request.get('preview')) is not bool):
@@ -903,21 +920,12 @@ class Handler(BaseHTTPRequestHandler):
                 return plan
             if request.get('expected_cleanup_digest')!=token:
                 raise ValueError('release preview changed')
+            from workbench.jobs import slot_release_recovery as recovery
+            recovery.prepare(EVALUATION_ROOT.parent,run,token,native,hashes)
             result=manager.release_slot(dict(run=run,preview=False,expected_cleanup_digest=native['expected_cleanup_digest']))
             if result.get('state')!='released' or result.get('run')!=run:
                 raise ValueError('native release not confirmed')
-            archive=folder.parent/'workbench_agent_bindings_archive'/(run+'-'+token[:16])
-            archive.mkdir(parents=True,exist_ok=False)
-            for p in paths:
-                if hashlib.sha256(p.read_bytes()).hexdigest()!=hashes[p.name]:
-                    raise ValueError('binding changed after native release; manual reconciliation required')
-                p.rename(archive/p.name)
-            receipt={**result,'binding_archive':str(archive),'bindings':hashes,'expected_cleanup_digest':token}
-            (archive/'release_receipt.json').write_text(json.dumps(receipt,indent=2))
-            # The metadata publisher must no longer send the obsolete bindings.
-            with manager.lock:
-                manager.ensure_source(metadata=True)
-            return receipt
+            return recovery.finish(EVALUATION_ROOT.parent,manager,run,token)
 
     def _launch_post(self, route):
         manager = (self.benchmark_manager if route.startswith('/api/benchmarks/') else
