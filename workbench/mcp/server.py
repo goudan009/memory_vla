@@ -189,6 +189,18 @@ class RequestLedger:
                 "updated_at": _now(),
                 "result": None,
             }
+            # Record the exact scoped Agent target, never the task contents.
+            if payload.get("tool") in ("send_message","create_agent"):
+                from workbench.mcp.agent_context import parse_dispatch
+                try:
+                    creating=payload["tool"]=="create_agent"
+                    scope=parse_dispatch(payload.get("task" if creating else "message",""),creating=creating)
+                    target={"scope":scope["范围"],"mode":scope["衔接"]}
+                    if not creating:
+                        target.update(session_id=payload.get("session_id"),context_sha256=scope["上下文"])
+                    self._records[request_id]["agent_target"]=target
+                except ValueError:
+                    pass
             # Persist only the exact native training identity, not the full
             # request (which may contain private paths or large configs).
             request = payload.get("request")
@@ -213,6 +225,7 @@ class RequestLedger:
                     "payload_sha256": record.get("payload_sha256"),
                     **({"native_target": record["native_target"]} if "native_target" in record else {}),
                     **({"cleanup_target": record["cleanup_target"]} if "cleanup_target" in record else {}),
+                    **({"agent_target": record["agent_target"]} if "agent_target" in record else {}),
                     **bounded(record.get("result"))}
 
     def finish(
@@ -227,6 +240,8 @@ class RequestLedger:
             record["state"] = "completed" if result.get("ok") is True else "failed"
             record["updated_at"] = _now()
             record["result"] = result
+            if "agent_target" in record and isinstance(result.get("session_id"),str):
+                record["agent_target"]["session_id"]=result["session_id"]
             self._write()
 
 
@@ -374,6 +389,10 @@ async def _run_write(
             except Exception as exc:
                 result = _error_result(exc)
             result = {"request_id": request_id, **result}
+            if result.get("ok") is False and isinstance(result.get("status"),str) and (
+                result["status"].startswith("context_") or result["status"]=="submission_unknown"):
+                from workbench.mcp.failure_analysis import classify_error
+                result.setdefault("recovery",classify_error(result["status"]))
             ledger.finish(request_id, result)
             return result
     except MaintenanceBusy as exc:
