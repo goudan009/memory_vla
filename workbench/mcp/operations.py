@@ -102,7 +102,7 @@ def _module_hashes(root):
 def _unit(name):
     try:
         result = subprocess.run(["systemctl", "--user", "show", name,
-            "--property=LoadState,ActiveState,SubState,UnitFileState,MainPID,Result"],
+            "--property=LoadState,ActiveState,SubState,UnitFileState,MainPID,Result,Restart,RestartUSec,NRestarts,StartLimitBurst,StartLimitIntervalUSec"],
             capture_output=True, text=True, timeout=5)
         return {"unit": name, **dict(line.split("=",1) for line in result.stdout.splitlines()
                 if "=" in line), "query_ok": result.returncode == 0}
@@ -116,6 +116,38 @@ def _port(port):
             return True
     except OSError:
         return False
+
+
+def assess_service_health(units,ports):
+    """Separate real port/unit health from successful observation."""
+    rows={u.get("unit"):u for u in units if isinstance(u,dict)}
+    checks=[]
+    for name,port in (("memory-vla-web-8765.service","8765"),("memory-vla-mcp.service","8767")):
+        row=rows.get(name,{})
+        reachable=ports.get(port) is True
+        if row.get("query_ok") is not True:
+            state="observation_unavailable"
+            action="inspect_registered_unit_status"
+        elif row.get("LoadState")!="loaded":
+            state="unit_unavailable"
+            action="inspect_installed_service"
+        elif row.get("ActiveState")!="active" or row.get("SubState")!="running":
+            state="unit_not_running"
+            action="observe_systemd_restart_policy_and_exact_unit_before_recovery"
+        elif not reachable:
+            state="port_unreachable"
+            action="inspect_service_readiness_and_safe_restart_preview"
+        else:
+            state="healthy"
+            action=None
+        checks.append({"unit":name,"port":port,"state":state,"port_reachable":reachable,
+                       "restart_policy":row.get("Restart"),"restart_count":row.get("NRestarts"),
+                       "next_action":action,"automatic_mutation":False})
+    count=sum(c["state"]=="healthy" for c in checks)
+    return {"ok":count==len(checks),"status":"ok" if count==len(checks) else "partial" if count else "error",
+            "checks":checks,"restart_requires_existing_protected_workflow":True,
+            "note":"An unavailable MCP endpoint cannot repair itself through an MCP call; systemd supervision is independent."}
+
 
 
 class Operations:
@@ -442,9 +474,11 @@ class Operations:
             tunnel = []
         head = _git_head(self.root)
         hashes = _module_hashes(self.root)
-        return dict(ok=True, status="ok", units=units, tunnel_units=tunnel,
+        ports={"8765":_port(8765),"8767":_port(8767)}
+        service_health=assess_service_health(units,ports)
+        return dict(ok=service_health["ok"],status=service_health["status"],units=units,tunnel_units=tunnel,
                     tunnel_status="unit_inventory" if tunnel else "not_confirmed",
-                    ports={"8765": _port(8765), "8767": _port(8767)},
+                    ports=ports,service_health=service_health,
                     git_head=head, mcp_loaded_head=self.loaded_head,
                     mcp_source_changed=hashes != self.loaded_modules,
                     changed_mcp_modules=sorted(k for k in set(hashes)|set(self.loaded_modules)
