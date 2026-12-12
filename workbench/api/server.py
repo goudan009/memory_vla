@@ -871,6 +871,54 @@ class Handler(BaseHTTPRequestHandler):
         tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2))
         tmp.replace(path)
 
+    def _release_training_slot(self, manager, request):
+        """Archive obsolete bindings only after native zero-step release."""
+        import hashlib
+        from benchmarks.b1k2026.identity import parse_run_id, run_id
+        run=request.get('run')
+        ident=parse_run_id(run)
+        if (ident['preflight_id'] or run!=run_id(ident['train_number'],ident['model_version'])
+                or set(request)-{'run','preview','expected_cleanup_digest'}
+                or type(request.get('preview')) is not bool):
+            raise ValueError('exact parent slot and explicit preview required')
+        with AGENT_BINDINGS_LOCK:
+            if self.auto_evaluation is not None and self.auto_evaluation.protected(run):
+                raise ValueError('slot retained by auto evaluation')
+            native=manager.release_slot(dict(run=run,preview=True))
+            folder=EVALUATION_ROOT.parent/'outputs/workbench_agent_bindings'
+            paths=sorted([*folder.glob(run+'.json'),*folder.glob(run+'__preflight*.json')])
+            hashes={}
+            for p in paths:
+                if p.is_symlink() or not p.is_file():
+                    raise ValueError('unsafe binding record')
+                record=json.loads(p.read_text())
+                if record.get('run_id')!=p.stem:
+                    raise ValueError('binding identity mismatch')
+                if p.stem==run and native['slot_state']=='empty' and record.get('status')!='submission_pending':
+                    raise ValueError('empty directory has historical formal submission; retain number')
+                hashes[p.name]=hashlib.sha256(p.read_bytes()).hexdigest()
+            token=hashlib.sha256(json.dumps({'native':native['expected_cleanup_digest'],'bindings':hashes},sort_keys=True).encode()).hexdigest()
+            plan={**native,'binding_records':hashes,'expected_cleanup_digest':token}
+            if request['preview']:
+                return plan
+            if request.get('expected_cleanup_digest')!=token:
+                raise ValueError('release preview changed')
+            result=manager.release_slot(dict(run=run,preview=False,expected_cleanup_digest=native['expected_cleanup_digest']))
+            if result.get('state')!='released' or result.get('run')!=run:
+                raise ValueError('native release not confirmed')
+            archive=folder.parent/'workbench_agent_bindings_archive'/(run+'-'+token[:16])
+            archive.mkdir(parents=True,exist_ok=False)
+            for p in paths:
+                if hashlib.sha256(p.read_bytes()).hexdigest()!=hashes[p.name]:
+                    raise ValueError('binding changed after native release; manual reconciliation required')
+                p.rename(archive/p.name)
+            receipt={**result,'binding_archive':str(archive),'bindings':hashes,'expected_cleanup_digest':token}
+            (archive/'release_receipt.json').write_text(json.dumps(receipt,indent=2))
+            # The metadata publisher must no longer send the obsolete bindings.
+            with manager.lock:
+                manager.ensure_source(metadata=True)
+            return receipt
+
     def _launch_post(self, route):
         manager = (self.benchmark_manager if route.startswith('/api/benchmarks/') else
                    self.training_manager if route.startswith('/api/training/') else
@@ -878,7 +926,7 @@ class Handler(BaseHTTPRequestHandler):
         if manager is None:
             self._json({"error": "启动服务未初始化"}, 503)
             return
-        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete','/validation-start','/migrate-continuation')) or route == '/api/inference/stop' else None
+        start_lock = RESOURCE_START_LOCK if route.endswith(('/start','/resume','/dataset','/checkpoint-delete','/delete','/validation-start','/migrate-continuation','/release-slot')) or route == '/api/inference/stop' else None
         if start_lock is not None:
             start_lock.acquire()
         try:
@@ -936,7 +984,7 @@ class Handler(BaseHTTPRequestHandler):
                          'pause':'pause','delete':'delete','finish':'finish','restore-stop':'stop_restore','cancel':'cancel','resume':'resume',
                          'checkpoint-delete':'delete_checkpoint','validation-preview':'validation_preview',
                          'validation-start':'validation_start','validation-stop':'validation_stop',
-                         'migration-preview':'migration_preview','migrate-continuation':'migrate_continuation'}[action]
+                         'migration-preview':'migration_preview','migrate-continuation':'migrate_continuation','release-slot':'release_slot'}[action]
             if route == '/api/launch/start' and (request.get('task40_collect') is True
                                                  or request.get('task40_forward') is True):
                 with self.task40_launch_lock:
@@ -954,6 +1002,10 @@ class Handler(BaseHTTPRequestHandler):
                         pending = self.evaluation_record.with_suffix('.pending')
                         pending.write_text(json.dumps(records, ensure_ascii=False))
                         pending.replace(self.evaluation_record)
+            elif route == '/api/training/release-slot':
+                if training_benchmark!='b1k2026' or device!='a100':
+                    raise ValueError('native A100 training slot required')
+                value=self._release_training_slot(manager,request)
             elif route == '/api/training/checkpoint-delete':
                 value = self._delete_training_checkpoint(manager, request)
             elif route == '/api/training/delete' and request.get('delete_files') is True and training_benchmark == 'b1k2026':
@@ -1445,7 +1497,7 @@ class Handler(BaseHTTPRequestHandler):
         if route in ("/api/launch/preview", "/api/launch/start", "/api/launch/pause", "/api/launch/delete", "/api/launch/finish", "/api/launch/restore-stop", "/api/inference/preview", "/api/inference/start", "/api/inference/stop",
                      "/api/training/preview", "/api/training/start", "/api/training/sync", "/api/training/stop", "/api/training/cancel", "/api/training/delete", "/api/training/checkpoint-delete", "/api/training/resume", "/api/training/dataset",
                      "/api/training/validation-preview", "/api/training/validation-start", "/api/training/validation-stop",
-                     "/api/training/migration-preview", "/api/training/migrate-continuation"):
+                     "/api/training/migration-preview", "/api/training/migrate-continuation", "/api/training/release-slot"):
             self._launch_post(route)
             return
         if route != "/api/preview":
