@@ -111,6 +111,24 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"],"submission_unknown")
         self.assertEqual(calls,["preview","preview","start"])
 
+    async def test_recovery_status_accepts_native_202_and_never_replays(self):
+        import httpx,json
+        native_client=httpx.AsyncClient
+        run="b1k2026__v0__v00__train013"
+        token="a"*64
+        calls=[]
+        def handler(request):
+            calls.append(json.loads(request.content))
+            return httpx.Response(202,json={"run":run,"token":token,"state":"released"})
+        transport=httpx.MockTransport(handler)
+        with patch("workbench.mcp.operations.httpx.AsyncClient",side_effect=lambda **kw:native_client(transport=transport,**kw)):
+            value=await self.ops.storage_workflow("training_release_status",run,preview_sha256=token)
+            self.assertEqual(value["status"],"released")
+            with self.assertRaises(WorkbenchError):
+                await self.ops.storage_workflow("training_release_recover",run,preview_sha256=token)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(calls[0]["mode"],"status")
+
     async def test_historical_cleanup_requires_exact_native_preview(self):
         import httpx, json
         native_client=httpx.AsyncClient
