@@ -55,3 +55,51 @@ def classify_job(row):
                 result_evidence=result_state,optimizer_step=progress.get("step"),
                 next_action="inspect_recorded_episodes_and_exit_evidence" if result_state=="records_present" else "inspect_failure_before_new_submission",
                 automatic_retry=False,scientific_validity_inferred=False)
+
+
+def evaluation_lifecycle_health(queue,pipeline,*,now):
+    """Read-only evidence of the registered queue and reaper, not a retry engine."""
+    from collections import Counter
+    if not isinstance(queue,dict) or queue.get("available") is not True or not isinstance(pipeline,dict) or pipeline.get("available") is not True:
+        return {"ok":False,"status":"error","state":"observation_unavailable","automatic_retry":False}
+    counts=Counter()
+    review=[]
+    plans=queue.get("plans")
+    jobs=pipeline.get("jobs")
+    if not isinstance(plans,list) or not isinstance(jobs,list):
+        return {"ok":False,"status":"error","state":"invalid_inventory","automatic_retry":False}
+    for plan in plans:
+        items=plan.get("items") if isinstance(plan,dict) else None
+        if not isinstance(items,dict):
+            counts["invalid_plan"]+=1
+            continue
+        for item in items.values():
+            if not isinstance(item,dict):
+                counts["invalid_item"]+=1
+                continue
+            state=str(item.get("state") or "unknown")
+            counts[state]+=1
+            if state in ("failed","review","unknown","interrupted"):
+                review.append({"plan_id":plan.get("id"),"run":plan.get("run"),"step":item.get("step"),
+                               "state":state,"next_action":"inspect_exact_attempt_and_existing_episode_records"})
+    reaper=pipeline.get("reaper_health") or {}
+    checks=reaper.get("checks") or {}
+    reaper_rows=[]
+    for name,check in checks.items():
+        if not isinstance(check,dict):
+            continue
+        sampled=check.get("checked_at")
+        age=max(0,now-sampled) if type(sampled) in (int,float) else None
+        state="error" if check.get("state")=="error" else "stale" if age is None or age>120 else "checked"
+        reaper_rows.append({"name":name,"state":state,"age_seconds":round(age,1) if age is not None else None,
+                            "error":check.get("error")})
+    releases=[{"pipeline_id":j.get("id"),"state":j.get("state"),"release_state":j.get("service_release_state"),
+               "error":j.get("service_release_error")} for j in jobs if isinstance(j,dict) and
+              j.get("service_release_error") and j.get("service_released") is not True]
+    healthy=(not queue.get("last_error") and bool(reaper_rows) and all(c["state"]=="checked" for c in reaper_rows))
+    return {"ok":healthy,"status":"ok" if healthy else "partial","state":"observed",
+            "plan_count":len(plans),"item_counts":dict(counts),"queue_error":queue.get("last_error"),
+            "reaper_checks":reaper_rows,"review_items":review[:50],"review_total":len(review),
+            "unresolved_release_errors":releases[:50],"unresolved_release_error_total":len(releases),
+            "automatic_retry":False,
+            "note":"Waiting checkpoint is not failure. Historical review items do not block independent work; no scientific validity or retry authority is inferred."}
