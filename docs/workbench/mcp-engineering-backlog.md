@@ -23,3 +23,5 @@ Known runtime blocker: registered b1k_cpu pytest bootstrap failed on Python 3.11
 Latest deployment: 2eb80f8f1531596cd08009c6f211f91acf16fd89 loaded by MCP; 8765/8767 available; 19 unrelated local changes preserved and zero Git conflicts. Engineering jobs in this revision used no local Agent, no training GPU. Next critical order: native runtime and data decode, GPU reservation and real CPU/GPU diagnostics, workbench display and binary artifacts. Do not declare untested capabilities complete.
 
 User decision 2026-12-12: local Agent and cloud must reuse the same generic execution interface; no independently invented task launchers. Existing native training/inference/evaluation submission ownership stays with cloud. MCP-E07 implementation: shared engineering-status section and UI plus fixed local CLI for same MCP. Live Agent access and UI acceptance pending; no permission expansion.
+
+Native runtime: gr00t_cpu profile uses only the existing pinned local GR00T venv interpreter and libraries, CPU/offline, no arbitrary mounts. Real data decoding acceptance required before marking it complete.

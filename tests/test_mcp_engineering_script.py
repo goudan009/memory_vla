@@ -127,3 +127,14 @@ class EngineeringScriptTests(unittest.TestCase):
                     runner.dataset_mounts(identity)
                 with self.assertRaises(ValueError):
                     runner.dataset_identity("/etc","validation")
+
+    def test_gr00t_runtime_uses_only_registered_cpu_mounts(self):
+        self.assertEqual(runner.select_runtime(["tests/test_x.py"],"gr00t_cpu"),"gr00t_cpu")
+        with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"), \
+             patch.object(runner,"registered_gr00t_runtime",return_value=("/registered/bin/python",["--ro-bind","/registered/lib","/registered/lib"])):
+            argv=runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),["tests/engineering/probe.py"],"gr00t_cpu",[])
+            self.assertIn("--unshare-all",argv)
+            self.assertEqual(argv[argv.index("CUDA_VISIBLE_DEVICES")+1],"")
+            self.assertIn("/registered/lib",argv)
+            with self.assertRaises(ValueError):
+                runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),["tests/test_x.py"],"gr00t_cpu")

@@ -44,11 +44,14 @@ B1K_CPU_TESTS = {"tests/test_b1k2026_action_chunk.py"}
 
 
 def select_runtime(tests, profile="auto"):
-    if profile not in ("auto", "service", "b1k_cpu"):
+    if profile not in ("auto", "service", "b1k_cpu", "gr00t_cpu"):
         raise ValueError("unknown isolated CPU runtime profile")
     if profile != "auto":
         return profile
     return "b1k_cpu" if tests and set(tests) <= B1K_CPU_TESTS else "service"
+
+
+GR00T_CPU_PREFIX = Path("/nvme3/projects/GR00T/Isaac-GR00T-n1d7-ace36d9/.venv")
 
 
 def registered_b1k_runtime():
@@ -77,6 +80,30 @@ def registered_b1k_runtime():
         except OSError:
             continue
     raise RuntimeError("registered B1K CPU Python environment unavailable")
+
+
+def registered_gr00t_runtime():
+    """Mount only the already registered native GR00T interpreter and libraries.
+
+    Fail closed on an unregistered interpreter base or redirect. Do not mount
+    the upstream repo, home, caches, credentials, checkpoints or GPU devices.
+    """
+    prefix=GR00T_CPU_PREFIX
+    root=prefix.resolve(strict=True)
+    if root != prefix:
+        raise ValueError("registered GR00T runtime redirected")
+    exe=(prefix/"bin/python").resolve(strict=True)
+    lib=(prefix/"lib").resolve(strict=True)
+    if not exe.is_file() or not lib.is_dir() or not lib.is_relative_to(root):
+        raise ValueError("registered GR00T runtime incomplete")
+    if not (exe.is_relative_to(root) or exe.is_relative_to("/usr/bin")):
+        raise ValueError("GR00T interpreter base not registered")
+    mounts=["--ro-bind",str(exe),str(prefix/"bin/python"),
+            "--ro-bind",str(lib),str(prefix/"lib")]
+    cfg=prefix/"pyvenv.cfg"
+    if cfg.is_file() and not cfg.is_symlink():
+        mounts += ["--ro-bind",str(cfg),str(cfg)]
+    return str(prefix/"bin/python"),mounts
 
 
 def validate(branch, commit, tests, runtime_profile="auto"):
@@ -182,10 +209,12 @@ def preview(branch, commit, tests, runtime_profile="auto", script=None, args=Non
     plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     try:
-        interpreter = (registered_b1k_runtime()[0] if plan["runtime_profile"] == "b1k_cpu"
+        profile=plan["runtime_profile"]
+        interpreter = (registered_b1k_runtime()[0] if profile == "b1k_cpu"
+                       else registered_gr00t_runtime()[0] if profile == "gr00t_cpu"
                        else trusted_python_dependencies()[0])
         python_ready = Path(interpreter).is_file()
-    except (RuntimeError, OSError):
+    except (RuntimeError, OSError, ValueError):
         python_ready = False
     return dict(ok=True,status="preview",plan=plan,preview_sha256=sha,
                 sandbox="bubblewrap, offline, CPU only",
@@ -481,6 +510,12 @@ def sandbox_command(work, result, files, runtime_profile="service", script_args=
         if script_args is None:
             argv += pytest_bootstrap_mounts()
         deps = []
+    elif runtime_profile == "gr00t_cpu":
+        interpreter, mounts = registered_gr00t_runtime()
+        argv += mounts
+        if script_args is None:
+            raise ValueError("GR00T CPU runtime currently supports scripts only; pytest harness not accepted")
+        deps=[]
     elif runtime_profile == "service":
         interpreter, deps = trusted_python_dependencies()
     else:
