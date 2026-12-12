@@ -263,7 +263,12 @@ except Exception as error:
         with self.lock:
             self.ensure_source(metadata=True)
             return self._remote('release_slot',request)
-    def delete(self, request): return self._remote('delete',request)
+    def delete(self, request):
+        if request.get('delete_files') is True:
+            with self.lock:
+                self.ensure_source(metadata=True)
+                return self._remote('delete',request)
+        return self._remote('delete',request)
     def delete_checkpoint(self, request): return self._remote('delete_checkpoint',request)
     def evidence(self, request):
         import base64
