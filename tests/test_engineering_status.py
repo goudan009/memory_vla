@@ -32,11 +32,26 @@ class EngineeringStatusTests(unittest.TestCase):
             self.assertEqual(result["recent"][0]["request_id"], "other-0001")
             self.assertNotIn("private", json.dumps(result))
 
+    def test_engineering_jobs_only_expose_metadata(self):
+        from workbench.mcp import isolated_tests as runner
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            runner.write_receipt(root,dict(request_id="engineering-ui-test",status="passed",
+                plan=dict(test_files=["tests/engineering/probe.py"],args=["private-args"],
+                    expected_commit="a"*40,runtime_profile="service",background=True),
+                log_tail="private-log",artifacts={"metrics.json":{"status":"ok","size":5,"content":"private-data"}}))
+            result=status._engineering_jobs(root)
+            self.assertEqual(result["total"],1)
+            self.assertEqual(result["jobs"][0]["files"],["probe.py"])
+            self.assertEqual(result["jobs"][0]["artifacts"][0]["name"],"metrics.json")
+            self.assertNotIn("private",json.dumps(result))
+
     def test_independent_section_failures_are_unknown_not_zero(self):
         with patch.object(status, "_git", return_value={"head": "a"*40}), \
              patch.object(status, "_health", side_effect=OSError("offline")), \
              patch.object(status, "_agents", return_value={"running": 1}), \
-             patch.object(status, "_receipts", side_effect=FileNotFoundError()):
+             patch.object(status, "_receipts", side_effect=FileNotFoundError()), \
+             patch.object(status, "_engineering_jobs", return_value={"jobs":[]}):
             result = status.snapshot(Path("/unused"))
         self.assertEqual(result["git"]["head"], "a"*40)
         self.assertIsNone(result["health"])

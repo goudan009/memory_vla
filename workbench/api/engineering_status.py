@@ -245,10 +245,36 @@ def _receipts(root):
                      updated_at=row.get("updated_at")) for key,row in rows[:5]])
 
 
+def _engineering_jobs(root):
+    # Browser gets bounded metadata, not raw arguments, logs or arbitrary paths.
+    from workbench.mcp import isolated_tests
+    data = isolated_tests.history(root, 0, 30)
+    jobs = []
+    for row in data["jobs"]:
+        plan = row.get("plan") or {}
+        status = isolated_tests.status_receipt(root, row["request_id"]) or row
+        files = [Path(v).name for v in plan.get("test_files", [])
+                 if isinstance(v, str)][:12]
+        counts = status.get("counts") or {}
+        artifacts = status.get("artifacts") or {}
+        jobs.append(dict(request_id=row["request_id"], status=status.get("status"),
+            phase=status.get("phase"), mode=plan.get("mode","pytest"),
+            runtime=plan.get("runtime_profile"), source_head=plan.get("expected_commit"),
+            background=bool(plan.get("background")), files=files,
+            timeout_seconds=plan.get("timeout_seconds"), elapsed_seconds=status.get("elapsed_seconds"),
+            exit_code=status.get("exit_code"), counts={k:counts[k] for k in
+                ("tests","passed","failed","errors","skipped") if k in counts},
+            artifacts=[dict(name=k,status=v.get("status"),size=v.get("size"))
+                       for k,v in artifacts.items() if isinstance(v,dict)][:4],
+            data_id=(plan.get("data_input") or {}).get("data_id")))
+    return dict(total=data["total"], jobs=jobs, shown=len(jobs),
+                active=sum(j["status"] in ("scheduled","running") for j in jobs))
+
+
 _CACHE = {}
 _CACHE_LOCK = threading.Lock()
 _CACHE_TTL = 15.0
-_SECTIONS = ("git", "health", "agents", "receipts")
+_SECTIONS = ("git", "health", "agents", "receipts", "engineering_jobs")
 _SECTION_LOCKS = {name: threading.Lock() for name in _SECTIONS}
 
 
@@ -264,7 +290,8 @@ def _read_section(root, section):
             return entry[2]
         try:
             fn = {"git": lambda: _git(root), "health": _health,
-                  "agents": _agents, "receipts": lambda: _receipts(root)}[section]
+                  "agents": _agents, "receipts": lambda: _receipts(root),
+                  "engineering_jobs": lambda: _engineering_jobs(root)}[section]
             value = fn()
             error = None
         except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError,
@@ -290,7 +317,7 @@ def snapshot(root, section=None):
             raise ValueError("unknown status section")
         return _read_section(root, section)
     # Backwards-compatible full snapshot for existing clients.
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         rows = list(pool.map(lambda name: _read_section(root, name), _SECTIONS))
     return dict(sampled_at=datetime.now().astimezone().isoformat(timespec="seconds"),
                 **{row["section"]: row["value"] for row in rows},

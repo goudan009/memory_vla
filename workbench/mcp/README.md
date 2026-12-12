@@ -141,3 +141,17 @@ control-plane flags.
 ### Isolated engineering scripts
 
 Use engineering_action action=test, suite=isolated, exact branch and expected_commit, script=tests/engineering/probe.py, script_args=["--count","5"], artifacts=["metrics.json"]. Preview first and submit with matching hash and request ID. The CPU sandbox is offline with no host data/GPU mounts; write requested UTF-8 JSON/CSV/text outputs under MEMORY_VLA_RESULT_DIR. Four files maximum, 16 KiB each. Exit zero and all requested artifacts present are required for success. Retrieve the durable receipt by request ID. No GPU, live log streaming, cancellation or arbitrary host path access is introduced by this change.
+
+### Local Agent and Workbench share the same engineering jobs
+
+Use the existing authorized MCP endpoint or run from the repository root:
+
+```sh
+python3 -m workbench.mcp.engineering_cli preview -f engineering.json
+python3 -m workbench.mcp.engineering_cli submit -f engineering.json --digest PREVIEW_SHA256
+python3 -m workbench.mcp.engineering_cli history
+python3 -m workbench.mcp.engineering_cli status REQUEST_ID
+python3 -m workbench.mcp.engineering_cli log REQUEST_ID
+python3 -m workbench.mcp.engineering_cli cancel REQUEST_ID --confirm
+```
+Config fields: request_id, branch, expected_commit, script/test_files, script_args, artifacts, runtime_profile, timeout_seconds and optional registered data_id/data_split. CLI uses the same engineering_action endpoint and durable receipts; background mode is mandatory for CLI submissions. Preview and explicit digest required. No changes to Agent sandbox/network permissions; report denied loopback access instead of bypassing. Workbench top-right Engineering Status shows the latest 30 generic job metadata records; raw logs and artifacts remain in authorized MCP/CLI receipt access, not public browser status.

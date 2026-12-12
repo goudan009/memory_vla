@@ -32,6 +32,10 @@ GitHub main 仅作为正式代码、测试、版本化实验方案、可复现�
 
 MCP 固定维护五类共10个公共工具（见 [MCP 手册](workbench/mcp/README.md)），新增工作台能力优先扩展已有入口的 view/action/operation，不再逐功能新增工具。原生作业统一使用 `preview_job` / `control_job`；资源和诊断分别使用 `get_resources` / `get_results`；本地 Agent 使用 `agent_query` / `agent_control`。A6000 是可选设备，不通不阻塞 4090/A100。工具升级仅重载现有 MCP 服务并刷新客户端，不重启工作台或 GPU 作业。
 
+### 通用工程作业：云端和本地 Agent 共用
+
+云端通过 engineering_action；本地 Agent 优先通过已授权的同一个 MCP，或在仓库根目录用 `python3 -m workbench.mcp.engineering_cli`。两者共用预览、提交、状态、日志、取消、回执和注册数据输入；不要自建 Python/Shell 启动器、测试队列或日志目录。先查历史复用同用途脚本；缺少诊断脚本由云端写入明确版本的 tests/engineering/，缺少通用能力由云端补公共接口。本地 Agent 只按授权的工程测试任务提交，不独立决定科研配方或启动正式训练、推理、评估。不新增 Agent、权限或网络放行；若本机沙箱拒绝 8767，记录阻塞，不绕过。具体命令见 MCP 手册。
+
 ### 云端提交后的主动同步
 
 云端每轮代码提交完成后，立即调用 `sync_git(expected_commit=<本轮最终 GitHub main 完整 SHA>, request_id=<唯一请求ID>)`，触发已安装的原 Git 同步 oneshot；再调用 `get_git_status` 核对本地版本。只有指定提交确实进入本地 HEAD 才算同步完成；如返回 pending、deferred、failed 或 trigger_unknown，应检查状态和本地差异，不盲目重复触发、不强制覆盖、不自行 stash/reset。真实冲突交由现有 Git 管理 Agent 协调；无关开发任务继续。同步完成后按任务需要安排本地验收，Git 同步不等于部署。原 CloudCLI 拉取/推送按钮及定时器保留作为兜底；若新 MCP 工具尚未在当前会话刷新，明确报告并使用原有安全同步入口，不假称已同步。
