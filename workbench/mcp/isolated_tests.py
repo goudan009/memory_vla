@@ -118,6 +118,30 @@ def git(cwd,*args, missing_ok=False, fetch_proxy=None, fetch_origin=None):
     return proc.stdout.strip()
 
 
+def seed_objects(root, bare):
+    """Read committed objects from the trusted main repository, never its files.
+
+    The temporary bare owns all new refs and fetched objects. The alternate
+    is outside the sandbox; only the materialized checkout is mounted there.
+    Negotiate using cached origin/main, not private local branches or edits.
+    """
+    root=Path(root).resolve(strict=True)
+    objects=Path(git(root,"rev-parse","--path-format=absolute","--git-path","objects"))
+    expected=root/".git"/"objects"
+    if objects!=expected or objects.resolve(strict=True)!=expected or not objects.is_dir():
+        raise ValueError("trusted main object directory unavailable")
+    if "\n" in str(objects) or "\r" in str(objects):
+        raise ValueError("invalid object directory")
+    base=git(root,"rev-parse","--verify","refs/remotes/origin/main^{commit}")
+    if not SHA.fullmatch(base):
+        raise ValueError("cached origin/main commit unavailable")
+    info=bare/"objects"/"info"
+    info.mkdir(parents=True,exist_ok=True)
+    (info/"alternates").write_text(str(objects)+"\n",encoding="utf-8")
+    git(bare,"update-ref","refs/heads/seed-main",base)
+    return base
+
+
 def checkout(root, scratch, plan):
     origin=git(root,"remote","get-url","origin")
     if origin not in ORIGINS:
@@ -130,7 +154,9 @@ def checkout(root, scratch, plan):
     bare=scratch/"repo.git"
     bare.mkdir()
     git(bare,"init","--bare")
-    git(bare,"fetch","--depth=1","--no-tags",origin,"refs/heads/"+plan["branch"],
+    seed_objects(root,bare)
+    git(bare,"fetch","--no-tags","--no-auto-maintenance","--no-recurse-submodules",
+        "--negotiation-tip=refs/heads/seed-main",origin,"refs/heads/"+plan["branch"],
         fetch_proxy=proxy,fetch_origin=origin)
     actual=git(bare,"rev-parse","FETCH_HEAD")
     if actual!=plan["expected_commit"]:
