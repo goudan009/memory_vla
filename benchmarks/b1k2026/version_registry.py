@@ -5,12 +5,14 @@ Do not discover executable versions by scanning arbitrary directories.
 """
 from pathlib import Path
 
-VERSION_SPECS = {
-    "V_0_0": {"folder":"v00","training_validator":None,"runtime":"native"},
-    "V_0_1": {"folder":"v01","training_validator":"geometry_submission","runtime":"geometry"},
-    "V_0_2": {"folder":"v02","training_validator":"v02_fk_submission","runtime":"native"},
-    "V_0_3": {"folder":"v03","training_validator":"v03_visual_submission","runtime":"visual_pending"},
+from train.run_identity import MODEL_VERSIONS
+
+VERSION_SPECS={
+    version:{"folder":spec["artifact_folder"],"training_validator":spec["training_validator"],"runtime":spec["runtime"]}
+    for version,spec in MODEL_VERSIONS.items() if spec["backend"]=="b1k2026"
 }
+if len({s["folder"] for s in VERSION_SPECS.values()})!=len(VERSION_SPECS):
+    raise ValueError("duplicate model artifact namespace")
 FOLDER_VERSIONS={spec["folder"]:version for version,spec in VERSION_SPECS.items()}
 VERSION_FOLDERS=tuple(FOLDER_VERSIONS)
 REGISTERED_VERSIONS=tuple(VERSION_SPECS)
