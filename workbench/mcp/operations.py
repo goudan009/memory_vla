@@ -192,6 +192,32 @@ class Operations:
         return dict(ok=ok, status="ok" if ok else "partial", hosts=rows,
                     note="Directory sizes are on demand; no recursive scan of all storage.")
 
+    async def file_management(self, host, req, preview=True, preview_sha256=""):
+        if host not in HOSTS or not isinstance(req,dict):
+            fail("one registered file host and structured request required")
+        if set(req)-{"op","path","destination","text","trash_token","offset","limit","token"}:
+            fail("unknown file management fields")
+        op=req.get("op")
+        if op not in ("roots","list","read","status","mkdir","write","copy","move","trash","restore","purge"):
+            fail("unknown file management operation")
+        payload=dict(req)
+        if op not in ("roots","list","read","status"):
+            payload.update(preview=preview)
+            if not preview:
+                if not re.fullmatch(r"[a-f0-9]{64}",str(preview_sha256)):
+                    fail("matching file preview token required")
+                payload["token"]=preview_sha256
+        async with httpx.AsyncClient(base_url=self.workbench.base_url,timeout=110,trust_env=False,follow_redirects=False) as client:
+            response=await client.post("/api/registry/storage",json={"host":host,"action":"file_manage","file_request":payload})
+        value=response.json()
+        if response.status_code not in (200,202) or not isinstance(value,dict) or not value.get("state"):
+            fail(str(value.get("error","file management unavailable"))[:1000] if isinstance(value,dict) else "invalid file response")
+        state=value["state"]
+        result=dict(ok=state in ("ok","preview","complete"),status=state,file=value)
+        if state=="preview":
+            result["preview_sha256"]=value["token"]
+        return result
+
     async def storage_workflow(self, operation, recipe_id=None, cleanup_job_id=None,
                                preview=True, preview_sha256=""):
         """Reuse the registered Workbench transfer and local cleanup routes.
