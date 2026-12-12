@@ -1,0 +1,13 @@
+"""Official LeRobot ACT integration for the B1K-2026 workbench."""
+
+METHOD_FAMILY = "ACT"
+VERSION = "ACT"
+LEROBOT_VERSION = "0.5.2"
+LEROBOT_TAG = "v0.5.2"
+LEROBOT_REVISION = "python-package:lerobot==0.5.2"
+CHUNK_SIZE = 50
+N_ACTION_STEPS = 8
+DEFAULT_BATCH_SIZE = 16
+DEFAULT_NUM_WORKERS = 4
+DEFAULT_VIDEO_BACKEND = "torchcodec"
+
