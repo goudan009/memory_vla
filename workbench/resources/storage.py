@@ -212,7 +212,18 @@ class StorageService:
             if host=='A100':
                 roots.append('/nvme2/memory_vla_archive_20261209/mcp_files')
             request={'workspace_roots':roots,'file_request':payload.get('file_request')}
-            tree=isinstance(request['file_request'],dict) and request['file_request'].get('op') in ('tree_copy','tree_continue','tree_status','tree_run')
+            req=request['file_request']
+            if isinstance(req,dict) and req.get('op')=='source_options':
+                # Only explicit registrations, not the full discovered catalog.
+                return {'state':'ok','host':host,'sources':[{'id':r['id'],'path':clean_path(r['path']),'kind':r['kind'],'name':r.get('name')}
+                    for r in self.registered() if r.get('host')==host and r.get('kind') in ('dataset','weights') and r.get('registered') is True]}
+            tree=isinstance(req,dict) and req.get('op') in ('tree_copy','tree_continue','tree_status','tree_run')
+            if tree and req.get('source_id'):
+                matches=[r for r in self.registered() if r.get('host')==host and r.get('id')==req['source_id']
+                    and r.get('kind') in ('dataset','weights') and r.get('registered') is True]
+                if len(matches)!=1 or clean_path(matches[0]['path'])!=req.get('path'):
+                    raise ValueError('select an exact explicitly registered dataset or weight resource')
+                request['registered_source']={'id':matches[0]['id'],'path':clean_path(matches[0]['path'])}
             if tree and request['file_request'].get('op')=='tree_run':
                 request['worker_source']=Path(__file__).with_name('tree_transfer.py').read_text()
             if host=='4090':
