@@ -167,6 +167,8 @@ Long history (1000 messages or more) raises a review hint, not a token estimate 
 
 Health now distinguishes a running unit, port reachability and observation failure, and reports installed systemd Restart policy and restart count. A completely unreachable MCP cannot restart itself through a tool call. Use installed service supervision or the existing protected restart preview when available; never restart GPU workers to fix control-plane health. `get_experiments(view="options",kind="evaluation",field="lifecycle_health")` provides queue state counts, stale reaper checks, historical review and unreleased-service errors without changing evaluation results or replaying jobs. Waiting checkpoints are normal. Dirty concurrent auto-evaluation source edits must be reconciled before modifying those modules.
 
+Agent aliases are numbered per role (e.g. 工作台优化-1, 工作台优化-2). The request ledger reserves the next generation for a new session, preserves the alias across same-role continuation, and retains predecessor/successor UUIDs and version_history. Failed reservations are not reused. Native provider titles remain separately available as native_name; new sessions receive the alias in the initial summary. Never route a write by alias alone.
+
 ### Local Agent and Workbench share the same engineering jobs
 
 Use the existing authorized MCP endpoint or run from the repository root:
