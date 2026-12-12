@@ -62,6 +62,18 @@ def inspect_slot(manager, run):
     for p in target.parent.glob("preflight_evidence/"+run+"__preflight*.json"):
         raise ValueError("historical preflight evidence reserves this number")
     queue=manager.queue_root/"queues"/run
+    # A child preflight's independent queue or legacy output is not an empty slot.
+    if any(queue.parent.glob(run+"__preflight*")) or any(manager.training.glob(run+"__preflight*")):
+        raise ValueError("child preflight queue or legacy artifact requires reconciliation")
+    bindings=project/"outputs/workbench_agent_bindings"
+    binding_hashes={}
+    for p in sorted([*bindings.glob(run+".json"),*bindings.glob(run+"__preflight*.json")]):
+        record=read_object(p)
+        if record.get("run_id")!=p.stem:
+            raise ValueError("remote binding identity mismatch")
+        if p.stem==run and state=="empty" and record.get("status")!="submission_pending":
+            raise ValueError("historical formal binding reserves the number")
+        binding_hashes[p.name]=hashlib.sha256(p.read_bytes()).hexdigest()
     queue_files={}
     if queue.exists():
         if queue.is_symlink() or not queue.is_dir():
@@ -104,7 +116,8 @@ def inspect_slot(manager, run):
         except (FileNotFoundError,PermissionError,ProcessLookupError):
             continue
     plan={"run":run,"output":str(target),"slot_state":state,"metadata_sha256":metadata,
-          "queue":str(queue),"queue_sha256":queue_files,"queue_exists":queue.exists()}
+          "queue":str(queue),"queue_sha256":queue_files,"queue_exists":queue.exists(),
+          "remote_binding_sha256":binding_hashes}
     return {**plan,"expected_cleanup_digest":digest(plan),"state":"preview"}
 
 
@@ -138,6 +151,14 @@ def release(manager, request):
             for name in plan["queue_sha256"]:
                 (queue/name).unlink()
             queue.rmdir()
+        if plan["remote_binding_sha256"]:
+            binding_archive=archive/"bindings"
+            binding_archive.mkdir()
+            for name,sha in plan["remote_binding_sha256"].items():
+                p=manager.experiment_root/"outputs/workbench_agent_bindings"/name
+                if hashlib.sha256(p.read_bytes()).hexdigest()!=sha:
+                    raise ValueError("remote binding changed")
+                p.rename(binding_archive/name)
         if plan["metadata_sha256"]:
             target.rename(archive/"training")
         else:
