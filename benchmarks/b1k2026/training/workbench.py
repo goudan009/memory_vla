@@ -575,6 +575,10 @@ class V12TrainingManager:
             from .quantile_baseline import SOURCE, ADAPTER, verify_plan
             plan['adapter_source_sha256'].update({name:digest(self.root/name) for name in (SOURCE,ADAPTER)})
             plan['action_normalization'] = verify_plan(plan, self.device_id)
+            from .quantile_baseline import QNEXT_RECIPE
+            if request.get('paired_baseline') == QNEXT_RECIPE:
+                name='benchmarks/b1k2026/data/realized_a100.py'
+                plan['adapter_source_sha256'][name]=digest(self.root/name)
         if formal and not candidate and not fk_candidate and not quantile_baseline and not visual_candidate:
             if stage_binding is not None:
                 from benchmarks.b1k2026.training.stage_acceptance import collect_stage_acceptance
