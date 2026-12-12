@@ -11,6 +11,7 @@ from pathlib import Path
 import shlex
 import subprocess
 import tempfile
+import time
 from workbench.mcp.runtime_inventory import configured_remote
 
 MAX_SCRIPT=262144
@@ -111,7 +112,7 @@ def main():
         argv=[bwrap,"--unshare-all","--die-with-parent","--new-session","--clearenv",
               "--setenv","PATH","/usr/bin:/bin","--setenv","HOME","/tmp",
               "--setenv","CUDA_VISIBLE_DEVICES","","--setenv","PYTHONNOUSERSITE","1",
-              "--setenv","PYTHONDONTWRITEBYTECODE","1","--setenv","OMP_NUM_THREADS","2",
+              "--setenv","PYTHONDONTWRITEBYTECODE","1","--setenv","PYTHONUNBUFFERED","1","--setenv","OMP_NUM_THREADS","2",
               "--setenv","OPENBLAS_NUM_THREADS","2","--setenv","MKL_NUM_THREADS","2",
               "--ro-bind","/usr","/usr"]
         for name in ("/bin","/lib","/lib64","/sbin"):
@@ -176,12 +177,26 @@ def main():
             assert_idle(p["gpu"])
         timeout=False
         disconnected=False
-        with log.open("wb") as stream:
+        # Keep the structured final response on stdout. Only trusted wrapper
+        # copies bounded sandbox output to stderr, which SSH streams live.
+        if native_probe is not None:
+            sys.stderr.buffer.write(("NATIVE CUDA PROBE: "+json.dumps(native_probe)+"\nISOLATED CUDA PROBE:\n").encode())
+            sys.stderr.buffer.flush()
+        log.touch()
+        with log.open("wb") as stream, log.open("rb") as reader:
+            def drain_log():
+                while True:
+                    block=reader.read(65536)
+                    if not block:
+                        break
+                    sys.stderr.buffer.write(block)
+                sys.stderr.buffer.flush()
             proc=subprocess.Popen([limiter,"--fsize=8388608","--",*argv],stdin=subprocess.DEVNULL,
                                   stdout=stream,stderr=subprocess.STDOUT,start_new_session=True)
             deadline=time.monotonic()+p["timeout"]
             try:
                 while proc.poll() is None:
+                    drain_log()
                     if time.monotonic()>=deadline:
                         timeout=True
                         break
@@ -194,9 +209,14 @@ def main():
                     try: os.killpg(proc.pid,signal.SIGKILL)
                     except ProcessLookupError: pass
                 proc.wait(timeout=5)
-        if disconnected:
-            return
+                drain_log()
+        # An input EOF is the cancellation request, not proof of cancellation.
+        # Reply only after the owned process group has been killed and reaped.
         artifacts={}
+        if disconnected:
+            print(json.dumps({"exit_code":proc.returncode,"timed_out":False,
+                "cancelled":True,"log":"","artifacts":{}}),flush=True)
+            return
         for name in p["artifacts"]:
             try:
                 fd=os.open(result/name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -213,12 +233,45 @@ def main():
         if native_probe is not None:
             rawlog=(("NATIVE CUDA PROBE: "+json.dumps(native_probe)+"\nISOLATED CUDA PROBE:\n").encode()+rawlog)[:8388608]
         print(json.dumps({"exit_code":proc.returncode,"timed_out":timeout,
-            "log":base64.b64encode(rawlog).decode("ascii"),"artifacts":artifacts}))
+            "cancelled":False,"log":base64.b64encode(rawlog).decode("ascii"),"artifacts":artifacts}),flush=True)
 if __name__=="__main__":
     try: main()
     except Exception as exc:
         print(json.dumps({"error":type(exc).__name__+": "+str(exc)[:300]}))
 '''
+
+def wait_remote(proc, timeout_seconds, cancel_file):
+    """Close only this SSH input channel, then await remote exit acknowledgement."""
+    deadline=time.monotonic()+timeout_seconds
+    while True:
+        code=proc.poll()
+        if code is not None:
+            return code, None
+        reason="cancel" if cancel_file.exists() else "timeout" if time.monotonic()>=deadline else None
+        if reason:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+            try:
+                return proc.wait(timeout=10), reason
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError("A100 "+reason+" requested; remote exit not confirmed") from exc
+        try:
+            return proc.wait(timeout=0.25), None
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def confirmed_result(value, reason):
+    if not isinstance(value,dict) or type(value.get("exit_code")) is not int or type(value.get("timed_out")) is not bool or type(value.get("cancelled")) is not bool:
+        raise RuntimeError("A100 terminal response invalid; remote exit not confirmed")
+    if value["cancelled"]:
+        if reason not in ("cancel","timeout"):
+            raise RuntimeError("A100 remote input disconnected unexpectedly")
+        return value["exit_code"],reason=="timeout",reason=="cancel"
+    return value["exit_code"],value["timed_out"],False
+
 
 def run(work,result,log,plan,cancel_file,wait_process):
     host,profiles=configured_remote(ROOT)
@@ -247,22 +300,24 @@ def run(work,result,log,plan,cancel_file,wait_process):
         raise ValueError("remote source request exceeds budget")
     argv=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=5","-o","ServerAliveInterval=5",
           "-o","ServerAliveCountMax=2",host,"python3 -c "+shlex.quote(remote_code)]
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=out,stderr=err,start_new_session=True)
+    # stderr is the durable live log, append-only so existing byte offsets
+    # remain valid even if the SSH transport fails or cancellation is requested.
+    with tempfile.TemporaryFile() as out, log.open("xb",buffering=0) as live:
+        live.write(bundle_note)
+        proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=out,stderr=live,start_new_session=True)
         try:
             proc.stdin.write(encoded)
             proc.stdin.flush()
-            code,timed_out,cancelled=wait_process(proc,plan["timeout_seconds"]+45,cancel_file)
+            code,reason=wait_remote(proc,plan["timeout_seconds"]+45,cancel_file)
         finally:
-            proc.stdin.close()
+            if not proc.stdin.closed:
+                try: proc.stdin.close()
+                except OSError: pass
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=5)
-        if cancelled or timed_out:
-            log.write_text("Remote SSH cancelled or timed out; remote watchdog closes on input disconnect.\n")
-            return code,timed_out,cancelled
         if code!=0 or out.tell()>MAX_RESPONSE:
-            raise RuntimeError("A100 execution transport failed")
+            raise RuntimeError("A100 execution transport failed; remote exit not confirmed")
         out.seek(0)
         value=json.loads(out.read(MAX_RESPONSE+1))
     if value.get("error"):
@@ -270,7 +325,8 @@ def run(work,result,log,plan,cancel_file,wait_process):
     rawlog=base64.b64decode(value["log"],validate=True)
     if len(rawlog)>8388608:
         raise ValueError("remote log exceeds budget")
-    log.write_bytes((bundle_note+rawlog)[:8388608])
+    outcome=confirmed_result(value,reason)
+    # Do not replace the streamed log: doing so would invalidate reader cursors.
     for name,data in value["artifacts"].items():
         if name not in plan["artifacts"]:
             raise ValueError("unexpected remote output")
@@ -278,4 +334,4 @@ def run(work,result,log,plan,cancel_file,wait_process):
         if len(raw)>4*1024*1024:
             raise ValueError("remote artifact exceeds budget")
         (result/name).write_bytes(raw)
-    return value["exit_code"],bool(value["timed_out"]),False
+    return outcome
