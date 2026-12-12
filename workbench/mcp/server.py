@@ -235,6 +235,41 @@ class RequestLedger:
         with self._lock:
             return role_directory(self._records)
 
+    def reconcile_agent_observation(self, request_id: str, observation: dict[str, Any]) -> bool:
+        """Repair only an uncertain dispatch receipt from exact, stable conversation evidence.
+
+        This records delivery, not scientific/task success, and never dispatches.
+        Preserve the original uncertain response for audit.
+        """
+        if (observation.get("request_id")!=request_id or observation.get("ok") is not True
+            or observation.get("finished") is not True or observation.get("running") is not False
+            or observation.get("completion_evidence")!="tracked_user_message_and_stable_idle_reply"
+            or not all(isinstance(observation.get(k),str) and observation[k] for k in ("session_id","user_message_id","reply_id"))):
+            return False
+        with self._lock:
+            record=self._records.get(request_id)
+            if not record:
+                return False
+            target=record.get("agent_target") or {}
+            prior=record.get("result") or {}
+            if (prior.get("status")!="submission_unknown" or prior.get("submitted") is not None
+                or target.get("session_id")!=observation["session_id"]
+                or prior.get("session_id")!=observation["session_id"]):
+                return False
+            evidence={k:observation[k] for k in ("request_id","session_id","user_message_id","reply_id","completion_evidence")}
+            updated={**record,"state":"completed","updated_at":_now(),"initial_agent_result":prior,
+                     "agent_observation":evidence,"result":{**prior,"ok":True,"submitted":True,
+                     "status":"submitted_reconciled","error":None,"redispatch_safe":False,
+                     "task_success":None}}
+            updated["result"].pop("recovery",None)
+            self._records[request_id]=updated
+            try:
+                self._write()
+            except Exception:
+                self._records[request_id]=record
+                raise
+            return True
+
     def lookup(self, request_id: str) -> dict[str, Any]:
         with self._lock:
             record = self._records.get(request_id)
@@ -246,6 +281,7 @@ class RequestLedger:
                     **({"native_target": record["native_target"]} if "native_target" in record else {}),
                     **({"cleanup_target": record["cleanup_target"]} if "cleanup_target" in record else {}),
                     **({"agent_target": record["agent_target"]} if "agent_target" in record else {}),
+                    **({"agent_observation": record["agent_observation"],"initial_agent_result":record["initial_agent_result"]} if "agent_observation" in record else {}),
                     **bounded(record.get("result"))}
 
     def finish(
@@ -531,9 +567,15 @@ async def wait_agent_result(
 ) -> dict[str, Any]:
     try:
         request_id = _validate_request_id(request_id)
-        return await cloudcli.wait_agent_result(
+        result=await cloudcli.wait_agent_result(
             session_id, request_id, timeout_seconds=timeout_seconds,
         )
+        try:
+            if ledger.reconcile_agent_observation(request_id,result):
+                result["receipt_reconciled"]=True
+        except Exception as exc:
+            result["receipt_reconciliation_error"]=type(exc).__name__
+        return result
     except Exception as exc:
         return _error_result(exc)
 
