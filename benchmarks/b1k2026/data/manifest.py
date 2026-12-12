@@ -3,8 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from benchmarks.b1k2026.data.audit import CAMERAS, episode_rows, modality_metadata
-from benchmarks.b1k2026.contracts import inspect_upstream
+from benchmarks.b1k2026.data.audit import CAMERAS, episode_rows, official_modality_source
 
 
 def digest(path):
@@ -70,7 +69,7 @@ def materialize(source, destination, split, upstream, language_mode):
         raise ValueError('split destination must be empty; never overwrite an existing split')
     if language_mode not in ('native_tasks', 'task_description'):
         raise ValueError('explicit native_tasks or task_description language_mode required')
-    source_identity = inspect_upstream(upstream)
+    source_identity, modality_payload = official_modality_source(upstream)
     selected = validate_split(source, split)
     info = json.loads((source / 'meta/info.json').read_text())
     if info['codebase_version'] != 'v3.0' or info['fps'] != 30:
@@ -120,7 +119,7 @@ def materialize(source, destination, split, upstream, language_mode):
         subset_info = dict(info, total_episodes=len(records), total_frames=sum(r['length'] for r in records),
                            total_tasks=len(tasks), total_videos=len(video_files), splits={'train': f'0:{len(records)}'})
         (view / 'meta/info.json').write_text(json.dumps(subset_info, indent=2))
-        (view / 'meta/modality.json').write_text(json.dumps(modality_metadata(), indent=2))
+        (view / 'meta/modality.json').write_bytes(modality_payload)
         native_statistics(view, upstream)
         views[name] = dict(path=str(view), episodes=[r['episode_index'] for r in records],
             rows=subset_info['total_frames'], tasks=tasks,
@@ -134,6 +133,8 @@ def materialize(source, destination, split, upstream, language_mode):
                      ('chunk_index', 'file_index', 'from_timestamp', 'to_timestamp')} for key in CAMERAS.values()}) for r in records])
     manifest = dict(benchmark='b1k2026', schema='native-v3-split-v1', source=str(source),
         upstream_revision=source_identity['revision'], source_files=source_files,
+        modality_source=dict(path='examples/b1k/r1pro.json',
+            git_blob_sha1=source_identity['verified_files']['examples/b1k/r1pro.json']),
         language_mode=language_mode, skill_supervision=False, views=views,
         statistics_scope='each split independently; training uses train statistics only')
     (destination / 'data_manifest.json').write_text(json.dumps(manifest, indent=2))
