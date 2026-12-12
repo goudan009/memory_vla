@@ -5,6 +5,7 @@ The remote wrapper accepts only a single exact committed script and literal args
 """
 import base64
 import hashlib
+import inspect
 import json
 from pathlib import Path
 import shlex
@@ -21,6 +22,36 @@ def identity():
     if "native" not in profiles:
         raise ValueError("A100 native Python not registered")
     return hashlib.sha256(json.dumps([host,profiles["native"]]).encode()).hexdigest()
+
+def gpu_helpers():
+    # Share the exact local UUID/minor validation and device mount policy.
+    from workbench.mcp.isolated_tests import gpu_identity,gpu_mounts
+    return "import re,stat,subprocess\nfrom pathlib import Path\n"+inspect.getsource(gpu_identity)+"\n"+inspect.getsource(gpu_mounts)+r"""
+def assert_idle(identity):
+    p=subprocess.run(["nvidia-smi","--query-compute-apps=gpu_uuid,pid","--format=csv,noheader,nounits"],
+                     capture_output=True,text=True,timeout=5,check=True)
+    for line in p.stdout.splitlines():
+        if not line.strip(): continue
+        fields=[x.strip() for x in line.split(",")]
+        if len(fields)!=2 or not fields[0].startswith("GPU-") or not fields[1].isdigit():
+            raise ValueError("A100 process telemetry unavailable")
+        if fields[0]==identity["uuid"]:
+            raise ValueError("selected A100 GPU has a live compute process")
+"""
+
+def remote_gpu_identity(index):
+    if type(index) is not int or not 0<=index<=63:
+        raise ValueError("explicit A100 GPU index required")
+    host,_=configured_remote(ROOT)
+    code=gpu_helpers()+"\nimport json,sys\nidentity=gpu_identity(int(sys.argv[1]))\nassert_idle(identity)\nprint(json.dumps(identity))"
+    p=subprocess.run(["ssh","-o","BatchMode=yes","-o","ConnectTimeout=5",host,
+                      "python3 -c "+shlex.quote(code)+" "+str(index)],capture_output=True,text=True,timeout=20)
+    if p.returncode:
+        raise ValueError("A100 GPU not available or busy")
+    value=json.loads(p.stdout)
+    if value.get("index")!=index:
+        raise ValueError("remote GPU identity mismatch")
+    return value
 
 REMOTE = r'''
 import base64,hashlib,json,os,select,shutil,signal,stat,subprocess,sys,tempfile,time
@@ -67,8 +98,11 @@ def main():
         cfg=prefix/"pyvenv.cfg"
         if cfg.is_file() and not cfg.is_symlink():
             argv+=["--ro-bind",str(cfg),str(cfg)]
-        argv+=["--proc","/proc","--dev","/dev","--tmpfs","/tmp",
-               "--ro-bind",str(source),"/source","--bind",str(result),"/result",
+        argv+=["--proc","/proc","--dev","/dev","--tmpfs","/tmp"]
+        if p.get("gpu"):
+            assert_idle(p["gpu"])
+            argv+=gpu_mounts(p["gpu"])
+        argv+=["--ro-bind",str(source),"/source","--bind",str(result),"/result",
                "--setenv","MEMORY_VLA_RESULT_DIR","/result","--chdir","/source",str(python),
                "/source/probe.py",*p["args"]]
         log=work/"log"
@@ -124,9 +158,9 @@ def run(work,result,log,plan,cancel_file,wait_process):
         raise ValueError("invalid standalone remote script")
     raw=script.read_bytes()
     payload=dict(script=base64.b64encode(raw).decode("ascii"),script_sha256=hashlib.sha256(raw).hexdigest(),
-        python=profiles["native"],args=plan["args"],artifacts=plan["artifacts"],timeout=plan["timeout_seconds"])
+        python=profiles["native"],args=plan["args"],artifacts=plan["artifacts"],timeout=plan["timeout_seconds"],gpu=plan.get("gpu_input"))
     argv=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=5","-o","ServerAliveInterval=5",
-          "-o","ServerAliveCountMax=2",host,"python3 -c "+shlex.quote(REMOTE)]
+          "-o","ServerAliveCountMax=2",host,"python3 -c "+shlex.quote(gpu_helpers()+REMOTE)]
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=out,stderr=err,start_new_session=True)
         try:

@@ -710,7 +710,7 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. No arbitrary command or delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu/gr00t_gpu/a100_cpu/a100_gpu; A100 standalone committed script requires background=true and no local data mounts; compatibility diagnostic_id=a100_script or a100_gpu_script; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay; artifacts=[one declared filename], offset and limit (bytes, max 32768) read integrity-checked base64 pages. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. diagnostic_id=runtime_inventory with action=receipt checks registered local/A100 runtimes and sandbox prerequisites; diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. No arbitrary command or delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
@@ -718,7 +718,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         target: Literal["workbench","mcp","both"]="workbench",
         preview: bool=True, preview_sha256: str="", branch: str="",
         test_files: list[str] | None=None,
-        runtime_profile: Literal["auto","service","b1k_cpu","gr00t_cpu","gr00t_gpu","a100_cpu"]="auto",
+        runtime_profile: Literal["auto","service","b1k_cpu","gr00t_cpu","gr00t_gpu","a100_cpu","a100_gpu"]="auto",
         script: str | None=None, script_args: list[str] | None=None,
         artifacts: list[str] | None=None, timeout_seconds: int=60,
         offset: int=0, limit: int=20,
@@ -740,10 +740,10 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
                 request_id,artifacts[0],offset,limit)
         except Exception as exc:
             return _error_result(exc)
-    if diagnostic_id=="a100_script":
+    if diagnostic_id in ("a100_script","a100_gpu_script"):
         if action!="test" or suite!="isolated" or script is None or runtime_profile!="auto" or not background:
             return _missing("A100 standalone script requires isolated background test")
-        runtime_profile="a100_cpu"
+        runtime_profile="a100_gpu" if diagnostic_id=="a100_gpu_script" else "a100_cpu"
         diagnostic_id=None
     if diagnostic_id is not None:
         from workbench.mcp.diagnostic_catalog import list_recipes, resolve

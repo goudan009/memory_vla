@@ -103,6 +103,16 @@ class EngineeringScriptTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.plan(runtime_profile="a100_cpu",background=True,gpu_index=0)
 
+    def test_remote_gpu_plan_binds_device(self):
+        gpu={"index":1,"uuid":"GPU-12345678-1234-1234-1234-123456789abc","minor":3}
+        with patch("workbench.mcp.remote_execution.identity",return_value="a"*64),patch("workbench.mcp.remote_execution.remote_gpu_identity",return_value=gpu):
+            p=self.plan(runtime_profile="a100_gpu",background=True,gpu_index=1)
+            self.assertEqual(p["gpu_input"],gpu)
+            self.assertEqual(p["remote_identity"],"a"*64)
+        with patch("workbench.mcp.remote_execution.remote_gpu_identity",side_effect=ValueError("busy")):
+            with self.assertRaises(ValueError):
+                self.plan(runtime_profile="a100_gpu",background=True,gpu_index=1)
+
     def test_timeout_is_bounded_and_bound_to_plan(self):
         p = self.plan(timeout_seconds=120)
         self.assertEqual(p["timeout_seconds"],120)
