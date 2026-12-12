@@ -22,13 +22,13 @@ def finish(call,source,token):
             return r
     raise AssertionError("transfer did not finish")
 
-def test_large_file_and_resume_tail(tmp_path,monkeypatch):
+def test_multibatch_file_and_resume_tail(tmp_path,monkeypatch):
     a,b,call=setup_transfer(tmp_path)
-    monkeypatch.setattr(tree,"BATCH",16*1024*1024)
+    monkeypatch.setattr(tree,"BATCH",4*1024*1024)
     source=a/"big.bin";target=b/"big.bin"
     with source.open("wb") as f:
-        f.truncate(65*1024*1024+17)
-        f.seek(64*1024*1024);f.write(b"end")
+        f.truncate(12*1024*1024+17)
+        f.seek(11*1024*1024);f.write(b"end")
     p,r=begin(call,source,target)
     assert r["copied_bytes"]==16*1024*1024 and not target.exists()
     # Simulate bytes written before the durable offset update.
@@ -100,3 +100,22 @@ def test_symlink_refused(tmp_path):
     src=a/"data";src.mkdir();(src/"link").symlink_to(b)
     with pytest.raises(ValueError,match="linked"):
         begin(call,src,b/"data")
+
+
+def test_independent_worker_completes(tmp_path):
+    import time
+    a,b,call=setup_transfer(tmp_path)
+    source=a/"data";source.mkdir()
+    (source/"a").write_bytes(b"worker acceptance")
+    p,r=begin(call,source,b/"data")
+    req={"workspace_roots":[str(a),str(b)],"worker_source":Path(tree.__file__).read_text(),
+         "file_request":{"op":"tree_run","path":str(source),"token":p["token"],"preview":False}}
+    r=tree.operate(req)
+    assert r["worker_active"]
+    for _ in range(80):
+        r=call("tree_status",path=str(source),token=p["token"])
+        if r["state"]=="complete" and not r["worker_active"]:
+            break
+        time.sleep(.05)
+    assert r["state"]=="complete",r
+    assert (b/"data/a").read_bytes()==b"worker acceptance"
