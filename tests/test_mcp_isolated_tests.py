@@ -1,4 +1,6 @@
 import json
+import os
+from types import SimpleNamespace
 from pathlib import Path
 import tempfile
 import unittest
@@ -57,10 +59,43 @@ class IsolatedTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             scratch=Path(tmp)
             with patch.object(runner,"git",side_effect=[
-                "https://github.com/goudan009/memory_vla.git","","","b"*40]) as git:
+                "https://github.com/goudan009/memory_vla.git","http://127.0.0.1:7897","","","b"*40]) as git:
                 with self.assertRaisesRegex(ValueError,"remote branch HEAD"):
                     runner.checkout(scratch,scratch,runner.validate(self.branch,self.commit,self.files))
-                self.assertEqual(git.call_count,4)
+                self.assertEqual(git.call_count,5)
+                origin="https://github.com/goudan009/memory_vla.git"
+                git.assert_any_call(scratch,"config","--get-urlmatch","http.proxy",origin,missing_ok=True)
+                git.assert_any_call(scratch/"repo.git","fetch","--depth=1","--no-tags",origin,
+                                    "refs/heads/"+self.branch,fetch_proxy="http://127.0.0.1:7897",fetch_origin=origin)
+
+    def test_proxy_environment_is_scoped_to_registered_fetch(self):
+        origin="https://github.com/goudan009/memory_vla.git"
+        proxy="http://example.invalid:7897"
+        with patch.dict(os.environ,{"GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"http.sslVerify",
+                                   "GIT_CONFIG_VALUE_0":"false"}), \
+                patch.object(runner.subprocess,"run",return_value=SimpleNamespace(returncode=0,stdout="")) as run:
+            runner.git("/tmp","fetch",origin,fetch_proxy=proxy,fetch_origin=origin)
+            argv=run.call_args.args[0]
+            env=run.call_args.kwargs["env"]
+            self.assertEqual(env["GIT_CONFIG_COUNT"],"1")
+            self.assertEqual(env["GIT_CONFIG_KEY_0"],f"http.{origin}.proxy")
+            self.assertEqual(env["GIT_CONFIG_VALUE_0"],proxy)
+            self.assertNotIn(proxy,argv)
+            runner.git("/tmp","rev-parse","HEAD")
+            self.assertNotIn("GIT_CONFIG_COUNT",run.call_args.kwargs["env"])
+            with self.assertRaises(ValueError):
+                runner.git("/tmp","fetch","https://example.invalid/repo",fetch_proxy=proxy,
+                           fetch_origin="https://example.invalid/repo")
+            with self.assertRaises(ValueError):
+                runner.git("/tmp","init",fetch_proxy=proxy,fetch_origin=origin)
+
+    def test_proxy_missing_differs_from_explicit_empty(self):
+        with patch.object(runner.subprocess,"run",return_value=SimpleNamespace(returncode=1,stdout="")):
+            self.assertIsNone(runner.git("/tmp","config","--get-urlmatch","http.proxy",
+                "https://github.com/goudan009/memory_vla.git",missing_ok=True))
+        with patch.object(runner.subprocess,"run",return_value=SimpleNamespace(returncode=0,stdout="\n")):
+            self.assertEqual(runner.git("/tmp","config","--get-urlmatch","http.proxy",
+                "https://github.com/goudan009/memory_vla.git",missing_ok=True),"")
 
     def test_sandbox_does_not_mount_live_data(self):
         with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"):
