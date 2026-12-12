@@ -1,0 +1,270 @@
+"""Bounded CPU tests from an exact remote commit, independent of the live tree.
+
+No caller shell, environment, executable, network access or host data mounts.
+Requires bubblewrap with user namespaces; fail closed if unavailable.
+A detached worktree is not itself a security sandbox.
+"""
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}")
+SHA = re.compile(r"[0-9a-f]{40}")
+TEST = re.compile(r"tests/(?:[A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+\.py")
+REQUEST = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}")
+ORIGINS = {
+    "https://github.com/goudan009/memory_vla.git",
+    "https://github.com/goudan009/memory_vla",
+    "git@github.com:goudan009/memory_vla.git",
+    "ssh://git@github.com/goudan009/memory_vla.git",
+}
+TIMEOUT = 60
+FETCH_TIMEOUT = 180
+CHECKOUT_TIMEOUT = 120
+GIT_TIMEOUT = 45
+MAX_LOG = 12000
+
+
+def validate(branch, commit, tests):
+    if not isinstance(branch,str) or not BRANCH.fullmatch(branch) or any(
+            not p or p in (".","..") or p.endswith(".lock") or p.startswith(".")
+            for p in branch.split("/")) or ".." in branch or branch.endswith("."):
+        raise ValueError("explicit valid remote branch required")
+    if not isinstance(commit,str) or not SHA.fullmatch(commit):
+        raise ValueError("full expected commit SHA required")
+    if not isinstance(tests,list) or not 1<=len(tests)<=12 or any(
+            not isinstance(p,str) or not TEST.fullmatch(p) for p in tests):
+        raise ValueError("choose 1..12 explicit tests/test_*.py paths")
+    if len(set(tests))!=len(tests):
+        raise ValueError("duplicate test path")
+    return dict(branch=branch,expected_commit=commit,test_files=tests,timeout_seconds=TIMEOUT,
+                fetch_timeout_seconds=FETCH_TIMEOUT,checkout_timeout_seconds=CHECKOUT_TIMEOUT)
+
+
+def preview(branch, commit, tests):
+    plan=validate(branch,commit,tests)
+    sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    return dict(ok=True,status="preview",plan=plan,preview_sha256=sha,
+                sandbox="bubblewrap, offline, CPU only",
+                prerequisites={"bubblewrap":bool(shutil.which("bwrap")),
+                               "python":Path("/usr/bin/python3").is_file()})
+
+
+def receipt_path(root, request_id):
+    if not isinstance(request_id,str) or not REQUEST.fullmatch(request_id):
+        raise ValueError("invalid test request identity")
+    return Path(root)/"outputs/memory_vla_mcp/isolated_tests"/(
+        hashlib.sha256(request_id.encode()).hexdigest()+".json")
+
+
+def read_receipt(root, request_id):
+    p=receipt_path(root,request_id)
+    if not p.is_file():
+        return None
+    value=json.loads(p.read_text())
+    if value.get("request_id")!=request_id:
+        raise ValueError("test receipt identity mismatch")
+    return value
+
+
+def write_receipt(root, value):
+    p=receipt_path(root,value["request_id"])
+    p.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w",dir=p.parent,delete=False,encoding="utf-8") as f:
+        tmp=Path(f.name)
+        try:
+            json.dump(value,f,ensure_ascii=False,allow_nan=False)
+            f.flush()
+            os.fsync(f.fileno())
+            os.replace(tmp,p)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def git(cwd,*args, missing_ok=False, fetch_proxy=None, fetch_origin=None):
+    # The configured origin is read from the trusted main repo. No caller URL,
+    # config flags, refspec or executable. Disable hooks and file transport.
+    env={k:v for k,v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_TERMINAL_PROMPT="0",GIT_LFS_SKIP_SMUDGE="1")
+    # Only the trusted root repository selects the proxy, never the caller or
+    # checked-out branch. Keep proxy values out of argv, receipts and logs.
+    if fetch_proxy is not None:
+        if args[0] != "fetch" or fetch_origin not in ORIGINS or not fetch_origin.startswith("https://"):
+            raise ValueError("proxy configuration is scoped to registered HTTPS fetch")
+        env.update(GIT_CONFIG_COUNT="1",
+                   GIT_CONFIG_KEY_0=f"http.{fetch_origin}.proxy",
+                   GIT_CONFIG_VALUE_0=fetch_proxy)
+    timeout = FETCH_TIMEOUT if args[0]=="fetch" else CHECKOUT_TIMEOUT if args[:2]==("worktree","add") else GIT_TIMEOUT
+    proc=subprocess.run(["/usr/bin/git","-c","core.hooksPath=/dev/null",
+            "-c","protocol.file.allow=never","-C",str(cwd),*args],
+            env=env,stdin=subprocess.DEVNULL,capture_output=True,text=True,
+            timeout=timeout,check=False)
+    if proc.returncode == 1 and missing_ok and args[:2] == ("config","--get-urlmatch"):
+        return None
+    if proc.returncode:
+        # Git output may contain credential helper details. Do not expose it.
+        raise RuntimeError("git operation failed: "+args[0])
+    return proc.stdout.strip()
+
+
+def seed_objects(root, bare):
+    """Read committed objects from the trusted main repository, never its files.
+
+    The temporary bare owns all new refs and fetched objects. The alternate
+    is outside the sandbox; only the materialized checkout is mounted there.
+    Negotiate using cached origin/main, not private local branches or edits.
+    """
+    root=Path(root).resolve(strict=True)
+    objects=Path(git(root,"rev-parse","--path-format=absolute","--git-path","objects"))
+    expected=root/".git"/"objects"
+    if objects!=expected or objects.resolve(strict=True)!=expected or not objects.is_dir():
+        raise ValueError("trusted main object directory unavailable")
+    if "\n" in str(objects) or "\r" in str(objects):
+        raise ValueError("invalid object directory")
+    base=git(root,"rev-parse","--verify","refs/remotes/origin/main^{commit}")
+    if not SHA.fullmatch(base):
+        raise ValueError("cached origin/main commit unavailable")
+    info=bare/"objects"/"info"
+    info.mkdir(parents=True,exist_ok=True)
+    (info/"alternates").write_text(str(objects)+"\n",encoding="utf-8")
+    git(bare,"update-ref","refs/heads/seed-main",base)
+    return base
+
+
+def checkout(root, scratch, plan):
+    origin=git(root,"remote","get-url","origin")
+    if origin not in ORIGINS:
+        raise ValueError("configured repository origin is not registered")
+    # A fresh bare repository cannot see root/.git/config. Resolve Git\'s
+    # effective URL-specific proxy in the trusted root before creating it.
+    # An explicitly empty value is meaningful and differs from no setting.
+    proxy=(git(root,"config","--get-urlmatch","http.proxy",origin,missing_ok=True)
+           if origin.startswith("https://") else None)
+    bare=scratch/"repo.git"
+    bare.mkdir()
+    git(bare,"init","--bare")
+    seed_objects(root,bare)
+    git(bare,"fetch","--no-tags","--no-auto-maintenance","--no-recurse-submodules",
+        "--negotiation-tip=refs/heads/seed-main",origin,"refs/heads/"+plan["branch"],
+        fetch_proxy=proxy,fetch_origin=origin)
+    actual=git(bare,"rev-parse","FETCH_HEAD")
+    if actual!=plan["expected_commit"]:
+        raise ValueError("remote branch HEAD differs from expected commit")
+    work=scratch/"source"
+    git(bare,"worktree","add","--detach",str(work),actual)
+    if git(work,"rev-parse","HEAD")!=actual:
+        raise ValueError("isolated checkout identity mismatch")
+    for name in plan["test_files"]:
+        p=work/name
+        if not p.is_file() or p.is_symlink() or p.resolve()!=p:
+            raise ValueError("test missing or not a regular in-tree file: "+name)
+    return work
+
+
+def counts(path):
+    root=ET.parse(path).getroot()
+    cases=list(root.iter("testcase"))
+    return dict(tests=len(cases),passed=sum(not any(c.find(k) is not None
+        for k in ("failure","error","skipped")) for c in cases),
+        failed=sum(c.find("failure") is not None for c in cases),
+        errors=sum(c.find("error") is not None for c in cases),
+        skipped=sum(c.find("skipped") is not None for c in cases))
+
+
+def sandbox_command(work, result, files):
+    bwrap=shutil.which("bwrap")
+    if not bwrap:
+        raise RuntimeError("bubblewrap unavailable; no unsafe fallback")
+    argv=[bwrap,"--unshare-all","--die-with-parent","--new-session",
+          "--clearenv","--setenv","PATH","/usr/bin:/bin",
+          "--setenv","HOME","/tmp","--setenv","CUDA_VISIBLE_DEVICES","",
+          "--setenv","PYTHONDONTWRITEBYTECODE","1",
+          "--setenv","PYTEST_DISABLE_PLUGIN_AUTOLOAD","1",
+          "--setenv","OMP_NUM_THREADS","2","--setenv","OPENBLAS_NUM_THREADS","2",
+          "--setenv","MKL_NUM_THREADS","2","--ro-bind","/usr","/usr"]
+    for p in ("/bin","/lib","/lib64","/sbin"):
+        if Path(p).is_symlink():
+            argv += ["--symlink",os.readlink(p),p]
+        elif Path(p).is_dir():
+            argv += ["--ro-bind",p,p]
+    argv += ["--proc","/proc","--dev","/dev","--tmpfs","/tmp",
+             "--bind",str(work),"/source","--bind",str(result),"/result",
+             "--chdir","/source","/usr/bin/python3","-m","pytest",
+             "-p","no:cacheprovider","-q","--tb=short",
+             "--junitxml=/result/junit.xml",*files]
+    return argv
+
+
+def execute(root, request_id, branch, commit, tests, preview_sha256):
+    plan=validate(branch,commit,tests)
+    if preview(branch,commit,tests)["preview_sha256"]!=preview_sha256:
+        raise ValueError("matching isolated test preview required")
+    p=receipt_path(root,request_id)
+    p.parent.mkdir(parents=True,exist_ok=True)
+    with (p.parent/"runner.lock").open("a+b") as lock:
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            return dict(ok=False,status="busy",request_id=request_id)
+        previous=read_receipt(root,request_id)
+        if previous:
+            if previous.get("plan")!=plan:
+                raise ValueError("request ID already used with different test plan")
+            return previous
+        row=dict(ok=False,status="running",request_id=request_id,plan=plan)
+        write_receipt(root,row)
+        start=time.monotonic()
+        try:
+            if not shutil.which("bwrap"):
+                raise RuntimeError("bubblewrap unavailable; no unsafe fallback")
+            with tempfile.TemporaryDirectory(prefix="memory-vla-cpu-test-") as tmp:
+                scratch=Path(tmp).resolve()
+                work=checkout(Path(root),scratch,plan)
+                result=scratch/"result"
+                result.mkdir()
+                log=scratch/"test.log"
+                argv=sandbox_command(work,result,plan["test_files"])
+                # Fixed resource limit, no arbitrary user arguments.
+                limiter=shutil.which("prlimit")
+                if not limiter:
+                    raise RuntimeError("prlimit unavailable; no unsafe fallback")
+                with log.open("wb") as stream:
+                    proc=subprocess.Popen([limiter,"--fsize=8388608","--",*argv],
+                        stdin=subprocess.DEVNULL,stdout=stream,stderr=subprocess.STDOUT,
+                        start_new_session=True)
+                    timed_out=False
+                    try:
+                        code=proc.wait(timeout=TIMEOUT)
+                    except subprocess.TimeoutExpired:
+                        timed_out=True
+                        try:
+                            os.killpg(proc.pid,signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        code=proc.wait(timeout=5)
+                with log.open("rb") as stream:
+                    stream.seek(max(0,log.stat().st_size-MAX_LOG))
+                    tail=stream.read(MAX_LOG).decode("utf-8","replace")
+                xml=result/"junit.xml"
+                stats=counts(xml) if xml.is_file() and not xml.is_symlink() and xml.stat().st_size<=8388608 else None
+                ok=bool(code==0 and not timed_out and stats and stats["passed"]>0
+                        and not stats["failed"] and not stats["errors"])
+                row.update(ok=ok,status="passed" if ok else "timeout" if timed_out else
+                    "failed" if stats else "execution_error",exit_code=code,
+                    counts=stats,log_tail=tail)
+        except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,ET.ParseError) as exc:
+            row.update(ok=False,status="execution_error",error=str(exc)[:1000])
+        row["elapsed_seconds"]=round(time.monotonic()-start,3)
+        write_receipt(root,row)
+        return row

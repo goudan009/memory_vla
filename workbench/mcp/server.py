@@ -702,18 +702,39 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. No arbitrary command or delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. No arbitrary command or delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def engineering_action(action: Literal["deploy","test","receipt","restart"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
-        suite: Literal["git","mcp","archive"]="mcp",
+        suite: Literal["git","mcp","archive","isolated"]="mcp",
         target: Literal["workbench","mcp","both"]="workbench",
-        preview: bool=True, preview_sha256: str="") -> dict[str,Any]:
+        preview: bool=True, preview_sha256: str="", branch: str="",
+        test_files: list[str] | None=None) -> dict[str,Any]:
     if action=="deploy":
         return await deploy_source(expected_commit,request_id,device)
     if action=="test":
+        if suite=="isolated":
+            from workbench.mcp import isolated_tests
+            try:
+                plan=isolated_tests.preview(branch,expected_commit,test_files)
+                if preview:
+                    return plan
+                if preview_sha256!=plan["preview_sha256"]:
+                    return _missing("matching isolated test preview required")
+            except Exception as exc:
+                return _error_result(exc)
+            return await _run_write(request_id,{"tool":"isolated_cpu_test",**plan["plan"]},
+                lambda: asyncio.to_thread(isolated_tests.execute,REPO_ROOT,request_id,
+                    branch,expected_commit,test_files,preview_sha256))
         return await run_tests(suite,request_id)
     if action=="receipt":
+        from workbench.mcp import isolated_tests
+        try:
+            receipt=await asyncio.to_thread(isolated_tests.read_receipt,REPO_ROOT,request_id)
+            if receipt is not None:
+                return receipt
+        except Exception as exc:
+            return _error_result(exc)
         return await get_request_status(request_id)
     if action=="restart":
         from workbench.mcp import service_restart
