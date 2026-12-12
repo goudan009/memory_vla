@@ -18,8 +18,8 @@ import fcntl
 MAX_FILE=64*1024*1024
 MAX_WRITE=32768
 MAX_PAGE=32768
-INTERNAL={".mcp-journal",".mcp-trash"}
-OPS={"mkdir","write","copy","move","trash","restore","purge"}
+INTERNAL={".mcp-journal",".mcp-trash",".mcp-versions"}
+OPS={"mkdir","write","edit","copy","move","trash","restore","purge"}
 
 
 def hash_json(value):
@@ -124,6 +124,23 @@ def plan(roots,req):
             if not isinstance(content,str) or len(content.encode())>MAX_WRITE:
                 raise ValueError("UTF-8 text up to 32 KiB required")
             result["content_sha256"]=hashlib.sha256(content.encode()).hexdigest()
+    elif op=="edit":
+        if not before or before["kind"]!="file" or before["size"]>MAX_WRITE:
+            raise ValueError("existing small regular UTF-8 file required")
+        if p.lstat().st_uid!=os.getuid():
+            raise ValueError("file must belong to the service user")
+        content=req.get("text")
+        if not isinstance(content,str) or len(content.encode())>MAX_WRITE or "\x00" in content:
+            raise ValueError("UTF-8 text up to 32 KiB required")
+        if req.get("expected_sha256")!=before["sha256"]:
+            raise ValueError("expected current content SHA-256 required")
+        raw=p.read_bytes()
+        if b"\x00" in raw:
+            raise ValueError("binary file not editable")
+        raw.decode("utf-8")
+        if fingerprint(p)!=before:
+            raise ValueError("file changed during preview")
+        result.update(content_sha256=hashlib.sha256(content.encode()).hexdigest(),mode=stat.S_IMODE(p.stat().st_mode)&0o777)
     elif op in ("copy","move"):
         if not before or before["kind"]!="file":
             raise ValueError("regular source file required")
@@ -176,6 +193,67 @@ def publish_file(p,destination,expected):
     return fingerprint(destination)
 
 
+def sync_directory(path):
+    fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY)
+    try: os.fsync(fd)
+    finally: os.close(fd)
+
+
+def edit_file(root,p,record,result,content):
+    # Back up original bytes before replacement; journal the exact staged
+    # inode so a lost response is distinguishable from a later file edit.
+    versions=internal(root,".mcp-versions")
+    versions.mkdir(mode=0o700,exist_ok=True)
+    backup=versions/result["token"]
+    if fingerprint(p)!=result["before"] or exists(backup):
+        raise ValueError("original changed or backup already exists")
+    raw=p.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=result["before"]["sha256"]:
+        raise ValueError("original content changed")
+    with backup.open("xb") as f:
+        f.write(raw);f.flush();os.fsync(f.fileno())
+    backup.chmod(0o600)
+    sync_directory(versions)
+    result["backup_fingerprint"]=fingerprint(backup)
+    stage=p.parent/(".mcp-stage-"+result["token"])
+    with stage.open("xb") as f:
+        f.write(content.encode());f.flush();os.fsync(f.fileno())
+    stage.chmod(result["mode"])
+    result["staged_fingerprint"]=fingerprint(stage)
+    if result["staged_fingerprint"]["sha256"]!=result["content_sha256"]:
+        raise ValueError("edited staging verification failed")
+    result["state"]="prepared"
+    atomic_json(record,result)
+    sync_directory(record.parent)
+    if fingerprint(p)!=result["before"]:
+        raise ValueError("original changed before replacement")
+    os.replace(stage,p)
+    sync_directory(p.parent)
+    result["destination_fingerprint"]=fingerprint(p)
+    if not same_bytes(result["destination_fingerprint"],result["staged_fingerprint"]):
+        raise ValueError("edited file verification failed")
+
+
+def edit_status(root,p,result):
+    if result.get("op")!="edit" or result.get("state")=="complete":
+        return result
+    stage=result.get("staged_fingerprint")
+    backup=result.get("backup_fingerprint")
+    if stage is None or backup is None:
+        return result
+    saved=internal(root,".mcp-versions")/result["token"]
+    if fingerprint(saved)!=backup:
+        return dict(result,state="conflict",error="original backup missing or changed")
+    current=fingerprint(p)
+    staged_path=p.parent/(".mcp-stage-"+result["token"])
+    if (not exists(staged_path) and current and same_bytes(current,stage)
+            and (current["dev"],current["ino"])==(stage["dev"],stage["ino"])):
+        return dict(result,state="complete",destination_fingerprint=current,reconciled=True)
+    if current==result["before"] and fingerprint(staged_path)==stage:
+        return dict(result,state="prepared",note="Original unchanged; explicit new recovery required")
+    return dict(result,state="conflict",error="current file or staging changed")
+
+
 def recycle(root,p,token,before):
     if fingerprint(p)!=before:
         raise ValueError("source changed before recycle")
@@ -205,7 +283,7 @@ def transact(roots,req):
             old=load(record)
             if old.get("token")!=token or old.get("op")!=op or old.get("path")!=str(p) or old.get("transaction_id")!=req.get("transaction_id"):
                 raise ValueError("transaction identity mismatch")
-            return old
+            return edit_status(root,p,old)
         item=plan(roots,req)
         if hash_json(item)!=token:
             raise ValueError("file operation preview changed")
@@ -217,6 +295,8 @@ def transact(roots,req):
                 result["created"]=str(p)
             elif op=="write":
                 result["destination_fingerprint"]=publish_file(None,p,dict(token=token,text=req["text"],sha256=item["content_sha256"]))
+            elif op=="edit":
+                edit_file(root,p,record,result,req["text"])
             elif op in ("copy","move"):
                 dst=Path(item["destination"])
                 result["destination_fingerprint"]=publish_file(p,dst,dict(token=token,source=item["before"],sha256=item["before"]["sha256"]))
@@ -249,7 +329,7 @@ def transact(roots,req):
 def operate(request):
     roots=[safe_root(r) for r in request["workspace_roots"]]
     req=request["file_request"]
-    if not isinstance(req,dict) or set(req)-{"op","path","destination","text","preview","token","trash_token","offset","limit","transaction_id"}:
+    if not isinstance(req,dict) or set(req)-{"op","path","destination","text","preview","token","trash_token","offset","limit","transaction_id","expected_sha256"}:
         raise ValueError("invalid file request fields")
     op=req.get("op")
     if op=="roots":
@@ -290,7 +370,7 @@ def operate(request):
         value=load(receipt_path(root,token))
         if value.get("path")!=str(p) or value.get("token")!=token:
             raise ValueError("transaction identity mismatch")
-        return value
+        return edit_status(root,p,value)
     if op not in OPS or type(req.get("preview",True)) is not bool:
         raise ValueError("unsupported file operation")
     return transact(roots,req)
