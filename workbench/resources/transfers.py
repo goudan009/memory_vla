@@ -3,6 +3,7 @@
 The controller owns the persistent receipt and lock. Only administrator recipes
 are accepted; neither the browser nor the CLI supplies paths or shell commands.
 """
+import ctypes
 import fcntl
 import hashlib
 import json
@@ -10,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import stat
 import subprocess
 import sys
 import time
@@ -74,6 +76,60 @@ def source_layout(recipe):
         subprocess.run(['git','-C',str(root),'read-tree','HEAD'],check=True,timeout=30)
 
 
+def workspace_manifest(path, roots):
+    root=Path(path)
+    if not root.is_absolute() or root.resolve()!=root or not root.is_dir() or not any(
+            root!=Path(r) and root.is_relative_to(Path(r)) for r in roots):
+        raise ValueError('select a real directory within the managed file workspace')
+    rows=[];directories=[];seen=0
+    owner=os.getuid()
+    device=root.stat().st_dev
+    def visit(p):
+        nonlocal seen
+        seen+=1
+        if seen>20000:
+            raise ValueError('workspace manifest exceeds entry limit')
+        info=p.lstat()
+        if info.st_uid!=owner or info.st_dev!=device or p.resolve()!=p:
+            raise ValueError('unowned, linked or mounted resource')
+        rel=p.relative_to(root).as_posix()
+        if stat.S_ISDIR(info.st_mode):
+            if p!=root: directories.append(rel)
+            for child in sorted(p.iterdir()):
+                if child.name.startswith('.mcp-') or child.name.startswith('.workbench-'):
+                    raise ValueError('internal workspace entries cannot be transferred')
+                visit(child)
+        elif stat.S_ISREG(info.st_mode) and info.st_nlink==1:
+            h=hashlib.sha256()
+            with p.open('rb') as stream:
+                for block in iter(lambda:stream.read(1024**2),b''):h.update(block)
+            rows.append(dict(path=rel,bytes=info.st_size,sha256=h.hexdigest(),mode=stat.S_IMODE(info.st_mode)&0o777))
+        else:
+            raise ValueError('unsupported workspace file type')
+        end=p.lstat()
+        if (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns)!=(end.st_dev,end.st_ino,end.st_size,end.st_mtime_ns,end.st_ctime_ns):
+            raise ValueError('workspace changed while manifest was built')
+    visit(root)
+    if not rows:
+        raise ValueError('workspace transfer requires at least one regular file')
+    return dict(files=rows,directories=directories)
+
+def verify_workspace(recipe,path):
+    observed=workspace_manifest(path,[str(Path(path).parent)])
+    expected=[{k:r[k] for k in ('path','bytes','sha256')} for r in recipe['files']]
+    actual=[{k:r[k] for k in ('path','bytes','sha256')} for r in observed['files']]
+    if actual!=expected or observed['directories']!=recipe.get('directories',[]):
+        raise ValueError('workspace tree differs from immutable manifest')
+    return dict(verified_files=len(expected),verified_bytes=sum(r['bytes'] for r in expected))
+
+def publish_no_replace(source,target):
+    libc=ctypes.CDLL(None,use_errno=True)
+    fn=libc.renameat2
+    fn.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint]
+    if fn(-100,os.fsencode(source),-100,os.fsencode(target),1):
+        err=ctypes.get_errno()
+        raise OSError(err,os.strerror(err))
+
 def check_tree(path, files, source=False):
     root = Path(path)
     if root.resolve() != root or not root.is_dir():
@@ -97,7 +153,7 @@ def target_operation(recipe, action):
         return dict(status='absent')
     if target.exists() or target.is_symlink():
         if action in ('existing','cache'):
-            result = check_tree(str(target), recipe['files'])
+            result = verify_workspace(recipe,str(target)) if recipe.get('workspace_copy') else check_tree(str(target), recipe['files'])
             if action == 'cache':
                 source_layout(recipe)
                 cache_alias(recipe)
@@ -117,13 +173,22 @@ def target_operation(recipe, action):
         return dict(free_bytes=free, remaining_estimate_bytes=remaining, staging=str(stage))
     if action == 'allocate':
         stage.mkdir(parents=True, exist_ok=True)
+        if recipe.get('workspace_copy'):
+            for name in recipe.get('directories',[]):
+                p=stage/name
+                if p.resolve()!=p:
+                    raise ValueError('unsafe staged directory')
+                p.mkdir(parents=True,exist_ok=True)
         return dict(staging=str(stage))
     if action == 'publish':
-        result = check_tree(str(stage), recipe['files'])
+        result = verify_workspace(recipe,str(stage)) if recipe.get('workspace_copy') else check_tree(str(stage), recipe['files'])
         for row in recipe['files']:
             if 'mode' in row:
                 (stage / row['path']).chmod(row['mode'] & 0o777)
-        stage.rename(target)
+        if recipe.get('workspace_copy'):
+            publish_no_replace(stage,target)
+        else:
+            stage.rename(target)
         source_layout(recipe)
         cache_alias(recipe)
         return dict(status='complete', target=str(target), **result)
@@ -166,6 +231,8 @@ class TransferService:
             resource = next(r for r in json.loads(manifest.read_text())['resources'] if r['name'] == item['resource'])
             recipe = {k: item[k] for k in ('id', 'source_host', 'source', 'target_host', 'target')}
             recipe.update(files=resource['files'], revision=resource.get('revision'), kind=item['kind'])
+            if item.get('workspace_copy') is True:
+                recipe['workspace_copy']=True
             if resource.get('directories'):
                 recipe['directories']=resource['directories']
             if any(Path(n).is_absolute() or '..' in Path(n).parts for n in recipe.get('directories',[])):
@@ -274,15 +341,73 @@ class TransferService:
         return dict(recipe_id=key,source=str(source),target=str(target),
                     target_host=target_host,file_count=len(rows),total_bytes=sum(r['bytes'] for r in rows))
 
+    def workspace_roots(self,host):
+        self.host(host)
+        if host=='4090':
+            project=self.project
+        else:
+            device=self.devices[{'A100':'a100','A6000':'a6000'}[host]]
+            project=Path(device.get('paths',{}).get('project',''))
+        if not project.is_absolute() or '..' in project.parts:
+            raise ValueError('configured project root unavailable')
+        roots=[str(project/'outputs/mcp_files')]
+        if host=='A100':
+            roots.append('/nvme2/memory_vla_archive_20261209/mcp_files')
+        return roots
+
+    def workspace_preview(self,source_host,source,target_host):
+        if source_host not in ('4090','A100','A6000') or target_host not in ('4090','A100','A6000') or source_host==target_host or '4090' not in (source_host,target_host):
+            raise ValueError('select distinct configured hosts, one must be 4090')
+        roots=self.workspace_roots(source_host)
+        target_root=self.workspace_roots(target_host)[0]
+        manifest=self.rpc(source_host,{'source':source,'roots':roots},'workspace_manifest')
+        identity=hashlib.sha256(json.dumps(dict(source_host=source_host,source=source,target_host=target_host,manifest=manifest),sort_keys=True).encode()).hexdigest()
+        key='artifact-workspace-'+identity[:24]
+        target=str(Path(target_root)/key)
+        return dict(id=key,source_host=source_host,source=source,target_host=target_host,target=target,
+                    manifest=manifest,identity=identity)
+
+    def register_workspace(self,source_host,source,target_host,expected_identity=None):
+        plan=self.workspace_preview(source_host,source,target_host)
+        key=plan['id']
+        files=plan['manifest']['files']
+        result={k:v for k,v in plan.items() if k!='manifest'}
+        result.update(file_count=len(files),total_bytes=sum(r['bytes'] for r in files),source_retained=True)
+        if expected_identity is None:
+            return dict(result,state='preview')
+        if expected_identity!=plan['identity']:
+            raise ValueError('workspace manifest changed; preview again')
+        root=self.project/'outputs/resource_transfer_recipes'
+        root.mkdir(parents=True,exist_ok=True)
+        manifest_path=root/(key+'.manifest.json')
+        recipe_path=root/(key+'.recipe.json')
+        manifest=dict(resources=[dict(name='artifact',**plan['manifest'])])
+        recipe=dict(recipes=[dict(id=key,source_host=source_host,source=source,target_host=target_host,
+            target=plan['target'],kind='artifact',workspace_copy=True,
+            manifest=manifest_path.relative_to(self.project).as_posix(),resource='artifact')])
+        with (root/'.registration.lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            for p,value in ((manifest_path,manifest),(recipe_path,recipe)):
+                if p.exists():
+                    if p.is_symlink() or json.loads(p.read_text())!=value:
+                        raise ValueError('immutable workspace registration conflict')
+                else:
+                    atomic(p,value)
+        return dict(result,state='complete',recipe_id=key)
+
     def rpc(self, host, recipe, action):
         if host == '4090':
-            return check_tree(recipe['source'], recipe['files'], source=True) if action == 'source' else target_operation(recipe, action)
+            if action=='workspace_manifest':
+                return workspace_manifest(recipe['source'],recipe['roots'])
+            if action=='source':
+                return verify_workspace(recipe,recipe['source']) if recipe.get('workspace_copy') else check_tree(recipe['source'],recipe['files'],source=True)
+            return target_operation(recipe,action)
         # Lightweight stdlib-only verification sent through the existing channel.
         downloads = Path(__file__).with_name('downloads.py').read_text()
         module = Path(__file__).read_text().split('class TransferService:')[0]
         code = ('import types,sys,json\nm=types.ModuleType("resource_downloads")\n'
                 'sys.modules["resource_downloads"]=m\nexec(' + repr(downloads.split("if __name__=='__main__':")[0]) + ',m.__dict__)\n' + module +
-                '\nr=json.load(sys.stdin)\nprint(json.dumps(check_tree(r["source"],r["files"],source=True) if r["action"]=="source" else target_operation(r,r["action"])))')
+                '\nr=json.load(sys.stdin)\nprint(json.dumps(workspace_manifest(r["source"],r["roots"]) if r["action"]=="workspace_manifest" else (verify_workspace(r,r["source"]) if r.get("workspace_copy") else check_tree(r["source"],r["files"],source=True)) if r["action"]=="source" else target_operation(r,r["action"])))')
         reply = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', self.host(host),
                                 'python3 -c ' + shlex.quote(code)], input=json.dumps(dict(recipe, action=action)),
                                capture_output=True, text=True, timeout=600)
@@ -304,10 +429,14 @@ class TransferService:
         summary.update(file_count=len(recipe['files']), total_bytes=sum(r['bytes'] for r in recipe['files']))
         if action == 'status':
             if state.get('status') in ('starting', 'running'):
-                try:
-                    os.kill(state['pid'], 0)
-                except (ProcessLookupError, KeyError):
-                    state = dict(state, status='interrupted')
+                lock_path=record/'lock'
+                if not lock_path.is_file() or lock_path.is_symlink():
+                    state=dict(state,status='interrupted')
+                else:
+                    with lock_path.open('r') as lock:
+                        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                        except BlockingIOError: pass
+                        else: state=dict(state,status='interrupted')
             return dict(summary, **state)
         if state.get('status') in ('starting', 'running') and self.request('status', recipe_id)['status'] != 'interrupted':
             raise ValueError('transfer already active; query status')
@@ -361,12 +490,14 @@ class TransferService:
                 groups.append(group)
             for group in groups:
                 save(current_file=group[0]['path'], batch_files=len(group))
-                subprocess.run(['rsync', '-rltL', '--checksum', '--partial', '--timeout=60', '--from0', '--files-from=-',
+                subprocess.run(['rsync', '-rlt' if recipe.get('workspace_copy') else '-rltL', '--checksum', '--partial', '--timeout=60', '--from0', '--files-from=-',
                                 '-e', 'ssh -o BatchMode=yes -o ConnectTimeout=5', '--', source, destination],
                                input=('\0'.join(r['path'] for r in group) + '\0').encode(), check=True, timeout=3600)
                 # Progress is transferred bytes; verified bytes only after the final hash pass.
                 state['transferred_bytes'] = state.get('transferred_bytes', 0) + sum(r['bytes'] for r in group)
                 save()
+            if recipe.get('workspace_copy'):
+                self.rpc(recipe['source_host'],recipe,'source')
             result = self.rpc(recipe['target_host'], recipe, 'publish')
             save(**result, current_file=None)
         except Exception as error:
