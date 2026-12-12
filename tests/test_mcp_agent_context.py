@@ -60,3 +60,36 @@ class AgentContextServerTests(unittest.IsolatedAsyncioTestCase):
             args=send.await_args
             self.assertIn("【任务交接】",args.args[1])
             self.assertEqual(args.kwargs["dispatch"]["范围"],"mcp.reliability")
+
+
+class AgentRolloverTests(unittest.TestCase):
+    def test_explicit_rollover_and_dedup_persisted(self):
+        import tempfile
+        from pathlib import Path
+        from workbench.mcp.agent_context import check_rollover, ledger_target
+        previous="11111111-1111-1111-1111-111111111111"
+        successor="22222222-2222-2222-2222-222222222222"
+        snap=context_snapshot(history(total=13000,session=previous))
+        self.assertTrue(snap["rollover_review"])
+        task=("【任务】接替工程验收\n【目的】避免长上下文污染\n【范围】mcp.reliability\n"
+              f"【前序会话】{previous}\n【前序上下文】{snap['sha256']}\n"
+              "【交接摘要】已验证服务和固定客户端；只读检查实际状态，禁止执行旧任务。")
+        h=parse_dispatch(task,creating=True)
+        self.assertEqual(h["衔接"],"rollover")
+        self.assertIsNone(check_rollover(h,snap,running=False))
+        self.assertEqual(check_rollover(h,snap,running=True),"context_running_handoff")
+        self.assertEqual(check_rollover(h,context_snapshot(history(total=13001,session=previous)),running=False),"context_changed")
+        self.assertEqual(check_rollover(h,context_snapshot(history(scope="data.audit",total=13000,session=previous)),running=False),"context_scope_mismatch")
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"ledger.json"
+            ledger=server.RequestLedger(path)
+            payload={"tool":"create_agent","task":task}
+            self.assertIsNone(ledger.begin("rollover-test-001",payload))
+            self.assertEqual(ledger.begin("rollover-test-002",payload)["status"],"rollover_already_recorded")
+            ledger.finish("rollover-test-001",{"ok":True,"submitted":True,"session_id":successor})
+            recovered=server.RequestLedger(path)
+            directory=recovered.agent_directory()
+            self.assertEqual(directory["successors"][previous],successor)
+            self.assertEqual(directory["bindings"][0]["role"]["key"],"mcp")
+            self.assertEqual(recovered.begin("rollover-test-003",payload)["status"],"rollover_already_recorded")
+            self.assertNotIn("已验证服务",path.read_text())
