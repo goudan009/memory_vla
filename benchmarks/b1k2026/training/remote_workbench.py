@@ -193,6 +193,9 @@ try:
     if ACTION=='release_slot':
         from benchmarks.b1k2026.training.slot_release import release
         value=release(manager,PAYLOAD)
+    elif ACTION=='cleanup_recovery_status':
+        from benchmarks.b1k2026.training.cleanup_recovery import status
+        value=status(manager,PAYLOAD)
     else:
         value=getattr(manager,ACTION)(PAYLOAD) if ACTION not in ('options','snapshot') else getattr(manager,ACTION)()
     if ACTION=='evidence':
@@ -259,6 +262,9 @@ except Exception as error:
     pause = stop
     def cancel(self, request): return self._remote('cancel',request)
     def prepare_dataset(self, request): return self._remote('prepare_dataset',request)
+    def cleanup_recovery_status(self, request):
+        return self._remote('cleanup_recovery_status',request)
+
     def release_slot(self, request):
         with self.lock:
             self.ensure_source(metadata=True)
