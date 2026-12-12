@@ -12,6 +12,30 @@ def validate_execution_steps(steps, valid_steps=16):
     return steps
 
 
+class ChunkCursor:
+    """Advance only after a successful action return; reset discards the plan."""
+    def __init__(self, steps):
+        self.steps = validate_execution_steps(steps)
+        self.reset()
+
+    def reset(self):
+        self.index = self.steps
+
+    @property
+    def needs_plan(self):
+        return self.index == self.steps
+
+    def planned(self):
+        if not self.needs_plan:
+            raise RuntimeError("cannot replace a live action chunk")
+        self.index = 0
+
+    def advance(self):
+        if self.needs_plan:
+            raise RuntimeError("cannot advance without a valid action chunk")
+        self.index += 1
+
+
 def install_action_chunk(wrapper, execution_steps):
     """Install on a fresh connection-local wrapper, not the shared model."""
     steps = validate_execution_steps(execution_steps)
@@ -19,16 +43,17 @@ def install_action_chunk(wrapper, execution_steps):
     import torch
     native_reset = wrapper.reset
     cache = None
-    cursor = 0
+    cursor = ChunkCursor(steps)
 
     def reset():
-        nonlocal cache, cursor
-        cache, cursor = None, 0
+        nonlocal cache
+        cache = None
+        cursor.reset()
         return native_reset()
 
     def act(obs):
-        nonlocal cache, cursor
-        if cache is None or cursor == steps:
+        nonlocal cache
+        if cursor.needs_plan:
             inputs, batch = wrapper.process_input(obs)
             if batch != 1:
                 raise ValueError("action chunk adapter requires one logical environment per connection")
@@ -43,11 +68,11 @@ def install_action_chunk(wrapper, execution_steps):
             if candidate.shape != (1, 16, 23) or not np.isfinite(candidate).all():
                 raise ValueError("invalid native decoded physical action")
             cache = candidate[:, :steps].copy()
-            cursor = 0
+            cursor.planned()
         batched = obs[f"{wrapper.robot_obs['name']}::proprio"].ndim != 1
-        value = cache[:, cursor] if batched else cache[0, cursor]
+        value = cache[:, cursor.index] if batched else cache[0, cursor.index]
         action = torch.from_numpy(value.copy())
-        cursor += 1
+        cursor.advance()
         return action
 
     wrapper.reset = reset
