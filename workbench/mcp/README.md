@@ -157,6 +157,10 @@ Use the pinned interpreter for all CLI commands below. Existing engineering prev
 
 Batch read-only polling: `batch --args '[{"tool":"get_resources","args":{"view":"health"}},{"tool":"get_experiments","args":{"view":"list","kind":"training","limit":3}}]'` on the same pinned CLI. One SDK session, 1–8 read-only items, bounded cumulative output; partial results are explicit. New sessions and tracked sends use the same request marker. A fresh persisted user message (or scoped steering acknowledgment) confirms submission; unconfirmed transport returns submission_unknown, submitted=null, redispatch_safe=false. Observe the original session/request rather than resubmit. The exact ten-tool service remains unchanged.
 
+### Scoped Agent dispatch
+
+Before sending, read agent_query(action=messages,session_id=...,limit=100). Review dispatch_context and the latest task, not only idle state. Send requires five leading lines: 【任务】short title, 【目的】purpose, 【范围】stable ASCII scope, 【衔接】continue or handoff, 【上下文】exact dispatch_context.sha256. Continue must match the previous explicit scope. Handoff explicitly changes context; it is not allowed while running. Legacy unbound conversations require a first handoff. Create uses the first three headers only and requires user authorization. Existing session model is preserved. Context rejection means no dispatch; review and use a new request id. Uncertain delivery never redispatches automatically. The existing request ledger retains the exact scoped Agent target without storing task text. External UI changes are not locked by MCP; a snapshot is a precondition, not an exclusive conversation lock.
+
 ### Local Agent and Workbench share the same engineering jobs
 
 Use the existing authorized MCP endpoint or run from the repository root:
