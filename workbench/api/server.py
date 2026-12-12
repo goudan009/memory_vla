@@ -739,13 +739,15 @@ class Handler(BaseHTTPRequestHandler):
         if origin and urlparse(origin).netloc != self.headers.get('Host'):
             raise ValueError('请从本工作台提交修改')
         length = int(self.headers.get('Content-Length', '0'))
-        if not 0 < length <= 16384:
+        if not 0 < length <= 262144:
             raise ValueError('资源操作请求长度不正确')
         payload = json.loads(self.rfile.read(length))
         if not isinstance(payload, dict):
             raise ValueError('资源操作请求应为 JSON 对象')
-        if payload.get('action') not in ('register', 'mkdir', 'trash', 'restore'):
+        if payload.get('action') not in ('register', 'mkdir', 'trash', 'restore','file_manage'):
             raise ValueError('未知的资源操作')
+        if payload['action']!='file_manage' and length>16384:
+            raise ValueError('资源操作请求长度不正确')
         host = payload.pop('host','4090')
         if payload['action']=='trash':
             with RESOURCE_START_LOCK:
