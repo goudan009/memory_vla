@@ -142,23 +142,36 @@ control-plane flags.
 
 Use engineering_action action=test, suite=isolated, exact branch and expected_commit, script=tests/engineering/probe.py, script_args=["--count","5"], artifacts=["metrics.json"]. Preview first and submit with matching hash and request ID. The CPU sandbox is offline with no host data/GPU mounts; write requested UTF-8 JSON/CSV/text outputs under MEMORY_VLA_RESULT_DIR. Four files maximum, 16 KiB each. Exit zero and all requested artifacts present are required for success. Retrieve the durable receipt by request ID. No GPU, live log streaming, cancellation or arbitrary host path access is introduced by this change.
 
+### Local Agent MCP client (native discovery or official SDK)
+
+Use native MCP tools when available. If model-native discovery is empty, use the fixed local CLI with the already installed pinned MCP environment. The CLI initializes an official SDK session to the same loopback 8767 endpoint, lists the exact ten-tool catalog, and permits five public read-only tools via query. It does not implement arbitrary write calls or a second service. No automatic write retries, proxy, redirect, alternate endpoint or permission changes.
+
+```sh
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli tools
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli query get_resources --args '{"view":"health"}'
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli query get_experiments --args '{"view":"list","limit":3}'
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli query get_git_status --args '{"view":"status"}'
+```
+
+Use the pinned interpreter for all CLI commands below. Existing engineering preview/submit/receipt commands use the same SDK transport. Report the actual route and any SDK/permission failure; never treat a native discovery miss as service failure. Existing engineering authorization and cloud ownership of formal jobs stay unchanged.
+
 ### Local Agent and Workbench share the same engineering jobs
 
 Use the existing authorized MCP endpoint or run from the repository root:
 
 ```sh
-python3 -m workbench.mcp.engineering_cli preview -f engineering.json
-python3 -m workbench.mcp.engineering_cli submit -f engineering.json --digest PREVIEW_SHA256
-python3 -m workbench.mcp.engineering_cli history
-python3 -m workbench.mcp.engineering_cli status REQUEST_ID
-python3 -m workbench.mcp.engineering_cli log REQUEST_ID
-python3 -m workbench.mcp.engineering_cli cancel REQUEST_ID --confirm
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli preview -f engineering.json
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli submit -f engineering.json --digest PREVIEW_SHA256
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli history
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli status REQUEST_ID
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli log REQUEST_ID
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli cancel REQUEST_ID --confirm
 ```
 Config fields: request_id, branch, expected_commit, script/test_files, script_args, artifacts, runtime_profile, timeout_seconds and optional registered data_id/data_split. CLI uses the same engineering_action endpoint and durable receipts; background mode is mandatory for CLI submissions. Preview and explicit digest required. No changes to Agent sandbox/network permissions; report denied loopback access instead of bypassing. Workbench top-right Engineering Status shows the latest 30 generic job metadata records; raw logs and artifacts remain in authorized MCP/CLI receipt access, not public browser status.
 
 PNG test artifacts: flat `.png` names, up to 32 KiB per raster and 1024x1024 dimensions; receipt exposes base64, SHA-256, size and dimensions. Text limit remains 16 KiB. This is a small-image transport, not general video transport. Use the same MCP receipt or local CLI; do not create another artifact endpoint.
 
-Checkpoint metadata query: get_resources(view=storage, action=browse, host=A100 or 4090, path=<canonical B1K2026 checkpoint directory>, checkpoint_sha256=<recorded full hash>). Only recorded run/step/hash and selected config scalars are returned; weights are not rehashed. Local CLI: python3 -m workbench.mcp.engineering_cli checkpoint --host A100 --path PATH --sha256 HASH.
+Checkpoint metadata query: get_resources(view=storage, action=browse, host=A100 or 4090, path=<canonical B1K2026 checkpoint directory>, checkpoint_sha256=<recorded full hash>). Only recorded run/step/hash and selected config scalars are returned; weights are not rehashed. Local CLI: ~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli checkpoint --host A100 --path PATH --sha256 HASH.
 
 Local CUDA engineering: specify runtime_profile=gr00t_gpu and gpu_index=<explicit local index> with script, artifacts and exact commit in existing preview/submit. Preview binds GPU UUID/minor. No additional GPU allocation lock; use only trusted project scripts. Existing CPU profile remains unchanged. A100 remote generic scripts are not yet supported.
 Storage compatibility: action=receipt, storage_operation=transfer_list/transfer_status/transfer_start (recipe_id; submit with matching preview digest), cleanup_preview/cleanup_status (cleanup_job_id). Transfer copies and verifies; does not clear source. No permanent deletion via MCP.
@@ -169,7 +182,7 @@ Use `get_results(view="artifact",kind="evaluation",job_id="<exact native ID>",ar
 
 ### Durable engineering output pages
 
-Committed scripts may declare up to four existing allowed flat output names. Small outputs remain inline; larger UTF-8 text/JSON/CSV/log or PNG outputs up to 4 MiB each are retained in a per-request directory outside the sandbox, with SHA-256 and size in the receipt. PNG dimensions are limited to 4096×4096. Read exact declared output using `engineering_action(action="receipt",request_id=...,artifacts=["result.txt"],offset=0,limit=16384)`; follow `next_offset` until null. Each page is base64 of raw bytes (not independent UTF-8 text); concatenate decoded bytes and verify SHA-256. Local CLI: `python -m workbench.mcp.engineering_cli artifact REQUEST_ID result.txt --offset 0 --limit 16384`. Historical inline artifacts work too. No arbitrary host files, video, or browser rendering added. Retention is explicit; no automatic research output deletion.
+Committed scripts may declare up to four existing allowed flat output names. Small outputs remain inline; larger UTF-8 text/JSON/CSV/log or PNG outputs up to 4 MiB each are retained in a per-request directory outside the sandbox, with SHA-256 and size in the receipt. PNG dimensions are limited to 4096×4096. Read exact declared output using `engineering_action(action="receipt",request_id=...,artifacts=["result.txt"],offset=0,limit=16384)`; follow `next_offset` until null. Each page is base64 of raw bytes (not independent UTF-8 text); concatenate decoded bytes and verify SHA-256. Local CLI: `~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli artifact REQUEST_ID result.txt --offset 0 --limit 16384`. Historical inline artifacts work too. No arbitrary host files, video, or browser rendering added. Retention is explicit; no automatic research output deletion.
 
 ### Runtime prerequisite inventory
 
