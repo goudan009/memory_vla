@@ -120,3 +120,26 @@ def test_independent_worker_completes(tmp_path):
         time.sleep(.05)
     assert r["state"]=="complete",r
     assert (b/"data/a").read_bytes()==b"worker acceptance"
+
+
+def test_registered_resource_copy_never_writes_source(tmp_path):
+    a,b=tmp_path/"workspace",tmp_path/"archive"
+    a.mkdir();b.mkdir()
+    src=tmp_path/"registered_dataset";src.mkdir()
+    (src/"data.bin").write_bytes(b"dataset")
+    registered={"id":"resource:example","path":str(src)}
+    def call(op,**kwargs):
+        return tree.operate({"workspace_roots":[str(a),str(b)],"registered_source":registered,
+            "file_request":{"op":op,"path":str(src),"source_id":registered["id"],**kwargs}})
+    p=call("tree_copy",destination=str(b/"dataset"),transaction_id="registered-copy-001")
+    r=call("tree_copy",destination=str(b/"dataset"),transaction_id="registered-copy-001",preview=False,token=p["token"])
+    for _ in range(10):
+        r=call("tree_continue",preview=False,token=p["token"])
+        if r["state"]=="complete":break
+    assert r["state"]=="complete",r
+    assert (b/"dataset/data.bin").read_bytes()==b"dataset"
+    assert sorted(p.name for p in src.iterdir())==["data.bin"]
+    assert (a/".mcp-journal").is_dir()
+    with pytest.raises(ValueError,match="exact registered"):
+        tree.operate({"workspace_roots":[str(a),str(b)],"registered_source":registered,
+            "file_request":{"op":"tree_copy","path":str(src),"source_id":"wrong","destination":str(b/"other"),"transaction_id":"wrong-source-001"}})
