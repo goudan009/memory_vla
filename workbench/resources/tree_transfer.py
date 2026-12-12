@@ -365,6 +365,30 @@ def operate(request):
         return dict(state="preview",token=digest(plan),source=plan["source"],destination=plan["target"],total_bytes=plan["total_bytes"],file_count=plan["file_count"],source_retained=True)
     token=req.get("token")
     record=record_path(root,token)
+    if op=="tree_attest":
+        state=load(record,token,source)
+        plan=state["plan"]
+        if not req.get("source_id") or plan.get("source_id")!=req["source_id"]:
+            raise ValueError("registered source identity differs from transfer")
+        if state["state"]!="complete" or worker_active(record):
+            raise ValueError("transfer not complete or worker still active")
+        if state["verified_bytes"]!=plan["total_bytes"] or not state.get("content_manifest_sha256"):
+            raise ValueError("transfer verification absent")
+        if inventory(source)!=plan["rows"]:
+            raise ValueError("source changed after copy")
+        _,target=safe(plan["target"],roots)
+        actual=inventory(target)
+        verified=state["verified_inventory"]
+        # Rename modifies root ctime. All remaining metadata must still match
+        # the byte-verified staging tree, including child file identities.
+        if len(actual)!=len(verified) or any(
+                {k:v for k,v in a.items() if not (a["path"]=="." and k=="ctime")} !=
+                {k:v for k,v in b.items() if not (b["path"]=="." and k=="ctime")}
+                for a,b in zip(actual,verified)):
+            raise ValueError("destination changed after verification")
+        return dict(summary(state),state="attested",source_id=plan["source_id"],
+                    source_inventory_sha256=digest(plan["rows"]),
+                    destination_inventory_sha256=digest(actual))
     if op=="tree_status":
         return dict(summary(load(record,token,source)),worker_active=worker_active(record))
     if op=="tree_run":
