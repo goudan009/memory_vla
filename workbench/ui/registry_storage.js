@@ -189,6 +189,11 @@
   });
   $('storage-dialog-cancel').onclick=()=>$('storage-dialog').close();
   $('storage-register').onclick=()=>dialog('register');
+  if(!$('file-management-entry')&&$('storage-register')){
+    const entry=document.createElement('button');entry.id='file-management-entry';entry.type='button';entry.textContent='文件管理';
+    entry.onclick=()=>window.open('/file-management','_blank','noopener');
+    $('storage-register').before(entry);
+  }
   $('storage-refresh-disks').onclick=()=>void showDisks($('res-host').value,true);
   $('resource-detail').addEventListener('click',async event=>{
     const button=event.target.closest('button');if(!button||!item)return;
