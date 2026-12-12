@@ -212,7 +212,9 @@ class StorageService:
             if host=='A100':
                 roots.append('/nvme2/memory_vla_archive_20261209/mcp_files')
             request={'workspace_roots':roots,'file_request':payload.get('file_request')}
-            tree=isinstance(request['file_request'],dict) and request['file_request'].get('op') in ('tree_copy','tree_continue','tree_status')
+            tree=isinstance(request['file_request'],dict) and request['file_request'].get('op') in ('tree_copy','tree_continue','tree_status','tree_run')
+            if tree and request['file_request'].get('op')=='tree_run':
+                request['worker_source']=Path(__file__).with_name('tree_transfer.py').read_text()
             if host=='4090':
                 if tree:
                     from workbench.resources.tree_transfer import operate as manage
