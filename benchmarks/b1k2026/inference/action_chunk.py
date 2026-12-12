@@ -2,7 +2,8 @@
 No upstream source modification, no repeated relative-to-absolute conversion.
 One cache per websocket wrapper; the historical TE path is untouched.
 """
-import numpy as np
+def execution_identity(spec):
+    return (spec.get('control_mode', 'temporal_ensemble'), spec.get('execution_steps'))
 
 
 def validate_execution_steps(steps, valid_steps=16):
