@@ -63,7 +63,7 @@ def stamp(p):
         kind="file"
     else:
         raise ValueError("nonregular or linked resource: "+str(p))
-    return dict(kind=kind,dev=s.st_dev,ino=s.st_ino,size=s.st_size,mtime=s.st_mtime_ns,ctime=s.st_ctime_ns,mode=stat.S_IMODE(s.st_mode)&0o777)
+    return dict(kind=kind,dev=s.st_dev,ino=s.st_ino,size=s.st_size,mtime=s.st_mtime_ns,ctime=s.st_ctime_ns,mode=stat.S_IMODE(s.st_mode)&0o777,uid=s.st_uid)
 
 def inventory(source):
     top=stamp(source)
@@ -85,8 +85,21 @@ def inventory(source):
     visit(source,".")
     return rows
 
-def make_plan(roots,req):
-    root,source=safe(req.get("path"),roots)
+def select_source(roots,req,registered):
+    if not req.get("source_id"):
+        return safe(req.get("path"),roots)
+    if not isinstance(registered,dict) or registered.get("id")!=req["source_id"] or registered.get("path")!=req.get("path"):
+        raise ValueError("exact registered read-only resource required")
+    source=Path(registered["path"])
+    if not source.is_absolute() or source.resolve()!=source or not source.is_dir() or source.lstat().st_uid!=os.getuid():
+        raise ValueError("registered source must be a real directory owned by service user")
+    # Keep journals outside the resource. Never write to a dataset/weight tree.
+    if source==roots[0] or source in roots[0].parents:
+        raise ValueError("source overlaps journal workspace")
+    return roots[0],source
+
+def make_plan(roots,req,registered=None):
+    root,source=select_source(roots,req,registered)
     _,target=safe(req.get("destination"),roots)
     tid=req.get("transaction_id")
     if not isinstance(tid,str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,100}",tid):
@@ -96,11 +109,13 @@ def make_plan(roots,req):
     if source==target or source in target.parents or target in source.parents:
         raise ValueError("overlapping resources")
     rows=inventory(source)
+    if req.get("source_id") and any(r["uid"]!=os.getuid() for r in rows):
+        raise ValueError("registered resource contains files owned by another user")
     total=sum(r["size"] for r in rows if r["kind"]=="file")
     if shutil.disk_usage(target.parent).free<total:
         raise ValueError("insufficient destination capacity")
     return dict(source=str(source),target=str(target),root=str(root),transaction_id=tid,
-                rows=rows,total_bytes=total,file_count=sum(r["kind"]=="file" for r in rows))
+                rows=rows,total_bytes=total,file_count=sum(r["kind"]=="file" for r in rows),source_id=req.get("source_id"))
 
 def summary(state):
     plan=state["plan"]
@@ -312,8 +327,9 @@ def launch_worker(request,record,state):
             return dict(summary(state),worker_active=True)
         # The source is supplied by StorageService from its own committed
         # module, never from the caller. Only this exact transaction is run.
-        worker_request={"workspace_roots":request["workspace_roots"],"file_request":{
-            "op":"tree_continue","path":state["plan"]["source"],"token":state["token"],"preview":False}}
+        worker_request={"workspace_roots":request["workspace_roots"],"registered_source":request.get("registered_source"),"file_request":{
+            "op":"tree_continue","path":state["plan"]["source"],"token":state["token"],"preview":False,
+            "source_id":state["plan"].get("source_id")}}
         args=[sys.executable,"-c",code,"--worker",json.dumps(worker_request),str(lock.fileno())]
         log_path=record.with_suffix(".worker.log")
         if log_path.is_symlink():
@@ -339,12 +355,13 @@ def operate(request):
     if any(not p.is_absolute() or p.resolve()!=p for p in roots):
         raise ValueError("unsafe workspace root")
     req=request["file_request"]
-    if not isinstance(req,dict) or set(req)-{"op","path","destination","transaction_id","token","preview"}:
+    if not isinstance(req,dict) or set(req)-{"op","path","destination","transaction_id","token","preview","source_id"}:
         raise ValueError("invalid transfer request")
     op=req.get("op")
-    root,source=safe(req.get("path"),roots)
+    registered=request.get("registered_source")
+    root,source=select_source(roots,req,registered)
     if op=="tree_copy" and req.get("preview",True) is True:
-        plan=make_plan(roots,req)
+        plan=make_plan(roots,req,registered)
         return dict(state="preview",token=digest(plan),source=plan["source"],destination=plan["target"],total_bytes=plan["total_bytes"],file_count=plan["file_count"],source_retained=True)
     token=req.get("token")
     record=record_path(root,token)
@@ -356,6 +373,7 @@ def operate(request):
         return launch_worker(request,record,load(record,token,source))
     if op not in ("tree_copy","tree_continue") or req.get("preview") is not False:
         raise ValueError("explicit transfer commit or continuation required")
+    root.mkdir(exist_ok=True)
     record.parent.mkdir(exist_ok=True)
     lock_path=record.with_suffix(".lock")
     if lock_path.is_symlink():
@@ -370,7 +388,7 @@ def operate(request):
         else:
             if op!="tree_copy":
                 raise ValueError("no committed transfer")
-            plan=make_plan(roots,req)
+            plan=make_plan(roots,req,registered)
             if digest(plan)!=token:
                 raise ValueError("transfer preview changed")
             stage=Path(plan["target"]).parent/(".mcp-stage-tree-"+token)
