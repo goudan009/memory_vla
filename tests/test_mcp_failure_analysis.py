@@ -29,3 +29,15 @@ def test_health_requires_ports_and_real_unit_readiness():
     result=assess_service_health(units,{"8765":True,"8767":True})
     assert result["checks"][0]["state"]=="unit_not_running"
     assert classify_error("SESSION_NOT_FOUND")["category"]=="agent_session_missing"
+
+
+def test_evaluation_lifecycle_health_distinguishes_wait_and_stale_reaper():
+    from workbench.mcp.failure_analysis import evaluation_lifecycle_health
+    queue={"available":True,"plans":[{"id":"p","run":"r","items":{"100":{"step":100,"state":"waiting_checkpoint"},"200":{"step":200,"state":"review"}}}]}
+    pipeline={"available":True,"jobs":[],"reaper_health":{"checks":{"pipeline":{"state":"checked","checked_at":1000}}}}
+    ok=evaluation_lifecycle_health(queue,pipeline,now=1020)
+    assert ok["ok"] and ok["item_counts"]["waiting_checkpoint"]==1 and ok["review_total"]==1
+    stale=evaluation_lifecycle_health(queue,pipeline,now=1201)
+    assert stale["status"]=="partial" and stale["reaper_checks"][0]["state"]=="stale"
+    assert not stale["automatic_retry"]
+    assert not evaluation_lifecycle_health({},pipeline,now=1020)["ok"]
