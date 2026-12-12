@@ -155,6 +155,8 @@ Use native MCP tools when available. If model-native discovery is empty, use the
 
 Use the pinned interpreter for all CLI commands below. Existing engineering preview/submit/receipt commands use the same SDK transport. Report the actual route and any SDK/permission failure; never treat a native discovery miss as service failure. Existing engineering authorization and cloud ownership of formal jobs stay unchanged.
 
+Batch read-only polling: `batch --args '[{"tool":"get_resources","args":{"view":"health"}},{"tool":"get_experiments","args":{"view":"list","kind":"training","limit":3}}]'` on the same pinned CLI. One SDK session, 1–8 read-only items, bounded cumulative output; partial results are explicit. New sessions and tracked sends use the same request marker. A fresh persisted user message (or scoped steering acknowledgment) confirms submission; unconfirmed transport returns submission_unknown, submitted=null, redispatch_safe=false. Observe the original session/request rather than resubmit. The exact ten-tool service remains unchanged.
+
 ### Local Agent and Workbench share the same engineering jobs
 
 Use the existing authorized MCP endpoint or run from the repository root:
