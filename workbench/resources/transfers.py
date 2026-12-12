@@ -350,7 +350,8 @@ class TransferService:
             project=self.project
         else:
             device=self.devices[{'A100':'a100','A6000':'a6000'}[host]]
-            project=Path(device.get('paths',{}).get('project',''))
+            # Match StorageService's existing configured/default workspace.
+            project=Path(device.get('paths',{}).get('project','/nvme3/projects/memory_vla'))
         if not project.is_absolute() or '..' in project.parts:
             raise ValueError('configured project root unavailable')
         roots=[str(project/'outputs/mcp_files')]
