@@ -813,7 +813,8 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
 def worker_digest():
     digest = hashlib.sha256()
     for p in (Path(__file__), Path(__file__).with_name("engineering_worker.py"),
-              Path(__file__).with_name("remote_execution.py"),Path(__file__).with_name("runtime_inventory.py")):
+              Path(__file__).with_name("remote_execution.py"),Path(__file__).with_name("runtime_inventory.py"),
+              Path(__file__).with_name("remote_source.py")):
         digest.update(p.read_bytes())
     return digest.hexdigest()
 

@@ -26,7 +26,7 @@ def build(work,entry):
     size=0
     for name in names:
         path=work/name
-        if path.resolve(strict=True)!=path or not path.is_file() or path.is_symlink():
+        if path.is_symlink() or not path.is_file() or path.resolve()!=path:
             raise ValueError("unsafe source bundle member: "+name)
         if path.stat().st_size>MAX_SOURCE_FILE:
             raise ValueError("source file exceeds budget: "+name)
