@@ -101,6 +101,9 @@ class RequestLedger:
         self._lock = threading.Lock()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._records = self._load()
+        from workbench.mcp.agent_context import migrate_agent_identities
+        if migrate_agent_identities(self._records):
+            self._write()
 
     def _load(self) -> dict[str, dict[str, Any]]:
         if not self.path.exists():
@@ -208,12 +211,12 @@ class RequestLedger:
             }
             # Record the exact scoped Agent target, never the task contents.
             if payload.get("tool") in ("send_message","create_agent"):
-                from workbench.mcp.agent_context import parse_dispatch,ledger_target
+                from workbench.mcp.agent_context import parse_dispatch,ledger_target,allocate_agent_identity
                 try:
                     creating=payload["tool"]=="create_agent"
                     scope=parse_dispatch(payload.get("task" if creating else "message",""),creating=creating)
                     target=ledger_target(scope,None if creating else payload.get("session_id"))
-                    self._records[request_id]["agent_target"]=target
+                    self._records[request_id]["agent_target"]=allocate_agent_identity(self._records,target)
                 except ValueError:
                     pass
             # Persist only the exact native training identity, not the full
@@ -296,8 +299,14 @@ class RequestLedger:
             record["state"] = "completed" if result.get("ok") is True else "failed"
             record["updated_at"] = _now()
             record["result"] = result
-            if "agent_target" in record and isinstance(result.get("session_id"),str):
-                record["agent_target"]["session_id"]=result["session_id"]
+            if "agent_target" in record:
+                target=record["agent_target"]
+                if isinstance(result.get("session_id"),str):
+                    target["session_id"]=result["session_id"]
+                if target.get("identity"):
+                    result["agent_identity"]=target["identity"]
+                if target.get("predecessor_identity"):
+                    result["predecessor_identity"]=target["predecessor_identity"]
             self._write()
 
 
@@ -392,14 +401,24 @@ async def get_results(
         return _error_result(exc)
 
 
+def annotate_agent_name(row,session_id,directory):
+    binding=next((b for b in directory["bindings"] if b["session_id"]==session_id),None)
+    version=binding or next((v for v in directory["version_history"] if v["session_id"]==session_id),None)
+    row["role_binding"]=binding
+    row["successor_session_id"]=directory["successors"].get(session_id)
+    if version and version.get("display_name"):
+        row["native_name"]=row.get("name")
+        row["name"]=version["display_name"]
+        row["display_name"]=version["display_name"]
+        row["generation"]=version["generation"]
+
+
 async def list_agents(limit: int = 50) -> dict[str, Any]:
     try:
         result=await cloudcli.list_agents(limit=limit)
         directory=ledger.agent_directory()
-        bindings={b["session_id"]:b for b in directory["bindings"]}
         for row in result.get("agents",[]):
-            row["role_binding"]=bindings.get(row.get("id"))
-            row["successor_session_id"]=directory["successors"].get(row.get("id"))
+            annotate_agent_name(row,row.get("id"),directory)
         result["role_directory"]=directory
         return result
     except Exception as exc:
@@ -413,8 +432,7 @@ async def get_agent_messages(
     try:
         result=await cloudcli.get_agent_messages(session_id, limit=limit)
         directory=ledger.agent_directory()
-        result["role_binding"]=next((b for b in directory["bindings"] if b["session_id"]==session_id),None)
-        result["successor_session_id"]=directory["successors"].get(session_id)
+        annotate_agent_name(result,session_id,directory)
         return result
     except Exception as exc:
         return _error_result(exc)
@@ -512,7 +530,9 @@ async def create_agent(task: str, request_id: str) -> dict[str, Any]:
             if issue:
                 return {"ok":False,"status":issue,"submitted":False,"predecessor_session_id":predecessor,
                         "dispatch_context":context,"next_action":"review_predecessor_before_rollover"}
-        result=await cloudcli.create_agent(f"[MemoryVLA request_id={request_id}]\n{task}")
+        target=ledger.lookup(request_id).get("agent_target") or {}
+        identity=target.get("identity") or {}
+        result=await cloudcli.create_agent(f"[MemoryVLA request_id={request_id}]\n{task}",display_name=identity.get("display_name"))
         result["task_scope"]=dispatch["范围"]
         result["context_mode"]=dispatch["衔接"]
         if dispatch["衔接"]=="rollover":
@@ -1048,7 +1068,11 @@ async def agent_query(action: Literal["list","running","messages","wait"]="list"
         return await list_agents(limit)
     if action=="running":
         try:
-            return await cloudcli.list_running_agents(limit=limit)
+            result=await cloudcli.list_running_agents(limit=limit)
+            directory=ledger.agent_directory()
+            for row in result.get("agents",[]):
+                annotate_agent_name(row,row.get("id"),directory)
+            return result
         except Exception as exc:
             return _error_result(exc)
     if action=="messages" and session_id:
