@@ -111,6 +111,30 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"],"submission_unknown")
         self.assertEqual(calls,["preview","preview","start"])
 
+    async def test_historical_cleanup_requires_exact_native_preview(self):
+        import httpx, json
+        native_client=httpx.AsyncClient
+        run="b1k2026__v0__v00__train023"
+        path="/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train023"
+        calls=[]
+        def handler(request):
+            payload=json.loads(request.content)
+            calls.append(payload)
+            self.assertEqual(request.url.path,"/api/training/delete")
+            self.assertTrue(payload["delete_files"])
+            return httpx.Response(200,json={"run":run,"state":"preview" if payload["preview"] else "deleted",
+                "expected_output":path,"expected_cleanup_digest":"a"*64})
+        transport=httpx.MockTransport(handler)
+        with patch("workbench.mcp.operations.httpx.AsyncClient",side_effect=lambda **kw:native_client(transport=transport,**kw)):
+            preview=await self.ops.storage_workflow("training_cleanup",run)
+            with self.assertRaises(WorkbenchError):
+                await self.ops.storage_workflow("training_cleanup",run,preview=False,preview_sha256="b"*64)
+            self.assertTrue(all(c["preview"] for c in calls))
+            receipt=await self.ops.storage_workflow("training_cleanup",run,preview=False,preview_sha256=preview["preview_sha256"])
+            self.assertEqual(receipt["status"],"deleted")
+            self.assertEqual(calls[-1]["expected_output"],path)
+            self.assertTrue(calls[-1]["confirm"])
+
     async def test_storage_workflow_only_registered_native_routes(self):
         self.wb.responses["/api/resources/transfers"]={"recipes":[{"id":"known"}]}
         result=await self.ops.storage_workflow("transfer_list")
