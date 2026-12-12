@@ -421,7 +421,7 @@ class B1K2026EvaluationMixin:
                    'wait_for_gpu', 'attempt', 'language_mode', 'model_role', 'checkpoint',
                    'checkpoint_sha256', 'engineering_only', 'benchmark', 'use_existing_policy'}
         allowed.update({'policy_endpoints', 'instances', 'environment_gpus', 'video_steps_per_render'})
-        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics'})
+        allowed.update({'engineering_smoke', 'engineering_id', 'diagnostic_capture', 'native_diagnostics', 'execution_steps'})
         unknown = set(request) - allowed
         if unknown:
             raise ValueError('B1K-2026 不支持的启动参数：' + ', '.join(sorted(unknown)))
@@ -573,6 +573,16 @@ class B1K2026EvaluationMixin:
         from .native_diagnostic_contract import CAPABILITY, evaluation_config, routine_config
         native_capture = evaluation_config(request, spec, existing=existing,
             stage=stage_selection is not None, continuation=continuation['old'] if continuation else None)
+        from benchmarks.b1k2026.inference.action_chunk import execution_identity, validate_execution_steps
+        if 'execution_steps' in request:
+            validate_execution_steps(request['execution_steps'])
+            if not existing or request.get('engineering_only') is not True:
+                raise ValueError('action chunk requires an existing ready engineering policy')
+            expected_execution = ('receeding_horizon', request['execution_steps'])
+        else:
+            expected_execution = ('temporal_ensemble', None)
+        if execution_identity(spec) != expected_execution:
+            raise ValueError('所选推理服务动作执行模式不匹配；请显式指定 execution_steps')
         if spec.get('execution_steps') is not None:
             if stage_selection is not None:
                 raise ValueError('action chunk stage evaluation requires independent stage certification')
@@ -633,6 +643,10 @@ class B1K2026EvaluationMixin:
                     checkpoint_sha256=spec['checkpoint_sha256'], rtc=False,
                     official=not bool(training), model_role=role)
         plan['artifact_path'] = output.relative_to(self.root).as_posix()
+        plan['control_mode'] = spec.get('control_mode', 'temporal_ensemble')
+        if spec.get('execution_steps') is not None:
+            plan.update(execution_steps=spec['execution_steps'], category='engineering',
+                        engineering_only=True, research_denominator_eligible=False)
         if native_capture:
             plan['native_diagnostics'] = native_capture
         plan.update(attempt=attempt, seed=seed, evaluation_data=evaluation_data,
