@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -56,7 +57,8 @@ class NativePerformanceTests(unittest.TestCase):
                 return 'native_result'
         publisher=Mock()
         publisher.requested.return_value=False
-        with patch.object(e,'PreviewPublisher',return_value=publisher),patch('builtins.print') as printer:
+        with patch.dict(os.environ,{'CUDA_VISIBLE_DEVICES':'0'}), \
+                patch.object(e,'PreviewPublisher',return_value=publisher),patch('builtins.print') as printer:
             e.configure_recording(Native,steps_per_frame=2,seed=42,seed_stride=1,
                 seed_everything=Mock(),output=Path('/tmp/eval'))
             native=Native()
