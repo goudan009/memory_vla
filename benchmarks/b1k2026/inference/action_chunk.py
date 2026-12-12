@@ -15,6 +15,7 @@ def validate_execution_steps(steps, valid_steps=16):
 def install_action_chunk(wrapper, execution_steps):
     """Install on a fresh connection-local wrapper, not the shared model."""
     steps = validate_execution_steps(execution_steps)
+    import numpy as np
     import torch
     native_reset = wrapper.reset
     cache = None
