@@ -166,12 +166,16 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
         raise _fail("training/inference use a100; evaluation uses local")
     config.update(benchmark=BENCHMARK, device=DEVICES[kind])
     if kind == "training":
-        if config.get("initiator", "agent") != "agent":
-            raise _fail("MCP training must use the native agent plan binding")
-        config["initiator"] = "agent"
-        if (not isinstance(config.get("agent_plan"), dict)
-                or set(config["agent_plan"]) != {"version", "node"}):
-            raise _fail("training requires agent_plan {version,node}")
+        initiator = config.get("initiator", "agent")
+        if initiator not in ("agent", "user") or (act and initiator != "agent"):
+            raise _fail("unsupported training initiator")
+        config["initiator"] = initiator
+        if initiator == "agent":
+            if (not isinstance(config.get("agent_plan"), dict)
+                    or set(config["agent_plan"]) != {"version", "node"}):
+                raise _fail("training requires agent_plan {version,node}")
+        elif "agent_plan" in config:
+            raise _fail("user training must not impersonate an agent plan")
         pattern = ACT_RUN_ID if act else re.compile(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}(?:__preflight\d{3,})?")
         if not pattern.fullmatch(str(config.get("run_id", ""))):
             raise _fail("explicit canonical training run_id required")
