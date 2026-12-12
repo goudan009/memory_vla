@@ -149,3 +149,76 @@ def test_registered_resource_copy_never_writes_source(tmp_path):
     with pytest.raises(ValueError,match="exact registered"):
         tree.operate({"workspace_roots":[str(a),str(b)],"registered_source":registered,
             "file_request":{"op":"tree_copy","path":str(src),"source_id":"wrong","destination":str(b/"other"),"transaction_id":"wrong-source-001"}})
+
+
+def test_pause_resume_worker_and_rates(tmp_path,monkeypatch):
+    import time
+    a,b,call=setup_transfer(tmp_path)
+    monkeypatch.setattr(tree,"BATCH",8)
+    monkeypatch.setattr(tree,"CHUNK",4)
+    source=a/"x";target=b/"x";source.write_bytes(b"0123456789"*10)
+    p,r=begin(call,source,target)
+    t=p["token"]
+    assert r["copied_bytes"]==8 and r["copy_bytes_per_second"]>0
+    assert r["phase_eta_seconds"]>=0 and r["eta_seconds"] is None
+    paused=call("tree_pause",path=str(source),token=t,preview=False)
+    assert paused["state"]=="paused" and not paused["worker_active"]
+    assert paused["copied_bytes"]==8 and paused["eta_seconds"] is None
+    assert call("tree_continue",path=str(source),token=t,preview=False)["state"]=="paused"
+    assert not target.exists()
+    request={"workspace_roots":[str(a),str(b)],"worker_source":Path(tree.__file__).read_text(),
+        "file_request":{"op":"tree_resume","path":str(source),"token":t,"preview":False}}
+    resumed=tree.operate(request)
+    assert resumed["worker_active"]
+    for _ in range(100):
+        r=call("tree_status",path=str(source),token=t)
+        if r["state"]=="complete" and not r["worker_active"]:
+            break
+        time.sleep(.05)
+    assert r["state"]=="complete" and r["progress_percent"]==100
+    assert r["eta_seconds"]==0 and r["verify_bytes_per_second"]>0
+    assert target.read_bytes()==source.read_bytes()
+
+def test_cancel_retains_staging_and_is_terminal(tmp_path,monkeypatch):
+    a,b,call=setup_transfer(tmp_path)
+    monkeypatch.setattr(tree,"BATCH",4)
+    source=a/"x";target=b/"x";source.write_bytes(b"abcdefgh")
+    p,r=begin(call,source,target)
+    t=p["token"]
+    r=call("tree_cancel",path=str(source),token=t,preview=False)
+    assert r["state"]=="cancelled" and r["staging_retained"]
+    assert not target.exists() and source.read_bytes()==b"abcdefgh"
+    assert (b/(".mcp-stage-tree-"+t)/"payload").read_bytes()==b"abcd"
+    assert call("tree_continue",path=str(source),token=t,preview=False)["state"]=="cancelled"
+    assert call("tree_resume",path=str(source),token=t,preview=False)["state"]=="cancelled"
+
+def test_pause_request_during_active_batch(tmp_path,monkeypatch):
+    import fcntl
+    a,b,call=setup_transfer(tmp_path)
+    monkeypatch.setattr(tree,"BATCH",4)
+    src=a/"x";dst=b/"x";src.write_bytes(b"abcdefgh")
+    p,r=begin(call,src,dst)
+    t=p["token"]
+    record=tree.record_path(a,t)
+    with record.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        r=call("tree_pause",path=str(src),token=t,preview=False)
+        assert r["control_pending"] and r["state"]=="running"
+    r=call("tree_continue",path=str(src),token=t,preview=False)
+    assert r["state"]=="paused" and r["copied_bytes"]==4
+    assert not dst.exists()
+
+def test_cancel_after_publication_reconciles_not_undoes(tmp_path,monkeypatch):
+    a,b,call=setup_transfer(tmp_path)
+    src=a/"x";dst=b/"x";src.write_bytes(b"abc")
+    p,r=begin(call,src,dst);t=p["token"]
+    assert call("tree_continue",path=str(src),token=t,preview=False)["phase"]=="publish"
+    original=tree.no_replace
+    def lost(source,target):
+        original(source,target)
+        raise OSError("lost publication receipt")
+    monkeypatch.setattr(tree,"no_replace",lost)
+    assert call("tree_continue",path=str(src),token=t,preview=False)["state"]=="incomplete"
+    monkeypatch.setattr(tree,"no_replace",original)
+    r=call("tree_cancel",path=str(src),token=t,preview=False)
+    assert r["state"]=="complete" and dst.read_bytes()==src.read_bytes()
