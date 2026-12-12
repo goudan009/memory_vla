@@ -817,7 +817,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
                 raise ValueError('file request must be object')
             async def file_call():
                 return await operations.file_management(recipe_id,req,preview,preview_sha256)
-            if req.get('op') not in ('roots','list','read','status','tree_status','source_options','tree_attest','resource_adopt_status','resource_dependencies') and not preview:
+            if req.get('op') not in ('roots','list','read','status','versions','version_read','tree_status','tree_residue','source_options','tree_attest','resource_adopt_status','resource_dependencies') and not preview:
                 return await _run_write(request_id,{'tool':'file_management','host':recipe_id,'request':req,'preview_sha256':preview_sha256},file_call)
             return await file_call()
         except Exception as exc:
