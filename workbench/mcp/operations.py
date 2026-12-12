@@ -143,6 +143,11 @@ class Operations:
                 result = await self.workbench._request("/api/registry/storage", params=params)
                 if not isinstance(result, dict) or result.get("error"):
                     fail("storage response unavailable")
+                # Do not mutate cached/native response objects across calls.
+                result = dict(result)
+                result.pop("metadata", None)
+                result.pop("metadata_sha256", None)
+                result.pop("metadata_status", None)
                 # The native browser already checks registered roots. Return
                 # content only for explicit, canonical training metadata files.
                 raw = result.pop("preview", None)
