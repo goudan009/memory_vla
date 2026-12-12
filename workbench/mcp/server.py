@@ -718,12 +718,12 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         target: Literal["workbench","mcp","both"]="workbench",
         preview: bool=True, preview_sha256: str="", branch: str="",
         test_files: list[str] | None=None,
-        runtime_profile: Literal["auto","service","b1k_cpu","gr00t_cpu"]="auto",
+        runtime_profile: Literal["auto","service","b1k_cpu","gr00t_cpu","gr00t_gpu"]="auto",
         script: str | None=None, script_args: list[str] | None=None,
         artifacts: list[str] | None=None, timeout_seconds: int=60,
         offset: int=0, limit: int=20,
         receipt_view: Literal["detail","history","log","cancel_test"]="detail", background: bool=False, data_id: str | None=None, data_split: str | None=None,
-        storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None) -> dict[str,Any]:
+        storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None, gpu_index: int | None=None) -> dict[str,Any]:
     if storage_operation is not None:
         if action != 'receipt' or receipt_view != 'detail':
             return _missing('storage operation uses action=receipt compatibility route')
@@ -760,7 +760,7 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         if suite=="isolated":
             from workbench.mcp import isolated_tests
             try:
-                plan=isolated_tests.preview(branch,expected_commit,test_files,runtime_profile,script,script_args,artifacts,timeout_seconds,background,data_id,data_split)
+                plan=isolated_tests.preview(branch,expected_commit,test_files,runtime_profile,script,script_args,artifacts,timeout_seconds,background,data_id,data_split,gpu_index)
                 if preview:
                     return plan
                 if preview_sha256!=plan["preview_sha256"]:
@@ -770,11 +770,11 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
             if background:
                 return await _run_write(request_id,{"tool":"isolated_cpu_test",**plan["plan"]},
                     lambda: asyncio.to_thread(isolated_tests.submit,REPO_ROOT,request_id,
-                        branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds,data_id,data_split))
+                        branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds,data_id,data_split,gpu_index))
             return await _run_write(request_id,{"tool":"isolated_cpu_test",**plan["plan"]},
                 lambda: asyncio.to_thread(isolated_tests.execute,REPO_ROOT,request_id,
-                    branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds,False,data_id,data_split))
-        if script is not None or script_args is not None or artifacts is not None or data_id is not None or data_split is not None:
+                    branch,expected_commit,test_files,preview_sha256,runtime_profile,script,script_args,artifacts,timeout_seconds,False,data_id,data_split,gpu_index))
+        if script is not None or script_args is not None or artifacts is not None or data_id is not None or data_split is not None or gpu_index is not None:
             return _missing("script execution requires suite=isolated")
         return await run_tests(suite,request_id)
     if action=="receipt":

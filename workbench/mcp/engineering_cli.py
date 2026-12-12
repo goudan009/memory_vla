@@ -52,7 +52,7 @@ def request_for(args):
             raise ValueError("engineering config too large")
         cfg=json.loads(raw)
         allowed={"request_id","branch","expected_commit","script","script_args","artifacts",
-                 "test_files","runtime_profile","timeout_seconds","data_id","data_split"}
+                 "test_files","runtime_profile","timeout_seconds","data_id","data_split","gpu_index"}
         if not isinstance(cfg,dict) or set(cfg)-allowed:
             raise ValueError("unsupported engineering config fields")
         if not all(cfg.get(k) for k in ("request_id","branch","expected_commit")):

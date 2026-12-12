@@ -157,3 +157,24 @@ class EngineeringScriptTests(unittest.TestCase):
             self.assertEqual(a["frame.png"]["width"],1)
             self.assertEqual(a["fake.png"]["status"],"rejected")
             self.assertEqual(a["large.png"]["status"],"rejected")
+
+
+    def test_explicit_gpu_profile_and_identity_bound(self):
+        identity=dict(index=1,uuid="GPU-12345678-1234-1234-1234-123456789abc",minor=1)
+        with patch.object(runner,"gpu_identity",return_value=identity):
+            plan=self.plan(runtime_profile="gr00t_gpu",gpu_index=1)
+            self.assertEqual(plan["gpu_input"],identity)
+            with self.assertRaises(ValueError):
+                self.plan(runtime_profile="gr00t_cpu",gpu_index=1)
+            with self.assertRaises(ValueError):
+                self.plan(runtime_profile="gr00t_gpu")
+        with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"), \
+             patch.object(runner,"registered_gr00t_runtime",return_value=("/registered/bin/python",[])), \
+             patch.object(runner,"gpu_mounts",return_value=["--dev-bind","/dev/nvidia1","/dev/nvidia1",
+                 "--setenv","CUDA_VISIBLE_DEVICES",identity["uuid"]]):
+            argv=runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),["tests/engineering/probe.py"],
+                "gr00t_gpu",[],gpu_input=identity)
+            self.assertIn("/dev/nvidia1",argv)
+            self.assertNotIn("/dev/nvidia0",argv)
+            self.assertIn(identity["uuid"],argv)
+            self.assertIn("--unshare-all",argv)
