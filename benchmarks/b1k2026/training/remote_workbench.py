@@ -190,7 +190,11 @@ sys.path[:0]=[str(live),str(live/'train'),str(live/'src')]
 exec(REMOTE_MANAGER_IMPORT)
 manager=V12TrainingManager(root,SETTINGS)
 try:
-    value=getattr(manager,ACTION)(PAYLOAD) if ACTION not in ('options','snapshot') else getattr(manager,ACTION)()
+    if ACTION=='release_slot':
+        from benchmarks.b1k2026.training.slot_release import release
+        value=release(manager,PAYLOAD)
+    else:
+        value=getattr(manager,ACTION)(PAYLOAD) if ACTION not in ('options','snapshot') else getattr(manager,ACTION)()
     if ACTION=='evidence':
         import base64
         value={'name':value[0],'base64':base64.b64encode(value[1]).decode()}
@@ -255,6 +259,10 @@ except Exception as error:
     pause = stop
     def cancel(self, request): return self._remote('cancel',request)
     def prepare_dataset(self, request): return self._remote('prepare_dataset',request)
+    def release_slot(self, request):
+        with self.lock:
+            self.ensure_source(metadata=True)
+            return self._remote('release_slot',request)
     def delete(self, request): return self._remote('delete',request)
     def delete_checkpoint(self, request): return self._remote('delete_checkpoint',request)
     def evidence(self, request):
