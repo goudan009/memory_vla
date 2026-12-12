@@ -14,6 +14,11 @@ from benchmarks.b1k2026.contracts import inspect_inference_checkpoint, checkpoin
 
 from benchmarks.b1k2026.relative_quantile import RECIPE as QUANTILE_RECIPE, MODE as QUANTILE_MODE
 
+QNEXT_FK = "generic_fk_realized_qnext_v1"
+
+def qnext_recipe(request):
+    return request.get("whole_body_fk", {}).get("recipe") == QNEXT_FK
+
 VERSION = "V_0_2"
 PARENT_RUN = "b1k2026__v0__v00__train009"
 FRESH_RECIPE = "generic_fk_20k_v1"
@@ -24,17 +29,17 @@ DEPENDENCY = "b1k2026__v0__v00__train010"
 
 
 def fresh_recipe(request):
-    return request.get("whole_body_fk", {}).get("recipe") in (FRESH_RECIPE, QUANTILE_RECIPE)
+    return request.get("whole_body_fk", {}).get("recipe") in (FRESH_RECIPE, QUANTILE_RECIPE, QNEXT_FK)
 
 
 def quantile_recipe(request):
-    return request.get("whole_body_fk", {}).get("recipe") == QUANTILE_RECIPE
+    return request.get("whole_body_fk", {}).get("recipe") in (QUANTILE_RECIPE, QNEXT_FK)
 
 
 def initialization(request):
     if fresh_recipe(request):
         return dict(parent_run=None, parent_step=0, parent_sha256=request["base_sha256"],
-                    fresh_optimizer=True, recipe=request["whole_body_fk"]["recipe"], statistics_reference=STAT_REFERENCE,
+                    fresh_optimizer=True, recipe=request["whole_body_fk"]["recipe"], statistics_reference=(request["data_manifest"] if qnext_recipe(request) else STAT_REFERENCE),
                     **({"action_normalization": QUANTILE_MODE} if quantile_recipe(request) else {}))
     return dict(parent_run=PARENT_RUN, parent_step=20000,
                 parent_sha256=request["base_sha256"], fresh_optimizer=True)
@@ -50,9 +55,9 @@ def validate_fresh(request, device):
         raise ValueError("fresh FK requires an independent formal V0.2 identity")
     if any(k in request for k in ("stage_selection", "paired_baseline", "kinematic_geometry",
             "geometry_acceptance", "calibration_decision", "accept_preflight", "supersedes_run",
-            "pause_after_steps", "stop_after_steps", "gpu_sharing_group", "action_representation")):
+            "pause_after_steps", "gpu_sharing_group", "action_representation")):
         raise ValueError("fresh FK changes only loss, not action representation or other method")
-    if (request.get("enqueue") is not True or request.get("depends_on") != (["b1k2026__v0__v02__train002"] if quantile else [DEPENDENCY])
+    if (request.get("enqueue") is not True or request.get("depends_on") != ([] if qnext_recipe(request) else ["b1k2026__v0__v02__train002"] if quantile else [DEPENDENCY])
             or request.get("preflight_only") or request.get("performance_only")
             or request.get("auto_resume_preflight") or request.get("cleanup_preflight")):
         raise ValueError("fresh FK requires queue dependency on Train010")
@@ -73,10 +78,17 @@ def validate_fresh(request, device):
     tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
         bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
         save_only_model=False,eval_strategy="no",use_ddp=not quantile)
+    if qnext_recipe(request):
+        from benchmarks.b1k2026.data.realized_a100 import MANIFEST
+        if request.get("data_manifest") != str(MANIFEST) or request.get("stop_after_steps") != 20000:
+            raise ValueError("qnext FK requires corrected manifest and 20k stop")
+        tr["save_total_limit"] = 3
     if request.get("finetune") != ft or request.get("training") != tr:
         raise ValueError("fresh FK locked 20k Batch64 recipe differs")
     full_checkpoints = [5000, 10000, 15000, 20000]
     accepted_checkpoints = (full_checkpoints, [2000, *full_checkpoints]) if quantile else (full_checkpoints,)
+    if qnext_recipe(request):
+        accepted_checkpoints = ([10000,15000,20000],)
     if (request.get("base_sha256") != GENERIC_SHA or request.get("base_checkpoint") != GENERIC_PATH
             or request.get("effective_batch") != 64 or request.get("microbatch") != expected_micro
             or request.get("minimum_free_mib",0)<44000 or request.get("seed")!=42
@@ -171,6 +183,9 @@ def verify_parent(request, *, verify_weights):
         if verify_weights and checkpoint_digest(base) != GENERIC_SHA:
             raise ValueError("fresh FK generic checkpoint digest mismatch")
         # Only normalization/processor evidence is reused, never weights or optimizer.
+        if qnext_recipe(request):
+            from benchmarks.b1k2026.data.realized_a100 import accepted
+            return accepted()
         reference = dict(base_checkpoint=STAT_REFERENCE)
         return verify_parent(reference, verify_weights=False)
     parent = Path(request["base_checkpoint"]).resolve(strict=True)
@@ -192,7 +207,11 @@ def verify_parent(request, *, verify_weights):
 def verify_data(plan):
     from benchmarks.b1k2026.kinematic_geometry_inputs import load_reference
     request = plan["request"]
-    if plan["data_manifest_sha256"]!=DATA_SHA:
+    expected_sha = DATA_SHA
+    if qnext_recipe(request):
+        from benchmarks.b1k2026.data.realized_a100 import accepted
+        expected_sha = accepted()["manifest_sha256"]
+    if plan["data_manifest_sha256"]!=expected_sha:
         raise ValueError("V0.2 must use Train009 original data manifest")
     fk = request["whole_body_fk"]
     provider = load_reference(fk["geometry_reference"])
@@ -227,6 +246,8 @@ def prepare_worker(job, plan):
     if fresh_recipe(plan["request"]):
         value.update(parent_checkpoint=STAT_REFERENCE, recipe=fk["recipe"],
                      initialization_sha256=plan["request"]["base_sha256"])
+    if qnext_recipe(plan["request"]):
+        value["parent_checkpoint"] = plan["request"]["base_checkpoint"]
     spec.write_text(json.dumps(value,sort_keys=True,indent=2))
     os.environ[ENV] = str(spec.resolve())
     return root
