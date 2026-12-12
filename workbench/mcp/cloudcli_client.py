@@ -628,11 +628,13 @@ class CloudCLIClient:
                 "cloudcli_invalid_response",
                 "CloudCLI message response did not return a messages list.",
             )
-        return {
+        result = {
             "ok": True,
             "session_id": session_id,
             "name": details.get("summary") or "Untitled Session",
             "project_path": self.project_path,
+            "provider":details.get("provider"),
+            "archived":bool(details.get("isArchived")),
             "messages": [
                 _normalise_message(message)
                 for message in messages
@@ -641,6 +643,9 @@ class CloudCLIClient:
             "has_more": bool(data.get("hasMore")),
             "total": data.get("total"),
         }
+        from workbench.mcp.agent_context import context_snapshot
+        result["dispatch_context"]=context_snapshot(result)
+        return result
 
     async def _connect_chat(self) -> Any:
         token = await self._fresh_jwt()
@@ -900,7 +905,7 @@ class CloudCLIClient:
             "error": error,
         }
 
-    async def send_message(self, session_id: str, message: str) -> dict[str, Any]:
+    async def send_message(self, session_id: str, message: str, *, dispatch: dict[str,str] | None=None) -> dict[str, Any]:
         session_id = self.validate_session_id(session_id)
         message = message.strip()
         if not message:
@@ -910,10 +915,35 @@ class CloudCLIClient:
                 "message_too_long",
                 "message must be 20000 characters or fewer.",
             )
-        await self._assert_owned(session_id)
+        details=await self._assert_owned(session_id)
         settings, options = self._chat_options()
         lock = self._session_locks.setdefault(session_id, asyncio.Lock())
         async with lock:
+            if dispatch is not None:
+                from workbench.mcp.agent_context import check_dispatch
+                history=await self.get_agent_messages(session_id,limit=100)
+                context=history["dispatch_context"]
+                issue=check_dispatch(dispatch,context)
+                if details.get("isArchived") or history.get("archived"):
+                    issue="context_archived"
+                if details.get("provider")!=self.provider:
+                    issue="context_provider_mismatch"
+                if issue:
+                    return {"ok":False,"status":issue,"session_id":session_id,"submitted":False,
+                            "dispatch_context":context,"next_action":"read_exact_session_and_review_scope"}
+                if dispatch["衔接"]=="handoff" and await self._is_running(session_id):
+                    return {"ok":False,"status":"context_running_handoff","session_id":session_id,
+                            "submitted":False,"dispatch_context":context,"next_action":"finish_current_task_before_handoff"}
+                # Preserve the actual existing session model, instead of
+                # silently applying the default for newly created sessions.
+                active=await self._active_model(session_id)
+                model=active.get("model")
+                if not isinstance(model,str) or not model.strip():
+                    return {"ok":False,"status":"context_model_unavailable","session_id":session_id,
+                            "submitted":False,"next_action":"verify_existing_session_model"}
+                if model!=settings.model:
+                    settings=CodexModelSettings(model=model,effort=None)
+                    options={"model":model,"permissionMode":"acceptEdits"}
             if await self._is_running(session_id):
                 capabilities = await self._request(
                     "GET",
@@ -964,6 +994,7 @@ class CloudCLIClient:
             return {
                 "ok": submitted,
                 "session_id": session_id,
+                **({"task_scope":dispatch["范围"],"context_mode":dispatch["衔接"],"context_sha256":dispatch["上下文"]} if dispatch else {}),
                 "model": settings.model,
                 "effort": settings.effort,
                 "permission_mode": "acceptEdits",
