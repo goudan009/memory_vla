@@ -13,6 +13,7 @@ import time
 from urllib.parse import urlencode
 
 from benchmarks.b1k2026 import contracts as v12_contracts
+from benchmarks.b1k2026.version_registry import version_roots, version_folder, FOLDER_VERSIONS
 from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
 from train.run_identity import canonical_version
 
@@ -116,7 +117,7 @@ class B1K2026EvaluationMixin:
     def checkpoint_evaluations(self, checkpoint, host, run):
         """Find canonical descendants, including completed outputs after a reload."""
         result = []
-        roots = [self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01','v02')]
+        roots = version_roots(self.root)
         markers = []
         for root in roots:
             markers.extend(root.glob('train*/step*/eval/task*/eval*/job.json'))
@@ -147,8 +148,7 @@ class B1K2026EvaluationMixin:
             job = next((j for j in self.jobs if 'b1k2026/' + j['id'] == reference), None)
             reference = job['plan']['output'] if job else ''
         path = self.root / reference
-        root = next((self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01','v02')
-                     if path.is_relative_to(self.root / 'Output/B1k2026/v0' / v)), None)
+        root = next((v for v in version_roots(self.root) if path.is_relative_to(v)), None)
         act = False
         if root is None:
             try:
@@ -172,7 +172,7 @@ class B1K2026EvaluationMixin:
         if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_dir():
             raise ValueError('评估目录不存在或含有软链接')
         plan = json.loads((path / 'job.json').read_text())
-        expected_version = 'ACT' if act else {'v00':'V_0_0','v01':'V_0_1','v02':'V_0_2'}[root.name]
+        expected_version = 'ACT' if act else FOLDER_VERSIONS[root.name]
         if (plan.get('kind') != 'b1k2026_websocket' or Path(plan.get('output', '')).resolve() != path
                 or plan.get('version') != expected_version
                 or (act and plan.get('method_family') != 'ACT')):
@@ -753,7 +753,7 @@ class B1K2026EvaluationMixin:
         version = canonical_version(request.get('version'))
         if version not in v12_contracts.B1K2026_VERSIONS:
             raise ValueError('B1K-2026 requires an exact registered V0 version')
-        version_root = self.root / 'Output/B1k2026/v0' / {'V_0_0':'v00','V_0_1':'v01','V_0_2':'v02'}[version]
+        version_root = self.root / 'Output/B1k2026/v0' / version_folder(version)
         if request.get('benchmark', 'b1k2026') != 'b1k2026':
             raise ValueError('V0_0 belongs exclusively to benchmark b1k2026')
         if request.get('protocol') != v12_contracts.B1K2026:
