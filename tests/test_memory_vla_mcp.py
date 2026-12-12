@@ -222,6 +222,20 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["active_jobs"][0]["id"], "active")
 
+    async def test_experiment_kind_filter_and_page_do_not_query_other_backends(self):
+        client=FakeWorkbenchClient({
+            '/api/training/jobs?{"benchmark": "b1k2026", "device": "a100"}':{
+                "jobs":[{"id":"active","state":"running"},{"id":"old","state":"complete"}]}})
+        first=await client.get_experiments(kind_filter="training",limit=1)
+        second=await client.get_experiments(kind_filter="training",limit=1,offset=1)
+        self.assertEqual(first["next_offset"],1)
+        self.assertEqual(first["total"],2)
+        self.assertEqual(first["jobs"][0]["id"],"active")
+        self.assertEqual(second["jobs"][0]["id"],"old")
+        self.assertIsNone(second["next_offset"])
+        self.assertEqual(len(second["active_jobs"]),1)
+        self.assertEqual([r["kind"] for r in first["source_status"]],["training"])
+
     async def test_experiments_report_partial_inventory_and_live_queue(self) -> None:
         client = FakeWorkbenchClient({
             '/api/training/jobs?{"benchmark": "b1k2026", "device": "a100"}': {
@@ -571,6 +585,7 @@ class PublicFacadeTests(unittest.IsolatedAsyncioTestCase):
             ("get_storage", server.resources_query, {"view":"storage","host":"A100"}, ("A100","disks",None,0,50)),
             ("get_service_health", server.resources_query, {"view":"health"}, ()),
             ("get_experiments", server.experiments_query, {"limit":5}, (server.DEFAULT_BENCHMARK,5)),
+            ("get_experiments", server.experiments_query, {"kind":"training","limit":5,"offset":2}, (server.DEFAULT_BENCHMARK,5,"training",2)),
             ("get_job_detail", server.experiments_query, {"view":"detail","kind":"training","job_id":"train"}, ("training","train")),
             ("get_job_options", server.experiments_query, {"view":"options","kind":"evaluation"}, ("evaluation",None,0,30)),
             ("list_benchmarks", server.experiments_query, {"view":"benchmarks","mode":"x"}, (30,"x")),
