@@ -404,3 +404,14 @@ class NativeInferenceDiagnosticsTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):wrapper.act(wire)
         self.assertEqual(len(calls),1)
         self.assertNotIn(nd.TAG,calls[0])
+
+
+def test_act_canonical_training_identity():
+    from workbench.mcp.job_control import _identity
+    from workbench.mcp.workbench_client import _normalise_training_job
+    run="b1k2026__act__task40__engineering003"
+    row=dict(method_family="ACT",version="ACT",id="engineering003",run=run,run_id=run,state="running",step=10,max_steps=400)
+    assert _identity("training",row)==run
+    assert _normalise_training_job(row,device="a100")["id"]==run
+    row["run_id"]="b1k2026__act__task40__engineering004"
+    assert _identity("training",row)=="unknown"
