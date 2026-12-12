@@ -33,7 +33,7 @@ def _result_value(result):
     return value
 
 
-async def _sdk_request(tool=None, arguments=None):
+async def _sdk_request(tool=None, arguments=None, *, batch=None):
     # Lazy imports preserve offline request-construction tests. Fixed loopback
     # only; never fall back to another route or retry a mutation.
     from mcp import ClientSession
@@ -44,6 +44,21 @@ async def _sdk_request(tool=None, arguments=None):
         async with streamable_http_client(URL,http_client=client) as (read,write,_):
             async with ClientSession(read,write,read_timeout_seconds=timedelta(seconds=150)) as session:
                 await session.initialize()
+                if batch is not None:
+                    results=[]
+                    size=0
+                    for item in batch:
+                        try:
+                            value=_result_value(await session.call_tool(item["tool"],arguments=item["args"]))
+                        except Exception as exc:
+                            value={"ok":False,"status":"query_error","error_type":type(exc).__name__}
+                        size+=len(json.dumps(value,ensure_ascii=False).encode("utf-8"))
+                        if size>MAX_RESPONSE:
+                            results.append({"tool":item["tool"],"result":{"ok":False,"status":"batch_output_limit"}})
+                            return {"ok":False,"status":"partial","results":results,"requested":len(batch)}
+                        results.append({"tool":item["tool"],"result":value})
+                    complete=all(r["result"].get("ok") is True and r["result"].get("status") not in ("partial","error") for r in results)
+                    return {"ok":complete,"status":"ok" if complete else "partial","results":results,"requested":len(batch)}
                 if tool is None:
                     result=await session.list_tools()
                     if result.nextCursor:
@@ -67,6 +82,20 @@ def query_arguments(raw):
     if not isinstance(value,dict):
         raise ValueError("query arguments must be a JSON object")
     return value
+
+
+def batch_arguments(raw):
+    if len(raw.encode("utf-8"))>65536:
+        raise ValueError("batch arguments too large")
+    items=json.loads(raw)
+    if not isinstance(items,list) or not 1<=len(items)<=8:
+        raise ValueError("batch requires 1..8 read queries")
+    for item in items:
+        if (not isinstance(item,dict) or set(item)!={"tool","args"}
+                or not isinstance(item["tool"],str) or item["tool"] not in READ_TOOLS
+                or not isinstance(item["args"],dict)):
+            raise ValueError("batch accepts only read tools with JSON object arguments")
+    return items
 
 
 def request_for(args):
@@ -130,6 +159,8 @@ def main():
     p=sub.add_parser("query",help="Call a read-only public MCP tool")
     p.add_argument("tool",choices=sorted(READ_TOOLS))
     p.add_argument("--args",default="{}",help="JSON object matching the public tool arguments")
+    p=sub.add_parser("batch",help="Run up to eight read-only queries in one SDK session")
+    p.add_argument("--args",required=True,help="JSON array of {tool,args} objects")
     p=sub.add_parser("cancel")
     p.add_argument("request_id")
     p.add_argument("--confirm",action="store_true")
@@ -141,12 +172,14 @@ def main():
         args=parser.parse_args()
         if args.command=="tools":
             data=asyncio.run(_sdk_request())
+        elif args.command=="batch":
+            data=asyncio.run(_sdk_request(batch=batch_arguments(args.args)))
         elif args.command=="query":
             data=call(query_arguments(args.args),tool=args.tool)
         else:
             data=call(request_for(args),tool="get_resources" if args.command=="checkpoint" else "engineering_action")
         print(json.dumps(data,ensure_ascii=False,indent=2))
-        return 0 if data.get("ok") or data.get("status") in ("running","scheduled","cancelled") else 1
+        return 0 if (data.get("ok") and data.get("status")!="partial") or data.get("status") in ("running","scheduled","cancelled") else 1
     except Exception as exc:
         # SDK transport failures can be ExceptionGroups. A failed response
         # does not establish whether a write reached the server.
