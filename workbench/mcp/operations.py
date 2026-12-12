@@ -198,6 +198,31 @@ class Operations:
         Transfer is copy/verify/publish, not source deletion. Cleanup preview
         does not authorize permanent deletion. No arbitrary route or path.
         """
+        if operation == "training_release":
+            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",recipe_id):
+                fail("exact canonical parent training identity required")
+            async def post(payload):
+                async with httpx.AsyncClient(base_url=self.workbench.base_url,timeout=120,trust_env=False,follow_redirects=False) as client:
+                    response=await client.post("/api/training/release-slot",json={"benchmark":"b1k2026","device":"a100",**payload})
+                value=response.json()
+                if response.status_code not in (200,202) or not isinstance(value,dict) or value.get("error"):
+                    fail(str(value.get("error","release rejected"))[:1000] if isinstance(value,dict) else "invalid slot release response")
+                return value
+            plan=await post({"run":recipe_id,"preview":True})
+            token=plan.get("expected_cleanup_digest")
+            if plan.get("run")!=recipe_id or plan.get("state")!="preview" or not re.fullmatch(r"[a-f0-9]{64}",str(token)):
+                fail("native release preview identity mismatch")
+            if preview:
+                return dict(ok=True,status="preview",preview_sha256=token,release=plan)
+            if preview_sha256!=token:
+                fail("matching slot release preview required")
+            try:
+                receipt=await post({"run":recipe_id,"preview":False,"expected_cleanup_digest":token})
+            except (httpx.HTTPError,WorkbenchError,ValueError) as exc:
+                return dict(ok=False,status="submission_unknown",run=recipe_id,error=str(exc)[:1000],
+                            note="Inspect native archive, binding archive and allocation before retrying.")
+            return dict(ok=receipt.get("state")=="released" and receipt.get("run")==recipe_id,
+                        status="released" if receipt.get("state")=="released" and receipt.get("run")==recipe_id else "submission_unknown",release=receipt)
         if operation in ("cleanup_preview","cleanup_status"):
             params={"action":"preview" if operation=="cleanup_preview" else "status"}
             if operation=="cleanup_status":
