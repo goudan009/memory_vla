@@ -28,3 +28,30 @@ class EngineeringCliTests(unittest.TestCase):
         self.assertEqual(req,dict(action="receipt",request_id="eng-test-01",artifacts=["result.txt"],offset=4096,limit=8192))
     def test_client_has_fixed_endpoint(self):
         self.assertEqual(cli.URL,"http://127.0.0.1:8767/mcp")
+
+
+    def test_query_only_allows_read_tools(self):
+        from unittest.mock import AsyncMock
+        with patch.object(cli,"_sdk_request",new=AsyncMock(return_value={"ok":True})) as sdk:
+            self.assertTrue(cli.call({"view":"health"},tool="get_resources")["ok"])
+            sdk.assert_awaited_once_with("get_resources",{"view":"health"})
+            for tool in ("control_job","agent_control","sync_git","preview_job","unknown"):
+                with self.assertRaises(ValueError):
+                    cli.call({},tool=tool)
+            self.assertEqual(sdk.await_count,1)
+
+    def test_query_arguments_rejects_non_object(self):
+        self.assertEqual(cli.query_arguments('{"view":"health"}'),{"view":"health"})
+        for value in ("[]","null","true","x"*65537):
+            with self.assertRaises(ValueError):
+                cli.query_arguments(value)
+
+    def test_result_validation(self):
+        from types import SimpleNamespace
+        self.assertEqual(cli._result_value(SimpleNamespace(isError=False,structuredContent={"ok":True},content=[])),{"ok":True})
+        self.assertEqual(cli._result_value(SimpleNamespace(isError=False,structuredContent=None,content=[SimpleNamespace(type="text",text='{"ok":false}') ])),{"ok":False})
+        for result in (SimpleNamespace(isError=True,structuredContent={},content=[]),
+                       SimpleNamespace(isError=False,structuredContent=None,content=[]),
+                       SimpleNamespace(isError=False,structuredContent={"data":"x"*cli.MAX_RESPONSE},content=[])):
+            with self.assertRaises(ValueError):
+                cli._result_value(result)
