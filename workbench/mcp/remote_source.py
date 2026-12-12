@@ -18,8 +18,25 @@ def valid_source_name(name):
 
 def build(work,entry):
     work=Path(work).resolve(strict=True)
-    names=git(work,"ls-files","-z","--",*SOURCE_ROOTS).split("\0")
-    names=sorted(set(n for n in names if valid_source_name(n)))
+    records=git(work,"ls-files","--stage","-z","--",*SOURCE_ROOTS).split("\0")
+    names=[]
+    omitted=[]
+    for row in records:
+        if not row:
+            continue
+        meta,name=row.split("\t",1)
+        if not valid_source_name(name):
+            continue
+        mode,_,stage=meta.split()
+        if stage!="0":
+            raise ValueError("unmerged source index")
+        if mode=="120000":
+            omitted.append(name)
+            continue
+        if mode not in ("100644","100755"):
+            raise ValueError("unsupported tracked source mode: "+name)
+        names.append(name)
+    names=sorted(set(names))
     if entry not in names or len(names)>MAX_SOURCE_FILES:
         raise ValueError("entry absent or source file count exceeds budget")
     files={}
@@ -35,4 +52,4 @@ def build(work,entry):
         if size>MAX_SOURCE_BYTES:
             raise ValueError("source bundle exceeds budget")
         files[name]={"sha256":hashlib.sha256(raw).hexdigest(),"content":base64.b64encode(raw).decode("ascii")}
-    return files
+    return files,sorted(omitted)

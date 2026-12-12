@@ -280,7 +280,7 @@ def preview(branch, commit, tests, runtime_profile="auto", script=None, args=Non
     plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split,gpu_index)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     if plan["runtime_profile"] in ("a100_cpu","a100_gpu","a100_repo_cpu","a100_repo_gpu"):
-        return dict(ok=True,status="preview",plan=plan,preview_sha256=sha,sandbox="A100 offline bubblewrap, selected GPU" if gpu_index is not None else "A100 offline bubblewrap, CPU only",prerequisites={"remote_config":True},note="Remote prerequisites checked at execution; standalone script only.")
+        return dict(ok=True,status="preview",plan=plan,preview_sha256=sha,sandbox="A100 offline bubblewrap, selected GPU" if gpu_index is not None else "A100 offline bubblewrap, CPU only",prerequisites={"remote_config":True},note="Remote prerequisites checked at execution; tracked Python source bundle." if plan["runtime_profile"].startswith("a100_repo_") else "Remote prerequisites checked at execution; standalone script only.")
     try:
         profile=plan["runtime_profile"]
         interpreter = (registered_b1k_runtime()[0] if profile == "b1k_cpu"

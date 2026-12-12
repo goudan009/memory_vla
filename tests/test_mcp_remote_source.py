@@ -21,9 +21,14 @@ class RemoteSourceTests(unittest.TestCase):
             (root/"src/helper.py").write_text("X=55")
             (root/"src/untracked.py").write_text("not included")
             (root/"src/config.json").write_text("{}")
-            with patch("workbench.mcp.remote_source.git",return_value=entry+"\0src/helper.py\0src/config.json\0"):
-                bundle=build(root,entry)
+            def record(name,mode="100644"):
+                return mode+" "+"a"*40+" 0\t"+name+"\0"
+            (root/"src/alias.py").symlink_to("/etc/passwd")
+            entries=record(entry)+record("src/helper.py")+record("src/config.json")+record("src/alias.py","120000")
+            with patch("workbench.mcp.remote_source.git",return_value=entries):
+                bundle,omitted=build(root,entry)
                 self.assertEqual(set(bundle),{entry,"src/helper.py"})
+                self.assertEqual(omitted,["src/alias.py"])
                 (root/"src/helper.py").unlink()
                 (root/"src/helper.py").symlink_to("/etc/passwd")
                 with self.assertRaises(ValueError):build(root,entry)

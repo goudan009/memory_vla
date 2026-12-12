@@ -230,9 +230,12 @@ def run(work,result,log,plan,cancel_file,wait_process):
     raw=script.read_bytes()
     payload=dict(script=base64.b64encode(raw).decode("ascii"),script_sha256=hashlib.sha256(raw).hexdigest(),
         python=profiles["native"],args=plan["args"],artifacts=plan["artifacts"],timeout=plan["timeout_seconds"],gpu=plan.get("gpu_input"))
+    bundle_note=b""
     if plan["runtime_profile"] in ("a100_repo_cpu","a100_repo_gpu"):
         from workbench.mcp.remote_source import build
-        payload["source_bundle"]=build(work,plan["test_files"][0])
+        bundle,omitted=build(work,plan["test_files"][0])
+        payload["source_bundle"]=bundle
+        bundle_note=("Committed source bundle: "+json.dumps({"files":len(bundle),"excluded_tracked_symlinks":omitted})+"\n").encode()
         payload["entry"]=plan["test_files"][0]
     if plan["runtime_profile"]=="a100_gpu" and plan["test_files"]==["tests/engineering/cuda_environment_probe.py"]:
         payload["cuda_environment_diagnostic"]=True
@@ -267,7 +270,7 @@ def run(work,result,log,plan,cancel_file,wait_process):
     rawlog=base64.b64decode(value["log"],validate=True)
     if len(rawlog)>8388608:
         raise ValueError("remote log exceeds budget")
-    log.write_bytes(rawlog)
+    log.write_bytes((bundle_note+rawlog)[:8388608])
     for name,data in value["artifacts"].items():
         if name not in plan["artifacts"]:
             raise ValueError("unexpected remote output")
