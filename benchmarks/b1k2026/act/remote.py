@@ -743,7 +743,11 @@ def dispatch(action: str, payload: dict, settings: dict) -> dict:
         job = matches[0]
         if job.get("checkpoint_sha256") != payload.get("checkpoint_sha256"):
             raise ValueError("ACT 远端推理 checkpoint 已变化")
-        checkpoint = (job.get("checkpoint") or {}).get("path")
+        checkpoint_value = job.get("checkpoint")
+        checkpoint = checkpoint_value.get("path") if isinstance(checkpoint_value, dict) else checkpoint_value
+        serve = job.get("serve_spec") or {}
+        if serve.get("checkpoint") != {"path": checkpoint} or serve.get("checkpoint_sha256") != payload.get("checkpoint_sha256"):
+            raise ValueError("ACT 远端推理服务身份不一致")
         if checkpoint != payload.get("checkpoint"):
             raise ValueError("ACT 远端推理 checkpoint 路径已变化")
         if not Path(checkpoint).is_dir():

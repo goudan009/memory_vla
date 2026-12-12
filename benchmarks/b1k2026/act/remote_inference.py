@@ -177,7 +177,7 @@ class RemoteACTInferenceManager:
             "external_verifier": {
                 "kind": "act",
                 "ssh_host": self.host,
-                "project": source["source_root"],
+                "project": self.training.project,
                 "source_root": source["source_root"],
                 "source_commit": source["source_commit"],
                 "source_digest": source["source_digest"],
@@ -259,10 +259,7 @@ class RemoteACTInferenceManager:
             external_verifier={
                 "kind": "act",
                 "ssh_host": self.host,
-                "project": (
-                    (serve_spec.get("source_adapter") or {}).get("path")
-                    or serve_spec.get("adapter_source")
-                ),
+                "project": self.training.project,
                 "source_root": (
                     (serve_spec.get("source_adapter") or {}).get("path")
                     or serve_spec.get("adapter_source")

@@ -423,6 +423,7 @@ class RemoteACTInferenceManagerTest(unittest.TestCase):
                 prepared["serve_spec"]["external_verifier"]["source_root"],
                 source["source_root"],
             )
+            self.assertEqual(prepared["serve_spec"]["external_verifier"]["project"], training.project)
 
     def test_resolve_returns_external_remote_process_identity(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -448,6 +449,7 @@ class RemoteACTInferenceManagerTest(unittest.TestCase):
             self.assertEqual(value["state"], "ready")
             self.assertEqual(value["external_process"]["pid"], 321)
             self.assertEqual(value["external_verifier"]["kind"], "act")
+            self.assertEqual(value["external_verifier"]["project"], training.project)
             json.dumps(value)
 
 
@@ -501,3 +503,24 @@ def test_act_remote_first_inference_start_creates_log_directory(tmp_path):
          mock.patch.object(act_remote, "_process_ticks", side_effect=lambda pid: 124 if pid == 12346 else None):
         retry = act_remote._inference_start(settings, payload)
     assert retry["pid"] == 12346
+
+
+def test_act_remote_verify_reads_project_registry_and_string_checkpoint(tmp_path):
+    ckpt = tmp_path / "checkpoint"
+    ckpt.mkdir()
+    project = tmp_path / "project"
+    source = tmp_path / "snapshot"
+    source.mkdir()
+    settings = {"project": str(project), "source_root": str(source)}
+    sha = "a" * 64
+    marker = act_remote._record_dir(settings, "inference") / "port-5596-123.json"
+    act_remote._atomic_json(marker, {"method_family":"ACT", "pid":123, "start_ticks":456,
+        "port":5596, "state":"ready", "checkpoint":str(ckpt), "checkpoint_sha256":sha,
+        "serve_spec":{"checkpoint":{"path":str(ckpt)}, "checkpoint_sha256":sha}})
+    payload = {"pid":123,"start_ticks":456,"port":5596,"checkpoint":str(ckpt),"checkpoint_sha256":sha}
+    with mock.patch.object(act_remote, "_process_ticks", return_value=456), \
+         mock.patch.object(act_remote, "urlopen"):
+        assert act_remote.dispatch("inference_verify", payload, settings)["verified"] is True
+        with mock.patch.object(act_remote, "_process_ticks", return_value=457):
+            with __import__("pytest").raises(ValueError, match="进程身份"):
+                act_remote.dispatch("inference_verify", payload, settings)
