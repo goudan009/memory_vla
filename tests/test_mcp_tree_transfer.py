@@ -31,7 +31,7 @@ def test_multibatch_file_and_resume_tail(tmp_path,monkeypatch):
         f.truncate(96*1024+17)
         f.seek(95*1024);f.write(b"end")
     p,r=begin(call,source,target)
-    assert r["copied_bytes"]==16*1024*1024 and not target.exists()
+    assert r["copied_bytes"]==tree.BATCH and not target.exists()
     # Simulate bytes written before the durable offset update.
     stage=b/(".mcp-stage-tree-"+p["token"])/"payload"
     with stage.open("ab") as f:f.write(b"uncommitted tail")
