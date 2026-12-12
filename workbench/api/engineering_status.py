@@ -268,7 +268,8 @@ def _engineering_jobs(root):
                        for k,v in artifacts.items() if isinstance(v,dict)][:4],
             data_id=(plan.get("data_input") or {}).get("data_id"),
             gpu_index=(plan.get("gpu_input") or {}).get("index")))
-    return dict(total=data["total"], jobs=jobs, shown=len(jobs),
+    from workbench.mcp.diagnostic_catalog import list_recipes
+    return dict(total=data["total"], jobs=jobs, shown=len(jobs), recipes=list_recipes(),
                 active=sum(j["status"] in ("scheduled","running") for j in jobs))
 
 

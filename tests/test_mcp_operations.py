@@ -84,6 +84,16 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(WorkbenchError):
             await self.ops.storage_workflow("cleanup_status",cleanup_job_id="../bad")
 
+    async def test_native_act_log_alias_and_evaluation_log(self):
+        self.jobs.row={"run":"b1k2026__act__task40__engineering002"}
+        self.wb.responses["/api/training/detail"]={"log":"Traceback\nRuntimeError: sample"}
+        value=await self.ops.artifact("training","engineering002","log_tail")
+        self.assertTrue(value["available"])
+        self.assertIn("RuntimeError",value["value"])
+        self.jobs.details={"log_tail":"evaluation error"}
+        value=await self.ops.artifact("evaluation","eval123","log_tail")
+        self.assertEqual(value["value"],"evaluation error")
+
     async def test_checkpoint_metadata_exact_identity_and_no_raw_contents(self):
         import json
         path="/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train011/step020000/checkpoint"

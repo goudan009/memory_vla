@@ -710,7 +710,7 @@ async def job_action(kind: Literal["training","inference","evaluation","benchmar
 
 
 @mcp.tool(name="engineering_action", title="Engineering deployment, tests, safe restart and receipt",
-    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. No arbitrary command or delete.",
+    description="action=deploy: expected_commit and request_id, native A100 snapshot. action=test: registered CPU suite; suite=isolated accepts branch, exact expected_commit, 1..12 test_files or a committed tests/engineering/*.py script with bounded args and text artifacts, runtime_profile=auto/service/b1k_cpu/gr00t_cpu; preview then submit with matching preview_sha256. action=restart: target=workbench/mcp/both, expected_commit; preview defaults true, submit with preview=false, matching preview_sha256 and unique request_id. Verified independent native evaluations, remote A100 training/inference and durable queue waits may continue; only unsafe or unknown workers and in-flight submissions block restart. Independent maintenance timer writes final receipt. action=receipt: exact prior request_id, no replay. Isolated CPU tests support timeout_seconds=1..300 and background=true for independent durable worker submission. action=history (or action=receipt, receipt_view=history): paginated test metadata; action=log: request_id, byte offset and limit; action=cancel_test: exact running test request_id, preview=false requests cooperative cancellation. Script mode may mount data_id=task40_native and data_split=train/validation read-only under /inputs. diagnostic_id=list with action=receipt lists fixed recipes; diagnostic_id with action=test/suite=isolated runs the same fixed recipe using exact branch/commit and required data_split or local gpu_index. No arbitrary command or delete.",
     annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
 async def engineering_action(action: Literal["deploy","test","receipt","restart","history","log","cancel_test"],
         request_id: str, expected_commit: str="", device: Literal["a100"]="a100",
@@ -723,7 +723,29 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         artifacts: list[str] | None=None, timeout_seconds: int=60,
         offset: int=0, limit: int=20,
         receipt_view: Literal["detail","history","log","cancel_test"]="detail", background: bool=False, data_id: str | None=None, data_split: str | None=None,
-        storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None, gpu_index: int | None=None) -> dict[str,Any]:
+        storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None, gpu_index: int | None=None, diagnostic_id: str | None=None) -> dict[str,Any]:
+    if diagnostic_id is not None:
+        from workbench.mcp.diagnostic_catalog import list_recipes, resolve
+        if diagnostic_id == "list" and action == "receipt" and storage_operation is None:
+            return dict(ok=True,status="ok",recipes=list_recipes())
+        if (action != "test" or suite != "isolated" or storage_operation is not None
+                or script is not None or test_files is not None or script_args is not None
+                or artifacts is not None or data_id is not None or runtime_profile != "auto"
+                or timeout_seconds != 60):
+            return _missing("registered diagnostic uses fixed recipe; supply branch, commit, split or GPU only")
+        try:
+            cfg=resolve(diagnostic_id,data_split,gpu_index)
+        except ValueError as exc:
+            return _error_result(exc)
+        script=cfg["script"]
+        script_args=cfg.get("script_args")
+        artifacts=cfg["artifacts"]
+        runtime_profile=cfg["runtime_profile"]
+        timeout_seconds=cfg["timeout_seconds"]
+        data_id=cfg.get("data_id")
+        data_split=cfg.get("data_split")
+        gpu_index=cfg.get("gpu_index")
+        background=True
     if storage_operation is not None:
         if action != 'receipt' or receipt_view != 'detail':
             return _missing('storage operation uses action=receipt compatibility route')

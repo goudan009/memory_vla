@@ -43,6 +43,8 @@ def call(arguments, tool="engineering_action"):
 
 
 def request_for(args):
+    if args.command=="catalog":
+        return dict(action="receipt",request_id="diagnostic-catalog",diagnostic_id="list")
     if args.command=="checkpoint":
         return dict(view="storage",action="browse",host=args.host,path=args.path,checkpoint_sha256=args.sha256)
     if args.command in ("preview","submit"):
@@ -52,7 +54,7 @@ def request_for(args):
             raise ValueError("engineering config too large")
         cfg=json.loads(raw)
         allowed={"request_id","branch","expected_commit","script","script_args","artifacts",
-                 "test_files","runtime_profile","timeout_seconds","data_id","data_split","gpu_index"}
+                 "test_files","runtime_profile","timeout_seconds","data_id","data_split","gpu_index","diagnostic_id"}
         if not isinstance(cfg,dict) or set(cfg)-allowed:
             raise ValueError("unsupported engineering config fields")
         if not all(cfg.get(k) for k in ("request_id","branch","expected_commit")):
@@ -86,6 +88,7 @@ def main():
         p.add_argument("--offset",type=int,default=0)
         p.add_argument("--limit",type=int,default=20 if name=="history" else 12000)
     sub.add_parser("status").add_argument("request_id")
+    sub.add_parser("catalog")
     p=sub.add_parser("cancel")
     p.add_argument("request_id")
     p.add_argument("--confirm",action="store_true")

@@ -604,9 +604,13 @@ class JobControl:
                 for key in ("resume", "additional_training", "queue", "error"):
                     if key in detail_job:
                         result[key] = detail_job[key]
-            for key in ("epoch_progress", "checkpoint_index", "log_tail"):
+            for key in ("epoch_progress", "checkpoint_index", "log_tail", "timing"):
                 if key in detail:
                     result[key] = detail[key][-12000:] if isinstance(detail[key], str) else detail[key]
+            # ACT native detail names the actual text field "log", while
+            # the summary's log field is only the path. Never read a supplied path.
+            if not result.get("log_tail") and isinstance(detail.get("log"), str):
+                result["log_tail"] = detail["log"][-12000:]
         elif kind == "benchmark":
             detail = await self.workbench._request("/api/benchmarks/detail", params={"run": job_id})
             if not isinstance(detail, dict) or _identity(kind, detail) != job_id:

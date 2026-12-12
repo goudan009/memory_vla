@@ -366,16 +366,18 @@ class Operations:
             data = await self.workbench._request("/api/training/detail",params={
                 "benchmark":BENCHMARK,"device":"a100","run":row.get("run") or job_id})
             value = data.get(artifact)
+            if artifact=="log_tail" and not value and isinstance(data.get("log"),str):
+                value=data["log"][-12000:]
         elif kind == "benchmark":
             data = await self.jobs.detail(kind,job_id)
             if artifact not in ("reports","log_tail","source_digest","output"):
                 fail("unsupported benchmark artifact")
             value = data["job"].get(artifact)
         elif kind == "evaluation":
-            if artifact in ("episodes","job"):
+            if artifact in ("episodes","job","log_tail"):
                 value = (await self.jobs.detail(kind,job_id))["job"]
-                if artifact == "episodes":
-                    value = value.get("episodes")
+                if artifact in ("episodes","log_tail"):
+                    value = value.get(artifact)
             elif artifact in ("results.json","job.json","episodes.jsonl"):
                 run = _evaluation_reference(row)
                 async with httpx.AsyncClient(base_url=self.workbench.base_url,
