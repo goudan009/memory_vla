@@ -87,7 +87,7 @@ class NativeInferenceManager:
         return gpus
 
     def prepare(self, request, *, check_port=True):
-        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle'}
+        allowed = {'checkpoint', 'gpu_index', 'port', 'source_dir', 'python_path', 'task', 'language_mode', 'spatial_diagnostics', 'residual_diagnostic', 'behavior_seed', 'visual_grounding', 'lifecycle', 'execution_steps'}
         if not isinstance(request, dict) or set(request) - allowed:
             raise ValueError('不支持的 N1.7 推理参数')
         diagnostic_mode = any(request.get(k) is not None and request.get(k) is not False
@@ -114,6 +114,16 @@ class NativeInferenceManager:
             payload['language_mode'] = identity['language_mode']
             payload['version'] = identity['version']
         spec = self.launch._v12_prepare(payload, policy_only=True)
+        if 'execution_steps' in request:
+            from .action_chunk import validate_execution_steps
+            if official or diagnostic_mode:
+                raise ValueError('action chunk is an explicit self-trained engineering comparison only')
+            steps = validate_execution_steps(request['execution_steps'], spec['checkpoint']['valid_action_steps'])
+            spec['execution_steps'] = steps
+            spec['control_mode'] = 'receeding_horizon'
+            argv = list(spec['argv'])
+            argv[argv.index('--control-mode') + 1] = spec['control_mode']
+            spec['argv'] = argv
         gpus = self._gpus()
         if not any(g['index'] == spec['gpu_index'] for g in gpus):
             raise ValueError('所选推理 GPU 不存在')
