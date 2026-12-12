@@ -434,3 +434,30 @@ def test_reaper_checks_additional_manager_even_if_native_fails(tmp_path):
         assert checked.wait(1)
     finally:
         pipe.close()
+
+
+def test_uncertain_receipt_never_claimed_submitted_or_replayed(tmp_path):
+    class LostReceipt(Evaluation):
+        def start(self,request):
+            self.starts+=1
+            return {"state":"running"}
+    ev=LostReceipt()
+    pipe=build(tmp_path,Policy(),ev)
+    req=request(False)
+    pipe.submit(req)
+    job=finished(pipe)
+    assert job["state"]=="failed" and job["error_phase"]=="evaluation_receipt"
+    assert pipe.submit(dict(req,id="pipe_test_second_123"))["id"]==req["id"]
+    assert ev.starts==1
+    # Different seed is independent work, not global blockage.
+    other=dict(req,id="pipe_test_third_123",evaluation=dict(req["evaluation"],seed=43))
+    assert pipe.submit(other)["id"]==other["id"]
+
+def test_reaper_health_exposes_backend_failure(tmp_path):
+    pipe=build(tmp_path,Policy(),Evaluation())
+    pipe._reaper_observe("pipeline")
+    pipe._reaper_observe("managed_0",ValueError("inventory unavailable"))
+    result=pipe.reaper_snapshot()
+    assert result["state"]=="degraded" and result["checks"]["managed_0"]["error"]=="inventory unavailable"
+    pipe._reaper_observe("managed_0")
+    assert pipe.reaper_snapshot()["state"]=="checked"
