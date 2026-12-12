@@ -32,6 +32,17 @@ GitHub main 仅作为正式代码、测试、版本化实验方案、可复现�
 
 MCP 固定维护五类共10个公共工具（见 [MCP 手册](workbench/mcp/README.md)），新增工作台能力优先扩展已有入口的 view/action/operation，不再逐功能新增工具。原生作业统一使用 `preview_job` / `control_job`；资源和诊断分别使用 `get_resources` / `get_results`；本地 Agent 使用 `agent_query` / `agent_control`。A6000 是可选设备，不通不阻塞 4090/A100。工具升级仅重载现有 MCP 服务并刷新客户端，不重启工作台或 GPU 作业。
 
+### 本地 MCP 客户端调用规则
+
+本地 Agent 优先调用已发现的原生 MCP 工具；若工具发现为空，不等于服务离线。使用已安装的 MCP 专用 Python 环境，从仓库根目录运行固定 SDK 客户端：
+```sh
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli tools
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli query get_resources --args '{"view":"health"}'
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli query get_experiments --args '{"view":"list","limit":3}'
+~/.venvs/memory-vla-mcp/bin/python -m workbench.mcp.engineering_cli query get_git_status --args '{"view":"status"}'
+```
+正式 SDK 初始化、工具列表和查询均使用同一 8767 MCP 服务。query 仅允许五个只读工具（资源、实验、结果、Git、Agent）；工程写操作仍使用原有 preview/submit 和 request_id，正式作业由云端调度。不得自行构造 HTTP/JSON-RPC 请求、改变地址、安装环境或绕过权限；SDK 失败如实记录错误类型，不重复提交写操作。工具发现失败与 SDK 失败分开报告。
+
 ### 通用工程作业：云端和本地 Agent 共用
 
 云端通过 engineering_action；本地 Agent 优先通过已授权的同一个 MCP，或在仓库根目录用 `python3 -m workbench.mcp.engineering_cli`。两者共用预览、提交、状态、日志、取消、回执和注册数据输入；不要自建 Python/Shell 启动器、测试队列或日志目录。先查历史复用同用途脚本；缺少诊断脚本由云端写入明确版本的 tests/engineering/，缺少通用能力由云端补公共接口。本地 Agent 只按授权的工程测试任务提交，不独立决定科研配方或启动正式训练、推理、评估。不新增 Agent、权限或网络放行；若本机沙箱拒绝 8767，记录阻塞，不绕过。具体命令见 MCP 手册。
