@@ -55,6 +55,7 @@ ADAPTER_FILES = ('benchmarks/b1k2026/training/worker.py',
     'benchmarks/b1k2026/training/config.py', 'benchmarks/b1k2026/training/workbench.py',
     'benchmarks/b1k2026/training/remote_workbench.py', 'train/run_identity.py',
     'benchmarks/b1k2026/identity.py', 'benchmarks/b1k2026/artifact_paths.py',
+    'benchmarks/b1k2026/version_registry.py',
     'workbench/jobs/training_queue.py')
 PREFLIGHT_EXECUTION_FILES = ('benchmarks/b1k2026/training/worker.py',
     'benchmarks/b1k2026/training/performance.py',
@@ -186,15 +187,19 @@ class V12TrainingManager:
     def options(self):
         verified = verified_engineering_run(self.root, self.upstream, self.python)
         preflight = self.accepted_preflight() if self.device else None
-        versions = {B1K2026_VERSION:dict(MODEL_VERSIONS[B1K2026_VERSION],launch_ready=bool(preflight))}
-        versions['V_0_1']=dict(MODEL_VERSIONS['V_0_1'],launch_ready=False,
-            reason='真实几何凭证与历史K科研决策逐请求核验；preview可用')
-        versions['V_0_2']=dict(MODEL_VERSIONS['V_0_2'],launch_ready=False,
-            reason='支持原 Train009 FK pilot 与独立 generic 20k FK 队列，显式配方逐请求核验')
-        versions['V_0_3']=dict(MODEL_VERSIONS['V_0_3'],launch_ready=False,
-             reason='V0.3: 正式20k需同编号4步真实恢复验收；推理另行验收')
-        visual_number = allocate_train_number(self.experiment_root / 'Output/B1k2026/v0/v03',
-             identity_root=self.device.get('identity_root', self.experiment_root))
+        from benchmarks.b1k2026.version_registry import VERSION_SPECS
+        versions={}
+        allocations={}
+        for version,spec in VERSION_SPECS.items():
+            folder=spec["folder"]
+            ordinal=allocate_train_number(self.experiment_root / 'Output/B1k2026/v0' / folder,
+                         identity_root=self.device.get('identity_root', self.experiment_root))
+            allocations[version]=dict(run_id=run_id(ordinal,folder),
+                preflight_run_id=preflight_id(ordinal,1,folder),formal_training_number=ordinal)
+            versions[version]=dict(MODEL_VERSIONS[version],
+                launch_ready=bool(preflight) if version==B1K2026_VERSION else False,
+                preview_ready=True,runtime_profile=spec["runtime"],
+                reason="显式配方逐请求预检；历史通用验收字段不代表该配方无法提交")
         datasets = [dict(path='/nvme3/datasets/b1k2026-task0-task40',tasks=[0,40],ready=False,
                          reason='需显式 split、语言选择和独立 train-only statistics')]
         manifest = Path(self.device.get('dataset_manifest','/nonexistent'))
@@ -204,8 +209,6 @@ class V12TrainingManager:
                            tasks=data['views']['train']['tasks'],ready=True,
                            train_episodes=len(data['views']['train']['episodes']),
                            validation_episodes=len(data['views']['validation']['episodes']))]
-        number = allocate_train_number(self.experiment_root / 'Output/B1k2026/v0/v00',
-            identity_root=self.device.get('identity_root', self.experiment_root))
         reservations = []
         for row in self.snapshot()['jobs']:
             if row.get('category') != 'engineering_test' or '__preflight' not in row['run']:
@@ -215,21 +218,11 @@ class V12TrainingManager:
                 reservations.append(dict(run_id=row['run'].split('__preflight')[0],
                     preflight_run_id=row['run'],state=row['state'],request=saved['request']))
         return dict(device_id=self.device_id, device_label=self.label, benchmark='b1k2026',
-            next_training_identity=dict(run_id=run_id(number), preflight_run_id=preflight_id(number, 1),
-                                        formal_training_number=number),
-            method_training_identities={'V_0_3':dict(run_id=run_id(visual_number,'v03'),
-                 preflight_run_id=preflight_id(visual_number,1,'v03'),formal_training_number=visual_number), 'V_0_2':dict(run_id=run_id(allocate_train_number(
-                self.experiment_root/'Output/B1k2026/v0/v02',
-                identity_root=self.device.get('identity_root', self.experiment_root)),'v02'),
-                formal_training_number=allocate_train_number(self.experiment_root/'Output/B1k2026/v0/v02',
-                identity_root=self.device.get('identity_root', self.experiment_root))),
-                'V_0_1':dict(run_id=run_id(allocate_train_number(
-                self.experiment_root/'Output/B1k2026/v0/v01',
-                identity_root=self.device.get('identity_root', self.experiment_root)),'v01'),
-                formal_training_number=allocate_train_number(self.experiment_root/'Output/B1k2026/v0/v01',
-                identity_root=self.device.get('identity_root', self.experiment_root)))},
+            next_training_identity=allocations[B1K2026_VERSION],
+            method_training_identities={version:row for version,row in allocations.items() if version!=B1K2026_VERSION},
             training_reservations=sorted(reservations,key=lambda r:r['preflight_run_id'],reverse=True),
-            model_versions=versions if preflight else {}, registered_model_versions=versions,
+            model_versions=versions, registered_model_versions=versions,
+            preview_is_authoritative=True,
             version=B1K2026_VERSION, display_version=B1K2026_DISPLAY_VERSION, method_family=B1K2026_FAMILY,
             formal_training_available=bool(preflight), engineering_training_verified=bool(verified),
             accepted_preflight=preflight,
@@ -351,8 +344,9 @@ class V12TrainingManager:
             raise ValueError('visual geometry recipe fields require V0.3')
         candidate = identity['model_version']=='V_0_1'
         fk_candidate = identity['model_version']=='V_0_2'
-        if identity['model_version'] not in (B1K2026_VERSION,'V_0_1','V_0_2','V_0_3') or type(request.get('engineering_only')) is not bool:
-            raise ValueError('explicit B1K-2026 V0_0 training category required')
+        from benchmarks.b1k2026.version_registry import VERSION_SPECS
+        if identity['model_version'] not in VERSION_SPECS or type(request.get('engineering_only')) is not bool:
+            raise ValueError('explicit registered B1K-2026 training category required')
         from .paired_baseline import selected as paired_selected
         paired = paired_selected(request)
         from .quantile_baseline import selected as quantile_selected
