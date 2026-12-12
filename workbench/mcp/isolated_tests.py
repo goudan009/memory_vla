@@ -30,6 +30,9 @@ ORIGINS = {
     "ssh://git@github.com/goudan009/memory_vla.git",
 }
 TIMEOUT = 60
+FETCH_TIMEOUT = 180
+CHECKOUT_TIMEOUT = 120
+GIT_TIMEOUT = 45
 MAX_LOG = 12000
 
 
@@ -45,7 +48,8 @@ def validate(branch, commit, tests):
         raise ValueError("choose 1..12 explicit tests/test_*.py paths")
     if len(set(tests))!=len(tests):
         raise ValueError("duplicate test path")
-    return dict(branch=branch,expected_commit=commit,test_files=tests,timeout_seconds=TIMEOUT)
+    return dict(branch=branch,expected_commit=commit,test_files=tests,timeout_seconds=TIMEOUT,
+                fetch_timeout_seconds=FETCH_TIMEOUT,checkout_timeout_seconds=CHECKOUT_TIMEOUT)
 
 
 def preview(branch, commit, tests):
@@ -101,10 +105,11 @@ def git(cwd,*args, missing_ok=False, fetch_proxy=None, fetch_origin=None):
         env.update(GIT_CONFIG_COUNT="1",
                    GIT_CONFIG_KEY_0=f"http.{fetch_origin}.proxy",
                    GIT_CONFIG_VALUE_0=fetch_proxy)
+    timeout = FETCH_TIMEOUT if args[0]=="fetch" else CHECKOUT_TIMEOUT if args[:2]==("worktree","add") else GIT_TIMEOUT
     proc=subprocess.run(["/usr/bin/git","-c","core.hooksPath=/dev/null",
             "-c","protocol.file.allow=never","-C",str(cwd),*args],
             env=env,stdin=subprocess.DEVNULL,capture_output=True,text=True,
-            timeout=45,check=False)
+            timeout=timeout,check=False)
     if proc.returncode == 1 and missing_ok and args[:2] == ("config","--get-urlmatch"):
         return None
     if proc.returncode:
