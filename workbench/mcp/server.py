@@ -599,7 +599,8 @@ async def get_request_status(request_id: str) -> dict[str, Any]:
             # the observed job, not proof this specific request created it.
             # Missing or ambiguous rows never authorize retry or number reuse.
             try:
-                job = await job_control.detail(target["kind"], target["job_id"])
+                detail = await job_control.detail(target["kind"], target["job_id"])
+                job = detail.get("job") or {}
                 if job.get("id") != target["job_id"]:
                     raise WorkbenchError("invalid_response", "Native job identity mismatch")
                 result["native_observation"] = {"status": "observed", "job_id": job["id"],
