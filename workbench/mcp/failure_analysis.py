@@ -5,9 +5,13 @@ UNKNOWN_CODES={"submission_unknown","invalid_response","inventory_unavailable","
 TERMINAL={"complete","completed","failed","cancelled","stopped","exited","interrupted"}
 
 def classify_error(code):
-    if code=="submission_unknown":
+    if code in ("submission_unknown","SUBMISSION_UNCONFIRMED","duplicate_in_progress"):
         return dict(category="submission_uncertain",next_action="observe_exact_request_and_job",automatic_retry=False)
-    if code in ("inventory_unavailable","workbench_unreachable","invalid_response"):
+    if code in ("context_required","context_changed","context_scope_mismatch","context_unavailable","context_archived","context_provider_mismatch","context_model_unavailable","context_running_handoff"):
+        return dict(category="agent_context_precondition",next_action="review_exact_session_context_before_dispatch",automatic_retry=False)
+    if code in ("cloudcli_auth_expired","cloudcli_auth_unavailable","cloudcli_websocket_auth_failed"):
+        return dict(category="agent_auth_or_connection",next_action="check_cloudcli_health_and_existing_authentication",automatic_retry=False)
+    if code in ("inventory_unavailable","workbench_unreachable","invalid_response","cloudcli_invalid_response","cloudcli_invalid_websocket_frame"):
         return dict(category="observation_unavailable",next_action="refresh_inventory",automatic_retry=False)
     if code in ("preview_mismatch","maintenance_busy"):
         return dict(category="precondition_changed",next_action="refresh_preview_after_precondition",automatic_retry=False)
