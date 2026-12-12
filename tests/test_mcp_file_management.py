@@ -1,0 +1,90 @@
+import base64
+from pathlib import Path
+import pytest
+from workbench.resources.file_management import operate
+
+def setup_roots(tmp_path):
+    roots=[tmp_path/"project",tmp_path/"archive"]
+    def call(op, **kwargs):
+        return operate({"workspace_roots":[str(p) for p in roots],"file_request":{"op":op,**kwargs}})
+    def apply(op, **kwargs):
+        preview=call(op,**kwargs)
+        result=call(op,**kwargs,preview=False,token=preview["token"])
+        assert result["state"]=="complete", result
+        return result
+    return roots,call,apply
+
+def test_write_read_copy_move_recycle(tmp_path):
+    (a,b),call,apply=setup_roots(tmp_path)
+    x=a/"folder"
+    y=b/"folder"
+    apply("mkdir",path=str(x))
+    apply("mkdir",path=str(y))
+    p=x/"source.txt"
+    apply("write",path=str(p),text="hello 中文")
+    page=call("read",path=str(p),offset=0,limit=5)
+    assert base64.b64decode(page["base64"])==b"hello"
+    assert page["next_offset"]==5
+    q=y/"copy.txt"
+    result=apply("copy",path=str(p),destination=str(q))
+    assert result["destination_fingerprint"]["sha256"]==call("read",path=str(p))["sha256"]
+    r=y/"moved.txt"
+    moved=apply("move",path=str(p),destination=str(r))
+    assert not p.exists() and r.read_text()=="hello 中文"
+    apply("restore",path=str(p),trash_token=moved["token"])
+    assert p.read_text()=="hello 中文"
+    trash=apply("trash",path=str(p))
+    assert not p.exists()
+    apply("purge",path=str(p),trash_token=trash["token"])
+    assert not (a/".mcp-trash"/trash["token"]).exists()
+
+def test_idempotent_replay_and_stale_preview(tmp_path):
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    p=a/"folder"/"x"
+    apply("write",path=str(p),text="one")
+    preview=call("trash",path=str(p))
+    p.write_text("two")
+    with pytest.raises(ValueError,match="preview changed"):
+        call("trash",path=str(p),preview=False,token=preview["token"])
+    assert p.read_text()=="two"
+    trash=apply("trash",path=str(p))
+    p.write_text("new generation")
+    old=call("trash",path=str(p),preview=False,token=trash["token"])
+    assert old["state"]=="complete" and p.read_text()=="new generation"
+    with pytest.raises(ValueError,match="already exists"):
+        call("restore",path=str(p),trash_token=trash["token"])
+
+def test_scope_links_and_no_overwrite(tmp_path):
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    p=a/"folder"/"x"
+    apply("write",path=str(p),text="one")
+    outside=tmp_path/"outside"
+    outside.write_text("protected")
+    with pytest.raises(ValueError,match="outside"):
+        call("trash",path=str(outside))
+    link=a/"folder"/"link"
+    link.symlink_to(outside)
+    with pytest.raises(ValueError,match="symlink"):
+        call("read",path=str(link))
+    with pytest.raises(ValueError,match="already exists"):
+        call("write",path=str(p),text="replacement")
+    assert outside.read_text()=="protected"
+    assert p.read_text()=="one"
+
+def test_copy_failure_keeps_source_and_records_status(tmp_path,monkeypatch):
+    (a,b),call,apply=setup_roots(tmp_path)
+    apply("mkdir",path=str(a/"folder"))
+    apply("mkdir",path=str(b/"folder"))
+    p=a/"folder"/"x"
+    q=b/"folder"/"y"
+    apply("write",path=str(p),text="one")
+    preview=call("move",path=str(p),destination=str(q))
+    def fail(*args,**kwargs):
+        raise OSError("simulated copy failure")
+    monkeypatch.setattr("workbench.resources.file_management.os.link",fail)
+    result=call("move",path=str(p),destination=str(q),preview=False,token=preview["token"])
+    assert result["state"]=="incomplete"
+    assert p.read_text()=="one" and not q.exists()
+    assert call("status",path=str(p),token=preview["token"])["state"]=="incomplete"
