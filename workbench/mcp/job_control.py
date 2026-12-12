@@ -188,6 +188,12 @@ def _request_config(kind: str, request: dict[str, Any]) -> dict[str, Any]:
             raise _fail("explicit inference GPU and port required")
         if act and config.get("task") != 40:
             raise _fail("ACT inference currently supports Task40 only")
+        if "execution_steps" in config:
+            from benchmarks.b1k2026.inference.action_chunk import validate_execution_steps
+            try:
+                validate_execution_steps(config["execution_steps"])
+            except ValueError as exc:
+                raise _fail(str(exc)) from exc
     if kind == "evaluation":
         if config.get("protocol") != "b1k2026_websocket":
             raise _fail("native b1k2026_websocket protocol required")
