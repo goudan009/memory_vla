@@ -56,3 +56,11 @@ observations over repeated simulation only where their frame is equivalent.
 Do not expose simulator-only fields to challenge-track policy at evaluation.
 
 No whole-file removal is justified by this initial source audit alone.
+
+
+## Migration record — 2026-12-12
+
+- PR #5, merge `919b1bbefbd814671051e017f6a4d67c4f4a7a4f`: split materialization copies the verified challenge fork's `examples/b1k/r1pro.json` bytes instead of synthesizing metadata. Local dimensions remain contract assertions. Native statistics and split isolation unchanged. Direct MCP receipt `official-reuse-direct-mcp-20261212`: 15/15 passed. No existing dataset regenerated.
+- PR #6, merge `5677a6c3ceded3d917f7750f6a724c8042129a3c`: shared native HDF5 playback initialization for official replay and expert readback. Preserve RGB/224px and contact-only modes, existing camera settings, render iteration counts, raw episode selection and callbacks. Direct MCP receipt `official-playback-focused-20261212`: 10/10 passed. Expanded test set: 13 passed, 2 failed because the CPU sandbox lacks torch; same two tests fail on the previous main (12 passed, 2 failed). These are mock/contract tests, not actual simulator equivalence.
+- Both merge commits were synchronized through MCP. Existing datasets, saved snapshots and historical evaluation protocols were not rewritten. No real simulation acceptance has been run for these two migrations.
+- Next: audit native WebsocketPolicy and replay-action-chunk contract against the pinned server, official video and timeout settings, and native batched execution. Local uncommitted ACT changes in evaluation/runner.py and evaluation/workbench.py must be reconciled before editing those files. Do not change the current 1.5 timeout multiplier, video cadence, action semantics or evaluation population as a side effect of refactoring.
