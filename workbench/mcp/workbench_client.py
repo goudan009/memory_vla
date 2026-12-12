@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections import Counter
 from datetime import datetime
 from typing import Any, Iterable
@@ -71,6 +72,15 @@ def _is_active(job: dict[str, Any]) -> bool:
 
 
 def _job_id(job: dict[str, Any]) -> str:
+    # ACT native records carry both an engineering display number and a
+    # canonical run identity. Never use the short number for control/lookup.
+    if job.get("method_family")=="ACT" or job.get("version")=="ACT":
+        values={str(job[k]) for k in ("run","run_id","training_run_id","id")
+                if re.fullmatch(r"b1k2026__act__task40__engineering\d{3,}",str(job.get(k,"")))}
+        if len(values)==1:
+            return values.pop()
+        if len(values)>1 or re.fullmatch(r"engineering\d{3,}",str(job.get("id",""))):
+            return "unknown"
     for key in ("id", "job_id", "run", "training_run_id", "folder"):
         value = job.get(key)
         if value:
