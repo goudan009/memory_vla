@@ -102,6 +102,14 @@ def main():
         if p.get("gpu"):
             assert_idle(p["gpu"])
             argv+=gpu_mounts(p["gpu"])
+            # CUDA on A100 can need hardware topology and driver metadata
+            # even when just one GPU character device is exposed.
+            for name in ("/sys/devices","/sys/bus/pci","/proc/driver/nvidia/gpus","/proc/driver/nvidia/version"):
+                if Path(name).exists():
+                    argv+=["--ro-bind",name,name]
+            uvm=Path("/dev/nvidia-uvm-tools")
+            if uvm.exists() and not uvm.is_symlink() and stat.S_ISCHR(uvm.stat().st_mode):
+                argv+=["--dev-bind",str(uvm),str(uvm)]
         argv+=["--ro-bind",str(source),"/source","--bind",str(result),"/result",
                "--setenv","MEMORY_VLA_RESULT_DIR","/result","--chdir","/source",str(python),
                "/source/probe.py",*p["args"]]
