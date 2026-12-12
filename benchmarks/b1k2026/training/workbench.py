@@ -372,17 +372,13 @@ class V12TrainingManager:
         distributed = len(gpus) > 1
         stage_preflight_requested = (isinstance(request.get('stage_selection'), dict)
                                     and request['engineering_only'] is True and preflight is True)
-        if visual_candidate:
-            from .v03_visual_submission import validate_recipe
-            validate_recipe(request, device=self.device_id)
-        elif fk_candidate:
-            from .v02_fk_submission import validate_recipe
-            validate_recipe(dict(request,version=identity['model_version']), device=self.device_id)
-        elif candidate:
-            from .geometry_submission import validate_recipe
-            validate_recipe(request)
-            if not self.device or self.device_id!='a100':
+        from benchmarks.b1k2026.version_registry import validate_registered_training
+        specialized=validate_registered_training(identity['model_version'],request,self.device_id)
+        if specialized:
+            if candidate and (not self.device or self.device_id!='a100'):
                 raise ValueError('V0.1 requires authorized A100 device')
+            if not (candidate or fk_candidate or visual_candidate):
+                raise ValueError('registered method requires explicit worker and publication support')
         elif quantile_baseline:
             from .quantile_baseline import validate_recipe
             validate_recipe(dict(request,version=identity['model_version']), device=self.device_id)
