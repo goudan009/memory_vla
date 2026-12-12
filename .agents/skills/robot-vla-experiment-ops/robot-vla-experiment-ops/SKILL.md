@@ -31,6 +31,22 @@ description: 在 MemoryVLA / GR00T / B1K 仓库执行工程实验、科研训练
 
 批量只读巡检可用同一个客户端的 `batch --args`，JSON 数组包含1–8个 `{"tool":"get_resources","args":{"view":"health"}}` 形式对象；仅限上述五个只读工具，按项返回结果，partial 不算全部通过。Agent 派发回执为 submission_unknown 时，保留原 session_id/request_id，仅查询原回执和消息，禁止重新派发来试错。
 
+### Agent 会话上下文与派发（强制）
+
+优先复用职责相符的现有 Agent，不仅凭名字或空闲状态选会话。发送前查询 `agent_query(action="messages",session_id=...,limit=100)`，核对真实最新任务、结果、`dispatch_context` 和会话状态。沿用同一明确范围时使用 continue；换任务或旧会话未绑定范围时使用 handoff，明确当前目标、已有证据、下一步、禁止事项与完成标准，不继承旧待办。运行中不做跨任务交接。新建仅在用户明确授权时使用。
+
+每次 send 消息开头固定五行（示例的摘要必须替换为实际查询值）：
+
+```text
+【任务】固定客户端验收
+【目的】确认只读回执与任务上下文正确
+【范围】mcp.reliability
+【衔接】continue
+【上下文】实际 dispatch_context.sha256
+```
+
+create 使用前三行即可；范围是稳定的 ASCII 任务标识，不用训练编号冒充范围。context_changed 等拒绝表示未发送，重新读上下文、确认任务再提交新的请求编号；submission_unknown 不允许重新派发，只核对原 request_id 与 session_id。保留现有会话实际模型；新会话沿用已配置默认模型。旧未绑定会话首次使用 handoff。禁止自动把无关任务发送给空闲 Agent，不新建私人任务系统，不为继续一个任务而另建会话。云端直接执行固定化训练/评估/文件操作，Agent 仅承担确需本机的授权工程验收。
+
 ## 资源管理（下载、登记、删除、恢复）
 
 先读 [统一资源管理](../../../../docs/workbench/resource_management.md)。GUI 与 Agent 使用同一资源 API；先 hosts/disks/browse，再复用已存在资源。下载按 download-options → status → preview → start → status → register；仅管理员登记的固定 revision/清单、目标设备及环境。未配置、预检失败、目标已存在或响应不明时先查状态，不绕过工作台、不自行安装环境/切换下载源。回收前核对授权和依赖；训练 checkpoint 走受保护入口。历史测试产物永久清理仅走固定预览/摘要确认/回执流程，不扩展任意路径删除器；普通回收仍不释放磁盘。已运行的旧下载保留，不擅自接管。
