@@ -136,6 +136,31 @@ class IsolatedTests(unittest.TestCase):
         self.assertNotIn("/trusted/venv",argv)
         self.assertIn("--unshare-all",argv)
 
+    def test_runtime_profile_bound_to_preview(self):
+        files=["tests/test_b1k2026_action_chunk.py"]
+        a=runner.preview(self.branch,self.commit,files)
+        b=runner.preview(self.branch,self.commit,files,"service")
+        self.assertEqual(a["plan"]["runtime_profile"],"b1k_cpu")
+        self.assertEqual(b["plan"]["runtime_profile"],"service")
+        self.assertNotEqual(a["preview_sha256"],b["preview_sha256"])
+        with self.assertRaises(ValueError):
+            runner.validate(self.branch,self.commit,files,"/tmp/python")
+
+    def test_b1k_runtime_stays_offline_and_cpu_only(self):
+        exe="/nvme3/envs/b1k2026-sim/bin/python"
+        lib="/nvme3/envs/b1k2026-sim/lib"
+        with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"), \
+                patch.object(runner,"registered_b1k_runtime",
+                             return_value=(exe,["--ro-bind",exe,exe,"--ro-bind",lib,lib])), \
+                patch.object(runner,"runtime_mounts",return_value=[]):
+            argv=runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),self.files,"b1k_cpu")
+        self.assertIn("--unshare-all",argv)
+        self.assertIn("--clearenv",argv)
+        self.assertEqual(argv[argv.index("CUDA_VISIBLE_DEVICES")+1],"")
+        self.assertNotIn("/nvme3",argv)
+        self.assertNotIn("/home",argv)
+        self.assertEqual(argv[argv.index("--chdir")+2],exe)
+
     def test_sandbox_does_not_mount_live_data(self):
         with patch.object(runner.shutil,"which",return_value="/usr/bin/bwrap"):
             argv=runner.sandbox_command(Path("/tmp/source"),Path("/tmp/result"),self.files)
