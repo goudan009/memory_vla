@@ -209,8 +209,8 @@ class Operations:
                 response=await client.post("/api/training/release-slot",json={"benchmark":"b1k2026","device":"a100","run":recipe_id,
                     "mode":"recover" if recover else "status","kind":kind,"expected_cleanup_digest":preview_sha256})
             value=response.json()
-            if response.status_code!=200 or not isinstance(value,dict) or value.get("error"):
-                fail(str(value.get("error","recovery unavailable"))[:1000] if isinstance(value,dict) else "invalid recovery response")
+            if response.status_code not in (200,202) or not isinstance(value,dict) or value.get("error"):
+                fail(str(value.get("error",f"recovery unavailable HTTP {response.status_code}"))[:1000] if isinstance(value,dict) else "invalid recovery response")
             if value.get("run")!=recipe_id or value.get("token",value.get("expected_cleanup_digest"))!=preview_sha256:
                 fail("recovery identity mismatch")
             return dict(ok=True,status=value["state"],recovery=value)
