@@ -23,5 +23,8 @@ class EngineeringCliTests(unittest.TestCase):
                 cli.request_for(argparse.Namespace(command="preview",file=str(p)))
     def test_cancel_defaults_to_preview(self):
         self.assertTrue(cli.request_for(argparse.Namespace(command="cancel",request_id="engineering-cli-test",confirm=False))["preview"])
+    def test_artifact_uses_existing_receipt(self):
+        req=cli.request_for(argparse.Namespace(command="artifact",request_id="eng-test-01",name="result.txt",offset=4096,limit=8192))
+        self.assertEqual(req,dict(action="receipt",request_id="eng-test-01",artifacts=["result.txt"],offset=4096,limit=8192))
     def test_client_has_fixed_endpoint(self):
         self.assertEqual(cli.URL,"http://127.0.0.1:8767/mcp")

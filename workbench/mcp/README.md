@@ -166,3 +166,7 @@ Storage compatibility: action=receipt, storage_operation=transfer_list/transfer_
 ### Native evaluation full log pages
 
 Use `get_results(view="artifact",kind="evaluation",job_id="<exact native ID>",artifact="log_pages")` to enumerate recorded evaluator and parent logs. Use `field` from that catalog, `offset=0`, `limit=50`; follow `next_offset` until null. Offsets are bytes and limit units are 128 bytes (1..200). Pages retain UTF-8 boundaries; logs can grow while running. Only fixed native log filenames within the registered job output are accepted. `log_tail` remains unchanged. No new tool schema required.
+
+### Durable engineering output pages
+
+Committed scripts may declare up to four existing allowed flat output names. Small outputs remain inline; larger UTF-8 text/JSON/CSV/log or PNG outputs up to 4 MiB each are retained in a per-request directory outside the sandbox, with SHA-256 and size in the receipt. PNG dimensions are limited to 4096×4096. Read exact declared output using `engineering_action(action="receipt",request_id=...,artifacts=["result.txt"],offset=0,limit=16384)`; follow `next_offset` until null. Each page is base64 of raw bytes (not independent UTF-8 text); concatenate decoded bytes and verify SHA-256. Local CLI: `python -m workbench.mcp.engineering_cli artifact REQUEST_ID result.txt --offset 0 --limit 16384`. Historical inline artifacts work too. No arbitrary host files, video, or browser rendering added. Retention is explicit; no automatic research output deletion.

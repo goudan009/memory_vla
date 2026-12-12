@@ -48,6 +48,42 @@ class EngineeringScriptTests(unittest.TestCase):
             self.assertEqual(a["link.txt"]["status"], "rejected")
             self.assertEqual(a["missing.csv"]["status"], "missing")
 
+    def test_persisted_large_artifact_pages_and_integrity(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            result=p/"result"
+            result.mkdir()
+            rid="engineering-artifact-01"
+            store=runner.receipt_path(p,rid).with_suffix(".artifacts")
+            store.parent.mkdir(parents=True)
+            raw=("中文工程产物\n"*9000).encode()
+            (result/"large.txt").write_bytes(raw)
+            (result/"small.txt").write_text("legacy")
+            (result/"oversize.txt").write_bytes(b"x"*(runner.MAX_STORED_ARTIFACT+1))
+            names=["large.txt","small.txt","oversize.txt"]
+            out=runner.collect_artifacts(result,names,store)
+            self.assertEqual(out["large.txt"]["storage"],"paged")
+            self.assertNotIn("content",out["large.txt"])
+            self.assertEqual(out["oversize.txt"]["status"],"rejected")
+            runner.write_receipt(p,dict(request_id=rid,status="passed",plan={"artifacts":names},artifacts=out))
+            offset=0
+            pages=[]
+            while offset is not None:
+                page=runner.read_artifact_page(p,rid,"large.txt",offset,16384)
+                pages.append(base64.b64decode(page["content"]))
+                offset=page["next_offset"]
+            self.assertEqual(b"".join(pages),raw)
+            self.assertEqual(page["sha256"],hashlib.sha256(raw).hexdigest())
+            self.assertEqual(base64.b64decode(runner.read_artifact_page(p,rid,"small.txt")["content"]),b"legacy")
+            self.assertFalse(runner.read_artifact_page(p,rid,"oversize.txt")["ok"])
+            for name in ("../large.txt","unregistered.txt"):
+                with self.assertRaises(ValueError):
+                    runner.read_artifact_page(p,rid,name)
+            (store/"large.txt").write_bytes(b"x"*len(raw))
+            with self.assertRaisesRegex(ValueError,"integrity"):
+                runner.read_artifact_page(p,rid,"large.txt")
+
     def test_script_command_is_offline_and_literal(self):
         with patch.object(runner.shutil, "which", return_value="/usr/bin/bwrap"):
             argv = runner.sandbox_command(Path("/tmp/source"), Path("/tmp/result"),

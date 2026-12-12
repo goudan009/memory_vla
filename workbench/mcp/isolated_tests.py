@@ -129,6 +129,8 @@ SCRIPT = re.compile(r"tests/engineering/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.py")
 ARTIFACT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(?:json|csv|txt|log|png)")
 MAX_ARTIFACT = 16384
 MAX_IMAGE_ARTIFACT = 32768
+MAX_STORED_ARTIFACT = 4 * 1024 * 1024
+MAX_ARTIFACT_PAGE = 32768
 
 # Only existing operator-registered native data roots are exposed. A split is
 # read-only, in the offline sandbox, and bound to the exact manifest bytes.
@@ -614,7 +616,7 @@ def sandbox_command(work, result, files, runtime_profile="service", script_args=
     return argv
 
 
-def collect_artifacts(result, names):
+def collect_artifacts(result, names, store=None):
     """Read only requested flat regular files, without following symlinks."""
     output = {}
     for name in names:
@@ -623,7 +625,8 @@ def collect_artifacts(result, names):
             with os.fdopen(fd, "rb") as stream:
                 info = os.fstat(stream.fileno())
                 binary = name.endswith(".png")
-                limit = MAX_IMAGE_ARTIFACT if binary else MAX_ARTIFACT
+                inline_limit = MAX_IMAGE_ARTIFACT if binary else MAX_ARTIFACT
+                limit = MAX_STORED_ARTIFACT if store is not None else inline_limit
                 if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
                     output[name] = {"status": "rejected", "reason": "not a bounded regular file"}
                     continue
@@ -641,19 +644,78 @@ def collect_artifacts(result, names):
                         output[name] = {"status":"rejected","reason":"invalid PNG header or trailer"}
                         continue
                     w,h=struct.unpack(">II",data[16:24])
-                    if not (1 <= w <= 1024 and 1 <= h <= 1024):
+                    max_dimension = 4096 if store is not None else 1024
+                    if not (1 <= w <= max_dimension and 1 <= h <= max_dimension):
                         output[name] = {"status":"rejected","reason":"PNG dimensions exceed budget"}
                         continue
-                    item.update(media_type="image/png",encoding="base64",width=w,height=h,
-                                content=base64.b64encode(data).decode("ascii"))
+                    item.update(media_type="image/png",encoding="base64",width=w,height=h)
+                    decoded = base64.b64encode(data).decode("ascii") if len(data)<=inline_limit else None
                 else:
-                    item.update(encoding="utf-8",content=data.decode("utf-8"))
+                    decoded = data.decode("utf-8")
+                    item.update(encoding="utf-8")
+                if len(data) <= inline_limit:
+                    item["content"] = decoded
+                else:
+                    # Only the trusted runner creates this per-receipt directory;
+                    # it is not mounted in the sandbox.
+                    store.mkdir(mode=0o700,exist_ok=True)
+                    if store.is_symlink() or not store.is_dir():
+                        raise ValueError("invalid artifact store")
+                    fd = os.open(store/name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                    with os.fdopen(fd,"wb") as stream:
+                        stream.write(data)
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    item.update(storage="paged",page_max_bytes=MAX_ARTIFACT_PAGE)
                 output[name] = item
         except FileNotFoundError:
             output[name] = {"status": "missing"}
         except (OSError, UnicodeError):
             output[name] = {"status": "rejected", "reason": "unreadable or not UTF-8"}
     return output
+
+
+def read_artifact_page(root, request_id, name, offset=0, limit=16384):
+    """Exact declared engineering output; raw byte pages encoded as base64."""
+    if not isinstance(name,str) or not ARTIFACT.fullmatch(name):
+        raise ValueError("invalid artifact name")
+    if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= MAX_ARTIFACT_PAGE:
+        raise ValueError("invalid artifact page")
+    row = status_receipt(root,request_id)
+    if not row or name not in (row.get("plan") or {}).get("artifacts",[]):
+        raise ValueError("artifact not declared for this request")
+    item = (row.get("artifacts") or {}).get(name)
+    if not isinstance(item,dict) or item.get("status")!="ok":
+        return dict(ok=False,status="artifact_unavailable",request_id=request_id,name=name,
+                    job_status=row.get("status"))
+    size=item.get("size")
+    if type(size) is not int or not 0 <= size <= MAX_STORED_ARTIFACT or offset > size:
+        raise ValueError("invalid artifact size or offset")
+    if item.get("storage")=="paged":
+        store=receipt_path(root,request_id).with_suffix(".artifacts")
+        if store.is_symlink() or not store.is_dir():
+            raise ValueError("artifact store unavailable")
+        fd=os.open(store/name,os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd,"rb") as stream:
+            info=os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size!=size:
+                raise ValueError("artifact size mismatch")
+            data=stream.read(MAX_STORED_ARTIFACT+1)
+    elif item.get("encoding")=="base64":
+        data=base64.b64decode(item["content"],validate=True)
+    elif item.get("encoding")=="utf-8":
+        data=item["content"].encode("utf-8")
+    else:
+        raise ValueError("unsupported artifact encoding")
+    if len(data)!=size or hashlib.sha256(data).hexdigest()!=item.get("sha256"):
+        raise ValueError("artifact integrity mismatch")
+    page=data[offset:offset+limit]
+    end=offset+len(page)
+    return dict(ok=True,status="ok",request_id=request_id,name=name,size=size,
+                sha256=item["sha256"],encoding="base64",content=base64.b64encode(page).decode("ascii"),
+                source_encoding=item.get("encoding"),media_type=item.get("media_type"),
+                width=item.get("width"),height=item.get("height"),offset=offset,
+                read_bytes=len(page),next_offset=end if end<size else None,eof=end==size)
 
 
 def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
@@ -713,7 +775,7 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                     stream.seek(max(0,log.stat().st_size-MAX_LOG))
                     tail=stream.read(MAX_LOG).decode("utf-8","replace")
                 if plan.get("mode") == "script":
-                    returned = collect_artifacts(result, plan["artifacts"])
+                    returned = collect_artifacts(result, plan["artifacts"], p.with_suffix(".artifacts"))
                     ok = code == 0 and not timed_out and not cancelled and all(
                         value["status"] == "ok" for value in returned.values())
                     row.update(ok=ok,status="passed" if ok else "cancelled" if cancelled else "timeout" if timed_out else "failed",

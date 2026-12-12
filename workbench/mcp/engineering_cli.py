@@ -64,6 +64,8 @@ def request_for(args):
     if args.command=="history":
         return dict(action="receipt",receipt_view="history",request_id="engineering-history",
                     offset=args.offset,limit=args.limit)
+    if args.command=="artifact":
+        return dict(action="receipt",request_id=args.request_id,artifacts=[args.name],offset=args.offset,limit=args.limit)
     if args.command=="log":
         return dict(action="receipt",receipt_view="log",request_id=args.request_id,
                     offset=args.offset,limit=args.limit)
@@ -87,6 +89,11 @@ def main():
             p.add_argument("request_id")
         p.add_argument("--offset",type=int,default=0)
         p.add_argument("--limit",type=int,default=20 if name=="history" else 12000)
+    p=sub.add_parser("artifact")
+    p.add_argument("request_id")
+    p.add_argument("name")
+    p.add_argument("--offset",type=int,default=0)
+    p.add_argument("--limit",type=int,default=16384)
     sub.add_parser("status").add_argument("request_id")
     sub.add_parser("catalog")
     p=sub.add_parser("cancel")
