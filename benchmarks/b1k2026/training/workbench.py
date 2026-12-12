@@ -685,7 +685,7 @@ class V12TrainingManager:
                 self._launch_queue(job, plan, action='watch')
             return result
 
-    def snapshot(self):
+    def snapshot(self, *, include_hidden=False):
         from benchmarks.b1k2026.training.experiment_lineage import recorded_lineage
         from benchmarks.b1k2026.training_scope import plan_scope
         jobs = []
@@ -698,7 +698,7 @@ class V12TrainingManager:
                 markers.extend(new_root.glob('train*/continuations/append*/job.json'))
                 markers.extend(new_root.glob('train*/continuations/correction*/job.json'))
         for marker in sorted(set(markers)):
-            if (marker.parent / '.workbench-hidden.json').is_file():
+            if not include_hidden and (marker.parent / '.workbench-hidden.json').is_file():
                 continue
             plan = json.loads(marker.read_text())
             state = json.loads((marker.parent / 'status.json').read_text()) if (marker.parent / 'status.json').exists() else dict(state='failed', error='missing worker state')
@@ -1495,12 +1495,17 @@ class V12TrainingManager:
             # The shared confirmation explicitly authorizes this exact run's
             # output. Reuse the audited disposal path, not a second deleter.
             request=dict(request,permanent=True,reset_scope='b1k2026_training_output',user_authorized=True)
-        with self.lock:
+        with self.lock, self._dispatch_lock():
             job, plan = self._job(request)
             from benchmarks.b1k2026.training.validation_workbench import records
             if any(r['status'] in ('starting','running','stopping') for r in records(self,job_id(plan))['jobs']):
                 raise ValueError('固定验证仍在使用该训练记录和权重，请先等待或停止验证')
-            status = next(r for r in self.snapshot()['jobs'] if r['run'] == job_id(plan))
+            # Hidden history is still a physical run. Only explicit permanent
+            # disposal may inspect and remove it; normal listings stay hidden.
+            historical = request.get('permanent') is True and request.get('user_authorized') is True
+            status = next(r for r in self.snapshot(include_hidden=historical)['jobs'] if r['run'] == job_id(plan))
+            if (status.get('queue') or {}).get('supervisor_alive'):
+                raise ValueError('queue supervisor remains active')
             if 'permanent' not in request and 'reset_scope' not in request:
                 if status['worker_alive'] or status['state'] not in ('complete','failed','paused'):
                     raise ValueError('wait for the training worker to exit')
@@ -1593,7 +1598,7 @@ class V12TrainingManager:
             if formal and (not authorized_reset or request.get('permanent') is not True):
                 raise ValueError('formal B1K-2026 output reset requires the same authorized permanent preview')
             archive_root = 'b1k2026_output_archive' if authorized_reset else 'b1k2026_test_archive'
-            archive = self.root / 'outputs' / archive_root / (plan['run_id'] + '-' + token[:12])
+            archive = self.experiment_root / 'outputs' / archive_root / (plan['run_id'] + '-' + token[:12])
             archive.mkdir(parents=True, exist_ok=True)
             name, evidence = self.evidence(dict(run=job_id(plan)))
             (archive / name).write_bytes(evidence)
