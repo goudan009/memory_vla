@@ -55,3 +55,11 @@ def test_baseline_lineage_and_exact_evaluation_links():
     assert row["checkpoints"][0]["known_evaluation_references"]==["eval1"]
     assert row["checkpoints"][1]["known_evaluation_references"]==[]
     assert not report["cleanup_authorized"]
+
+
+def test_unknown_registered_runtime_and_training_hook_fail_closed(monkeypatch):
+    from benchmarks.b1k2026 import version_registry as registry
+    monkeypatch.setitem(registry.VERSION_SPECS,"V_0_4",{"folder":"v04","runtime":"future","training_validator":"future"})
+    assert not registry.catalog_status("V_0_4")["launch_ready"]
+    with pytest.raises(ValueError,match="not implemented"):
+        registry.validate_registered_training("V_0_4",{},"a100")
