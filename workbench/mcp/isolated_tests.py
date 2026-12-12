@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
-import importlib.util
+from importlib.machinery import PathFinder
 import json
 import os
 from pathlib import Path
@@ -273,7 +273,9 @@ def pytest_bootstrap_mounts():
     """Reuse only allowlisted pure-Python test harness packages, not the service environment."""
     roots = []
     for raw in [sysconfig.get_path("purelib"), sysconfig.get_path("platlib"),
-                "/usr/lib/python3/dist-packages", *sys.path]:
+                "/usr/lib/python3/dist-packages",
+                "/usr/local/lib/python3.10/dist-packages",
+                "/usr/local/lib/python3.10/site-packages", *sys.path]:
         if not raw:
             continue
         p = Path(raw).resolve()
@@ -284,7 +286,7 @@ def pytest_bootstrap_mounts():
     argv = []
     found = set()
     for name in PYTEST_PURE_MODULES:
-        spec = importlib.util.find_spec(name)
+        spec = PathFinder.find_spec(name, [str(root) for root in roots])
         if spec is None or not spec.origin:
             continue
         origin = Path(spec.origin).resolve()
@@ -297,7 +299,8 @@ def pytest_bootstrap_mounts():
         argv += ["--ro-bind", str(src), PYTEST_BOOTSTRAP + "/" + dest]
         found.add(name)
     if not {"pytest", "_pytest", "pluggy"} <= found:
-        raise RuntimeError("registered pure-Python pytest bootstrap unavailable")
+        raise RuntimeError("registered pure-Python pytest bootstrap unavailable: " +
+                           ", ".join(sorted({"pytest", "_pytest", "pluggy"} - found)))
     return argv
 
 
