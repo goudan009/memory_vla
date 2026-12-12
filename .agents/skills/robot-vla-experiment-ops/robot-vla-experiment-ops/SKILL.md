@@ -29,6 +29,8 @@ description: 在 MemoryVLA / GR00T / B1K 仓库执行工程实验、科研训练
 ```
 正式 SDK 初始化、工具列表和查询均使用同一 8767 MCP 服务。query 仅允许五个只读工具（资源、实验、结果、Git、Agent）；工程写操作仍使用原有 preview/submit 和 request_id，正式作业由云端调度。不得自行构造 HTTP/JSON-RPC 请求、改变地址、安装环境或绕过权限；SDK 失败如实记录错误类型，不重复提交写操作。工具发现失败与 SDK 失败分开报告。
 
+批量只读巡检可用同一个客户端的 `batch --args`，JSON 数组包含1–8个 `{"tool":"get_resources","args":{"view":"health"}}` 形式对象；仅限上述五个只读工具，按项返回结果，partial 不算全部通过。Agent 派发回执为 submission_unknown 时，保留原 session_id/request_id，仅查询原回执和消息，禁止重新派发来试错。
+
 ## 资源管理（下载、登记、删除、恢复）
 
 先读 [统一资源管理](../../../../docs/workbench/resource_management.md)。GUI 与 Agent 使用同一资源 API；先 hosts/disks/browse，再复用已存在资源。下载按 download-options → status → preview → start → status → register；仅管理员登记的固定 revision/清单、目标设备及环境。未配置、预检失败、目标已存在或响应不明时先查状态，不绕过工作台、不自行安装环境/切换下载源。回收前核对授权和依赖；训练 checkpoint 走受保护入口。历史测试产物永久清理仅走固定预览/摘要确认/回执流程，不扩展任意路径删除器；普通回收仍不释放磁盘。已运行的旧下载保留，不擅自接管。
