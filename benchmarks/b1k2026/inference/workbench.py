@@ -44,38 +44,51 @@ class NativeInferenceManager:
         if config['checkpoint'].is_dir():
             entries.append(dict(path=str(config['checkpoint']), label='官方 Radio 权重',
                         model_role='official', tasks=[0], checkpoint_sha256=config['checkpoint_sha256']))
+        from benchmarks.b1k2026.version_registry import version_roots,catalog_status
+        from benchmarks.b1k2026.research_inventory import checkpoint_purpose
         checkpoint_indexes = list((self.root / 'training/b1k2026').glob('*/checkpoint_index.json'))
-        for artifact_root in (self.root / 'Output/B1k2026/v0/v00', self.root / 'Output/B1k2026/v0/v01',
-                              self.root / 'Output/B1k2026/v0/v02'):
-            if not artifact_root.is_dir():
+        for artifact_root in version_roots(self.root):
+            if not artifact_root.is_dir() or artifact_root.is_symlink():
                 continue
             checkpoint_indexes.extend(artifact_root.glob('train*/checkpoint_index.json'))
             checkpoint_indexes.extend(artifact_root.glob('train*/step*/checkpoint/b1k2026_training.json'))
-            # Additive phases publish checkpoints below the parent run's
-            # continuations directory.  They are first-class evaluation
-            # weights just like the parent's step checkpoints.
-            checkpoint_indexes.extend(artifact_root.glob(
-                'train*/continuations/append*/step*/checkpoint/b1k2026_training.json'))
-            checkpoint_indexes.extend(artifact_root.glob(
-                'train*/continuations/correction*/step*/checkpoint/b1k2026_training.json'))
+            for phase in ('append*','correction*'):
+                checkpoint_indexes.extend(artifact_root.glob(f'train*/continuations/{phase}/step*/checkpoint/b1k2026_training.json'))
+        issues=[]
         for path in sorted(set(checkpoint_indexes)):
-            item = json.loads(path.read_text())
-            if path.name=='b1k2026_training.json':
-                plan=json.loads((path.parents[2]/'job.json').read_text())
-                if path.parent.is_symlink() or path.parent.parent.is_symlink() or item.get('run_id')!=plan.get('run_id'):
+            try:
+                item=json.loads(path.read_text())
+                if path.name=='b1k2026_training.json':
+                    plan=json.loads((path.parents[2]/'job.json').read_text())
+                    if path.parent.is_symlink() or path.parent.parent.is_symlink() or item.get('run_id')!=plan.get('run_id'):
+                        raise ValueError('checkpoint/plan identity mismatch')
+                    item=dict(item,checkpoint=str(path.parent))
+                checkpoint=Path(item.get('checkpoint',''))
+                if item.get('complete') is not True or not checkpoint.is_dir():
                     continue
-                item=dict(item,checkpoint=str(path.parent))
-            if item.get('complete') is True and Path(item.get('checkpoint', '')).is_dir():
-                entries.append(dict(path=item['checkpoint'], model_role='self_trained',
-                    checkpoint_sha256=item['checkpoint_sha256'], tasks=item['tasks'],
-                    language_mode=item['language_mode'],
-                    version=item.get('version', 'V_0_0'), run_id=item.get('run_id'), optimizer_step=item['optimizer_step'],
-                    label=f"{item.get('run_id', '训练权重').split('__')[-1]} / Step {item['optimizer_step']}"))
+                if not checkpoint.is_absolute() or checkpoint.is_symlink():
+                    raise ValueError('invalid checkpoint path')
+                status=catalog_status(item.get('version','V_0_0'))
+                purpose=checkpoint_purpose(item.get('run_id'),str(checkpoint),item.get('optimizer_step'))
+                phase=checkpoint.parent.parent.name if 'continuations' in checkpoint.parts else None
+                label=f"{status['version']} / {item.get('run_id','训练权重').split('__')[-1]} / Step {item['optimizer_step']}"
+                if phase:
+                    label+=f" / {phase}"
+                if purpose.get('purpose'):
+                    label+=' · '+purpose['purpose']
+                entries.append(dict(path=str(checkpoint),model_role='self_trained',
+                    checkpoint_sha256=item['checkpoint_sha256'],tasks=item['tasks'],
+                    language_mode=item['language_mode'],run_id=item.get('run_id'),
+                    optimizer_step=item['optimizer_step'],label=label,**status,**purpose))
+            except (OSError,ValueError,TypeError,KeyError) as exc:
+                if len(issues)<50:
+                    issues.append({"path":str(path),"error":str(exc)[:300]})
         return dict(benchmark='b1k2026', host=self.bind_host, gpus=self._gpus(),
             source_dir=str(config['upstream']), python_path=str(config['python']), sources=[str(config['upstream'])],
             session_isolation='connection-v1', max_envs_per_service=4,
             action_execution=dict(default='temporal_ensemble', modes=['temporal_ensemble','receeding_horizon'],
                                   execution_steps=dict(min=1,max=16,default=None),engineering_only=True),
+            checkpoint_catalog_issues=issues,
             checkpoints=[dict(c, version=c.get('version','V_0_0'), method=c['model_role']) for c in {e['path']:e for e in entries}.values()])
 
     @staticmethod
