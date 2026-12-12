@@ -193,6 +193,10 @@ class RequestLedger:
                 run = request.get("run_id")
                 if isinstance(run, str) and re.fullmatch(r"b1k2026__(?:v0__v(?:00|01|02|03)__train\d{3,}(?:__preflight\d{3,})?|act__task40__engineering\d{3,})", run):
                     self._records[request_id]["native_target"] = {"kind": "training", "job_id": run}
+            if payload.get("tool") in ("native_training_release","native_training_cleanup","native_training_release_recovery"):
+                run,token=payload.get("recipe_id"),payload.get("preview_sha256")
+                if re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",str(run)) and re.fullmatch(r"[a-f0-9]{64}",str(token)):
+                    self._records[request_id]["cleanup_target"]={"run":run,"token":token,"kind":"cleanup" if payload["tool"]=="native_training_cleanup" else "release"}
             self._write()
         return None
 
@@ -205,6 +209,7 @@ class RequestLedger:
                     "created_at": record["created_at"], "updated_at": record["updated_at"],
                     "payload_sha256": record.get("payload_sha256"),
                     **({"native_target": record["native_target"]} if "native_target" in record else {}),
+                    **({"cleanup_target": record["cleanup_target"]} if "cleanup_target" in record else {}),
                     **bounded(record.get("result"))}
 
     def finish(
@@ -593,6 +598,14 @@ async def get_request_status(request_id: str) -> dict[str, Any]:
         maintenance = read_receipt(REPO_ROOT, request_id)
         if maintenance is not None:
             result["maintenance_receipt"] = maintenance
+        cleanup = result.get("cleanup_target")
+        if isinstance(cleanup,dict):
+            try:
+                result["cleanup_observation"]=await operations.storage_workflow(
+                    "training_cleanup_status" if cleanup["kind"]=="cleanup" else "training_release_status",
+                    cleanup["run"],None,True,cleanup["token"])
+            except Exception as exc:
+                result["cleanup_observation"]={"status":"unconfirmed","error":_error_result(exc)["error"]}
         target = result.get("native_target")
         if isinstance(target, dict):
             # Reconciliation is read-only. A matching native row is evidence of
