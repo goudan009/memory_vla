@@ -502,3 +502,18 @@ def test_libero_review_reuses_shared_api_but_separates_task_taxonomy_by_suite(tm
         assert post('/api/episode-notes',dict(target,notes='共享备注入口'))['notes']=='共享备注入口'
     finally:
         http.shutdown();http.server_close();thread.join(3)
+
+
+def test_act_plan_options_exposes_latest_valid_workflow_without_starting(tmp_path):
+    directory = tmp_path / 'B1k2026/engineering/act-workbench-integration/workflow'
+    directory.mkdir(parents=True)
+    plan = {'goal':'ACT acceptance','reason':'test','created_at':'2026-12-12','author':'test',
+            'mainline':['train'], 'nodes':[{'id':'train','title':'Train smoke','acceptance':'checkpoint saved','after':[]}]}
+    (directory/'plan-v002.json').write_text(json.dumps(plan))
+    handler = server.Handler.__new__(server.Handler)
+    handler.agent_experiment_root = tmp_path
+    result = handler._act_plan_options()
+    assert result['ready'] and result['version'] == 'v002'
+    assert result['nodes'][0]['id'] == 'train'
+    (directory/'plan-v003.json').write_text('{}')
+    assert handler._act_plan_options()['ready'] is False

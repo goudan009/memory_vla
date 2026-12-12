@@ -529,6 +529,20 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('未知训练设备')
         return self.training_devices[device]
 
+    def _act_plan_options(self):
+        """Expose only the validated latest ACT workflow, without bypassing start gates."""
+        directory = self.agent_experiment_root / 'B1k2026/engineering/act-workbench-integration'
+        if not directory.is_dir() or directory.resolve() != directory.absolute():
+            return {'ready': False, 'reason': 'ACT workflow directory unavailable', 'nodes': []}
+        plans = workflow_plans(directory)
+        files = sorted((directory / 'workflow').glob('plan-v[0-9][0-9][0-9].json'))
+        if not files or not plans['versions'] or plans['versions'][-1]['version'] != files[-1].stem.removeprefix('plan-'):
+            return {'ready': False, 'reason': 'ACT latest workflow invalid or missing', 'nodes': []}
+        plan = plans['versions'][-1]
+        return {'ready': True, 'version': plan['version'], 'nodes': [
+            {key: node[key] for key in ('id', 'title', 'acceptance', 'review_experiment') if key in node}
+            for node in plan['nodes']]}
+
     def _optional_act_read(self, role, action):
         """Read an additive ACT view without taking down native inventory.
 
@@ -2105,7 +2119,10 @@ class Handler(BaseHTTPRequestHandler):
                             *[dict(item, backend='act') for item in (act_options.get('checkpoints') or [])],
                         ]
                         value['gpus'] = act_options.get('gpus') or value.get('gpus') or []
-                        value['act'] = {**act_options, 'diagnostic': act_diagnostic}
+                        value['act'] = {**act_options, 'diagnostic': act_diagnostic,
+                                        'agent_plan': self._act_plan_options()}
+                    elif method_family == 'ACT':
+                        value = {**value, 'agent_plan': self._act_plan_options()}
                 elif action == 'jobs':
                     value = manager.snapshot()
                     if benchmark == 'b1k2026' and device == 'a100' and method_family != 'ACT':
