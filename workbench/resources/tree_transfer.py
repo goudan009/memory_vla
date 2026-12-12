@@ -51,7 +51,7 @@ def safe(raw,roots):
     root=next((r for r in roots if p!=r and p.is_relative_to(r)),None)
     if root is None:
         raise ValueError("path outside managed workspaces")
-    if any(n.startswith(".mcp-") for n in p.relative_to(root).parts):
+    if any(n.startswith((".mcp-",".workbench-")) for n in p.relative_to(root).parts):
         raise ValueError("internal path reserved")
     return root,p
 
@@ -77,7 +77,7 @@ def inventory(source):
         rows.append(dict(path=rel,**item))
         if item["kind"]=="dir":
             for child in sorted(p.iterdir()):
-                if child.name.startswith(".mcp-"):
+                if child.name.startswith((".mcp-",".workbench-")):
                     raise ValueError("internal directory in resource")
                 visit(child,child.relative_to(source).as_posix())
             if stamp(p)!=item:
