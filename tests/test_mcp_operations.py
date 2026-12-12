@@ -70,6 +70,47 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         self.wb.responses["/api/registry/storage"] = {"preview":"private contents","entries":[]}
         self.assertNotIn("preview",(await self.ops.storage("4090","browse","/data"))["hosts"][0])
 
+    async def test_explicit_native_training_metadata_only(self):
+        import json
+        path="/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train012/status.json"
+        self.wb.responses["/api/registry/storage"] = dict(path=path,type="file",is_symlink=False,truncated=False,preview=json.dumps({"state":"running","step":5}))
+        row=(await self.ops.storage("A100","browse",path))["hosts"][0]
+        self.assertEqual(row["metadata"]["step"],5)
+        self.assertEqual(row["metadata_status"],"complete")
+        self.assertNotIn("preview",row)
+        self.wb.responses["/api/registry/storage"]["is_symlink"]=True
+        row=(await self.ops.storage("A100","browse",path))["hosts"][0]
+        self.assertNotIn("metadata",row)
+        self.assertEqual(row["metadata_status"],"unavailable_or_truncated")
+
+    async def test_training_plan_binding_options_reuse_catalog(self):
+        directory=self.ops.root/"Output/B1k2026/v0/v00/workflow"
+        directory.mkdir(parents=True)
+        (directory/"plan-v002.json").write_text("{}")
+        self.wb.responses["/api/training/options"] = {"formal_training_available":False}
+        plan={"version":"v002","nodes":[{"id":"train","title":"Train","review_experiment":"previous"}]}
+        with patch("workbench.experiments.catalog.workflow_plans",return_value={"versions":[plan]}), patch("workbench.experiments.catalog.experiment_record",return_value={"gates":{"previous":"false"}}):
+            row=await self.ops.options("training","agent_plan_bindings")
+        self.assertEqual(row["value"]["V_0_0"]["version"],"v002")
+        self.assertFalse(row["value"]["V_0_0"]["nodes"][0]["review_gate_passed"])
+        self.assertFalse(row["value"]["V_0_1"]["ready"])
+
+    async def test_transfer_identity_mismatch_is_not_success(self):
+        import httpx
+        native_client=httpx.AsyncClient
+        calls=[]
+        def handler(request):
+            import json
+            payload=json.loads(request.content)
+            calls.append(payload["action"])
+            return httpx.Response(200,json={"id":"known","job_id":"a"*20 if payload["action"]=="preview" else "b"*20})
+        transport=httpx.MockTransport(handler)
+        with patch("workbench.mcp.operations.httpx.AsyncClient",side_effect=lambda **kw:native_client(transport=transport,**kw)):
+            preview=await self.ops.storage_workflow("transfer_start","known")
+            result=await self.ops.storage_workflow("transfer_start","known",preview=False,preview_sha256=preview["preview_sha256"])
+        self.assertEqual(result["status"],"submission_unknown")
+        self.assertEqual(calls,["preview","preview","start"])
+
     async def test_storage_workflow_only_registered_native_routes(self):
         self.wb.responses["/api/resources/transfers"]={"recipes":[{"id":"known"}]}
         result=await self.ops.storage_workflow("transfer_list")
