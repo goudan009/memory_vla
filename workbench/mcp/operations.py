@@ -518,7 +518,9 @@ class Operations:
             if field in (None, "agent_plan_bindings"):
                 from workbench.experiments.catalog import workflow_plans, experiment_record
                 plans = {}
-                for version, folder in (("V_0_0","v00"),("V_0_1","v01"),("V_0_2","v02"),("V_0_3","v03")):
+                from benchmarks.b1k2026.version_registry import VERSION_SPECS
+                for version, spec in VERSION_SPECS.items():
+                    folder=spec["folder"]
                     directory = self.root / "Output/B1k2026/v0" / folder
                     entry = {"ready":False,"nodes":[]}
                     if directory.is_dir() and directory.resolve() == directory.absolute():
