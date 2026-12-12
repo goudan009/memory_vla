@@ -217,7 +217,10 @@ class StorageService:
                 # Only explicit registrations, not the full discovered catalog.
                 return {'state':'ok','host':host,'sources':[{'id':r['id'],'path':clean_path(r['path']),'kind':r['kind'],'name':r.get('name')}
                     for r in self.registered() if r.get('host')==host and r.get('kind') in ('dataset','weights') and r.get('registered') is True]}
-            tree=isinstance(req,dict) and req.get('op') in ('tree_copy','tree_continue','tree_status','tree_run')
+            if isinstance(req,dict) and req.get('op') in ('resource_adopt','resource_adopt_status'):
+                from workbench.resources.resource_adoption import adopt
+                return {**adopt(self,host,req),'host':host}
+            tree=isinstance(req,dict) and req.get('op') in ('tree_copy','tree_continue','tree_status','tree_run','tree_attest')
             if tree and req.get('source_id'):
                 matches=[r for r in self.registered() if r.get('host')==host and r.get('id')==req['source_id']
                     and r.get('kind') in ('dataset','weights') and r.get('registered') is True]
