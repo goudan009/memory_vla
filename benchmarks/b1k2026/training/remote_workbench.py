@@ -54,10 +54,9 @@ class V12RemoteTrainingManager(TrainingManager):
     def metadata_manifest(self):
         from .source_sync import file_manifest
         paths=[]
+        from benchmarks.b1k2026.version_registry import version_roots
         for task in [*(self.root/'Output').glob('test_*/experiment_*/task.md'),
-                     self.root/'Output/B1k2026/v0/v00/task.md',
-                     self.root/'Output/B1k2026/v0/v01/task.md',
-                     self.root/'Output/B1k2026/v0/v02/task.md', self.root/'Output/B1k2026/v0/v03/task.md']:
+                     *(root/'task.md' for root in version_roots(self.root))]:
             if task.is_file():
                 paths.append(task)
                 paths.extend((task.parent/'workflow').glob('plan-v*.json'))
