@@ -37,11 +37,11 @@ async def _sdk_request(tool=None, arguments=None):
     # Lazy imports preserve offline request-construction tests. Fixed loopback
     # only; never fall back to another route or retry a mutation.
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import streamable_http_client
     import httpx
     async with httpx.AsyncClient(trust_env=False,follow_redirects=False,
                                  timeout=httpx.Timeout(150.0)) as client:
-        async with streamablehttp_client(URL,http_client=client) as (read,write,_):
+        async with streamable_http_client(URL,http_client=client) as (read,write,_):
             async with ClientSession(read,write,read_timeout_seconds=timedelta(seconds=150)) as session:
                 await session.initialize()
                 if tool is None:
