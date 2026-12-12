@@ -118,6 +118,21 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["job_id"], "123:456")
         self.assertEqual([c[1] for c in control.calls].count("start"), 1)
 
+    async def test_explicit_action_chunk_steps_preview_start(self):
+        control = Fake()
+        request = dict(inference(), execution_steps=8)
+        preview = await control.preview("inference", request)
+        self.assertEqual(preview["native_request"]["execution_steps"], 8)
+        with self.assertRaises(WorkbenchError):
+            await control.start("inference", dict(request, execution_steps=4), preview["preview_sha256"])
+        result = await control.start("inference", request, preview["preview_sha256"])
+        self.assertEqual(result["job_id"], "123:456")
+        self.assertEqual(control.calls[-1][2]["execution_steps"], 8)
+        for invalid in (0, 17, True, "8", 8.0, None):
+            with self.assertRaises(WorkbenchError):
+                _request_config("inference", dict(request, execution_steps=invalid))
+        self.assertNotIn("execution_steps", _request_config("inference", inference()))
+
     async def test_checkpoint_changed_after_preview(self):
         control = Fake()
         preview = await control.preview("inference", inference())
