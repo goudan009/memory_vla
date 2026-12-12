@@ -47,6 +47,10 @@ description: 在 MemoryVLA / GR00T / B1K 仓库执行工程实验、科研训练
 
 create 使用前三行即可；范围是稳定的 ASCII 任务标识，不用训练编号冒充范围。context_changed 等拒绝表示未发送，重新读上下文、确认任务再提交新的请求编号；submission_unknown 不允许重新派发，只核对原 request_id 与 session_id。保留现有会话实际模型；新会话沿用已配置默认模型。旧未绑定会话首次使用 handoff。禁止自动把无关任务发送给空闲 Agent，不新建私人任务系统，不为继续一个任务而另建会话。云端直接执行固定化训练/评估/文件操作，Agent 仅承担确需本机的授权工程验收。
 
+**长会话轮换（用户已授权）**：消息总数达到1000条是人工/云端复核提示，不代表实际 token 长度，不自动启动会话。若上下文过长影响当前任务执行，核对旧会话空闲、最新摘要和真实证据，使用现有 agent_control create，任务前三行后追加 `【前序会话】旧 session_id`、`【前序上下文】旧 dispatch_context.sha256`、`【交接摘要】20–1500字的目标、已验证事实、未完成项及边界`，再写当前验收标准。不得继承未经核实的旧待办。已绑定任务范围的轮换须沿用同一范围；旧无范围会话可明确指定当前任务。失效会话返回 SESSION_NOT_FOUND 时，保留其历史身份，核对现有可用会话或依据已验证证据新建；不能伪造旧摘要。已确认接替关系后，旧会话仅供查询，禁止再次派发。原有历史不删除，不新增调度系统。
+
+职责目录由已确认的 MCP 派发回执建立，`agent_query(action="list")` 返回 role_directory 与各会话 role_binding；未绑定的历史会话不得凭名称自动视为已登记，目录不是实时可用性保证。范围前缀建议 mcp、workbench、data、action、git、training、evaluation。每个职责可存在多个已绑定会话，但只根据实际当前任务选择，不自动发任务。
+
 ## 资源管理（下载、登记、删除、恢复）
 
 先读 [统一资源管理](../../../../docs/workbench/resource_management.md)。GUI 与 Agent 使用同一资源 API；先 hosts/disks/browse，再复用已存在资源。下载按 download-options → status → preview → start → status → register；仅管理员登记的固定 revision/清单、目标设备及环境。未配置、预检失败、目标已存在或响应不明时先查状态，不绕过工作台、不自行安装环境/切换下载源。回收前核对授权和依赖；训练 checkpoint 走受保护入口。历史测试产物永久清理仅走固定预览/摘要确认/回执流程，不扩展任意路径删除器；普通回收仍不释放磁盘。已运行的旧下载保留，不擅自接管。
