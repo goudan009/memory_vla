@@ -68,3 +68,18 @@ def test_transfer_starting_lease_status(tmp_path):
         fcntl.flock(lock,fcntl.LOCK_EX)
         assert service.request("status",row["recipe_id"])["status"]=="starting"
     assert service.request("status",row["recipe_id"])["status"]=="interrupted"
+
+
+def test_file_management_ui_wired_to_native_routes():
+    import re
+    root=Path(__file__).resolve().parents[1]
+    html=(root/"workbench/ui/file_management.html").read_text()
+    js=(root/"workbench/ui/file_management.js").read_text()
+    api=(root/"workbench/api/server.py").read_text()
+    entry=(root/"workbench/ui/registry_storage.js").read_text()
+    ids=set(re.findall(r'id="([^"]+)"',html))
+    assert set(re.findall(r"\$\('([^']+)'\)",js))<=ids
+    assert "'/file-management'" in api and "'/file_management.js'" in api
+    assert "window.open('/file-management'" in entry
+    assert "'/api/registry/storage'" in js and "'/api/resources/transfers'" in js
+    assert "version_restore" in html and "tree-resume" in html
