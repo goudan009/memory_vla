@@ -18,7 +18,7 @@ import fcntl
 MAX_FILE=64*1024*1024
 MAX_WRITE=32768
 MAX_PAGE=32768
-INTERNAL={".mcp-journal",".mcp-trash",".mcp-versions"}
+INTERNAL={".mcp-journal",".mcp-trash",".mcp-versions",".workbench-transfers"}
 OPS={"mkdir","write","edit","version_restore","copy","move","trash","restore","purge"}
 
 
@@ -55,7 +55,7 @@ def scoped(roots,raw,allow_root=False):
     root=next((r for r in roots if p.is_relative_to(r)),None)
     if root is None or (p==root and not allow_root):
         raise ValueError("path outside mutable file workspace")
-    if any(x in INTERNAL or x.startswith(".mcp-stage-") for x in p.relative_to(root).parts):
+    if any(x in INTERNAL or x.startswith((".mcp-",".workbench-")) for x in p.relative_to(root).parts):
         raise ValueError("internal path is reserved")
     return root,p
 
@@ -364,7 +364,7 @@ def operate(request):
             raise ValueError("directory absent")
         rows=[]
         for child in sorted(p.iterdir()):
-            if child.name in INTERNAL or child.name.startswith(".mcp-stage-"):
+            if child.name in INTERNAL or child.name.startswith((".mcp-",".workbench-")):
                 continue
             st=child.lstat()
             rows.append(dict(name=child.name,path=str(child),size=st.st_size,is_symlink=child.is_symlink(),kind="directory" if stat.S_ISDIR(st.st_mode) else "file"))
