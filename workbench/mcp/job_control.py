@@ -322,6 +322,13 @@ def _summary(kind: str, row: dict[str, Any]) -> dict[str, Any]:
     else:
         result = _normalise_evaluation_job(row)
         result["metrics"] = _normalise_result(row)["metrics"]
+    if kind in ("inference", "evaluation"):
+        identity = row.get("serve_spec") if kind == "inference" else row.get("policy_identity")
+        identity = identity if isinstance(identity, dict) else row
+        if identity.get("control_mode") is not None:
+            result["control_mode"] = identity["control_mode"]
+        if identity.get("execution_steps") is not None:
+            result["execution_steps"] = identity["execution_steps"]
     result["id"] = _identity(kind, row)
     if isinstance(row.get("log_tail"), str):
         result["log_tail"] = row["log_tail"][-12000:]
