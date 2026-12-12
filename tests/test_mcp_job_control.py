@@ -107,6 +107,21 @@ class TestJobControl(unittest.IsolatedAsyncioTestCase):
                 await control._post("inference", "resume", {"preview": True})
         self.assertEqual(calls, [("/api/training/resume", {"preview": True})])
 
+    async def test_gr00t_start_rejects_wrong_native_training_identity(self):
+        from unittest.mock import AsyncMock
+        control = Fake()
+        run = "b1k2026__v0__v00__train012"
+        request = {"run_id":run,"initiator":"agent","agent_plan":{"version":"v001","node":"train"},"gpus":[0]}
+        async def post(kind, action, config):
+            return {"run":run if action=="preview" else "b1k2026__v0__v00__train013"}
+        with patch.object(control,"_post",side_effect=post):
+            preview=await control.preview("training",request)
+            with self.assertRaisesRegex(WorkbenchError,"exact run identity"):
+                await control.start("training",request,preview["preview_sha256"])
+        with patch.object(control,"_post",new=AsyncMock(return_value={"run":run})):
+            preview=await control.preview("training",request)
+            self.assertEqual((await control.start("training",request,preview["preview_sha256"]))["job_id"],run)
+
     async def test_preview_start_and_changed_config(self):
         control = Fake()
         preview = await control.preview("inference", inference())
