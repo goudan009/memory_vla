@@ -1,4 +1,5 @@
 """Shared UI contracts, using temporary artifacts only (no training or services)."""
+import ast
 import json
 import io
 from pathlib import Path
@@ -15,6 +16,23 @@ sys.path[:0]=[str(ROOT),str(ROOT/'train'),str(ROOT/'evaluation/scripts')]
 from workbench.api import server
 from workbench.artifacts import episodes
 from benchmarks.b1k2026.training.workbench import V12TrainingManager
+
+
+def _runtime_policy_resolver(handler):
+    path = ROOT / 'workbench/api/server.py'
+    tree = ast.parse(path.read_text(encoding='utf-8'))
+    main = next(
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == 'main'
+    )
+    resolver = next(
+        node for node in main.body
+        if isinstance(node, ast.FunctionDef) and node.name == 'resolve_policy'
+    )
+    module = ast.fix_missing_locations(ast.Module(body=[resolver], type_ignores=[]))
+    namespace = {'Handler': handler}
+    exec(compile(module, str(path), 'exec'), namespace)
+    return namespace['resolve_policy']
 
 
 @pytest.fixture
@@ -180,6 +198,183 @@ def test_shared_delete_checks_remote_native_services_and_all_policy_identities(d
     evaluations[0]['state']='complete'
     handler._delete_training_checkpoint(manager,request,delete_run=delete_run)
     assert calls==[request]
+
+
+def test_shared_delete_checks_an_active_act_policy_service():
+    path='/fixture/act/checkpoints/000100/pretrained_model'
+    calls=[]
+    manager=SimpleNamespace(host='127.0.0.1',detail=lambda request:{'job':{'output':'/fixture/act'}},
+        delete=lambda request:calls.append(request),delete_checkpoint=lambda request:calls.append(request))
+    act_job={'state':'ready','checkpoint':path,'serve_spec':{'checkpoint':{'path':path}},'port':5591}
+    act=SimpleNamespace(bind_host='127.0.0.1',snapshot=lambda:{'jobs':[act_job]})
+    handler=server.Handler.__new__(server.Handler)
+    handler.inference_devices={};handler.inference_manager=None;handler.native_inference_manager=None
+    handler.native_inference_devices={};handler.act_inference=act;handler.evaluation_devices={}
+    handler.launch_manager=SimpleNamespace(snapshot=lambda:[])
+    request=dict(checkpoint=path,preview=True)
+    with pytest.raises(ValueError,match='推理服务'):
+        handler._delete_training_checkpoint(manager,request)
+    assert not calls
+    act_job['state']='stopped'
+    handler._delete_training_checkpoint(manager,request)
+    assert calls==[request]
+
+
+def test_optional_act_failure_does_not_hide_groot_inventory(tmp_path):
+    class BrokenACT:
+        @staticmethod
+        def options():
+            raise ModuleNotFoundError("No module named 'benchmarks'")
+
+        @staticmethod
+        def snapshot():
+            raise ModuleNotFoundError("No module named 'benchmarks'")
+
+    gr00t_training=SimpleNamespace(
+        options=lambda:{
+            'label':'A100 GR00T',
+            'model_versions':{'V_0_0':{'benchmark':'b1k2026'}},
+            'checkpoints':[],
+        },
+        snapshot=lambda:{'jobs':[{'id':'gr00t-train','state':'running'}]},
+    )
+    gr00t_inference=SimpleNamespace(
+        options=lambda:{
+            'checkpoints':[],
+            'model_versions':{'V_0_0':{'benchmark':'b1k2026'}},
+        },
+        snapshot=lambda:{'jobs':[{'id':'gr00t-infer','state':'ready'}]},
+    )
+
+    class Handler(server.Handler):
+        root=tmp_path
+        training_manager=SimpleNamespace()
+        training_devices={'a100':gr00t_training}
+        b1k2026_training=gr00t_training
+        act_training=BrokenACT()
+        inference_manager=SimpleNamespace()
+        native_inference_devices={'a100':gr00t_inference}
+        act_inference=BrokenACT()
+        evaluation_devices={}
+
+    http=server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    thread=threading.Thread(target=http.serve_forever,daemon=True)
+    thread.start()
+    base=f'http://127.0.0.1:{http.server_port}'
+    try:
+        with urlopen(base+'/api/training/options?device=a100&benchmark=b1k2026') as response:
+            training=json.load(response)
+        with urlopen(base+'/api/training/jobs?device=a100&benchmark=b1k2026') as response:
+            training_jobs=json.load(response)
+        with urlopen(base+'/api/inference/options?device=a100&benchmark=b1k2026') as response:
+            inference=json.load(response)
+        with urlopen(base+'/api/inference/jobs?device=a100&benchmark=b1k2026') as response:
+            inference_jobs=json.load(response)
+    finally:
+        http.shutdown();http.server_close();thread.join(3)
+
+    assert training['label']=='A100 GR00T'
+    assert training['optional_backends']['ACT']['state']=='unavailable'
+    assert training['optional_backends']['ACT']['error_type']=='ModuleNotFoundError'
+    assert training_jobs['jobs']==[{'id':'gr00t-train','state':'running'}]
+    assert training_jobs['optional_backends']['ACT']['state']=='unavailable'
+    assert inference['model_versions']['V_0_0']['benchmark']=='b1k2026'
+    assert inference['optional_backends']['ACT']['state']=='unavailable'
+    assert inference_jobs['jobs']==[{'id':'gr00t-infer','state':'ready'}]
+    assert inference_jobs['optional_backends']['ACT']['state']=='unavailable'
+
+
+def test_policy_resolver_prefers_native_gr00t_before_optional_act():
+    calls = []
+
+    class Native:
+        bind_host = '172.28.62.17'
+
+        @staticmethod
+        def resolve(host, port):
+            calls.append(('native', host, port))
+            return {'method': 'official', 'port': port}
+
+    class BrokenACT:
+        bind_host = '172.28.62.17'
+
+        @staticmethod
+        def resolve(host, port):
+            calls.append(('act', host, port))
+            raise ModuleNotFoundError("No module named 'benchmarks.b1k2026.act'")
+
+    class Handler:
+        act_inference = BrokenACT()
+        native_inference_devices = {'a100': Native()}
+        native_inference_manager = SimpleNamespace(bind_host='127.0.0.1')
+        inference_devices = {}
+
+    value = _runtime_policy_resolver(Handler)('172.28.62.17', 5580)
+
+    assert value['method'] == 'official'
+    assert calls == [('native', '172.28.62.17', 5580)]
+
+
+def test_act_resolver_error_is_not_swallowed_after_native_miss():
+    calls = []
+
+    class Native:
+        bind_host = '172.28.62.17'
+
+        @staticmethod
+        def resolve(host, port):
+            calls.append('native')
+            return None
+
+    class BrokenACT:
+        bind_host = '172.28.62.17'
+
+        @staticmethod
+        def resolve(host, port):
+            calls.append('act')
+            raise ValueError('ACT source snapshot unavailable')
+
+    class Handler:
+        act_inference = BrokenACT()
+        native_inference_devices = {'a100': Native()}
+        native_inference_manager = SimpleNamespace(bind_host='127.0.0.1')
+        inference_devices = {}
+
+    with pytest.raises(ValueError, match='ACT source snapshot unavailable'):
+        _runtime_policy_resolver(Handler)('172.28.62.17', 5591)
+
+    assert calls == ['native', 'act']
+
+
+def test_native_gr00t_identity_error_still_fails_closed_before_act():
+    calls = []
+
+    class Native:
+        bind_host = '127.0.0.1'
+
+        @staticmethod
+        def resolve(host, port):
+            calls.append('native')
+            raise ValueError('N1.7 policy identity changed')
+
+    class ACT:
+        bind_host = '127.0.0.1'
+
+        @staticmethod
+        def resolve(host, port):
+            calls.append('act')
+            return {'method': 'act'}
+
+    class Handler:
+        act_inference = ACT()
+        native_inference_devices = {'local': Native()}
+        native_inference_manager = Native()
+        inference_devices = {}
+
+    with pytest.raises(ValueError, match='N1.7 policy identity changed'):
+        _runtime_policy_resolver(Handler)('127.0.0.1', 5580)
+
+    assert calls == ['native']
 
 
 def test_native_live_progress_reuses_preview_publisher_without_extra_policy_steps(tmp_path,monkeypatch):
