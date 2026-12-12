@@ -580,8 +580,8 @@ class JobControl:
         if kind == "benchmark" and _identity(kind, receipt) == "unknown":
             raise _fail("Native benchmark start receipt missing exact job identity; inspect inventory; do not retry",
                         "submission_unknown")
-        if config.get("method_family") == "ACT" and kind == "training" and _identity(kind, receipt) != config["run_id"]:
-            raise _fail("ACT receipt missing exact run identity; inspect inventory; do not retry", "submission_unknown")
+        if kind == "training" and _identity(kind, receipt) != config["run_id"]:
+            raise _fail("Native training receipt missing exact run identity; inspect inventory; do not retry", "submission_unknown")
         expected = _checkpoint_hash(kind, preview["native_preview"])
         actual = _checkpoint_hash(kind, receipt)
         if expected and actual and actual != expected:
