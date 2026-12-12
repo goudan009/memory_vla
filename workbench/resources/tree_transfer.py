@@ -14,7 +14,9 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
 import sys
+import time
 
 BATCH=32*1024*1024
 CHUNK=4*1024*1024
@@ -117,10 +119,16 @@ def record_path(root,token):
         raise ValueError("unsafe journal directory")
     return folder/("tree-"+token+".json")
 
+def save_state(path,state):
+    # Immutable inventory is stored once, not rewritten with each chunk.
+    atomic(path,{k:v for k,v in state.items() if k!="plan"})
+
 def load(path,token,source):
-    if path.is_symlink() or not path.is_file():
+    manifest=path.with_suffix(".plan.json")
+    if path.is_symlink() or not path.is_file() or manifest.is_symlink() or not manifest.is_file():
         raise ValueError("transfer journal absent")
     state=json.loads(path.read_text())
+    state["plan"]=json.loads(manifest.read_text())
     if state.get("token")!=token or state["plan"]["source"]!=str(source) or digest(state["plan"])!=token:
         raise ValueError("journal identity mismatch")
     return state
@@ -180,7 +188,7 @@ def advance(state,record):
         else:
             raise ValueError("publication state ambiguous; no overwrite")
         state.update(state="complete",phase="complete")
-        atomic(record,state)
+        save_state(record,state)
         return state
     if present(target):
         raise ValueError("destination occupied; no overwrite")
@@ -190,7 +198,7 @@ def advance(state,record):
             if row["kind"]=="dir":
                 item_path(payload,row).mkdir(exist_ok=True)
         state.update(phase="copy",state="running")
-        atomic(record,state)
+        save_state(record,state)
     if not stage.is_dir() or stage.is_symlink():
         raise ValueError("staging directory missing")
     budget=BATCH
@@ -241,7 +249,7 @@ def advance(state,record):
                 raise ValueError("staged content mismatch")
             if stamp(dst)!=current:
                 raise ValueError("staged file changed during verification")
-            state["chunk_hashes"].append([row["path"],off,amount,hashlib.sha256(a).hexdigest()])
+            state["content_chain"]=digest([state["content_chain"],row["path"],off,amount,hashlib.sha256(a).hexdigest()])
             state["verified_bytes"]+=amount
         else:
             raise ValueError("invalid transfer phase")
@@ -257,7 +265,7 @@ def advance(state,record):
                 state.pop("verify_stamp",None)
             state["index"]+=1
             state["offset"]=0
-        atomic(record,state)
+        save_state(record,state)
     if state["index"]==len(files):
         if state["phase"]=="copy":
             state.update(phase="verify",index=0,offset=0)
@@ -271,9 +279,60 @@ def advance(state,record):
                 if row["kind"]=="file" and source_stamp(row)!=state["verified_files"].get(row["path"]):
                     raise ValueError("staged file changed after verification")
             state.update(phase="publish",publish_identity=stamp(payload),verified_inventory=actual,
-                         content_manifest_sha256=digest(state["chunk_hashes"]))
-        atomic(record,state)
+                         content_manifest_sha256=state["content_chain"])
+        save_state(record,state)
     return state
+
+def worker_active(record):
+    lock_path=record.with_suffix(".worker.lock")
+    if not lock_path.exists():
+        return False
+    if lock_path.is_symlink():
+        raise ValueError("unsafe worker lock")
+    with lock_path.open("r") as lock:
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        return False
+
+def launch_worker(request,record,state):
+    if state["state"]=="complete":
+        return dict(summary(state),worker_active=False)
+    code=request.get("worker_source")
+    if not isinstance(code,str) or not code:
+        raise ValueError("registered worker source unavailable")
+    lock_path=record.with_suffix(".worker.lock")
+    if lock_path.is_symlink():
+        raise ValueError("unsafe worker lock")
+    with lock_path.open("a") as lock:
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            return dict(summary(state),worker_active=True)
+        # The source is supplied by StorageService from its own committed
+        # module, never from the caller. Only this exact transaction is run.
+        worker_request={"workspace_roots":request["workspace_roots"],"file_request":{
+            "op":"tree_continue","path":state["plan"]["source"],"token":state["token"],"preview":False}}
+        args=[sys.executable,"-c",code,"--worker",json.dumps(worker_request),str(lock.fileno())]
+        log_path=record.with_suffix(".worker.log")
+        if log_path.is_symlink():
+            raise ValueError("unsafe worker log")
+        with log_path.open("a") as log:
+            child=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=log,stderr=log,
+                start_new_session=True,pass_fds=(lock.fileno(),))
+        return dict(summary(state),worker_active=True,worker_pid=child.pid)
+
+def worker(request,fd):
+    # Keep the inherited lease for the entire independent worker lifetime.
+    os.fstat(fd)
+    while True:
+        row=operate(request)
+        print(json.dumps(row),flush=True)
+        if row["state"] in ("complete","incomplete"):
+            return
+        if row["state"]=="busy":
+            time.sleep(0.25)
 
 def operate(request):
     roots=[Path(x) for x in request["workspace_roots"]]
@@ -290,7 +349,11 @@ def operate(request):
     token=req.get("token")
     record=record_path(root,token)
     if op=="tree_status":
-        return summary(load(record,token,source))
+        return dict(summary(load(record,token,source)),worker_active=worker_active(record))
+    if op=="tree_run":
+        if req.get("preview") is not False:
+            raise ValueError("explicit continuation required")
+        return launch_worker(request,record,load(record,token,source))
     if op not in ("tree_copy","tree_continue") or req.get("preview") is not False:
         raise ValueError("explicit transfer commit or continuation required")
     record.parent.mkdir(exist_ok=True)
@@ -313,8 +376,14 @@ def operate(request):
             stage=Path(plan["target"]).parent/(".mcp-stage-tree-"+token)
             if present(stage):
                 raise ValueError("unexpected staging directory")
-            state=dict(token=token,plan=plan,state="running",phase="allocate",index=0,offset=0,copied_bytes=0,verified_bytes=0,chunk_hashes=[],verified_files={})
-            atomic(record,state)
+            state=dict(token=token,plan=plan,state="running",phase="allocate",index=0,offset=0,copied_bytes=0,verified_bytes=0,content_chain=digest([]),verified_files={})
+            manifest=record.with_suffix(".plan.json")
+            if present(manifest):
+                if manifest.is_symlink() or json.loads(manifest.read_text())!=plan:
+                    raise ValueError("immutable transfer manifest conflict")
+            else:
+                atomic(manifest,plan)
+            save_state(record,state)
         try:
             state.pop("error",None)
             if state["state"]!="complete":
@@ -322,11 +391,14 @@ def operate(request):
             advance(state,record)
         except (OSError,ValueError) as exc:
             state.update(state="incomplete",error=str(exc)[:1000])
-            atomic(record,state)
+            save_state(record,state)
         return summary(state)
 
 if __name__=="__main__":
     try:
-        print(json.dumps(operate(json.load(sys.stdin)),ensure_ascii=False))
+        if len(sys.argv)==4 and sys.argv[1]=="--worker":
+            worker(json.loads(sys.argv[2]),int(sys.argv[3]))
+        else:
+            print(json.dumps(operate(json.load(sys.stdin)),ensure_ascii=False))
     except (OSError,ValueError,KeyError,TypeError) as error:
         print(json.dumps({"error":str(error)},ensure_ascii=False))
