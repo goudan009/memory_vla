@@ -56,10 +56,13 @@ def _redact_error_text(value: Any) -> str:
 
 def _error_result(exc: BaseException) -> dict[str, Any]:
     if isinstance(exc, (WorkbenchError, CloudCLIError)):
+        from workbench.mcp.failure_analysis import classify_error
+        error=exc.as_dict()
         return {
             "ok": False,
             "status": "error",
-            "error": exc.as_dict(),
+            "error": error,
+            "recovery": classify_error(error.get("code")),
         }
     return {
         "ok": False,
