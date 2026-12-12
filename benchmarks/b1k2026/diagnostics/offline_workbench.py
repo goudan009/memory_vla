@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 
 KIND = "b1k2026_offline_diagnostic"
-MODES = ("expert_labels", "offline_policy", "state_perturbation")
+MODES = ("expert_labels", "offline_policy", "state_perturbation", "relabel_dataset")
 DATASETS = {
     "task40_native": Path("/nvme3/datasets/b1k2026-v0_0-task40-test04-exp01-run001"),
 }
@@ -45,6 +45,13 @@ def validate_request(request):
     if not isinstance(request, dict) or set(request) - FIELDS or request.get("kind") != KIND:
         raise ValueError("unsupported offline diagnostic fields")
     r = dict(request)
+    if r.get("mode") == "relabel_dataset":
+        if (set(r) != {"kind", "mode", "gpu", "dataset_id", "notes"} or
+                r["dataset_id"] != "task40_native" or type(r["gpu"]) is not int or
+                r["gpu"] not in (0, 1) or not isinstance(r["notes"], str) or
+                not 1 <= len(r["notes"]) <= 500):
+            raise ValueError("registered Task40 full next-state view only")
+        return r
     if r.get("mode") not in MODES or r.get("dataset_id") not in DATASETS or r.get("split") not in ("train", "validation"):
         raise ValueError("registered mode, dataset and split required")
     r.setdefault("count", 100)
@@ -119,25 +126,33 @@ def checkpoint_path(root, r):
 def prepare(manager, request):
     from workbench.jobs.benchmarks import local_gpus
     r = validate_request(request)
-    view, manifest_path, _ = dataset_view(r)
+    if r["mode"] == "relabel_dataset":
+        from benchmarks.b1k2026.data.realized_actions import DESTINATION
+        if DESTINATION.exists():
+            raise ValueError("corrected dataset already published")
+        manifest_path = DATASETS[r["dataset_id"]] / "data_manifest.json"
+        sources = SOURCES + ["benchmarks/b1k2026/data/realized_actions.py"]
+    else:
+        view, manifest_path, _ = dataset_view(r)
+        sources = SOURCES
     if not PYTHON.is_file():
         raise ValueError("pinned local native Python environment unavailable")
     gpu = next((g for g in local_gpus() if g["index"] == r["gpu"]), None)
     if gpu is None:
         raise ValueError("explicit registered local device required")
     spec = {**r, "dataset_manifest_sha256": digest(manifest_path),
-            "source_sha256": hashlib.sha256("".join(digest(manager.root / p) for p in SOURCES).encode()).hexdigest()}
+            "source_sha256": hashlib.sha256("".join(digest(manager.root / p) for p in sources).encode()).hexdigest()}
     # The CPU audit uses the standard benchmark lifecycle, but no CUDA work.
-    if r["mode"] != "expert_labels":
+    if r["mode"] not in ("expert_labels", "relabel_dataset"):
         checkpoint_path(manager.root, r)
-    budget = 0 if r["mode"] == "expert_labels" else 22000
+    budget = 0 if r["mode"] in ("expert_labels", "relabel_dataset") else 22000
     argv = [str(PYTHON), "-m", "benchmarks.b1k2026.diagnostics.offline_workbench",
             "--spec", "{run}/offline-spec.json", "--output", "{run}/" + REPORT]
     return dict(config={**r, "benchmark": "b1k2026", "category": "research_diagnostic"},
-        title="B1K2026 · 离线诊断 · " + r["mode"], gpu=gpu,
+        title=("B1K2026 · 数据修正 · task40-realized-qnext-v001" if r["mode"] == "relabel_dataset" else "B1K2026 · 离线诊断 · " + r["mode"]), gpu=gpu,
         required_free_mb=budget, ready=gpu["free_mb"] >= budget,
-        source_files=SOURCES, commands=[argv],
-        stages=[dict(name="离线诊断", argv=argv, report=REPORT, steps=r["count"],
+        source_files=sources, commands=[argv],
+        stages=[dict(name="全量动作标签修正与统计重算" if r["mode"] == "relabel_dataset" else "离线诊断", argv=argv, report=REPORT, steps=r.get("count", 200),
                      spec_file="offline-spec.json", spec=spec)],
         environment=dict(PYTHONPATH=os.pathsep.join((str(manager.root), str(UPSTREAM))),
                          HF_HUB_CACHE="/nvme3/models/.hf-cache/hub",
@@ -212,6 +227,13 @@ def main():
     args = parser.parse_args()
     spec = json.loads(args.spec.read_text())
     r = validate_request({k: v for k, v in spec.items() if k in FIELDS})
+    if r["mode"] == "relabel_dataset":
+        from benchmarks.b1k2026.data.realized_actions import build
+        manifest_path = DATASETS[r["dataset_id"]] / "data_manifest.json"
+        if digest(manifest_path) != spec["dataset_manifest_sha256"]:
+            raise ValueError("source dataset manifest changed after preview")
+        build(manifest_path, UPSTREAM, args.output)
+        return
     view, manifest_path, info = dataset_view(r)
     if digest(manifest_path) != spec["dataset_manifest_sha256"]:
         raise ValueError("dataset manifest changed after preview")
