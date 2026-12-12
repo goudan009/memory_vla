@@ -1,0 +1,72 @@
+{
+  "goal": "ACT 官方 LeRobot 0.5.2 工作台完整链路验收",
+  "reason": "保留旧计划 v001/v002；补充符合工作台校验的现有工程验收节点，修复原生 MCP 无法绑定 ACT 工程训练的问题。",
+  "created_at": "2026-12-12",
+  "author": "ChatGPT",
+  "category": "engineering",
+  "engineering_only": true,
+  "scope": "Task40 单任务原生 ACT；不计入 V0 研究结果；不改动官方网络结构或动作协议",
+  "budget": {
+    "training_steps": 100,
+    "training_gpu_count": 1,
+    "engineering_evaluation_episodes": 1,
+    "seed": 42
+  },
+  "mainline": [
+    "source",
+    "environment",
+    "train-smoke",
+    "inference-smoke",
+    "closed-loop",
+    "acceptance"
+  ],
+  "nodes": [
+    {
+      "id": "source",
+      "title": "源码、工作台与 MCP 回归",
+      "after": [],
+      "acceptance": "ACT 源码、模型身份、工作台路由和原生作业接口通过回归测试并核对部署版本"
+    },
+    {
+      "id": "environment",
+      "title": "真实 A100 与 Task40 数据就绪",
+      "after": [
+        "source"
+      ],
+      "acceptance": "LeRobot 0.5.2、CUDA、三路相机、23D action、25D state、180/20条数据视图可读取；记录上游源码身份及改动状态"
+    },
+    {
+      "id": "train-smoke",
+      "title": "100步实际训练及权重保存",
+      "after": [
+        "environment"
+      ],
+      "acceptance": "原生 MCP 启动唯一工程编号，单 A100、batch16、seed42，核实真实进程、optimizer step、loss和100步 checkpoint；不计科研训练"
+    },
+    {
+      "id": "inference-smoke",
+      "title": "真实 checkpoint 加载与动作推理",
+      "after": [
+        "train-smoke"
+      ],
+      "acceptance": "通过原生 MCP 加载确切 ACT checkpoint；确认 WebSocket 就绪及23维有限数值动作，预测50步执行8步，reset 后缓存清空"
+    },
+    {
+      "id": "closed-loop",
+      "title": "单回合 B1K-2026 闭环工程验收",
+      "after": [
+        "inference-smoke"
+      ],
+      "acceptance": "原生评估绑定确切权重与 ACT 服务，确认实际控制步推进、L1动作记录及结果归档；仅工程验收，不作为科研成功率"
+    },
+    {
+      "id": "acceptance",
+      "title": "验收记录与正式训练准入",
+      "after": [
+        "closed-loop"
+      ],
+      "acceptance": "仅在实际证据齐全后确认训练、推理、评估能力可用；正式对照另立预算与10回合协议"
+    }
+  ],
+  "parallel_branches": []
+}
