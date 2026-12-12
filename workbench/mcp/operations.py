@@ -489,6 +489,23 @@ class Operations:
     async def options(self, kind, field=None, offset=0, limit=50):
         if kind not in ROUTES:
             fail("kind must be training/inference/evaluation/benchmark")
+        if kind in ("training","evaluation","inference") and field=="baseline_inventory":
+            from benchmarks.b1k2026.research_inventory import organize_baselines
+            training,evaluation,weights=await asyncio.gather(
+                self.workbench.get_experiments(benchmark=BENCHMARK,kind_filter="training",limit=100),
+                self.workbench.get_experiments(benchmark=BENCHMARK,kind_filter="evaluation",limit=100),
+                self.workbench._request("/api/inference/options",params={"benchmark":BENCHMARK,"device":"a100"}))
+            report=organize_baselines(training.get("jobs",[]),evaluation.get("jobs",[]),weights.get("checkpoints",[]))
+            complete=all(x.get("status")=="ok" and x.get("next_offset") is None for x in (training,evaluation))
+            report["inventory_complete"]=complete
+            report["training_total"]=training.get("total")
+            report["evaluation_total"]=evaluation.get("total")
+            report["checkpoint_catalog_issues"]=weights.get("checkpoint_catalog_issues",[])
+            # Each baseline group contains exact provenance; page groups to
+            # keep responses bounded. This is not a deletion preview.
+            return dict(ok=complete,status="ok" if complete else "partial",kind=kind,
+                        inventory={k:v for k,v in report.items() if k!="runs"},
+                        **bounded(report["runs"],offset,limit,None))
         if kind == "evaluation" and field == "lifecycle_health":
             from workbench.mcp.failure_analysis import evaluation_lifecycle_health
             queue,pipeline=await asyncio.gather(
