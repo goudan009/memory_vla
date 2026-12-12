@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
+import logging
 import os
 import re
 import stat
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,10 +23,14 @@ PROJECT_PATH = "/nvme3/projects/memory_vla"
 # Project-level dispatch preference. Do not copy the global Codex model over
 # the user's selected model on every local task.
 DEFAULT_AGENT_MODEL = "deepseek-v4.1-flash"
+DEFAULT_JWT_REFRESH_THRESHOLD_SECONDS = 3 * 24 * 60 * 60
+DEFAULT_JWT_KEEPALIVE_SECONDS = 6 * 60 * 60
 SESSION_ID_PATTERN = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
     r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
+
+logger = logging.getLogger(__name__)
 
 
 class CloudCLIError(RuntimeError):
@@ -159,6 +166,8 @@ class CloudCLIClient:
         project_path: str = PROJECT_PATH,
         provider: str = "codex",
         timeout: float = 20.0,
+        refresh_threshold_seconds: float = DEFAULT_JWT_REFRESH_THRESHOLD_SECONDS,
+        keepalive_seconds: float = DEFAULT_JWT_KEEPALIVE_SECONDS,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.ws_url = (
@@ -171,6 +180,9 @@ class CloudCLIClient:
         self.project_path = project_path
         self.provider = provider
         self.timeout = timeout
+        self.refresh_threshold_seconds = max(60.0, float(refresh_threshold_seconds))
+        self.keepalive_seconds = max(60.0, float(keepalive_seconds))
+        self._jwt_refresh_lock = asyncio.Lock()
         self._session_locks: dict[str, asyncio.Lock] = {}
         self._run_tasks: set[asyncio.Task[Any]] = set()
 
@@ -210,15 +222,96 @@ class CloudCLIClient:
             )
         return token
 
-    async def _request(
+    @staticmethod
+    def _decode_jwt_claims(token: str) -> dict[str, Any]:
+        parts = token.split(".")
+        if len(parts) != 3:
+            raise ValueError("JWT must contain three segments")
+        payload = parts[1] + "=" * (-len(parts[1]) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+        if not isinstance(claims, dict):
+            raise ValueError("JWT payload must be an object")
+        return claims
+
+    def _jwt_expires_at(self, token: str) -> float | None:
+        try:
+            expiry = self._decode_jwt_claims(token).get("exp")
+        except (TypeError, ValueError):
+            return None
+        if isinstance(expiry, bool) or not isinstance(expiry, (int, float)):
+            return None
+        return float(expiry)
+
+    def _jwt_needs_refresh(self, token: str) -> bool:
+        expiry = self._jwt_expires_at(token)
+        if expiry is None:
+            return True
+        remaining = expiry - time.time()
+        return 0 < remaining <= self.refresh_threshold_seconds
+
+    def _write_jwt(self, token: str) -> None:
+        token = token.strip()
+        if not token or any(character.isspace() for character in token):
+            raise CloudCLIAuthUnavailable(
+                "cloudcli_auth_unavailable",
+                "CloudCLI returned an invalid JWT.",
+            )
+
+        temporary = self.jwt_file.with_name(
+            f".{self.jwt_file.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
+        )
+        try:
+            self.jwt_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            os.chmod(self.jwt_file.parent, 0o700)
+            descriptor = os.open(
+                temporary,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                0o600,
+            )
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(token)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, self.jwt_file)
+            os.chmod(self.jwt_file, 0o600)
+        except OSError as exc:
+            raise CloudCLIAuthUnavailable(
+                "cloudcli_auth_unavailable",
+                "CloudCLI JWT file could not be updated.",
+            ) from exc
+        finally:
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
+
+    @staticmethod
+    def _response_error(
+        response: httpx.Response,
+        payload: Any,
+    ) -> CloudCLIError:
+        error = payload.get("error") if isinstance(payload, dict) else None
+        code = "cloudcli_http_error"
+        message = f"CloudCLI returned HTTP {response.status_code}."
+        if isinstance(error, dict):
+            code = str(error.get("code") or code)
+            message = str(error.get("message") or message)
+        elif isinstance(error, str):
+            message = error
+        if response.status_code in {401, 403}:
+            code = "cloudcli_auth_invalid"
+        return CloudCLIError(code, message, status=response.status_code)
+
+    async def _send(
         self,
         method: str,
         path: str,
         *,
+        token: str,
         params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
-    ) -> Any:
-        token = self._read_jwt()
+    ) -> httpx.Response:
         headers = {"Authorization": f"Bearer {token}"}
         try:
             async with httpx.AsyncClient(
@@ -226,7 +319,7 @@ class CloudCLIClient:
                 timeout=self.timeout,
                 trust_env=False,
             ) as client:
-                response = await client.request(
+                return await client.request(
                     method,
                     path,
                     params=params,
@@ -239,23 +332,107 @@ class CloudCLIClient:
                 f"CloudCLI request failed: {type(exc).__name__}.",
             ) from exc
 
+    async def _refresh_jwt_locked(self, token: str) -> str:
+        expiry = self._jwt_expires_at(token)
+        if expiry is not None and expiry <= time.time():
+            raise CloudCLIAuthUnavailable(
+                "cloudcli_auth_expired",
+                "CloudCLI JWT has expired; log in once to restart automatic renewal.",
+            )
+
+        response = await self._send("POST", "/api/auth/refresh", token=token)
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        if response.status_code >= 400:
+            raise self._response_error(response, payload)
+
+        candidate = payload.get("token") if isinstance(payload, dict) else None
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(candidate, str) and isinstance(data, dict):
+            candidate = data.get("token")
+        if not isinstance(candidate, str) or not candidate.strip():
+            candidate = response.headers.get("X-Refreshed-Token")
+        if not isinstance(candidate, str) or not candidate.strip():
+            raise CloudCLIError(
+                "cloudcli_invalid_response",
+                "CloudCLI refresh response did not return a JWT.",
+                status=response.status_code,
+            )
+        self._write_jwt(candidate)
+        return candidate.strip()
+
+    async def refresh_jwt_if_needed(self, *, force: bool = False) -> bool:
+        async with self._jwt_refresh_lock:
+            token = self._read_jwt()
+            if not force and not self._jwt_needs_refresh(token):
+                expiry = self._jwt_expires_at(token)
+                if expiry is not None and expiry <= time.time():
+                    raise CloudCLIAuthUnavailable(
+                        "cloudcli_auth_expired",
+                        "CloudCLI JWT has expired; log in once to restart automatic renewal.",
+                    )
+                return False
+            await self._refresh_jwt_locked(token)
+            return True
+
+    async def keep_jwt_fresh(self) -> None:
+        while True:
+            try:
+                await self.refresh_jwt_if_needed()
+            except asyncio.CancelledError:
+                raise
+            except CloudCLIError as exc:
+                logger.warning(
+                    "CloudCLI JWT keepalive failed: %s",
+                    exc.code,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "CloudCLI JWT keepalive failed: %s",
+                    type(exc).__name__,
+                )
+            await asyncio.sleep(self.keepalive_seconds)
+
+    async def _fresh_jwt(self) -> str:
+        token = self._read_jwt()
+        if not self._jwt_needs_refresh(token):
+            return token
+        async with self._jwt_refresh_lock:
+            token = self._read_jwt()
+            if not self._jwt_needs_refresh(token):
+                return token
+            return await self._refresh_jwt_locked(token)
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | None = None,
+    ) -> Any:
+        token = await self._fresh_jwt()
+        response = await self._send(
+            method,
+            path,
+            token=token,
+            params=params,
+            json_body=json_body,
+        )
+
         try:
             payload = response.json()
         except ValueError:
             payload = None
 
+        refreshed = response.headers.get("X-Refreshed-Token")
+        if isinstance(refreshed, str) and refreshed.strip():
+            self._write_jwt(refreshed)
+
         if response.status_code >= 400:
-            error = payload.get("error") if isinstance(payload, dict) else None
-            code = "cloudcli_http_error"
-            message = f"CloudCLI returned HTTP {response.status_code}."
-            if isinstance(error, dict):
-                code = str(error.get("code") or code)
-                message = str(error.get("message") or message)
-            elif isinstance(error, str):
-                message = error
-            if response.status_code in {401, 403}:
-                code = "cloudcli_auth_invalid"
-            raise CloudCLIError(code, message, status=response.status_code)
+            raise self._response_error(response, payload)
 
         if not isinstance(payload, dict) or payload.get("success") is not True:
             raise CloudCLIError(
@@ -466,7 +643,7 @@ class CloudCLIClient:
         }
 
     async def _connect_chat(self) -> Any:
-        token = self._read_jwt()
+        token = await self._fresh_jwt()
         query = urlencode({"token": token})
         try:
             return await websockets.connect(

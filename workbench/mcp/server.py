@@ -764,5 +764,20 @@ async def agent_control(action: Literal["send","stop","create"], request_id: str
     return _missing("create requires task; send requires session_id/message; stop requires session_id")
 
 
+async def _run_http_service() -> None:
+    refresh_task = asyncio.create_task(
+        cloudcli.keep_jwt_fresh(),
+        name="cloudcli-jwt-keepalive",
+    )
+    try:
+        await mcp.run_streamable_http_async()
+    finally:
+        refresh_task.cancel()
+        try:
+            await refresh_task
+        except asyncio.CancelledError:
+            pass
+
+
 if __name__ == "__main__":
-    mcp.run(transport="streamable-http")
+    asyncio.run(_run_http_service())

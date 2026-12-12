@@ -29,51 +29,27 @@ use by an unrelated service, so it is not stopped or reused.
 
 CloudCLI read routes require a JWT. The MCP service reads it only from
 `CLOUDCLI_JWT_FILE`; it never writes the token to logs or the request ledger.
-The file must be mode `600`.
+The file must be mode `600`. The service refreshes the JWT before its final
+three days and watches for the valid `X-Refreshed-Token` response header. A
+rotated JWT is written back atomically with mode `600`, and a background
+keepalive checks every six hours while the MCP service is running.
 
 Run the following locally to log in without echoing or putting the password or
-JWT in shell history. It writes the returned JWT directly to the protected
-credential file:
+JWT in shell history. The command prompts for both values and writes the
+returned JWT directly to the protected credential file:
 
 ```sh
-~/.venvs/memory-vla-mcp/bin/python - <<'PY'
-import getpass
-import http.client
-import json
-import os
-from pathlib import Path
-
-host, port = "100.100.2.20", 3010
-username = input("CloudCLI username: ").strip()
-password = getpass.getpass("CloudCLI password: ")
-body = json.dumps({"username": username, "password": password})
-
-connection = http.client.HTTPConnection(host, port, timeout=15)
-connection.request(
-    "POST",
-    "/api/auth/login",
-    body=body,
-    headers={"Content-Type": "application/json"},
-)
-response = connection.getresponse()
-payload = json.loads(response.read())
-if response.status != 200 or not payload.get("token"):
-    raise SystemExit(
-        f"CloudCLI login failed with HTTP {response.status}: "
-        f"{payload.get('code') or payload.get('error') or 'unknown error'}"
-    )
-
-target = Path.home() / ".config" / "memory-vla-mcp" / "cloudcli.jwt"
-target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-os.chmod(target.parent, 0o700)
-descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-    handle.write(payload["token"])
-print(f"CloudCLI JWT written to {target}")
-PY
+~/.venvs/memory-vla-mcp/bin/python workbench/mcp/login_cloudcli.py
 ```
 
-Restart the MCP service after changing the JWT:
+After the initial login, no manual refresh is normally required. The JWT file
+is read for every request, so replacing it does not require a restart. If the
+MCP service and CloudCLI remain available, the keepalive rotates the token
+indefinitely. An already-expired JWT cannot be refreshed by CloudCLI; run the
+login script once to bootstrap a new seven-day token. The same one-time login
+is required after the MCP service has been stopped for more than seven days.
+
+Restart the MCP service after deploying authentication code:
 
 ```sh
 systemctl --user restart memory-vla-mcp.service

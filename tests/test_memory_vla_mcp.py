@@ -1,16 +1,23 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
+import os
+import stat
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import httpx
+
 from workbench.mcp.cloudcli_client import (
     CloudCLIAccessDenied,
     CloudCLIClient,
+    CloudCLIAuthUnavailable,
     CodexModelSettings,
     PROJECT_PATH,
 )
@@ -278,6 +285,99 @@ class WorkbenchClientTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def _jwt(expires_in: float) -> str:
+        header = base64.urlsafe_b64encode(
+            json.dumps({"alg": "none", "typ": "JWT"}).encode()
+        ).rstrip(b"=")
+        now = int(time.time())
+        payload = base64.urlsafe_b64encode(
+            json.dumps(
+                {
+                    "userId": 1,
+                    "username": "test",
+                    "iat": now,
+                    "exp": now + int(expires_in),
+                }
+            ).encode()
+        ).rstrip(b"=")
+        return f"{header.decode()}.{payload.decode()}.signature"
+
+    @staticmethod
+    def _write_jwt(path: Path, token: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(token, encoding="utf-8")
+        os.chmod(path, 0o600)
+
+    async def test_request_persists_rotated_jwt_header(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            jwt_file = Path(directory) / "cloudcli.jwt"
+            old_token = self._jwt(6 * 24 * 60 * 60)
+            new_token = self._jwt(7 * 24 * 60 * 60)
+            self._write_jwt(jwt_file, old_token)
+            client = CloudCLIClient(
+                "http://127.0.0.1:3010",
+                jwt_file=jwt_file,
+                codex_config=Path(directory) / "config.toml",
+            )
+            response = httpx.Response(
+                200,
+                json={"success": True, "data": {"ok": True}},
+                headers={"X-Refreshed-Token": new_token},
+            )
+            with patch.object(client, "_send", new=AsyncMock(return_value=response)):
+                result = await client._request("GET", "/api/providers/sessions/running")
+
+            self.assertEqual(result, {"ok": True})
+            self.assertEqual(jwt_file.read_text(encoding="utf-8"), new_token)
+            self.assertEqual(stat.S_IMODE(jwt_file.stat().st_mode), 0o600)
+
+    async def test_request_refreshes_expiring_jwt_before_call(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            jwt_file = Path(directory) / "cloudcli.jwt"
+            old_token = self._jwt(24 * 60 * 60)
+            new_token = self._jwt(7 * 24 * 60 * 60)
+            self._write_jwt(jwt_file, old_token)
+            client = CloudCLIClient(
+                "http://127.0.0.1:3010",
+                jwt_file=jwt_file,
+                codex_config=Path(directory) / "config.toml",
+            )
+            refresh_response = httpx.Response(200, json={"token": new_token})
+            api_response = httpx.Response(
+                200,
+                json={"success": True, "data": {"ok": True}},
+            )
+            send = AsyncMock(side_effect=[refresh_response, api_response])
+            with patch.object(client, "_send", new=send):
+                result = await client._request("GET", "/api/providers/sessions/running")
+
+            self.assertEqual(result, {"ok": True})
+            self.assertEqual(jwt_file.read_text(encoding="utf-8"), new_token)
+            self.assertEqual(send.await_count, 2)
+            self.assertEqual(send.await_args_list[0].args, ("POST", "/api/auth/refresh"))
+            self.assertEqual(send.await_args_list[0].kwargs["token"], old_token)
+            self.assertEqual(send.await_args_list[1].args, (
+                "GET",
+                "/api/providers/sessions/running",
+            ))
+            self.assertEqual(send.await_args_list[1].kwargs["token"], new_token)
+
+    async def test_expired_jwt_requires_one_login(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            jwt_file = Path(directory) / "cloudcli.jwt"
+            self._write_jwt(jwt_file, self._jwt(-60))
+            client = CloudCLIClient(
+                "http://127.0.0.1:3010",
+                jwt_file=jwt_file,
+                codex_config=Path(directory) / "config.toml",
+            )
+
+            with self.assertRaises(CloudCLIAuthUnavailable) as raised:
+                await client.refresh_jwt_if_needed()
+
+            self.assertEqual(raised.exception.code, "cloudcli_auth_expired")
+
     async def test_list_agents_filters_exact_project(self) -> None:
         client = FakeCloudCLIClient()
         result = await client.list_agents()
@@ -404,6 +504,26 @@ class RequestLedgerTests(unittest.TestCase):
 
 
 class PublicFacadeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_http_runner_starts_process_level_jwt_keepalive(self) -> None:
+        from workbench.mcp import server
+
+        started = asyncio.Event()
+
+        async def keepalive() -> None:
+            started.set()
+            await asyncio.Event().wait()
+
+        async def serve() -> None:
+            await asyncio.wait_for(started.wait(), timeout=1)
+
+        with (
+            patch.object(server.cloudcli, "keep_jwt_fresh", new=keepalive),
+            patch.object(server.mcp, "run_streamable_http_async", new=serve),
+        ):
+            await asyncio.wait_for(server._run_http_service(), timeout=1)
+
+        self.assertTrue(started.is_set())
+
     async def test_exact_ten_public_tools(self):
         from workbench.mcp import server
         tools = await server.mcp.list_tools()
