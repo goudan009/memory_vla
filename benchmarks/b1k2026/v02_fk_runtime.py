@@ -9,6 +9,16 @@ import numpy as np
 
 from .relative_quantile import RECIPE as QUANTILE_RECIPE, effective_statistics, bounds_digest
 
+QNEXT_FK = "generic_fk_realized_qnext_v1"
+
+def qnext_statistics():
+    from .data.realized_a100 import accepted, reference_statistics
+    receipt = accepted()
+    stats = effective_statistics(reference_statistics())
+    if bounds_digest(stats) != receipt["effective_bounds_sha256"]:
+        raise ValueError("qnext FK bounds mismatch")
+    return stats
+
 ENV = "MEMORYVLA_V02_FK_SPEC"
 PARENT_SHA = "2501efc173ef458104d9e352555049b06f3216d9b4cdd7cd275c9214678ff3a8"
 STAT_SHA = "57fd54b62217da1ce12fbf8011ff65e2129b0d85638637c8d00f6a9e156c5d59"
@@ -42,8 +52,8 @@ def initialize(spec_path, device):
     from .r1pro_fk_action_decode import R1ProFKActionDecoder
 
     s = json.loads(Path(spec_path).read_text())
-    quantile = s.get("recipe") == QUANTILE_RECIPE
-    fresh = s.get("recipe") in ("generic_fk_20k_v1", QUANTILE_RECIPE)
+    quantile = s.get("recipe") in (QUANTILE_RECIPE, QNEXT_FK)
+    fresh = s.get("recipe") in ("generic_fk_20k_v1", QUANTILE_RECIPE, QNEXT_FK)
     expected = {"parent_checkpoint","geometry_reference","job_dir","target_ratio"}
     if fresh:
         expected |= {"recipe","initialization_sha256"}
@@ -51,18 +61,21 @@ def initialize(spec_path, device):
             raise ValueError("fresh FK initialization digest mismatch")
     if set(s) != expected:
         raise ValueError("invalid V0.2 runtime contract")
-    parent = Path(s["parent_checkpoint"]).resolve(strict=True)
-    if parent.name != "checkpoint" or parent.parent.name != "step020000" or parent.parent.parent.name != "train009":
-        raise ValueError("V0.2 must initialize from original Train009 20k")
-    manifest = json.loads((parent / "checkpoint_manifest.json").read_text())
-    if (manifest.get("run_id") != "b1k2026__v0__v00__train009"
-            or manifest.get("optimizer_step") != 20000
-            or manifest.get("checkpoint_sha256") != PARENT_SHA):
-        raise ValueError("V0.2 parent identity mismatch")
-    stats = _load_json(parent / "statistics.json", STAT_SHA)
-    if quantile:
-        stats = effective_statistics(stats)
-    _load_json(parent / "processor_config.json", CONFIG_SHA)
+    if s.get("recipe") == QNEXT_FK:
+        stats = qnext_statistics()
+    else:
+        parent = Path(s["parent_checkpoint"]).resolve(strict=True)
+        if parent.name != "checkpoint" or parent.parent.name != "step020000" or parent.parent.parent.name != "train009":
+            raise ValueError("V0.2 must initialize from original Train009 20k")
+        manifest = json.loads((parent / "checkpoint_manifest.json").read_text())
+        if (manifest.get("run_id") != "b1k2026__v0__v00__train009"
+                or manifest.get("optimizer_step") != 20000
+                or manifest.get("checkpoint_sha256") != PARENT_SHA):
+            raise ValueError("V0.2 parent identity mismatch")
+        stats = _load_json(parent / "statistics.json", STAT_SHA)
+        if quantile:
+            stats = effective_statistics(stats)
+        _load_json(parent / "processor_config.json", CONFIG_SHA)
     geometry = load_reference(s["geometry_reference"])
     fk = WholeBodyFK(geometry, tcp_links=("left_gripper_link","right_gripper_link"),
                     tcp_offsets=[[0,0,-.06],[0,0,-.06]], dt=1/30,
@@ -100,9 +113,12 @@ def verify_actual_processor(processor):
     spec=json.loads(Path(os.environ[ENV]).read_text())
     if spec.get("recipe") not in ("generic_fk_20k_v1", QUANTILE_RECIPE):
         return
-    stats=_load_json(Path(spec["parent_checkpoint"])/"statistics.json", STAT_SHA)
-    if spec.get("recipe") == QUANTILE_RECIPE:
-        stats=effective_statistics(stats)
+    if spec.get("recipe") == QNEXT_FK:
+        stats = qnext_statistics()
+    else:
+        stats=_load_json(Path(spec["parent_checkpoint"])/"statistics.json", STAT_SHA)
+        if spec.get("recipe") == QUANTILE_RECIPE:
+            stats=effective_statistics(stats)
     decoder=R1ProFKActionDecoder(stats)
     proc=processor.state_action_processor
     if not proc.use_relative_action or not proc.use_percentiles or not proc.clip_outliers:
@@ -176,7 +192,7 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
                            scope="initial_microbatches_all_ranks",
                            calibration_batches=r["calibration_count"])
             if r["fresh"]:
-                receipt.update(recipe=r["recipe"], statistics_reference_sha256=STAT_SHA)
+                receipt.update(recipe=r["recipe"], statistics_reference_sha256=(r["effective_bounds_sha256"] if r["recipe"] == QNEXT_FK else STAT_SHA))
                 if r["effective_bounds_sha256"] is not None:
                     receipt["effective_bounds_sha256"] = r["effective_bounds_sha256"]
             tmp = r["weight_file"].with_suffix(".tmp")
