@@ -489,6 +489,13 @@ class Operations:
     async def options(self, kind, field=None, offset=0, limit=50):
         if kind not in ROUTES:
             fail("kind must be training/inference/evaluation/benchmark")
+        if kind == "evaluation" and field == "lifecycle_health":
+            from workbench.mcp.failure_analysis import evaluation_lifecycle_health
+            queue,pipeline=await asyncio.gather(
+                self.workbench._request("/api/training/auto-evaluation"),
+                self.workbench._request("/api/launch/pipeline",params={"benchmark":BENCHMARK}))
+            report=evaluation_lifecycle_health(queue,pipeline,now=datetime.now(timezone.utc).timestamp())
+            return dict(ok=report["ok"],status=report["status"],kind=kind,value=report)
         if kind == "evaluation" and field in ("pipeline_status","inference_reaper"):
             data=await self.workbench._request("/api/launch/pipeline",params={"benchmark":BENCHMARK})
             if not isinstance(data,dict) or data.get("available") is not True:
