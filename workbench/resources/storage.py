@@ -213,6 +213,15 @@ class StorageService:
                 roots.append('/nvme2/memory_vla_archive_20261209/mcp_files')
             request={'workspace_roots':roots,'file_request':payload.get('file_request')}
             req=request['file_request']
+            if isinstance(req,dict) and req.get('op')=='cross_register':
+                if set(req)-{'op','path','target_host','preview','token'} or type(req.get('preview',True)) is not bool:
+                    raise ValueError('invalid cross-host registration')
+                from workbench.resources.transfers import TransferService
+                expected=None if req.get('preview',True) else req.get('token')
+                if not req.get('preview',True) and not re.fullmatch(r'[a-f0-9]{64}',str(expected)):
+                    raise ValueError('exact cross-host registration preview required')
+                result=TransferService(self.project,self.devices).register_workspace(host,req.get('path'),req.get('target_host'),expected)
+                return {**result,'token':result['identity'],'host':host}
             if isinstance(req,dict) and req.get('op')=='source_options':
                 # Only explicit registrations, not the full discovered catalog.
                 return {'state':'ok','host':host,'sources':[{'id':r['id'],'path':clean_path(r['path']),'kind':r['kind'],'name':r.get('name')}
