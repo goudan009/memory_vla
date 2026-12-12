@@ -410,10 +410,18 @@ async def sync_git(expected_commit: str, request_id: str) -> dict[str, Any]:
 
 
 async def create_agent(task: str, request_id: str) -> dict[str, Any]:
+    async def submit():
+        if not task.strip():
+            raise ValueError("task must not be empty")
+        result=await cloudcli.create_agent(f"[MemoryVLA request_id={request_id}]\n{task}")
+        if result.get("session_id") and (result.get("submitted") is True or result.get("status")=="submission_unknown"):
+            result["tracked"]=True
+            result["redispatch_safe"]=False
+        return result
     return await _run_write(
         request_id,
         {"tool": "create_agent", "task": task},
-        lambda: cloudcli.create_agent(task),
+        submit,
     )
 
 
@@ -434,8 +442,9 @@ async def send_message(
                 raise ValueError("message must not be empty")
             outgoing = f"[MemoryVLA request_id={request_id}]\n{message}"
         result = await cloudcli.send_message(session_id, outgoing)
-        if track_result and result.get("submitted") is True:
+        if track_result and (result.get("submitted") is True or result.get("status")=="submission_unknown"):
             result["tracked"] = True
+            result["redispatch_safe"]=False
         return result
     return await _run_write(request_id, payload, submit)
 
