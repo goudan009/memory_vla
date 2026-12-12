@@ -359,7 +359,7 @@ def train(job, resume_checkpoint=None):
                     write_json(job / 'absolute_joint_processor.json', evidence)
             from benchmarks.b1k2026.training.quantile_baseline import selected, verify_processor as verify_quantile
             if selected(request):
-                evidence = verify_quantile(holder['trainer'].train_dataset.processor)
+                evidence = verify_quantile(holder['trainer'].train_dataset.processor, request)
                 if rank == 0:
                     write_json(job / 'relative_quantile_processor.json', evidence)
             if plan.get('version') == 'V_0_3':
@@ -644,7 +644,7 @@ def train(job, resume_checkpoint=None):
             quantile_receipt = None
             from benchmarks.b1k2026.training.quantile_baseline import selected, verify_saved
             if selected(request) or plan.get('version') == 'V_0_3':
-                quantile_receipt = verify_saved(checkpoint)
+                quantile_receipt = verify_saved(checkpoint, request)
             if plan.get('version') == 'V_0_3':
                 from benchmarks.b1k2026.training.v03_visual_submission import verify_saved_visual
                 verify_saved_visual(checkpoint, plan['kinematic_visual'])
