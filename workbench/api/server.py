@@ -1696,7 +1696,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({'api_version': 1, 'available': False, 'error': '统一启动服务未初始化'}, 503)
                 return
             self._json({'api_version': 1, 'available': True, 'management': {'delete': True},
-                        'jobs': self.evaluation_pipeline.snapshot(benchmark)})
+                        'jobs': self.evaluation_pipeline.snapshot(benchmark),
+                        'reaper_health': self.evaluation_pipeline.reaper_snapshot()})
             return
         if route in ('/api/vlm/service', '/api/vlm/service/logs'):
             try:
