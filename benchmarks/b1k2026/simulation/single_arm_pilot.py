@@ -27,7 +27,7 @@ def validate_request(r):
     allowed = required | policy | {'paired_job'}
     if (not isinstance(r, dict) or not required <= set(r) or set(r) - allowed
             or r['kind'] != 'b1k2026_stage_restore' or r['mode'] != MODE
-            or r['phase'] not in ('original_control', 'model', 'locked_model')
+            or r['phase'] not in ('original_control', 'model', 'locked_model', 'fixed_tracking')
             or type(r['gpu']) is not int or r['gpu'] not in (0, 1)
             or type(r['seed']) is not int or r['seed'] != 42
             or type(r['attempt']) is not int or not 1 <= r['attempt'] <= 3
@@ -41,6 +41,9 @@ def validate_request(r):
     if r['phase'] == 'original_control':
         if set(r) != required or r['max_steps'] > 15:
             raise ValueError('original control allows at most the certified15 recorded actions and no policy')
+    elif r['phase'] == 'fixed_tracking':
+        if set(r) != required or r['max_steps'] != 120:
+            raise ValueError('fixed tracking requires exactly 120 control steps and no policy')
     elif (not policy <= set(r) or r['model'] != MODEL
             or type(r['port']) is not int or r['port'] != 5586
             or not isinstance(r['positive_job'], str)
@@ -64,7 +67,7 @@ def completed_receipt(manager, job_id):
 
 
 def check_dependencies(manager, r):
-    if r['phase'] == 'original_control':
+    if r['phase'] in ('original_control', 'fixed_tracking'):
         return None, None
     positive, result = completed_receipt(manager, r['positive_job'])
     frozen = result['spec']
@@ -120,7 +123,7 @@ def prepare(manager, request):
         keys = ('phase', 'snapshot_sha256', 'seed', 'attempt')
         if all(prior.get(k) == request[k] for k in keys):
             raise ValueError('this single-arm pilot attempt is already registered')
-    policy = seeded_service() if request['phase'] != 'original_control' else None
+    policy = seeded_service() if request['phase'] in ('model', 'locked_model') else None
     gpu, uuid = gpu_available(request['gpu'])
     from .restore_workbench import SOURCES
     from .behavior_capture import asset_identity
@@ -197,6 +200,26 @@ def execute_action(proposed, hold, action_map, locked):
         for key in ('base', 'trunk', 'arm_left', 'gripper_left'):
             executed[action_map[key]] = hold[action_map[key]]
     return executed
+
+
+def fixed_tracking_summary(rows, target, dt):
+    """Rows are named-arm absolute position observations in radians."""
+    import math
+    import statistics
+    if len(rows) < 30:
+        raise ValueError('insufficient tracking samples')
+    result = {}
+    for i, angle in enumerate(target):
+        pre = [math.degrees(angle - r['pre'][i]) for r in rows[-30:]]
+        post = [math.degrees(angle - r['post'][i]) for r in rows[-30:]]
+        result['J'+str(i+1)] = dict(target_deg=math.degrees(angle),
+            final_deg=math.degrees(rows[-1]['post'][i]),
+            pre_mean_error_deg=statistics.mean(pre),
+            post_mean_error_deg=statistics.mean(post),
+            post_std_deg=statistics.pstdev(post),
+            tail_range_deg=math.degrees(max(r['post'][i] for r in rows[-30:]) -
+                                       min(r['post'][i] for r in rows[-30:])))
+    return dict(steps=len(rows), dt=dt, left_arm=result)
 
 
 def worker(spec, output):
@@ -281,51 +304,89 @@ def worker(spec, output):
             controller_joint_idx={k:v.tolist() for k,v in jmap.items()},runtime_controllers=runtime,
             hold_command=hold.cpu().tolist(),raw_controller_config=raw_robot['controller_config'])
         atomic_json(output,report)
-        for _ in range(3):og.sim.render()
-        obs,_=env.get_obs();state.obs=evaluator._preprocess_obs(obs[0],state)
-        signatures=policy_observation(evaluator._batch_obs())
-        np.savez_compressed(output.with_name('first-observation.npz'),
-            **{k:v.detach().cpu().numpy() for k,v in evaluator._batch_obs().items()})
-        event('restored',receipt=restored,observation_signatures=signatures,physical_state=physical_observation(env,2012))
-        if spec['policy']:
-            evaluator.policy.reset();metadata=evaluator.policy.policy.get_server_metadata()
-            if metadata.get('behavior_seed')!=42 or metadata.get('behavior_seed_schedule')!=SCHEDULE:
-                raise ValueError('actual server metadata lacks paired flow-noise schedule')
-            report['server_metadata']=metadata;atomic_json(output,report)
-        evaluator._set_video_writer(state,create_video_writer(fpath=str(output.with_suffix('.mp4')),resolution=(448,672),rate=30))
-        hold_count=0;success=False;maxdrift=torch.zeros_like(q0);first_held=None;peak_lift=0.
-        initial=physical_observation(env,2012);initial_z=initial['object_poses']['bag']['position'][2]
-        for n in range(spec['max_steps']):
-            if spec['policy']:
-                current=evaluator._batch_obs();event('policy_request',signature=policy_observation(current))
-                proposed=evaluator.policy.forward(obs=current)
-                if proposed.ndim==2 and tuple(proposed.shape)==(1,23):proposed=proposed[0]
-            else:proposed=actions[2012+n]
-            executed=execute_action(proposed,hold,amap,spec['lock_mode']=='initial_non_right')
-            event('action',proposed_action=proposed.detach().cpu().tolist(),executed_action=executed.detach().cpu().tolist())
-            # Only command replacement, after native policy TE and before step.
-            obs,_,terminated,truncated,_=env.step(executed);tick+=1
-            report['actual_control_actions']=tick
-            state.obs=evaluator._preprocess_obs(obs[0],state);evaluator._write_video(state)
-            physical=physical_observation(env,2012+tick);m=measure(env,robot)
-            maxdrift=torch.maximum(maxdrift,torch.abs(robot.get_joint_positions()-q0))
-            peak_lift=max(peak_lift,physical['object_poses']['bag']['position'][2]-initial_z)
-            if physical['truth']['held'] and first_held is None:first_held=tick
-            goal=pred.goal('goal:train');hold_count=hold_count+1 if goal else 0
-            event('step',physical_state=physical,grasp_frames=m['grasp_frames'],physical_contacts=m['physical_contacts'],
-                gaps=m['gaps'],goal=goal,goal_hold=hold_count,max_abs_q_drift=maxdrift.cpu().tolist())
-            report.update(goal_hold=hold_count,max_abs_q_drift=maxdrift.cpu().tolist(),peak_lift_m=peak_lift,first_held_tick=first_held)
+        if spec['phase'] == 'fixed_tracking':
+            # Freeze the expert absolute targets, not the current measured state.
+            # No model, no direct joint-position setter, no evaluation metrics.
+            fixed = actions[2012].clone()
+            fixed[amap['base']] = 0
+            lo, hi = robot.control_limits['position']
+            for group in ('trunk', 'arm_left', 'arm_right'):
+                target = fixed[amap[group]]
+                ids = jmap[group]
+                if (not torch.isfinite(target).all() or
+                        (target < lo[ids]).any() or (target > hi[ids]).any()):
+                    raise ValueError('invalid original fixed command: '+group)
+            if not torch.isfinite(fixed).all():
+                raise ValueError('nonfinite original action')
+            indices = jmap['arm_left']
+            target = fixed[amap['arm_left']].detach().cpu().tolist()
+            rows = []
+            event('fixed_tracking_start', command=fixed.detach().cpu().tolist(),
+                  q0=q0.detach().cpu().tolist(), dt=dt)
+            for n in range(spec['max_steps']):
+                pre = robot.get_joint_positions().detach().cpu().tolist()
+                _, _, terminated, truncated, _ = env.step(fixed.clone())
+                tick += 1
+                post = robot.get_joint_positions().detach().cpu().tolist()
+                row = dict(pre=[pre[i] for i in indices.tolist()],
+                           post=[post[i] for i in indices.tolist()])
+                rows.append(row)
+                event('fixed_tracking_step', command=fixed.detach().cpu().tolist(),
+                      pre_q=pre, post_q=post)
+                report['actual_control_actions'] = tick
+                if bool(terminated[0] or truncated[0]):
+                    raise ValueError('environment terminated during fixed tracking')
+            summary = fixed_tracking_summary(rows, target, dt)
+            report.update(fixed_tracking=summary, passed=True, valid=True,
+                          success=None, stop_reason='fixed_tracking_budget')
             atomic_json(output,report)
-            if hold_count>=3:success=True;break
-            if bool(terminated[0] or truncated[0]):break
-        # passed means completed valid engineering execution, not grasp success.
-        report.update(passed=True,valid=True,success=success,actual_control_actions=tick,
-            stop_reason='goal_hold3' if success else 'environment_done' if bool(terminated[0] or truncated[0]) else 'budget')
+            print('FIXED_TRACKING_RESULT '+json.dumps(summary,allow_nan=False),flush=True)
+        else:
+            for _ in range(3):og.sim.render()
+            obs,_=env.get_obs();state.obs=evaluator._preprocess_obs(obs[0],state)
+            signatures=policy_observation(evaluator._batch_obs())
+            np.savez_compressed(output.with_name('first-observation.npz'),
+                **{k:v.detach().cpu().numpy() for k,v in evaluator._batch_obs().items()})
+            event('restored',receipt=restored,observation_signatures=signatures,physical_state=physical_observation(env,2012))
+            if spec['policy']:
+                evaluator.policy.reset();metadata=evaluator.policy.policy.get_server_metadata()
+                if metadata.get('behavior_seed')!=42 or metadata.get('behavior_seed_schedule')!=SCHEDULE:
+                    raise ValueError('actual server metadata lacks paired flow-noise schedule')
+                report['server_metadata']=metadata;atomic_json(output,report)
+            evaluator._set_video_writer(state,create_video_writer(fpath=str(output.with_suffix('.mp4')),resolution=(448,672),rate=30))
+            hold_count=0;success=False;maxdrift=torch.zeros_like(q0);first_held=None;peak_lift=0.
+            initial=physical_observation(env,2012);initial_z=initial['object_poses']['bag']['position'][2]
+            for n in range(spec['max_steps']):
+                if spec['policy']:
+                    current=evaluator._batch_obs();event('policy_request',signature=policy_observation(current))
+                    proposed=evaluator.policy.forward(obs=current)
+                    if proposed.ndim==2 and tuple(proposed.shape)==(1,23):proposed=proposed[0]
+                else:proposed=actions[2012+n]
+                executed=execute_action(proposed,hold,amap,spec['lock_mode']=='initial_non_right')
+                event('action',proposed_action=proposed.detach().cpu().tolist(),executed_action=executed.detach().cpu().tolist())
+                # Only command replacement, after native policy TE and before step.
+                obs,_,terminated,truncated,_=env.step(executed);tick+=1
+                report['actual_control_actions']=tick
+                state.obs=evaluator._preprocess_obs(obs[0],state);evaluator._write_video(state)
+                physical=physical_observation(env,2012+tick);m=measure(env,robot)
+                maxdrift=torch.maximum(maxdrift,torch.abs(robot.get_joint_positions()-q0))
+                peak_lift=max(peak_lift,physical['object_poses']['bag']['position'][2]-initial_z)
+                if physical['truth']['held'] and first_held is None:first_held=tick
+                goal=pred.goal('goal:train');hold_count=hold_count+1 if goal else 0
+                event('step',physical_state=physical,grasp_frames=m['grasp_frames'],physical_contacts=m['physical_contacts'],
+                    gaps=m['gaps'],goal=goal,goal_hold=hold_count,max_abs_q_drift=maxdrift.cpu().tolist())
+                report.update(goal_hold=hold_count,max_abs_q_drift=maxdrift.cpu().tolist(),peak_lift_m=peak_lift,first_held_tick=first_held)
+                atomic_json(output,report)
+                if hold_count>=3:success=True;break
+                if bool(terminated[0] or truncated[0]):break
+            # passed means completed valid engineering execution, not grasp success.
+            report.update(passed=True,valid=True,success=success,actual_control_actions=tick,
+                stop_reason='goal_hold3' if success else 'environment_done' if bool(terminated[0] or truncated[0]) else 'budget')
     except Exception:
         import traceback
         report['errors'].append(traceback.format_exc());print(report['errors'][-1],flush=True)
     finally:
-        if evaluator is not None:evaluator._set_video_writer(evaluator.instance_eval_states[0],None)
+        if evaluator is not None and spec['phase'] != 'fixed_tracking':evaluator._set_video_writer(evaluator.instance_eval_states[0],None)
         event('terminal',valid=report['valid'],success=report['success']);trace.close()
         report['trace_sha256']=sha(output.with_suffix('.jsonl'))
         if output.with_suffix('.mp4').is_file():report['video_sha256']=sha(output.with_suffix('.mp4'))
