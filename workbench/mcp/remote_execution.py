@@ -111,6 +111,13 @@ def main():
             for name in ("/sys/devices","/sys/bus/pci","/proc/driver/nvidia/gpus","/proc/driver/nvidia/version"):
                 if Path(name).exists():
                     argv+=["--ro-bind",name,name]
+            # CUDA probes loaded module state before opening device nodes.
+            # Expose only the read-only state files, never the module tree
+            # or writable module parameters.
+            for module in ("nvidia","nvidia_uvm"):
+                state="/sys/module/"+module+"/initstate"
+                if Path(state).is_file():
+                    argv+=["--ro-bind",state,state]
             uvm=Path("/dev/nvidia-uvm-tools")
             if uvm.exists() and not uvm.is_symlink() and stat.S_ISCHR(uvm.stat().st_mode):
                 argv+=["--dev-bind",str(uvm),str(uvm)]
