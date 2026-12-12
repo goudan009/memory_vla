@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -261,6 +262,45 @@ def runtime_mounts():
     return argv
 
 
+PYTEST_BOOTSTRAP = "/opt/mcp-pytest-bootstrap"
+PYTEST_PURE_MODULES = ("pytest", "_pytest", "pluggy", "packaging", "iniconfig",
+    "pygments", "typing_extensions", "exceptiongroup", "tomli", "attr", "attrs",
+    "py", "more_itertools", "six", "importlib_metadata", "zipp", "wcwidth",
+    "colorama", "atomicwrites")
+
+
+def pytest_bootstrap_mounts():
+    """Reuse only allowlisted pure-Python test harness packages, not the service environment."""
+    roots = []
+    for raw in [sysconfig.get_path("purelib"), sysconfig.get_path("platlib"),
+                "/usr/lib/python3/dist-packages", *sys.path]:
+        if not raw:
+            continue
+        p = Path(raw).resolve()
+        if (p.is_dir() and p.name in ("site-packages", "dist-packages")
+                and (p.is_relative_to(Path(sys.prefix).resolve()) or p.is_relative_to("/usr/lib")
+                     or p.is_relative_to("/usr/local/lib")) and p not in roots):
+            roots.append(p)
+    argv = []
+    found = set()
+    for name in PYTEST_PURE_MODULES:
+        spec = importlib.util.find_spec(name)
+        if spec is None or not spec.origin:
+            continue
+        origin = Path(spec.origin).resolve()
+        if not origin.is_file() or origin.suffix != ".py":
+            continue
+        src = origin.parent if origin.name == "__init__.py" else origin
+        if not any(src.is_relative_to(root) for root in roots):
+            continue
+        dest = name if src.is_dir() else name + ".py"
+        argv += ["--ro-bind", str(src), PYTEST_BOOTSTRAP + "/" + dest]
+        found.add(name)
+    if not {"pytest", "_pytest", "pluggy"} <= found:
+        raise RuntimeError("registered pure-Python pytest bootstrap unavailable")
+    return argv
+
+
 def sandbox_command(work, result, files, runtime_profile="service"):
     bwrap=shutil.which("bwrap")
     if not bwrap:
@@ -281,6 +321,7 @@ def sandbox_command(work, result, files, runtime_profile="service"):
     if runtime_profile == "b1k_cpu":
         interpreter, mounts = registered_b1k_runtime()
         argv += mounts
+        argv += pytest_bootstrap_mounts()
         deps = []
     elif runtime_profile == "service":
         interpreter, deps = trusted_python_dependencies()
@@ -296,8 +337,14 @@ def sandbox_command(work, result, files, runtime_profile="service"):
     argv += ["--setenv", "PYTHONNOUSERSITE", "1"]
     argv += ["--proc","/proc","--dev","/dev","--tmpfs","/tmp",
              "--bind",str(work),"/source","--bind",str(result),"/result",
-             "--chdir","/source",interpreter,"-m","pytest",
-             "-p","no:cacheprovider","-q","--tb=short",
+             "--chdir","/source",interpreter]
+    if runtime_profile == "b1k_cpu":
+        # Append rather than prepend: the registered environment keeps its own
+        # dependency versions, and the bootstrap supplies only missing modules.
+        argv += ["-c", "import sys; sys.path.append(\'/opt/mcp-pytest-bootstrap\'); import pytest; sys.exit(pytest.main(sys.argv[1:]))"]
+    else:
+        argv += ["-m", "pytest"]
+    argv += ["-p","no:cacheprovider","-q","--tb=short",
              "--junitxml=/result/junit.xml",*files]
     return argv
 
