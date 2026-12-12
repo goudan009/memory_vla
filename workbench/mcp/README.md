@@ -174,3 +174,7 @@ Committed scripts may declare up to four existing allowed flat output names. Sma
 ### Runtime prerequisite inventory
 
 `engineering_action(action="receipt",request_id="runtime-inventory",diagnostic_id="runtime_inventory")` or local CLI `runtimes` checks registered local and A100 Python profiles, executables and actual bubblewrap namespace smoke. It uses only the configured A100 host, no caller-supplied command or path. A successful inventory does not certify remote execution.
+
+### A100 generic CPU scripts
+
+Use isolated script mode, background=true, runtime_profile=a100_cpu (older tool schema: diagnostic_id=a100_script, runtime_profile=auto). The existing worker checks out the exact commit, sends only a bounded standalone script and literal arguments to the registered A100 native Python, and runs it in offline bubblewrap. No live project/data mounts, GPU devices or arbitrary remote command. Outputs are returned to existing receipt and artifact pages; logs are available after execution. The remote timeout and stdin-disconnect watchdog bound orphan risk; cancellation on disconnect is not proof of immediate remote termination. Multi-file repository execution and A100 GPU remain separate work.

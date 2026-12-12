@@ -93,6 +93,16 @@ class EngineeringScriptTests(unittest.TestCase):
         self.assertIn("MEMORY_VLA_RESULT_DIR", argv)
         self.assertEqual(argv[argv.index("CUDA_VISIBLE_DEVICES")+1], "")
 
+    def test_remote_cpu_plan_explicit_and_bound(self):
+        with patch("workbench.mcp.remote_execution.identity",return_value="a"*64):
+            p=self.plan(runtime_profile="a100_cpu",background=True)
+            self.assertEqual(p["remote_identity"],"a"*64)
+            self.assertEqual(p["runtime_profile"],"a100_cpu")
+            with self.assertRaises(ValueError):
+                self.plan(runtime_profile="a100_cpu")
+            with self.assertRaises(ValueError):
+                self.plan(runtime_profile="a100_cpu",background=True,gpu_index=0)
+
     def test_timeout_is_bounded_and_bound_to_plan(self):
         p = self.plan(timeout_seconds=120)
         self.assertEqual(p["timeout_seconds"],120)
