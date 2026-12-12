@@ -16,6 +16,8 @@ sys.path.insert(0,str(PROJECT_ROOT / 'evaluation/scripts'))
 from groot_live_preview import PreviewPublisher
 sys.path.insert(0, str(PROJECT_ROOT))
 from benchmarks.b1k2026.evaluation.progress import TaskProgressMetric, TIMEOUT_MULTIPLIER
+from benchmarks.b1k2026.evaluation.performance import RolloutPerformance
+from contextlib import nullcontext
 
 
 def preload_numba():
@@ -125,13 +127,21 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
     original_write = evaluator_class._write_video
     original_step = getattr(evaluator_class,'_step_fn',None)
     original_load_metrics = getattr(evaluator_class, 'load_metrics', None)
+    original_apply = getattr(evaluator_class, '_apply_actions', None)
+    original_batch = getattr(evaluator_class, '_batch_obs', None)
+
+    def measure(self, name):
+        profile = getattr(self, '_workbench_performance', None)
+        return profile.measure(name) if profile is not None else nullcontext()
 
     def load_metrics(self, env_accessor):
         metrics = original_load_metrics(self, env_accessor)
         if output is not None:
             state = self.instance_eval_states[env_accessor.env_idx]
-            metrics.append(TaskProgressMetric(env_accessor, state, output,
-                lambda: self._workbench_rollout, self.human_stats['length'],capture_motion=True,native_diagnostics=native_diagnostics))
+            metric = TaskProgressMetric(env_accessor, state, output,
+                lambda: self._workbench_rollout, self.human_stats['length'],capture_motion=True,native_diagnostics=native_diagnostics)
+            metric.performance = lambda: getattr(self, '_workbench_performance', None)
+            metrics.append(metric)
         return metrics
 
     @wraps(original_run)
@@ -144,27 +154,46 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         self._workbench_action_steps = {}
         self._workbench_started = time.monotonic()
         kwargs['video_fps'] = 20
+        self._workbench_performance = RolloutPerformance() if output is not None else None
         original_forward=None
-        if native_diagnostics and len(self.instance_eval_states)==1 and hasattr(self.policy,'forward'):
+        if (output is not None or native_diagnostics) and hasattr(self.policy,'forward'):
             original_forward=self.policy.forward
             def native_forward(*args,**kw):
-                state=self.instance_eval_states[0]
-                metric=next((m for m in getattr(state,'metrics',[]) if isinstance(m,TaskProgressMetric)),None)
-                if metric is None or metric.native_journal is None:
+                with measure(self, 'policy_forward_including_transport'):
+                    if native_diagnostics and len(self.instance_eval_states)==1:
+                        state=self.instance_eval_states[0]
+                        metric=next((m for m in getattr(state,'metrics',[]) if isinstance(m,TaskProgressMetric)),None)
+                        if metric is not None and metric.native_journal is not None:
+                            return metric.native_journal.forward(self.policy,original_forward,metric.steps,*args,**kw)
                     return original_forward(*args,**kw)
-                return metric.native_journal.forward(self.policy,original_forward,metric.steps,*args,**kw)
             self.policy.forward=native_forward
         try:
             return original_run(self, instances_to_run, **kwargs)
         finally:
             if original_forward is not None:self.policy.forward=original_forward
-            for publisher in self._workbench_publishers.values():
-                publisher.close()
+            try:
+                for publisher in self._workbench_publishers.values():
+                    publisher.close()
+            finally:
+                if self._workbench_performance is not None:
+                    print('B1K_PERFORMANCE '+json.dumps(dict(rollout_id=rollout,
+                        final=True, **self._workbench_performance.snapshot())), flush=True)
 
     def step(self, active_env_indices):
-        result = original_step(self, active_env_indices)
+        with measure(self, 'native_step'):
+            result = original_step(self, active_env_indices)
         if output is None:
             return result
+        with measure(self, 'preview'):
+            publish_preview(self, active_env_indices)
+        profile = self._workbench_performance
+        profile.steps += 1
+        if profile.steps % 128 == 0:
+            print('B1K_PERFORMANCE '+json.dumps(dict(rollout_id=self._workbench_rollout,
+                final=False, **profile.snapshot())), flush=True)
+        return result
+
+    def publish_preview(self, active_env_indices):
         public = output.parent if output.name.startswith('env') and output.name[3:].isdigit() else output
         slot = int(output.name[3:]) if public != output else 0
         gpu = int(os.environ.get('CUDA_VISIBLE_DEVICES','0').split(',')[0])
@@ -189,7 +218,6 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
                              for name,_,key in __import__('groot_live_preview').CAMERAS
                              if self.robot_camera_names.get(name,'')+'::rgb' in state.obs}
                 publisher.publish(observation,action_steps=count,outer_steps=count)
-        return result
 
     @wraps(original_write)
     def write(self, state):
@@ -197,7 +225,21 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         step = self._workbench_video_steps.get(key, 0)
         self._workbench_video_steps[key] = step + 1
         if step % steps_per_frame == 0:
-            return original_write(self, state)
+            with measure(self, 'video_write'):
+                return original_write(self, state)
+
+    if original_apply is not None:
+        @wraps(original_apply)
+        def apply(self, *args, **kwargs):
+            with measure(self, 'apply_actions_sim_render_metrics'):
+                return original_apply(self, *args, **kwargs)
+        evaluator_class._apply_actions = apply
+    if original_batch is not None:
+        @wraps(original_batch)
+        def batch(self, *args, **kwargs):
+            with measure(self, 'batch_observations'):
+                return original_batch(self, *args, **kwargs)
+        evaluator_class._batch_obs = batch
 
     evaluator_class.run = run
     evaluator_class._write_video = write

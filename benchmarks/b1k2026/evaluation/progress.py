@@ -23,6 +23,7 @@ class TaskProgressMetric:
         self.native_journal=None
         self.native_masks=None
         self.motion=None
+        self.performance=None
 
     def _close_native_masks(self):
         if self.native_masks is not None:
@@ -92,6 +93,13 @@ class TaskProgressMetric:
         )
 
     def step(self, env=None, action=None, obs=None, reward=None, terminated=None, truncated=None, info=None):
+        profile = self.performance() if self.performance is not None else None
+        if profile is None:
+            return self._step_impl(env, action, obs, reward, terminated, truncated, info)
+        with profile.measure('workbench_diagnostic_metric'):
+            return self._step_impl(env, action, obs, reward, terminated, truncated, info)
+
+    def _step_impl(self, env, action, obs, reward, terminated, truncated, info):
         self.steps += 1
         # This is the already-executed native metric action. Read robot state
         # only; never issue a new simulation step, mutate action or affect Q.
@@ -152,6 +160,9 @@ class TaskProgressMetric:
         if self.native_journal is not None:
             try:snapshot['native_capture_journal']=self.native_journal.finish()
             except Exception:pass
+        profile = self.performance() if self.performance is not None else None
+        if profile is not None:
+            snapshot['evaluation_performance'] = profile.snapshot()
         return {'workbench':snapshot}
 
 
@@ -168,4 +179,4 @@ def native_episode_metrics(result):
                     'task_conditions', 'duration_s', 'termination_reason', 'evaluation_protocol',
                     'progress_timeline', 'legacy_task_progress', 'legacy_task_progress_definition',
                     'legacy_task_progress_source', 'legacy_task_progress_status',
-                    'legacy_task_progress_error', 'legacy_task_checks')})
+                    'legacy_task_progress_error', 'legacy_task_checks', 'evaluation_performance')})
