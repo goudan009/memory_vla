@@ -497,9 +497,15 @@ class WorkbenchClient:
         benchmark: str | None = None,
         limit: int = 30,
         sources: dict[str, list[str]] | None = None,
+        kind_filter: str | None = None,
+        offset: int = 0,
     ) -> dict[str, Any]:
         benchmark = benchmark or self.benchmark
         limit = max(1, min(int(limit), 100))
+        if kind_filter not in (None,"training","inference","evaluation"):
+            raise WorkbenchError("invalid_job_request","Invalid job kind filter.")
+        if type(offset) is not int or offset < 0:
+            raise WorkbenchError("invalid_job_request","offset must be a nonnegative integer.")
 
         if sources is None:
             sources = {"training":["a100"],"inference":["local","a100"]}
@@ -511,6 +517,8 @@ class WorkbenchClient:
         requests = [(kind,device,"/api/"+kind+"/jobs",{"benchmark":benchmark,"device":device})
                     for kind in ("training","inference") for device in sources[kind]]
         requests.append(("evaluation",None,"/api/launch/jobs",{"benchmark":benchmark}))
+        if kind_filter is not None:
+            requests=[request for request in requests if request[0]==kind_filter]
 
         async def read(
             kind: str,
@@ -577,7 +585,11 @@ class WorkbenchClient:
             "benchmark": benchmark,
             "active_jobs": [job for job in jobs if job.get("active")],
             "recent_jobs": [job for job in jobs if not job.get("active")][:limit],
-            "jobs": jobs[:limit],
+            "jobs": jobs[offset:offset+limit],
+            "kind_filter":kind_filter,
+            "total":len(jobs),
+            "offset":offset,
+            "next_offset":offset+limit if offset+limit<len(jobs) else None,
             "source_status": source_status,
             "read_errors": read_errors,
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
