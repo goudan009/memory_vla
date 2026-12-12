@@ -140,6 +140,12 @@ def test_registered_resource_copy_never_writes_source(tmp_path):
     assert (b/"dataset/data.bin").read_bytes()==b"dataset"
     assert sorted(p.name for p in src.iterdir())==["data.bin"]
     assert (a/".mcp-journal").is_dir()
+    attested=call("tree_attest",token=p["token"])
+    assert attested["state"]=="attested"
+    assert attested["source_id"]==registered["id"]
+    (b/"dataset/data.bin").write_bytes(b"changed")
+    with pytest.raises(ValueError,match="destination changed"):
+        call("tree_attest",token=p["token"])
     with pytest.raises(ValueError,match="exact registered"):
         tree.operate({"workspace_roots":[str(a),str(b)],"registered_source":registered,
             "file_request":{"op":"tree_copy","path":str(src),"source_id":"wrong","destination":str(b/"other"),"transaction_id":"wrong-source-001"}})
