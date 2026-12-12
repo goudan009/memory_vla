@@ -246,3 +246,33 @@ class EngineeringScriptTests(unittest.TestCase):
                 self.assertEqual(runner.gpu_identity(1),dict(index=1,uuid=identity,minor=4))
                 with self.assertRaises(ValueError):
                     runner.gpu_identity(2)
+
+
+    def test_remote_cancel_requires_terminal_ack(self):
+        from workbench.mcp.remote_execution import confirmed_result
+        cancelled={"exit_code":-9,"timed_out":False,"cancelled":True}
+        self.assertEqual(confirmed_result(cancelled,"cancel"),(-9,False,True))
+        self.assertEqual(confirmed_result(cancelled,"timeout"),(-9,True,False))
+        with self.assertRaisesRegex(RuntimeError,"unexpectedly"):
+            confirmed_result(cancelled,None)
+        with self.assertRaisesRegex(RuntimeError,"not confirmed"):
+            confirmed_result({"exit_code":-9,"timed_out":False},"cancel")
+        # A normal completion racing the request remains a completion.
+        self.assertEqual(confirmed_result({"exit_code":0,"timed_out":False,"cancelled":False},"cancel"),(0,False,False))
+
+    def test_remote_wait_sends_eof_and_requires_exit(self):
+        from workbench.mcp.remote_execution import wait_remote
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as tmp:
+            marker=Path(tmp)/"cancel"
+            marker.touch()
+            proc=Mock()
+            proc.poll.return_value=None
+            proc.wait.return_value=0
+            self.assertEqual(wait_remote(proc,30,marker),(0,"cancel"))
+            proc.stdin.close.assert_called_once()
+            proc.wait.assert_called_once_with(timeout=10)
+            proc.kill.assert_not_called()
+            proc.wait.side_effect=subprocess.TimeoutExpired("ssh",10)
+            with self.assertRaisesRegex(RuntimeError,"not confirmed"):
+                wait_remote(proc,30,marker)
