@@ -89,6 +89,9 @@ def validate_dropout_recipe(request, device, ident):
     tr = dict(optim="adamw_torch_fused",lr_scheduler_type="cosine",max_grad_norm=1.,
         bf16=True,tf32=True,fp16=False,logging_steps=10,save_total_limit=5,
         save_only_model=False,eval_strategy="no",use_ddp=False)
+    if qnext and request.get("checkpoint_steps") == [10000,15000,20000]:
+        ft["save_steps"] = 5000
+        tr["save_total_limit"] = 3
     if request.get("finetune") != ft or request.get("training") != tr:
         raise ValueError("dropout control must match Train011 native optimizer and Batch64")
     if (request.get("base_checkpoint") != BASE or request.get("base_sha256") != BASE_SHA
@@ -103,7 +106,8 @@ def validate_dropout_recipe(request, device, ident):
             or request.get("decode_only_used_frames") is not True
             or request.get("data_preparation_workers") != 2
             or request.get("data_prefetch_shards") != 3
-            or request.get("checkpoint_steps") != [2000,5000,10000,15000,20000]
+            or (request.get("checkpoint_steps") != [2000,5000,10000,15000,20000]
+                and not (qnext and request.get("checkpoint_steps") == [10000,15000,20000]))
             or request.get("stop_after_steps") != 20000):
         raise ValueError("dropout control differs from authorized 20k recipe")
 
