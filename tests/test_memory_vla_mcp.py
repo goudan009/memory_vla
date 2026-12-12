@@ -499,6 +499,52 @@ class CloudCLIClientTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(options, {"model": "deepseek-v4.1-flash", "permissionMode": "acceptEdits"})
 
 
+class AgentReceiptEvidenceTests(unittest.IsolatedAsyncioTestCase):
+    async def exercise(self, *, new_message=False, old_message=False, send_error=False):
+        client=CloudCLIClient("http://127.0.0.1:3010",jwt_file=Path("/nonexistent"),codex_config=Path("/nonexistent"))
+        session="11111111-1111-1111-1111-111111111111"
+        content="[MemoryVLA request_id=receipt-test-001]\nACK"
+        message={"id":"old","role":"user","content":content}
+        before=[message] if old_message else []
+        after=before+([dict(message,id="fresh")] if new_message else [])
+        histories=AsyncMock(side_effect=lambda *a,**k: {"messages":after})
+        histories.side_effect=None
+        histories.return_value={"messages":after}
+        # First observation must be a distinct baseline.
+        observations=iter([{"messages":before}])
+        async def history(*a,**kw):
+            return next(observations,{"messages":after})
+        class Socket:
+            send=AsyncMock(side_effect=OSError("transport interrupted") if send_error else None)
+            close=AsyncMock()
+        ws=Socket()
+        events=AsyncMock(return_value={"kind":"welcome"})
+        with patch.object(client,"get_agent_messages",side_effect=history), patch.object(client,"_connect_chat",return_value=ws), patch.object(client,"_receive_json",events), patch.object(client,"_retain_until_complete") as retained:
+            # Yield on ignored messages rather than tight-looping in the mock.
+            async def receive(*a):
+                await asyncio.sleep(.1)
+                return {"kind":"welcome"}
+            events.side_effect=receive
+            result=await client._submit_chat_frame({"type":"chat.send","content":content},session,wait_seconds=.01)
+            return result, retained.called
+
+    async def test_new_persisted_message_confirms_dispatch(self):
+        result,retained=await self.exercise(new_message=True,old_message=True)
+        self.assertEqual(result,(True,None))
+        self.assertTrue(retained)
+
+    async def test_welcome_and_old_message_do_not_confirm_dispatch(self):
+        result,retained=await self.exercise(old_message=True)
+        self.assertFalse(result[0])
+        self.assertEqual(result[1]["kind"],"submission_uncertain")
+        self.assertTrue(retained)
+
+    async def test_send_transport_failure_is_uncertain_not_rejection(self):
+        result,_=await self.exercise(send_error=True)
+        self.assertFalse(result[0])
+        self.assertEqual(result[1]["code"],"SUBMISSION_UNCONFIRMED")
+
+
 class RequestLedgerTests(unittest.TestCase):
     def test_duplicate_and_conflicting_request_ids(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
