@@ -156,7 +156,7 @@ def configure_recording(evaluator_class, *, steps_per_frame, seed, seed_stride, 
         kwargs['video_fps'] = 20
         self._workbench_performance = RolloutPerformance() if output is not None else None
         original_forward=None
-        if (output is not None or native_diagnostics) and hasattr(self.policy,'forward'):
+        if (output is not None or native_diagnostics) and hasattr(getattr(self,'policy',None),'forward'):
             original_forward=self.policy.forward
             def native_forward(*args,**kw):
                 with measure(self, 'policy_forward_including_transport'):
