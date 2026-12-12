@@ -585,7 +585,9 @@ def _inference_jobs(settings: dict) -> list[dict]:
             pid = value.get("pid")
             ticks = _process_ticks(pid) if isinstance(pid, int) else None
             if ticks is None or ticks != value.get("start_ticks"):
-                if value.get("state") != "stopping":
+                if value.get("state") == "stopping":
+                    value["state"] = "stopped"
+                elif value.get("state") not in ("stopped", "failed"):
                     value["state"] = "failed"
             elif value.get("state") != "stopping":
                 try:
@@ -607,7 +609,8 @@ def _inference_start(settings: dict, payload: dict) -> dict:
     serve = dict(payload["serve_spec"])
     port = int(serve["port"])
     with _record_lock(settings):
-        existing = [row for row in _inference_jobs(settings) if row.get("port") == port]
+        existing = [row for row in _inference_jobs(settings)
+                    if row.get("port") == port and row.get("state") in ("loading", "ready", "stopping")]
         if existing:
             if len(existing) == 1 and existing[0].get("serve_spec") == serve:
                 return dict(existing[0], reused=True)
@@ -619,6 +622,7 @@ def _inference_start(settings: dict, payload: dict) -> dict:
                 raise ValueError(f"推理端口 {port} 已占用") from error
         argv = list(payload["argv"])
         log = _record_dir(settings, "inference") / f"act-policy-{port}.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
         env = os.environ.copy()
         env.update(payload["env"])
         with log.open("ab") as stream:

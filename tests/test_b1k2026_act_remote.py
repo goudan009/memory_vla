@@ -480,3 +480,24 @@ class ACTWiringContractTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_act_remote_first_inference_start_creates_log_directory(tmp_path):
+    from types import SimpleNamespace
+    settings = {"project": str(tmp_path)}
+    payload = {"serve_spec": {"port": 5596}, "argv": ["python", "-V"],
+               "cwd": str(tmp_path), "env": {}}
+    with mock.patch.object(act_remote.socket, "socket"), \
+         mock.patch.object(act_remote.subprocess, "Popen", return_value=SimpleNamespace(pid=12345)), \
+         mock.patch.object(act_remote, "_process_ticks", return_value=123):
+        job = act_remote._inference_start(settings, payload)
+    assert job["state"] == "loading"
+    assert Path(job["log"]).is_file()
+    assert Path(job["_record"]).is_file()
+    with mock.patch.object(act_remote, "_process_ticks", return_value=None):
+        assert act_remote._inference_jobs(settings)[0]["state"] == "failed"
+    with mock.patch.object(act_remote.socket, "socket"), \
+         mock.patch.object(act_remote.subprocess, "Popen", return_value=SimpleNamespace(pid=12346)), \
+         mock.patch.object(act_remote, "_process_ticks", side_effect=lambda pid: 124 if pid == 12346 else None):
+        retry = act_remote._inference_start(settings, payload)
+    assert retry["pid"] == 12346
