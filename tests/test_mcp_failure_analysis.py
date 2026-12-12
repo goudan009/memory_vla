@@ -14,3 +14,18 @@ def test_decode_failure_and_uncertain_submission_not_replayed():
     assert classify_error("submission_unknown")["category"]=="submission_uncertain"
     assert not classify_error("submission_unknown")["automatic_retry"]
     assert classify_job({"state":"running","progress":{"step":20}}) is None
+
+
+def test_health_requires_ports_and_real_unit_readiness():
+    from workbench.mcp.operations import assess_service_health
+    def unit(name):
+        return {"unit":name,"query_ok":True,"LoadState":"loaded","ActiveState":"active","SubState":"running","Restart":"on-failure"}
+    units=[unit("memory-vla-web-8765.service"),unit("memory-vla-mcp.service")]
+    assert assess_service_health(units,{"8765":True,"8767":True})["ok"]
+    result=assess_service_health(units,{"8765":False,"8767":True})
+    assert result["status"]=="partial" and not result["ok"]
+    assert result["checks"][0]["state"]=="port_unreachable"
+    units[0]["ActiveState"]="failed"
+    result=assess_service_health(units,{"8765":True,"8767":True})
+    assert result["checks"][0]["state"]=="unit_not_running"
+    assert classify_error("SESSION_NOT_FOUND")["category"]=="agent_session_missing"
