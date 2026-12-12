@@ -186,6 +186,13 @@ class RequestLedger:
                 "updated_at": _now(),
                 "result": None,
             }
+            # Persist only the exact native training identity, not the full
+            # request (which may contain private paths or large configs).
+            request = payload.get("request")
+            if payload.get("tool") == "start_training" and isinstance(request, dict):
+                run = request.get("run_id")
+                if isinstance(run, str) and re.fullmatch(r"b1k2026__(?:v0__v(?:00|01|02|03)__train\d{3,}(?:__preflight\d{3,})?|act__task40__engineering\d{3,})", run):
+                    self._records[request_id]["native_target"] = {"kind": "training", "job_id": run}
             self._write()
         return None
 
@@ -196,7 +203,9 @@ class RequestLedger:
                 return {"ok": False, "status": "not_found", "request_id": request_id}
             return {"ok": True, "status": record["state"], "request_id": request_id,
                     "created_at": record["created_at"], "updated_at": record["updated_at"],
-                    "payload_sha256": record.get("payload_sha256"), **bounded(record.get("result"))}
+                    "payload_sha256": record.get("payload_sha256"),
+                    **({"native_target": record["native_target"]} if "native_target" in record else {}),
+                    **bounded(record.get("result"))}
 
     def finish(
         self,
@@ -584,6 +593,22 @@ async def get_request_status(request_id: str) -> dict[str, Any]:
         maintenance = read_receipt(REPO_ROOT, request_id)
         if maintenance is not None:
             result["maintenance_receipt"] = maintenance
+        target = result.get("native_target")
+        if isinstance(target, dict):
+            # Reconciliation is read-only. A matching native row is evidence of
+            # the observed job, not proof this specific request created it.
+            # Missing or ambiguous rows never authorize retry or number reuse.
+            try:
+                job = await job_control.detail(target["kind"], target["job_id"])
+                if job.get("id") != target["job_id"]:
+                    raise WorkbenchError("invalid_response", "Native job identity mismatch")
+                result["native_observation"] = {"status": "observed", "job_id": job["id"],
+                    "state": job.get("state"), "active": job.get("active"),
+                    "progress": job.get("progress")}
+            except Exception as exc:
+                result["native_observation"] = {"status": "unconfirmed",
+                    "error": _error_result(exc)["error"],
+                    "note": "No automatic replay; inspect the exact native identity."}
         return result
     except Exception as exc:
         return _error_result(exc)
