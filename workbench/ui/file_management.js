@@ -71,7 +71,7 @@
       req.version_token=$('version').value;if(!req.version_token)throw Error('先查询历史版本');
     }
     if(op==='cross_register')req.target_host=$('target-host').value;
-    else if(!readOnly.has(op))req.transaction_id='ui-'+crypto.randomUUID();
+    else if(!readOnly.has(op))req.transaction_id='ui-'+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
     return req;
   }
   async function prepare(){
