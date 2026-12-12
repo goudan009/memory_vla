@@ -46,7 +46,7 @@ B1K_CPU_TESTS = {"tests/test_b1k2026_action_chunk.py"}
 
 
 def select_runtime(tests, profile="auto"):
-    if profile not in ("auto", "service", "b1k_cpu", "gr00t_cpu"):
+    if profile not in ("auto", "service", "b1k_cpu", "gr00t_cpu", "gr00t_gpu"):
         raise ValueError("unknown isolated CPU runtime profile")
     if profile != "auto":
         return profile
@@ -171,9 +171,55 @@ def dataset_mounts(identity):
             "--setenv","MEMORY_VLA_INPUT_DIR","/inputs"]
 
 
+def gpu_identity(index):
+    if type(index) is not int or not 0 <= index <= 63:
+        raise ValueError("explicit local GPU index required")
+    result=subprocess.run(["nvidia-smi","--query-gpu=index,uuid,minor_number",
+        "--format=csv,noheader,nounits"], capture_output=True,text=True,timeout=5,check=True)
+    import csv
+    matches=[]
+    for row in csv.reader(result.stdout.splitlines(),skipinitialspace=True):
+        if len(row)!=3:
+            raise ValueError("GPU identity unavailable")
+        if row[0].strip()==str(index):
+            uuid,minor=row[1].strip(),row[2].strip()
+            if not re.fullmatch(r"GPU-[0-9a-fA-F-]{36}",uuid) or not minor.isdigit():
+                raise ValueError("invalid GPU device identity")
+            matches.append(dict(index=index,uuid=uuid,minor=int(minor)))
+    if len(matches)!=1:
+        raise ValueError("requested GPU unavailable")
+    return matches[0]
+
+
+def gpu_mounts(identity):
+    if not identity:
+        return []
+    if gpu_identity(identity["index"])!=identity:
+        raise ValueError("GPU identity changed since preview")
+    # Mount the chosen character device and common CUDA control/uvm nodes.
+    # This is for trusted committed engineering scripts, not multi-tenant
+    # security isolation of GPU driver interfaces.
+    devices=[f'/dev/nvidia{identity["minor"]}',"/dev/nvidiactl","/dev/nvidia-uvm"]
+    out=[]
+    for name in devices:
+        p=Path(name)
+        if p.is_symlink() or not stat.S_ISCHR(p.stat().st_mode):
+            raise ValueError("required NVIDIA character device unavailable")
+        out += ["--dev-bind",name,name]
+    return out+["--setenv","CUDA_VISIBLE_DEVICES",identity["uuid"]]
+
+
 def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None,
-                   timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None):
+                   timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None, gpu_index=None):
     identity=dataset_identity(data_id,data_split)
+    if runtime_profile=="gr00t_gpu":
+        if script is None or gpu_index is None:
+            raise ValueError("GPU profile requires explicit script and local GPU index")
+        gpu=gpu_identity(gpu_index)
+    else:
+        if gpu_index is not None:
+            raise ValueError("GPU index requires gr00t_gpu profile")
+        gpu=None
     if type(background) is not bool:
         raise ValueError("background must be boolean")
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 300:
@@ -203,24 +249,26 @@ def execution_plan(branch, commit, tests, runtime_profile="auto", script=None, a
     plan.update(test_files=[script], mode="script", args=args, artifacts=artifacts, timeout_seconds=timeout_seconds)
     if identity is not None:
         plan["data_input"]=identity
+    if gpu is not None:
+        plan["gpu_input"]=gpu
     if background:
         plan["background"] = True
     return plan
 
 
-def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None):
-    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split)
+def preview(branch, commit, tests, runtime_profile="auto", script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None, gpu_index=None):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split,gpu_index)
     sha=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     try:
         profile=plan["runtime_profile"]
         interpreter = (registered_b1k_runtime()[0] if profile == "b1k_cpu"
-                       else registered_gr00t_runtime()[0] if profile == "gr00t_cpu"
+                       else registered_gr00t_runtime()[0] if profile in ("gr00t_cpu","gr00t_gpu")
                        else trusted_python_dependencies()[0])
         python_ready = Path(interpreter).is_file()
     except (RuntimeError, OSError, ValueError):
         python_ready = False
     return dict(ok=True,status="preview",plan=plan,preview_sha256=sha,
-                sandbox="bubblewrap, offline, CPU only",
+                sandbox="bubblewrap, offline, selected local CUDA device" if gpu_index is not None else "bubblewrap, offline, CPU only",
                 prerequisites={"bubblewrap":bool(shutil.which("bwrap")),
                                "python":python_ready})
 
@@ -490,7 +538,7 @@ def pytest_bootstrap_mounts():
     return argv
 
 
-def sandbox_command(work, result, files, runtime_profile="service", script_args=None, data_input=None):
+def sandbox_command(work, result, files, runtime_profile="service", script_args=None, data_input=None, gpu_input=None):
     bwrap=shutil.which("bwrap")
     if not bwrap:
         raise RuntimeError("bubblewrap unavailable; no unsafe fallback")
@@ -513,7 +561,7 @@ def sandbox_command(work, result, files, runtime_profile="service", script_args=
         if script_args is None:
             argv += pytest_bootstrap_mounts()
         deps = []
-    elif runtime_profile == "gr00t_cpu":
+    elif runtime_profile in ("gr00t_cpu","gr00t_gpu"):
         interpreter, mounts = registered_gr00t_runtime()
         argv += mounts
         if script_args is None:
@@ -532,8 +580,14 @@ def sandbox_command(work, result, files, runtime_profile="service", script_args=
         argv += ["--setenv", "PYTHONPATH", ":".join(dependency_paths)]
     argv += dataset_mounts(data_input)
     argv += ["--setenv", "PYTHONNOUSERSITE", "1"]
-    argv += ["--proc","/proc","--dev","/dev","--tmpfs","/tmp",
-             "--bind",str(work),"/source","--bind",str(result),"/result",
+    argv += ["--proc","/proc","--dev","/dev","--tmpfs","/tmp"]
+    if runtime_profile == "gr00t_gpu":
+        if not gpu_input:
+            raise ValueError("GPU input missing")
+        argv += gpu_mounts(gpu_input)
+    elif gpu_input is not None:
+        raise ValueError("unexpected GPU input")
+    argv += ["--bind",str(work),"/source","--bind",str(result),"/result",
              "--setenv","MEMORY_VLA_RESULT_DIR","/result",
              "--chdir","/source",interpreter]
     if script_args is not None:
@@ -593,9 +647,9 @@ def collect_artifacts(result, names):
 
 
 def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
-            script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None):
-    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split)
-    if preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split)["preview_sha256"]!=preview_sha256:
+            script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, background=False, data_id=None, data_split=None, gpu_index=None):
+    plan=execution_plan(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split,gpu_index)
+    if preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,background,data_id,data_split,gpu_index)["preview_sha256"]!=preview_sha256:
         raise ValueError("matching isolated test preview required")
     p=receipt_path(root,request_id)
     p.parent.mkdir(parents=True,exist_ok=True)
@@ -635,7 +689,7 @@ def execute(root, request_id, branch, commit, tests, preview_sha256, runtime_pro
                     return row
                 row.update(phase="execution")
                 write_receipt(root,row)
-                argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"),plan.get("data_input"))
+                argv=sandbox_command(work,result,plan["test_files"],plan["runtime_profile"],plan.get("args"),plan.get("data_input"),plan.get("gpu_input"))
                 # Fixed resource limit, no arbitrary user arguments.
                 limiter=shutil.which("prlimit")
                 if not limiter:
@@ -703,9 +757,9 @@ def status_receipt(root, request_id):
 
 
 def submit(root, request_id, branch, commit, tests, preview_sha256, runtime_profile="auto",
-           script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, data_id=None, data_split=None):
+           script=None, args=None, artifacts=None, timeout_seconds=TIMEOUT, data_id=None, data_split=None, gpu_index=None):
     p = receipt_path(root,request_id)
-    prepared = preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,True,data_id,data_split)
+    prepared = preview(branch,commit,tests,runtime_profile,script,args,artifacts,timeout_seconds,True,data_id,data_split,gpu_index)
     plan = prepared["plan"]
     if prepared["preview_sha256"] != preview_sha256:
         raise ValueError("matching background preview required")

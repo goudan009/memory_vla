@@ -20,7 +20,7 @@ def main():
         result=runner.execute(root,request,p["branch"],p["expected_commit"],
             None if script else p["test_files"],row["preview_sha256"],p["runtime_profile"],
             script,p.get("args"),p.get("artifacts"),p["timeout_seconds"],True,
-            p.get("data_input",{}).get("data_id"),p.get("data_input",{}).get("split"))
+            p.get("data_input",{}).get("data_id"),p.get("data_input",{}).get("split"),p.get("gpu_input",{}).get("index"))
         if result["status"]=="busy":
             runner.write_receipt(root,dict(row,ok=False,status="busy",phase="finished",error="isolated runner busy at worker start"))
         return 0 if result["ok"] else 1
