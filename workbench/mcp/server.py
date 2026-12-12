@@ -182,6 +182,23 @@ class RequestLedger:
                     "request_id": request_id,
                     "prior_result": existing.get("result"),
                 }
+            if payload.get("tool")=="create_agent":
+                from workbench.mcp.agent_context import parse_dispatch
+                try:
+                    dispatch=parse_dispatch(payload.get("task",""),creating=True)
+                except ValueError:
+                    dispatch={}
+                predecessor=dispatch.get("前序会话")
+                if predecessor:
+                    for prior_id,prior in self._records.items():
+                        target=prior.get("agent_target") or {}
+                        result=prior.get("result") or {}
+                        if target.get("predecessor_session_id")==predecessor and (
+                            prior.get("state")=="in_progress" or result.get("submitted") is True
+                            or result.get("status")=="submission_unknown"):
+                            return {"ok":False,"status":"rollover_already_recorded","submitted":False,
+                                    "prior_request_id":prior_id,"successor_session_id":target.get("session_id"),
+                                    "next_action":"observe_prior_rollover_without_redispatch"}
             self._records[request_id] = {
                 "payload_sha256": payload_hash,
                 "state": "in_progress",
@@ -191,13 +208,11 @@ class RequestLedger:
             }
             # Record the exact scoped Agent target, never the task contents.
             if payload.get("tool") in ("send_message","create_agent"):
-                from workbench.mcp.agent_context import parse_dispatch
+                from workbench.mcp.agent_context import parse_dispatch,ledger_target
                 try:
                     creating=payload["tool"]=="create_agent"
                     scope=parse_dispatch(payload.get("task" if creating else "message",""),creating=creating)
-                    target={"scope":scope["范围"],"mode":scope["衔接"]}
-                    if not creating:
-                        target.update(session_id=payload.get("session_id"),context_sha256=scope["上下文"])
+                    target=ledger_target(scope,None if creating else payload.get("session_id"))
                     self._records[request_id]["agent_target"]=target
                 except ValueError:
                     pass
@@ -214,6 +229,11 @@ class RequestLedger:
                     self._records[request_id]["cleanup_target"]={"run":run,"token":token,"kind":"cleanup" if payload["tool"]=="native_training_cleanup" else "release"}
             self._write()
         return None
+
+    def agent_directory(self):
+        from workbench.mcp.agent_context import role_directory
+        with self._lock:
+            return role_directory(self._records)
 
     def lookup(self, request_id: str) -> dict[str, Any]:
         with self._lock:
@@ -338,7 +358,14 @@ async def get_results(
 
 async def list_agents(limit: int = 50) -> dict[str, Any]:
     try:
-        return await cloudcli.list_agents(limit=limit)
+        result=await cloudcli.list_agents(limit=limit)
+        directory=ledger.agent_directory()
+        bindings={b["session_id"]:b for b in directory["bindings"]}
+        for row in result.get("agents",[]):
+            row["role_binding"]=bindings.get(row.get("id"))
+            row["successor_session_id"]=directory["successors"].get(row.get("id"))
+        result["role_directory"]=directory
+        return result
     except Exception as exc:
         return _error_result(exc)
 
@@ -348,7 +375,11 @@ async def get_agent_messages(
     limit: int = 20,
 ) -> dict[str, Any]:
     try:
-        return await cloudcli.get_agent_messages(session_id, limit=limit)
+        result=await cloudcli.get_agent_messages(session_id, limit=limit)
+        directory=ledger.agent_directory()
+        result["role_binding"]=next((b for b in directory["bindings"] if b["session_id"]==session_id),None)
+        result["successor_session_id"]=directory["successors"].get(session_id)
+        return result
     except Exception as exc:
         return _error_result(exc)
 
@@ -435,9 +466,21 @@ async def create_agent(task: str, request_id: str) -> dict[str, Any]:
             dispatch=parse_dispatch(task,creating=True)
         except ValueError as exc:
             return {"ok":False,"status":"context_required","submitted":False,"message":str(exc)}
+        if dispatch["衔接"]=="rollover":
+            from workbench.mcp.agent_context import check_rollover
+            predecessor=dispatch["前序会话"]
+            history=await cloudcli.get_agent_messages(predecessor,limit=100)
+            context=history["dispatch_context"]
+            running=await cloudcli._is_running(predecessor)
+            issue=check_rollover(dispatch,context,running=running,archived=history.get("archived",False))
+            if issue:
+                return {"ok":False,"status":issue,"submitted":False,"predecessor_session_id":predecessor,
+                        "dispatch_context":context,"next_action":"review_predecessor_before_rollover"}
         result=await cloudcli.create_agent(f"[MemoryVLA request_id={request_id}]\n{task}")
         result["task_scope"]=dispatch["范围"]
-        result["context_mode"]="new"
+        result["context_mode"]=dispatch["衔接"]
+        if dispatch["衔接"]=="rollover":
+            result["predecessor_session_id"]=dispatch["前序会话"]
         if result.get("session_id") and (result.get("submitted") is True or result.get("status")=="submission_unknown"):
             result["tracked"]=True
             result["redispatch_safe"]=False
