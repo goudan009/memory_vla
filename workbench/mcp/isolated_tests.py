@@ -15,6 +15,8 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
+import sysconfig
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -182,6 +184,37 @@ def counts(path):
         skipped=sum(c.find("skipped") is not None for c in cases))
 
 
+def trusted_python_dependencies():
+    """Use the service interpreter's own installed packages, never caller paths."""
+    exe = Path(sys.executable).resolve()
+    if not exe.is_relative_to("/usr") or not Path(sys.base_prefix).resolve().is_relative_to("/usr"):
+        return "/usr/bin/python3", []
+    paths = []
+    for name in ("purelib", "platlib"):
+        p = Path(sysconfig.get_path(name)).resolve()
+        if (p.is_dir() and p.name in ("site-packages", "dist-packages")
+                and p.is_relative_to(Path(sys.prefix).resolve()) and p not in paths):
+            paths.append(p)
+    return str(exe), paths
+
+
+def runtime_mounts():
+    """Read-only loader metadata and narrowly allowlisted system BLAS links."""
+    argv = []
+    for pattern in ("libblas.so.*", "liblapack.so.*", "libopenblas.so.*"):
+        for link in sorted(Path("/etc/alternatives").glob(pattern)):
+            try:
+                target = link.resolve(strict=True)
+            except OSError:
+                continue
+            if link.is_symlink() and target.is_file() and target.is_relative_to("/usr/lib"):
+                argv += ["--ro-bind", str(target), str(link)]
+    cache = Path("/etc/ld.so.cache")
+    if cache.is_file():
+        argv += ["--ro-bind", str(cache), str(cache)]
+    return argv
+
+
 def sandbox_command(work, result, files):
     bwrap=shutil.which("bwrap")
     if not bwrap:
@@ -198,9 +231,19 @@ def sandbox_command(work, result, files):
             argv += ["--symlink",os.readlink(p),p]
         elif Path(p).is_dir():
             argv += ["--ro-bind",p,p]
+    interpreter, deps = trusted_python_dependencies()
+    argv += runtime_mounts()
+    dependency_paths = []
+    for i, path in enumerate(deps):
+        destination = "/opt/mcp-test-deps/" + str(i)
+        argv += ["--ro-bind", str(path), destination]
+        dependency_paths.append(destination)
+    if dependency_paths:
+        argv += ["--setenv", "PYTHONPATH", ":".join(dependency_paths)]
+    argv += ["--setenv", "PYTHONNOUSERSITE", "1"]
     argv += ["--proc","/proc","--dev","/dev","--tmpfs","/tmp",
              "--bind",str(work),"/source","--bind",str(result),"/result",
-             "--chdir","/source","/usr/bin/python3","-m","pytest",
+             "--chdir","/source",interpreter,"-m","pytest",
              "-p","no:cacheprovider","-q","--tb=short",
              "--junitxml=/result/junit.xml",*files]
     return argv
