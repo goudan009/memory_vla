@@ -241,14 +241,14 @@ class StorageService:
             if isinstance(req,dict) and req.get('op') in ('resource_adopt','resource_adopt_status'):
                 from workbench.resources.resource_adoption import adopt
                 return {**adopt(self,host,req),'host':host}
-            tree=isinstance(req,dict) and req.get('op') in ('tree_copy','tree_continue','tree_status','tree_run','tree_attest')
+            tree=isinstance(req,dict) and req.get('op') in ('tree_copy','tree_continue','tree_status','tree_run','tree_attest','tree_pause','tree_cancel','tree_resume')
             if tree and req.get('source_id'):
                 matches=[r for r in self.registered() if r.get('host')==host and r.get('id')==req['source_id']
                     and r.get('kind') in ('dataset','weights') and r.get('registered') is True]
                 if len(matches)!=1 or clean_path(matches[0]['path'])!=req.get('path'):
                     raise ValueError('select an exact explicitly registered dataset or weight resource')
                 request['registered_source']={'id':matches[0]['id'],'path':clean_path(matches[0]['path'])}
-            if tree and request['file_request'].get('op')=='tree_run':
+            if tree and request['file_request'].get('op') in ('tree_run','tree_resume'):
                 request['worker_source']=Path(__file__).with_name('tree_transfer.py').read_text()
             if host=='4090':
                 if tree:
