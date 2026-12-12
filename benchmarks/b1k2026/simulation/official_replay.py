@@ -126,11 +126,38 @@ def official_scene_spec(behavior_root, task_id):
                 upstream_script_sha256=digest(script),full_scene_sha256=digest(full))
 
 
+def create_official_playback(scene_spec, *, raw_path, output_path, rgb, dynamic, render_iterations):
+    """Common native HDF5 playback initialization for diagnostic callers.
+
+    Preserve the established observation and physics profiles: RGB evidence
+    uses the 224px diagnostic camera configuration, contact-only readback
+    does not configure cameras or render. No episode selection or action
+    execution is performed here.
+    """
+    from omnigibson.envs import HDF5PlaybackWrapper
+    from omnigibson.eval.utils.eval_utils import PROPRIOCEPTION_INDICES
+    options = dict(input_path=raw_path, output_path=str(output_path),
+        full_scene_file=scene_spec["full_scene_file"],
+        load_room_instances=scene_spec["load_room_instances"],
+        robot_obs_modalities=["proprio", "rgb"] if rgb else ["proprio"],
+        robot_proprio_keys=list(PROPRIOCEPTION_INDICES["R1Pro"].keys()),
+        include_contacts=dynamic, include_robot_control=dynamic,
+        n_render_iterations=render_iterations, include_task=True,
+        overwrite=False, flush_every_n_traj=1, flush_every_n_steps=0)
+    if rgb:
+        options["robot_sensor_config"] = {
+            "VisionSensor": {"sensor_kwargs": {"image_height": 224, "image_width": 224}},
+            "zed_link:Camera:0": {"sensor_kwargs": {
+                "horizontal_aperture": 40.0, "image_height": 224, "image_width": 224}},
+        }
+    env = HDF5PlaybackWrapper.create_from_hdf5(**options)
+    env.load_observation_space()
+    return env
+
+
 def run_replay(spec,output,write,mode):
     import omnigibson as og
     from omnigibson.macros import gm
-    from omnigibson.envs import HDF5PlaybackWrapper
-    from omnigibson.eval.utils.eval_utils import PROPRIOCEPTION_INDICES
     from benchmarks.b1k2026.data.manifest import digest
     from .official_raw import matching_group
     from .semantic_trace import physical_observation
@@ -138,7 +165,6 @@ def run_replay(spec,output,write,mode):
     raw=spec["official_source"]["path"]
     group=matching_group(raw,row["raw_path"],row["raw_group"])
     scene_spec=official_scene_spec(spec["behavior_root"],40)
-    full=scene_spec["full_scene_file"]
     rooms=scene_spec["load_room_instances"]
     dynamic=mode==CAPTURE
     gm.ENABLE_TRANSITION_RULES=False
@@ -153,14 +179,8 @@ def run_replay(spec,output,write,mode):
         room_instances=rooms,include_contacts=dynamic,include_robot_control=dynamic,
         source_sha256=spec["source_sha256"],frames={},snapshots={})
     write(output,report)
-    env=HDF5PlaybackWrapper.create_from_hdf5(input_path=raw,output_path=str(target),
-        full_scene_file=full,load_room_instances=rooms,robot_obs_modalities=["proprio","rgb"],
-        robot_proprio_keys=list(PROPRIOCEPTION_INDICES["R1Pro"].keys()),
-        robot_sensor_config={"VisionSensor":{"sensor_kwargs":{"image_height":224,"image_width":224}},
-            "zed_link:Camera:0":{"sensor_kwargs":{"horizontal_aperture":40.0,"image_height":224,"image_width":224}}},
-        include_contacts=dynamic,include_robot_control=dynamic,n_render_iterations=1,
-        include_task=True,overwrite=False,flush_every_n_traj=1,flush_every_n_steps=0)
-    env.load_observation_space()
+    env=create_official_playback(scene_spec,raw_path=raw,output_path=target,
+        rgb=True,dynamic=dynamic,render_iterations=1)
     limit=spec["max_actions"]
     starts={q["start_action_index"]:q for q in spec["requests"]["requests"]}
     boundaries={0,limit}|{q[k] for q in spec["requests"]["requests"]

@@ -147,6 +147,7 @@ def prepare(manager,request):
     native=B1K2026EvaluationMixin._v12_config()
     gpu=next(g for g in local_gpus() if g['index']==0)
     files=[SOURCE,'benchmarks/b1k2026/simulation/behavior_capture.py',
+        'benchmarks/b1k2026/simulation/official_replay.py',
         'benchmarks/b1k2026/simulation/semantic_trace.py','benchmarks/b1k2026/evaluation/behavior_diagnostics.py']
     hashes={f:sha(manager.root/f) for f in files}
     stages=[]
@@ -166,9 +167,8 @@ def worker(spec,output):
     preload_cffi();preload_numba();preload_transport();configure_simulation_app(output.parent)
     import omnigibson as og
     from omnigibson.macros import gm
-    from omnigibson.envs import HDF5PlaybackWrapper
-    from omnigibson.eval.utils.eval_utils import PROPRIOCEPTION_INDICES
-    from .official_replay import EndProbe,pose_inventory,scene_bindings,official_scene_spec
+    from .official_replay import (EndProbe,pose_inventory,scene_bindings,
+        official_scene_spec,create_official_playback)
     from .semantic_trace import physical_observation
     from .behavior_capture import measure
     from benchmarks.b1k2026.evaluation.behavior_batch import sha
@@ -180,13 +180,8 @@ def worker(spec,output):
     atomic_json(output,report)
     scene_spec=official_scene_spec(spec['behavior_root'],40)
     gm.HEADLESS=True;gm.ENABLE_TRANSITION_RULES=False;gm.VISUAL_ONLY=False
-    env=HDF5PlaybackWrapper.create_from_hdf5(input_path=row['raw']['path'],
-        output_path=str(output.with_suffix('.hdf5')),full_scene_file=scene_spec['full_scene_file'],
-        load_room_instances=scene_spec['load_room_instances'],robot_obs_modalities=['proprio'],
-        robot_proprio_keys=list(PROPRIOCEPTION_INDICES['R1Pro'].keys()),
-        include_contacts=True,include_robot_control=True,n_render_iterations=0,
-        include_task=True,overwrite=False,flush_every_n_traj=1,flush_every_n_steps=0)
-    env.load_observation_space()
+    env=create_official_playback(scene_spec,raw_path=row['raw']['path'],
+        output_path=output.with_suffix('.hdf5'),rgb=False,dynamic=True,render_iterations=0)
     import h5py
     import torch
     with h5py.File(row['raw']['path'],'r') as h5:
