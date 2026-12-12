@@ -1,0 +1,47 @@
+"""Evidence-based job and submission recovery classification; no retries."""
+from __future__ import annotations
+
+UNKNOWN_CODES={"submission_unknown","invalid_response","inventory_unavailable","workbench_unreachable"}
+TERMINAL={"complete","completed","failed","cancelled","stopped","exited","interrupted"}
+
+def classify_error(code):
+    if code=="submission_unknown":
+        return dict(category="submission_uncertain",next_action="observe_exact_request_and_job",automatic_retry=False)
+    if code in ("inventory_unavailable","workbench_unreachable","invalid_response"):
+        return dict(category="observation_unavailable",next_action="refresh_inventory",automatic_retry=False)
+    if code in ("preview_mismatch","maintenance_busy"):
+        return dict(category="precondition_changed",next_action="refresh_preview_after_precondition",automatic_retry=False)
+    if code in ("native_rejected","invalid_job_request","invalid_operation","job_not_unique"):
+        return dict(category="request_rejected",next_action="inspect_native_validation",automatic_retry=False)
+    return dict(category="unclassified",next_action="inspect_error_evidence",automatic_retry=False)
+
+def classify_job(row):
+    state=row.get("state")
+    # Only explicit error fields and bounded registered logs, never infer
+    # scientific success from worker state or replay a failed evaluation.
+    metrics=row.get("metrics") or {}
+    progress=row.get("progress") or {}
+    runtime=row.get("evaluation_runtime") or []
+    codes=[p.get("evaluator_returncode") for p in runtime if isinstance(p,dict)]
+    errors=str(row.get("error") or "")+"\n"+str(row.get("log_tail") or "")
+    failures=[]
+    if -11 in codes or row.get("failure_reason")=="native_evaluator_sigsegv":
+        failures.append("native_evaluator_sigsegv")
+    if "FrameTimestampError" in errors:
+        failures.append("video_timestamp_mismatch")
+    if "CUDA out of memory" in errors or "OutOfMemoryError" in errors:
+        failures.append("cuda_out_of_memory")
+    if any(type(c) is int and c!=0 for c in codes) and not failures:
+        failures.append("native_evaluator_nonzero_exit")
+    if not failures and state in ("failed","interrupted"):
+        failures.append("unclassified_terminal_failure")
+    if not failures:
+        return None
+    valid=metrics.get("episodes_valid")
+    total=metrics.get("episodes_total")
+    result_state="records_present" if type(valid) is int and valid>0 else "not_established"
+    return dict(category=failures[0],evidence=failures,native_state=state,worker_returncodes=codes,
+                recorded_valid_episodes=valid,recorded_total_episodes=total,
+                result_evidence=result_state,optimizer_step=progress.get("step"),
+                next_action="inspect_recorded_episodes_and_exit_evidence" if result_state=="records_present" else "inspect_failure_before_new_submission",
+                automatic_retry=False,scientific_validity_inferred=False)
