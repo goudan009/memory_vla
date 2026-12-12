@@ -120,6 +120,30 @@ def test_rejects_wrong_endpoint(tmp_path):
         pipe.submit(req)
 
 
+def test_inference_family_selects_the_matching_policy_manager(tmp_path):
+    generic, act = Policy(), Policy()
+    selected = []
+
+    def inference_for(device, benchmark, method_family=None):
+        selected.append(method_family)
+        return act if method_family == 'ACT' else generic
+
+    pipe = EvaluationPipeline(
+        tmp_path,
+        threading.RLock(),
+        inference_for,
+        lambda *_: Evaluation(act),
+        lambda: None,
+        timeout=.5,
+        interval=.01,
+    )
+    req = request()
+    req['inference']['method_family'] = 'ACT'
+    pipe.submit(req)
+    assert finished(pipe)['state'] == 'submitted'
+    assert selected == ['ACT']
+
+
 def saved_pipeline(tmp_path, state='failed', **values):
     req = request()
     row = dict(id=req['id'], benchmark=req['benchmark'], state=state, request=req, **values)
@@ -262,6 +286,66 @@ def test_temporary_policy_reaping_honors_queue_active_and_persistent(tmp_path):
     plan['items']['5000']['state'] = 'complete'
     pipe.reap_managed_services(lambda: m, lambda: [evaluation], lambda: [plan], now=1000)
     assert m.stopped == [dict(pid=101, start_ticks=201, port=5580, checkpoint='/run/step005000/checkpoint')]
+
+
+def test_act_pipeline_reaps_a_temporary_service_through_the_act_manager(tmp_path):
+    class Manager:
+        bind_host = '127.0.0.1'
+
+        def __init__(self):
+            self.stopped = []
+            self.rows = [dict(
+                pid=101, start_ticks=201, host='127.0.0.1', port=5591,
+                state='ready', lifecycle='temporary', evaluation_owned=True,
+                checkpoint='/run/checkpoints/000100/pretrained_model',
+                checkpoint_sha256='act-sha',
+                serve_spec=dict(training_identity=dict(
+                    run_id='b1k2026__act__task40__engineering001',
+                    optimizer_step=100,
+                )),
+            )]
+
+        def snapshot(self):
+            return dict(jobs=self.rows)
+
+        def stop(self, identity):
+            self.stopped.append(identity)
+            self.rows[0]['state'] = 'stopping'
+
+    manager = Manager()
+    selected = []
+
+    def inference_for(device, benchmark, method_family=None):
+        selected.append(method_family)
+        return manager
+
+    pipe = EvaluationPipeline(
+        tmp_path, threading.RLock(), inference_for, lambda *_: Evaluation(),
+        lambda: None, timeout=.5, interval=.01,
+    )
+    service = dict(host='127.0.0.1', port=5591, pid=101, start_ticks=201)
+    pipe.records['act-pipeline'] = dict(
+        id='act-pipeline', benchmark='b1k2026', state='submitted', evaluation_id='eval',
+        service=dict(
+            service, owned=True,
+            checkpoint='/run/checkpoints/000100/pretrained_model',
+        ),
+        request=dict(
+            inference_device='local',
+            inference=dict(method_family='ACT'),
+            evaluation=dict(policy_host='127.0.0.1', policy_port=5591),
+        ),
+    )
+    evaluation = dict(
+        id='eval', state='complete', kind='b1k2026_websocket',
+        policy_identity=service,
+    )
+    pipe.reap_native_services(lambda: [evaluation])
+    assert selected == ['ACT']
+    assert manager.stopped == [dict(
+        pid=101, start_ticks=201, port=5591,
+        checkpoint='/run/checkpoints/000100/pretrained_model',
+    )]
 
 
 def test_temporary_policy_startup_grace_and_unclassified_legacy(tmp_path):

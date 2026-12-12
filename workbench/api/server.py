@@ -242,6 +242,11 @@ def restore_evaluation_jobs(manager, records):
         native_paths.extend(artifact_root.glob('train_official/step*/eval/task*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('official/step*/eval*/job.json'))
         native_paths.extend(artifact_root.glob('official/step*/eval/task*/eval*/job.json'))
+    act_root = manager.root / 'Output/B1k2026/engineering/act-workbench-integration'
+    if act_root.is_dir():
+        native_paths.extend(
+            act_root.glob('runs/b1k2026__act__task40__engineering*/evaluations/step*/task*/eval*/job.json')
+        )
     for path in sorted(native_paths):
         runner_path = path.with_name('runner.json')
         if not runner_path.is_file():
@@ -249,7 +254,7 @@ def restore_evaluation_jobs(manager, records):
         plan = _normalize_migrated_evaluation(json.loads(path.read_text()))
         runner = json.loads(runner_path.read_text())
         state = runner.get('state')
-        canonical = any(path.is_relative_to(root) for root in artifact_roots)
+        canonical = any(path.is_relative_to(root) for root in artifact_roots) or path.is_relative_to(act_root)
         terminal = ('complete', 'paused', 'failed') if canonical else ('complete',)
         live = live_native.get(str(path.parent)) if canonical else None
         if (state not in terminal and not live) or plan.get('job_id') in known:
@@ -453,6 +458,10 @@ class Handler(BaseHTTPRequestHandler):
     inference_manager = None
     native_inference_manager = None
     native_inference_devices = None
+    act_inference = None
+    act_training = None
+    act_initialization_error = None
+    b1k2026_training = None
     training_manager = None
     training_devices = None
     evaluation_devices = None
@@ -465,7 +474,13 @@ class Handler(BaseHTTPRequestHandler):
     storage_service = None
     task40_launch_lock = threading.Lock()
 
-    def _inference_for(self, device='a100', benchmark=None):
+    def _inference_for(self, device='a100', benchmark=None, method_family=None):
+        if method_family == 'ACT':
+            if getattr(self, 'act_inference', None) is None:
+                raise ValueError('ACT 推理后端未初始化')
+            if device != 'a100':
+                raise ValueError('ACT 推理和训练仅允许 A100')
+            return self.act_inference
         if benchmark == 'b1k2026':
             if self.native_inference_devices and device in self.native_inference_devices:
                 return self.native_inference_devices[device]
@@ -493,7 +508,14 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError('未知评估设备')
         return self.evaluation_devices[device]
 
-    def _training_for(self, device='a100', benchmark=None):
+    def _training_for(self, device='a100', benchmark=None, method_family=None, run=None):
+        if (method_family == 'ACT' or (isinstance(run, str)
+                and run.startswith('b1k2026__act__task40__engineering'))):
+            if getattr(self, 'act_training', None) is None:
+                raise ValueError('ACT 训练后端未初始化')
+            if device not in (None, '', 'a100'):
+                raise ValueError('ACT 工程训练仅允许 A100')
+            return self.act_training
         if benchmark == 'b1k2026' and device == 'a100':
             manager = getattr(self, 'b1k2026_training', None)
             if manager is None:
@@ -506,6 +528,77 @@ class Handler(BaseHTTPRequestHandler):
         if device not in self.training_devices:
             raise ValueError('未知训练设备')
         return self.training_devices[device]
+
+    def _optional_act_read(self, role, action):
+        """Read an additive ACT view without taking down native inventory.
+
+        ACT is optional and may target a different deployed source snapshot.
+        An A100 snapshot without the local ``benchmarks`` package must not make
+        the shared GR00T training/inference inventory unavailable. The failure
+        remains visible in the response diagnostic.
+        """
+        manager = getattr(self, 'act_inference' if role == 'inference' else 'act_training', None)
+        diagnostic = {
+            'backend': 'act',
+            'role': role,
+            'operation': action,
+            'state': 'not_configured',
+            'available': False,
+            'error_type': None,
+            'error': None,
+        }
+        if manager is None:
+            initialization_error = getattr(self, 'act_initialization_error', None)
+            if initialization_error:
+                return None, {
+                    **diagnostic,
+                    'state': 'unavailable',
+                    'error_type': 'InitializationError',
+                    'error': str(initialization_error)[:600],
+                }
+            return None, diagnostic
+        try:
+            value = getattr(manager, action)()
+        except Exception as error:
+            message = ' '.join(str(error).split())[:600]
+            return None, {
+                **diagnostic,
+                'state': 'unavailable',
+                'error_type': type(error).__name__,
+                'error': message or type(error).__name__,
+            }
+        diagnostic = {
+            **diagnostic,
+            'state': 'available',
+            'available': True,
+        }
+        if isinstance(value, dict):
+            readiness = value.get('ready')
+            entries = [
+                row for row in (value.get('model_versions') or {}).values()
+                if isinstance(row, dict)
+            ]
+            entry_flags = [
+                row.get('launch_ready', row.get('ready'))
+                for row in entries
+                if isinstance(row.get('launch_ready', row.get('ready')), bool)
+            ]
+            if readiness is None and entry_flags:
+                readiness = all(entry_flags)
+            if readiness is False:
+                reason = value.get('reason')
+                if not reason:
+                    reason = next(
+                        (row.get('reason') for row in entries if row.get('reason')),
+                        None,
+                    )
+                diagnostic.update(
+                    state='degraded',
+                    available=False,
+                    error_type='CapabilityUnavailable',
+                    error=(reason or 'ACT 能力未就绪')[:600],
+                )
+        return value, diagnostic
 
     def _json(self, value, status=200):
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
@@ -709,9 +802,12 @@ class Handler(BaseHTTPRequestHandler):
         run = request.get('run_id', '')
         match = re.fullmatch(r'v[0-9_]+__test(\d{2})__exp(\d{2})__run\d+(?:__preflight\d+)?', run) if isinstance(run,str) else None
         b1k2026_match = re.fullmatch(r'b1k2026__v0__v(?:00|01|02|03)__train\d{3,}(?:__preflight\d{3,})?', run) if isinstance(run,str) else None
-        if not (match or b1k2026_match) or not isinstance(binding, dict) or set(binding) != {'version','node'}:
+        act_match = re.fullmatch(r'b1k2026__act__task40__engineering\d{3,}', run) if isinstance(run,str) else None
+        if not (match or b1k2026_match or act_match) or not isinstance(binding, dict) or set(binding) != {'version','node'}:
             raise ValueError('Agent 新训练必须绑定规范 run_id 和 agent_plan（version、node）')
-        if b1k2026_match or request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
+        if act_match:
+            directory = self.agent_experiment_root / 'B1k2026/engineering/act-workbench-integration'
+        elif b1k2026_match or request.get('benchmark') == 'b1k2026' or run.startswith('v0_0__'):
             directory = self.agent_experiment_root / 'B1k2026/v0' / ('v03' if '__v03__' in run else 'v02' if '__v02__' in run else 'v01' if '__v01__' in run else 'v00')
         else:
             directory = (self.agent_experiment_root / 'B1k2026/v0/v00' if b1k2026_match else
@@ -792,14 +888,26 @@ class Handler(BaseHTTPRequestHandler):
             binding = self._agent_training_binding(request) if route in ('/api/training/preview','/api/training/start') else None
             if route.startswith('/api/training/'):
                 device = request.pop('device', 'a100')
-                manager = self._training_for(device, request.get('benchmark'))
+                manager = self._training_for(
+                    device,
+                    request.get('benchmark'),
+                    request.get('method_family'),
+                    request.get('run') or request.get('run_id'),
+                )
             elif route.startswith('/api/launch/'):
                 device=request.pop('device','local')
                 manager=self._evaluation_for(device,request.get('run') or request.get('resume_from'))
             elif route.startswith('/api/inference/'):
                 device=request.pop('device','a100')
                 inference_benchmark = request.pop('benchmark', None)
-                manager = self._inference_for(device, inference_benchmark)
+                method_family = request.get('method_family')
+                manager = self._inference_for(
+                    device, inference_benchmark, method_family
+                )
+                if route == '/api/inference/stop':
+                    # The family selects the manager; close still uses the
+                    # manager's exact pid/start-tick identity contract.
+                    request.pop('method_family', None)
                 if route == '/api/inference/stop' and self.evaluation_pipeline is not None:
                     for job in self.evaluation_pipeline.snapshot(inference_benchmark or 'b1k'):
                         evaluation = job['request']['evaluation']
@@ -880,6 +988,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.native_inference_manager is not None:
             inference.append(self.native_inference_manager)
         inference.extend((self.native_inference_devices or {}).values())
+        if self.act_inference is not None:
+            inference.append(self.act_inference)
         inference = list({id(m):m for m in inference if m is not None}.values())
         matching = [m for m in inference if m is not None and m.bind_host == host]
         checkpoint = request.get('checkpoint', '')
@@ -911,6 +1021,8 @@ class Handler(BaseHTTPRequestHandler):
                             and any(identity.get('host') == host and uses(identity.get('checkpoint')) for identity in identities)):
                         raise ValueError('该 checkpoint 正被评估任务 '+str(job.get('id'))+' 使用，请等待结束')
             if not delete_run and request.get('include_evaluations') is True:
+                if manager is self.act_training:
+                    raise ValueError('ACT 检查点暂不支持合并删除评估，请分别管理评估')
                 if not str(request.get('run', '')).startswith('b1k2026__'):
                     raise ValueError('此历史训练尚不支持合并删除，请单独管理评估')
                 return checkpoint_subtree(manager, [self.launch_manager], request, host)
@@ -1959,9 +2071,58 @@ class Handler(BaseHTTPRequestHandler):
                 action = route.rsplit('/', 1)[-1]
                 query = {k: v[0] for k,v in parse_qs(urlparse(self.path).query).items()}
                 device, benchmark = query.pop('device','a100'), query.pop('benchmark',None)
-                manager=self._training_for(device, benchmark)
-                if action == 'options': value = manager.options()
-                elif action == 'jobs': value = manager.snapshot()
+                method_family, run = query.pop('method_family', None), query.get('run') or query.get('run_id')
+                manager=self._training_for(device, benchmark, method_family, run)
+                if action == 'options':
+                    value = manager.options()
+                    if benchmark == 'b1k2026' and device == 'a100' and method_family != 'ACT':
+                        act_options, act_diagnostic = self._optional_act_read('training', 'options')
+                        value = dict(value)
+                        value['optional_backends'] = {
+                            **(value.get('optional_backends') or {}),
+                            'ACT': act_diagnostic,
+                        }
+                        if not isinstance(act_options, dict):
+                            self._json(value)
+                            return
+                        value = dict(value)
+                        value['model_versions'] = {
+                            **(value.get('model_versions') or {}),
+                            **{key: dict(item, backend='act')
+                               for key, item in (act_options.get('model_versions') or {}).items()},
+                        }
+                        value['registered_model_versions'] = {
+                            **(value.get('registered_model_versions') or {}),
+                            **{key: dict(item, backend='act')
+                               for key, item in (act_options.get('registered_model_versions') or {}).items()},
+                        }
+                        value['datasets'] = [
+                            *(value.get('datasets') or []),
+                            *[dict(item, backend='act') for item in (act_options.get('datasets') or [])],
+                        ]
+                        value['checkpoints'] = [
+                            *(value.get('checkpoints') or []),
+                            *[dict(item, backend='act') for item in (act_options.get('checkpoints') or [])],
+                        ]
+                        value['gpus'] = act_options.get('gpus') or value.get('gpus') or []
+                        value['act'] = {**act_options, 'diagnostic': act_diagnostic}
+                elif action == 'jobs':
+                    value = manager.snapshot()
+                    if benchmark == 'b1k2026' and device == 'a100' and method_family != 'ACT':
+                        act_value, act_diagnostic = self._optional_act_read('training', 'snapshot')
+                        act_jobs = (
+                            act_value.get('jobs', [])
+                            if isinstance(act_value, dict) else []
+                        )
+                        existing = value.get('jobs', []) if isinstance(value, dict) else value
+                        value = {
+                            **(value if isinstance(value, dict) else {}),
+                            'jobs': [*existing, *act_jobs],
+                            'optional_backends': {
+                                **((value.get('optional_backends') or {}) if isinstance(value, dict) else {}),
+                                'ACT': act_diagnostic,
+                            },
+                        }
                 elif action == 'detail': value = manager.detail(query)
                 elif action == 'evidence':
                     name,body=manager.evidence(query)
@@ -1997,7 +2158,8 @@ class Handler(BaseHTTPRequestHandler):
                     if inference:
                         query=parse_qs(urlparse(self.path).query)
                         device=query.get('device',['a100'])[0]
-                        manager=self._inference_for(device, query.get('benchmark',[None])[0])
+                        method_family=query.get('method_family',[None])[0]
+                        manager=self._inference_for(device, query.get('benchmark',[None])[0], method_family)
                     if not inference and route.endswith('/options'):
                         query=parse_qs(urlparse(self.path).query)
                         manager=self._evaluation_for(query.get('device',['local'])[0])
@@ -2009,6 +2171,39 @@ class Handler(BaseHTTPRequestHandler):
                         value = manager.snapshot_legacy()
                     else:
                         value = manager.options() if route.endswith('/options') else manager.snapshot()
+                        if (inference and method_family != 'ACT' and benchmark == 'b1k2026'
+                                and device == 'a100' and self.act_inference is not None):
+                            act_action = 'options' if route.endswith('/options') else 'snapshot'
+                            act_value, act_diagnostic = self._optional_act_read('inference', act_action)
+                            if route.endswith('/options'):
+                                value = dict(value)
+                                value['optional_backends'] = {
+                                    **(value.get('optional_backends') or {}),
+                                    'ACT': act_diagnostic,
+                                }
+                                if isinstance(act_value, dict):
+                                    value['checkpoints'] = [
+                                        *(value.get('checkpoints') or []),
+                                        *[dict(row, backend='act') for row in act_value.get('checkpoints', [])],
+                                    ]
+                                    value['gpus'] = act_value.get('gpus') or value.get('gpus') or []
+                                    value['act'] = {**act_value, 'diagnostic': act_diagnostic}
+                            else:
+                                act_jobs = (
+                                    act_value.get('jobs', [])
+                                    if isinstance(act_value, dict) else []
+                                )
+                                value = {
+                                    **(value if isinstance(value, dict) else {}),
+                                    'jobs': [
+                                        *(value.get('jobs', []) if isinstance(value, dict) else value),
+                                        *act_jobs,
+                                    ],
+                                    'optional_backends': {
+                                        **((value.get('optional_backends') or {}) if isinstance(value, dict) else {}),
+                                        'ACT': act_diagnostic,
+                                    },
+                                }
                     if inference and isinstance(value, list):
                         value = {'jobs': value}
                     if inference and benchmark == 'b1k2026' and isinstance(value, dict):
@@ -2168,6 +2363,22 @@ def main() -> int:
     if devices.get('a100',{}).get('b1k2026'):
         from benchmarks.b1k2026.training.remote_workbench import V12RemoteTrainingManager
         Handler.b1k2026_training = V12RemoteTrainingManager(EVALUATION_ROOT.parent,devices['a100'])
+    if devices.get('a100') and Handler.b1k2026_training is not None:
+        try:
+            from benchmarks.b1k2026.act.remote_workbench import RemoteACTTrainingManager
+            from benchmarks.b1k2026.act.remote_inference import RemoteACTInferenceManager
+            Handler.act_training = RemoteACTTrainingManager(
+                EVALUATION_ROOT.parent,
+                devices['a100'],
+                source_manager=Handler.b1k2026_training,
+            )
+            Handler.act_inference = RemoteACTInferenceManager(Handler.act_training)
+        except Exception as error:
+            Handler.act_training = None
+            Handler.act_inference = None
+            Handler.act_initialization_error = (
+                f"ACT 可选后端初始化失败: {type(error).__name__}: {error}"
+            )
     for key,device in devices.items():
         if key != 'a100':
             Handler.training_devices[key]=TrainingManager(EVALUATION_ROOT.parent,device['host'],key,device)
@@ -2195,6 +2406,13 @@ def main() -> int:
                     # A100 also hosts historical 2025 services; resolve by port.
                     if host == '127.0.0.1':
                         raise
+        if Handler.act_inference is not None and host == Handler.act_inference.bind_host:
+            # GR00T and ACT share the A100 host. Native identity wins for its
+            # exact port; an unresolved port may then be identified as ACT.
+            # ACT failures stay visible instead of being converted to a miss.
+            value = Handler.act_inference.resolve(host, port)
+            if value:
+                return value
         if host == Handler.native_inference_manager.bind_host:
             return Handler.native_inference_manager.resolve(host,port)
         for manager in Handler.inference_devices.values():
@@ -2210,7 +2428,8 @@ def main() -> int:
     Handler.evaluation_pipeline = EvaluationPipeline(
         EVALUATION_ROOT.parent / 'outputs/shared/web_launch/pipeline',
         RESOURCE_START_LOCK,
-        lambda device, benchmark: Handler._inference_for(Handler, device, benchmark),
+        lambda device, benchmark, method_family=None:
+            Handler._inference_for(Handler, device, benchmark, method_family),
         lambda device: Handler._evaluation_for(Handler, device),
         sync_pipeline_native)
     try:

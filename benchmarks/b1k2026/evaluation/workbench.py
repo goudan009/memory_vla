@@ -149,19 +149,33 @@ class B1K2026EvaluationMixin:
         path = self.root / reference
         root = next((self.root / 'Output/B1k2026/v0' / v for v in ('v00','v01','v02')
                      if path.is_relative_to(self.root / 'Output/B1k2026/v0' / v)), None)
+        act = False
         if root is None:
+            try:
+                from benchmarks.b1k2026.act.workbench import is_act_evaluation_directory
+            except ModuleNotFoundError as error:
+                if error.name != 'benchmarks.b1k2026.act':
+                    raise
+            else:
+                act = is_act_evaluation_directory(self.root, path)
+        if root is None and not act:
             raise ValueError('只能操作 B1K-2026 的单次评估目录')
-        try:
-            relative = path.relative_to(root).as_posix()
-        except ValueError:
-            raise ValueError('只能操作 B1K-2026 的单次评估目录') from None
-        if not is_evaluation_directory(relative):
-            raise ValueError('只能操作 B1K-2026 的单次评估目录')
+        if act:
+            relative = path.relative_to(self.root).as_posix()
+        else:
+            try:
+                relative = path.relative_to(root).as_posix()
+            except ValueError:
+                raise ValueError('只能操作 B1K-2026 的单次评估目录') from None
+            if not is_evaluation_directory(relative):
+                raise ValueError('只能操作 B1K-2026 的单次评估目录')
         if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_dir():
             raise ValueError('评估目录不存在或含有软链接')
         plan = json.loads((path / 'job.json').read_text())
+        expected_version = 'ACT' if act else {'v00':'V_0_0','v01':'V_0_1','v02':'V_0_2'}[root.name]
         if (plan.get('kind') != 'b1k2026_websocket' or Path(plan.get('output', '')).resolve() != path
-                or plan.get('version') != {'v00':'V_0_0','v01':'V_0_1','v02':'V_0_2'}[root.name]):
+                or plan.get('version') != expected_version
+                or (act and plan.get('method_family') != 'ACT')):
             raise ValueError('原生评估身份不匹配')
         return path, plan
 
@@ -252,6 +266,7 @@ class B1K2026EvaluationMixin:
         if not saved:
             identity = old['policy_identity']
             saved = dict(version=old['version'], benchmark='b1k2026', protocol='b1k2026_websocket',
+                method_family=old.get('method_family'),
                 task=old['task_id'], instance=old.get('instance', 0), seed=old.get('seed', 0),
                 gpu_index=old.get('gpu_index', int(old.get('gpus', [0])[0])), notes=old['notes'],
                 model_role=old.get('model_role', 'official' if old.get('official') else 'self_trained'),
@@ -259,6 +274,18 @@ class B1K2026EvaluationMixin:
                 use_existing_policy=bool(identity.get('external_process')), language_mode=old['language']['mode'])
             if saved['model_role'] == 'self_trained':
                 saved.update(checkpoint=identity['checkpoint']['path'], checkpoint_sha256=old['checkpoint_sha256'], engineering_only=True)
+            elif saved['model_role'] == 'act':
+                saved.update(
+                    method_family='ACT',
+                    version='ACT',
+                    task='make_microwave_popcorn',
+                    language_mode='none',
+                    checkpoint=identity['checkpoint']['path'],
+                    checkpoint_sha256=old['checkpoint_sha256'],
+                    engineering_only=True,
+                )
+            elif saved.get('method_family') != 'ACT':
+                saved.pop('method_family', None)
             if old.get('parallel_environments'):
                 saved.update(instances=[e['instance'] for e in old['parallel_environments']],
                     policy_endpoints=[{k: e['serve_spec'][k] for k in ('host', 'port')} for e in old['parallel_environments']])
@@ -273,7 +300,11 @@ class B1K2026EvaluationMixin:
         # explicit additions keep the existing advancing-cursor behavior.
         if completed == 0 and not old.get('resume_history') and 'additional_episodes' not in request:
             continuation['seed_cursor'] = 0
-        prepared = self._v12_prepare(saved, continuation=continuation)
+        prepared = (
+            self._act_prepare(saved, continuation=continuation)
+            if old.get('method_family') == 'ACT' or saved.get('method_family') == 'ACT'
+            else self._v12_prepare(saved, continuation=continuation)
+        )
         plan = prepared['plan']
         if any(plan.get(k) != old.get(k) for k in ('checkpoint_sha256', 'protocol', 'task_id', 'language', 'source_revision')):
             raise ValueError('继续评估必须保留原 checkpoint、任务、指令和源码版本')
@@ -389,6 +420,300 @@ class B1K2026EvaluationMixin:
         return all(path.is_file() if key.endswith('python') else path.is_dir()
                    for key, path in config.items()
                    if key in ('python', 'upstream', 'behavior_python', 'behavior_root', 'checkpoint'))
+
+    def _act_prepare(self, request, *, continuation=None):
+        """Prepare one evaluation against a ready, pinned official-ACT service."""
+        from benchmarks.b1k2026.act import LEROBOT_REVISION, METHOD_FAMILY
+        from benchmarks.b1k2026.act.workbench import (
+            checkpoint_identity,
+            next_act_evaluation_directory,
+        )
+
+        allowed = {
+            'method_family', 'version', 'benchmark', 'protocol', 'task', 'instance',
+            'rollouts', 'seed', 'gpu_index', 'policy_host', 'policy_port', 'run_tag',
+            'notes', 'record_video', 'wait_for_gpu', 'attempt', 'language_mode',
+            'model_role', 'checkpoint', 'checkpoint_sha256', 'engineering_only',
+            'use_existing_policy', 'video_steps_per_render', 'native_diagnostics',
+        }
+        unknown = set(request) - allowed
+        if unknown:
+            raise ValueError('ACT 不支持的评估参数：' + ', '.join(sorted(unknown)))
+        if request.get('method_family') != METHOD_FAMILY:
+            raise ValueError('ACT 评估必须显式指定 method_family=ACT')
+        if request.get('benchmark') != 'b1k2026' or request.get('version') != METHOD_FAMILY:
+            raise ValueError('ACT 评估只能使用独立 ACT family')
+        if request.get('protocol') != v12_contracts.B1K2026:
+            raise ValueError('ACT 必须使用现有 B1K-2026 WebSocket 评估协议')
+        if request.get('task') != 'make_microwave_popcorn':
+            raise ValueError('ACT 当前只接入 Task40')
+        if request.get('model_role') not in (None, 'act'):
+            raise ValueError('ACT 不能伪装成 GR00T official/self_trained 角色')
+        if request.get('language_mode') not in (None, 'none'):
+            raise ValueError('ACT 单任务基线不接收语言输入')
+        if request.get('engineering_only') is not True:
+            raise ValueError('ACT 当前仅用于工程闭环验收')
+        if request.get('use_existing_policy') is not True:
+            raise ValueError('ACT 评估必须选择已就绪的 ACT 推理服务')
+        if request.get('native_diagnostics') not in (None, False):
+            raise ValueError('ACT 首版不支持 GR00T L2/L3 原生诊断采样')
+        if request.get('policy_endpoints') or request.get('instances') or request.get('environment_gpus'):
+            raise ValueError('ACT 首版评估先使用一个共享服务和一个仿真环境')
+        if request.get('wait_for_gpu') not in (None, False):
+            raise ValueError('ACT 首版评估暂不支持排队等待 GPU')
+        port = request.get('policy_port')
+        host = request.get('policy_host')
+        if (
+            not isinstance(host, str)
+            or not host.strip()
+            or type(port) is not int
+            or not 1024 <= port <= 65535
+        ):
+            raise ValueError('请选择已就绪的 ACT 推理服务地址和端口')
+        observed = self.policy_resolver(host, port) if self.policy_resolver else None
+        if not observed or observed.get('state') != 'ready':
+            raise ValueError('所选 ACT 推理服务尚未就绪')
+        if (
+            observed.get('method_family') != METHOD_FAMILY
+            or observed.get('method') != 'act'
+            or observed.get('version') != METHOD_FAMILY
+            or observed.get('task_name') != 'make_microwave_popcorn'
+            or observed.get('protocol') != v12_contracts.B1K2026
+        ):
+            raise ValueError('所选服务不是可用于 Task40 的官方 ACT 服务')
+        checkpoint_value = request.get('checkpoint')
+        if not isinstance(checkpoint_value, str) or not checkpoint_value:
+            raise ValueError('ACT 评估必须绑定确切 checkpoint')
+        observed_path = (observed.get('checkpoint') or {}).get('path')
+        remote_act = (observed.get('external_verifier') or {}).get('kind') == 'act'
+        checkpoint = (
+            dict(observed.get('training_identity') or {})
+            if remote_act
+            else checkpoint_identity(checkpoint_value)
+        )
+        if (
+            observed_path != checkpoint['checkpoint']['path']
+            or observed.get('checkpoint_sha256') != checkpoint['checkpoint_sha256']
+            or request.get('checkpoint_sha256') != checkpoint['checkpoint_sha256']
+        ):
+            raise ValueError('ACT 推理服务与请求的 checkpoint 身份不一致')
+        task_id = 40
+        task = 'make_microwave_popcorn'
+        instance = request.get('instance', 0)
+        rollouts = request.get('rollouts', 1)
+        seed = request.get('seed', B1K2026_EVAL_SEED)
+        gpu = request.get('gpu_index', 0)
+        attempt = request.get('attempt', 1)
+        video_steps = request.get('video_steps_per_render', 24)
+        record_video = request.get('record_video', True)
+        if type(instance) is not int or not 0 <= instance < 20:
+            raise ValueError('ACT public-test instance 必须为 0–19 的整数')
+        if type(rollouts) is not int or rollouts < 1:
+            raise ValueError('ACT 每环境回合数必须为正整数')
+        if type(seed) is not int or not 0 <= seed < 2**32:
+            raise ValueError('ACT 评估 seed 必须为 uint32 整数')
+        if type(gpu) is not int or gpu < 0:
+            raise ValueError('ACT 仿真 GPU 编号必须为非负整数')
+        if type(attempt) is not int or not 1 <= attempt <= 99:
+            raise ValueError('ACT attempt 必须为 1–99 的整数')
+        if type(video_steps) is not int or video_steps < 1 or type(record_video) is not bool:
+            raise ValueError('ACT 录像参数无效')
+        note = request.get('notes')
+        if not isinstance(note, str) or not 1 <= len(note.strip()) <= 200:
+            raise ValueError('ACT 评估备注必须为 1–200 字符')
+        config = self._v12_config()
+        if not config['behavior_python'].is_file() or not config['behavior_root'].is_dir():
+            raise ValueError('B1K-2026 仿真环境或源码尚未就绪')
+        if continuation is not None:
+            output = continuation['output']
+        elif remote_act:
+            evaluation_root = (
+                self.root
+                / 'Output/B1k2026/engineering/act-workbench-integration/runs'
+                / checkpoint['run_id']
+                / 'evaluations'
+                / f"step{int(checkpoint['optimizer_step']):06d}"
+                / f'task{task_id:03d}'
+            )
+            used = {
+                int(path.name.removeprefix('eval'))
+                for path in evaluation_root.glob('eval[0-9][0-9][0-9]*')
+                if path.is_dir() and any(path.iterdir())
+            }
+            ordinal = 1
+            while ordinal in used:
+                ordinal += 1
+            output = evaluation_root / f'eval{ordinal:03d}'
+        else:
+            output = next_act_evaluation_directory(checkpoint['checkpoint']['path'], task_id)
+        if output.exists() and (not output.is_dir() or any(output.iterdir())):
+            if continuation is None:
+                raise ValueError('ACT 评估输出目录已被占用：' + str(output))
+        else:
+            output.mkdir(parents=True, exist_ok=True)
+        eval_output = output
+        if continuation is not None:
+            env_number = max(
+                [int(path.name[3:]) for path in output.glob('env*') if re.fullmatch(r'env[0-9]+', path.name)]
+                or [0]
+            ) + 1
+            eval_output = output / f'env{env_number:02d}'
+            eval_output.mkdir(exist_ok=True)
+            rollouts = continuation['count']
+            seed_cursor = continuation.get(
+                'seed_cursor',
+                continuation['old'].get('seed_cursor', continuation['old'].get('rollouts', 1)),
+            )
+            seed = (seed + seed_cursor) % 2**32
+        language = dict(mode='none', text_prompt='')
+        external_process = {
+            key: observed[key] for key in ('pid', 'start_ticks', 'host', 'port')
+        }
+        spec = dict(observed['serve_spec'])
+        spec['language'] = language
+        spec['external_process'] = external_process
+        endpoint = dict(observed, language=language, external_process=external_process)
+        endpoint['checkpoint'] = dict(checkpoint['checkpoint'])
+        endpoint['training_identity'] = checkpoint
+        evaluation_data = b1k2026_evaluation_data_identity(config, task, task_id, instance)
+        eval_spec = dict(
+            version=METHOD_FAMILY,
+            benchmark='b1k2026',
+            group='act',
+            task_name=task,
+            protocol=v12_contracts.B1K2026,
+            output=str(eval_output),
+            instance_indices=[instance],
+            num_rollouts=rollouts,
+            num_envs=1,
+            seed=seed,
+            policy_identity=endpoint,
+            argv=[
+                str(config['behavior_python']),
+                '-m',
+                'omnigibson.eval.eval',
+                '--task-name',
+                task,
+                '--mode',
+                'public_test',
+                '--instance-indices',
+                str(instance),
+                '--num-rollouts',
+                str(rollouts),
+                '--num-envs',
+                '1',
+                '--host',
+                host,
+                '--port',
+                str(port),
+                '--output-dir',
+                str(eval_output),
+                '--write-video',
+            ],
+            cwd=str(config['behavior_root']),
+            control_mode='act_chunk_none_temporal_ensemble_off',
+            rtc=False,
+            timeout_multiplier=1.5,
+            timeout_basis='human_demo_mean',
+            evaluation_data=evaluation_data,
+            video_steps_per_render=video_steps,
+            video_fps=20,
+            seed_stride=1,
+            env={'CUDA_VISIBLE_DEVICES': str(gpu)},
+        )
+        if not record_video:
+            eval_spec['argv'].remove('--write-video')
+        runner = self.root / 'evaluation/scripts/run_v12_b1k2026.py'
+        argv = [
+            str(config['behavior_python']),
+            '-u',
+            str(runner),
+            '--serve-spec',
+            json.dumps(spec, ensure_ascii=False),
+            '--eval-spec',
+            json.dumps(eval_spec, ensure_ascii=False),
+            '--output',
+            str(output),
+        ]
+        if continuation is not None:
+            parallel = [dict(
+                serve_spec=spec,
+                eval_spec=eval_spec,
+                output=str(eval_output),
+                instance=instance,
+            )]
+            argv = [
+                str(config['behavior_python']),
+                '-u',
+                str(runner),
+                '--parallel-specs',
+                json.dumps(parallel, ensure_ascii=False),
+                '--output',
+                str(output),
+            ]
+        plan = dict(
+            kind='b1k2026_websocket',
+            version=METHOD_FAMILY,
+            benchmark='b1k2026',
+            display_version='ACT',
+            method_family=METHOD_FAMILY,
+            category='engineering',
+            engineering_only=True,
+            engineering_smoke=True,
+            research_denominator_eligible=False,
+            protocol=v12_contracts.B1K2026,
+            task_id=task,
+            group='act',
+            instance=instance,
+            rollouts=(
+                continuation['completed'] + continuation['count']
+                if continuation is not None
+                else rollouts
+            ),
+            output=str(output),
+            artifact_path=output.relative_to(self.root).as_posix(),
+            gpus=[gpu],
+            gpu_index=gpu,
+            instances={str(gpu): [instance]},
+            notes=note.strip(),
+            policy_identity=spec,
+            evaluator=eval_spec,
+            source_revision=LEROBOT_REVISION,
+            checkpoint_sha256=checkpoint['checkpoint_sha256'],
+            rtc=False,
+            official=False,
+            model_role='act',
+            attempt=attempt,
+            seed=seed,
+            evaluation_data=evaluation_data,
+            evaluation_protocol=dict(
+                timeout_multiplier=1.5,
+                timeout_basis='human_demo_mean',
+            ),
+            language=language,
+            use_existing_policy=True,
+            request=dict(request),
+            record_video=record_video,
+            video_steps_per_render=video_steps,
+            video_fps=20,
+            video_speedup=video_steps * 20 / 30,
+        )
+        if continuation is not None:
+            plan.update(
+                resume_from=output.relative_to(self.root).as_posix(),
+                resume_job_id=continuation['old']['job_id'],
+                resume_expected_digest=continuation['expected_digest'],
+                recorded_episodes=continuation['completed'],
+                additional_episodes=continuation['count'],
+                resume_history=continuation['old'].get('resume_history', []) + [dict(
+                    at=time.strftime('%Y-%m-%d %H:%M:%S'),
+                    completed=continuation['completed'],
+                    additional_episodes=continuation['count'],
+                    requested_episodes=continuation['completed'] + continuation['count'],
+                    seed_cursor=seed_cursor,
+                )],
+            )
+        return dict(argv=argv, command=shlex.join(argv), plan=plan)
 
     def _v12_prepare(self, request, *, policy_only=False, continuation=None):
         from benchmarks.b1k2026.artifact_paths import next_task_eval_directory

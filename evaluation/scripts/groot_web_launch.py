@@ -46,6 +46,17 @@ TASK40_BASELINE_EXPERIMENT = 'experiment_11'
 TASK40_OPENVLA_EXPERIMENT = 'experiment_12'
 
 
+def _is_act_evaluation_directory(root, output):
+    """Recognize optional ACT outputs without making native paths depend on them."""
+    try:
+        from benchmarks.b1k2026.act.workbench import is_act_evaluation_directory
+    except ModuleNotFoundError as error:
+        if error.name != 'benchmarks.b1k2026.act':
+            raise
+        return False
+    return is_act_evaluation_directory(root, output)
+
+
 
 
 def task40_approach_distance(truth):
@@ -356,6 +367,8 @@ class LaunchManager(B1K2026EvaluationMixin):
     def prepare(self, request):
         if not isinstance(request, dict):
             raise ValueError("启动参数必须是 JSON 对象")
+        if request.get('method_family') == 'ACT':
+            return self._act_prepare(request)
         if request.get('resume_from') and (request.get('benchmark') == 'b1k2026' or
                 str(request['resume_from']).startswith(('Output/B1k2026/', 'b1k2026/'))):
             return self._native_resume(request)
@@ -735,8 +748,11 @@ class LaunchManager(B1K2026EvaluationMixin):
                 plan['started_at'] = time.strftime("%Y-%m-%d %H:%M:%S")
                 (Path(plan['output']) / 'job.json').write_text(
                     json.dumps(plan, ensure_ascii=False, indent=2) + '\n')
-                if any(Path(plan['output']).is_relative_to(self.root / 'Output/B1k2026/v0' / version)
-                       for version in ('v00', 'v01', 'v02')):
+                if (
+                    any(Path(plan['output']).is_relative_to(self.root / 'Output/B1k2026/v0' / version)
+                        for version in ('v00', 'v01', 'v02'))
+                    or _is_act_evaluation_directory(self.root, plan['output'])
+                ):
                     policy = plan.get('policy_identity', {})
                     checkpoint = policy.get('checkpoint', {}).get('path')
                     training_identity = policy.get('training_identity') or {}
@@ -745,14 +761,23 @@ class LaunchManager(B1K2026EvaluationMixin):
                                      if training_identity.get('run_id') and type(step) is int
                                      else 'official-sha256:' + str(plan.get('checkpoint_sha256')))
                     previous_evaluation = json.loads((output / 'evaluation.json').read_text()) if plan.get('resume_from') and (output / 'evaluation.json').is_file() else {}
+                    task_id = (
+                        plan.get('task_id')
+                        if type(plan.get('task_id')) is int
+                        else B1K2026_TASK_IDS.get(plan.get('task_id'))
+                    )
+                    task_name = next(
+                        (name for name, value in B1K2026_TASK_IDS.items() if value == task_id),
+                        plan.get('task_id'),
+                    )
                     evaluation = {
                         'schema': 'b1k2026-evaluation-v1', 'benchmark': 'b1k2026',
                         'run_id': training_identity.get('run_id'),
                         'checkpoint_id': checkpoint_id,
                         'checkpoint_path': checkpoint,
                         'checkpoint_sha256': plan.get('checkpoint_sha256'),
-                        'task_id': B1K2026_TASK_IDS.get(plan.get('task_id')),
-                        'task': plan.get('task_id'), 'protocol': plan.get('protocol'),
+                        'task_id': task_id,
+                        'task': task_name, 'protocol': plan.get('protocol'),
                         'training_data_manifest_sha256': training_identity.get('data_manifest_sha256'),
                         'evaluation_data': plan.get('evaluation_data'),
                         'instance': plan.get('instance'), 'attempt': plan.get('attempt'),
@@ -886,9 +911,14 @@ class LaunchManager(B1K2026EvaluationMixin):
                 'V_0_0': 'v00', 'V_0_1': 'v01', 'V_0_2': 'v02'
             }.get(plan.get('version'), 'v00')
             from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
-            canonical = output.is_relative_to(canonical_root) and is_evaluation_directory(
-                output.relative_to(canonical_root).as_posix())
-            status['management'] = dict(append=True, delete=True, pause=True) if canonical and plan.get('version') in v12_contracts.B1K2026_VERSIONS else {}
+            canonical = (
+                output.is_relative_to(canonical_root)
+                and is_evaluation_directory(output.relative_to(canonical_root).as_posix())
+            ) or _is_act_evaluation_directory(self.root, output)
+            status['management'] = dict(append=True, delete=True, pause=True) if canonical and (
+                plan.get('version') in v12_contracts.B1K2026_VERSIONS
+                or plan.get('method_family') == 'ACT'
+            ) else {}
             status['environment_count'] = len(plan.get('request', {}).get('policy_endpoints') or
                                               plan.get('parallel_environments') or [None])
             status.update(record_video=plan.get('record_video'), video_steps_per_render=plan.get('video_steps_per_render'),
@@ -898,9 +928,11 @@ class LaunchManager(B1K2026EvaluationMixin):
                       'notes', 'initiator', 'display_version', 'method_family', 'evaluation_protocol')
             for key in fields:
                 status[key] = plan.get(key) if plan.get(key) is not None else archived.get(key)
-            artifact_reference = (output.relative_to(self.root).as_posix()
-                                  if output.is_relative_to(canonical_root)
-                                  else output.name)
+            artifact_reference = (
+                output.relative_to(self.root).as_posix()
+                if output.is_relative_to(self.root)
+                else output.name
+            )
             status['artifacts'] = v12_artifacts(output, artifact_reference=artifact_reference)
             from benchmarks.b1k2026.evaluation.workbench import stage_job_summary
             stage_payload = stage_job_summary(output, plan, include_records=True)
@@ -1061,9 +1093,14 @@ class LaunchManager(B1K2026EvaluationMixin):
         from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
         canonical_root = self.root / 'Output/B1k2026/v0' / {
             'V_0_0': 'v00', 'V_0_1': 'v01', 'V_0_2': 'v02'}.get(plan.get('version'), 'v00')
-        canonical = output.is_relative_to(canonical_root) and is_evaluation_directory(
-            output.relative_to(canonical_root).as_posix())
-        management = dict(append=True, delete=True, pause=True) if canonical and plan.get('version') in v12_contracts.B1K2026_VERSIONS else {}
+        canonical = (
+            output.is_relative_to(canonical_root)
+            and is_evaluation_directory(output.relative_to(canonical_root).as_posix())
+        ) or _is_act_evaluation_directory(self.root, output)
+        management = dict(append=True, delete=True, pause=True) if canonical and (
+            plan.get('version') in v12_contracts.B1K2026_VERSIONS
+            or plan.get('method_family') == 'ACT'
+        ) else {}
         row.update(id=job['id'], pid=job['process'].pid, process_start=job.get('process_start'),
             kind='b1k2026_websocket', benchmark='b1k2026',
             state=state, started_at=job['started_at'], output=str(output), folder=folder,

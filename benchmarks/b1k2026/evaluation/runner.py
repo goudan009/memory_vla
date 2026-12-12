@@ -194,7 +194,18 @@ def main():
     from benchmarks.b1k2026.contracts import inspect_inference_checkpoint, inspect_checkpoint
     checkpoint = serve['checkpoint']['path']
     remote = serve.get('external_verifier')
-    if remote:
+    act = serve.get('method_family') == 'ACT'
+    if act:
+        if remote and remote.get('kind') == 'act':
+            from benchmarks.b1k2026.act.remote_inference import verify_remote_act_policy
+            if serve.get('training_identity', {}).get('checkpoint_sha256') != serve.get('checkpoint_sha256'):
+                raise ValueError('ACT remote training identity changed after preview')
+            verify_remote_act_policy(serve)
+        else:
+            from benchmarks.b1k2026.act.workbench import checkpoint_identity
+            if checkpoint_identity(checkpoint) != serve.get('training_identity'):
+                raise ValueError('ACT checkpoint identity changed after preview')
+    elif remote:
         from benchmarks.b1k2026.inference.remote_workbench import verify_remote_policy
         verify_remote_policy(serve)
     elif serve.get('method') == 'self_trained':
@@ -299,7 +310,12 @@ def main():
             raise KeyboardInterrupt
     signal.signal(signal.SIGINT, pause_evaluator)
     try:
-        server_argv = policy_command(serve)
+        if act:
+            if not serve.get('external_process'):
+                raise ValueError('ACT evaluation requires an already-ready policy service')
+            server_argv = list(serve.get('argv') or [])
+        else:
+            server_argv = policy_command(serve)
         language = serve.get('language', {})
         external = serve.get('external_process')
         if external and not remote:

@@ -154,7 +154,14 @@ class EvaluationPipeline:
             self._update(key, state="starting", message="检查配置与资源")
             manager = self.evaluation_for(request["device"])
             if inference is not None:
-                policy_manager = self.inference_for(request["inference_device"], benchmark)
+                method_family = inference.get("method_family")
+                policy_manager = (
+                    self.inference_for(
+                        request["inference_device"], benchmark, method_family
+                    )
+                    if method_family
+                    else self.inference_for(request["inference_device"], benchmark)
+                )
                 if evaluation["policy_host"] != policy_manager.bind_host:
                     raise ValueError("推理主机与评估配置不一致")
                 if (benchmark == "b1k2026" and request["inference_device"] == "a100"
@@ -298,7 +305,17 @@ class EvaluationPipeline:
                         break
                 if in_use:
                     continue
-                manager=self.inference_for(owner["request"]["inference_device"],"b1k2026")
+                owner_inference = owner["request"].get("inference") or {}
+                method_family = owner_inference.get("method_family")
+                manager = (
+                    self.inference_for(
+                        owner["request"]["inference_device"], "b1k2026", method_family
+                    )
+                    if method_family
+                    else self.inference_for(
+                        owner["request"]["inference_device"], "b1k2026"
+                    )
+                )
                 snapshot=manager.snapshot()
                 rows=snapshot.get("jobs") if isinstance(snapshot,dict) else snapshot
                 if not isinstance(rows,list) or any(not isinstance(row,dict) for row in rows):
