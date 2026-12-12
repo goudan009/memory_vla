@@ -55,3 +55,13 @@ class EngineeringCliTests(unittest.TestCase):
                        SimpleNamespace(isError=False,structuredContent={"data":"x"*cli.MAX_RESPONSE},content=[])):
             with self.assertRaises(ValueError):
                 cli._result_value(result)
+
+
+    def test_batch_rejects_write_and_unbounded_inputs(self):
+        item={"tool":"get_resources","args":{"view":"health"}}
+        self.assertEqual(cli.batch_arguments(json.dumps([item])),[item])
+        for bad in ([],[item]*9,[{"tool":"control_job","args":{}}],
+                    [{"tool":"engineering_action","args":{}}],
+                    [{"tool":"get_resources","args":[]}]):
+            with self.assertRaises(ValueError):
+                cli.batch_arguments(json.dumps(bad))
