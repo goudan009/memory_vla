@@ -124,3 +124,50 @@ class AgentRolloverTests(unittest.TestCase):
             self.assertEqual(receipt["initial_agent_result"]["status"],"submission_unknown")
             self.assertIsNone(receipt["value"]["task_success"])
             self.assertFalse(restored.reconcile_agent_observation(rid,observation))
+
+
+class AgentVersionTests(unittest.TestCase):
+    def test_rollover_generation_and_continuation_stability(self):
+        import tempfile
+        from pathlib import Path
+        old="11111111-1111-1111-1111-111111111111"
+        new="22222222-2222-2222-2222-222222222222"
+        newer="33333333-3333-3333-3333-333333333333"
+        def rollover(previous):
+            return ("【任务】工作台验收\n【目的】接替长会话\n【范围】workbench.reliability\n"
+                    f"【前序会话】{previous}\n【前序上下文】{'a'*64}\n"
+                    "【交接摘要】核对当前已验证的工作台工程任务，保留历史，不继续未授权的待办。")
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"ledger.json"
+            ledger=server.RequestLedger(path)
+            self.assertIsNone(ledger.begin("version-rollover-01",{"tool":"create_agent","task":rollover(old)}))
+            target=ledger.lookup("version-rollover-01")["agent_target"]
+            self.assertEqual(target["predecessor_identity"]["display_name"],"工作台优化-1")
+            self.assertEqual(target["identity"]["display_name"],"工作台优化-2")
+            ledger.finish("version-rollover-01",{"ok":True,"submitted":True,"session_id":new})
+            ledger=server.RequestLedger(path)
+            self.assertIsNone(ledger.begin("version-continue-01",{"tool":"send_message","session_id":new,
+                             "message":message("a"*64,scope="workbench.reliability")}))
+            self.assertEqual(ledger.lookup("version-continue-01")["agent_target"]["identity"]["generation"],2)
+            ledger.finish("version-continue-01",{"ok":True,"submitted":True,"session_id":new})
+            self.assertIsNone(ledger.begin("version-rollover-02",{"tool":"create_agent","task":rollover(new)}))
+            self.assertEqual(ledger.lookup("version-rollover-02")["agent_target"]["identity"]["generation"],3)
+            ledger.finish("version-rollover-02",{"ok":True,"submitted":True,"session_id":newer})
+            directory=ledger.agent_directory()
+            self.assertEqual([r["display_name"] for r in directory["version_history"]],["工作台优化-1","工作台优化-2","工作台优化-3"])
+            self.assertEqual([r["status"] for r in directory["version_history"]],["superseded","superseded","registered"])
+            row={"name":"native title"}
+            server.annotate_agent_name(row,old,directory)
+            self.assertEqual(row["name"],"工作台优化-1")
+            self.assertEqual(row["native_name"],"native title")
+
+    def test_migrate_existing_rollover_deterministically(self):
+        from workbench.mcp.agent_context import migrate_agent_identities,role_directory
+        old="11111111-1111-1111-1111-111111111111"
+        new="22222222-2222-2222-2222-222222222222"
+        records={"legacy":{"created_at":"2026-12-13T00:00:00","agent_target":{
+            "session_id":new,"predecessor_session_id":old,"scope":"workbench.reliability","mode":"rollover"},
+            "result":{"ok":True,"submitted":True}}}
+        self.assertTrue(migrate_agent_identities(records))
+        self.assertFalse(migrate_agent_identities(records))
+        self.assertEqual([v["generation"] for v in role_directory(records)["version_history"]],[1,2])
