@@ -722,7 +722,19 @@ async def engineering_action(action: Literal["deploy","test","receipt","restart"
         script: str | None=None, script_args: list[str] | None=None,
         artifacts: list[str] | None=None, timeout_seconds: int=60,
         offset: int=0, limit: int=20,
-        receipt_view: Literal["detail","history","log","cancel_test"]="detail", background: bool=False, data_id: str | None=None, data_split: str | None=None) -> dict[str,Any]:
+        receipt_view: Literal["detail","history","log","cancel_test"]="detail", background: bool=False, data_id: str | None=None, data_split: str | None=None,
+        storage_operation: str | None=None, recipe_id: str | None=None, cleanup_job_id: str | None=None) -> dict[str,Any]:
+    if storage_operation is not None:
+        if action != 'receipt' or receipt_view != 'detail':
+            return _missing('storage operation uses action=receipt compatibility route')
+        async def storage_call():
+            return await operations.storage_workflow(storage_operation,recipe_id,cleanup_job_id,preview,preview_sha256)
+        if storage_operation == 'transfer_start' and not preview:
+            return await _run_write(request_id,{'tool':'registered_transfer','recipe_id':recipe_id,'preview_sha256':preview_sha256},storage_call)
+        try:
+            return await storage_call()
+        except Exception as exc:
+            return _error_result(exc)
     # Older connector sessions cache the original action enum. Preserve a
     # compatible route via the already published receipt action.
     if receipt_view!="detail":

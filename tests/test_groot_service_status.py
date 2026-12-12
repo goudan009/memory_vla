@@ -90,13 +90,17 @@ def test_gpu_memory_snapshot_reports_all_cards_without_loading_cuda(tmp_path, mo
     calls=[]
     def query(argv, **kwargs):
         calls.append(argv)
-        return SimpleNamespace(stdout='0, NVIDIA A100-SXM4-80GB, 81920, 74240, 99\n1, NVIDIA A100-SXM4-80GB, 81920, 1024, 0\n' if argv[0]=='nvidia-smi' else '')
+        return SimpleNamespace(stdout='0, NVIDIA A100-SXM4-80GB, 81920, 74240, 99, GPU-a\n1, NVIDIA A100-SXM4-80GB, 81920, 1024, 0, GPU-b\n' if '--query-gpu=' in ' '.join(argv) else 'GPU-a, 1234, /usr/bin/python, 74000\n' if '--query-compute-apps=' in ' '.join(argv) else '')
     monkeypatch.setattr(status.subprocess,'run',query)
     result=status.collect_snapshot(tmp_path)
     assert result['gpus']==[
         dict(index=0,name='NVIDIA A100-SXM4-80GB',total_mb=81920,used_mb=74240,utilization=99),
         dict(index=1,name='NVIDIA A100-SXM4-80GB',total_mb=81920,used_mb=1024,utilization=0)]
-    assert sum(argv[0]=='nvidia-smi' for argv in calls)==1
+    assert sum(argv[0]=='nvidia-smi' for argv in calls)==2
+    assert result['gpu_processes_known'] is True
+    assert result['gpu_processes'][0]['pid']==1234
+    assert result['gpu_processes'][0]['gpu_index']==0
+    assert result['gpu_processes'][0]['memory_used_mb']==74000
 
 
 def test_gpu_query_failure_keeps_service_snapshot_available(tmp_path, monkeypatch):
@@ -164,3 +168,16 @@ def test_services_endpoint_returns_cached_snapshot_without_ssh():
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_gpu_process_own_metadata_and_no_raw_arguments(tmp_path, monkeypatch):
+    folder=tmp_path/"123"; folder.mkdir()
+    (folder/"cmdline").write_bytes(b"python\0-m\0benchmarks.b1k2026.act.server\0--token\0private-secret")
+    (folder/"stat").write_text("123 (python) S 45 "+"0 "*17+"123456 0")
+    monkeypatch.setattr(status.subprocess,"run",lambda *a,**k: SimpleNamespace(stdout="GPU-x, 123, python, 789\nGPU-x, 456, python, N/A\n"))
+    rows=status.gpu_process_snapshot(tmp_path,{"GPU-x":2})
+    assert rows[0]["kind"]=="inference"
+    assert rows[0]["ppid"]==45
+    assert rows[0]["start_ticks"]==123456
+    assert rows[1]["memory_used_mb"] is None
+    assert "private-secret" not in json.dumps(rows)

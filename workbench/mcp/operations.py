@@ -170,6 +170,54 @@ class Operations:
         return dict(ok=ok, status="ok" if ok else "partial", hosts=rows,
                     note="Directory sizes are on demand; no recursive scan of all storage.")
 
+    async def storage_workflow(self, operation, recipe_id=None, cleanup_job_id=None,
+                               preview=True, preview_sha256=""):
+        """Reuse the registered Workbench transfer and local cleanup routes.
+        Transfer is copy/verify/publish, not source deletion. Cleanup preview
+        does not authorize permanent deletion. No arbitrary route or path.
+        """
+        if operation in ("cleanup_preview","cleanup_status"):
+            params={"action":"preview" if operation=="cleanup_preview" else "status"}
+            if operation=="cleanup_status":
+                if not re.fullmatch(r"[a-f0-9]{32}",str(cleanup_job_id or "")):
+                    fail("exact cleanup job identity required")
+                params["job_id"]=cleanup_job_id
+            result=await self.workbench._request("/api/resources/cleanup",params=params)
+            if not isinstance(result,dict) or result.get("error"):
+                fail("cleanup inventory unavailable")
+            return dict(ok=True,status="ok",operation=operation,**bounded(result))
+        if operation=="transfer_list":
+            result=await self.workbench._request("/api/resources/transfers",params={"action":"options"})
+            if not isinstance(result,dict) or not isinstance(result.get("recipes"),list):
+                fail("registered transfer inventory unavailable")
+            return dict(ok=True,status="ok",recipes=result["recipes"])
+        if operation not in ("transfer_status","transfer_start") or not isinstance(recipe_id,str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}",recipe_id):
+            fail("registered transfer recipe required")
+        if operation=="transfer_status":
+            result=await self.workbench._request("/api/resources/transfers",params={"action":"status","recipe_id":recipe_id})
+            if not isinstance(result,dict) or result.get("error"):
+                fail("transfer status unavailable")
+            return dict(ok=True,status="ok",transfer=result)
+        async def post(payload):
+            async with httpx.AsyncClient(base_url=self.workbench.base_url,timeout=120,trust_env=False,follow_redirects=False) as transport:
+                response=await transport.post("/api/resources/transfers",json=payload)
+            value=response.json()
+            if response.status_code not in (200,202) or not isinstance(value,dict) or value.get("error"):
+                fail(str(value.get("error","transfer rejected"))[:500] if isinstance(value,dict) else "invalid transfer response")
+            return value
+        plan=await post({"action":"preview","recipe_id":recipe_id})
+        job_id=plan.get("job_id")
+        if not isinstance(job_id,str) or not re.fullmatch(r"[a-f0-9]{20}",job_id):
+            fail("transfer preview did not return exact registered identity")
+        binding=digest({"operation":operation,"recipe_id":recipe_id,"job_id":job_id})
+        if preview:
+            return dict(ok=True,status="preview",transfer=plan,preview_sha256=binding,
+                        note="Copy only; does not release source disk space.")
+        if preview_sha256!=binding:
+            fail("matching transfer preview required")
+        receipt=await post({"action":"start","recipe_id":recipe_id,"expected_job_id":job_id})
+        return dict(ok=True,status="submitted",transfer=receipt)
+
     async def checkpoint_metadata(self, host, path, checkpoint_sha256):
         """Read only selected fields of a canonical published checkpoint manifest.
 

@@ -70,6 +70,20 @@ class TestOperations(unittest.IsolatedAsyncioTestCase):
         self.wb.responses["/api/registry/storage"] = {"preview":"private contents","entries":[]}
         self.assertNotIn("preview",(await self.ops.storage("4090","browse","/data"))["hosts"][0])
 
+    async def test_storage_workflow_only_registered_native_routes(self):
+        self.wb.responses["/api/resources/transfers"]={"recipes":[{"id":"known"}]}
+        result=await self.ops.storage_workflow("transfer_list")
+        self.assertEqual(result["recipes"],[{"id":"known"}])
+        self.wb.responses["/api/resources/cleanup"]={"job_id":"a"*32,"state":"preview","bytes":123}
+        result=await self.ops.storage_workflow("cleanup_preview")
+        self.assertEqual(result["value"]["bytes"],123)
+        with self.assertRaises(WorkbenchError):
+            await self.ops.storage_workflow("cleanup_start")
+        with self.assertRaises(WorkbenchError):
+            await self.ops.storage_workflow("transfer_start","../../bad")
+        with self.assertRaises(WorkbenchError):
+            await self.ops.storage_workflow("cleanup_status",cleanup_job_id="../bad")
+
     async def test_checkpoint_metadata_exact_identity_and_no_raw_contents(self):
         import json
         path="/nvme3/projects/memory_vla/Output/B1k2026/v0/v00/train011/step020000/checkpoint"

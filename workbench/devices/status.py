@@ -6,6 +6,7 @@ Only selected environment fields are returned, never full process environments.
 
 import csv
 import json
+import os
 from pathlib import Path
 import re
 import socket
@@ -59,6 +60,64 @@ def listening_ports(output):
     return ports
 
 
+def gpu_process_snapshot(proc_root, uuid_to_index):
+    """NVML-backed compute inventory; distinct from recognised service controllers.
+    
+    Foreign processes expose PID/card/memory only. Never return raw argv or env.
+    An unavailable query is not an empty inventory.
+    """
+    response = subprocess.run([
+        "nvidia-smi", "--query-compute-apps=gpu_uuid,pid,process_name,used_gpu_memory",
+        "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=2, check=True)
+    rows = []
+    for fields in csv.reader(response.stdout.splitlines(), skipinitialspace=True):
+        if not fields:
+            continue
+        if len(fields) != 4:
+            raise ValueError("unexpected compute process telemetry")
+        uuid, pid, name, memory = (v.strip() for v in fields)
+        if uuid not in uuid_to_index or not pid.isdigit():
+            raise ValueError("unmapped compute GPU or PID")
+        pid = int(pid)
+        row = dict(pid=pid, gpu_index=uuid_to_index[uuid],
+                   memory_used_mb=int(memory) if memory.isdigit() else None,
+                   process_name=Path(name).name[:128], owner="unknown", kind="unclassified")
+        path = proc_root / str(pid)
+        try:
+            if path.stat().st_uid != os.getuid():
+                row["owner"] = "other"
+            else:
+                row["owner"] = "self"
+                # Read only bounded argv, retain module and known path arguments.
+                with (path / "cmdline").open("rb") as stream:
+                    argv = stream.read(16384).decode(errors="replace").rstrip("\0").split("\0")
+                stat_fields = (path / "stat").read_text().rsplit(")", 1)[1].split()
+                row.update(ppid=int(stat_fields[1]), start_ticks=int(stat_fields[19]))
+                module = argument(argv, "-m", default="")
+                script = next((v for v in argv[1:] if v.endswith(".py")), "")
+                kind = classify(argv)
+                if module == "benchmarks.b1k2026.act.server":
+                    kind = "inference"
+                elif module.startswith("benchmarks.b1k2026.training.") or module in ("lerobot.scripts.lerobot_train", "lerobot.scripts.train"):
+                    kind = "training"
+                elif module.startswith("benchmarks.b1k2026.evaluation.") or Path(script).name in ("evaluator.py","run_v12_b1k2026.py"):
+                    kind = "evaluation"
+                row["kind"] = kind or "unclassified"
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,160}", module):
+                    row["module"] = module
+                elif script:
+                    row["script"] = Path(script).name[:128]
+                for key, flags in (("checkpoint", ("--checkpoint","--model-path","--model_path")),
+                                   ("output", ("--output","--output_dir","--output-dir"))):
+                    v = argument(argv, *flags)
+                    if isinstance(v, str) and v.startswith(("/nvme3/projects/memory_vla/","/nvme2/memory_vla_checkpoint_archive/")):
+                        row[key] = v[:512]
+        except (OSError, ValueError, IndexError):
+            row["proc_metadata_unavailable"] = True
+        rows.append(row)
+    return sorted(rows, key=lambda r: (r["gpu_index"], r["pid"]))
+
+
 def collect_snapshot(proc_root=Path("/proc")):
     processes = []
     for path in proc_root.iterdir():
@@ -107,13 +166,22 @@ def collect_snapshot(proc_root=Path("/proc")):
               "ok": True, "processes": sorted(processes, key=lambda row: row["pid"])}
     try:
         response = subprocess.run([
-            'nvidia-smi', '--query-gpu=index,name,memory.total,memory.used,utilization.gpu',
+            'nvidia-smi', '--query-gpu=index,name,memory.total,memory.used,utilization.gpu,uuid',
             '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=2, check=True)
+        gpu_rows = list(csv.reader(response.stdout.splitlines(),skipinitialspace=True))
         result['gpus'] = [dict(index=int(index),name=name.strip(),total_mb=int(total),
                                used_mb=int(used),utilization=int(utilization))
-                          for index,name,total,used,utilization in csv.reader(response.stdout.splitlines(),skipinitialspace=True)]
+                          for index,name,total,used,utilization,uuid in gpu_rows]
+        uuid_to_index = {row[5].strip():int(row[0]) for row in gpu_rows}
+        try:
+            result["gpu_processes"] = gpu_process_snapshot(proc_root, uuid_to_index)
+            result["gpu_processes_known"] = True
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            result["gpu_processes_known"] = False
+            result["gpu_processes_error"] = type(error).__name__
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         result['gpus_error'] = str(error)
+        result['gpu_processes_known'] = False
     try:
         response = subprocess.run(["ss", "-H", "-ltnp"], capture_output=True, text=True, timeout=2, check=True)
         ports = listening_ports(response.stdout)
@@ -160,7 +228,7 @@ class ServiceMonitor:
             response = subprocess.run(
                 ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", "-o", "ConnectionAttempts=1",
                  host, "python3 - --snapshot"],
-                input=Path(__file__).read_text(), capture_output=True, text=True, timeout=6, check=True,
+                input=Path(__file__).read_text(), capture_output=True, text=True, timeout=10, check=True,
             )
             remote = json.loads(response.stdout)
             remote["host"] = host

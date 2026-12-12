@@ -429,6 +429,7 @@ class WorkbenchClient:
             gpus = raw.get("gpus")
             processes = raw.get("processes")
             telemetry_known = isinstance(gpus, list) and bool(gpus) and isinstance(processes, list)
+            gpu_processes_known = raw.get("gpu_processes_known") is True and isinstance(raw.get("gpu_processes"), list)
             ok = reachable and telemetry_known
             if not ok:
                 read_errors.append(
@@ -457,6 +458,9 @@ class WorkbenchClient:
                         if isinstance(gpu, dict)
                     ],
                     "processes": processes if isinstance(processes, list) else [],
+                    "gpu_processes_known": gpu_processes_known,
+                    "gpu_processes": raw.get("gpu_processes") if gpu_processes_known else None,
+                    "gpu_processes_error": raw.get("gpu_processes_error") if not gpu_processes_known else None,
                 }
             )
 
