@@ -88,15 +88,25 @@ def write_receipt(root, value):
             tmp.unlink(missing_ok=True)
 
 
-def git(cwd,*args):
+def git(cwd,*args, missing_ok=False, fetch_proxy=None, fetch_origin=None):
     # The configured origin is read from the trusted main repo. No caller URL,
     # config flags, refspec or executable. Disable hooks and file transport.
     env={k:v for k,v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_TERMINAL_PROMPT="0",GIT_LFS_SKIP_SMUDGE="1")
+    # Only the trusted root repository selects the proxy, never the caller or
+    # checked-out branch. Keep proxy values out of argv, receipts and logs.
+    if fetch_proxy is not None:
+        if args[0] != "fetch" or fetch_origin not in ORIGINS or not fetch_origin.startswith("https://"):
+            raise ValueError("proxy configuration is scoped to registered HTTPS fetch")
+        env.update(GIT_CONFIG_COUNT="1",
+                   GIT_CONFIG_KEY_0=f"http.{fetch_origin}.proxy",
+                   GIT_CONFIG_VALUE_0=fetch_proxy)
     proc=subprocess.run(["/usr/bin/git","-c","core.hooksPath=/dev/null",
             "-c","protocol.file.allow=never","-C",str(cwd),*args],
             env=env,stdin=subprocess.DEVNULL,capture_output=True,text=True,
             timeout=45,check=False)
+    if proc.returncode == 1 and missing_ok and args[:2] == ("config","--get-urlmatch"):
+        return None
     if proc.returncode:
         # Git output may contain credential helper details. Do not expose it.
         raise RuntimeError("git operation failed: "+args[0])
@@ -107,10 +117,16 @@ def checkout(root, scratch, plan):
     origin=git(root,"remote","get-url","origin")
     if origin not in ORIGINS:
         raise ValueError("configured repository origin is not registered")
+    # A fresh bare repository cannot see root/.git/config. Resolve Git\'s
+    # effective URL-specific proxy in the trusted root before creating it.
+    # An explicitly empty value is meaningful and differs from no setting.
+    proxy=(git(root,"config","--get-urlmatch","http.proxy",origin,missing_ok=True)
+           if origin.startswith("https://") else None)
     bare=scratch/"repo.git"
     bare.mkdir()
     git(bare,"init","--bare")
-    git(bare,"fetch","--depth=1","--no-tags",origin,"refs/heads/"+plan["branch"])
+    git(bare,"fetch","--depth=1","--no-tags",origin,"refs/heads/"+plan["branch"],
+        fetch_proxy=proxy,fetch_origin=origin)
     actual=git(bare,"rev-parse","FETCH_HEAD")
     if actual!=plan["expected_commit"]:
         raise ValueError("remote branch HEAD differs from expected commit")
