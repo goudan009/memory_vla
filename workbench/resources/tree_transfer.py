@@ -124,8 +124,10 @@ def summary(state):
     total=plan["total_bytes"]
     copy_seconds=state.get("copy_seconds",0)
     verify_seconds=state.get("verify_seconds",0)
-    copy_rate=copied/copy_seconds if copy_seconds>0 and copied else None
-    verify_rate=verified/verify_seconds if verify_seconds>0 and verified else None
+    copy_measured=state.get("copy_measured_bytes",0)
+    verify_measured=state.get("verify_measured_bytes",0)
+    copy_rate=copy_measured/copy_seconds if copy_seconds>0 and copy_measured else None
+    verify_rate=verify_measured/verify_seconds if verify_seconds>0 and verify_measured else None
     phase=state.get("phase")
     phase_eta=((total-copied)/copy_rate if copy_rate else None) if phase=="copy" else (
         (total-verified)/verify_rate if verify_rate else None) if phase=="verify" else None
@@ -400,7 +402,9 @@ def advance(state,record):
             state["index"]+=1
             state["offset"]=0
         timing_key="copy_seconds" if state["phase"]=="copy" else "verify_seconds"
+        measured_key="copy_measured_bytes" if state["phase"]=="copy" else "verify_measured_bytes"
         state[timing_key]=state.get(timing_key,0)+max(0,time.monotonic()-started)
+        state[measured_key]=state.get(measured_key,0)+amount
         save_state(record,state)
     if state["index"]==len(files):
         if state["phase"]=="copy":
