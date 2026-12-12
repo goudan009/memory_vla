@@ -119,12 +119,36 @@ def make_plan(roots,req,registered=None):
 
 def summary(state):
     plan=state["plan"]
+    copied=state.get("copied_bytes",0)
+    verified=state.get("verified_bytes",0)
+    total=plan["total_bytes"]
+    copy_seconds=state.get("copy_seconds",0)
+    verify_seconds=state.get("verify_seconds",0)
+    copy_rate=copied/copy_seconds if copy_seconds>0 and copied else None
+    verify_rate=verified/verify_seconds if verify_seconds>0 and verified else None
+    phase=state.get("phase")
+    phase_eta=((total-copied)/copy_rate if copy_rate else None) if phase=="copy" else (
+        (total-verified)/verify_rate if verify_rate else None) if phase=="verify" else None
+    eta=None
+    if state["state"]=="running":
+        if phase=="copy" and copy_rate and verify_rate:
+            eta=(total-copied)/copy_rate+(total-verified)/verify_rate
+        elif phase=="verify" and verify_rate:
+            eta=(total-verified)/verify_rate
+    if state["state"]=="complete":
+        eta=0
     return dict(state=state["state"],token=state["token"],source=plan["source"],destination=plan["target"],
                 total_bytes=plan["total_bytes"],file_count=plan["file_count"],
                 copied_bytes=state.get("copied_bytes",0),verified_bytes=state.get("verified_bytes",0),
                 file_index=state.get("index",0),offset=state.get("offset",0),
                 phase=state.get("phase"),error=state.get("error"),source_retained=True,
-                content_manifest_sha256=state.get("content_manifest_sha256"))
+                content_manifest_sha256=state.get("content_manifest_sha256"),
+                copy_bytes_per_second=copy_rate,verify_bytes_per_second=verify_rate,
+                copy_active_seconds=copy_seconds,verify_active_seconds=verify_seconds,
+                progress_percent=round(100*(copied+verified)/(2*total),4) if total else (100 if state["state"]=="complete" else 0),
+                phase_eta_seconds=round(phase_eta,2) if phase_eta is not None and state["state"]=="running" else None,
+                eta_seconds=round(eta,2) if eta is not None else None,
+                updated_at=state.get("updated_at"))
 
 def record_path(root,token):
     if not isinstance(token,str) or not re.fullmatch(r"[0-9a-f]{64}",token):
@@ -136,6 +160,7 @@ def record_path(root,token):
 
 def save_state(path,state):
     # Immutable inventory is stored once, not rewritten with each chunk.
+    state["updated_at"]=time.time()
     atomic(path,{k:v for k,v in state.items() if k!="plan"})
 
 def load(path,token,source):
@@ -169,6 +194,97 @@ def item_path(base,row):
 def source_stamp(row):
     return {k:v for k,v in row.items() if k!="path"}
 
+def control_path(record):
+    p=record.with_suffix(".control.json")
+    if p.is_symlink():
+        raise ValueError("unsafe transfer control")
+    return p
+
+def desired(record):
+    p=control_path(record)
+    if not p.exists():
+        return "run"
+    data=json.loads(p.read_text())
+    if data.get("token")!=record.stem.removeprefix("tree-") or data.get("desired") not in ("run","pause","cancel"):
+        raise ValueError("invalid transfer control identity")
+    return data["desired"]
+
+def acknowledge_control(state,record):
+    if state["state"] in ("complete","cancelled"):
+        return True
+    # Once a destination was published, reconcile the receipt instead of
+    # pretending that a late cancel could undo publication.
+    if state["phase"]=="publish":
+        target=Path(state["plan"]["target"])
+        stage=target.parent/(".mcp-stage-tree-"+state["token"])/"payload"
+        if present(target) and not present(stage):
+            return False
+    command=desired(record)
+    if command in ("pause","cancel"):
+        state.update(state="paused" if command=="pause" else "cancelled")
+        save_state(record,state)
+        return True
+    return state["state"]=="paused"
+
+def observed(state,record):
+    active=worker_active(record)
+    command=desired(record)
+    value=dict(summary(state),worker_active=active,desired=command,
+               staging_retained=state["state"]!="complete")
+    if state["state"] not in ("complete","cancelled","paused") and command!="run":
+        value["control_pending"]=True
+    if not active and state["state"]=="running":
+        value["awaiting_worker"]=True
+        value["eta_seconds"]=None
+    return value
+
+def transfer_control(request,record,source,op):
+    # A tiny per-transaction control lease serializes conflicting commands.
+    # It never locks GPU or unrelated transfers.
+    lock_path=record.with_suffix(".control.lock")
+    if lock_path.is_symlink():
+        raise ValueError("unsafe control lock")
+    with lock_path.open("a") as ctl:
+        fcntl.flock(ctl,fcntl.LOCK_EX)
+        state=load(record,request["file_request"]["token"],source)
+        if state["state"] in ("complete","cancelled"):
+            return observed(state,record)
+        command=desired(record)
+        if op=="tree_resume":
+            if worker_active(record):
+                raise ValueError("wait for worker to stop before resuming")
+            if command=="cancel":
+                raise ValueError("cancelled transfer cannot resume")
+        else:
+            wanted="pause" if op=="tree_pause" else "cancel"
+            if command=="cancel":
+                wanted="cancel"
+            atomic(control_path(record),{"token":state["token"],"desired":wanted})
+        batch_path=record.with_suffix(".lock")
+        if batch_path.is_symlink():
+            raise ValueError("unsafe batch lock")
+        with batch_path.open("a") as batch:
+            try: fcntl.flock(batch,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:
+                if op=="tree_resume":
+                    raise ValueError("transfer batch still active")
+                return observed(load(record,state["token"],source),record)
+            state=load(record,state["token"],source)
+            if op=="tree_resume":
+                if state["state"] in ("complete","cancelled") or desired(record)=="cancel":
+                    return observed(state,record)
+                atomic(control_path(record),{"token":state["token"],"desired":"run"})
+                state.update(state="running")
+                state.pop("error",None)
+                save_state(record,state)
+            elif not acknowledge_control(state,record):
+                # A publish may have succeeded before its receipt was lost.
+                if state["phase"]=="publish":
+                    advance(state,record)
+        if op=="tree_resume":
+            return launch_worker(request,record,state)
+        return observed(state,record)
+
 def advance(state,record):
     plan=state["plan"]
     source,target=Path(plan["source"]),Path(plan["target"])
@@ -178,7 +294,7 @@ def advance(state,record):
         raise ValueError("unsafe staging path")
     rows=plan["rows"]
     files=[r for r in rows if r["kind"]=="file"]
-    if state["state"]=="complete":
+    if acknowledge_control(state,record):
         return state
     if state["phase"]=="publish":
         expected=state["publish_identity"]
@@ -220,6 +336,9 @@ def advance(state,record):
     # Each committed chunk is fsynced before progress is recorded. A crash
     # between write and commit leaves a tail that is truncated on the next step.
     while budget>0 and state["index"]<len(files):
+        if acknowledge_control(state,record):
+            return state
+        started=time.monotonic()
         row=files[state["index"]]
         src=item_path(source,row)
         dst=item_path(payload,row)
@@ -280,6 +399,8 @@ def advance(state,record):
                 state.pop("verify_stamp",None)
             state["index"]+=1
             state["offset"]=0
+        timing_key="copy_seconds" if state["phase"]=="copy" else "verify_seconds"
+        state[timing_key]=state.get(timing_key,0)+max(0,time.monotonic()-started)
         save_state(record,state)
     if state["index"]==len(files):
         if state["phase"]=="copy":
@@ -312,8 +433,8 @@ def worker_active(record):
         return False
 
 def launch_worker(request,record,state):
-    if state["state"]=="complete":
-        return dict(summary(state),worker_active=False)
+    if state["state"] in ("complete","cancelled","paused") or desired(record)!="run":
+        return observed(state,record)
     code=request.get("worker_source")
     if not isinstance(code,str) or not code:
         raise ValueError("registered worker source unavailable")
@@ -345,7 +466,7 @@ def worker(request,fd):
     while True:
         row=operate(request)
         print(json.dumps(row),flush=True)
-        if row["state"] in ("complete","incomplete"):
+        if row["state"] in ("complete","incomplete","paused","cancelled"):
             return
         if row["state"]=="busy":
             time.sleep(0.25)
@@ -390,7 +511,11 @@ def operate(request):
                     source_inventory_sha256=digest(plan["rows"]),
                     destination_inventory_sha256=digest(actual))
     if op=="tree_status":
-        return dict(summary(load(record,token,source)),worker_active=worker_active(record))
+        return observed(load(record,token,source),record)
+    if op in ("tree_pause","tree_cancel","tree_resume"):
+        if req.get("preview") is not False:
+            raise ValueError("explicit transfer control required")
+        return transfer_control(request,record,source,op)
     if op=="tree_run":
         if req.get("preview") is not False:
             raise ValueError("explicit continuation required")
@@ -408,6 +533,8 @@ def operate(request):
         if record.exists():
             state=load(record,token,source)
             if op=="tree_copy":
+                return summary(state)
+            if state["state"] in ("complete","paused","cancelled"):
                 return summary(state)
         else:
             if op!="tree_copy":
