@@ -198,6 +198,34 @@ class Operations:
         Transfer is copy/verify/publish, not source deletion. Cleanup preview
         does not authorize permanent deletion. No arbitrary route or path.
         """
+        if operation == "training_cleanup":
+            if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",recipe_id):
+                fail("exact canonical historical training identity required")
+            async def dispose(payload):
+                async with httpx.AsyncClient(base_url=self.workbench.base_url,timeout=180,trust_env=False,follow_redirects=False) as client:
+                    response=await client.post("/api/training/delete",json={"benchmark":"b1k2026","device":"a100","run":recipe_id,"delete_files":True,**payload})
+                value=response.json()
+                if response.status_code not in (200,202) or not isinstance(value,dict) or value.get("error"):
+                    fail(str(value.get("error","cleanup rejected"))[:1000] if isinstance(value,dict) else "invalid native cleanup response")
+                return value
+            plan=await dispose({"preview":True})
+            expected=plan.get("expected_output")
+            token=plan.get("expected_cleanup_digest")
+            if (plan.get("run")!=recipe_id or plan.get("state")!="preview"
+                    or not isinstance(expected,str) or not re.fullmatch(r"[a-f0-9]{64}",str(token))):
+                fail("native historical cleanup preview identity mismatch")
+            if preview:
+                return dict(ok=True,status="preview",preview_sha256=token,cleanup=plan,
+                            note="Permanent deletion of exact terminal run artifacts; historical identity retained.")
+            if preview_sha256!=token:
+                fail("matching historical cleanup preview required")
+            try:
+                receipt=await dispose({"preview":False,"confirm":True,"expected_output":expected,"expected_cleanup_digest":token})
+            except (httpx.HTTPError,WorkbenchError,ValueError) as exc:
+                return dict(ok=False,status="submission_unknown",run=recipe_id,error=str(exc)[:1000],
+                            note="Inspect native cleanup archive and target existence before retry.")
+            ok=receipt.get("state")=="deleted" and receipt.get("run")==recipe_id
+            return dict(ok=ok,status="deleted" if ok else "submission_unknown",cleanup=receipt)
         if operation == "training_release":
             if not isinstance(recipe_id,str) or not re.fullmatch(r"b1k2026__v0__v(?:00|01|02|03)__train\d{3,}",recipe_id):
                 fail("exact canonical parent training identity required")
