@@ -42,7 +42,9 @@ def install_action_chunk(wrapper, execution_steps):
                 raise ValueError("invalid native decoded physical action")
             cache = candidate[:, :steps].copy()
             cursor = 0
-        action = torch.from_numpy(cache[:, cursor].copy())
+        batched = obs[f"{wrapper.robot_obs['name']}::proprio"].ndim != 1
+        value = cache[:, cursor] if batched else cache[0, cursor]
+        action = torch.from_numpy(value.copy())
         cursor += 1
         return action
 
