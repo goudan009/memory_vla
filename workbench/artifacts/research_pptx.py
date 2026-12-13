@@ -132,6 +132,48 @@ def outline_html(info):
         sections.append(f'<section class="slide" data-title="{title}" data-notes="{notes}"><h2>{title}</h2><small>PPTX 文本预览 · 非原版排版 · 下载原件查看图片、公式及视频</small>{text}</section>')
     return '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#e6ebf0;font:20px Microsoft YaHei,sans-serif}.slide{display:none;background:white;box-sizing:border-box;width:100%;height:100vh;padding:4%;overflow:auto}.slide:first-child{display:block}h2{color:#00468c;border-bottom:2px solid #00468c}small{color:#a54d36}p{margin:7px 0}</style></head><body>'+''.join(sections)+'</body></html>'
 
+def rendered_preview(data,info):
+    """Optional offline LO/Poppler rendering. No host workspace, network or user profile.
+    Original bytes are never modified; missing/failed renderer explicitly falls back.
+    """
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    tools=[shutil.which(x) for x in ("bwrap","libreoffice","pdftoppm")]
+    if not all(tools): return None
+    bwrap,lo,poppler=tools
+    # One isolated temporary directory; no project, SSH keys, GPU or local agent.
+    try:
+        with tempfile.TemporaryDirectory(prefix="research-pptx-") as tmp:
+            work=Path(tmp)
+            (work/"source.pptx").write_bytes(data)
+            mounts=[]
+            for path in ("/usr","/bin","/sbin","/lib","/lib64","/etc/fonts","/etc/ld.so.cache"):
+                if os.path.exists(path): mounts.extend(["--ro-bind",path,path])
+            sandbox=[bwrap,"--unshare-all","--die-with-parent","--new-session",*mounts,
+                     "--proc","/proc","--dev","/dev","--tmpfs","/tmp","--dir","/home",
+                     "--bind",tmp,"/work","--chdir","/work","--setenv","HOME","/tmp",
+                     "--setenv","XDG_CACHE_HOME","/tmp","--setenv","LANG","C.UTF-8","--"]
+            subprocess.run(sandbox+[lo,"-env:UserInstallation=file:///tmp/lo-profile","--headless",
+                                    "--convert-to","pdf","--outdir","/work","/work/source.pptx"],
+                           check=True,timeout=60,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            subprocess.run(sandbox+[poppler,"-jpeg","-jpegopt","quality=88","-scale-to","1280",
+                                    "/work/source.pdf","/work/page"],
+                           check=True,timeout=60,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            files=sorted(work.glob("page-*.jpg"),key=lambda p:int(p.stem.rsplit("-",1)[-1]))
+            if len(files)!=info["pages"] or sum(p.stat().st_size for p in files)>22*1024*1024:
+                return None
+            slides=[]
+            for record,p in zip(info["slides"],files):
+                title=escape(record["title"],quote=True); notes=escape(record["notes"],quote=True)
+                image=base64.b64encode(p.read_bytes()).decode("ascii")
+                slides.append(f'<section class="slide" data-title="{title}" data-notes="{notes}"><img alt="{title}" src="data:image/jpeg;base64,{image}"></section>')
+            return '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#24272c}.slide{display:none;width:100vw;height:100vh}.slide:first-child{display:block}.slide img{width:100%;height:100%;object-fit:contain;display:block}</style></head><body>'+''.join(slides)+'</body></html>'
+    except (OSError,ValueError,subprocess.SubprocessError):
+        return None
+
 def data_uri(value,types,limit=MAX_PPTX):
     if not isinstance(value,str): raise ValueError("missing embedded media")
     m=re.fullmatch(r"data:([^;,]+);base64,([A-Za-z0-9+/=\r\n]+)",value)
@@ -162,10 +204,12 @@ def checked_svg(raw):
 
 def dependencies():
     import importlib.util
-    return {"python_pptx":importlib.util.find_spec("pptx") is not None,
+    import shutil
+    return {"offline_pptx_renderer":all(shutil.which(x) for x in ("bwrap","libreoffice","pdftoppm")),
+            "python_pptx":importlib.util.find_spec("pptx") is not None,
             "cairosvg":importlib.util.find_spec("cairosvg") is not None,
-            "html_export_mode":"native_text_and_shapes_grouped_graphics",
-            "pptx_preview_mode":"text_outline_without_paired_render",
+            "html_export_mode":"native_text_grouped_graphics",
+            "pptx_preview_mode":"offline_render_or_explicit_text_outline",
             "cross_deck_native_merge":False}
 
 def export_html(source, pages=None, base=None, base_pages=None):
