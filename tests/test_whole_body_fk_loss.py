@@ -123,3 +123,37 @@ def test_gripper_link_is_not_joint_command():
                        tcp_offsets=[[0.,0.,-.06],[0.,0.,-.06]],dt=1/30,
                        velocity_frame="body")
     assert 14 not in real.needed_actions and 22 not in real.needed_actions
+
+
+def test_pose_rotation_analytical_and_gradient():
+    args = inputs()
+    args["tau_data"] = torch.tensor([.5])
+    with torch.no_grad():
+        args["prediction"][0, 0, 3] = math.pi
+    p, o = fk_position_loss(**args, return_orientation=True)
+    # Left rotates 90 degrees, right unchanged. Mean over two arms,
+    # three samples and tau^2 weighting: 2 * .5 / 3 * .25.
+    torch.testing.assert_close(o, torch.tensor(1/12), atol=1e-6, rtol=0)
+    torch.testing.assert_close(p, fk_position_loss(**args))
+    g, = torch.autograd.grad(o, args["prediction"])
+    assert torch.isfinite(g).all() and g[0,0,3].abs() > 0
+    assert g[...,0:2].abs().sum() == 0
+    assert g[...,14].abs().sum() == 0
+
+
+def test_pose_zero_boundary_and_base_rotation():
+    args = inputs()
+    p, o = fk_position_loss(**args, return_orientation=True)
+    assert p.item() == o.item() == 0
+    with torch.no_grad():
+        args["prediction"][0,1:,2] = 1.
+    args["step_valid"] = torch.tensor([[True,False,False]])
+    p, o = fk_position_loss(**args, return_orientation=True)
+    assert p.item() == o.item() == 0
+    (p+o).backward()
+    assert torch.count_nonzero(args["prediction"].grad) == 0
+    a = torch.zeros(1,1,23)
+    a[...,2] = math.pi/2
+    _, r = fixture()(a, torch.zeros(1,61), return_rotations=True)
+    expected = torch.tensor([[0.,-1.,0.],[1.,0.,0.],[0.,0.,1.]])
+    torch.testing.assert_close(r[0,0,0], expected, atol=1e-6, rtol=0)

@@ -59,6 +59,11 @@ def initialize(spec_path, device):
         expected |= {"recipe","initialization_sha256"}
         if s["initialization_sha256"] != "6f381d7c9916112261c5d910ed1a54668c816fa3fb83b45ceef714f9b2b8546d":
             raise ValueError("fresh FK initialization digest mismatch")
+    orientation_ratio = s.get("orientation_ratio")
+    if orientation_ratio is not None:
+        if s.get("recipe") != QNEXT_FK or orientation_ratio != .075:
+            raise ValueError("pose FK requires corrected qnext and 7.5% orientation gradient target")
+        expected.add("orientation_ratio")
     if set(s) != expected:
         raise ValueError("invalid V0.2 runtime contract")
     if s.get("recipe") == QNEXT_FK:
@@ -88,7 +93,7 @@ def initialize(spec_path, device):
         raise ValueError("V0.2 target gradient ratio out of approved bounds")
     job = Path(s["job_dir"]).resolve(strict=True)
     weight_file = job / "v02_fk_calibration.json"
-    weight = None
+    weight, orientation_weight = None, None
     if weight_file.is_file():
         receipt = json.loads(weight_file.read_text())
         if (receipt.get("target_ratio") != target
@@ -96,6 +101,12 @@ def initialize(spec_path, device):
                 or (fresh and receipt.get("recipe") != s["recipe"])
                 or (quantile and receipt.get("effective_bounds_sha256") != bounds_digest(stats))):
             raise ValueError("V0.2 calibration lineage mismatch")
+        if receipt.get("orientation_ratio") != orientation_ratio:
+            raise ValueError("V0.2 orientation calibration lineage mismatch")
+        if orientation_ratio is not None:
+            orientation_weight = float(receipt["orientation_weight"])
+            if not math.isfinite(orientation_weight) or orientation_weight <= 0:
+                raise ValueError("V0.2 invalid orientation calibration")
         weight = float(receipt["weight"])
         if not math.isfinite(weight) or weight <= 0:
             raise ValueError("V0.2 invalid saved calibration")
@@ -103,7 +114,8 @@ def initialize(spec_path, device):
                 weight_file=weight_file, count=0, fresh=fresh, recipe=s.get("recipe"),
                 effective_bounds_sha256=bounds_digest(stats) if quantile else None,
                 initialization_sha256=s.get("initialization_sha256", PARENT_SHA),
-                calibration_batches=8 if fresh else 1, totals=None, calibration_count=0)
+                calibration_batches=8 if fresh else 1, totals=None, calibration_count=0,
+                orientation_ratio=orientation_ratio, orientation_weight=orientation_weight)
 
 
 def verify_actual_processor(processor):
@@ -163,7 +175,11 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
                            tau_data=t, action_mask=action_mask[:, :16, :23],
                            raw_state=raw, step_valid=valid,
                            decode_physical=lambda a: r["decoder"](a, raw),
-                           horizon=8, reference_m=1.)
+                           horizon=8, reference_m=1.,
+                           return_orientation=r["orientation_ratio"] is not None)
+    orientation = None
+    if r["orientation_ratio"] is not None:
+        aux, orientation = aux
     distributed = dist.is_available() and dist.is_initialized()
     rank = dist.get_rank() if distributed else 0
     if r["weight"] is None:
@@ -171,7 +187,11 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
         # No optimizer state or additional model forward is created.
         g0, = torch.autograd.grad(native_loss, prediction, retain_graph=True)
         g1, = torch.autograd.grad(aux, prediction, retain_graph=True)
-        totals = torch.stack((g0.float().square().sum(), g1.float().square().sum()))
+        terms = [g0.float().square().sum(), g1.float().square().sum()]
+        if orientation is not None:
+            g2, = torch.autograd.grad(orientation, prediction, retain_graph=True)
+            terms.append(g2.float().square().sum())
+        totals = torch.stack(terms)
         if distributed:
             dist.all_reduce(totals, op=dist.ReduceOp.SUM)
         r["totals"] = totals.detach() if r["totals"] is None else r["totals"] + totals.detach()
@@ -181,7 +201,12 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
         norms = r["totals"].sqrt()
         if not torch.isfinite(norms).all() or (norms <= 0).any():
             raise RuntimeError("V0.2 nonfinite/zero first-batch gradient calibration")
-        n0, n1 = norms.tolist()
+        n0, n1 = norms[:2].tolist()
+        if orientation is not None:
+            n2 = float(norms[2])
+            r["orientation_weight"] = r["orientation_ratio"] * n0/n2
+            if not math.isfinite(r["orientation_weight"]) or r["orientation_weight"] <= 0:
+                raise RuntimeError("invalid orientation weight")
         r["weight"] = r["target"] * n0/n1
         if not math.isfinite(r["weight"]) or r["weight"] <= 0:
             raise RuntimeError("V0.2 invalid calibrated weight")
@@ -191,6 +216,11 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
                            parent_sha256=r["initialization_sha256"],
                            scope="initial_microbatches_all_ranks",
                            calibration_batches=r["calibration_count"])
+            if orientation is not None:
+                receipt.update(orientation_ratio=r["orientation_ratio"],
+                               orientation_weight=r["orientation_weight"],
+                               orientation_output_grad_norm=n2,
+                               orientation_metric="so3_half_squared_chordal")
             if r["fresh"]:
                 receipt.update(recipe=r["recipe"], statistics_reference_sha256=(r["effective_bounds_sha256"] if r["recipe"] == QNEXT_FK else STAT_SHA))
                 if r["effective_bounds_sha256"] is not None:
@@ -204,6 +234,8 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
             # All calibration microbatches use native loss; apply fixed weight next step.
             return native_loss
     result = native_loss + r["weight"] * aux
+    if orientation is not None:
+        result = result + r["orientation_weight"] * orientation
     if not torch.isfinite(result).all():
         raise RuntimeError("nonfinite V0.2 combined loss")
     r["count"] += 1
@@ -212,6 +244,10 @@ def training_loss(native_loss, prediction, noisy, clean, t, action_mask, action_
                    fk=float(aux.detach()), weighted_fk=float(aux.detach())*r["weight"],
                    total=float(result.detach()), weight=r["weight"],
                    valid_prefix_steps=int(valid[:, :8].sum()))
+        if orientation is not None:
+            row.update(orientation=float(orientation.detach()),
+                       weighted_orientation=float(orientation.detach())*r["orientation_weight"],
+                       orientation_weight=r["orientation_weight"])
         with (r["job"] / f"v02_fk_rank{rank}.jsonl").open("a") as stream:
             stream.write(json.dumps(row) + "\n")
     return result

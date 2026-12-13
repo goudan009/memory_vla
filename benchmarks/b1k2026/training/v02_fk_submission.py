@@ -89,7 +89,7 @@ def quantile_recipe(request):
 def initialization(request):
     if fresh_recipe(request):
         return dict(parent_run=None, parent_step=0, parent_sha256=request["base_sha256"],
-                    fresh_optimizer=True, recipe=request["whole_body_fk"]["recipe"], statistics_reference=(request["data_manifest"] if qnext_recipe(request) else STAT_REFERENCE),
+                    fresh_optimizer=True, recipe=request["whole_body_fk"]["recipe"], **({"orientation_ratio":request["whole_body_fk"]["orientation_ratio"],"orientation_metric":"so3_half_squared_chordal"} if "orientation_ratio" in request["whole_body_fk"] else {}), statistics_reference=(request["data_manifest"] if qnext_recipe(request) else STAT_REFERENCE),
                     **({"action_normalization": QUANTILE_MODE} if quantile_recipe(request) else {}))
     return dict(parent_run=PARENT_RUN, parent_step=20000,
                 parent_sha256=request["base_sha256"], fresh_optimizer=True)
@@ -152,8 +152,13 @@ def validate_fresh(request, device):
                 or request.get("video_decode_threads", 0) != 0))):
         raise ValueError("fresh FK requires exact base, sampling, batch, and checkpoint policy")
     fk=request["whole_body_fk"]
-    if set(fk)!={"recipe","geometry_reference","target_ratio"} or fk["target_ratio"]!=.15:
-        raise ValueError("fresh FK requires 15% initial output gradient ratio")
+    expected_keys={"recipe","geometry_reference","target_ratio"}
+    if "orientation_ratio" in fk:
+        if not qnext_recipe(request) or fk["orientation_ratio"] != .075:
+            raise ValueError("pose FK requires qnext and orientation gradient ratio .075")
+        expected_keys.add("orientation_ratio")
+    if set(fk)!=expected_keys or fk["target_ratio"]!=.15:
+        raise ValueError("fresh FK requires 15% initial position output gradient ratio")
     return fk
 
 DATA_SHA = "2c8239dd5fb95c9aca77317b42b32fccf5b2db18c2d62bce94946453b912a786"
@@ -293,6 +298,8 @@ def prepare_worker(job, plan):
     value = dict(parent_checkpoint=plan["request"]["base_checkpoint"],
                  geometry_reference=fk["geometry_reference"],job_dir=str(job.resolve()),
                  target_ratio=fk["target_ratio"])
+    if "orientation_ratio" in fk:
+        value["orientation_ratio"]=fk["orientation_ratio"]
     if fresh_recipe(plan["request"]):
         value.update(parent_checkpoint=STAT_REFERENCE, recipe=fk["recipe"],
                      initialization_sha256=plan["request"]["base_sha256"])
