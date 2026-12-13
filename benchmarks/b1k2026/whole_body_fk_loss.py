@@ -114,7 +114,7 @@ class WholeBodyFK(nn.Module):
                             phi.sin(), phi.cos(), z, y,
                             z, z, o, z, z, z, z, o), dim=-1).reshape(*x.shape, 4, 4)
 
-    def forward(self, physical, raw_state):
+    def forward(self, physical, raw_state, *, return_rotations=False):
         if physical.ndim != 3 or physical.shape[-1] != 23:
             raise ValueError("physical actions must be [B,H,23]")
         if raw_state.shape != (physical.shape[0], 61):
@@ -138,16 +138,21 @@ class WholeBodyFK(nn.Module):
                 raise ValueError(f"unsupported joint: {kind}")
             upper = torch.cat((r, p[..., None]), dim=-1)
             poses[li] = torch.cat((upper, pre[..., 3:4, :]), dim=-2)
-        points = []
+        points, rotations = [], []
         for i, node in enumerate(self.tcp_nodes):
             t = poses[node]
             points.append(t[..., :3, 3] + (t[..., :3, :3] @ self.offsets[i, :, None]).squeeze(-1))
-        return torch.stack(points, dim=2)
+            if return_rotations:
+                rotations.append(t[..., :3, :3])
+        positions = torch.stack(points, dim=2)
+        if return_rotations:
+            return positions, torch.stack(rotations, dim=2)
+        return positions
 
 
 def fk_position_loss(*, fk, prediction, noisy, clean, tau_data,
                      action_mask, raw_state, decode_physical, horizon=8,
-                     reference_m=1.0, step_valid=None):
+                     reference_m=1.0, step_valid=None, return_orientation=False):
     """Auxiliary FM loss; prediction is the native noise-to-data velocity.
 
     All action tensors and mask must already be aligned to native 23 channels.
@@ -195,12 +200,25 @@ def fk_position_loss(*, fk, prediction, noisy, clean, tau_data,
         physical_pred = torch.where(valid[..., None], physical_pred, 0.)
         physical_ref = torch.where(valid[..., None], physical_ref, 0.)
         raw = torch.where(torch.isfinite(raw_state), raw_state.float(), 0.)
-        p = fk(physical_pred, raw)
-        with torch.no_grad():
-            target = fk(physical_ref, raw)
+        if return_orientation:
+            p, rotation = fk(physical_pred, raw, return_rotations=True)
+            with torch.no_grad():
+                target, target_rotation = fk(physical_ref, raw, return_rotations=True)
+        else:
+            p = fk(physical_pred, raw)
+            with torch.no_grad():
+                target = fk(physical_ref, raw)
+        weights = tau[:, 0, 0].square()[:, None]
+        denominator = valid.sum().clamp_min(1)
         error = ((p - target) / reference_m).square().sum(-1).mean(-1)
-        error = torch.where(valid, error, 0.)
-        return (error * tau[:, 0, 0].square()[:, None]).sum() / valid.sum().clamp_min(1)
+        position_loss = (torch.where(valid, error, 0.) * weights).sum() / denominator
+        if not return_orientation:
+            return position_loss
+        # Half squared chordal SO(3) distance: 4 sin^2(theta/2).
+        # Smooth near identity; no acos/log singularities, no Euler wrap.
+        angular_error = .5 * (rotation - target_rotation).square().sum((-2, -1)).mean(-1)
+        orientation_loss = (torch.where(valid, angular_error, 0.) * weights).sum() / denominator
+        return position_loss, orientation_loss
 
 
 def combine_loss(native_loss, *, weight, **kwargs):
