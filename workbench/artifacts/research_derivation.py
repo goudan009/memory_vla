@@ -53,11 +53,11 @@ def _wrap(text,pt,max_width,max_lines=2):
         raise ValueError("step text too long; shorten its explanation")
     return lines
 
-def _symbol_panel(symbols,w,h):
+def _symbol_panel(symbols,w,h,columns=None):
     if not symbols:return ""
     if not isinstance(symbols,list) or not 1<=len(symbols)<=12:
         raise ValueError("symbols must contain 1–12 definitions")
-    cols=4 if len(symbols)>=4 else len(symbols)
+    cols=columns or (4 if len(symbols)>=4 else len(symbols))
     rows=math.ceil(len(symbols)/cols)
     head=21;row_h=(h-head-4)/rows
     if row_h<27:raise ValueError("symbol definitions need more vertical space")
@@ -142,17 +142,20 @@ def layout_panel(w,h,steps,symbols=None,diagram_svg=None,flow=None,
         # Symbols share the right rail with the optional diagram.
         symbol_h=21+math.ceil(len(symbols)/2)*34+4
     side_parts=[]
+    bottom_symbol_h=symbol_h if symbols and symbol_position=="bottom" else 0
+    flow_h=66 if flow else 0
+    main_h=h-(bottom_symbol_h+gap if bottom_symbol_h else 0)-(flow_h+gap if flow_h else 0)
+    side_content_h=h-(flow_h+gap if flow_h else 0)
     if diagram_svg is not None:
-        diagram_h=side_w*.76 if symbols and symbol_position=="right" else h-(symbol_h+gap if symbol_h else 0)
+        diagram_h=side_content_h*.66 if symbols and symbol_position=="right" else main_h
         if diagram_h<45:raise ValueError("diagram too small beside derivation")
         side_parts.append((0,0,diagram_w:=side_w,diagram_h,_diagram_panel(diagram_svg,diagram_w,diagram_h)))
     if symbols and symbol_position=="right":
         sy=(side_parts[0][3]+gap) if side_parts else 0
-        sh=h-sy
-        side_parts.append((0,sy,side_w,sh,_symbol_panel(symbols,side_w,sh)))
+        sh=side_content_h-sy
+        side_parts.append((0,sy,side_w,sh,_symbol_panel(symbols,side_w,sh,columns=1)))
     elif symbols and symbol_position=="bottom":
         pass
-    main_h=h-(symbol_h+gap if symbol_h else 0)-(flow_h+gap if flow_h else 0)
     if main_h<100:raise ValueError("not enough space for vertical derivation; split the derivation or hide optional regions")
     # A fixed text/formula split makes the reading order obvious and consistent.
     step_text_w=round(main_w*.315)
