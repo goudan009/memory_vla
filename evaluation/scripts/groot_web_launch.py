@@ -1054,6 +1054,44 @@ class LaunchManager(B1K2026EvaluationMixin):
                         if job['id'] == run and (kind is None or job['plan'].get('kind') == kind)), None)
             return self._status(job) if job is not None else None
 
+    @staticmethod
+    def _live_stage_progress(output):
+        """Bounded log tails, no heavy artifact reads; only called for active stage jobs."""
+        output = Path(output)
+        roots = sorted(p for p in output.glob('env[0-9]*') if p.is_dir()) or [output]
+        rows = []
+        for root in roots:
+            path = root / 'evaluator.log'
+            if not path.is_file():
+                path = root / 'evaluator-parent.log'
+            row = {'environment': root.name if root != output else 'env01', 'phase': 'initializing'}
+            try:
+                with path.open('rb') as stream:
+                    stat = os.fstat(stream.fileno())
+                    stream.seek(max(0, stat.st_size - 24576))
+                    lines = stream.read().decode(errors='replace').splitlines()
+                row['sample_age_s'] = round(max(0, time.time() - stat.st_mtime), 1)
+                for line in reversed(lines):
+                    marker = next((m for m in ('STAGE_PROGRESS ', 'STAGE_MILESTONE ') if m in line), None)
+                    if not marker:
+                        continue
+                    try:
+                        event = json.loads(line.split(marker, 1)[1])
+                    except (ValueError, TypeError):
+                        continue
+                    if not isinstance(event, dict) or type(event.get('tick')) is not int or event['tick'] < 0:
+                        continue
+                    phase = 'executing' if marker == 'STAGE_PROGRESS ' else {
+                        'unit_start': 'restoring', 'restored': 'restoring', 'policy_reset': 'restoring',
+                        'unit_stop': 'between_units', 'backend_error': 'error'}.get(event.get('event'), 'initializing')
+                    row.update(phase=phase, tick=event['tick'], elapsed_s=event.get('elapsed_s'),
+                               mean_seconds=event.get('mean_seconds'))
+                    break
+            except OSError:
+                pass
+            rows.append(row)
+        return rows
+
     def _native_catalog_entry(self, job, detail_error=None):
         """Read registered identity and progress without rebuilding video/preview payloads."""
         plan = dict(job['plan'])
@@ -1085,7 +1123,7 @@ class LaunchManager(B1K2026EvaluationMixin):
             training = {}
         compact_identity = {k: identity[k] for k in ('checkpoint', 'checkpoint_sha256',
             'training_id', 'checkpoint_step', 'method', 'host', 'port', 'gpu_index',
-            'version', 'language', 'control_mode') if k in identity}
+            'version', 'language', 'control_mode', 'pid', 'start_ticks') if k in identity}
         compact_identity['training_identity'] = {k: training[k] for k in (
             'complete', 'run_id', 'optimizer_step', 'checkpoint_sha256', 'version',
             'benchmark', 'action_representation') if k in training}
@@ -1122,6 +1160,8 @@ class LaunchManager(B1K2026EvaluationMixin):
                 summary = stage_job_summary(output, plan)
                 # stage_job_summary returns the validated summary directly when records are omitted.
                 row['stage_summary'] = summary
+                if code is None:
+                    row['live_stage_progress'] = self._live_stage_progress(output)
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False
                 management['resume_remaining'] = bool(canonical and state in ('paused','failed')
