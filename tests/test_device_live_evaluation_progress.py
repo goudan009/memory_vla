@@ -25,3 +25,8 @@ def test_live_stage_progress(tmp_path):
     assert rows[1]['tick']==0 and rows[1]['phase']=='restoring'
     a.write_text('STAGE_MILESTONE {"event":"unit_stop","tick":3000}\n')
     assert progress(tmp_path)[0]['phase']=='between_units'
+
+    (tmp_path/'env01'/'runner.json').write_text(json.dumps({'state':'complete','evaluator_returncode':0}))
+    rows=progress(tmp_path)
+    assert rows[0]['phase']=='complete' and rows[0]['returncode']==0
+    assert rows[1]['phase']=='restoring'

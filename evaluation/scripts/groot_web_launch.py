@@ -1055,11 +1055,12 @@ class LaunchManager(B1K2026EvaluationMixin):
             return self._status(job) if job is not None else None
 
     @staticmethod
-    def _live_stage_progress(output):
+    def _live_stage_progress(output, stage_plan=None):
         """Bounded log tails, no heavy artifact reads; only called for active stage jobs."""
         output = Path(output)
         roots = sorted(p for p in output.glob('env[0-9]*') if p.is_dir()) or [output]
         rows = []
+        children = {c['output']: c['plan'] for c in (stage_plan or {}).get('environments', [])}
         for root in roots:
             path = root / 'evaluator.log'
             if not path.is_file():
@@ -1089,6 +1090,30 @@ class LaunchManager(B1K2026EvaluationMixin):
                     break
             except OSError:
                 pass
+            # The terminal child runner is authoritative; an old last tick
+            # must not present a finished environment as stalled/running.
+            try:
+                runtime = json.loads((root / 'runner.json').read_text())
+                state = runtime.get('state')
+                if state in ('complete', 'failed', 'paused'):
+                    row.update(phase=state, returncode=runtime.get('evaluator_returncode'))
+                elif state == 'ready':
+                    row['runner_state'] = state
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+            child_plan = children.get(root.name) if children else stage_plan
+            if child_plan:
+                row['planned'] = len(child_plan.get('units', []))
+                # Validate the child's own evidence, not merely a stored count.
+                try:
+                    from benchmarks.b1k2026.evaluation.stage_artifacts import read_stage_artifact
+                    summary = read_stage_artifact(root, child_plan)
+                    if summary is not None:
+                        units = summary.get('units', [])
+                        row['valid'] = sum(u.get('valid', 0) for u in units)
+                        row['success'] = sum(u.get('success', 0) for u in units)
+                except (OSError, ValueError, TypeError, KeyError):
+                    row['record_error'] = True
             rows.append(row)
         return rows
 
@@ -1127,6 +1152,16 @@ class LaunchManager(B1K2026EvaluationMixin):
         compact_identity['training_identity'] = {k: training[k] for k in (
             'complete', 'run_id', 'optimizer_step', 'checkpoint_sha256', 'version',
             'benchmark', 'action_representation') if k in training}
+        # Preserve all endpoint bindings, including shared-service dual envs.
+        def compact_policy(p):
+            if not isinstance(p, dict):
+                return None
+            external = p.get('external_process') or {}
+            return {k: p.get(k, external.get(k)) for k in (
+                'host', 'port', 'pid', 'start_ticks', 'gpu_index', 'checkpoint_sha256',
+                'control_mode') if p.get(k, external.get(k)) is not None}
+        row['policy_identities'] = [v for p in (plan.get('policy_identities') or [identity])
+                                    if (v := compact_policy(p))]
         folder = output.relative_to(self.root).as_posix() if output.is_relative_to(self.root) else None
         from benchmarks.b1k2026.artifact_paths import is_evaluation_directory
         canonical_root = self.root / 'Output/B1k2026/v0' / {
@@ -1161,7 +1196,7 @@ class LaunchManager(B1K2026EvaluationMixin):
                 # stage_job_summary returns the validated summary directly when records are omitted.
                 row['stage_summary'] = summary
                 if code is None:
-                    row['live_stage_progress'] = self._live_stage_progress(output)
+                    row['live_stage_progress'] = self._live_stage_progress(output, stage_plan)
                 row['result_ready'] = bool(summary and summary.get('recorded_units'))
                 management['append'] = False
                 management['resume_remaining'] = bool(canonical and state in ('paused','failed')

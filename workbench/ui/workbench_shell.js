@@ -51,7 +51,7 @@
   const isActive=j=>j._kind==='pipeline'?livePipelineStates.has(stateOf(j)):!terminal.has(stateOf(j))&&(active.has(stateOf(j))||j.worker_alive===true||j.progress?.worker_alive===true);
   const isPipeline=j=>j._kind==='pipeline';
   const dateValue=v=>typeof v==='string'?Date.parse(v.replace(' ','T')):NaN;
-  const endpointList=j=>{const c=j.config||{},q=j.request?.evaluation||j.request||{},p=j.policy_identities||c.policy_identities||q.policy_identities||j.policy_identity||c.policy_identity||j.policy_endpoints||c.policy_endpoints||q.policy_endpoints;return (Array.isArray(p)?p:p?[p]:[{host:j.policy_host||c.policy_host||q.policy_host,port:j.policy_port??c.policy_port??q.policy_port??(j._kind==='benchmark'?c.port:null)}]).filter(e=>e&&e.port!=null);};
+  const endpointList=j=>{const c=j.config||{},q=j.request?.evaluation||j.request||{},p=[j.policy_identities,c.policy_identities,q.policy_identities,j.policy_endpoints,c.policy_endpoints,q.policy_endpoints,j.policy_identity,c.policy_identity].find(x=>Array.isArray(x)?x.length:x&&Object.keys(x).length);return (Array.isArray(p)?p:p?[p]:[{host:j.policy_host||c.policy_host||q.policy_host,port:j.policy_port??c.policy_port??q.policy_port??(j._kind==='benchmark'?c.port:null)}]).filter(Boolean).map(e=>({...e,...Object.fromEntries(['host','port','pid','start_ticks'].filter(k=>e[k]==null&&e.external_process?.[k]!=null).map(k=>[k,e.external_process[k]]))})).filter(e=>e.port!=null);};
   function consumerMatch(service,consumer,services){
     if(!isConsumer(consumer))return false;
     const started=dateValue(service.started_at),created=dateValue(consumer.started_at||consumer.created_at||consumer.config?.created_at);
@@ -180,7 +180,14 @@
     return '约剩 '+(mins>=60?Math.floor(mins/60)+'h'+(mins%60?' '+mins%60+'m':''):mins+'m');
   }
   const etaHtml=j=>{const label=etaLabel(j);return label?'<small class="wb-job-eta" title="'+escape(j._kind==='inference'?'推理服务无固定结束时间':'按近期实际进度估算，保存、验证、长回合可能影响结果')+'">'+escape(label)+'</small>':'';};
-  function jobRow(j,binding=null){
+  function evalBindings(j,services){
+    const endpoints=endpointList(j),seen=new Set();
+    return endpoints.filter(e=>{const k=JSON.stringify([e.host,e.port,e.pid,e.start_ticks]);if(seen.has(k))return false;seen.add(k);return true;}).map(e=>{
+      const matches=services.filter(s=>consumerMatch(s,{...j,policy_identities:[e]},services));
+      return {endpoint:e,service:matches.length===1?matches[0]:null};
+    });
+  }
+  function jobRow(j,binding=null,services=[]){
     const kind=kinds[j._kind]||'作业', state=stateOf(j), gpu=gpuIds(j), port=j.port??j.policy_port??j.config?.port??j.request?.evaluation?.policy_port;
     const identity=jobIdentity(j),name=identity;
     const isEval=j._kind==='evaluation'||j._kind==='plan';
@@ -197,14 +204,15 @@
     const diagnostics=j.native_diagnostics||j.evaluation_request?.native_diagnostics;
     const diagnosticText=j.diagnostic_mode==='video'||j.evaluation_request?.native_diagnostics===false?'仅视频':j.diagnostic_mode==='vision'||diagnostics&&typeof diagnostics==='object'?'视觉诊断':'诊断未记录';
     const evalMeta=isEval?'<small class="wb-eval-meta">'+escape([j.display_evaluation_name||(j._kind!=='plan'?String(j.id||'').slice(0,8):null),budget?budget+'步/回合':null,diagnosticText,stats.planned!=null?'计划 '+stats.planned+'回合':null,stats.valid>0&&stats.success!==null?'成功 '+stats.success+'/'+stats.valid:null,j._kind==='plan'?j.message:null].filter(Boolean).join(' · '))+'</small>':'';
-    const phases={initializing:'场景加载',restoring:'恢复场景 / 重置策略',executing:'执行中',between_units:'回合切换',error:'异常'};
+    const phases={initializing:'场景加载',restoring:'恢复场景 / 重置策略',executing:'执行中',between_units:'回合切换',error:'异常',complete:'已完成',failed:'异常退出',paused:'已暂停'};
+    const inferenceLink=j._kind==='evaluation'?'<div class="wb-eval-binding"><small>对应推理服务</small>'+ (evalBindings(j,services).map(({endpoint:e,service:s})=>'<div class="wb-eval-binding-row"><strong>'+escape(s?machineLabel(s.device)+' · GPU '+(gpuIds(s).join(', ')||'未知')+' · '+jobIdentity(s):'推理设备待核验'+(e.gpu_index!=null?' · GPU '+e.gpu_index:''))+'</strong><small>'+escape([e.host||s?.host,'端口 '+e.port,s?stateLabel(stateOf(s)):'服务状态待核验',s?.pid?'PID '+s.pid:null].filter(Boolean).join(' · '))+'</small></div>').join('')||'<small>尚未取得推理端点</small>')+'</div>':'';
     const tickRows=(j.live_stage_progress||[]).map(p=>{
-      const stale=number(p.sample_age_s)>45,tick=number(p.tick),phase=phases[p.phase]||'状态未知';
+      const terminalEnv=['complete','failed','paused'].includes(p.phase),stale=!terminalEnv&&number(p.sample_age_s)>45,tick=number(p.tick),phase=phases[p.phase]||'状态未知';
       const timing=p.mean_seconds||{},infer=number(timing.infer),sim=number(timing.step);
-      return '<div class="wb-eval-unit"><small>'+escape(p.environment+' · '+phase+(stale?' · 日志 '+Math.round(p.sample_age_s)+'秒未更新':''))+'</small>'+(p.phase==='executing'&&tick!==null&&budget>0?'<div class="wb-job-progress-row"><progress class="wb-job-progress" max="'+Number(budget)+'" value="'+Math.min(Number(budget),tick)+'"></progress><small>'+tick+'/'+Number(budget)+'步</small></div>':'')+(infer!==null&&sim!==null?'<small>'+escape('推理 '+infer.toFixed(2)+'s / 仿真 '+sim.toFixed(2)+'s 每步')+'</small>':'')+'</div>';
+      return '<div class="wb-eval-unit"><small>'+escape(p.environment+' · '+phase+(p.valid!=null&&p.planned!=null?' · '+p.valid+'/'+p.planned+'回合':'')+(p.success!=null?' · 成功 '+p.success:'')+(p.returncode!=null?' · 退出码 '+p.returncode:'')+(stale?' · 日志 '+Math.round(p.sample_age_s)+'秒未更新':''))+'</small>'+(p.phase==='executing'&&tick!==null&&budget>0?'<div class="wb-job-progress-row"><progress class="wb-job-progress" max="'+Number(budget)+'" value="'+Math.min(Number(budget),tick)+'"></progress><small>'+tick+'/'+Number(budget)+'步</small></div>':'') +(!terminalEnv&&infer!==null&&sim!==null?'<small>'+escape('推理 '+infer.toFixed(2)+'s / 仿真 '+sim.toFixed(2)+'s 每步')+'</small>':'')+'</div>';
     }).join('');
     const bound=binding?'<div class="wb-bound-consumers">'+(binding.rows.length?binding.rows.map(e=>{const exact=endpointList(e).some(x=>x.pid!=null&&x.start_ticks!=null&&String(x.pid)===String(j.pid)&&String(x.start_ticks)===String(j.start_ticks)&&Number(x.port)===Number(j.port??j.policy_port));const name=jobIdentity(e)+' · '+evalPurpose(e);const meta=[machineLabel(e.device),gpuIds(e).length?'GPU '+gpuIds(e).join(', '):null,exact?null:'端口关联'].filter(Boolean).join(' · ');return '<div class="wb-bound-row"><div class="wb-bound-label"><span title="'+escape(name)+'">'+escape((kinds[e._kind]||'评估')+' · '+name)+'</span><small>'+escape(meta)+'</small></div><strong class="'+(['failed','interrupted','timeout'].includes(stateOf(e))?'wb-bound-error':isActive(e)?'wb-bound-active':'')+'">'+escape(stateLabel(stateOf(e)))+'</strong>'+etaHtml(e)+'</div>';}).join('')+(binding.unknown?'<small class="wb-bound-note">部分状态待确认</small>':''):('<div class="wb-bound-row"><span>关联评估</span><strong>'+ (binding.unknown?'待确认':'尚无已登记评估')+'</strong></div>'))+'</div>':'';
-    const inner=icon+'<div class="wb-job-main"><div class="wb-job-title"><strong>'+escape(name)+'</strong><span class="wb-job-state '+(isWaiting(j)||j._kind==='plan'?'queued':'active')+'">'+escape(stateLabel(state))+'</span></div><small class="wb-job-meta">'+escape([kind,machineLabel(j.device),gpu.length?'GPU '+gpu.join(', '):null,environmentLabel,port?'端口 '+port:null].filter(Boolean).join(' · '))+'</small>'+(title&&title!==identity&&title!==kind?'<p title="'+escape(title)+'">'+escape(title)+'</p>':'')+(fraction?'<div class="wb-job-progress-row"><progress class="wb-job-progress" max="'+fraction[1]+'" value="'+Math.max(0,Math.min(fraction[0],fraction[1]))+'"></progress><small>'+escape(fraction[0]+'/'+fraction[1])+'</small>'+eta+'</div>':(eta?'<div class="wb-job-progress-row wb-job-eta-only">'+eta+'</div>':''))+evalMeta+tickRows+bound+'</div>';
+    const inner=icon+'<div class="wb-job-main"><div class="wb-job-title"><strong>'+escape(name)+'</strong><span class="wb-job-state '+(isWaiting(j)||j._kind==='plan'?'queued':'active')+'">'+escape(stateLabel(state))+'</span></div><small class="wb-job-meta">'+escape([kind,machineLabel(j.device),gpu.length?'GPU '+gpu.join(', '):null,environmentLabel,port?'端口 '+port:null].filter(Boolean).join(' · '))+'</small>'+(title&&title!==identity&&title!==kind?'<p title="'+escape(title)+'">'+escape(title)+'</p>':'')+(fraction?'<div class="wb-job-progress-row"><progress class="wb-job-progress" max="'+fraction[1]+'" value="'+Math.max(0,Math.min(fraction[0],fraction[1]))+'"></progress><small>'+escape(fraction[0]+'/'+fraction[1])+'</small>'+eta+'</div>':(eta?'<div class="wb-job-progress-row wb-job-eta-only">'+eta+'</div>':''))+evalMeta+inferenceLink+tickRows+bound+'</div>';
     return target?'<a class="wb-device-job" href="'+escape(url)+'">'+inner+'<span class="wb-job-arrow" aria-hidden="true">›</span></a>':'<div class="wb-device-job">'+inner+'</div>';
   }
   function paintDevices(){
@@ -228,10 +236,12 @@
     const count=k=>running.filter(j=>j._kind===k).length;
     paintHtml('wb-job-totals',[['训练',count('training')],['推理',count('inference')],['评估',count('evaluation')+count('benchmark')+count('pipeline')],['排队',queued.length]].map(([label,n])=>'<div><small>'+label+'</small><strong>'+(!sampled||requiredFailures.length&&!n?'—':n)+'</strong></div>').join(''));
     const empty='<p class="wb-device-help">'+(pending?'读取中…':requiredFailures.length?'状态未确认':'暂无作业')+'</p>';
-    paintHtml('wb-evaluation-jobs',running.filter(j=>j._kind!=='training'&&j._kind!=='inference').map(j=>jobRow(j)).join('')||empty);
+    paintHtml('wb-evaluation-jobs',running.filter(j=>j._kind!=='training'&&j._kind!=='inference').map(j=>jobRow(j,null,services)).join('')||empty);
     paintHtml('wb-running-jobs',running.filter(j=>j._kind==='training').map(j=>jobRow(j)).join('')||empty);
-    paintText('wb-inference-heading','推理服务 · '+services.length+'（展开查看关联评估）');
-    paintHtml('wb-inference-jobs',services.map(j=>jobRow(j,consumerStatus(j,consumers,services,consumerUnknown))).join('')||empty);
+    const boundServices=new Set(running.filter(j=>j._kind==='evaluation').flatMap(j=>evalBindings(j,services).map(b=>b.service).filter(Boolean)));
+    const standalone=services.filter(s=>!boundServices.has(s));
+    paintText('wb-inference-heading','未绑定到当前评估的推理 · '+standalone.length+'（其余 '+boundServices.size+' 个已在评估卡显示）');
+    paintHtml('wb-inference-jobs',standalone.map(j=>jobRow(j,consumerStatus(j,consumers,services,consumerUnknown))).join('')||'<p class="wb-device-help">所有已确认关联服务均在评估卡中显示。</p>');
     document.getElementById('wb-queued-section').hidden=!queued.length;
     paintHtml('wb-queued-jobs',queued.map(j=>jobRow(j)).join(''));
     const other=[];

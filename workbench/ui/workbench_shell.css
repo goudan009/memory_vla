@@ -189,3 +189,5 @@ body > header.workbench-header #benchmark-selector { display: block; margin: 0; 
 @media(max-width:700px){.workbench-header .wb-eng-label-full{display:none}.workbench-header .wb-eng-label-short{display:inline}}
 
 .wb-status-dialog .wb-section-gap{margin-top:18px!important}.wb-status-dialog .wb-eval-meta{display:block;color:var(--wb-secondary);font-size:11px;line-height:1.6;margin:4px 0}.wb-status-dialog .wb-eval-unit{border-left:2px solid var(--wb-border);margin:6px 0;padding-left:8px}.wb-status-dialog .wb-eval-unit>small{display:block;font-size:11px;color:var(--wb-muted)}.wb-status-dialog .wb-device-gpu>small{white-space:normal;overflow-wrap:anywhere}
+
+.wb-status-dialog .wb-eval-binding{margin:8px 0;padding:7px 9px;border:1px solid var(--wb-border);border-radius:var(--wb-radius-small);background:var(--wb-subtle)}.wb-eval-binding>small,.wb-eval-binding-row small{display:block;font-size:10px;color:var(--wb-muted)}.wb-eval-binding-row strong{display:block;font-size:11px;font-weight:600;overflow-wrap:anywhere}.wb-eval-binding-row+.wb-eval-binding-row{border-top:1px solid var(--wb-border);margin-top:5px;padding-top:5px}
