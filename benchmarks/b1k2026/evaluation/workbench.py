@@ -316,7 +316,7 @@ class B1K2026EvaluationMixin:
         return prepared
 
     def _resume_stage_diagnostic(self,request,output,old):
-        from .stage_bundle import catalog_root,load_bundle
+        from .stage_bundle import catalog_root,load_plan_source
         from .stage_artifacts import read_stage_artifact
         from benchmarks.b1k2026.stages.registry import StageRegistry
         from benchmarks.b1k2026.data.manifest import digest
@@ -334,7 +334,7 @@ class B1K2026EvaluationMixin:
             raise ValueError('diagnostic registry changed')
         for child in plan.get('environments') or [dict(plan=plan)]:
             proof=child['plan']
-            load_bundle(self.root,registry,proof['bundle_job'],expected_sha=proof['bundle_sha256'])
+            load_plan_source(self.root,registry,proof)
         if any(digest(self.root/name)!=sha for name,sha in plan['source_sha256'].items()):
             raise ValueError('diagnostic execution source changed')
         serve=old['policy_identity']
@@ -735,8 +735,7 @@ class B1K2026EvaluationMixin:
             stage_selection = resolve_stage_request(registry, request['stage_selection'], task_id=task_id,
                                   kind='eval', execution_verified=True)
             if stage_selection is not None:
-                from .stage_bundle import selected_bundle
-                selected_bundle(self.root,registry,verify_files=False)
+                # Exact requested capture is validated once the instance is resolved.
                 if policy_only or continuation or task_id != 40:
                     raise ValueError('native stage diagnostics require a new Task40 evaluation')
                 stage_registry = registry
